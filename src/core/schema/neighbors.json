@@ -676,7 +676,7 @@
             "ball_tree": "NotImplementedError: mojolearn {estimator}: algorithm='ball_tree' is not served: no ball tree is built here, and running the exact brute-force search under a tree's name would be a silent substitution. Pass algorithm='auto' or 'brute': scikit-learn's trees find the same exact neighbors within the radius",
             "rbc": "NotImplementedError: mojolearn {estimator}: algorithm='rbc' is not served: the random ball cover's query is wired into NearestNeighbors.kneighbors only, and running the exact brute-force search under its name would be a silent substitution. Pass algorithm='auto' or 'brute'"
           },
-          "note": "lane w749 (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): 'kd_tree', 'ball_tree' and 'rbc' all ran the brute-force search under their names (code 0); refused in words until a tree body serves this estimator (docs/plans/OPEN_WORK_0.9.2.md section H)",
+          "note": "lane w749 (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): 'kd_tree', 'ball_tree' and 'rbc' all ran the brute-force search under their names (code 0); refused in words until a tree body serves this estimator (docs/plans/OPEN_WORK_0.9.2.md section E2)",
           "enum_text": "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
           "kind_texts": [
             "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
@@ -876,7 +876,7 @@
             "ball_tree": "NotImplementedError: mojolearn {estimator}: algorithm='ball_tree' is not served: no ball tree is built here, and running the exact brute-force search under a tree's name would be a silent substitution. Pass algorithm='auto' or 'brute': scikit-learn's trees find the same exact neighbors within the radius",
             "rbc": "NotImplementedError: mojolearn {estimator}: algorithm='rbc' is not served: the random ball cover's query is wired into NearestNeighbors.kneighbors only, and running the exact brute-force search under its name would be a silent substitution. Pass algorithm='auto' or 'brute'"
           },
-          "note": "lane w749 (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): 'kd_tree', 'ball_tree' and 'rbc' all ran the brute-force search under their names (code 0); refused in words until a tree body serves this estimator (docs/plans/OPEN_WORK_0.9.2.md section H)",
+          "note": "lane w749 (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): 'kd_tree', 'ball_tree' and 'rbc' all ran the brute-force search under their names (code 0); refused in words until a tree body serves this estimator (docs/plans/OPEN_WORK_0.9.2.md section E2)",
           "enum_text": "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",
           "kind_texts": [
             "ValueError: mojolearn {estimator}: algorithm={repr} is not one of 'auto', 'ball_tree', 'kd_tree', 'brute'",

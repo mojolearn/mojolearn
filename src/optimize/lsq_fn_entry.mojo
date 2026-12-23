@@ -13,7 +13,7 @@ HOST FUNCTIONS ON EVERY COLUMN, as linear_sum_assignment: one problem is one cha
 What does split runs across the host's workers: the Jacobian's columns, nnls's dual (optimize/lsq_body.mojo, float32).
 NOT HOST BY NATURE (lane w749, 2026-12-23; AGENTS.md "a GPU request is never silently served on the CPU"): the residual
 vector, the Jacobian and nnls's products are passes over the data, which a GPU library owes its device. Until the device
-forms exist (docs/plans/OPEN_WORK_0.9.2.md section H: the task, its files and its design) a GPU library says once a
+forms exist (docs/plans/OPEN_WORK_0.9.2.md section E2: the task, its files and its design) a GPU library says once a
 call, as a notice of the RESULT in core/host_ran.mojo's words, that the solve ran on the CPU; the CPU library compiles
 none of it. capi/tests/function_gpu_cases_w749.json reads the notice.
 
@@ -80,7 +80,7 @@ comptime _U = MutPointer[Float32, MutUntrackedOrigin]
 #: curve_fit's notice of a covariance it could not estimate (SciPy's OptimizeWarning words)
 comptime _COVARIANCE_NOTICE = "Covariance of the parameters could not be estimated"
 #: lane w749 (core/host_ran.mojo): what a GPU library says of least_squares and curve_fit, whose residuals, Jacobian
-#: and steps are computed on the CPU (the task that moves them to the device: docs/plans/OPEN_WORK_0.9.2.md section H)
+#: and steps are computed on the CPU (the task that moves them to the device: docs/plans/OPEN_WORK_0.9.2.md section E2)
 comptime _HOST_PART = "the residuals, the Jacobian and the trust-region steps"
 comptime _HOST_WHY = "this solver has no device form yet"
 

@@ -4,6 +4,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### A method word runs the algorithm it names
+
+- **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` raise
+  `NotImplementedError` in `HDBSCAN`, `DBSCAN`, `OPTICS`, `LocalOutlierFactor`, `RadiusNeighborsClassifier`,
+  `RadiusNeighborsRegressor` (their `'rbc'` too), `Isomap` and `LocallyLinearEmbedding` (`neighbors_algorithm`),
+  `cluster.dbscan` and `cluster.compute_optics_graph`, as they already did in `NearestNeighbors`, the k-nearest
+  estimators and `KernelDensity`. `'auto'` and `'brute'` find the same exact neighbors. `OPTICS`,
+  `LocalOutlierFactor`, `Isomap` and `LocallyLinearEmbedding` used to accept any text at all for this parameter.
+- **`PoissonRegressor`, `GammaRegressor` and `TweedieRegressor`: `solver='newton-cholesky'` is the default**, the
+  solver these estimators have always run; `solver='lbfgs'`, scikit-learn's default word, raises
+  `NotImplementedError`. A call that does not name the solver is unchanged.
+- **`KernelPCA(eigen_solver=...)`** takes `'auto'` and `'dense'`; `'arpack'` and `'randomized'` raise
+  `NotImplementedError` and any other text is refused in scikit-learn's words (every text used to run the dense
+  eigensolver).
+- **`optimize.least_squares`, `curve_fit` and `nnls` on a GPU installation** carry a notice that the solve ran on the
+  CPU.
+
 ### Defaults are deterministic
 
 - **A call with no seed gives the same answer every time, on every device.** With no seed, `KernelDensity.sample`,

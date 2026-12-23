@@ -390,6 +390,71 @@ w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747);
 special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
 ndimage not started.
 
+## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
+
+The inventory is `~/mojolearn-evidence/w749/inventory.tsv` (every method-like parameter and every host body of lanes
+w729 to w746 and their neighbours, with its verdict). What that lane fixed is in its commits; what follows is the
+work it could not confine, each with its files, its design and its owner. Until an item is done its call refuses
+or reports in words: none is silent.
+
+THE ONE WAY A RESULT SAYS WHERE IT RAN: `src/core/host_ran.mojo`. A GPU library that computes a data-sized part on
+the CPU adds one notice in the words `mojolearn <name>: <part> ran on the CPU for this GPU request: <why>` (a
+function: on its RESULT's notices; a member: the fit notice `MEMBER_NOTICE_HOST_RAN`, code 50, with a part of
+`HOST_RAN_PART_*`). A GPU-column case of the C replay reads it (`capi/tests/function_gpu_cases_w749.json`). Every
+lane uses these words; none writes its own. Which solver ran: the reference's own field (`message`, `method`), in
+the words of `solver_ran_text` where a word left the choice to the library.
+
+- (owner: a lane the orchestrator opens; brief: this entry) `optimize.least_squares`, `curve_fit` and `nnls` on the
+  device. Today: host bodies in every library (`src/optimize/lsq_body.mojo`, `lsq_fn_entry.mojo`), and since w749 a
+  GPU library's result carries the notice. Design: the residual program and its Jacobian evaluated on the device by
+  the user-model evaluator `minimize` already launches (`src/optimize/device.mojo`, `device_methods.mojo`,
+  `src/usermodel/eval.mojo:502`), one thread per data point for `curve_fit`; `J^T J` and `J^T r` by the identity
+  profile's matrix product (`gemm/contract.mojo`); the trust-region subproblem is n x n for n parameters and stays
+  on the host as a scalar step (one read of `J^T J` and `J^T r` an iteration, as the Krylov drivers read once an
+  iteration); `nnls`: the dual `A^T (b - A x)` and the passive set's normal equations by the same product and the
+  kit's Cholesky. The host column runs the same cells in the same order. When it lands: delete the three notices
+  in `lsq_fn_entry.mojo` and the case in `function_gpu_cases_w749.json`.
+- (owner: the audit lane of w747, which owns `src/optimize/optimize_fn_entry.mojo`) `optimize.linear_sum_assignment`
+  (`_lsa`, near :1270) is a host body in every library over the caller's cost matrix and says nothing on a GPU
+  library. It is sequential by nature (each augmenting path starts from the duals the last one left, and the
+  assignment is not unique, so another order gives another answer): keep the body, add the notice of
+  `core/host_ran.mojo` under `comptime if HOST_RAN_REPORTS:` and a GPU-column case that reads it.
+- (owner: the audit lane of w748, once its device trees are merged) the tree words of the neighbour estimators.
+  w749 made `algorithm='kd_tree'` / `'ball_tree'` a refusal in words where they ran the brute-force search or the
+  ball cover under a tree's name: `HDBSCAN`, `DBSCAN`, `OPTICS`, `LocalOutlierFactor`, `RadiusNeighborsClassifier`,
+  `RadiusNeighborsRegressor` (their `'rbc'` too), `Isomap` and `LocallyLinearEmbedding` (`neighbors_algorithm`),
+  `cluster.dbscan`, `cluster.compute_optics_graph`; `NearestNeighbors`, `KNeighbors*` and `KernelDensity` refused
+  them already. When the device `KDTree` / `BallTree` of `src/cluster/space_tree.mojo` serve a k-NN and a radius
+  query with the brute-force route's bits, each of these words runs that tree (one seam: the neighbour query each
+  estimator already calls), its refusal and its case in `capi/tests/member_cases_w749.json` go, and a verify test
+  per estimator requires the tree's answer to equal the brute-force one bit for bit.
+- (owner: the audit lane of w747) `QuantileRegressor(solver='highs')` runs ADMM on the quantile loss
+  (`src/core/schema/xlinear.json`, the row's note; `src/x_linear/quantile.mojo`), which reaches the linear
+  program's solution to `tol` and not exactly; the doc says so. With w747's dual simplex and interior-point bodies
+  the quantile linear program is solved by the method its word names (`'highs'`, `'highs-ds'`, `'highs-ipm'`), or
+  the default word becomes this library's own name for what runs and `'highs'` is refused, as the GLMs' `'lbfgs'`
+  now is.
+- (owner: the audit lane of w748, which owns the cluster_ext family) `SpectralCoclustering` /
+  `SpectralBiclustering(svd_method='arpack')` on a GPU library downloads the q x q Gram matrix and uploads it again
+  once a fit, because it is made on the linalg stack's device context and the Lanczos runs on the spectral family's
+  (`src/cluster/bicluster_lanczos.mojo`, COST). No arithmetic is done on the host, but the matrix crosses the bus
+  twice inside one GPU fit: hand the buffer over on the device (one context, or the device hand-off of
+  `core/member_device_io.mojo`).
+- (owner: the audit lane of w743) the `datasets.make_*` generators and `DummyClassifier` / `DummyRegressor` are host
+  bodies in every library (their module notes). The generators' products and factorizations (`make_low_rank_matrix`'s
+  QR, `make_spd_matrix`'s eigenproblem, `make_classification`'s and `make_regression`'s matrix products, the draws)
+  are data-sized: run them on the device kit BernoulliRBM already uses (`x_decomp` GEMM, QR, eigh, `rand_cell`), or
+  report with `core/host_ran.mojo`. Dummy: report with `MEMBER_NOTICE_HOST_RAN` / `HOST_RAN_PART_DUMMY`, or show
+  that nothing data-sized is computed (a constant answer written into the caller's host array is not).
+- (owner: the orchestrator, one command, then every lane) the served method words that no test passes.
+  `python3 tools/ops/check_method_words.py --write-owed` writes `tools/ops/method_words_untested.tsv` once; the merge
+  check `mwords` then fails on a new untested word and on a row whose word a test now passes. Each row is a verify
+  test owed (a tiny fixture that passes the word and judges an answer), opened by the family's next lane.
+- (owner: the orchestrator; a decision about verify) no verify test reads a notice today (the notices are outside
+  the digest and outside `expect`'s public fields), so the notice of a CPU-computed part is read by the C replay's
+  GPU-column case only and has no fault arm (an arm is judged by a verify test). If verify should judge it: a
+  GPU-column verify test whose `expect` names `notices`, and an arm that drops the notice.
+
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
