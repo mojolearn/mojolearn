@@ -1,12 +1,12 @@
 diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
 --- a/gaussian_process/gp_member.mojo
 +++ b/gaussian_process/gp_member.mojo
-@@ -1765,7 +1765,7 @@
+@@ -1905,7 +1905,7 @@
          var at = List[Float64](capacity=free)
          for j in range(free):  # small-loop(one theta's hyperparameters)
              at.append(values[c * free + j])
 -        var kernel = _with_values(slot, at, True)
 +        var kernel = slot[].kernel.copy()  # SABOTAGE w708-gpc-theta-ignored: the fitted kernel for the one at theta
          _ = driver.gpc_likelihood(GPCLikelihoodRequest(training, slot[].t_targets[c], Int(slot[].flags.unsafe_ptr()),
-             Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()) + 8 * c, slot[].rows, slot[].cols, kernel.view(),
-             Int(slot[].params[1]), per, want_gradient))
+             Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()) + 8 * c, modes + 4 * c * slot[].rows if warm else 0,
+             slot[].rows, slot[].cols, kernel.view(), Int(slot[].params[1]), per, want_gradient, warm))
