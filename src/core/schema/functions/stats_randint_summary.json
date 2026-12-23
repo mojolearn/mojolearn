@@ -22,7 +22,7 @@
   "functions": [
     {
       "name": "mean",
-      "doc": "Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64 (NaN where high is not above low, or either is no integer).The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.",
+      "doc": "Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64 (NaN where high is not above low, or either is no integer). The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.",
       "signature": ["low", "high", "loc", "*", "device"],
       "entry": {"operation": 192}, "arrays": ["low", "high", "loc"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The mean, of the broadcast shape (a float for scalar inputs)."}]
