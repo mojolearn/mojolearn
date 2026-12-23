@@ -315,7 +315,14 @@ from core.fit_loop_clock import FitLoop
 from neighbors.nearest_centroid_plan import NcFitPlan
 from neighbors.lof_run import (
     LofFitRequest, LofFitOutcome, LofQueryRequest, lof_fit_run, lof_fit_labels_run, lof_query_run,
+    lof_fit_given_run, lof_query_given_run,
 )
+# audit w749a: LocalOutlierFactor's algorithm='kd_tree' / 'ball_tree' through the ONE shared neighbour-search entry
+from cluster.neighbor_search import (
+    NeighborSearch, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
+    NEIGHBOR_CODE_EUCLIDEAN, neighbor_search_drop, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_knn_others,
+)
+from core.host_finite_scan import host_all_finite_f32
 from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from core.member_store import MemberStore
 from checks.numerics import identical_mul64  # w520-s2: OneClassSVM coef_'s pinned products
@@ -595,6 +602,10 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var auto: Bool
     var contamination: Float64
     var unfused: Bool
+    # audit w749a: the algorithm word (NEW word 6: 0 brute force, 2 kd_tree, 3 ball_tree), the leaf size and, under a
+    # tree word, the tree over the fitted rows (built at fit and at an import's end, released at the next of either
+    # and at free)
+    var lof_search: NeighborSearch
     var neighbors: Int
     var offset: Float64
     var rows_addr: Int
@@ -832,6 +843,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.auto = True
         self.contamination = 0.0
         self.unfused = False
+        self.lof_search = NeighborSearch()
         self.neighbors = 0
         self.offset = 0.0
         self.rows_addr = 0
@@ -1212,6 +1224,13 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         state.auto = words[3] != 0.0
         state.contamination = words[4]
         state.unfused = words[5] != 0.0
+        # audit w749a: word 6 (was reserved, 0) is the algorithm; an older caller's 0 is the brute-force search
+        var algorithm = Int(words[6]) if count > 6 else NEIGHBOR_ALGORITHM_BRUTE
+        if (algorithm != NEIGHBOR_ALGORITHM_BRUTE and algorithm != NEIGHBOR_ALGORITHM_KD_TREE
+                and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE):
+            raise Error("member ABI: a LocalOutlierFactor member's algorithm word is 0 (brute force), 2 (kd_tree) "
+                + "or 3 (ball_tree), got " + String(algorithm))
+        state.lof_search.algorithm = algorithm
     return _STORE.mint(state^)
 
 
@@ -1221,6 +1240,13 @@ def _release_slot(handle: Int) raises:
     `_rows_dev_free` -> `arena_cache_free`, a call into another image with device work, inside this store's spin
     lock; then the rows were taken out under the lock; now `release` swaps the whole state out)."""
     var gone = _STORE.release(handle)
+    if gone.lof_search.built:
+        # audit w749a: a LocalOutlierFactor tree's device words go with the state (cluster/neighbor_search.mojo
+        # `neighbor_search_drop`); one compare for every other state. Quiet, as the rows' release below
+        try:
+            neighbor_search_drop(gone.lof_search)
+        except:
+            pass
     if gone.rows_slot >= 0:
         try:
             arena_cache_free(gone.rows_store, gone.rows_slot)
@@ -1756,7 +1782,30 @@ def _lof_fit(slot: _SlotPtr, call: _CallPtr) raises:
     request.densities = Int(densities.unsafe_ptr())
     request.scores = Int(scores.unsafe_ptr())
     var driver = XnDriver(call[].route.entry.call)
-    var outcome = lof_fit_run(driver, request)
+    var outcome = LofFitOutcome()
+    if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and k >= 1:
+        # audit w749a: algorithm='kd_tree' / 'ball_tree' RUN THEIR TREE (they were refused; before lane w749 they ran
+        # the brute-force search under the tree's name). The rows are tested finite first, so a refused refit still
+        # leaves the last good fit answering; then the state's tree is replaced (the state is unfitted until this
+        # fit ends: a failure past this line cannot leave the old scores over the new tree), each row's k nearest
+        # other rows come from one tree query, and the densities, scores and offset are the fit's own stages
+        # (neighbors/lof_run.mojo `lof_fit_given_run`). Once per fit.
+        if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), rows * features):
+            admitted_finite_refuse(1, estimator)
+        var leaf = Int(_lof_opt(call, _LOF_OPTION_LEAF_SIZE, 30.0))
+        if leaf < 1:
+            raise Error("ValueError: leaf_size must be >= 1, got " + String(leaf))
+        slot[].fitted = False
+        neighbor_search_drop(slot[].lof_search)
+        slot[].lof_search.leaf_size = leaf
+        neighbor_tree_build(slot[].lof_search, estimator, slot[].lof_search.algorithm, call[].x.data, rows, features,
+                            NEIGHBOR_CODE_EUCLIDEAN, 2.0)
+        var ids = List[Int32](length=rows * k, fill=Int32(0))
+        neighbor_tree_knn_others(slot[].lof_search, estimator, call[].x.data, rows, k, request.distances,
+                                 Int(ids.unsafe_ptr()))
+        outcome = lof_fit_given_run(driver, request, ids^)
+    else:
+        outcome = lof_fit_run(driver, request)
     if outcome.status != 0:
         admitted_finite_refuse(outcome.status, estimator)
     if labels:
@@ -1801,8 +1850,31 @@ def _lof_query(slot: _SlotPtr, call: _CallPtr, kind: Int, what: String) raises:
         Int(slot[].densities.unsafe_ptr()), rows, slot[].rows, slot[].features, slot[].neighbors, slot[].rows,
         slot[].unfused, kind, 0.0 if kind == LOF_RESULT_SCORES else -offset)
     request.dst = call[].dst.data
+    if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and rows > 0:
+        # audit w749a: the query rows' neighbours from the state's tree, then the query's own stages on them
+        _lof_tree_queries(slot, call, estimator)
+        var found = List[Float32](length=rows * slot[].neighbors, fill=Float32(0.0))
+        var ids = List[Int32](length=rows * slot[].neighbors, fill=Int32(0))
+        neighbor_tree_knn(slot[].lof_search, estimator, call[].x.data, rows, slot[].neighbors,
+                          Int(found.unsafe_ptr()), Int(ids.unsafe_ptr()))
+        lof_query_given_run(XnDriver(call[].route.entry.call), request, found^, ids^)
+        return
     var status = lof_query_run(XnDriver(call[].route.entry.call), request)
     admitted_finite_refuse(status, estimator)
+
+
+#: audit w749a: LocalOutlierFactor.fit's option word (core/schema/xneighbors.json: leaf_size's "fit_option")
+comptime _LOF_OPTION_LEAF_SIZE = 0
+
+
+def _lof_tree_queries(slot: _SlotPtr, call: _CallPtr, estimator: String) raises:
+    """THE TREE ROUTE's admission of a query's rows (audit w749a): the state's tree stands (a fit or an import's end
+    built it), and the rows are finite: one scan across the host's cores (core/host_finite_scan.mojo, the admission
+    scan of every tree), refused in the brute-force search's words. Once per call."""
+    if not slot[].lof_search.built:
+        raise Error("member ABI: this " + estimator + " state holds no tree (its fit or its import did not end)")
+    if not host_all_finite_f32(_F32P(unsafe_from_address=call[].x.data), call[].x.rows * call[].x.cols):
+        admitted_finite_refuse(1, estimator)
 
 
 def _lof_opt(call: _CallPtr, at: Int, default: Float64) -> Float64:
@@ -1855,6 +1927,18 @@ def _lof_search(slot: _SlotPtr, call: _CallPtr, nq: Int, k: Int, distances: Int)
     var estimator = _name(slot)
     var self_query = not call[].x.given()
     var x = slot[].rows_addr if self_query else call[].x.data
+    if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE and nq > 0:
+        # audit w749a: kneighbors / kneighbors_graph under a tree word read the state's tree, as the fit did
+        var ids = List[Int32](length=nq * k, fill=Int32(0))
+        if self_query:
+            if not slot[].lof_search.built:
+                raise Error("member ABI: this " + estimator + " state holds no tree (its fit or its import did not "
+                    + "end)")
+            neighbor_tree_knn_others(slot[].lof_search, estimator, x, nq, k, distances, Int(ids.unsafe_ptr()))
+        else:
+            _lof_tree_queries(slot, call, estimator)
+            neighbor_tree_knn(slot[].lof_search, estimator, x, nq, k, distances, Int(ids.unsafe_ptr()))
+        return ids^
     var plan = LofPlan(nq, slot[].rows, slot[].features, k, self_query, slot[].unfused)
     var driver = XnDriver(call[].route.entry.call)
     var status = plan.select(driver, x, slot[].rows_addr)
@@ -2045,6 +2129,13 @@ def _lof_import(slot: _SlotPtr, call: _CallPtr) raises:
             or (len(slot[].scores) != rows and not (query and len(slot[].scores) == 0))):
         raise Error("member ABI: a fitted LocalOutlierFactor state needs its rows, k-distances, densities, "
             + "scores and offset")
+    if slot[].lof_search.algorithm != NEIGHBOR_ALGORITHM_BRUTE:
+        # audit w749a: an imported state under a tree word gets its tree here, over the imported rows (a fitted
+        # state's queries read it; the leaf size is not a fitted block: scikit-learn's default, which changes no
+        # answer). Once per import.
+        neighbor_search_drop(slot[].lof_search)
+        neighbor_tree_build(slot[].lof_search, _name(slot), slot[].lof_search.algorithm, slot[].rows_addr, rows,
+                            slot[].features, NEIGHBOR_CODE_EUCLIDEAN, 2.0)
     slot[].fitted = True
 
 

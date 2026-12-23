@@ -111,14 +111,16 @@
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "octree"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "The 'algorithm' parameter of OPTICS must be a str among {'auto', 'ball_tree', 'brute', 'kd_tree'}. Got 'octree' instead."}}
    ]},
-  {"name": "w749_lof_tree_words_refused",
-   "fixture": "LocalOutlierFactor's algorithm was read by nothing; 'kd_tree' and 'ball_tree' are refused at fit",
+  {"name": "w749_lof_tree_words_served",
+   "fixture": "audit w749a: LocalOutlierFactor's 'kd_tree' and 'ball_tree' were refused at fit; each now fits through its tree (the factors are judged by the verify tests identity.judged.local-outlier-factor-kd-tree / -ball-tree); a word that is no algorithm is still refused in scikit-learn's words",
    "estimator": "LocalOutlierFactor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}],
    "calls": [
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn LocalOutlierFactor: algorithm='kd_tree' is not served"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]},
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn LocalOutlierFactor: algorithm='ball_tree' is not served"}}
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]},
+     {"set_params": [{"key": "algorithm", "kind": "str", "text": "octree"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "The 'algorithm' parameter of LocalOutlierFactor must be a str among {'auto', 'ball_tree', 'brute', 'kd_tree'}. Got 'octree' instead."}}
    ]},
   {"name": "w749_isomap_tree_words_refused",
    "fixture": "Isomap's neighbors_algorithm was read by nothing; 'kd_tree' and 'ball_tree' are refused at fit",

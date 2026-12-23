@@ -1,0 +1,12 @@
+diff --git a/cluster/neighbor_search.mojo b/cluster/neighbor_search.mojo
+--- a/cluster/neighbor_search.mojo
++++ b/cluster/neighbor_search.mojo
+@@ -351,7 +351,7 @@
+             var left = False
+             for t in range(k + 1):  # small-loop(over one row's k + 1 neighbours)
+                 var found = src_i[i * (k + 1) + t]
+-                if not left and Int(found) == i:
++                if not left and Int(found) == i + n:  # SABOTAGE w749a-lof-tree-keeps-self: a row is never left out of its own neighbours
+                     left = True
+                 elif kept < k:
+                     dst_d[i * k + kept] = src_d[i * (k + 1) + t]

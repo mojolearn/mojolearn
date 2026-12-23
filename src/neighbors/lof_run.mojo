@@ -8,7 +8,7 @@ and publishes the results. Nothing in this module imports Python. The staged
 plan and its kernels are core/lof_plan.mojo's, in the order the door ran them.
 """
 from neighbors.neighbors_native_driver import XnDriver
-from neighbors.lof_plan import LofLabelsPlan, lof_f32_address, lof_offset
+from neighbors.lof_plan import LofLabelsPlan, LofPlan, lof_f32_address, lof_offset
 from neighbors.neighbors_local_run import (
     LOF_RESULT_SCORES, LOF_RESULT_DECISION, LOF_AUTO_OFFSET, lof_plan,
 )
@@ -72,6 +72,24 @@ def lof_fit_run(driver: XnDriver, request: LofFitRequest) raises -> LofFitOutcom
     return outcome^
 
 
+def lof_fit_given_run(driver: XnDriver, request: LofFitRequest, var indices: List[Int32]) raises -> LofFitOutcome:
+    """`lof_fit_run` for neighbours another search found (audit w749a: a KD tree's or a ball tree's,
+    cluster/neighbor_search.mojo `neighbor_tree_knn_others`): `request.distances` already holds each row's
+    `request.neighbors` distances, nearest first, and `indices` their row numbers, each row left out of its own. The
+    densities, the scores and the offset are `lof_fit_run`'s own stages on them; only the search differs. The
+    caller tested the rows finite (the tree's admission), so the status is 0."""
+    var outcome = LofFitOutcome()
+    var n = request.rows
+    var plan = lof_plan(n, n, request.features, request.neighbors, True, request.unfused)
+    plan.indices = indices^
+    plan.density(driver, request.distances, request.distances, request.densities, n)
+    plan.score(driver, request.densities, request.densities, request.scores, n)
+    if not request.auto:
+        outcome.offset = lof_offset(driver, request.scores, n, request.contamination)
+    _ = plan^
+    return outcome^
+
+
 def lof_fit_labels_run(driver: XnDriver, scores: Int, rows: Int, offset: Float64, dst: Int) raises:
     """fit_predict's labels: `rows` int64 words at `dst` from the fitted
     scores against the fitted offset."""
@@ -127,20 +145,38 @@ def lof_query_run(driver: XnDriver, request: LofQueryRequest) raises -> Int:
     var status = plan.query_neighbors(driver, request.query, request.fit_x)
     if status != 0:
         return status
+    _lof_query_finish(driver, request, plan)
+    _ = plan^  # the plan's decisions outlive the classification that reads them
+    return 0
+
+
+def lof_query_given_run(driver: XnDriver, request: LofQueryRequest, var distances: List[Float32],
+                        var indices: List[Int32]) raises:
+    """`lof_query_run` for neighbours another search found (audit w749a: a tree's, cluster/neighbor_search.mojo
+    `neighbor_tree_knn`): `distances` and `indices` are the query rows' `request.neighbors` nearest fitted rows,
+    nearest first. The densities, scores, decisions and labels are `lof_query_run`'s own stages on them. The caller
+    tested the query rows finite."""
+    var plan = lof_plan(request.rows, request.reference_rows, request.features, request.neighbors, False,
+                        request.unfused)
+    plan.distances = distances^
+    plan.indices = indices^
+    _lof_query_finish(driver, request, plan)
+    _ = plan^
+
+
+def _lof_query_finish(driver: XnDriver, request: LofQueryRequest, mut plan: LofPlan) raises:
+    """The stages of a query after its neighbours (`plan.distances`, `plan.indices`): one body for the plan's own
+    search and a given one. The caller keeps the plan alive past the call."""
     plan.query_density(driver, request.fit_distances, request.fit_rows)
     if request.kind == LOF_RESULT_SCORES:
         plan.score(driver, request.fit_densities, lof_f32_address(plan.densities), request.dst, request.fit_rows)
-        _ = plan^
-        return 0
+        return
     plan.query_score(driver, request.fit_densities, request.fit_rows)
     if request.kind == LOF_RESULT_DECISION:
         plan.decision(driver, request.dst, request.shift)
-        _ = plan^
-        return 0
+        return
     plan.query_decision(driver, request.shift)
     var labels = LofLabelsPlan(request.rows)
     labels.classify(driver, lof_f32_address(plan.decisions), 1, 0.0)
     labels.write_i64(request.dst)
     _ = labels^
-    _ = plan^  # the plan's decisions outlive the classification that reads them
-    return 0
