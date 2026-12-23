@@ -21,7 +21,7 @@ CARE: once per call: the arrays read once, one run on the column, the answer min
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.fn_words import fn_given, fn_word_int
 from core.hostptr import read_f32

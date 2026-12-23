@@ -29,7 +29,7 @@ from std.memory import unsafe_memcpy, unsafe_memset_zero
 from checks.numerics import identical_cos, identical_exp, identical_sin
 from core.host_parallel import host_parallelize
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from decomposition.eig_general_cells import CF, GE_EPS, ge_hypot
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_lend, mx_mul, mx_schur, mx_take,

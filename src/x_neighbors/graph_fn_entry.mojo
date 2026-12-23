@@ -90,7 +90,7 @@ from x_neighbors.csgraph_run import (
 # lanes w780 and w781
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.hostptr import read_i32
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_words import result_bytes, result_words
 from core.sparse_typed import SparseTriples64, dense_triples64, sparse_triples64
