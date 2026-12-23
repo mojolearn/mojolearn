@@ -1,0 +1,327 @@
+{
+  "module": "stats",
+  "source": "lane w731 (2026-12-23): scipy.stats' k-sample tests (kruskal, friedmanchisquare, alexandergovern, levene, bartlett, fligner), goodness-of-fit tests (ks_1samp, kstest), normality tests (shapiro, normaltest, jarque_bera, anderson) and exact tests (fisher_exact, barnard_exact, boschloo_exact, binomtest with BinomTestResult.proportion_ci as binomtest_proportion_ci), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_ktests_entry.mojo (table mojolearn.stats.ktests.v1). mannwhitneyu, wilcoxon, ranksums, ttest_*, f_oneway, spearmanr, kendalltau, ks_2samp and chi2_contingency are stats.json's.",
+  "note": "THE C FORM: x_prep/stats_ktests_entry.mojo THE REQUEST. The samples are float32 (cast once by the core), the contingency tables and binomtest_proportion_ci's k and n float64; every answer is float64. axis, nan_policy and keepdims are those SciPy's _axis_nan_policy decorator gives each test. Address 4 is the route row's companion (this column's scorecard operations entry), which no argument packs.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.ktests.v1", "host": "x_prep/stats_ktests_entry.mojo stats_ktests_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 34, "floats": 3},
+      "dims": {},
+      "result_object": true,
+      "entry_result": true
+    },
+    "arrays": {
+      "table": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The contingency table of counts (non-negative integers)."}
+    },
+    "params": {
+      "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample)."},
+      "nan_policy": {"type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out, 'raise' refuses."},
+      "keepdims": {"type": "truthy", "default": false, "pack": {"int": 25}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Keep the reduced axis with length one."},
+      "alternative": {"type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}, found {repr}", "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}, found {repr}", "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}, found {repr}", "", "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}, found {repr}"], "enum_text": "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}, found {repr}", "stage": "fit", "value": "str", "doc": "The alternative hypothesis: 'two-sided', 'less' or 'greater'."},
+      "center": {"type": "enum", "default": "median", "spellings": {"median": 0, "mean": 1, "trimmed": 2}, "pack": {"int": 23}, "kind_texts": ["ValueError: center must be 'mean', 'median' or 'trimmed'.", "ValueError: center must be 'mean', 'median' or 'trimmed'.", "ValueError: center must be 'mean', 'median' or 'trimmed'.", "", "ValueError: center must be 'mean', 'median' or 'trimmed'."], "enum_text": "ValueError: center must be 'mean', 'median' or 'trimmed'.", "stage": "fit", "value": "str", "doc": "What each sample's distances are taken from: its 'median', its 'mean' or its 'trimmed' mean."},
+      "proportiontocut": {"type": "number", "default": 0.05, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: proportiontocut must be a number, got {repr}", "TypeError: proportiontocut must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "With center='trimmed', the proportion of a sample cut from each end (scipy.stats.trim_mean); read only then."},
+      "args": {"type": "number_list", "default": [], "default_python": "()", "pack": {"address": 2}, "kind_texts": ["TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got {repr}", "TypeError: args must be a sequence of numbers, got None", "", ""], "stage": "fit", "value": "tuple|list|array", "doc": "The reference distribution's parameters, in SciPy's order: its shape parameters, then optionally loc and scale."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "kruskal",
+      "python_bunch": {"name": "KruskalResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Kruskal-Wallis H test for independent samples (scipy.stats.kruskal): whether the population medians of two or more samples are equal. The samples are ranked together (ties share their average rank), H compares the rank sums with their expectation, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The ranks and their sums are exact integers, so the same bits come out on the CPU and on every GPU. The samples are taken as float32: float64 values closer than float32 can tell apart tie. All values equal gives NaN, as SciPy does. Example: kruskal([1, 3, 5, 7, 9], [2, 4, 6, 8, 10]) has statistic 0.2727 and pvalue 0.6015.",
+      "signature": ["samples", "*", "nan_policy", "axis", "keepdims", "device"],
+      "entry": {"operation": 0}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Need at least two groups in stats.kruskal()", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more samples, each an array of any rank (broadcastable against each other apart from the reduced axes)."}],
+      "params": ["nan_policy", "axis", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The H statistic, corrected for ties (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "friedmanchisquare",
+      "python_bunch": {"name": "FriedmanchisquareResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Friedman test for repeated samples (scipy.stats.friedmanchisquare): whether three or more measurements of the same subjects have the same distribution. Each subject's values are ranked across the samples (ties share their average rank); the statistic compares the samples' rank sums, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The rank sums are exact integers, so the same bits come out on the CPU and on every GPU. Example: friedmanchisquare([1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]) has statistic 8.0 and pvalue exp(-4) = 0.0183.",
+      "signature": ["samples", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 1}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: At least 3 samples must be given for Friedman test, got 0.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Three or more samples of one length, observation i of each from subject i (broadcast against each other)."}],
+      "params": ["axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The test statistic, corrected for ties (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "alexandergovern",
+      "python_bunch": {"name": "AlexanderGovernResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Alexander-Govern test (scipy.stats.alexandergovern): whether two or more groups have the same mean, without assuming equal variances. Each group's t statistic against the variance-weighted common mean is normalized, and the sum of the squares has a chi-square tail with (groups - 1) degrees of freedom. Each group's mean and sum of squares are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. A constant group or one of a single value gives NaN. Example: alexandergovern([1, 2, 3], [3, 2, 1]) has statistic 0.0 and pvalue 1.0.",
+      "signature": ["samples", "*", "nan_policy", "axis", "keepdims", "device"],
+      "entry": {"operation": 2}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "TypeError: 2 or more inputs required, got 0", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more groups, each an array of any rank (broadcastable against each other apart from the reduced axes)."}],
+      "params": ["nan_policy", "axis", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The A statistic (a scalar for 1-D groups)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "levene",
+      "python_bunch": {"name": "LeveneResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Levene test for equal variances (scipy.stats.levene): the one-way analysis of variance of the distances of each sample's values from its centre (its median by default: the Brown-Forsythe form, robust to skewed data). The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is the F distribution's tail in float64. Example: levene([1, 2, 3], [2, 4, 6]) has statistic 0.8 and pvalue 0.4216.",
+      "signature": ["samples", "*", "center", "proportiontocut", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 3}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Must provide at least two samples.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more samples, each an array of any rank (broadcastable against each other apart from the reduced axes)."}],
+      "params": ["center", "proportiontocut", "axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The W statistic (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the F distribution."}
+      ],
+      "conformance": {"refusal": {"param": "center", "kind": "str", "value": "mode", "text": "ValueError: center must be 'mean', 'median' or 'trimmed'."}}
+    },
+    {
+      "name": "bartlett",
+      "python_bunch": {"name": "BartlettResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Bartlett's test for equal variances of two or more normal samples (scipy.stats.bartlett): the pooled log variance against the samples' own, scaled to a chi-square statistic with (samples - 1) degrees of freedom. Each sample's sum of squares is a float32 fold in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. Example: bartlett([1, 2, 3], [2, 4, 6]) has statistic 0.7141 and pvalue 0.3981.",
+      "signature": ["samples", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 4}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Must enter at least two input sample vectors.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more samples, each an array of any rank (broadcastable against each other apart from the reduced axes)."}],
+      "params": ["axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The test statistic (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "fligner",
+      "python_bunch": {"name": "FlignerResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Fligner-Killeen test for equal variances (scipy.stats.fligner), distribution free when the populations are identical: the distances of the values from their sample's centre are ranked together, turned into half-normal scores, and the samples' mean scores compared; the p-value is the chi-square tail with (samples - 1) degrees of freedom. The distances are float32, the ranks exact, the scores float64, each in one fixed order, so the same bits come out on the CPU and on every GPU. Example: fligner([-1, 0, 1], [-2, 0, 2]) has statistic 0.6109 and pvalue 0.4345.",
+      "signature": ["samples", "*", "center", "proportiontocut", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 5}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: Must provide at least two samples.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more samples, each an array of any rank (broadcastable against each other apart from the reduced axes)."}],
+      "params": ["center", "proportiontocut", "axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The test statistic (a scalar for 1-D samples)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "center", "kind": "str", "value": "mode", "text": "ValueError: center must be 'mean', 'median' or 'trimmed'."}}
+    },
+    {
+      "name": "ks_1samp",
+      "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "One-sample Kolmogorov-Smirnov test (scipy.stats.ks_1samp): whether a sample comes from a given continuous distribution. The statistic is the largest distance between the sample's empirical distribution function and cdf: D+ for alternative='greater', D- for 'less', the larger for 'two-sided'. cdf is the name of a distribution of this module ('norm', 't', 'chi2', 'f', 'beta', 'gamma') where SciPy takes a callable: the library computes the distribution function itself and calls no function of yours; args are its parameters. The p-value is exact unless method says otherwise. The sample is taken as float32 (SciPy keeps its dtype), the distances are float64. Example: ks_1samp([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 0.96875.",
+      "signature": ["x", "cdf", "args", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 6}, "aux_counts": [{"address": 2, "count": {"int": 24}}, {"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample, of any rank (tested slice by slice along axis)."}],
+      "params": [
+        {"name": "cdf", "type": "enum", "default": null, "required": true, "spellings": {"norm": 0, "t": 1, "chi2": 2, "f": 3, "beta": 4, "gamma": 5}, "pack": {"int": 23}, "kind_texts": ["TypeError: ks_1samp: cdf must be the name of a distribution ('norm', 't', 'chi2', 'f', 'beta' or 'gamma'), got {repr}; a callable is never called (the distribution function is computed in the library)", "TypeError: ks_1samp: cdf must be the name of a distribution ('norm', 't', 'chi2', 'f', 'beta' or 'gamma'), got {repr}; a callable is never called (the distribution function is computed in the library)", "TypeError: ks_1samp: cdf must be the name of a distribution ('norm', 't', 'chi2', 'f', 'beta' or 'gamma'), got {repr}; a callable is never called (the distribution function is computed in the library)", "", "TypeError: ks_1samp: cdf must be the name of a distribution ('norm', 't', 'chi2', 'f', 'beta' or 'gamma'), got None; a callable is never called (the distribution function is computed in the library)"], "enum_text": "ValueError: ks_1samp: cdf must be 'norm', 't', 'chi2', 'f', 'beta' or 'gamma', got {repr}", "stage": "fit", "value": "str", "doc": "The reference distribution, by its name in this module."},
+        "args",
+        {"name": "alternative", "type": "enum", "default": "two-sided", "fold": "lower", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: Unexpected value alternative={repr}", "ValueError: Unexpected value alternative={repr}", "ValueError: Unexpected value alternative={repr}", "", "ValueError: Unexpected value alternative={repr}"], "enum_text": "ValueError: Unexpected value alternative={repr}", "stage": "fit", "value": "str", "doc": "'two-sided', 'less' (the sample's distribution function lies below cdf somewhere) or 'greater' (above)."},
+        {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "exact": 1, "approx": 2, "asymp": 3}, "pack": {"int": 22}, "kind_texts": ["ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'."], "enum_text": "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "stage": "fit", "value": "str", "doc": "The two-sided p-value: 'exact' ('auto' takes it), 'approx' (twice the one-sided tail) or 'asymp' (the limit law). A one-sided p-value is always exact."},
+        "axis", "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The KS statistic, D+, D- or D (a scalar for a 1-D sample)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."},
+        {"name": "statistic_location", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The observation at which the statistic is attained."},
+        {"name": "statistic_sign", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "+1 when the statistic is D+, -1 when it is D- (0 where it is NaN)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "permutation", "text": "ValueError: Invalid value for method: 'permutation'. Must be one of 'auto', 'exact', 'approx', 'asymp'."}}
+    },
+    {
+      "name": "kstest",
+      "python_bunch": {"name": "KstestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the name of a distribution ('norm', 't', 'chi2', 'f', 'beta', 'gamma') the one-sample test, the same answer as ks_1samp; with cdf a second 1-D sample the two-sample test, the same answer as ks_2samp. rvs is a sample: a distribution name or a callable that SciPy would draw one from is refused (draw it with stats.<distribution>.rvs or a RandomStream). Example: kstest([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 0.96875.",
+      "signature": ["rvs", "cdf", "args", "N", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 7}, "aux_counts": [{"address": 1, "count": {"int": 29}}, {"address": 2, "count": {"int": 24}}, {"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "rvs", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample, of any rank for the one-sample test (tested slice by slice along axis), 1-D for the two-sample test."}],
+      "params": [
+        {"name": "cdf", "type": "union", "default": null, "required": true, "pack": {"address": 1}, "forms": [{"accept": "spelling", "spellings": {"norm": 0, "t": 1, "chi2": 2, "f": 3, "beta": 4, "gamma": 5}, "words": {"28": 1, "23": "code"}, "enum_text": "ValueError: kstest: cdf must be 'norm', 't', 'chi2', 'f', 'beta' or 'gamma', or a second sample, got {repr}"}, {"accept": "array", "words": {"28": 2}, "vector_text": "NotImplementedError: kstest: the two-sample test takes 1-D samples; ks_2samp tests column by column"}], "kind_texts": ["TypeError: kstest: cdf must be the name of a distribution or a second sample, got {repr}; a callable is never called (the distribution function is computed in the library)", "TypeError: kstest: cdf must be the name of a distribution or a second sample, got {repr}; a callable is never called (the distribution function is computed in the library)", "TypeError: kstest: cdf must be the name of a distribution or a second sample, got {repr}; a callable is never called (the distribution function is computed in the library)", "", "TypeError: kstest: cdf must be the name of a distribution or a second sample, got None; a callable is never called (the distribution function is computed in the library)", "", ""], "stage": "fit", "value": "str|list|tuple|array", "doc": "The reference distribution by its name in this module, or a second 1-D sample."},
+        "args",
+        {"name": "N", "type": "refuse_unless_default", "default": 20, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: kstest: N is the size of a sample SciPy draws itself; rvs is always the sample here", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int", "doc": "SciPy's size of a sample it draws when rvs is a name or a callable; rvs is always a sample here, so only the default is taken."},
+        {"name": "alternative", "type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "two_sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: Unexpected alternative: {repr}", "ValueError: Unexpected alternative: {repr}", "ValueError: Unexpected alternative: {repr}", "", "ValueError: Unexpected alternative: {repr}"], "enum_text": "ValueError: Unexpected alternative: {str}", "stage": "fit", "value": "str", "doc": "'two-sided', 'less' (the sample's distribution function lies below the other's somewhere) or 'greater' (above)."},
+        {"name": "method", "type": "enum", "default": "auto", "spellings": {"auto": 0, "exact": 1, "approx": 2, "asymp": 3}, "pack": {"int": 22}, "kind_texts": ["ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "", "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'."], "enum_text": "ValueError: Invalid value for method: {repr}. Must be one of 'auto', 'exact', 'approx', 'asymp'.", "stage": "fit", "value": "str", "doc": "How the p-value is computed: 'auto', 'exact', 'approx' (one sample only) or 'asymp', as ks_1samp and ks_2samp read it."},
+        "axis",
+        {"name": "nan_policy", "type": "enum", "default": "propagate", "spellings": {"propagate": 0, "omit": 1, "raise": 2}, "pack": {"int": 21}, "kind_texts": ["ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "", "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."], "enum_text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}.", "stage": "fit", "value": "str", "doc": "'propagate' gives NaN for a slice holding a NaN, 'omit' leaves NaNs out (one sample only), 'raise' refuses."},
+        "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The KS statistic, D+, D- or D (a scalar for a 1-D sample)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."},
+        {"name": "statistic_location", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The observation at which the statistic is attained."},
+        {"name": "statistic_sign", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "+1 when the sample's distribution function lies above the other's there, -1 below (0 where the statistic is NaN)."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: Unexpected alternative: both"}}
+    },
+    {
+      "name": "shapiro",
+      "python_bunch": {"name": "ShapiroResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Shapiro-Wilk test for normality (scipy.stats.shapiro): W compares the sorted sample with the expected normal order statistics (Royston's weights, Algorithm AS R94, as SciPy); a small W speaks against normality. The p-value is Royston's approximation, exact for three values, and may be inaccurate above 5000 values (a warning says so). The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Fewer than three values or a constant sample give NaN. Example: shapiro([0, 1, 5]) has statistic 0.8928571428571429 and pvalue 0.3631.",
+      "signature": ["x", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 8}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample, of any rank."}],
+      "params": [
+        {"name": "axis", "type": "union", "default": null, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x)."},
+        "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The W statistic (a scalar with axis=None)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "normaltest",
+      "python_bunch": {"name": "NormaltestResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "D'Agostino and Pearson's test for normality (scipy.stats.normaltest): the squared z-scores of the sample's skewness and kurtosis, summed, against the chi-square distribution with two degrees of freedom. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the transformations are float64. Fewer than 8 values give NaN. Example: normaltest(x) of 1000 normal draws has a pvalue that is uniform on [0, 1].",
+      "signature": ["a", "axis", "nan_policy", "*", "keepdims", "device"],
+      "entry": {"operation": 9}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample, of any rank."}],
+      "params": ["axis", "nan_policy", "keepdims", "device"],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The sum of the two squared z-scores (a scalar for a 1-D sample)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "jarque_bera",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Jarque-Bera test for normality (scipy.stats.jarque_bera): n / 6 (skewness^2 + excess kurtosis^2 / 4) against the chi-square distribution with two degrees of freedom, meant for samples of more than 2000 values. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: jarque_bera([-1, -1, 1, 1]) has statistic 0.6666666666666666 and pvalue exp(-1/3) = 0.7165.",
+      "signature": ["x", "*", "axis", "nan_policy", "keepdims", "device"],
+      "entry": {"operation": 10}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
+      "arrays": [{"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample, of any rank."}],
+      "params": [
+        {"name": "axis", "type": "union", "default": null, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the observations run (an int, a tuple of ints, or None, the default, which flattens x)."},
+        "nan_policy", "keepdims", "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The test statistic (a scalar with axis=None)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value from the chi-square distribution."}
+      ],
+      "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "drop", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
+    },
+    {
+      "name": "anderson",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Anderson-Darling test that a sample comes from a normal, exponential, logistic or Gumbel distribution whose parameters are fitted to it by maximum likelihood (scipy.stats.anderson). The p-value is interpolated in the published table of critical values, so it lies between the table's smallest and largest significance level. This is SciPy's method='interpolate', here the default (SciPy 1.18 warns without a method, and answers this from 1.19 on); critical_values and significance_level (in percent) are given beside it. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: anderson(x).statistic above critical_values[2] rejects normality at the 5 percent level.",
+      "signature": ["x", "dist", "*", "method", "device"],
+      "entry": {"operation": 11},
+      "arrays": [{"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The sample (1-D)."}],
+      "params": [
+        {"name": "dist", "type": "enum", "default": "norm", "fold": "lower", "spellings": {"norm": 0, "expon": 1, "logistic": 2, "gumbel_r": 3, "gumbel_l": 4, "gumbel": 4, "extreme1": 4}, "refused": {"weibull_min": "NotImplementedError: anderson: dist='weibull_min' (the three-parameter Weibull, whose location, scale and shape are fitted together) is not supported; test log(x - location) against 'gumbel_l' when the location is known"}, "pack": {"int": 23}, "kind_texts": ["TypeError: anderson: dist must be a str, got {repr}", "TypeError: anderson: dist must be a str, got {repr}", "TypeError: anderson: dist must be a str, got {repr}", "", "TypeError: anderson: dist must be a str, got None"], "enum_text": "ValueError: Invalid distribution; dist must be in {'norm', 'expon', 'gumbel_l', 'gumbel_r', 'logistic', 'weibull_min'}.", "stage": "fit", "value": "str", "doc": "The family: 'norm', 'expon', 'logistic', 'gumbel_r', or 'gumbel_l' (also 'gumbel' and 'extreme1')."},
+        {"name": "method", "type": "enum", "default": "interpolate", "spellings": {"interpolate": 0}, "none": 0, "pack": {"int": 22},"kind_texts": ["ValueError: anderson: `method` must be 'interpolate'; a MonteCarloMethod (a simulated null distribution) is not supported", "ValueError: anderson: `method` must be 'interpolate'; a MonteCarloMethod (a simulated null distribution) is not supported", "ValueError: anderson: `method` must be 'interpolate'; a MonteCarloMethod (a simulated null distribution) is not supported", "", ""], "enum_text": "ValueError: anderson: `method` must be 'interpolate'; a MonteCarloMethod (a simulated null distribution) is not supported", "stage": "fit", "value": "str|None", "doc": "How the p-value is computed: 'interpolate' (also None)."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The A^2 statistic."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value interpolated between the table's levels, held to its ends."},
+        {"name": "critical_values", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The table's critical values for this family and sample size, ascending."},
+        {"name": "significance_level", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The critical values' significance levels, in percent."}
+      ],
+      "conformance": {"refusal": {"param": "dist", "kind": "str", "value": "cauchy", "text": "ValueError: Invalid distribution; dist must be in {'norm', 'expon', 'gumbel_l', 'gumbel_r', 'logistic', 'weibull_min'}."}}
+    },
+    {
+      "name": "fisher_exact",
+      "python_bunch": {"name": "SignificanceResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Fisher's exact test on a contingency table (scipy.stats.fisher_exact). For a 2 x 2 table the statistic is the sample odds ratio and the p-value the probability, with the margins fixed, of a table at least as extreme. For another shape, or when method is given, the statistic is the table's probability under fixed margins and the p-value the share of random tables with those margins that are at most as probable, among 9999 (or method's n_resamples); without a method they are drawn from a fixed seed, so a call always answers the same (SciPy draws new ones each time), and the same on the CPU and on every GPU. Example: fisher_exact([[8, 2], [1, 5]]) has statistic 20.0 and pvalue 400 / 11440 = 0.034965034965034965.",
+      "signature": ["table", "alternative", "*", "method", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["table"],
+      "params": [
+        {"name": "alternative", "type": "union", "default": null, "pack": {"int": 20}, "forms": [{"accept": "none", "words": {"20": 0, "31": 0}}, {"accept": "spelling", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "words": {"20": "code", "31": 1}, "enum_text": "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}"}], "kind_texts": ["ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}", "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}", "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}", "", ""], "stage": "fit", "value": "str|None", "doc": "For a 2 x 2 table without a method: 'two-sided' (the default), 'less' or 'greater'; None for any other table."},
+        {"name": "method", "type": "cv", "default": null, "roles": ["spec"], "role_text": "ValueError: fisher_exact: `method` must be None or an instance of `mojolearn.PermutationMethod` or `mojolearn.MonteCarloMethod`, got {nested}", "pack": {"int": 30}, "kind_texts": ["ValueError: fisher_exact: `method` must be None or an instance of `mojolearn.PermutationMethod` or `mojolearn.MonteCarloMethod`, got {type}", "ValueError: fisher_exact: `method` must be None or an instance of `mojolearn.PermutationMethod` or `mojolearn.MonteCarloMethod`, got {type}", "ValueError: fisher_exact: `method` must be None or an instance of `mojolearn.PermutationMethod` or `mojolearn.MonteCarloMethod`, got {type}", "ValueError: fisher_exact: `method` must be None or an instance of `mojolearn.PermutationMethod` or `mojolearn.MonteCarloMethod`, got {type}", ""], "stage": "fit", "value": "estimator|None", "doc": "None, or a MonteCarloMethod or PermutationMethod whose n_resamples and rng the random tables take (both draw tables with the observed margins)."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The sample odds ratio (2 x 2; NaN when a margin is 0), or the table's probability."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}"}}
+    },
+    {
+      "name": "barnard_exact",
+      "python_bunch": {"name": "BarnardExactResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Barnard's exact test on a 2 x 2 contingency table (scipy.stats.barnard_exact), the column totals fixed: the statistic is the Wald statistic of the two columns' proportions, and the p-value the largest probability, over the unknown common proportion, of a table at least as extreme. That maximum is sought from n evenly spaced proportions (SciPy's own points, the start of a Sobol sequence, sorted) and refined around each local one, in one fixed order in float64, so the same bits come out on the CPU and on every GPU. Example: barnard_exact([[2, 0], [0, 2]]) has statistic 2.0 and pvalue 0.125.",
+      "signature": ["table", "alternative", "pooled", "n", "*", "device"],
+      "entry": {"operation": 13},
+      "arrays": ["table"],
+      "params": [
+        "alternative",
+        {"name": "pooled", "type": "truthy", "default": true, "pack": {"int": 26}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Whether the Wald statistic pools the two columns' variance."},
+        {"name": "n", "type": "number", "default": 32, "pack": {"int": 27}, "truncate": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: Number of points `n` must be strictly positive, found {repr}"}, "kind_texts": ["", "", "", "TypeError: n must be an integer, got {repr}", "TypeError: n must be an integer, got None"], "stage": "fit", "value": "int", "doc": "The number of proportions the search starts from, rounded up to a power of two."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The Wald statistic (NaN when a column is empty)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value (1 when a column is empty)."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}, found 'both'"}}
+    },
+    {
+      "name": "boschloo_exact",
+      "python_bunch": {"name": "BoschlooExactResult", "tuple": ["statistic", "pvalue"]},
+      "doc": "Boschloo's exact test on a 2 x 2 contingency table (scipy.stats.boschloo_exact), the column totals fixed: Fisher's one-sided exact p-value is the statistic, and the p-value the largest probability, over the unknown common proportion, of a table whose Fisher p-value is at most as large; 'two-sided' doubles the smaller one-sided p-value. The maximum is sought as barnard_exact's, so the same bits come out on the CPU and on every GPU. Example: boschloo_exact([[2, 0], [0, 2]], alternative='greater') has statistic 1 / 6 = 0.16666666666666666 and pvalue 0.0625.",
+      "signature": ["table", "alternative", "n", "*", "device"],
+      "entry": {"operation": 14},
+      "arrays": ["table"],
+      "params": [
+        "alternative",
+        {"name": "n", "type": "number", "default": 32, "pack": {"int": 27}, "truncate": true, "min": {"value": 1, "inclusive": true, "text": "ValueError: Number of points `n` must be strictly positive, found {repr}"}, "kind_texts": ["", "", "", "TypeError: n must be an integer, got {repr}", "TypeError: n must be an integer, got None"], "stage": "fit", "value": "int", "doc": "The number of proportions the search starts from, rounded up to a power of two."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Fisher's one-sided p-value of the table (for 'two-sided', of the side taken; NaN when a column is empty)."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value (NaN when a column is empty)."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: `alternative` should be one of {'two-sided', 'less', 'greater'}, found 'both'"}}
+    },
+    {
+      "name": "binomtest",
+      "python_bunch": {"name": "BinomTestResult", "tuple": ["statistic", "pvalue"], "methods": {"proportion_ci": {"function": "binomtest_proportion_ci", "arrays": ["k", "n"], "carry": ["alternative"]}}},
+      "doc": "Exact test that the probability of success is p, given k successes in n trials (scipy.stats.binomtest). The statistic is k / n; the p-value is the binomial tail on the alternative's side, or for 'two-sided' the probability of all counts no more likely than k (within SciPy's relative 1e-7). k, n and p are numbers; values that are no counts with 0 <= k <= n, n >= 1, or a p outside [0, 1], give NaN, as SciPy 1.18 does. The result's proportion_ci(confidence_level, method) is the confidence interval of the proportion. Example: binomtest(3, 15, 0.1, alternative='greater') has statistic 0.2 and pvalue 0.1840610691063912.",
+      "signature": ["k", "n", "p", "alternative", "*", "device"],
+      "entry": {"operation": 15},
+      "arrays": [],
+      "params": [
+        {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 33}, "integral_only": true, "kind_texts": ["", "TypeError: k must be an integer.", "TypeError: k must be an integer.", "TypeError: k must be an integer.", "TypeError: k must be an integer."], "stage": "fit", "value": "int", "doc": "The number of successes."},
+        {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 27}, "integral_only": true, "kind_texts": ["", "TypeError: n must be an integer.", "TypeError: n must be an integer.", "TypeError: n must be an integer.", "TypeError: n must be an integer."], "stage": "fit", "value": "int", "doc": "The number of trials."},
+        {"name": "p", "type": "number", "default": 0.5, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: p must be a number, got {repr}", "TypeError: p must be a number, got None"], "stage": "fit", "value": "int|float", "doc": "The probability of success under the null hypothesis."},
+        {"name": "alternative", "type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: alternative ({repr}) not recognized; must be 'two-sided', 'less' or 'greater'", "ValueError: alternative ({repr}) not recognized; must be 'two-sided', 'less' or 'greater'", "ValueError: alternative ({repr}) not recognized; must be 'two-sided', 'less' or 'greater'", "", "ValueError: alternative ({repr}) not recognized; must be 'two-sided', 'less' or 'greater'"], "enum_text": "ValueError: alternative ({repr}) not recognized; must be 'two-sided', 'less' or 'greater'", "stage": "fit", "value": "str", "doc": "The alternative hypothesis: 'two-sided', 'less' or 'greater'."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "statistic", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The estimated proportion k / n."},
+        {"name": "pvalue", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The p-value."},
+        {"name": "k", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of successes, as given."},
+        {"name": "n", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The number of trials, as given."}
+      ],
+      "conformance": {"refusal": {"param": "alternative", "kind": "str", "value": "both", "text": "ValueError: alternative ('both') not recognized; must be 'two-sided', 'less' or 'greater'"}}
+    },
+    {
+      "name": "binomtest_proportion_ci",
+      "python_bunch": {"name": "ConfidenceInterval", "tuple": ["low", "high"]},
+      "note": "the C form of BinomTestResult.proportion_ci(confidence_level=0.95, method='exact'), as pearsonr_confidence_interval is of PearsonRResult's: a C name for a method of a result object, over the result's k and n.",
+      "doc": "Confidence interval of the success probability after k successes in n trials (BinomTestResult.proportion_ci): 'exact' (Clopper-Pearson), 'wilson', or 'wilsoncc' (Wilson's with continuity correction); one-sided for alternative 'less' (from 0) or 'greater' (to 1). Example: binomtest_proportion_ci(0, 10, method='exact', alternative='less') is (0.0, 1 - 0.05^(1/10)) = (0.0, 0.2589).",
+      "signature": ["k", "n", "confidence_level", "method", "*", "alternative", "device"],
+      "entry": {"operation": 16},
+      "arrays": [
+        {"name": "k", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The numbers of successes (a binomtest result's k)."},
+        {"name": "n", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The numbers of trials, in k's shape."}
+      ],
+      "params": [
+        {"name": "confidence_level", "type": "number", "default": 0.95, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: confidence_level must be a number, got {repr}", "TypeError: confidence_level must be a number, got None"], "min": {"value": 0, "inclusive": true, "text": "ValueError: confidence_level ({repr}) must be in the interval [0, 1]."}, "max": {"value": 1, "inclusive": true, "text": "ValueError: confidence_level ({repr}) must be in the interval [0, 1]."}, "stage": "fit", "value": "int|float", "doc": "The confidence level, in [0, 1]."},
+        {"name": "method", "type": "enum", "default": "exact", "spellings": {"exact": 0, "wilson": 1, "wilsoncc": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: method ({repr}) must be one of 'exact', 'wilson' or 'wilsoncc'.", "ValueError: method ({repr}) must be one of 'exact', 'wilson' or 'wilsoncc'.", "ValueError: method ({repr}) must be one of 'exact', 'wilson' or 'wilsoncc'.", "", "ValueError: method ({repr}) must be one of 'exact', 'wilson' or 'wilsoncc'."], "enum_text": "ValueError: method ({repr}) must be one of 'exact', 'wilson' or 'wilsoncc'.", "stage": "fit", "value": "str", "doc": "The interval's method: 'exact', 'wilson' or 'wilsoncc'."},
+        "alternative", "device"
+      ],
+      "outputs": [
+        {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bound, in k's shape."},
+        {"name": "high", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The upper bound, in k's shape."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "wald", "text": "ValueError: method ('wald') must be one of 'exact', 'wilson' or 'wilsoncc'."}}
+    }
+  ]
+}
