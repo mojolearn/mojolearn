@@ -208,7 +208,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     if given:
         r.write(DS_LEN, _unit_words(call.array(2), limits, whole, n))
     elif init == 1:
-        r.points(sobol_table(n, True, call.seed()), 0, members, DS_LEN)
+        r.points(sobol_table(n, True, call.seed(), on_device=DEVICE), 0, members, DS_LEN)
     elif init == 2:
         r.points(halton_table(n, True, call.seed()), 0, members, DS_LEN)
     else:
@@ -707,7 +707,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     q[PQ_PLAN] = Int32(block_put(a, plan))
     q[PQ_SLOTS] = Int32(plan_slots(plan))
     q[PQ_ROOM] = Int32(room)
-    var table = sobol_table(n, False, UInt64(0)) if sobol else halton_table(n, False, UInt64(0))
+    var table = sobol_table(n, False, UInt64(0), on_device=DEVICE) if sobol else halton_table(n, False, UInt64(0))
     var pairs = List[Float32](capacity=2 * n)
     for j in range(n):  # admission: the variables' bounds
         pairs.append(limits[j])

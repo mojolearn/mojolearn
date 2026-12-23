@@ -756,6 +756,14 @@ def _latin_tables(slot: _SlotPtr, n: Int, count: Int, mut tables: List[QmcTable]
     return 0
 
 
+def _sequence(kind: Int, d: Int, scramble: Bool, seed: UInt64, bits: Int) raises -> QmcTable:
+    """The table of a Sobol (of `bits` bits) or Halton sequence, in the form this library's column draws from. Once per
+    engine."""
+    if kind == RANDSTREAM_KIND_SOBOL:
+        return sobol_table(d, scramble, seed, bits, on_device=not MEMBER_ROUTE_COLUMN_HOST)
+    return halton_table(d, scramble, seed)
+
+
 def _engine_like(slot: _SlotPtr, seed: UInt64, bits: Int) raises -> RandStreamSlot:
     """A new engine of `slot`'s class and parameters, scrambled (SciPy's `_init_quad`), of its own seed: the caller's own, in
     no store."""
@@ -766,8 +774,7 @@ def _engine_like(slot: _SlotPtr, seed: UInt64, bits: Int) raises -> RandStreamSl
     own.limit = slot[].limit
     own.improve = slot[].improve
     if own.kind == RANDSTREAM_KIND_SOBOL or own.kind == RANDSTREAM_KIND_HALTON:
-        var table = sobol_table(own.d, True, seed, bits) if own.kind == RANDSTREAM_KIND_SOBOL else halton_table(own.d, True,
-                                                                                                                seed)
+        var table = _sequence(own.kind, own.d, True, seed, bits)
         swap(own.table, table.words)
     else:
         own.table = [slot[].table[0], UInt32(1)]  # (a LatinHypercube's: its strength, scrambled)
@@ -848,11 +855,11 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
         slot[].state[3] = Int64(slot[].generated)
     else:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("qmc_quad"))
-        tables.append(sobol_table(d, True, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, seed))
+        tables.append(_sequence(kind, d, True, seed, bits))
     var spawn = rs_stream(seed, RS_TAG_SPAWN)
     for k in range(1, count):  # driver-loop: over the engines (one an estimate)
         var own = _spawned(spawn, k)
-        tables.append(sobol_table(d, True, own, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, own))
+        tables.append(_sequence(kind, d, True, own, bits))
     return first
 
 
@@ -955,8 +962,7 @@ def _new(call: _CallPtr) raises:
         var scramble = w.word(QMC_W_SCRAMBLE, 1.0) != 0.0
         var seed = _qmc_seed(w, kind, scramble)
         var bits = Int(w.word(QMC_W_BITS, Float64(QMC_BITS_DEFAULT)))  # Sobol's (the schema checked 1 .. 64)
-        var table = sobol_table(d, scramble, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, scramble,
-                                                                                                              seed)
+        var table = _sequence(kind, d, scramble, seed, bits)
         slot.d = d
         slot.seed = seed
         slot.limit = Int(table.limit)
@@ -1289,7 +1295,7 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
             raise Error("ValueError: Dimension of `engine` must be 1.")
         return
     var seed = _qmc_seed(w, slot.kind, True)
-    var table = sobol_table(engine_d, True, seed, QMC_BITS_DEFAULT)
+    var table = _sequence(RANDSTREAM_KIND_SOBOL, engine_d, True, seed, QMC_BITS_DEFAULT)
     var own = RandStreamSlot()
     own.kind = RANDSTREAM_KIND_SOBOL
     own.d = engine_d
