@@ -1043,6 +1043,28 @@ def expectation_lines(expect, where):
         if not isinstance(x, dict) or not isinstance(x.get("name"), str):
             raise TableError("%s: an expectation is {name, values | text | contains, tolerance, dtype, shape}" % where)
         form, values, text = 0, [], ""
+        # audit w749a: an expectation of ONE COLUMN ("column": "cpu" | "gpu"; core/verify_types.mojo
+        # VERIFY_EXPECT_ON_CPU / _ON_GPU) and an output the call must NOT answer on it ("absent": true), so a
+        # function's verify test can state its "notices" present on a GPU library and absent on the CPU one
+        # (core/host_ran.mojo). The column is a bit of the entry's form; an entry of both columns has neither.
+        column = x.get("column", "any")
+        if column not in EXPECT_COLUMN_BITS:
+            raise TableError("%s: expectation %s states column %r, which is \"cpu\", \"gpu\" or \"any\"" % (
+                where, x["name"], column))
+        if column != "any" or x.get("absent"):
+            rest = {k: v for k, v in x.items() if k not in ("column", "absent")}
+            if x.get("absent"):
+                if set(rest) - {"name", "note"}:
+                    raise TableError("%s: an absence is one expectation of its own: {name, absent: true, column}"
+                                     % where)
+                lines += entry_lines(x["name"], EXPECT_ABSENT | EXPECT_COLUMN_BITS[column], [], 0, "", -1, None)
+                continue
+            marked = "    lane.expect_forms.append("
+            for line in expectation_lines([rest], where):
+                if line.startswith(marked):
+                    line = "%s%d)" % (marked, int(line[len(marked):-1]) | EXPECT_COLUMN_BITS[column])
+                lines.append(line)
+            continue
         stated = [k for k in ("range", "column_zeros") if k in x]
         if stated:
             if len(x) != 2 or (stated[0] == "range" and len(x["range"]) != 2):
@@ -1132,6 +1154,11 @@ MEMBER_DTYPE_CODES = {w: DTYPE_CODES[w] for w in ("F32", "F64", "I32", "I64", "U
                                                    "TEXT", "BOOL")}
 #: an output the call answers under no name (core/verify_types.mojo VERIFY_EXPECT_ABSENT: the same number)
 EXPECT_ABSENT = 1024
+#: audit w749a: an entry of one column (core/verify_types.mojo VERIFY_EXPECT_ON_CPU / _ON_GPU: the same numbers), by
+#: an expectation's "column" word
+EXPECT_ON_CPU = 4096
+EXPECT_ON_GPU = 8192
+EXPECT_COLUMN_BITS = {"any": 0, "cpu": EXPECT_ON_CPU, "gpu": EXPECT_ON_GPU}
 #: lane w701b: each column's count of zeros (core/verify_types.mojo VERIFY_EXPECT_COLUMN_ZEROS: the same number)
 EXPECT_COLUMN_ZEROS = 2048
 #: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
@@ -1162,8 +1189,16 @@ def member_entries(x):
     extra = sorted(k for k in x if k not in MEMBER_CARRIED_KEYS)
     if extra:
         return [], "checks %s" % ", ".join(extra)
-    if x.get("column", "any") != "any":
+    # audit w749a: an expectation of ONE COLUMN ("column": "cpu" | "gpu") is carried too, as a bit of every entry's
+    # form (core/verify_types.mojo VERIFY_EXPECT_ON_CPU / _ON_GPU: the other column's library skips the entry). It
+    # stayed the C runner's alone before, so no verify test could state "this notice is present on a GPU and absent
+    # on the CPU"
+    if x.get("column", "any") not in EXPECT_COLUMN_BITS:
         return [], "column %s" % x["column"]
+    if x.get("column", "any") != "any":
+        entries, why = member_entries({k: v for k, v in x.items() if k != "column"})
+        bit = EXPECT_COLUMN_BITS[x["column"]]
+        return [(n, f | bit, v, t, s, d, sh) for n, f, v, t, s, d, sh in entries], why
     if x.get("rtol") or x.get("abs"):
         return [], "rtol / abs"
     texts = [x.get("text", "")] + list(x.get("contains") or [])
@@ -1694,11 +1729,25 @@ def _attribute_expects(lane, src, e, fixtures, by_class=None):
     # values of its fitted attributes worked by hand on its fixture, judged on the attribute's elements read through
     # mojolearn_estimator_attribute (core/verify_run.mojo `_attributes_judge`), after the schema's shape entries
     for x in src.get("expect_attributes") or []:
-        if "contains" in x:  # (lane w732) phrases a TEXT attribute holds
-            out.append({"of": x["of"], "contains": list(x["contains"]), "_call": VERIFY_CALL_ATTRIBUTES})
+        if "contains" in x or x.get("absent"):
+            # (lane w732) phrases a TEXT attribute holds. Audit w749a: or an attribute the state must NOT answer
+            # ("absent": true), and either for one column only ("column": "cpu" | "gpu"). The attribute "notices" is
+            # the state's fit notices (core/verify_run.mojo `_attributes_judge`): {"of": "notices", "contains": [...],
+            # "column": "gpu"} beside {"of": "notices", "absent": true, "column": "cpu"} states that a GPU library
+            # says a part ran on the CPU (core/host_ran.mojo) and the CPU library says nothing
+            worded = {"of": x["of"], "_call": VERIFY_CALL_ATTRIBUTES}
+            if x.get("absent"):
+                worded["absent"] = True
+            else:
+                worded["contains"] = list(x["contains"])
+            if "column" in x:
+                worded["column"] = x["column"]
+            out.append(worded)
             continue
         stated = {"of": x["of"], "values": list(x["values"]), "tolerance": x.get("tolerance", 0.0),
                   "_call": VERIFY_CALL_ATTRIBUTES}
+        if "column" in x:
+            stated["column"] = x["column"]  # audit w749a: an attribute's values on one column (execution_'s words)
         for key in ("dtype", "shape"):
             if key in x:
                 stated[key] = x[key]

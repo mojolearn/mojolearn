@@ -71,6 +71,15 @@ comptime VERIFY_EXPECT_ABSENT = 1024
 #: lane w701b: every column of a rank-2 field holds exactly the one stated count of zeros (torch.nn.init.sparse_: the
 #: rule fixes how many, a random stream which); any other element is a number other than 0
 comptime VERIFY_EXPECT_COLUMN_ZEROS = 2048
+#: audit w749a (AGENTS.md "A result can say which solver ran and where, so a verify test reads it"): AN ENTRY OF ONE
+#: COLUMN. The entry is judged only by the CPU library (ON_CPU) or only by a GPU library (ON_GPU); the other column
+#: skips it (core/verify_run.mojo `_entry_here`, a compile-time word of the library). It is how a test states "this
+#: notice is present on a GPU and absent on the CPU" (a part a GPU library computed on the CPU says so:
+#: core/host_ran.mojo), the one expectation that may differ between columns: the notice says where the work ran. A
+#: case's "column": "cpu" | "gpu" (tools/ops/gen_verify_table.py `member_entries`, `expectation_lines`), which the C
+#: runner of the member cases already reads. Bits beside the form's own; nothing of them enters a digest.
+comptime VERIFY_EXPECT_ON_CPU = 4096
+comptime VERIFY_EXPECT_ON_GPU = 8192
 #: VerifyLane.expect_calls' word of an entry that judges a FITTED ATTRIBUTE of the lane's state (a fit-only lane: its
 #: digest is the fitted state): the entry's name is the attribute, its shape is compared with the attribute's run-time
 #: shape read through mojolearn_estimator_attribute_shape_n (core/verify_run.mojo `_attributes_judge`); -1 is the

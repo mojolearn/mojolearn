@@ -290,6 +290,8 @@ from core.verify_types import (
     VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
     VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
+from core.verify_types import VERIFY_EXPECT_ON_CPU, VERIFY_EXPECT_ON_GPU  # audit w749a: an entry of one column
+from core.verify_c import verify_c_notices  # audit w749a: a fitted state's notices as the attribute "notices"
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
 from core.result_array import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # `_one_public`: a member case's "" output
@@ -3060,6 +3062,17 @@ def _has_call_entries(lane: VerifyLane, call: Int) -> Bool:
     return False
 
 
+@always_inline
+def _entry_here(form: Int) -> Bool:
+    """Whether an expectation of form `form` is this library's to judge (audit w749a; core/verify_types.mojo
+    VERIFY_EXPECT_ON_CPU / _ON_GPU): an entry of the other column is skipped. The column is the library's own
+    compile-time word; an entry of both columns (neither bit) is always judged."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return (form & VERIFY_EXPECT_ON_GPU) == 0
+    else:
+        return (form & VERIFY_EXPECT_ON_CPU) == 0
+
+
 def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], call: Int = -1) raises:
     """Every expectation of `lane` against one call's outputs: its visible scalars (`scalars`, rank-0 float64 fields
     by name: `_function_c`) and its RESULT's fields (`fields`), each by name (the old oracle's "": the first numeric
@@ -3078,6 +3091,8 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
         var form = lane.expect_forms[e]
         if _entry_call(lane, e) != call:
             pass  # another call's entry: its values and extents are skipped below
+        elif not _entry_here(form):
+            pass  # (audit w749a) the other column's entry: skipped the same way
         elif (form & VERIFY_EXPECT_LEADING) != 0:
             # the RESULT's first numeric field; a call whose RESULT holds none answers its value word (`_value_scalars`:
             # Sequential.evaluate's loss, Session.equal's 1.0 / 0.0), the word its digest reads (`_call_part`). Lane w721
@@ -3157,13 +3172,35 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
         var cls = member_state_find(handle)[].record.name.copy()
         var fields = List[ResultArray]()
         for e in range(len(lane.expect_names)):  # small-loop(the lane's expectations: the class's few attributes)
-            if _entry_call(lane, e) != VERIFY_CALL_ATTRIBUTES:
-                continue
+            if _entry_call(lane, e) != VERIFY_CALL_ATTRIBUTES or not _entry_here(lane.expect_forms[e]):
+                continue  # (audit w749a: the other column's entry reads nothing)
             var seen = False
             for q in range(len(fields)):  # small-loop(the fields read so far: a few attributes)
                 if fields[q].name == lane.expect_names[e]:
                     seen = True
             if seen:
+                continue
+            if lane.expect_names[e] == RESULT_NOTICES:
+                # audit w749a: THE STATE'S NOTICES as the attribute "notices" (the name a function's RESULT gives its
+                # own): the warnings the last fit left, read through mojolearn_estimator_notice as a caller reads
+                # them (core/verify_c.mojo `verify_c_notices`), one TEXT field, a newline after each. A state with no
+                # notice has no such field, so an entry that states the notice absent holds and one that states a
+                # phrase of it is WRONG. With "column" it is how a test reads where a part ran (core/host_ran.mojo:
+                # a GPU library that computed a data-sized part on the CPU says so; the CPU library says nothing).
+                # One read per test that names it, after the fit.
+                var texts = List[String]()
+                var categories = List[Int]()
+                verify_c_notices(member_state_find(handle)[].family, handle, texts, categories)
+                if len(texts) > 0:
+                    var joined = List[UInt8]()
+                    for i in range(len(texts)):  # small-loop(one fit's warnings: a handful)
+                        var raw = texts[i].as_bytes()
+                        for b in range(len(raw)):  # small-loop(one warning's text)
+                            joined.append(raw[b])
+                        joined.append(UInt8(10))
+                    var one_text = List[Int](length=1, fill=len(joined))
+                    fields.append(result_shaped(String(RESULT_NOTICES), RESULT_DTYPE_TEXT, one_text, joined^))
+                _ = len(categories)
                 continue
             var dot = lane.expect_names[e].find(".")
             if dot > 0:

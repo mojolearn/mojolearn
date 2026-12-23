@@ -11077,6 +11077,9 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 #: tolerance (0: the same float64 bits), its dtype (F32 / F64 / I32 / I64) and its shape (extents; -1 any); a TEXT
 #: attribute's entry is {"of", "contains": [phrases]} instead (lane w732)
 EXPECT_ATTRIBUTE_KEYS = {"of", "values", "tolerance", "dtype", "shape", "note"}
+#: audit w749a: the name under which an "expect_attributes" entry states the fitted state's notices (the name a
+#: function's RESULT gives its own notices field: core/result_array.mojo RESULT_NOTICES)
+EXPECT_NOTICES = "notices"
 
 
 def _expect_attributes(x, w, by_class):
@@ -11116,19 +11119,36 @@ def _expect_attributes(x, w, by_class):
     texts = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("dtype") == "text"}
     out = []
     for o in ex:
+        # audit w749a: an entry may be one column's ("column": "cpu" | "gpu": only that library judges it,
+        # core/verify_types.mojo VERIFY_EXPECT_ON_CPU / _ON_GPU), and "notices" names the state's fit notices (the
+        # warnings mojolearn_estimator_notice answers, read as one TEXT field: core/verify_run.mojo
+        # `_attributes_judge`), which an entry states by a phrase ("contains") or as absent ("absent": true). It is
+        # how a test reads that a GPU library says a part ran on the CPU (core/host_ran.mojo) and the CPU library
+        # says nothing.
+        if isinstance(o, dict) and o.get("column", "cpu") not in ("cpu", "gpu"):
+            problem(w, "expect_attributes entry %r: column is \"cpu\" or \"gpu\"" % (o,))
+            return None
+        if isinstance(o, dict) and o.get("absent") is True:
+            if set(o) - {"of", "absent", "note", "column"} or o.get("of") != EXPECT_NOTICES:
+                problem(w, "expect_attributes entry %r is {of: \"notices\", absent: true, column}" % (o,))
+                return None
+            out.append({k: o[k] for k in ("of", "absent", "column") if k in o})
+            continue
         if isinstance(o, dict) and "contains" in o:
             # lane w732: the phrases a TEXT attribute holds (a boosting model's model_)
             phrases = o["contains"]
-            if (set(o) - {"of", "contains", "note"} or o.get("of") not in texts or not isinstance(phrases, list)
+            if (set(o) - {"of", "contains", "note", "column"}
+                    or (o.get("of") not in texts and o.get("of") != EXPECT_NOTICES) or not isinstance(phrases, list)
                     or not phrases or not all(isinstance(t, str) and t for t in phrases)):
-                problem(w, "expect_attributes entry %r is {of: a text attribute %s declares, contains: [phrases]}"
-                        % (o, x.get("estimator")))
+                problem(w, "expect_attributes entry %r is {of: a text attribute %s declares or \"notices\", "
+                           "contains: [phrases], column}" % (o, x.get("estimator")))
                 return None
-            out.append({"of": o["of"], "contains": list(phrases)})
+            out.append(dict({"of": o["of"], "contains": list(phrases)},
+                            **({"column": o["column"]} if "column" in o else {})))
             continue
         values = o.get("values") if isinstance(o, dict) else None
         tol = o.get("tolerance", 0.0) if isinstance(o, dict) else None
-        if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS or o.get("of") not in declared
+        if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS - {"column"} or o.get("of") not in declared
                 or not isinstance(values, list) or not values
                 or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values)
                 or not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0
@@ -11143,6 +11163,8 @@ def _expect_attributes(x, w, by_class):
             entry["dtype"] = o["dtype"]
         if "shape" in o:
             entry["shape"] = [int(s) for s in o["shape"]]
+        if "column" in o:
+            entry["column"] = o["column"]  # audit w749a
         out.append(entry)
     cc = e.get("conformance_construct") or {}
     given = x.get("construct") if isinstance(x.get("construct"), dict) else {}
