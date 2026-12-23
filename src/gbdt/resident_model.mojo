@@ -922,7 +922,9 @@ struct GbdtModelRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-comptime GBDT_MODEL_REGISTRY = SharedSlot[GbdtModelRegistry, ( "MojolearnGbdtResidentModelIdenticalV1" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGbdtResidentModelFastV1" )]
+# V2 / 2 (lane w707b, 2026-12-22): the model an entry holds gained `bias_rest` (gbdt/models/oblivious_model.mojo
+# TAdditiveModel: each further output column's own starting point); the names and the version argument moved together.
+comptime GBDT_MODEL_REGISTRY = SharedSlot[GbdtModelRegistry, ("MojolearnGbdtResidentModelIdenticalV2" if GLOBAL_NUMERIC_MODE == 1 else "MojolearnGbdtResidentModelFastV2"), 2]
 
 
 def gbdt_resident_prepare(text: String) raises -> Int:

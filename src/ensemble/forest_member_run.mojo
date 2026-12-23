@@ -652,6 +652,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 # FM_BLOCK_NODE_MOMENTS, in the walk), the out-of-bag ExtraTrees words and `tree_i64` / `tree_f64` /
 # `tree_impurity_note` (tree_ at its first read); the four names and the version argument moved together (RUN OWED:
 # --record-slots). A file written before the moments loads; its tree_ raises AttributeError.
+# V17 / 17 (lane w665a, 2026-12-22): the slot gained `imp_acc` (THE IMPORTANCE ACCUMULATOR, which a warm start adds to).
+# V18 / 18 (lane w707a, 2026-12-22): the slot gained `ccp_alphas` / `ccp_impurities` (cost_complexity_pruning_path); the
+# four names and the version argument moved together (the layout is recorded with --record-slots).
 
 
 struct _ForestStore[name: StaticString]:
@@ -664,7 +667,7 @@ struct _ForestStore[name: StaticString]:
     through a generic from outside it, with no precedent in the tree). Each forward is inlined: the call costs what
     `MemberStore`'s own does."""
 
-    comptime S = MemberStore[ForestMemberSlot, Self.name, 17, "forest", _CHUNK, _INDEX_SPAN]
+    comptime S = MemberStore[ForestMemberSlot, Self.name, 18, "forest", _CHUNK, _INDEX_SPAN]
 
     @staticmethod
     @always_inline
