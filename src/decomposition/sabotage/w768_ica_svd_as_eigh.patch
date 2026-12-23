@@ -1,12 +1,12 @@
 diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
 --- a/decomposition/xdecomp_member.mojo
 +++ b/decomposition/xdecomp_member.mojo
-@@ -1899,7 +1899,7 @@
+@@ -1896,7 +1896,7 @@
          sources if project else spare,
          n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
          Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
--        _address(slot, 4), history, Int(fit_option(call, _ICA_FIT_OPTION_WHITEN_SOLVER)),
-+        _address(slot, 4), history, 0,  # SABOTAGE w768-ica-svd-as-eigh: every FastICA fit whitens by 'eigh' whatever whiten_solver says
-         Int(floored.unsafe_ptr()))
+-        _address(slot, 4), history, Int(fit_option(call, _ICA_FIT_OPTION_WHITEN_SOLVER)))
++        _address(slot, 4), history, 0)  # SABOTAGE w768-ica-svd-as-eigh: every FastICA fit whitens by 'eigh' whatever whiten_solver says
      var iterations = ica_fit_call(call[].route.entry, request)
-     slot[].ica_floored = floored[0] != 0
+     slot[].ica_floored = iterations < 0  # the 'eigh' whitening raised an eigenvalue to its floor (audit w768a)
+     if iterations < 0:

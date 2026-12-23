@@ -1886,8 +1886,6 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
     # only receives it): scalars word 5
     var loop_ns = List[Int](length=1, fill=0)
-    # 1 when the 'eigh' whitening raised an eigenvalue to its floor (audit w768a)
-    var floored = List[Int](length=1, fill=0)
     # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row [lim] a fixed-point
     # iteration (parallel: max_iter rows; deflation: max_iter per component, each closed by end_group)
     var deflation = Int(slot[].words[3]) != 0
@@ -1899,10 +1897,11 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
         Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
-        _address(slot, 4), history, Int(fit_option(call, _ICA_FIT_OPTION_WHITEN_SOLVER)),
-        Int(floored.unsafe_ptr()))
+        _address(slot, 4), history, Int(fit_option(call, _ICA_FIT_OPTION_WHITEN_SOLVER)))
     var iterations = ica_fit_call(call[].route.entry, request)
-    slot[].ica_floored = floored[0] != 0
+    slot[].ica_floored = iterations < 0  # the 'eigh' whitening raised an eigenvalue to its floor (audit w768a)
+    if iterations < 0:
+        iterations = -iterations - 1
     if history != 0:
         slot[].history.finish_groups(0)  # deflation: the component column (0-based); parallel: no groups, no column
     slot[].count = nc

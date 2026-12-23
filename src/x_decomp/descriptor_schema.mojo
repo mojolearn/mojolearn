@@ -137,7 +137,7 @@ comptime XD_R_SIGNS = 73          # a: [r, c] i: [n]
 # parameter list and one float list per call), appended. Typed requests and
 # their packing: core/decomp_factor_api.mojo; bodies:
 # x_decomp/descriptor_factor_ops.mojo (both images, one generic body).
-comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none), unmixing W out (nc x nc f32; 0: none; lane w520-s3a), history (0: none), eigh floor flag out(int64; 0: none)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project, whiten_solver (0 eigh, 1 svd), X pool id] f: [alpha, tol] -> n_iter
+comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none), unmixing W out (nc x nc f32; 0: none; lane w520-s3a), history (0: none)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project, whiten_solver (0 eigh, 1 svd), X pool id] f: [alpha, tol] -> n_iter
 comptime XD_ICA_PROJECT = 75      # a: [x, matrix, mean, dst] i: [inverse, n, width, rows, whiten]
 comptime XD_FA_FIT = 76           # a: [x, psi0, components, noise, mean, loglike(f64), loop ns out] i: [n, d, nc, max_iter, rotation, randomized (svd_method), iterated_power, seed, X pool id] f: [tol] -> n_iter
 comptime XD_FA_QUERY = 77         # a: [x, components, noise, mean, dst, value out(f64)] i: [op, n, d, nc]

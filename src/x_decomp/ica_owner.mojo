@@ -73,7 +73,7 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     algo: Int, fun: Int, max_iter: Int, alpha: Float64, tol: Float64, project: Bool,
     components_out: F32Ptr, mixing_out: F32Ptr, whitening_out: F32Ptr, mean_out: F32Ptr, sources_out: F32Ptr,
     loop_word: Int = 0, x_dev: Int = -1, unmixing_word: Int = 0, history: Int = 0,
-    whiten_solver: Int = ICA_WHITEN_EIGH, floored_word: Int = 0,
+    whiten_solver: Int = ICA_WHITEN_EIGH,
 ) raises -> Int:
     """`_fit(X, project)`. whiten: 0 False, 1 'unit-variance', 2
     'arbitrary-variance'. Writes components (nc x d, or the unmixing matrix
@@ -84,9 +84,9 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     unit-variance rescale; scikit-learn's `_unmixing`, which `fastica` returns): the matrix the components are made
     from, copied once, no extra pass.
     Returns n_iter_. `loop_word`: when nonzero, the host address of one Int
-    that receives the fixed-point loop's nanoseconds (`fit_loop_`). `floored_word` (audit w768a): when nonzero, the
-    host address of one Int that receives 1 when 'eigh' raised an eigenvalue to its floor (scikit-learn's
-    `degenerate_idx`, any of all the features' values, kept or not), which its caller tells the user."""
+    that receives the fixed-point loop's nanoseconds (`fit_loop_`). THE ANSWER'S SIGN (audit
+    w768a): -(n_iter_ + 1) when 'eigh' raised an eigenvalue to its floor (scikit-learn's `degenerate_idx`, any of all
+    the features' values, kept or not), which the caller tells the user; no address is written for it."""
     # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold the XDecomp member took on the device; the
     # caller owns it, not this kit's ledger), -1: the host X. Every kit step is on the device on a GPU binding
     # either way (RKit), so the route and the bits are the host-X route's.
@@ -99,6 +99,7 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var x1: Int
         var k_mat = -1
         var mean = -1
+        var floored = False
         if whiten != 0:
             mean = kit_colmean(kit, m)
             xc = kit.ew(OP_SUB, m, mean)
@@ -112,10 +113,8 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
                 var gram = kit.mm(xc, xc, ta=True)
                 # lane n9-decomp-eigh-families: descending and resident (no w / V round trip)
                 var eig = kit_eigh_desc[E, D, RES, X](kit, gram)
-                if floored_word != 0:
-                    # the least of the descending eigenvalues, one word, once per fit
-                    var least = _entry_word(kit, eig[0], kit.c(eig[0]) - 1)
-                    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=floored_word)[] = Int(least < _EV_FLOOR)
+                # the least of the descending eigenvalues, one word, once per fit
+                floored = _entry_word(kit, eig[0], kit.c(eig[0]) - 1) < _EV_FLOOR
                 var ev = kit.ew(OP_MAXS, eig[0], scalar=_EV_FLOOR)
                 sv = kit.ew(OP_SQRT, ev)
                 u = eig[1]
@@ -176,7 +175,7 @@ def ica_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             var s_count = kit.r(s) * kit.c(s)
             kit.copy_out(s, sources_out, s_count)
         kit.close()
-        return it
+        return -(it + 1) if floored else it
     except error:
         kit.close()
         raise error^
