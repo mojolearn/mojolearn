@@ -2477,3 +2477,13 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_nll_raw.patch	# colu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: gpu
 checks/native_tests/seq_wide_check.mojo	core/sabotage/w703e_wide_proba2_swapped.patch
+# ---- lane w711 (2026-12-22): what the Python and R adapters computed, one core body for every language; each arm is
+# caught by checks/native_tests/adapters_core_check.mojo
+# w711-text-fixed-offset: core/text_fixed.mojo ends a fixed-width text one byte early; test_fixed_width_texts_as_a_column FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_fixed_offset.patch
+# w711-text-lengths-shift: core/text_column.mojo `text_column_lengths` answers the end of the value before; test_a_columns_offsets_from_its_lengths FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_text_lengths_shift.patch
+# w711-nested-rect-unchecked: core/array_nested.mojo takes lists of unequal lengths as rows; test_a_nested_list_is_one_array FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_nested_rect_unchecked.patch
+# w711-times-fraction-dropped: core/result_store.mojo `result_copy_times` answers whole seconds; test_date_times_leave_as_seconds FAILS
+checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_times_fraction_dropped.patch
