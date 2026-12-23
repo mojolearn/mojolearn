@@ -3100,14 +3100,14 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
             if result[head + 2 + a] < result[head + 2 + best]:
                 best = a
         score = Float64(result[head + 1])
-    if cap > 0:
-        score = Float64(result[head + 1])  # 1: max_iter cut a target
     if store:
         # cv_results_ (n_samples, n_targets, n_alphas), scikit-learn 1.9.1 _RidgeGCV's looe ** 2 of the coded Y: the
         # fit's words after its status, copied once
         var count = n * outputs * grid
         loo = List[Float32](length=count, fill=0.0)
         unsafe_memcpy(dest=loo.unsafe_ptr(), src=result.unsafe_ptr() + head + 3 + grid, count=count)
+    if cap > 0:
+        score = Float64(result[head + 1])  # 1: max_iter cut a target
     var record = List[Float32](length=head, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr(), count=head)
     _keep_classes(slot, record^, outputs, d, k)

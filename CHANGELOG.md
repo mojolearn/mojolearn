@@ -158,6 +158,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`RidgeCV` takes a 2-D `y`** (one row of `coef_` and one intercept per target; with a `cv` the mean R^2 over the
   targets chooses), and **`alpha_per_target=True`** chooses each target's own alpha by the efficient leave-one-out:
   `alpha_` and `best_score_` then have shape (n_targets,). It is refused together with a `cv`, as in scikit-learn.
+- **`RidgeClassifier(positive=True)`** forces the coefficients to be non-negative, on the CPU and every GPU: the exact
+  minimizer of the problem scikit-learn's 'lbfgs' solver approximates. `solver='lbfgs'`, `max_iter` and `tol` are read
+  with it as there, `solver_` says 'lbfgs', and a fit that `max_iter` cuts warns.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
   weighted impurity decrease, for a regression or two classes; more than two classes take 0.0 only.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
