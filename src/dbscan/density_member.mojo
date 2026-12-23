@@ -134,6 +134,15 @@ from neighbors.metric_space import (
 )
 from dbscan.dbscan_native_api import DBSCANSpaceRequest
 from neighbors.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_power
+# lane w749b: algorithm='kd_tree' / 'ball_tree' of KernelDensity and DBSCAN through the one neighbour-search entry
+from cluster.neighbor_search import (
+    NeighborSearch, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
+    neighbor_algorithm_refuse, neighbor_density_walks, neighbor_search_drop, neighbor_tree_build,
+    neighbor_tree_density, neighbor_tree_radius, neighbor_tree_serves,
+)
+from core.member_history import fit_option
+from core.shared_slot import shared_slot_wait_lock
+from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -204,8 +213,24 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
     # predict of a fit or an import): each search compares rows moved alike
     var space: MetricSpace
     var core_moved: List[Float32]
+    # THE TREE WORDS (lane w749b; cluster/neighbor_search.mojo). KernelDensity: `tree.algorithm` (0 the estimator's
+    # own sum: 'auto' and 'brute'; 2 'kd_tree', 3 'ball_tree'), its leaf size, atol and rtol, taken at fit from the
+    # FIT option words and kept in `tree_words` for the save walk (_BLOCK_KDE_TREE); the tree is built at the first
+    # score that walks it (`_kde_tree_scores`, under `tree_lock`) and dropped at every fit, import and free.
+    # DBSCAN: `tree.algorithm` from NEW word [4] (2, 3), its leaf size from the FIT option word 0; the tree lives
+    # for the fit only.
+    var tree: NeighborSearch
+    var tree_lock: Int64
+    var kde_atol: Float64
+    var kde_rtol: Float64
+    var tree_words: List[Float64]
 
     def __init__(out self):
+        self.tree = NeighborSearch()
+        self.tree_lock = 0
+        self.kde_atol = 0.0
+        self.kde_rtol = 0.0
+        self.tree_words = List[Float64](length=4, fill=0.0)
         self.kind = -1
         self.bandwidth = 0.0
         self.bandwidth_rule = 0
@@ -258,7 +283,8 @@ struct DensityMemberSlot(Copyable, Movable, Defaultable):
 # the store's cell); name and version moved together.
 # V4 (w520-s2): the slot's `bandwidth_rule` and `bandwidth_word` (KernelDensity's 'scott' / 'silverman', bandwidth_).
 # V5 (lane w709): the slot's `space` and `core_moved` (DBSCAN's metric_params).
-comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV5", 5, "DBSCAN", _CHUNK, _INDEX_SPAN]
+# V6 (lane w749b): the slot's `tree`, `tree_lock`, `kde_atol`, `kde_rtol` and `tree_words` (the tree words).
+comptime _STORE = MemberStore[DensityMemberSlot, "MojolearnDensityMemberStoreV6", 6, "DBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DensityMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
@@ -315,6 +341,108 @@ def _kde_metric_name(code: Int) raises -> String:
     if code < 0 or code >= len(names):
         raise Error("member ABI: KernelDensity metric code " + String(code) + " is not one of 0 .. 8")
     return names[code]
+
+
+# ---------------------------------------------------------------- KernelDensity's tree words (lane w749b)
+# algorithm='kd_tree' / 'ball_tree' (AGENTS.md part 2 "A name runs what it names"; scikit-learn's KernelDensity
+# builds that tree at fit and scores with `tree_.kernel_density(X, h, kernel, atol * N, rtol, return_log=True) -
+# log(N)`). Here the tree is the one of cluster/space_tree*.mojo through the one neighbour-search entry
+# (cluster/neighbor_search.mojo), with the estimator's leaf_size, metric and sample weights, on this library's
+# column. WHAT ANSWERS A SCORE is the tree module's own rule of its kernel_density (`neighbor_density_walks`):
+#   under a tolerance (atol or rtol above 0) on a tree large enough for a walk to pay, score_samples WALKS THE TREE
+#   (`neighbor_tree_density`: a node beyond a compact kernel's support, or whose largest possible term is at most
+#   the cut, is not read): an estimate within the tolerance, as scikit-learn's;
+#   with atol = rtol = 0, and on a tree too small to walk, the tree's kernel_density is by definition this
+#   estimator's own sum over the rows in the caller's order (audit w748a), so the estimator's score body answers
+#   and no tree is built: the answer is bit for bit the brute-force one.
+# `score` (the total) always sums the exact log densities, which meet every tolerance (the walk's answer has no
+# device fold of its own; a host pass over the downloaded scores is not made).
+# The four words reach the fit as FIT option words (the NEW words end in the names' text) and are saved as one
+# block of the walk (_BLOCK_KDE_TREE), so a loaded model scores as it was fitted.
+comptime _KDE_OPTION_ALGORITHM = 0
+comptime _KDE_OPTION_LEAF_SIZE = 1
+comptime _KDE_OPTION_ATOL = 2
+comptime _KDE_OPTION_RTOL = 3
+#: float64 1 x 4 [algorithm (2 'kd_tree', 3 'ball_tree'), leaf_size, atol, rtol]: the fourth and last block of a
+#: tree-word KernelDensity state's save walk; a state on 'auto' / 'brute' walks its three blocks
+comptime _BLOCK_KDE_TREE = MEMBER_BLOCK_FAMILY + 8
+
+
+def _kde_tree_code(metric: String) -> Int:
+    """The tree's distance code of a KernelDensity metric name, -1 where no tree searches it ('sqeuclidean' and
+    'cosine' are not metrics of a tree; 'minkowski' is p = 2 here, the one power the estimator admits)."""
+    if metric == "euclidean" or metric == "l2" or metric == "minkowski":
+        return DIST_L2_SQRT_EXPANDED
+    if metric == "l1" or metric == "cityblock" or metric == "manhattan":
+        return DIST_L1
+    if metric == "chebyshev":
+        return DIST_LINF
+    return -1
+
+
+def _kde_kernel_code(kernel: String) -> Int:
+    """KernelDensity's kernel code of a name (0 'gaussian' .. 5 'cosine', the tree's own codes), -1 for another."""
+    var names: List[String] = ["gaussian", "tophat", "epanechnikov", "exponential", "linear", "cosine"]
+    for code in range(len(names)):  # small-loop(the six kernel names, once per fit or score call)
+        if names[code] == kernel:
+            return code
+    return -1
+
+
+def _kde_tree_words(slot: _Slot, call: _Call) raises -> List[Float64]:
+    """A fit's tree words from its FIT option words: [algorithm, leaf_size, atol, rtol], all 0 for 'auto' / 'brute'
+    (and for a caller that sends no option words: the estimator's own sum, as before this lane). A tree named with
+    a metric its tree does not search is refused here by name, before the fit changes the state. Once per fit."""
+    var words = List[Float64](length=4, fill=0.0)
+    var algorithm = Int(fit_option(call, _KDE_OPTION_ALGORITHM))
+    if algorithm != NEIGHBOR_ALGORITHM_KD_TREE and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE:
+        return words^
+    if not neighbor_tree_serves(algorithm, _kde_tree_code(slot[].kde_metric)):
+        neighbor_algorithm_refuse("KernelDensity", algorithm, slot[].kde_metric)
+    var leaf = fit_option(call, _KDE_OPTION_LEAF_SIZE)
+    words[0] = Float64(algorithm)
+    words[1] = leaf if leaf >= 1.0 else 40.0
+    words[2] = fit_option(call, _KDE_OPTION_ATOL)
+    words[3] = fit_option(call, _KDE_OPTION_RTOL)
+    return words^
+
+
+def _kde_tree_take(slot: _Slot, words: List[Float64]) raises:
+    """A fit's or an import's tree words into the state; the tree over the rows it replaces is dropped (a GPU
+    library's releases its device words). One compare for a state that had no tree."""
+    neighbor_search_drop(slot[].tree)
+    var algorithm = Int(words[0])
+    if algorithm != NEIGHBOR_ALGORITHM_KD_TREE and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE:
+        algorithm = NEIGHBOR_ALGORITHM_BRUTE
+    slot[].tree.algorithm = algorithm
+    slot[].tree.leaf_size = Int(words[1]) if words[1] >= 1.0 else 40
+    slot[].kde_atol = words[2]
+    slot[].kde_rtol = words[3]
+    for i in range(4):  # small-loop(the four tree words)
+        slot[].tree_words[i] = words[i]
+
+
+def _kde_tree_scores(slot: _Slot, call: _Call, x: MemberScopeRows, dst: Int) raises:
+    """score_samples of a tree-word state under a tolerance: the state's tree (built once, at the first such score
+    since the fit or import, over the training rows and weights the state holds, under `tree_lock`: two threads'
+    first scores build once), then `neighbor_tree_density` into the caller's buffer. The queries are host rows (a
+    tree-word state takes no resident-store route: `_kde_store_ok`)."""
+    var d = slot[].features
+    var queries = x.rows
+    if (call[].flags & MEMBER_X_UNTESTED) != 0:
+        admitted_finite_refuse(kde_query_finite_status(x.source, queries * d), "KernelDensity")
+    var kind = slot[].tree.algorithm
+    if not (slot[].tree.built and slot[].tree.built_kind == kind):
+        var lock = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(UnsafePointer(to=slot[].tree_lock)))
+        shared_slot_wait_lock(lock)
+        try:
+            if not (slot[].tree.built and slot[].tree.built_kind == kind):
+                neighbor_tree_build(slot[].tree, "KernelDensity", kind, slot[].train, slot[].rows, d,
+                                    _kde_tree_code(slot[].kde_metric), 2.0, slot[].weights)
+        finally:
+            shared_slot_unlock(lock)
+    neighbor_tree_density(slot[].tree, "KernelDensity", x.source, queries, slot[].bandwidth,
+                          _kde_kernel_code(slot[].kernel), slot[].kde_atol, slot[].kde_rtol, dst)
 
 
 def _release_resident(slot: _Slot, call: _Call) raises:
@@ -610,8 +738,10 @@ def _kde_fit(slot: _Slot, call: _Call) raises:
             # scanned them, or whose hold re-borrows the fitted `_w` the old door read unchecked): no second scan.
             _kde_weights_check(_F32P(unsafe_from_address=call[].weights.data), rows)
         weights = call[].weights.data
+    var tree_words = _kde_tree_words(slot, call)  # lane w749b: the fit's tree words (a refusal leaves the last fit)
     _release_resident(slot, call)
     slot[].clear()
+    _kde_tree_take(slot, tree_words)
     slot[].train = call[].x.data
     slot[].weights = weights
     slot[].rows = rows
@@ -663,7 +793,9 @@ def _kde_store_ok(slot: _Slot, call: _Call) -> Bool:
     device over the slot (kde/resident_fit.mojo `kde_device_row_rules`, lane vdf-scope-cluster4)."""
     var flags = call[].route.flags
     return ((flags & KDE_CAP_DEV_STORE) != 0 and (flags & KDE_CAP_RESIDENT) != 0 and call[].route.has_second
-        and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0)
+        and call[].scope != MEMBER_SCOPE_NONE and call[].pin != 0
+        # lane w749b: a tree-word state reads host rows (the tree's queries go up from them); one compare otherwise
+        and slot[].tree.algorithm == NEIGHBOR_ALGORITHM_BRUTE)
 
 
 def _kde_fit_indexed(slot: _Slot, call: _Call) raises:
@@ -698,8 +830,10 @@ def _kde_fit_indexed(slot: _Slot, call: _Call) raises:
         weights = List[Float32](unsafe_uninit_length=max(rows, 1))
         _kde_gather(call, call[].weights.data, 1, Int(weights.unsafe_ptr()))
         _kde_weights_check(_F32P(unsafe_from_address=Int(weights.unsafe_ptr())), rows)
+    var tree_words = _kde_tree_words(slot, call)  # lane w749b: the fit's tree words (a refusal leaves the last fit)
     _release_resident(slot, call)
     slot[].clear()
+    _kde_tree_take(slot, tree_words)
     slot[].train_owned = train_owned^
     slot[].train =Int(slot[].train_owned.unsafe_ptr()) if rows > 0 else 0
     if call[].weights.rows > 0:
@@ -768,6 +902,14 @@ def _kde_scores_rows(slot: _Slot, call: _Call, x: MemberScopeRows, want_total: B
         if call[].dst.rows != queries or call[].dst.cols != 1:
             raise Error("ValueError: the score buffer holds " + String(queries) + " x 1 values")
         dst = call[].dst.data
+        # lane w749b: algorithm='kd_tree' / 'ball_tree' under a tolerance walks the tree (the note above
+        # `_kde_tree_words`); one compare for a state on 'auto' / 'brute', which runs the body it ran
+        if (slot[].tree.algorithm != NEIGHBOR_ALGORITHM_BRUTE and not x.resident and queries > 0
+                and _kde_kernel_code(slot[].kernel) >= 0
+                and neighbor_density_walks(slot[].rows, d, slot[].tree.leaf_size, slot[].kde_atol,
+                                           slot[].kde_rtol)):
+            _kde_tree_scores(slot, call, x, dst)
+            return
     var driver = KDENativeDriver(call[].route.entry.call)
     var has_weights = slot[].weights != 0
     if slot[].handle < 0 and (call[].route.flags & KDE_CAP_RESIDENT) != 0:
@@ -878,12 +1020,19 @@ def _kde_export(slot: _Slot, call: _Call) raises:
         _kde_own(slot)
         return
     var block = call[].block
+    # lane w749b: a tree-word state walks its tree words last (_BLOCK_KDE_TREE); one compare otherwise
+    var walked = 3 + (1 if slot[].tree.algorithm != NEIGHBOR_ALGORITHM_BRUTE else 0)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 2:
-            raise Error("member ABI: a KernelDensity member has three fitted blocks")
-        block = MEMBER_BLOCK_SCALARS if block == 2 else (_BLOCK_TRAIN if block == 0 else _BLOCK_WEIGHTS)
+        if block < 0 or block >= walked:
+            raise Error("member ABI: a KernelDensity member has " + String(walked) + " fitted blocks")
+        if block == 3:
+            block = _BLOCK_KDE_TREE
+        else:
+            block = MEMBER_BLOCK_SCALARS if block == 2 else (_BLOCK_TRAIN if block == 0 else _BLOCK_WEIGHTS)
     _kde_own(slot)
-    if block == _BLOCK_TRAIN:
+    if block == _BLOCK_KDE_TREE:
+        call[].dst = MemberMatrix(Int(slot[].tree_words.unsafe_ptr()), 1, 4, MEMBER_F64)
+    elif block == _BLOCK_TRAIN:
         call[].dst = MemberMatrix(slot[].train, slot[].rows if slot[].train != 0 else 0, slot[].features)
     elif block == _BLOCK_WEIGHTS:
         call[].dst = MemberMatrix(slot[].weights, 1 if slot[].weights != 0 else 0,
@@ -895,7 +1044,7 @@ def _kde_export(slot: _Slot, call: _Call) raises:
     else:
         raise Error("member ABI: a KernelDensity member has no fitted block " + String(block))
     call[].block = block
-    call[].out_cols = 3
+    call[].out_cols = walked
 
 
 def _kde_import(slot: _Slot, call: _Call) raises:
@@ -910,6 +1059,7 @@ def _kde_import(slot: _Slot, call: _Call) raises:
         var values = List[Float32](length=count, fill=0.0)
         if count > 0:
             unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=count)
+        neighbor_search_drop(slot[].tree)  # lane w749b: a tree over the rows or weights this block replaces
         if block == _BLOCK_TRAIN:
             slot[].train_owned = values^
             slot[].train = Int(slot[].train_owned.unsafe_ptr()) if count > 0 else 0
@@ -918,6 +1068,19 @@ def _kde_import(slot: _Slot, call: _Call) raises:
         else:
             slot[].weights_owned = values^
             slot[].weights = Int(slot[].weights_owned.unsafe_ptr()) if count > 0 else 0
+    elif block == _BLOCK_KDE_TREE:
+        # lane w749b: the tree words of a tree-word state (the walk's last block); the tree is built at the first
+        # score that walks it
+        if not call[].x.dense_host(MEMBER_F64) or count != 4:
+            raise Error("member ABI: the KernelDensity tree block is four host float64 words (algorithm, leaf_size, "
+                + "atol, rtol)")
+        var given = _Words(unsafe_from_address=call[].x.data)
+        var words: List[Float64] = [given[0], given[1], given[2], given[3]]
+        var algorithm = Int(words[0])
+        if ((algorithm == NEIGHBOR_ALGORITHM_KD_TREE or algorithm == NEIGHBOR_ALGORITHM_BALL_TREE)
+                and not neighbor_tree_serves(algorithm, _kde_tree_code(slot[].kde_metric))):
+            neighbor_algorithm_refuse("KernelDensity", algorithm, slot[].kde_metric)
+        _kde_tree_take(slot, words)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or count != 2:
             raise Error("member ABI: the KernelDensity scalars block is two host float64 words (rows, features)")
@@ -1077,6 +1240,7 @@ def _density_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
+            neighbor_search_drop(held[].tree)  # lane w749b: a GPU library's tree releases its device words
             _release_resident(held, call)
         finally:
             _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock

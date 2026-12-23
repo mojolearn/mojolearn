@@ -1499,7 +1499,7 @@
     {"name": "fam2d_mixture_density_kerneldensity_algorithm_bogus", "fixture": "capi/tests/smoke_fam2d.h:637-640 smoke_fam2d_mixture_density (fam2d_refusal): KernelDensity(algorithm='bogus') refused at the fit",
      "estimator": "KernelDensity", "construct": [{"param": "algorithm", "kind": "str", "value": "bogus"}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-                "refusal": {"text": "mojolearn KernelDensity: algorithm='bogus' is refused; this is cuML's brute-force KDE, there is no tree to choose"}}]},
+                "refusal": {"text": "ValueError: The 'algorithm' parameter of KernelDensity must be a str among {'auto', 'ball_tree', 'kd_tree'}. Got 'bogus' instead."}}]},
     {"name": "fam2d_mixture_density_dbscan", "fixture": "capi/tests/smoke_fam2d.h:641-650 smoke_fam2d_mixture_density: DBSCAN(eps 1.0, min_samples 2, prediction_data True): no row marked noise (every fit_predict label >= 0; the C read rows 0 and 6, each group's label being one); two equal fits one digest on identical (refused on fast). (The two groups split: stays in C)",
      "estimator": "DBSCAN", "construct": [{"param": "eps", "kind": "float", "value": 1.0}, {"param": "min_samples", "kind": "int", "value": 2}, {"param": "prediction_data", "kind": "bool", "value": true}],
      "calls": [

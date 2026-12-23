@@ -722,7 +722,10 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V8 (lane lack-b3): the slot's `metric_params` (effective_metric_params_).
 # V11 (lane w709): the slot's `space` and `moved` (metric_params).
 # V12 (lane w743): the slot's `transformer` and `graph_mode`.
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV12", 12, "k-NN", _CHUNK, _INDEX_SPAN]
+# V13 (lane w749b): `search` and `searched` (audit w749a's tree search state, added without a new name) and
+# NeighborSearch's `saved` and `log_total` (cluster/neighbor_search.mojo: the slot holds that struct, so its layout
+# is the slot's).
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV13", 13, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 

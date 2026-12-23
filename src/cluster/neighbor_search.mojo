@@ -56,10 +56,12 @@ from std.memory import unsafe_memcpy
 from std.sys.compile import is_defined
 from cluster.space_tree import (
     SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn_into, space_tree_radius,
+    space_tree_density, tree_log_total, tree_weight_total,
 )
 from cluster.space_tree_cells import TREE_FORM_SCAN, tree_levels, tree_route_scan
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_knn_device_into, space_tree_radius_device, space_tree_release_device,
+    space_tree_density_device,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from neighbors.impl.distance.detail.distance_ops import (
@@ -260,25 +262,37 @@ def _rows_of(address: Int, count: Int) -> List[Float32]:
 
 
 def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int, rows_address: Int, n: Int, d: Int,
-                        code: Int, p: Float64) raises:
+                        code: Int, p: Float64, weights_address: Int = 0) raises:
     """The tree `kind` (NEIGHBOR_ALGORITHM_KD_TREE / _BALL_TREE) over the `n` x `d` float32 fitted rows at
     `rows_address` (finite: the estimator's fit admitted them; already moved into the metric's space where the
     estimator holds a map), built on this library's column with the state's leaf size. The rows are copied once:
-    the tree keeps its own, in its own order. The caller checked `neighbor_tree_serves`. Once per fitted state."""
+    the tree keeps its own, in its own order. The caller checked `neighbor_tree_serves`. Once per fitted state.
+
+    `weights_address` (lane w749b; 0: none, the form every neighbour search takes): the rows' n float32 sample
+    weights, which the tree keeps as logarithms for `neighbor_tree_density` (KernelDensity fitted with
+    sample_weight); their total and its logarithm are the estimator's own words (cluster/space_tree.mojo
+    `tree_weight_total`, `tree_log_total`). One compare for a search without weights."""
     var metric = neighbor_tree_metric(code)
     if metric < 0 or n < 1 or d < 1:
         raise Error("member ABI: a " + neighbor_algorithm_name(kind) + " search needs fitted rows and a metric the "
             + "tree serves (code " + String(code) + ", " + String(n) + " x " + String(d) + ")")
     var rows = _rows_of(rows_address, n * d)
     var ball = kind == NEIGHBOR_ALGORITHM_BALL_TREE
-    var no_weights = List[Float32]()
+    var weights = List[Float32]()
+    var total = Float64(0.0)
+    search.log_total = Float32(0.0)
+    if weights_address != 0:
+        weights = _rows_of(weights_address, n)
+        total = Float64(tree_weight_total(weights, n))
+        search.log_total = tree_log_total(weights, n)
     search.built_kind = kind
     var built: SpaceTree
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        built = space_tree_build(rows^, n, d, ball, search.leaf_size, metric, Float32(p), no_weights)
+        built = space_tree_build(rows^, n, d, ball, search.leaf_size, metric, Float32(p), weights)
     else:
-        built = space_tree_build_device(rows, n, d, ball, search.leaf_size, metric, Float32(p), no_weights)
+        built = space_tree_build_device(rows, n, d, ball, search.leaf_size, metric, Float32(p), weights)
     _ran(search, estimator, "build", built.built_on, False)
+    built.weight_total = total
     search.tree = built^
     search.built = True
 
@@ -350,6 +364,50 @@ def neighbor_tree_radius(mut search: NeighborSearch, estimator: String, queries_
     _ran(search, estimator, "radius query", where, scan)
     _ = len(counts)
     return Int(starts[nq])
+
+
+def neighbor_density_walks(n: Int, d: Int, leaf_size: Int, atol: Float64, rtol: Float64) -> Bool:
+    """Whether KernelDensity's score under a tree word WALKS the tree (lane w749b): the tree module's own rule of its
+    kernel_density (cluster/clext_trees.mojo `tree_kernel_density`, cluster/space_tree_cells.mojo KERNEL DENSITY).
+    With atol = rtol = 0, and on the route that reads every row (`tree_route_scan`: a tree too small for a walk to
+    pay), the tree's density IS the estimator's own sum over the rows in the caller's order, so the estimator's
+    score body answers and no tree is read; under a tolerance on a tree that is walked, `neighbor_tree_density`.
+    Arithmetic on the sizes, once per score call; the tree need not be built to ask."""
+    if not (atol > 0.0 or rtol > 0.0):
+        return False
+    return not tree_route_scan(n, d, 1, leaf_size, tree_levels(n, leaf_size))
+
+
+def neighbor_tree_density(mut search: NeighborSearch, estimator: String, queries_address: Int, nq: Int, h: Float64,
+                          kernel: Int, atol: Float64, rtol: Float64, dst_address: Int) raises:
+    """KernelDensity.score_samples THROUGH THE STATE'S TREE (lane w749b; scikit-learn's
+    `tree_.kernel_density(X, h, kernel, atol * N, rtol, return_log=True) - log(N)`, N the weights' total or the
+    rows): the nq float32 log densities at `dst_address`, each within the tolerance of the exact score (the walk
+    leaves out a node beyond a compact kernel's support and a node whose largest possible term is at most the cut:
+    cluster/space_tree_cells.mojo `tree_density`). `kernel` is KernelDensity's kernel code (0 'gaussian' .. 5
+    'cosine', the tree's). The logarithm of N goes off inside the walk with the kernel's norm (`less`), so no pass
+    is made over the answer. The caller asked `neighbor_density_walks` and built the tree (with the weights, when
+    the fit had them); the queries are finite and of the tree's width. On this library's column."""
+    if nq < 1:
+        return
+    var d = search.tree.d
+    var scan = _scan_route(search, 1)
+    var total = search.tree.weight_total if search.tree.weighted else Float64(search.tree.n)
+    var log_total = search.log_total
+    if not search.tree.weighted:
+        var none = List[Float32]()
+        log_total = tree_log_total(none, search.tree.n)
+    var q = _rows_of(queries_address, nq * d)
+    var answer = List[Float32](length=nq, fill=Float32(0.0))
+    var where: Int
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        where = space_tree_density(search.tree, scan, q, nq, Float32(h), kernel, atol * total, rtol, True, answer,
+                                   log_total)
+    else:
+        where = space_tree_density_device(search.tree, scan, q, nq, Float32(h), kernel, atol * total, rtol, True,
+                                          answer, log_total)
+    _ran(search, estimator, "kernel density", where, scan)
+    unsafe_memcpy(dest=_F32P(unsafe_from_address=dst_address), src=answer.unsafe_ptr(), count=nq)
 
 
 def neighbor_tree_knn_others(mut search: NeighborSearch, estimator: String, rows_address: Int, n: Int, k: Int,

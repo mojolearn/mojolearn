@@ -47,43 +47,46 @@
           "name": "algorithm",
           "type": "enum",
           "default": "auto",
-          "spellings": {"auto": 0},
-          "note": "none_ok: None is accepted (kind_texts[4] empty).",
-          "enum_text": "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
+          "pack": {"fit_option": 0},
+          "spellings": {"auto": 0, "kd_tree": 2, "ball_tree": 3},
+          "note": "none_ok: None is accepted (kind_texts[4] empty). Lane w749b (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): 'kd_tree' and 'ball_tree', scikit-learn's two tree words, were refused (\"there is no tree to choose\"); they are served through the one neighbour-search entry (cluster/neighbor_search.mojo, the trees of cluster/space_tree*.mojo): the FIT option word 0 (2 / 3; 0 'auto' and None, the estimator's own sum), read once a fit by dbscan/density_member.mojo `_kde_tree_words` with leaf_size, atol and rtol (option words 1 to 3) and saved with them in the walk's fourth block. A tree word with a metric no tree searches is refused at fit, by name",
+          "enum_text": "ValueError: The 'algorithm' parameter of KernelDensity must be a str among {'auto', 'ball_tree', 'kd_tree'}. Got {repr} instead.",
           "kind_texts": [
-            "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
-            "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
-            "mojolearn KernelDensity: algorithm={repr} is refused; this is cuML's brute-force KDE, there is no tree to choose",
+            "ValueError: The 'algorithm' parameter of KernelDensity must be a str among {'auto', 'ball_tree', 'kd_tree'}. Got {repr} instead.",
+            "ValueError: The 'algorithm' parameter of KernelDensity must be a str among {'auto', 'ball_tree', 'kd_tree'}. Got {repr} instead.",
+            "ValueError: The 'algorithm' parameter of KernelDensity must be a str among {'auto', 'ball_tree', 'kd_tree'}. Got {repr} instead.",
             "",
             ""
           ],
           "stage": "fit",
           "value": "str|None",
-          "doc": "Only 'auto' (or None): the estimate is brute force."
+          "doc": "'auto' (the default) or None: every training row is summed. 'kd_tree' and 'ball_tree': that tree is built over the training rows (with `leaf_size`) when a score first needs it; under a tolerance (`atol` or `rtol` above 0) `score_samples` walks it and leaves out the nodes the tolerance allows, and with atol = rtol = 0, or on a training set too small for a walk to pay, the answer is the sum over every row, the tree's exact answer. `score` always sums the exact log densities. A tree serves 'euclidean', 'manhattan' and 'chebyshev'."
         },
         {
           "name": "atol",
           "type": "number",
           "default": 0,
+          "pack": {"fit_option": 2},
           "kind_texts": ["", "", "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."],
           "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'atol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."},
           "nan_refused": true,
           "stage": "fit",
           "value": "float",
-          "doc": "The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance.",
-          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted and range-checked as scikit-learn's Interval(Real, 0, None), was refused when not 0; read by nothing else"
+          "doc": "The absolute tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution to a density is at most atol. Under 'auto' the estimate is computed exactly over every training row, which meets every tolerance.",
+          "note": "lane w643 (class C of docs/plans/refused_params_2026-12-23.tsv): accepted and range-checked as scikit-learn's Interval(Real, 0, None), was refused when not 0. Lane w749b: read by the tree words (the FIT option word 2; dbscan/density_member.mojo `_kde_tree_words`)"
         },
         {
           "name": "rtol",
           "type": "number",
           "default": 0,
+          "pack": {"fit_option": 3},
           "kind_texts": ["", "", "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead.", "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."],
           "min": {"value": 0.0, "inclusive": true, "text": "ValueError: The 'rtol' parameter of KernelDensity must be a float in the range [0, inf). Got {repr} instead."},
           "nan_refused": true,
           "stage": "fit",
           "value": "float",
-          "doc": "The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance.",
-          "note": "lane w643 (class C): accepted and range-checked, was refused when not 0"
+          "doc": "The relative tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution is at most rtol times the density. Under 'auto' the estimate is computed exactly, which meets every tolerance.",
+          "note": "lane w643 (class C): accepted and range-checked, was refused when not 0. Lane w749b: read by the tree words (the FIT option word 3)"
         },
         {
           "name": "breadth_first",
@@ -92,7 +95,7 @@
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit",
           "value": "bool",
-          "doc": "The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed.",
+          "doc": "The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: what a tree walk leaves out does not depend on its order.",
           "note": "lane w643 (class C): accepted, was refused when False"
         },
         {
@@ -100,13 +103,14 @@
           "type": "number",
           "truncate": true,
           "default": 40,
+          "pack": {"fit_option": 1},
           "text_read": "int",
           "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "ValueError: The 'leaf_size' parameter of KernelDensity must be an int in the range [1, inf). Got None instead."],
           "min": {"value": 1.0, "inclusive": true, "text": "ValueError: The 'leaf_size' parameter of KernelDensity must be an int in the range [1, inf). Got {repr} instead."},
           "stage": "fit",
           "value": "int",
-          "doc": "The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed.",
-          "note": "lane w643 (class C): accepted and range-checked as scikit-learn's Interval(Integral, 1, None), was refused when not 40"
+          "doc": "The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is walked, never an exact answer. Under 'auto' no tree is built.",
+          "note": "lane w643 (class C): accepted and range-checked as scikit-learn's Interval(Integral, 1, None), was refused when not 40. Lane w749b: read by the tree words (the FIT option word 1) and saved with them"
         },
         {
           "name": "kernel",

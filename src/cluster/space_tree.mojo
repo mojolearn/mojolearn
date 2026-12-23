@@ -718,12 +718,19 @@ def _density_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq:
 
 
 def space_tree_density(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, h: Float32, kernel: Int, atol: Float64,
-                       rtol: Float64, return_log: Bool, mut dst: List[Float32]) raises -> Int:
+                       rtol: Float64, return_log: Bool, mut dst: List[Float32], less: Float32 = 0.0) raises -> Int:
     """The kernel density sum over the rows at each query, sum_r w_r K(d_r, h) (not divided by the rows, as
     scikit-learn's kernel_density), into `dst` (nq words): cluster/space_tree_cells.mojo `tree_density`. On the host's
-    cores; answers TREE_RAN_HOST."""
+    cores; answers TREE_RAN_HOST.
+
+    `less` (lane w749b; 0 for the tree's own query): a logarithm taken off the answer with the kernel's log norm,
+    in the walk's one subtraction: KernelDensity's tree words pass the logarithm of the weights' total, so the
+    answer is the estimator's score (the density divided by the total) with no pass over it afterwards. One compare
+    a call for the tree's own query, whose norm is the word it was."""
     var norm = Float32(0.0)
     var absolute = tree_density_cut(t, kernel, h, atol, norm)
+    if less != Float32(0.0):
+        norm = ftz(norm + less)
     var dims = t.dims(scan)
     var cell = tree_cell_of(t.metric)
     var ran = False

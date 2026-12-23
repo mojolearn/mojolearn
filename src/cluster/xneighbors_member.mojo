@@ -1036,7 +1036,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V7 (w520-s2): `oc_coef`, `oc_shape` (OneClassSVM's coef_ and shape_fit_) and `lof_csr_*` (LocalOutlierFactor's
 # kneighbors_graph RESULT).
 # V8 (w550-a1): `kp_center` (KernelCenterer, kind 3's centering-only form).
-comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV8", 8, "XNeighbors", _CHUNK, _INDEX_SPAN]
+# V9 (lane w749b): `lof_search` (audit w749a's tree search state, added without a new name) and NeighborSearch's
+# `saved` and `log_total` (cluster/neighbor_search.mojo: the slot holds that struct, so its layout is the slot's).
+comptime _STORE = MemberStore[XNeighborsMemberSlot, "MojolearnXNeighborsMemberStoreV9", 9, "XNeighbors", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[XNeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
