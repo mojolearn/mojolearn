@@ -1002,7 +1002,7 @@ def sk_gumbel_sums[WIDE: Bool](t: Int, f: FP, q: IP):
     e = exp(-y / s), y e and y^2 e. WIDE: over v = sign x, the sign the state's word 7."""
     var n = p(q, 1)
     var at = p(q, 0)
-    var scale = _get_d(f, p(q, 4) + 2)
+    var rate = dneg(ddiv(D64_ONE, _get_d(f, p(q, 4) + 2)))  # -1 / s, once a block (audit w760: a division per value)
     var centre = _get_d(f, p(q, 4) + 8)
     var sign = D64_ONE
     comptime if WIDE:
@@ -1015,7 +1015,7 @@ def sk_gumbel_sums[WIDE: Bool](t: Int, f: FP, q: IP):
         comptime if WIDE:
             x = dmul(sign, x)
         var y = dsub(x, centre)
-        var e = dexp(dneg(ddiv(y, scale)))
+        var e = dexp(dmul(y, rate))
         var ye = dmul(y, e)
         s0 = dadd(s0, e)
         s1 = dadd(s1, ye)
@@ -1079,14 +1079,14 @@ def sk_logistic_sums[WIDE: Bool](t: Int, f: FP, q: IP):
     var theta = _get_d(f, p(q, 4) + 4)
     var phi = _get_d(f, p(q, 4) + 6)
     var centre = _get_d(f, p(q, 4) + 8)
-    var unit = _get_d(f, p(q, 4) + 10)
+    var over = ddiv(D64_ONE, _get_d(f, p(q, 4) + 10))  # 1 / unit, once a block (audit w760)
     var s0 = D64_ZERO
     var s1 = D64_ZERO
     var s2 = D64_ZERO
     var s3 = D64_ZERO
     var s4 = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var y = ddiv(dsub(sk_value[WIDE](f, at, i), centre), unit)
+        var y = dmul(dsub(sk_value[WIDE](f, at, i), centre), over)
         var u = _tanh(dmul(D64_HALF, dsub(dmul(theta, y), phi)))
         var w = dmul(D64_HALF, dsub(D64_ONE, dmul(u, u)))
         var yw = dmul(y, w)
@@ -1217,7 +1217,7 @@ def sk_wb_sums_unit(t: Int, f: FP, q: IP):
     var pt = p(q, 3) + 2 * SK_WB_PT * g
     var first = _sorted_x(f, at)
     var gap = _get_d(f, pt)
-    var s = _get_d(f, pt + 2)
+    var rate = dneg(ddiv(D64_ONE, _get_d(f, pt + 2)))  # -1 / s, once a block (audit w760)
     var top = dlog(dadd(dsub(_sorted_x(f, at + n - 1), first), gap))
     var s0 = D64_ZERO
     var s1 = D64_ZERO
@@ -1228,7 +1228,7 @@ def sk_wb_sums_unit(t: Int, f: FP, q: IP):
     for i in range(b * SK_BLOCK, min(n, (b + 1) * SK_BLOCK)):  # one block's values
         var z = dadd(dsub(_sorted_x(f, at + i), first), gap)
         var y = dsub(top, dlog(z))
-        var e = dexp(dneg(ddiv(y, s)))
+        var e = dexp(dmul(y, rate))
         var ye = dmul(y, e)
         s0 = dadd(s0, e)
         s1 = dadd(s1, ye)

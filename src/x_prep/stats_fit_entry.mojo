@@ -313,10 +313,11 @@ def _beta_shapes(g1: D64, g2: D64, a0: D64, b0: D64, a_held: Bool, b_held: Bool)
         var s = dadd(a, b)
         var ps = sd_digamma(s)
         var ts = sd_polygamma(D64_ONE, s)
-        var e1 = dsub(g1, dsub(sd_digamma(a), ps))
-        var e2 = dsub(g2, dsub(sd_digamma(b), ps))
-        var h1 = dsub(sd_polygamma(D64_ONE, a), ts)
-        var h2 = dsub(sd_polygamma(D64_ONE, b), ts)
+        # a held shape's equation is not solved: its psi and psi' are not formed (audit w760)
+        var e1 = D64_ZERO if a_held else dsub(g1, dsub(sd_digamma(a), ps))
+        var e2 = D64_ZERO if b_held else dsub(g2, dsub(sd_digamma(b), ps))
+        var h1 = D64_ZERO if a_held else dsub(sd_polygamma(D64_ONE, a), ts)
+        var h2 = D64_ZERO if b_held else dsub(sd_polygamma(D64_ONE, b), ts)
         var da = D64_ZERO
         var db = D64_ZERO
         if a_held:
