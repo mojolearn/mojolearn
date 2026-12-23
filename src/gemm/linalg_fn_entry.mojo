@@ -2206,13 +2206,20 @@ def _expm(a: _IntP, q: _IntP) raises:
     var n = shape[nd - 1]
     var batch = count // (n * n)
     var dst = _f32_zeros(count)
+    linalg_fn_expm_into(a, a[LINALG_FN_IN0], dst, batch, n)
+    _f32_field(a, String("expm"), dst, shape)
+
+
+def linalg_fn_expm_into(a: _IntP, src: Int, mut dst: List[Float32], batch: Int, n: Int) raises:
+    """THE MATRIX EXPONENTIAL of the `batch` n x n float32 matrices at host address `src` (batch, n >= 1) into `dst`: the
+    routes of `_expm`, which linalg.cosm, expm_frechet and the other functions of the exponential take too (lane w746:
+    decomposition/matfun_run.mojo; the statements moved here from `_expm`, unchanged)."""
     if n >= EXPM_WIDE_MIN_ORDER:
         # lane w649 (item 1): a matrix of order >= EXPM_WIDE_MIN_ORDER takes the wide route (gemm/linalg_expm_wide.mojo:
         # its products, norms and solve on the parallel kit, all host cores or the device), chosen by the order alone
         # so one matrix answers the same words on every column and in any stack; the per-matrix unit below ran such a
         # matrix in ONE thread. Smaller matrices keep one unit per matrix across the column. Bits change for these
         # orders on every column together. One order compare per call; nothing added on the per-matrix route
-        var src = a[LINALG_FN_IN0]
         var nn = n * n
         for i in range(batch):  # driver-loop: over the stack's large matrices, each spread over the column
             var at = src + i * nn * 4
@@ -2227,16 +2234,14 @@ def _expm(a: _IntP, q: _IntP) raises:
                 var why = String("a singular Pade denominator") if code == PK_EXPM_SINGULAR else String(
                     "a non-finite entry")
                 raise Error("ValueError: expm: matrix " + String(i) + " has " + why)
-        _f32_field(a, String("expm"), dst, shape)
         return
     var status = List[Int32](length=batch, fill=Int32(0))
     var driver = _pkpd(a)
-    var failed = driver.expm(a[LINALG_FN_IN0], Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n)
+    var failed = driver.expm(src, Int(dst.unsafe_ptr()), Int(status.unsafe_ptr()), batch, n)
     if failed >= 0:
         var why = String("a singular Pade denominator") if Int(status[failed]) == PK_EXPM_SINGULAR else String(
             "a non-finite entry")
         raise Error("ValueError: expm: matrix " + String(failed) + " has " + why)
-    _f32_field(a, String("expm"), dst, shape)
 
 
 def _expm_multiply(a: _IntP, q: _IntP, f: _F64P) raises:
