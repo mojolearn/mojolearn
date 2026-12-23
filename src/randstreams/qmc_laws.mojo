@@ -7,13 +7,15 @@ randstreams/stream_member.mojo holds the two classes and writes the run (`LawRun
 
 THE POINTS are the engine's own next ones: float64 (randstreams/qmc.mojo's fills at 64 bits, as integrate.qmc_quad's), or,
 for an engine with an `optimization`, the float32 sample that the engine's random answers, since the improvement is made on it.
+A PoissonDisk's are drawn before the run and given to it (randstreams/qmc.mojo QMC_GIVEN), as many as there was room for.
 THE NORMAL LAW. Point u gives n normal values z: the quantile of 1/2 + (1 - 1e-10) (u - 1/2) (SciPy's, so that no point gives
 an infinity), or by Box and Muller of each two coordinates (r cos t, r sin t), r = sqrt(-2 log u_1), t = 2 pi u_2. The
 sample is mean + z F, F a factor of the covariance by rows (F' F = cov).
 THE COUNTS. Sample i takes n_trials points of one dimension, i n_trials on from the first; a point falls in the first category
 whose cumulative probability is above it, the last one taking what rounding leaves. A Latin hypercube engine draws a
-hypercube a sample. (An optimization exchanges or moves points of one dimension: 'random-cd' changes their order only, which
-no count sees; 'lloyd' takes no one-dimensional sample and is refused by the engine's own words.)
+hypercube a sample; given points are dealt n_trials a sample as far as they go, so that a sample past them counts fewer.
+(An optimization exchanges or moves points of one dimension: 'random-cd' changes their order only, which no count sees;
+'lloyd' takes no one-dimensional sample and is refused by the engine's own words.)
 
 Everything is binary64 words, the same on every column. No module state."""
 from max.gpu import block_dim, block_idx, thread_idx
@@ -27,8 +29,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.special_d64 import sd_ndtri
 from randstreams.qmc import (
-    LATIN_WORDS, QMC_LATIN, QmcWP, RS_TAG_LATIN, latin_at, qmc_admit, qmc_element, qmc_fill_words_device,
-    qmc_fill_words_host, qmc_table_check,
+    LATIN_WORDS, QMC_GIVEN, QMC_LATIN, QmcWP, RS_TAG_LATIN, given_at, latin_at, qmc_admit, qmc_element,
+    qmc_fill_words_device, qmc_fill_words_host, qmc_table_check,
 )
 from randstreams.qmc_improve import QMC_AS_DRAWN, QiF32P, qmc_improve_device, qmc_improve_host
 from randstreams.stream import rs_stream, rs_u32_at
@@ -130,19 +132,26 @@ def law_table_at(tables: QmcWP, base: QmcWP, seed: UInt64, first: UInt64, trials
 
 
 @always_inline
-def law_count_at(words: QmcWP, kind: Int, first: UInt64, trials: Int, cumulative: LawU64P, k: Int, blocks: Int, e: Int,
-                 counts: LawI32P):
-    """Unit e = i blocks + b: the counts of block b of sample i's points in the k categories."""
+def law_count_at[GIVEN: Bool](words: QmcWP, kind: Int, first: UInt64, trials: Int, cumulative: LawU64P, k: Int, blocks: Int,
+                              e: Int, counts: LawI32P):
+    """Unit e = i blocks + b: the counts of block b of sample i's points in the k categories. GIVEN: the points are the words
+    themselves, `first` of them."""
     var i = e // blocks
     var b = e - i * blocks
     for j in range(k):  # the categories
         counts.unsafe_store(e * k + j, Int32(0))
-    for t in range(b * LAW_TRIALS, min((b + 1) * LAW_TRIALS, trials)):  # one block's points
+    var stop = min((b + 1) * LAW_TRIALS, trials)
+    comptime if GIVEN:
+        stop = min(stop, Int(first) - i * trials)
+    for t in range(b * LAW_TRIALS, stop):  # one block's points
         var u: D64
-        if kind == QMC_LATIN:
-            u = latin_at[DType.uint64](words + i * LATIN_WORDS, 0, UInt64(t))
+        comptime if GIVEN:
+            u = given_at(words, i * trials + t)
         else:
-            u = qmc_element[DType.uint64](kind, words, 1, first, i * trials + t)
+            if kind == QMC_LATIN:
+                u = latin_at[DType.uint64](words + i * LATIN_WORDS, 0, UInt64(t))
+            else:
+                u = qmc_element[DType.uint64](kind, words, 1, first, i * trials + t)
         var low = 0
         var high = k - 1
         while low < high:  # small-loop(a bisection of the categories)
@@ -197,7 +206,7 @@ def _normal_host[W: DType](r: LawRun, dst: LawU64P) raises:
     _ = len(points) + len(z) + len(r.mean) + len(r.root)  # read through their pointers
 
 
-def _counts_host(r: LawRun, dst: LawU64P) raises:
+def _counts_host[GIVEN: Bool](r: LawRun, dst: LawU64P) raises:
     var n = r.n
     var k = len(r.cumulative)
     var trials = r.trials
@@ -215,13 +224,13 @@ def _counts_host(r: LawRun, dst: LawU64P) raises:
     var cumulative = LawU64P(unsafe_from_address=Int(r.cumulative.unsafe_ptr()))
     var units = n * blocks
     var kind = r.kind
-    var first = r.first
+    var first = r.limit if GIVEN else r.first
     var tasks = max(host_predict_task_count_work(units, n * max(trials, 1) * 32), 1)
     var chunk = host_predict_chunk(units, tasks)
 
     def task(t: Int) {imm words, imm kind, imm first, imm trials, imm cumulative, imm k, imm blocks, imm cp, imm units, imm chunk}:
         for e in range(t * chunk, min((t + 1) * chunk, units)):  # this task's blocks
-            law_count_at(words, kind, first, trials, cumulative, k, blocks, e, cp)
+            law_count_at[GIVEN](words, kind, first, trials, cumulative, k, blocks, e, cp)
 
     host_parallelize(task, tasks)
     var cells = n * k
@@ -237,9 +246,9 @@ def _counts_host(r: LawRun, dst: LawU64P) raises:
 
 
 def _admit(r: LawRun) raises:
-    if r.kind != QMC_LATIN:
+    if r.kind != QMC_LATIN and r.kind != QMC_GIVEN:
         qmc_table_check(r.kind, r.engine_d, len(r.table))
-        qmc_admit(r.limit, r.first, r.n * max(r.trials, 1) if len(r.cumulative) > 0 else r.n)
+        qmc_admit(r.limit, r.first, r.n * r.trials if len(r.cumulative) > 0 else r.n)
 
 
 def law_run_host(r: LawRun, dst: LawU64P) raises:
@@ -248,7 +257,10 @@ def law_run_host(r: LawRun, dst: LawU64P) raises:
     if r.n < 1:
         return
     if len(r.cumulative) > 0:
-        _counts_host(r, dst)
+        if r.kind == QMC_GIVEN:
+            _counts_host[True](r, dst)
+        else:
+            _counts_host[False](r, dst)
     elif r.improve == QMC_AS_DRAWN:
         _normal_host[DType.uint64](r, dst)
     else:
@@ -282,12 +294,12 @@ def law_table_kernel(tables: QmcWP, base: QmcWP, seed: UInt64, first: UInt64, tr
     law_table_at(tables, base, seed, first, Int(trials), i)
 
 
-def law_count_kernel(words: QmcWP, cumulative: LawU64P, counts: LawI32P, kind: Int32, first: UInt64, trials: Int64, k: Int32,
-                     blocks: Int64, units: Int64):
+def law_count_kernel[GIVEN: Bool](words: QmcWP, cumulative: LawU64P, counts: LawI32P, kind: Int32, first: UInt64,
+                                  trials: Int64, k: Int32, blocks: Int64, units: Int64):
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(units):
         return
-    law_count_at(words, Int(kind), first, Int(trials), cumulative, Int(k), Int(blocks), e, counts)
+    law_count_at[GIVEN](words, Int(kind), first, Int(trials), cumulative, Int(k), Int(blocks), e, counts)
 
 
 def law_total_kernel(counts: LawI32P, dst: LawU64P, k: Int32, blocks: Int64, cells: Int64):
@@ -335,13 +347,14 @@ def _normal_device[W: DType](ctx: DeviceContext, r: LawRun, dst: LawU64P) raises
     _ = root^
 
 
-def _counts_device(ctx: DeviceContext, r: LawRun, dst: LawU64P) raises:
+def _counts_device[GIVEN: Bool](ctx: DeviceContext, r: LawRun, dst: LawU64P) raises:
     var n = r.n
     var k = len(r.cumulative)
     var blocks = max((r.trials + LAW_TRIALS - 1) // LAW_TRIALS, 1)
-    var base = ctx.enqueue_create_buffer[DType.uint32](len(r.table))
-    ctx.enqueue_copy(dst_buf=base, src_ptr=MutPointer[UInt32, MutUntrackedOrigin](
-        unsafe_from_address=Int(r.table.unsafe_ptr())))
+    var base = ctx.enqueue_create_buffer[DType.uint32](max(len(r.table), 1))  # (no point given: one unread word)
+    if len(r.table) > 0:
+        ctx.enqueue_copy(dst_buf=base, src_ptr=MutPointer[UInt32, MutUntrackedOrigin](
+            unsafe_from_address=Int(r.table.unsafe_ptr())))
     var latin = r.kind == QMC_LATIN
     var tables = ctx.enqueue_create_buffer[DType.uint32](n * LATIN_WORDS if latin else 1)
     var words = QmcWP(unsafe_from_address=Int(base.unsafe_ptr()))
@@ -353,9 +366,9 @@ def _counts_device(ctx: DeviceContext, r: LawRun, dst: LawU64P) raises:
     var cumulative = _words_up(ctx, r.cumulative)
     var units = n * blocks
     var counts = ctx.enqueue_create_buffer[DType.int32](units * k)
-    ctx.enqueue_function[law_count_kernel](
-        words, cumulative.unsafe_ptr(), counts.unsafe_ptr(), Int32(r.kind), r.first, Int64(r.trials), Int32(k),
-        Int64(blocks), Int64(units), grid_dim=(_groups(units), 1, 1), block_dim=(LAW_TPB, 1, 1))
+    ctx.enqueue_function[law_count_kernel[GIVEN]](
+        words, cumulative.unsafe_ptr(), counts.unsafe_ptr(), Int32(r.kind), r.limit if GIVEN else r.first, Int64(r.trials),
+        Int32(k), Int64(blocks), Int64(units), grid_dim=(_groups(units), 1, 1), block_dim=(LAW_TPB, 1, 1))
     ctx.enqueue_function[law_total_kernel](
         counts.unsafe_ptr(), dst, Int32(k), Int64(blocks), Int64(n * k),
         grid_dim=(_groups(n * k), 1, 1), block_dim=(LAW_TPB, 1, 1))
@@ -375,8 +388,10 @@ def law_run_device(ctx: DeviceContext, r: LawRun, dst: LawU64P) raises:
     var total = r.n * (len(r.cumulative) if counting else r.d)
     var out_buf = ctx.enqueue_create_buffer[DType.uint64](total)
     var there = LawU64P(unsafe_from_address=Int(out_buf.unsafe_ptr()))
-    if counting:
-        _counts_device(ctx, r, there)
+    if counting and r.kind == QMC_GIVEN:
+        _counts_device[True](ctx, r, there)
+    elif counting:
+        _counts_device[False](ctx, r, there)
     elif r.improve == QMC_AS_DRAWN:
         _normal_device[DType.uint64](ctx, r, there)
     else:
