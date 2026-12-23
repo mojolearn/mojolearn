@@ -251,7 +251,7 @@
       "kind": 10,
       "role": "regressor",
       "doc": "Randomized search over parameter lists by cross-validation.",
-      "note": "lane p3-e1c: as GridSearchCV; the candidates are ParameterSampler's (a permutation of the full grid by the counter RNG, its first n_iter; model_selection/meta_admit_search.mojo `_sampled`). random_state=None draws a fresh seed at each fit, as the Python door does. When the grid has fewer than n_iter combinations every combination is searched and the sampler's UserWarning is the fit's first warning (model_selection/meta_admit_search.mojo `_sampler_warning`; audit p3-e1c: it was silent).",
+      "note": "lane p3-e1c: as GridSearchCV; the candidates are ParameterSampler's (a permutation of the full grid by the counter RNG, its first n_iter; model_selection/meta_admit_search.mojo `_sampled`). random_state=None is the fixed seed 0 (core/seed_none.mojo SEED_NONE_SEARCH). When the grid has fewer than n_iter combinations every combination is searched and the sampler's UserWarning is the fit's first warning (model_selection/meta_admit_search.mojo `_sampler_warning`; audit p3-e1c: it was silent).",
       "signature": ["estimator", "param_distributions", "*", "n_iter", "scoring", "n_jobs", "refit", "cv", "verbose", "pre_dispatch", "random_state", "error_score", "return_train_score", "device"],
       "words": 6,
       "fixed": {},
