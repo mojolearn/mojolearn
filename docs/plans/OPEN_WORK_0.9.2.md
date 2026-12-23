@@ -219,8 +219,8 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,177 public names).
      sosfiltfilt, istft, spectrogram, online_changepoint_detection); the neuralops graph convolutions and their
      backward by a 2-node graph with exact sums; medimg registration by an identity or one-voxel shift.
    - nnsession (38, plus ParamGroup shared with nnlayer): every optimizer and schedule (Adam, AdamW, SGD, RMSprop,
-     LAMB, Lion, Adagrad, Adafactor, NAdam, Adamax; StepLR, ExponentialLR, OneCycleLR, Warmup*, ConstantLR and their
-     from_config) after ONE step on a one-weight model, worked in closed form; seeded neural training needs fixed-point
+     LAMB, Lion, Adagrad, Adafactor, NAdam, Adamax; StepLR, ExponentialLR, OneCycleLR, Warmup*, ConstantLR,
+     ConstantWithWarmupLR) after ONE step on a one-weight model, worked in closed form; seeded neural training needs fixed-point
      or closed-form fixtures (a zero gradient, a quadratic loss); the Mamba / Transformer blocks, states and decode
      sessions on a tiny width with weights set to identity or zero; gradcheck and rms_norm_backward exact.
    - nnlayer (25, plus ParamGroup): each layer's forward on weights set by hand (Conv, ConvTranspose, the pools, the

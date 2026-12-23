@@ -11,7 +11,7 @@ check run ONE body), on a declared method of the schema table (CausalLM.check: o
   A FLOAT32-ONLY weight given as float64 refused by its name, never rounded; by name passed to the member unrounded;
   a column-major float32 one copied once into C order (Mamba1Block.load_state_dict; lane w65-f32-weights).
   THE DEVICE METHOD: the session's Program run reads a caller's device array (the optimizers' methods that do:
-  optim_member_check.mojo, against the member's own query words).
+  device_out_check.mojo, against the member's own query words).
 
 Cost: no fit, no device: the schema table and a few words in memory. Independent units, run by TestSuite.
 """
@@ -226,6 +226,7 @@ def test_device_method() raises:
     require(member_array_device_method(MEMBER_FAMILY_NN_SESSION, 2000), "a Program's run reads a device array")
     require(not member_array_device_method(MEMBER_FAMILY_NN_SESSION, 3), "another session method does not")
     require(not member_array_device_method(MEMBER_FAMILY_LM_CAUSAL, 2000), "another family's method does not")
+
 
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

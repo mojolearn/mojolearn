@@ -392,6 +392,11 @@ def test_nn_init_functions() raises:
     _matched("identity.nn-init.sparse.row")
     _matched("identity.nn-init.sparse.values")
     _matched("identity.nn-init.sparse")  # lane w701b, arm w701b_init_sparse_extra_zero
+    # lane w701b, a caller's `out` written in place: arm w701b_out_left_unwritten
+    _matched("identity.special.expit.out")
+    _matched("identity.special.gammaincc.out-float32")
+    _matched("identity.fft.fft.out-pairs")
+    _matched("identity.spatial.distance.cdist.out")
     _matched("identity.nn-init.constant")
     _matched("identity.nn-init.ones")
     _matched("identity.nn-init.zeros")

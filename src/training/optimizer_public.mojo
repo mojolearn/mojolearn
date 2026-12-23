@@ -663,10 +663,10 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     for j in range(req.j):  # driver-loop: over parameter tensors (two device copies each)
         var off = Int(op[j])
         var n_j = Int(op[j + 1]) - off
-        ctx.enqueue_copy(dst_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j),
-                         src_buf=_caller_view(ctx, req.p_addr[j], n_j))
-        ctx.enqueue_copy(dst_buf=pool[].g[h].create_sub_buffer[DType.float32](off, n_j),
-                         src_buf=_caller_view(ctx, req.g_addr[j], n_j))
+        var p_slot = pool[].p[h].create_sub_buffer[DType.float32](off, n_j)
+        ctx.enqueue_copy(dst_buf=p_slot, src_buf=_caller_view(ctx, req.p_addr[j], n_j))
+        var g_slot = pool[].g[h].create_sub_buffer[DType.float32](off, n_j)
+        ctx.enqueue_copy(dst_buf=g_slot, src_buf=_caller_view(ctx, req.g_addr[j], n_j))
     var clip = hy.max_norm > 0.0
     var lr = Float32(step_lr(req))
     var t = req.t + 1
@@ -680,11 +680,11 @@ def _caller_tensor_step(ctx: DeviceContext, plan: DevicePlan, req: PublicStep) r
     for j in range(req.j):  # driver-loop: over parameter tensors (one device copy each, two when clipped)
         var off = Int(op[j])
         var n_j = Int(op[j + 1]) - off
-        ctx.enqueue_copy(dst_buf=_caller_view(ctx, req.p_addr[j], n_j),
-                         src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
+        var theirs = _caller_view(ctx, req.p_addr[j], n_j)
+        ctx.enqueue_copy(dst_buf=theirs, src_buf=pool[].p[h].create_sub_buffer[DType.float32](off, n_j))
         if clip:
-            ctx.enqueue_copy(dst_buf=_caller_view(ctx, req.g_addr[j], n_j),
-                             src_buf=pool[].g[h].create_sub_buffer[DType.float32](off, n_j))
+            var clipped = _caller_view(ctx, req.g_addr[j], n_j)
+            ctx.enqueue_copy(dst_buf=clipped, src_buf=pool[].g[h].create_sub_buffer[DType.float32](off, n_j))
     ctx.synchronize()
     var ran = info[0] != Float32(0.0)
     var out = PublicStepOut(
