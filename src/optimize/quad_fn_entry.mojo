@@ -40,7 +40,8 @@ from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_shaped
 from optimize.bvp import BVP_CONVERGED, BVP_ENDS, BVP_LEAST_TOL, BVP_NODES, BVP_SINGULAR, BvpProblem, bvp_run
 from optimize.device_quad import QuadDevice
-from optimize.fn_shared import opt_int, opt_objective_plan, opt_options
+from autograd.program_literals import ProgramLiterals
+from optimize.fn_shared import opt_int, opt_objective_plan, opt_objective_plan_wide, opt_options
 from optimize.host.host_quad import QuadHost
 from optimize.lebedev_table import lebedev_points
 from optimize.quad_adaptive import (
@@ -153,7 +154,8 @@ def _program(handle: Int, name: String, where: String, first: Int, rest: Int, on
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program")
-    var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
+    var wide = ProgramLiterals()
+    var plan = opt_objective_plan_wide(handle, where, name + " must be a mojolearn.optimize.UserObjective", wide)
     var d = um_plan_header(plan, UH_D)
     if first > 0 and um_plan_header(plan, uh_in_size(0)) != first:
         raise Error("ValueError: " + where + ": the first input of the program of " + name + " holds "
@@ -167,7 +169,7 @@ def _program(handle: Int, name: String, where: String, first: Int, rest: Int, on
         raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(outputs)
                     + " values; it must answer one")
     var program = QuadProgram(len(plans), um_plan_header(plan, UH_SLOTS), d, outputs)
-    plans.extend(um_widen_plan(plan))
+    plans.extend(um_widen_plan(plan, wide))
     return program
 
 
