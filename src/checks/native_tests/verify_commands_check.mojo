@@ -193,6 +193,23 @@ def test_oracle() raises:
     lane.expect_values = [2.0, 0.5]
     var got = _wrong(lane, scalars, kept)
     require(got.find("'output0'[1] is 0.0, the oracle says 0.5") >= 0, "an answer off the oracle gave '" + got + "'")
+    # a call whose RESULT holds no field answers its value word (Sequential.evaluate, Session.equal): that word is
+    # judged; a RESULT's numeric field still comes before it, and a call that answers neither is refused in words
+    var word_lane = VerifyLane(String("nn.word"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    var loss: List[Float64] = [6.0]
+    _expect(word_lane, String(""), VERIFY_EXPECT_LEADING, loss, 0.0, String(""), -1, none)
+    var empty = List[ResultArray]()
+    var word = List[ResultArray]()
+    word.append(_f64_scalar(String("loss"), 6.0))
+    got = _wrong(word_lane, word, empty)
+    require(got == "", "a value word on the oracle was refused: " + got)
+    got = _wrong(word_lane, word, kept)
+    require(got.find("'output0'[0] is 2.0, the oracle says 6.0") >= 0, "the RESULT's field was not judged first: '" + got + "'")
+    got = _wrong(word_lane, scalars, empty)
+    require(got.find("no numeric field for the oracle") >= 0, "a call that answers nothing gave '" + got + "'")
+    word_lane.expect_values = [3.0]
+    got = _wrong(word_lane, word, empty)
+    require(got.find("'loss'[0] is 6.0, the oracle says 3.0") >= 0, "a value word off the oracle gave '" + got + "'")
 
 
 def test_answer_values() raises:

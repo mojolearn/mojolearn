@@ -405,6 +405,7 @@ def test_sequential_refusals_and_wide_proba() raises:
     _matched("identity.sequential-refusals.other-input-size")
     _matched("identity.sequential-refusals.layer-added")
     _matched("identity.sequential-refusals.no-parameters")  # lane w716a
+    _matched("identity.sequential-refusals.no-layers")  # lane w721
     _matched("identity.sequential-wide-proba.bce-float64")
     _matched("identity.sequential-wide-proba.bce-float16")
     _matched("identity.sequential-wide-proba.nll-float64")

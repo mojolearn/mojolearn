@@ -140,6 +140,14 @@
        {"method": "forward", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 3], "data": [1.0, -1.0, 2.0]}]},
        {"method": "forward", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [2.0, -1.0, -4.0, 3.0]}]}
      ],
-     "expect": [{"values": [2.0, 0.0, 0.0, 3.0], "atol": 0}]}
+     "expect": [{"values": [2.0, 0.0, 0.0, 3.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-refusals.no-layers", "profile": "identity",
+     "note": "lane w721: Sequential() holds no layer; forward answers its input, as torch's nn.Sequential()(x) does (it was refused 'call fit, train_step or load_state_dict before forward'). Independent answer (the identity, by definition): 2, -1, -4, 3. Tamper: X's first word. Fault arm w721-empty-sequential-relu (the layerless program is a ReLU: 0 for -1 and for -4): WRONG on both columns.",
+     "estimator": "Sequential", "construct": {}, "fit": false,
+     "calls": [
+       {"method": "forward", "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [2.0, -1.0, -4.0, 3.0]}]}
+     ],
+     "expect": [{"values": [2.0, -1.0, -4.0, 3.0], "atol": 0}]}
   ]
 }
