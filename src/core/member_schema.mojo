@@ -103,7 +103,8 @@ from core.member_schema_types import (
     SCHEMA_ACCEPT_NONE, SCHEMA_ACCEPT_BOOL, SCHEMA_ACCEPT_INT, SCHEMA_ACCEPT_FLOAT, SCHEMA_ACCEPT_NUMBER,
     SCHEMA_ACCEPT_TEXT, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_ARRAY, SCHEMA_ACCEPT_DICT, SCHEMA_ACCEPT_ESTIMATOR,
     SCHEMA_FORM_WORD_VALUE, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_COUNT, SCHEMA_FORM_WORD_FRACTION,
-    SCHEMA_FORM_WORD_CONSTANT, SCHEMA_FORM_WORD_BITS, SCHEMA_FORM_WORD_HANDLE, SCHEMA_FORM_WORD_SHAPE,
+    SCHEMA_FORM_WORD_CONSTANT, SCHEMA_FORM_WORD_BITS, SCHEMA_FORM_WORD_HANDLE, SCHEMA_FORM_WORD_COLS,
+    SCHEMA_FORM_WORD_SHAPE,
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
     SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV, SCHEMA_PROGRAM,
     SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, schema_role_name,
@@ -1654,6 +1655,8 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
             elif what == SCHEMA_FORM_WORD_HANDLE:
                 # parity-api: an ESTIMATOR form's state handle as its int64 bits (as `_put_handle` packs one)
                 word = bitcast[DType.float64](value.handles[0] if len(value.handles) > 0 else Int64(0))
+            elif what == SCHEMA_FORM_WORD_COLS:
+                word = Float64(value.cols)  # lane w731a: a matrix lent beside its count (solve_ivp's constant jac)
             elif what == SCHEMA_FORM_WORD_SHAPE:
                 # audit w742a: an array lent by address keeps its shape (kstest's second sample): the rank here, the
                 # extents in the int slots after it, as an array argument's rank_pack and extents_pack
