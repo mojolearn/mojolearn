@@ -30,6 +30,15 @@
      {"key": "y", "dtype": "I64", "shape": [5], "data": [0, 0, 0, 1, 1]}]},
    "expect_attributes": [{"of": "probA_", "values": [0.0], "tolerance": 0, "dtype": "F64", "shape": [1]},
                          {"of": "probB_", "values": [-0.2876820724517809], "tolerance": 1e-12, "dtype": "F64", "shape": [1]}]},
+  {"lane": "identity.nu-svc.no-probability", "old_case": "lane w754: predict_proba of a NuSVC fitted without probability", "profile": "identity",
+   "note": "NuSVC(nu=0.25, kernel='linear', probability=False) fitted on identity.nu-svc.free's rows, then predict_proba. scikit-learn's BaseSVC has predict_proba only with probability=True (available_if, sklearn/utils/_available_if.py: \"This {owner!r} has no attribute {name!r}\", the owner being the class): the lane's answer is those words with NuSVC in them. SVC and NuSVC share the schema row the words come from. Fault arm w754-class-name-unfilled (core/member_schema_text.mojo schema_class_named answers the words as they are written): the refusal names '{estimator}', WRONG on both columns.",
+   "expect_refusal": "AttributeError: This 'NuSVC' has no attribute 'predict_proba'",
+   "estimator": "NuSVC", "construct": {"nu": 0.25, "kernel": "linear", "probability": false}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [
+                {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-2.0, 0.0, 4.0, 2.0]},
+                {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+             {"method": "predict_proba", "digest": true, "arrays": [
+                {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-2.0, 0.0, 4.0, 2.0]}]}]},
   {"lane": "identity.nu-svr", "old_case": "lane w732: NuSVR on two points", "profile": "identity",
    "note": "NuSVR(nu=0.25, C=1, kernel='linear') on X = [-1, 1], y = [0, 2]: the two halves alpha and alpha* each carry C x 2 x 0.25 / 2 = 0.25. The start gives it to row 0 in both, which cancels: f = -y = [0, -2] in both. In the alpha half row 1 (f -2) takes from row 0 (f 0): step min(2 / 4, 0.25) = 0.25, f = 0.5 x - y = [-0.5, -1.5]; the alpha* half has no gap, before or after: 1 step, alpha = [0, 0.25], alpha* = [0.25, 0]. Each half's free row gives its level, -1.5 and -0.5: intercept_ = 1 (and the tube is (-0.5 + 1.5) / 2 = 0.5, the residual of both rows). dual_coef_ = [-0.25, 0.25], coef_ 0.5. y is listed first: the tamper moves its 2. Fault arms: w732-nu-svr-start-whole carries 0.5 in each half, coef_ 1, WRONG.",
    "estimator": "NuSVR", "construct": {"nu": 0.25, "C": 1.0, "kernel": "linear"}, "roundtrip": true,

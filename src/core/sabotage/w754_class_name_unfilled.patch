@@ -1,0 +1,12 @@
+diff --git a/core/member_schema_text.mojo b/core/member_schema_text.mojo
+--- a/core/member_schema_text.mojo
++++ b/core/member_schema_text.mojo
+@@ -154,7 +154,7 @@ def schema_class_named(words: String, estimator: String) -> String:
+     (mojolearn_member_new), is called "estimator"."""
+     if estimator.byte_length() == 0:
+         return words.replace("{estimator}", "estimator")
+-    return words.replace("{estimator}", estimator)
++    return words.copy()  # SABOTAGE w754-class-name-unfilled: the words as they are written
+
+
+ # ---- C2: Python's int() / float() of a str

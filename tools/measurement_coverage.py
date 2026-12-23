@@ -151,7 +151,13 @@ INDIRECT = {
     "mojolearn.linalg.det": ("algos/lu-factor", "lu_factor's factor, then the product of U's diagonal"),
     "mojolearn.linalg.slogdet": ("algos/lu-factor", "lu_factor's factor, then the signs and the log sum of U's "
                                  "diagonal"),
-    # lane w729: SciPy's lu, null_space and orth (eig, eigvals, schur and hessenberg have no lane: add-recipe)
+    # lane w754: the stages of linalg.eig, which algos/linalg-eig times (decomposition/eig_general_run.mojo, one run)
+    "mojolearn.linalg.eigvals": ("algos/linalg-eig", "linalg.eig's balancing, Hessenberg reduction and QR iteration "
+                                 "without the vectors"),
+    "mojolearn.linalg.hessenberg": ("algos/linalg-eig", "linalg.eig's second stage, the reduction, alone"),
+    "mojolearn.linalg.schur": ("algos/linalg-eig", "linalg.eig's reduction and QR iteration with the Schur vectors "
+                               "kept, without the eigenvectors"),
+    # lane w729: SciPy's lu, null_space and orth
     "mojolearn.linalg.lu": ("algos/lu-factor", "lu_factor's factor of a square matrix (the lane's clock), then its "
                             "words laid out as P, L and U"),
     "mojolearn.linalg.null_space": ("algos/svd", "linalg.svd's factor, then a column move and a sign pass"),
@@ -183,7 +189,7 @@ INDIRECT = {
     "mojolearn.GraphicalLassoCV": ("algos/enet-cv", "GraphicalLasso's solve, one problem per split at once"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered","a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
-    # lane w740 (the other names of sparse.linalg have no lane: add-recipe)
+    # lane w740 (the other solvers of sparse.linalg have a lane each, algos/sparse-linalg-*)
     "mojolearn.sparse.linalg.eigsh": ("classical2/spectral-embedding", "the spectral family's restarted Lanczos "
                                       "iteration, SpectralEmbedding's eigenvectors inside its fit"),
     # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
@@ -241,8 +247,6 @@ NOT_MEASURED = (
                          "(AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
     ("mojolearn.BallTree", "built and searched on the CPU in every installation, and the board never times a CPU "
                            "route (AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
-    ("mojolearn.NeighborhoodComponentsAnalysis", "no race recipe is written yet (lane w738, 2026-12-23: the class is "
-                                                 "new); its opponent is scikit-learn's class of the same name"),
     # (The adapters._torch_compile._Compiled row went with the retired
     # graph-capture backend, 2ce2b0d7b9; the inventory no longer lists it.)
     # multi-GPU: excluded from the board by the standing rule (Andrew 2026-09-29, COVERAGE.md)
