@@ -3,7 +3,7 @@
 """THE TYPED ENTRY OF sparse.linalg's SOLVERS (lane w740, 2026-12-23; section E of docs/plans/OPEN_WORK_0.9.2.md): the
 table "mojolearn.sparse.linalg.v1", one `NativeDescriptorCall` per column (`sparse_linalg_fn_v1[DEVICE]`: DEVICE False
 the host column, True this library's GPU; spectral/function_rows_sparse_linalg.mojo names the instance of the column).
-core/schema/functions/sparse_linalg.json describes the nine public functions over the operations below.
+core/schema/functions/sparse_linalg_solvers.json describes the nine public functions over the operations below.
 
 Searched before adding: no public name solved a sparse system or answered a few eigenvalues of a sparse matrix; the
 Lanczos and the LOBPCG served the spectral estimators alone (they are the bodies of eigsh and svds here), Ridge's
