@@ -203,9 +203,15 @@ def _dot_one(a: UF32P, abase: Int, astride: Int, b: UF32P, bbase: Int, bstride: 
 @always_inline
 def um_forward(plan: UF32P, scr: UF32P):
     """Every instruction of the plan in program order (the inputs are already in their scratch words)."""
-    var n_inst = um_header(plan, UH_NINST)
+    um_forward_span(plan, scr, 0, um_header(plan, UH_NINST))
+
+
+@always_inline
+def um_forward_span(plan: UF32P, scr: UF32P, first: Int, count: Int):
+    """`um_forward` over the instructions first .. first + count - 1 (lane w749b: the whole evaluation is the span of
+    every instruction; usermodel/point.mojo runs one instruction of a per-point plan at a time). One body."""
     var at = um_header(plan, UH_INST)
-    for s in range(n_inst):  # the program's instructions, in order (sequential by nature: each reads earlier ones)
+    for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan + at + s * UI_WORDS
         var op = word_int(w[UI_OP])
         var dst = um_ref(plan, scr, word_int(w[UI_DST]))
@@ -458,9 +464,15 @@ def um_tangent(plan: UF32P, scr: UF32P, tan: UF32P):
     docstring's table read forward: each partial the same seam operations as `um_backward`'s, two operands' terms
     added a first then b, sums in the value's own fold order. Columns are independent: several sweeps over one `scr`
     may run at once, each with its own `tan`."""
-    var n_inst = um_header(plan, UH_NINST)
+    um_tangent_span(plan, scr, tan, 0, um_header(plan, UH_NINST))
+
+
+@always_inline
+def um_tangent_span(plan: UF32P, scr: UF32P, tan: UF32P, first: Int, count: Int):
+    """`um_tangent` over the instructions first .. first + count - 1 (lane w749b: the whole sweep is the span of
+    every instruction; usermodel/point.mojo sweeps one instruction of a per-point plan at a time). One body."""
     var at = um_header(plan, UH_INST)
-    for s in range(n_inst):  # the program's instructions, in order (sequential by nature: each reads earlier ones)
+    for s in range(first, first + count):  # the instructions, in order (sequential by nature: each reads earlier ones)
         var w = plan + at + s * UI_WORDS
         var op = word_int(w[UI_OP])
         var rd = word_int(w[UI_DST])
