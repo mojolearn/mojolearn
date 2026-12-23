@@ -367,16 +367,19 @@ def sx_barnard_row_unit(t: Int, f: FP, q: IP):
     var i = dmax(D64_ZERO, dsub(s, n2))
     var end = dmin(s, n1)
     var error = _pooled_error(s, n1, n2) if pooled else D64_ZERO
+    var most = dadd(seen, room)
+    var least = dsub(seen, room)
+    var far = dsub(dabs(seen), room)
     var h = D64_ZERO
     while dle(i, end):  # small-loop(the tables of one row sum)
         var w = _wald_over(i, dsub(s, i), n1, n2, pooled, error)
         var hit: Bool
         if alt == D_TAIL_LESS:
-            hit = dle(w, dadd(seen, room))
+            hit = dle(w, most)
         elif alt == D_TAIL_GREATER:
-            hit = dge(w, dsub(seen, room))
+            hit = dge(w, least)
         else:
-            hit = dge(dabs(w), dsub(dabs(seen), room))
+            hit = dge(dabs(w), far)
         if hit:
             h = dadd(h, disc_pmf[DISC_HYPERGEOM](i, total, n1, s))
         i = dadd(i, D64_ONE)
