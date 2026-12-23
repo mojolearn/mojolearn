@@ -396,6 +396,38 @@ def test_version_two_generator_errors(call, words):
     assert words in str(err.value)
 
 
+def test_damaged_bytes_are_a_new_blob_a_later_load_reads():
+    rec = _v2(_case(calls=[
+        {"save": True, "as": "$f"},
+        {"damage": "$f", "truncate": -1, "as": "$short", "expect": [{"of": "length", "finite": True}]},
+        {"damage": "$short", "flip": 16, "mask": 1, "after": "coef", "as": "$bad"},
+        {"load": "$bad", "as": "$l", "refusal": {"contains": "truncated"}},
+        {"state_save": True, "as": "$s"},
+        {"damage": "$s", "flip": 0, "as": "$t"},
+        {"state_load": "$t", "as": "$m", "refusal": {"any": True}}]))
+    assert [c["on"] for c in rec["calls"][1:4]] == ["$f", "$short", "$bad"]
+    assert rec["calls"][1]["damage"] == {"kind": "truncate", "at": -1, "after": "", "mask": 255}
+    assert rec["calls"][2]["damage"] == {"kind": "flip", "at": 16, "after": "coef", "mask": 1}
+    assert "damage" not in rec["calls"][3] and "damage" in rec["words"]
+
+
+@pytest.mark.parametrize("call, words", [
+    ({"damage": "$g", "flip": 0, "as": "$b"}, "names an earlier save's"),
+    ({"damage": "$f", "as": "$b"}, "one of truncate / flip"),
+    ({"damage": "$f", "truncate": 1, "flip": 1, "as": "$b"}, "one of truncate / flip"),
+    ({"damage": "$f", "truncate": 1, "mask": 1, "as": "$b"}, "mask is flip's"),
+    ({"damage": "$f", "flip": 1, "mask": 256, "as": "$b"}, "mask is flip's"),
+    ({"damage": "$f", "flip": 1, "after": "", "as": "$b"}, "after is a text"),
+    ({"damage": "$f", "flip": 1}, "names its result with as"),
+    ({"damage": "$f", "flip": 1, "as": "$b", "refusal": {"any": True}}, "the later load's"),
+    ({"load": "$f", "flip": 1, "as": "$b"}, "are a damage call's"),
+])
+def test_damage_call_errors(call, words):
+    with pytest.raises(cc.MemberCaseError) as err:
+        _v2(_case(calls=[{"save": True, "as": "$f"}, call]))
+    assert words in str(err.value)
+
+
 EVERY_MANIFEST = copy.deepcopy(MANIFEST)
 EVERY_MANIFEST["estimators"].append(
     {"name": "Net", "params": [],
