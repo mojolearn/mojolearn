@@ -33,7 +33,7 @@ struct NdiMeasure(Copyable, Movable):
         return max(len(self.keys), 1)
 
 
-trait NdiMeasureColumn(Movable):
+trait NdiMeasureColumn(Deinitable, Movable):
     """The steps over one prepared call: its elements ordered by group. Every method writes or reads whole arrays."""
 
     def __init__(out self, plan: NdiMeasure, by_value: Bool) raises:

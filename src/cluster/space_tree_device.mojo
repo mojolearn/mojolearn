@@ -862,7 +862,14 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
     t.built_on = TREE_RAN_DEVICE
     # THE TREE'S WORDS STAY ON THE DEVICE: the build's buffers are the tree's entry from here on (moved in after
     # the synchronize, so every launch that wrote them is done)
-    var words = TreeWords(ctx^, placed^, dnorms^, dnodef^, dlogw^, dints^, List[DeviceBuffer[DType.float32]](), here)
+    # (placed and dints are lent to the levels' launches inside a compile-time loop above, which the compiler reads
+    # as a later use: each is swapped into a holder of its own, one word long until the swap, and the holder moved)
+    var rows_held = ctx.enqueue_create_buffer[DType.float32](1)
+    var ints_held = ctx.enqueue_create_buffer[DType.int32](1)
+    swap(rows_held, placed)
+    swap(ints_held, dints)
+    var words = TreeWords(ctx^, rows_held^, dnorms^, dnodef^, dlogw^, ints_held^, List[DeviceBuffer[DType.float32]](),
+                          here)
     t.resident = _words_insert(_words_registry(), words^)
     return t^
 

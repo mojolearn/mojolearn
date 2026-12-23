@@ -315,12 +315,13 @@ struct Simulation[DEVICE: Bool](Movable):
             _append(firsts, x0)
             if n == 0:
                 firsts.append(0)
-            self.t.c = firsts^
+            swap(self.t.c, firsts)  # (a nested field is replaced by a swap, never by an assignment)
             return
         var forced = List[UInt64](unsafe_uninit_length=blocks * n)
         blocks_run[True, Self.DEVICE](self.t, blocks, _block_work(n, m), Int(forced.unsafe_ptr()), blocks * n)
         _ = len(forced)  # written through its address above
-        self.t.c = _carried[Self.DEVICE](step.a, n, forced^, x0, blocks)
+        var carried = _carried[Self.DEVICE](step.a, n, forced^, x0, blocks)
+        swap(self.t.c, carried)
 
     def read_into(mut self, outputs: Int, states: Int = 0) raises:
         """count x outputs values at `outputs`, and count x states values at `states` (0: not asked), in one run."""

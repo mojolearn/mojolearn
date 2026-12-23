@@ -69,7 +69,9 @@ def put_rule[C: QuadColumn](mut c: C, mut end: Int, var rule: QuadRule) raises -
     var place = RulePlace(rule.kind, rule.n, rule.n1, rule.d, end)
     var count = len(rule.words)
     c.room(end, end + count)
-    c.put(end, rule.words^)
+    var words = List[UInt64]()
+    swap(words, rule.words)  # (a field leaves its struct by a swap, so the struct stays whole)
+    c.put(end, words^)
     end += count
     return place
 
