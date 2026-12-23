@@ -376,6 +376,7 @@ def test_sequential_torch_order() raises:
     # lane w640 (S6; core/schema/verify_lanes.d/nn_sequential_modes.json): train() / eval(); arm w640_eval_ignored
     _matched("identity.sequential-modes.eval-forward")
     _matched("identity.sequential-modes.train-false-forward")
+    _matched("identity.sequential-modes.eval-forward-float64")  # lane w716a
 
 
 def test_sequential_refusals_and_wide_proba() raises:
@@ -386,6 +387,7 @@ def test_sequential_refusals_and_wide_proba() raises:
     _matched("identity.sequential-refusals.resumed-fit")
     _matched("identity.sequential-refusals.other-input-size")
     _matched("identity.sequential-refusals.layer-added")
+    _matched("identity.sequential-refusals.no-parameters")  # lane w716a
     _matched("identity.sequential-wide-proba.bce-float64")
     _matched("identity.sequential-wide-proba.bce-float16")
     _matched("identity.sequential-wide-proba.nll-float64")

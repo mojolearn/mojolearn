@@ -1217,3 +1217,12 @@ worked by hand; nothing was compiled or run.
 - THE COUNT NOW (1,298 names, 560 estimators and 738 functions; the 14th TAB field of the data rows): 1,240 COVERED IN VERIFY,
   58 EXEMPT, no other verdict; 1,240 + 58 = 1,298. The name column equals that of `src/core/verify_coverage.tsv`. References
   of the new and changed tests are owed; no arm and no test has been run.
+- LANE w716a (2026-12-22), the audit: the 58 answers and the 14 loss answers worked by hand again, none wrong. A Sequential
+  without any parameter runs forward, and AdaptiveAvgPool1d in one takes any output size: four tests
+  (`identity.judged.nn-adaptive-avg-pool1d-5-to-2` and `-5-to-3`, `identity.sequential-refusals.no-parameters`,
+  `identity.sequential-modes.eval-forward-float64`), arms w716a-parameterless-unseen and w716a-eval-ignored. ELEVEN OLDER
+  TESTS whose tampered word did not move their answer have data on which it does (conv1d, conv2d, conv3d, the four pools and
+  the two adaptive pools of `judged_nnlayer.json`, moe-block, sequential): a first word of 4096 cancelled to a small answer,
+  or a first word that is its window's largest. In the TSV, columns 5 and 6 of the added rows are counted again (Linear 57
+  tests, 56 judged; Flatten 43 and 40); columns 7 to 11 name one judged test and its own arms, for the reason stated
+  above those rows.

@@ -193,9 +193,7 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,298 public names since 2026-12-22; 1
 8. JUDGED ANSWERS: every public name has a test that states an answer worked out independently and a fault arm that moves
    it: 1,240 covered and 58 exempt of 1,298 (2026-12-22, lane w716: the 58 names the neural-network branch added without a
    test, 56 layer declarations and the two refused schedules, and the 19 executed but not judged; before that branch 1,113
-   and 64 of 1,177). LEFT by lane w716, each a fix ready to start: a Sequential without any parameter is refused where PyTorch
-   runs it, and AdaptiveAvgPool1d in a Sequential refuses an output size that does not divide the length
-   (`src/autograd/model.mojo` parse_model_v2). Written by lanes w666 to w699d and audited, the last ones by lane
+   and 64 of 1,177). Written by lanes w666 to w699d and audited, the last ones by lane
    w699e (four tests whose arm could not move them rewritten; hole-effect kriging and DiffusionMap brought to PyKrige's and
    Scanpy's definitions). LEFT: the first run of the new tests and arms, on the CPU and each GPU vendor, and the
    references it records (nothing written by these lanes has been compiled or run). Each later test follows the model files
