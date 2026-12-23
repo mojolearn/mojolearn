@@ -1,0 +1,272 @@
+{
+  "module": "interpolate",
+  "source": "lane w764 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E, capability task C23 of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.interpolate 1.18.1's functions, and its classes as one call each: a class fitted to data is a function that answers what the object holds (cubic_spline the c and x of a PPoly, make_interp_spline the t, c and k of a BSpline), a class that is only evaluated takes the points with the data (interp1d, bspline). Names, argument order and mathematical meaning are SciPy's; numpy's interp stands beside interp1d. interpolate.ppoly, which evaluates the pieces, is interpolate.json's.",
+  "note": "ONE ENTRY for every row, interpolate/fn_entry.mojo interpolate_fn_entry_v1 (table mojolearn.interpolate.functions.v1), one instance a column: one body for both (interpolate/cells.mojo), the fits' equations solved by linalg.solve_banded's and solveh_banded's launches. The request (interpolate/admit.mojo): array k at address k, its rank at int 9 k, its extents at 9 k + 1 .. 9 k + 8 (k = 0 .. 6), the grid's ARRAY LIST at address 7, the function's own words from int 64 on, four floats (words 80 .. 83).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 4},
+      "entry_result": true,
+      "dims": {}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
+      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The places of the data, (n,)."},
+      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
+      "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
+      "xnew": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."},
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The coefficients, (k, m, ...): k powers, the highest first, of each of m pieces."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "axis": {"type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of the values that runs along the places."},
+      "extrapolate": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 1}}, {"accept": "bool", "words": {"64": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "words": {"64": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "", "", ""], "stage": "construct", "value": "bool|str|None", "doc": "What lies beyond the breakpoints: True or None the end pieces, False nothing (NaN), 'periodic' the whole again."}
+    }
+  },
+  "functions": [
+    {
+      "name": "interp1d",
+      "doc": "Interpolate a function of one variable, SciPy's interp1d(x, y, kind, axis, ...)(xnew) in one call, float64. kind: 'linear' (and 'slinear'), 'nearest' (a point halfway takes the lower place) and 'nearest-up' (the higher), 'previous' and 'next' (the value at the place before or after), 'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or 3 through the data, with the 'not-a-knot' condition), or a spline's degree as an int, up to 15. A point at a place takes its value exactly. Outside the places: with bounds_error (what None means unless fill_value='extrapolate') ValueError; with bounds_error=False the number fill_value, and fill_value_above beyond the last place when it is given (SciPy's pair of fill values); with fill_value='extrapolate' the end pieces, 'previous' having no value below the first place and 'next' none above the last. Places in any order are sorted unless assume_sorted. The answer has y's shape with xnew's in the place of `axis`; a NaN in xnew answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interp1d([0, 1, 3], [0, 10, 30], [0.5, 2]) gives [5, 20].",
+      "signature": ["x", "y", "xnew", "kind", "axis", "bounds_error", "fill_value", "assume_sorted", "*", "fill_value_above", "device"],
+      "entry": {"operation": 0},
+      "arrays": ["x", "y", "xnew"],
+      "params": [
+        {"name": "kind", "type": "union", "default": "linear", "forms": [{"accept": "spelling", "spellings": {"linear": 0, "slinear": 0, "nearest": 1, "nearest-up": 2, "previous": 3, "next": 4, "zero": 5, "quadratic": 6, "cubic": 7}, "enum_text": "NotImplementedError: mojolearn.interpolate.interp1d: kind takes 'linear', 'nearest', 'nearest-up', 'zero', 'slinear', 'quadratic', 'cubic', 'previous', 'next' or a spline's degree, got {repr}", "words": {"64": "code"}}, {"accept": "int", "words": {"64": 100, "65": "value"}}], "kind_texts": ["", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}", "", "NotImplementedError: mojolearn.interpolate.interp1d: kind takes a name or a spline's degree, got {repr}"], "stage": "construct", "value": "str|int", "doc": "The kind of interpolation, or the degree of a spline."},
+        {"name": "axis", "type": "number", "default": -1, "pack": {"int": 66}, "kind_texts": ["", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got float", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got bool", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got str", "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of y that runs along x."},
+        {"name": "bounds_error", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 2}}, {"accept": "bool", "words": {"67": "value"}}], "kind_texts": ["TypeError: mojolearn.interpolate.interp1d: bounds_error must be True, False or None, got {repr}", "TypeError: mojolearn.interpolate.interp1d: bounds_error must be True, False or None, got {repr}", "", "TypeError: mojolearn.interpolate.interp1d: bounds_error must be True, False or None, got {repr}", ""], "stage": "construct", "value": "bool|None", "doc": "Refuse a point outside the places; None refuses it unless fill_value is 'extrapolate'."},
+        {"name": "fill_value", "type": "union", "default": null, "default_number": "nan", "default_python": "float('nan')", "forms": [{"accept": "spelling", "spellings": {"extrapolate": 1}, "enum_text": "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}", "words": {"68": "code"}}, {"accept": "number", "words": {"80": "value", "68": 0}}], "kind_texts": ["", "", "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}", "", "ValueError: mojolearn.interpolate.interp1d: fill_value takes a number or 'extrapolate', got {repr}"], "stage": "construct", "value": "float|str", "doc": "The value outside the places, or 'extrapolate'."},
+        {"name": "assume_sorted", "type": "truthy", "default": false, "pack": {"int": 70}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "x is ascending: it is checked, not sorted."},
+        {"name": "fill_value_above", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"69": 0}}, {"accept": "number", "words": {"81": "value", "69": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.interp1d: fill_value_above takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.interp1d: fill_value_above takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The value beyond the last place, the second of SciPy's pair of fill values; None is fill_value."},
+        "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: y's shape with xnew's in the place of the axis."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate.interp1d: axis must be an int, got str"}}
+    },
+    {
+      "name": "interp",
+      "doc": "Linear interpolation between sample points, numpy's interp(x, xp, fp, left, right, period), float64. xp must be ascending (ValueError otherwise; numpy does not check). Below the first point the answer is left (None: fp[0]), above the last right (None: fp[-1]). With period the points and x are taken modulo its size, xp in any order, and left and right are not used. A point at a sample takes its value exactly. Example: interp([0.5, 5], [0, 1, 2], [3, 5, 4]) gives [4, 4].",
+      "signature": ["x", "xp", "fp", "left", "right", "period", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "Where to evaluate, any shape."},
+        {"name": "xp", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The sample points, (n,), ascending (any order with period)."},
+        {"name": "fp", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The values there, (n,)."}
+      ],
+      "params": [
+        {"name": "left", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "number", "words": {"80": "value", "64": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.interp: left takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.interp: left takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The value below the first point; None is fp[0]."},
+        {"name": "right", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": 0}}, {"accept": "number", "words": {"81": "value", "65": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.interp: right takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.interp: right takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The value above the last point; None is fp[-1]."},
+        {"name": "period", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 0}}, {"accept": "number", "words": {"82": "value", "66": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.interp: period takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.interp: period takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The period of the points, or None."},
+        "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values, x's shape."}],
+      "conformance": {"refusal": {"param": "left", "kind": "str", "value": "low", "text": "TypeError: mojolearn.interpolate.interp: left takes a number or None, got 'low'"}}
+    },
+    {
+      "name": "cubic_spline",
+      "doc": "Fit the cubic spline through data, SciPy's CubicSpline(x, y, axis, bc_type): the piecewise cubic whose first and second derivatives are continuous, as a piecewise polynomial (c, x) that ppoly evaluates (its extrapolate='periodic' for a periodic spline). bc_type is the condition at both ends, bc_type_end the one at the last when it differs: 'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal), 'clamped' (the first derivative is given, zero unless bc_start or bc_end hold its values) or 'natural' (the second derivative, likewise): SciPy's pair ((1, a), (2, b)) is bc_type='clamped', bc_start=a, bc_type_end='natural', bc_end=b. The slopes are the solution of one tridiagonal system for all the curves of y. Computed in float64, the same bits on every device. Example: cubic_spline([0, 1, 2, 3], [0, 1, 8, 27]) gives the pieces of x^3: c[0] is [1, 1, 1].",
+      "signature": ["x", "y", "axis", "bc_type", "*", "bc_type_end", "bc_start", "bc_end", "device"],
+      "entry": {"operation": 2},
+      "arrays": [
+        "x", "y",
+        {"name": "bc_start", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The derivative at the first place of each curve (y's shape without the axis); None is zero."},
+        {"name": "bc_end", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The derivative at the last place of each curve; None is zero."}
+      ],
+      "params": [
+        "axis",
+        {"name": "bc_type", "type": "enum", "default": "not-a-knot", "pack": {"int": 65}, "spellings": {"not-a-knot": 0, "clamped": 1, "natural": 2, "periodic": 3}, "enum_text": "ValueError: bc_type={repr} is not allowed.", "kind_texts": ["ValueError: bc_type={repr} is not allowed.", "ValueError: bc_type={repr} is not allowed.", "ValueError: bc_type={repr} is not allowed.", "", "ValueError: bc_type={repr} is not allowed."], "stage": "construct", "value": "str", "doc": "The condition at the ends: 'not-a-knot', 'periodic', 'clamped' or 'natural'."},
+        {"name": "bc_type_end", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": -1}}, {"accept": "spelling", "spellings": {"not-a-knot": 0, "clamped": 1, "natural": 2, "periodic": 3}, "enum_text": "ValueError: bc_type={repr} is not allowed.", "words": {"66": "code"}}], "kind_texts": ["ValueError: bc_type={repr} is not allowed.", "ValueError: bc_type={repr} is not allowed.", "ValueError: bc_type={repr} is not allowed.", "", ""], "stage": "construct", "value": "str|None", "doc": "The condition at the last place; None is bc_type."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "bc_type", "kind": "str", "value": "free", "text": "ValueError: bc_type='free' is not allowed."}}
+    },
+    {
+      "name": "pchip_interpolator",
+      "doc": "Fit the monotone piecewise cubic through data, SciPy's PchipInterpolator(x, y, axis), as a piecewise polynomial (c, x) that ppoly evaluates. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the data turn or are flat (Fritsch and Butland), and a one-sided three-point estimate kept to the data's shape at the ends: where the data rise, the curve rises. Computed in float64, the same bits on every device. Example: pchip_interpolator([0, 1, 2], [0, 1, 0]) has slope 0 at 1.",
+      "signature": ["x", "y", "axis", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": ["x", "y"],
+      "params": ["axis", "device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
+    },
+    {
+      "name": "akima1d_interpolator",
+      "doc": "Fit Akima's piecewise cubic through data, SciPy's Akima1DInterpolator(x, y, axis, method=...), as a piecewise polynomial (c, x) that ppoly evaluates (SciPy's object gives no value beyond the data: ppoly's extrapolate=False). The slope at a place weighs the chords' slopes before and after it by how much the slopes beyond them change; method='makima' adds half their mean size to the weights, which keeps flat data flat. Computed in float64, the same bits on every device. Example: akima1d_interpolator([0, 1, 2, 3], [0, 2, 4, 6]) gives the line of slope 2: c[2] is [2, 2, 2].",
+      "signature": ["x", "y", "axis", "*", "method", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["x", "y"],
+      "params": [
+        "axis",
+        {"name": "method", "type": "enum", "default": "akima", "pack": {"int": 65}, "spellings": {"akima": 0, "makima": 1}, "enum_text": "NotImplementedError: `method`={repr} is unsupported.", "kind_texts": ["NotImplementedError: `method`={repr} is unsupported.", "NotImplementedError: `method`={repr} is unsupported.", "NotImplementedError: `method`={repr} is unsupported.", "", "NotImplementedError: `method`={repr} is unsupported."], "stage": "construct", "value": "str", "doc": "'akima' or 'makima'."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "spline", "text": "NotImplementedError: `method`='spline' is unsupported."}}
+    },
+    {
+      "name": "cubic_hermite_spline",
+      "doc": "The piecewise cubic of given values and first derivatives, SciPy's CubicHermiteSpline(x, y, dydx, axis), as a piecewise polynomial (c, x) that ppoly evaluates. Computed in float64, the same bits on every device. Example: cubic_hermite_spline([0, 1], [0, 1], [0, 3]) gives x^3: c is [[1], [0], [0], [0]].",
+      "signature": ["x", "y", "dydx", "axis", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": [
+        "x", "y",
+        {"name": "dydx", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The first derivatives at the places, y's shape."}
+      ],
+      "params": ["axis", "device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
+    },
+    {
+      "name": "pchip_interpolate",
+      "doc": "Evaluate the monotone piecewise cubic through data, SciPy's pchip_interpolate(xi, yi, x, der, axis): the fit of pchip_interpolator and its derivative of order der at x in one call, the end pieces beyond the data. Float64, the same bits on every device. Example: pchip_interpolate([0, 1, 2], [0, 1, 2], [0.5, 1.5]) gives [0.5, 1.5].",
+      "signature": ["xi", "yi", "x", "der", "axis", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": [
+        "xi", "yi",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."}
+      ],
+      "params": [
+        {"name": "der", "type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got float", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got bool", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got str", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value (one a call)."},
+        "axis", "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: yi's shape with x's in the place of the axis."}],
+      "conformance": {"refusal": {"param": "der", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got str"}}
+    },
+    {
+      "name": "bpoly",
+      "doc": "Evaluate a piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x)(xnew, nu, extrapolate) in one call, float64. c is (k, m, ...): between x[i] and x[i + 1] the value is the sum of c[a, i] times the a-th Bernstein polynomial of degree k - 1 of the point's share of the interval (at most 32 of them). nu asks for a derivative of that order. The same bits on every device. Example: bpoly([[1], [2], [3]], [0, 1], [0, 0.5, 1]) gives [1, 2, 3].",
+      "signature": ["c", "x", "xnew", "nu", "extrapolate", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": [
+        "c",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
+        "xnew"
+      ],
+      "params": [
+        {"name": "nu", "type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value."},
+        {"name": "extrapolate", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": 1}}, {"accept": "bool", "words": {"65": "value"}}, {"accept": "spelling", "spellings": {"periodic": 2}, "enum_text": "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "words": {"65": "code"}}], "kind_texts": ["ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "ValueError: mojolearn.interpolate: extrapolate must be True, False, 'periodic' or None, got {repr}", "", "", ""], "stage": "construct", "value": "bool|str|None", "doc": "What is answered beyond the breakpoints: True or None the end pieces, False NaN, 'periodic' the piece one or more periods away."},
+        "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xnew's shape, then c's from its third axis on."}],
+      "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: nu must be an int, got str"}}
+    },
+    {
+      "name": "ppoly_derivative",
+      "doc": "The derivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).derivative(nu): each piece differentiated nu times, one constant piece of zeros where nothing is left. Example: ppoly_derivative([[1], [0], [0]], [0, 1]) has c [[2], [0]], the derivative 2 x of x^2.",
+      "signature": ["c", "x", "nu", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [
+        "c",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+      ],
+      "params": [
+        {"name": "nu", "type": "number", "default": 1, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (max(k - nu, 1), m, ...)."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: nu must be an int, got str"}}
+    },
+    {
+      "name": "ppoly_antiderivative",
+      "doc": "The antiderivative of a piecewise polynomial as another one, SciPy's PPoly(c, x).antiderivative(nu): zero at the first breakpoint and continuous, taken nu times. The constants are running sums over the pieces in blocks of 512, the same on every device. Example: ppoly_antiderivative([[2, 2]], [0, 1, 2]) has c [[2, 2], [0, 2]], the line 2 x.",
+      "signature": ["c", "x", "nu", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": [
+        "c",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+      ],
+      "params": [
+        {"name": "nu", "type": "number", "default": 1, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many times, at most 64."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (k + nu, m, ...)."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "nu", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: nu must be an int, got str"}}
+    },
+    {
+      "name": "ppoly_integrate",
+      "doc": "The integral of a piecewise polynomial between a and b, SciPy's PPoly(c, x).integrate(a, b, extrapolate), one number a curve; b below a changes its sign. extrapolate=True (None too) goes on with the end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: ppoly_integrate([[1], [0]], [0, 1], 0, 1) is 1/2, the integral of x.",
+      "signature": ["c", "x", "a", "b", "extrapolate", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [
+        "c",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+      ],
+      "params": [
+        {"name": "a", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The lower end."},
+        {"name": "b", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The upper end."},
+        "extrapolate", "device"
+      ],
+      "outputs": [{"name": "integral", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The integral, c's shape from its third axis on."}],
+      "conformance": {"refusal": {"param": "a", "kind": "str", "value": "zero", "text": "TypeError: mojolearn.interpolate: a must be a real number, got 'zero'"}}
+    },
+    {
+      "name": "ppoly_roots",
+      "doc": "Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). Example: ppoly_roots([[1], [0], [-1]], [-2, 2], y=3), c being in powers of x + 2, gives [-4, 0].",
+      "signature": ["c", "x", "y", "discontinuity", "extrapolate", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": [
+        "c",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+      ],
+      "params": [
+        {"name": "y", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: y must be a real number, got {repr}", "TypeError: mojolearn.interpolate: y must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The value sought."},
+        {"name": "discontinuity", "type": "truthy", "default": true, "pack": {"int": 64}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Count a jump across the value as a root."},
+        {"name": "extrapolate", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": 1}}, {"accept": "bool", "words": {"65": "value"}}], "kind_texts": ["ValueError: mojolearn.interpolate.ppoly_roots: extrapolate must be True, False or None, got {repr}", "ValueError: mojolearn.interpolate.ppoly_roots: extrapolate must be True, False or None, got {repr}", "", "ValueError: mojolearn.interpolate.ppoly_roots: extrapolate must be True, False or None, got {repr}", ""], "stage": "construct", "value": "bool|None", "doc": "Whether the end pieces go on beyond the breakpoints ('periodic' is False: the roots of one period)."},
+        "device"
+      ],
+      "outputs": [{"name": "roots", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The roots, ascending."}],
+      "conformance": {"refusal": {"param": "y", "kind": "str", "value": "zero", "text": "TypeError: mojolearn.interpolate: y must be a real number, got 'zero'"}}
+    },
+    {
+      "name": "ppoly_from_bernstein_basis",
+      "doc": "A piecewise polynomial in the Bernstein basis (SciPy's BPoly) in powers of x - x[i], SciPy's PPoly.from_bernstein_basis: the answer is what ppoly takes. At most 32 coefficients a piece. Example: ppoly_from_bernstein_basis([[1], [2], [3]], [0, 1]) has c [[0], [2], [1]], the line 1 + 2 x.",
+      "signature": ["c", "x", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": [
+        "c",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients in powers, the highest first."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "bpoly_from_power_basis",
+      "doc": "A piecewise polynomial in powers of x - x[i] in the Bernstein basis, SciPy's BPoly.from_power_basis: the answer is what bpoly takes. At most 32 coefficients a piece. Example: bpoly_from_power_basis([[0], [2], [1]], [0, 1]) has c [[1], [2], [3]].",
+      "signature": ["c", "x", "*", "device"],
+      "entry": {"operation": 13},
+      "arrays": [
+        "c",
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients in the Bernstein basis."},
+        {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

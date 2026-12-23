@@ -1,0 +1,163 @@
+{
+  "module": "interpolate",
+  "source": "lane w764 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E, capability task C23): scipy.interpolate 1.18.1's single polynomials (barycentric_interpolate, krogh_interpolate, lagrange, pade), its rectangular grid (interpn, which RegularGridInterpolator is one call of) and its scattered points (griddata, NearestNDInterpolator and RBFInterpolator as one call each).",
+  "note": "interpolate/field_entry.mojo, behind interpolate_functions.json's entry and request; interpn's points are the request's ARRAY LIST (address 7). The nearest points are cluster/neighbor_search.mojo's; a radial basis system is the banded solver's LU in its full form, n x n words factored in place.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.interpolate.functions.v1", "host": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "device": "interpolate/fn_entry.mojo interpolate_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 80, "floats": 4},
+      "entry_result": true,
+      "dims": {}
+    },
+    "arrays": {
+      "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "axis": {"type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of the values that runs along the places."},
+      "der": {"type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got float", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got bool", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got str", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value, at most 15 (one a call)."}
+    }
+  },
+  "functions": [
+    {
+      "name": "barycentric_interpolate",
+      "doc": "Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. Example: barycentric_interpolate([0, 1, 2], [0, 1, 4], [3, 0.5]) gives [9, 0.25].",
+      "signature": ["xi", "yi", "x", "axis", "*", "der", "rng", "device"],
+      "entry": {"operation": 31},
+      "arrays": [
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes, (n,), in any order, all different."},
+        "yi", "x"
+      ],
+      "params": [
+        "axis", "der",
+        {"name": "rng", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int"}, "words": {"67": "value", "66": 1}}], "kind_texts": ["", "TypeError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the order in which the weights' products are taken; None is the fixed seed 0."},
+        "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: yi's shape with x's in the place of the axis."}],
+      "conformance": {"refusal": {"param": "der", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got str"}}
+    },
+    {
+      "name": "krogh_interpolate",
+      "doc": "Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's krogh_interpolate(xi, yi, x, der, axis), by Newton's divided differences. A node given m times running stands for the value and the first m - 1 derivatives there, in that order in yi. At most 4096 nodes. Float64, the same bits on every device. Example: krogh_interpolate([0, 0, 1], [1, 0, 3], [2]) is [9]: 1 + 2 x^2 has the value 1 and the slope 0 at 0 and the value 3 at 1.",
+      "signature": ["xi", "yi", "x", "der", "axis", "*", "device"],
+      "entry": {"operation": 32},
+      "arrays": [
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes, (n,); equal ones side by side."},
+        "yi", "x"
+      ],
+      "params": ["der", "axis", "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: yi's shape with x's in the place of the axis."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
+    },
+    {
+      "name": "lagrange",
+      "doc": "The coefficients of the polynomial through the points (x, w), the highest power first, SciPy's lagrange(x, w) (the coef of its poly1d). Powers of x lose digits fast: beyond some 20 points use barycentric_interpolate. Example: lagrange([0, 1, 2], [0, 1, 8]) is [3, -2, 0], the parabola 3 x^2 - 2 x.",
+      "signature": ["x", "w", "*", "device"],
+      "entry": {"operation": 33},
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points, (n,), all different."},
+        {"name": "w", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values there, (n,)."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "coef", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (n,), the highest power first."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "pade",
+      "doc": "The Pade approximation p(x) / q(x) of a power series, SciPy's pade(an, m, n): an the series' coefficients, the constant first, m the order of q (at most 512), n the order of p (None: len(an) - 1 - m). p and q are answered as coefficients with the highest power first, q's constant 1 (the coef of SciPy's poly1d objects). LinAlgError when no such q exists. Example: pade([1, 1, 0.5], 1) is ([0.5, 1], [-0.5, 1]): (1 + x / 2) / (1 - x / 2) for e^x.",
+      "signature": ["an", "m", "n", "*", "device"],
+      "entry": {"operation": 34},
+      "arrays": [
+        {"name": "an", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The series' coefficients, the constant first."}
+      ],
+      "params": [
+        {"name": "m", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: m must be an int, got float", "TypeError: mojolearn.interpolate: m must be an int, got bool", "TypeError: mojolearn.interpolate: m must be an int, got str", "TypeError: mojolearn.interpolate: m must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of q."},
+        {"name": "n", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": 0}}, {"accept": "int", "words": {"65": 1, "66": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate: n must be an int or None, got {repr}", "TypeError: mojolearn.interpolate: n must be an int or None, got {repr}", "TypeError: mojolearn.interpolate: n must be an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The order of p; None takes the rest of the series."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "p", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The numerator's coefficients, (n + 1,), the highest power first."},
+        {"name": "q", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The denominator's coefficients, (m + 1,), the highest power first."}
+      ],
+      "conformance": {"refusal": {"param": "m", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: m must be an int, got str"}}
+    },
+    {
+      "name": "interpn",
+      "doc": "Interpolate values on a rectangular grid, SciPy's interpn(points, values, xi, method, bounds_error, fill_value) (RegularGridInterpolator in one call), float64. points is one ascending or descending array an axis (up to 7), values (n1, ..., nd, ...), xi points of d coordinates along the last axis (a 1-D xi is one point, or points of one coordinate). method: 'linear'; 'nearest', a point halfway taking the lower place; 'slinear', 'cubic' and 'quintic', the tensor product of splines of degree 1, 3 and 5 with not-a-knot ends (the system of each axis solved in turn); 'pchip', the monotone cubic along the last axis, then along the one before of its values, and so on. A point outside raises ValueError; with bounds_error=False it takes fill_value, or with fill_value=None the end pieces. A point with a NaN answers NaN. Every point is a thread on the GPU, and the same bits come out on every device. Example: interpn(([0, 1], [0, 2]), [[0, 2], [10, 12]], [[0.5, 1]]) is [6].",
+      "signature": ["points", "values", "xi", "method", "bounds_error", "fill_value", "*", "device"],
+      "entry": {"operation": 35},
+      "arrays": [
+        {"name": "points", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "dtype_text": "TypeError: mojolearn.interpolate.interpn: a points array has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The places along each axis of the grid."},
+        {"name": "values", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The values, the grid's axes first."},
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The points asked for, (..., d)."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "linear", "pack": {"int": 64}, "spellings": {"linear": 0, "nearest": 1, "slinear": 2, "cubic": 3, "quintic": 4, "pchip": 5}, "refused": {"splinef2d": "NotImplementedError: mojolearn.interpolate.interpn: method='splinef2d' (FITPACK's bivariate spline) is not served; the methods are 'linear', 'nearest', 'slinear', 'cubic' (the tensor product of cubic splines through the data), 'quintic' and 'pchip'"}, "enum_text": "ValueError: interpn only understands the methods 'linear', 'nearest', 'slinear', 'cubic', 'quintic' and 'pchip'. You provided {repr}.", "kind_texts": ["ValueError: interpn only understands the methods 'linear', 'nearest', 'slinear', 'cubic', 'quintic' and 'pchip'. You provided {repr}.", "ValueError: interpn only understands the methods 'linear', 'nearest', 'slinear', 'cubic', 'quintic' and 'pchip'. You provided {repr}.", "ValueError: interpn only understands the methods 'linear', 'nearest', 'slinear', 'cubic', 'quintic' and 'pchip'. You provided {repr}.", "", "ValueError: interpn only understands the methods 'linear', 'nearest', 'slinear', 'cubic', 'quintic' and 'pchip'. You provided {repr}."], "stage": "construct", "value": "str", "doc": "The method."},
+        {"name": "bounds_error", "type": "truthy", "default": true, "pack": {"int": 65}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse a point outside the grid."},
+        {"name": "fill_value", "type": "union", "default": null, "default_number": "nan", "default_python": "float('nan')", "forms": [{"accept": "none", "words": {"66": 0}}, {"accept": "number", "words": {"80": "value", "66": 1}}], "kind_texts": ["", "", "ValueError: fill_value must be either 'None' or of a type compatible with values", "ValueError: fill_value must be either 'None' or of a type compatible with values", ""], "stage": "construct", "value": "float|None", "doc": "The value outside the grid with bounds_error=False; None goes on with the end pieces."},
+        "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then values' axes after the grid's."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "spline", "text": "ValueError: interpn only understands the methods 'linear', 'nearest', 'slinear', 'cubic', 'quintic' and 'pchip'. You provided 'spline'."}}
+    },
+    {
+      "name": "griddata",
+      "doc": "Interpolate scattered points, SciPy's griddata(points, values, xi, method, fill_value, rescale), float64. points is (n, D) or, on a line, (n,). On a line all three methods run, as interp1d's of the sorted points: 'nearest', 'linear' and 'cubic' (the spline), with fill_value outside the points for the last two. In two and more dimensions 'nearest' answers the value at the nearest point (a KD tree over float32 coordinates; ties to the lower row); 'linear' and 'cubic' need a triangulation and raise NotImplementedError. rescale divides each coordinate by its range first. The same bits on every device. Example: griddata([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]], method='nearest') is [7].",
+      "signature": ["points", "values", "xi", "method", "fill_value", "rescale", "*", "device"],
+      "entry": {"operation": 36},
+      "arrays": [
+        {"name": "points", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points of the data, (n, D) or (n,)."},
+        {"name": "values", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values there, (n, ...)."},
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The points asked for, (..., D)."}
+      ],
+      "params": [
+        {"name": "method", "type": "enum", "default": "linear", "pack": {"int": 64}, "spellings": {"nearest": 0, "linear": 1, "cubic": 2}, "enum_text": "ValueError: Unknown interpolation method {repr}", "kind_texts": ["ValueError: Unknown interpolation method {repr}", "ValueError: Unknown interpolation method {repr}", "ValueError: Unknown interpolation method {repr}", "", "ValueError: Unknown interpolation method {repr}"], "stage": "construct", "value": "str", "doc": "'nearest', 'linear' or 'cubic'."},
+        {"name": "fill_value", "type": "number", "default": null, "default_number": "nan", "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate.griddata: fill_value must be a number, got {repr}", "TypeError: mojolearn.interpolate.griddata: fill_value must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The value outside the points ('nearest' has a value everywhere)."},
+        {"name": "rescale", "type": "truthy", "default": false, "pack": {"int": 65}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each coordinate by its range before the search (on a line it changes nothing)."},
+        "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis (on a line, its shape), then values' from its second axis on."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "spline", "text": "ValueError: Unknown interpolation method 'spline'"}}
+    },
+    {
+      "name": "nearest_nd_interpolator",
+      "doc": "The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale)(xi) in one call: x is (n, D), y (n, ...), xi (..., D). The search is a KD tree's over float32 coordinates, on the GPU for a GPU request; ties go to the lower row. The same bits on every device. Example: nearest_nd_interpolator([[0, 0], [1, 1]], [5, 7], [[0.9, 0.8]]) is [7].",
+      "signature": ["x", "y", "xi", "rescale", "*", "device"],
+      "entry": {"operation": 37},
+      "arrays": [
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points of the data, (n, D)."},
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values there, (n, ...)."},
+        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The points asked for, (..., D)."}
+      ],
+      "params": [
+        {"name": "rescale", "type": "truthy", "default": false, "pack": {"int": 65}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each coordinate by its range before the search."},
+        "device"
+      ],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: xi's shape without its last axis, then y's from its second axis on."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "rbf_interpolator",
+      "doc": "Interpolate scattered data by radial basis functions, SciPy's RBFInterpolator(y, d, neighbors, smoothing, kernel, epsilon, degree)(x) in one call, float64: the sum over the data points of a function of the distance, scaled by epsilon, plus a polynomial of the given degree. kernel: 'linear' (-r), 'thin_plate_spline' (r^2 log r), 'cubic' (r^3), 'quintic' (-r^5), 'multiquadric' (-sqrt(1 + r^2)), 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian' (exp(-r^2)); the last four need epsilon. smoothing, one number (or smoothing_points, one a point), lets the surface pass by the data. With neighbors each point asked for has the system of its nearest data points only (a KD tree's, over float32 coordinates). A system is solved by LU with partial pivoting in place: with n points and a polynomial of p terms it takes 8 (n + p)^2 bytes (0.8 GB for 10,000 points), so many points call for neighbors. LinAlgError for a singular one. The same bits on every device. Example: on a line, rbf_interpolator([[0], [1]], [1, 3], [[0.5]], kernel='linear') is [2].",
+      "signature": ["y", "d", "x", "neighbors", "smoothing", "kernel", "epsilon", "degree", "*", "smoothing_points", "device"],
+      "entry": {"operation": 38},
+      "arrays": [
+        {"name": "y", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data points, (n, D)."},
+        {"name": "d", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The data there, (n, ...)."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The points asked for, (m, D)."},
+        {"name": "smoothing_points", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The smoothing of each data point, (n,), in place of `smoothing` (SciPy's array form of it)."}
+      ],
+      "params": [
+        {"name": "neighbors", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"64": 0}}, {"accept": "int", "words": {"64": 1, "65": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate.rbf_interpolator: neighbors must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator: neighbors must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator: neighbors must be an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "How many of the nearest data points make each value; None is all."},
+        {"name": "smoothing", "type": "number", "default": 0.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate.rbf_interpolator: smoothing must be a real number, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator: smoothing must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "What is added to the kernel's diagonal; 0 meets the data."},
+        {"name": "kernel", "type": "enum", "default": "thin_plate_spline", "pack": {"int": 66}, "spellings": {"linear": 0, "cubic": 1, "quintic": 2, "multiquadric": 3, "inverse_multiquadric": 4, "inverse_quadratic": 5, "thin_plate_spline": 6, "gaussian": 7}, "enum_text": "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "kind_texts": ["ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}.", "", "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got {repr}."], "stage": "construct", "value": "str", "doc": "The radial function."},
+        {"name": "epsilon", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"81": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate.rbf_interpolator: epsilon takes a number or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator: epsilon takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "What a distance is multiplied by; None is 1 where the choice makes no difference, and refused for the other kernels."},
+        {"name": "degree", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"68": 0}}, {"accept": "int", "words": {"68": 1, "69": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate.rbf_interpolator: degree must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator: degree must be an int or None, got {repr}", "TypeError: mojolearn.interpolate.rbf_interpolator: degree must be an int or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The polynomial's degree, -1 for none; None is the least the kernel needs."},
+        "device"
+      ],
+      "outputs": [{"name": "f", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values, (m, ...)."}],
+      "conformance": {"refusal": {"param": "kernel", "kind": "str", "value": "wave", "text": "ValueError: `kernel` must be one of 'linear', 'thin_plate_spline', 'cubic', 'quintic', 'multiquadric', 'inverse_multiquadric', 'inverse_quadratic' and 'gaussian', got 'wave'."}}
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -401,7 +401,7 @@
+     var low = dadd(dadd(dmul(D64_TWO, dadd(last, before)), dmul(before, column[0])), dmul(last, column[order - 1]))
+     var out_one = ddiv(top, low)
+     if i == n - 2:
+-        w[a.i2 + u] = out_one
++        w[a.i2 + u] = dneg(out_one)  # SABOTAGE (w764-cubic-wrap-sign): the slope taken out has the other sign
+     else:
+         var at = 0 if i == n - 1 else i
+         w[a.i2 + u] = dadd(own[at], dmul(out_one, column[at]))

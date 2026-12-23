@@ -1,0 +1,12 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -115,7 +115,7 @@
+                     first -= 1
+                 d[i] = ddiv(c[(first + j) * a.i9], factorial)
+             else:
+-                d[i] = ddiv(dsub(d[i], d[i - 1]), dsub(x[i], x[i - j]))
++                d[i] = ddiv(dadd(d[i], d[i - 1]), dsub(x[i], x[i - j]))  # SABOTAGE (w764-newton-difference): a sum
+
+
+ @always_inline

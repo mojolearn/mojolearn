@@ -1,0 +1,12 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -386,7 +386,7 @@
+     for k in range(d):
+         var z = ddiv(dsub(x[k], frame[k]), frame[d + k])
+         for e in range(Int(powers[k])):
+-            product = dmul(product, z)
++            product = dmul(product, dmul(z, z))  # SABOTAGE (w764-rbf-monomial): twice the power
+     return product
+
+

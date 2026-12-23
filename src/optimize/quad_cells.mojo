@@ -15,6 +15,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dabs, dneg, dlt, dle, dgt, dge,
     deq, dexp, dlog, dfloor, disnan, dfrom_int, dto_int,
 )
+from core.spline_cells import pw_horner, pw_segment
 from optimize.bvp_cells import BV_FIRST, bvp_cell
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
@@ -813,7 +814,7 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
     """QC_PPOLY. scipy's PPoly at one x for one of the values a piece holds. i0 the coefficients, (i4, i5, i6): the
     powers, the highest first, the pieces, the values; i1 the i5 + 1 breakpoints, ascending, i2 the x, i3 the answers;
     i7 the order of the derivative; i8 what an x outside takes: 1 the end piece, 0 NaN, 2 its place in the period.
-    Unit q i6 + v."""
+    Unit q i6 + v. The search and Horner's steps are core/spline_cells.mojo's, as mojolearn.interpolate's are."""
     var q = u // a.i6
     var x = w[a.i2 + q]
     var breaks = w + a.i1
@@ -826,24 +827,10 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
     if disnan(x) or (a.i8 == 0 and (dlt(x, first) or dgt(x, last))):
         w[a.i3 + u] = D64_NAN
         return
-    var low = 0  # the last piece that begins at or before x, the first or the last one for an x outside
-    var high = a.i5
-    while high - low > 1:  # the halvings of the pieces
-        var middle = (low + high) // 2
-        if dle(breaks[middle], x):
-            low = middle
-        else:
-            high = middle
-    var z = dsub(x, breaks[low])
+    # the last piece that begins at or before x, the first or the last one for an x outside
+    var low = pw_segment(breaks, a.i5, x)
     var own = w + (a.i0 + low * a.i6 + (u - q * a.i6))
-    var v = D64_ZERO
-    for which in range(a.i4 - a.i7):  # Horner's steps
-        var power = a.i4 - 1 - which
-        var c = own[which * a.i5 * a.i6]
-        for k in range(a.i7):  # the derivative's factor of this power
-            c = dmul(c, dfrom_int(power - k))
-        v = dadd(dmul(v, z), c)
-    w[a.i3 + u] = v
+    w[a.i3 + u] = pw_horner(own, a.i5 * a.i6, a.i4, dsub(x, breaks[low]), a.i7)
 
 
 # ---------------------------------------------------------------- the one function a launch runs

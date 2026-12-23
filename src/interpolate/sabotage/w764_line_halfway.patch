@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -108,7 +108,7 @@
+                     share = ddiv(dsub(x, left), dsub(right, left))
+         else:
+             var half = dadd(dmul(left, D64_HALF), dmul(right, D64_HALF))
+-            var up = dgt(x, half) if a.i5 == LINE_NEAREST else dge(x, half)
++            var up = dgt(x, half)  # SABOTAGE (w764-line-halfway): 'nearest-up' takes the lower place from halfway
+             pick = low + 1 if up else low
+     var count = a.i10
+     for v in range(from_v, min(from_v + IP_BLOCK, curves)):  # this block's curves

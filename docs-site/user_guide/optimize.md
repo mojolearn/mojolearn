@@ -224,3 +224,45 @@ zero. The result has SciPy's fields; `sol` holds the coefficients and nodes of t
 
 `integrate.odeint` takes SciPy's older arguments (`func(y, t)`, `y0`, `t`) and returns the states at `t`, a row a time. It
 runs `solve_ivp`'s `BDF` method.
+
+## Interpolation
+
+`mojolearn.interpolate` has SciPy's interpolation as functions, computed in float64 with the same bits on every device.
+A class of SciPy's that is only evaluated is one call; one that is fitted is a function that returns what the object
+holds, and a second function evaluates it.
+
+```python
+import numpy as np
+from mojolearn import interpolate
+
+x = np.array([0.0, 1.0, 2.0, 3.0])
+y = x ** 3
+
+interpolate.interp1d(x, y, [0.5, 2.5], kind="cubic")     # SciPy's interp1d(x, y, kind="cubic")([0.5, 2.5])
+
+spline = interpolate.cubic_spline(x, y)                  # CubicSpline(x, y): its c and x
+interpolate.ppoly(spline.c, spline.x, 1.5)               # 3.375
+interpolate.ppoly(spline.c, spline.x, 1.5, nu=1)         # the slope, 6.75
+interpolate.ppoly_integrate(spline.c, spline.x, 0, 3)    # 20.25
+
+tck = interpolate.splrep(x, y)                           # t, c, k and the residual
+interpolate.splev(1.5, (tck.t, tck.c, tck.k))
+```
+
+| Data | Functions |
+|---|---|
+| A curve through points | `interp1d`, `interp`, `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator`, `make_interp_spline` |
+| Values and slopes | `cubic_hermite_spline`, `krogh_interpolate` |
+| Noisy points | `make_smoothing_spline`, `univariate_spline`, `splrep` with `s`, `make_lsq_spline` on your own knots |
+| One polynomial | `barycentric_interpolate`, `lagrange`, `pade` |
+| A rectangular grid | `interpn`: `linear`, `nearest`, `slinear`, `cubic`, `quintic`, `pchip` |
+| Scattered points | `rbf_interpolator`, `nearest_nd_interpolator`, `griddata` |
+
+The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline`) are found by Mojolearn's own rule, so they
+are not FITPACK's; the curve meets the same condition, a residual of `s` within a thousandth. `make_smoothing_spline`
+without `lam` picks the parameter by generalized cross-validation and returns it.
+
+For a closed curve, `make_interp_spline(x, y, bc_type="periodic")` joins its ends smoothly; evaluate it with
+`bspline(t, c, k, points, extrapolate="periodic")`. `make_lsq_spline` fits by QR; `method="norm-eq"` costs less and keeps
+half as many digits on nearly dependent data. `rbf_interpolator` on n points holds an n x n matrix: for many thousands of
+points give `neighbors`.

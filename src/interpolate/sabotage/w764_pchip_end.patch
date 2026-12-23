@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -162,7 +162,7 @@
+ @always_inline
+ def pchip_end(h0: D64, h1: D64, m0: D64, m1: D64) -> D64:
+     """The one-sided three-point slope at an end, kept from changing the shape of the data."""
+-    var d = ddiv(dsub(dmul(dadd(dmul(D64_TWO, h0), h1), m0), dmul(h0, m1)), dadd(h0, h1))
++    var d = ddiv(dsub(dmul(dadd(h0, h1), m0), dmul(h0, m1)), dadd(h0, h1))  # SABOTAGE (w764-pchip-end): one gap short
+     if _sign(d) != _sign(m0):
+         return D64_ZERO
+     var most = dmul(_THREE, m0)

@@ -1,0 +1,15 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -352,9 +352,9 @@
+     comptime if CLASS == RBF_LOG:
+         if deq(s2, D64_ZERO):
+             return D64_ZERO
+-        return dmul(D64_HALF, dmul(s2, dlog(s2)))
++        return dmul(D64_HALF, s2)  # SABOTAGE (w764-radial-functions): no logarithm
+     elif CLASS == RBF_EXP:
+-        return dexp(dneg(s2))
++        return dexp(s2)  # SABOTAGE (w764-radial-functions): it grows with the distance
+     else:
+         if kind == RBF_INVERSE_QUADRATIC:
+             return ddiv(D64_ONE, dadd(D64_ONE, s2))

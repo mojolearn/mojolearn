@@ -1,0 +1,10 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -745,5 +745,5 @@
+     while left > 1:  # de Casteljau's steps
+         left -= 1
+         for j in range(left):
+-            b[j] = dadd(dmul(rest, b[j]), dmul(share, b[j + 1]))
++            b[j] = dadd(dmul(share, b[j]), dmul(rest, b[j + 1]))  # SABOTAGE (w764-casteljau): the shares exchanged
+     w[a.i3 + u] = dcanon(b[0])

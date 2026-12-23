@@ -1,0 +1,15 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -205,9 +205,9 @@
+         var low = pw_segment(places, n - 1, x[d])
+         var part = ddiv(dsub(x[d], places[low]), dsub(places[low + 1], places[low]))
+         if a.i6 != 0:
+-            low += 1 if dgt(part, D64_HALF) else 0
++            low += 0 if dgt(part, D64_HALF) else 1  # SABOTAGE (w764-grid-share): the farther place
+         else:
+-            share[d] = part
++            share[d] = D64_HALF  # SABOTAGE (w764-grid-share): every point halfway in its cell
+             step[d] = UInt64(stride)
+         at += low * stride
+     var sums = Array[UInt64, IP_BLOCK](fill=D64_ZERO)

@@ -1,12 +1,11 @@
 diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
 --- a/optimize/quad_cells.mojo
 +++ b/optimize/quad_cells.mojo
-@@ -836,7 +836,7 @@
-     var high = a.i5
-     while high - low > 1:  # the halvings of the pieces
-         var middle = (low + high) // 2
--        if dle(breaks[middle], x):
-+        if dlt(breaks[middle], first):  # SABOTAGE (w751a-ppoly-first-piece): every x takes the first piece
-             low = middle
-         else:
-             high = middle
+@@ -828,6 +828,6 @@
+         w[a.i3 + u] = D64_NAN
+         return
+     # the last piece that begins at or before x, the first or the last one for an x outside
+-    var low = pw_segment(breaks, a.i5, x)
++    var low = pw_segment(breaks, 1, x)  # SABOTAGE (w751a-ppoly-first-piece): every x takes the first piece
+     var own = w + (a.i0 + low * a.i6 + (u - q * a.i6))
+     w[a.i3 + u] = pw_horner(own, a.i5 * a.i6, a.i4, dsub(x, breaks[low]), a.i7)

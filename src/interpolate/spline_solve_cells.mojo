@@ -1,0 +1,262 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE QR OF A LEAST-SQUARES SPLINE, THE PERIODIC SPLINE AND THE DESIGN MATRIX (audit w764): each function is one unit of a
+launch (interpolate/words.mojo IC_*), called by interpolate/cells.mojo `interp_cell` on the host and in a kernel.
+
+THE QR (make_lsq_spline's method 'qr', lsq_univariate_spline and splrep on given knots; interpolate/spline_run.mojo
+`qr_solve`): Givens rotations of the weighted table of B-splines, never its square, so an answer loses the digits of the
+problem's condition number once. The rows of one knot interval share their k + 1 columns: each interval's rows, in runs,
+become a triangle of k + 1 rows, every run by itself (IC_QR_RUN); the triangles, in order, are then turned into the one
+banded factor (IC_QR_CHAIN: a chain of the intervals, k + 1 rotations a row, since a row of interval g ends at column g + k
+and so does everything met before it). Both keep their rotations, and each curve's data take them by itself (IC_QR_SIDE,
+IC_QR_TURN). The factor is upper triangular: the banded LU with no diagonal below solves it.
+
+THE PERIODIC SPLINE (make_interp_spline's bc_type 'periodic', splrep's per): n - 1 = N unknowns around a circle, equation
+i the value at site i, whose B-splines lie within H = k // 2 of the unknown i. The last min(H, N) unknowns are taken out:
+the others' equations are a band (a block of a totally positive collocation matrix with a diagonal that is nowhere 0, so
+not singular), solved for the data and for the columns taken out; what is left is a system of at most H unknowns.
+
+Float64 words in one fixed order; no allocation, no state."""
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, deq, dmul, dsub
+from core.spline_cells import SPLINE_WIDE, bs_basis, bs_interval
+from decomposition.structured_cells import StPtr, st_rotation
+from interpolate.spline_fit_cells import _site_from
+from interpolate.words import InterpArgs
+
+
+# ---------------------------------------------------------------- the QR
+
+
+@always_inline
+def _turned(u: D64, v: D64, turns: StPtr) -> D64:
+    """The rotation that takes (u, v) to (r, 0), its cosine and sine at `turns`; r. Nothing to take out: no turn."""
+    if deq(v, D64_ZERO):
+        turns[0] = D64_ONE
+        turns[1] = D64_ZERO
+        return u
+    var cosine = D64_ZERO
+    var sine = D64_ZERO
+    var r = st_rotation(u, v, cosine, sine)
+    turns[0] = cosine
+    turns[1] = sine
+    return r
+
+
+@always_inline
+def ic_qr_run(u: Int, a: InterpArgs, w: StPtr):
+    """IC_QR_RUN. Run r of knot interval g, unit g R + r: the upper triangle, (k + 1)^2 words at i8, of its rows of the
+    weighted table i2 (IC_BASIS'), and its rotations, 2 (k + 1) words a site at i0. i5 k, i6 the m sites, i7 R."""
+    var runs = a.i7
+    var g = u // runs
+    var run = u - g * runs
+    var wide = a.i5 + 1
+    var step = wide + 1
+    var table = w + a.i2
+    var begin = _site_from(table, step, a.i6, g)
+    var end = _site_from(table, step, a.i6, g + 1)
+    var chunk = (end - begin + runs - 1) // runs
+    var triangle = w + a.i8 + u * wide * wide
+    for e in range(wide * wide):
+        triangle[e] = D64_ZERO
+    var row = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    for i in range(begin + run * chunk, min(begin + (run + 1) * chunk, end)):  # this run's sites
+        for e in range(wide):
+            row[e] = table[i * step + 1 + e]
+        for j in range(wide):  # the row's words taken out, each into its row of the triangle
+            var turns = w + a.i0 + (i * wide + j) * 2
+            var held = triangle + j * wide
+            held[j] = _turned(held[j], row[j], turns)
+            for l in range(j + 1, wide):
+                var one = held[l]
+                held[l] = dadd(dmul(turns[0], one), dmul(turns[1], row[l]))
+                row[l] = dsub(dmul(turns[0], row[l]), dmul(turns[1], one))
+
+
+@always_inline
+def ic_qr_side(u: Int, a: InterpArgs, w: StPtr):
+    """IC_QR_SIDE. Unit v U + run (U = i10 runs in all): curve v's weighted data of that run under its rotations, k + 1
+    words at i8 + u (k + 1). i1 the values (A, m, B), i3 the weights, i9 B; the others IC_QR_RUN's."""
+    var v = u // a.i10
+    var unit = u - v * a.i10
+    var runs = a.i7
+    var g = unit // runs
+    var run = unit - g * runs
+    var wide = a.i5 + 1
+    var step = wide + 1
+    var table = w + a.i2
+    var begin = _site_from(table, step, a.i6, g)
+    var end = _site_from(table, step, a.i6, g + 1)
+    var chunk = (end - begin + runs - 1) // runs
+    var before = v // a.i9
+    var data = w + a.i1 + before * a.i6 * a.i9 + (v - before * a.i9)
+    var held = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    for i in range(begin + run * chunk, min(begin + (run + 1) * chunk, end)):  # this run's sites
+        var rest = dmul(w[a.i3 + i], data[i * a.i9])
+        for j in range(wide):
+            var turns = w + a.i0 + (i * wide + j) * 2
+            var one = held[j]
+            held[j] = dadd(dmul(turns[0], one), dmul(turns[1], rest))
+            rest = dsub(dmul(turns[0], rest), dmul(turns[1], one))
+    for j in range(wide):
+        w[a.i8 + u * wide + j] = held[j]
+
+
+@always_inline
+def ic_qr_chain(a: InterpArgs, w: StPtr, s: StPtr):
+    """IC_QR_CHAIN. One unit: the triangles i10 .. i11 - 1 at i2 taken into the factor, in order: entry (r, c) of it at
+    (k + r - c) n + c of s (zeros before the first). Its rotations, 2 (k + 1)^2 words a triangle, at i3. i4 n, i5 k, i7 R.
+    A chain: each row turns against the factor the rows before it made."""
+    var n = a.i4
+    var k = a.i5
+    var wide = k + 1
+    var row = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    for unit in range(a.i10, a.i11):  # the triangles, in order
+        var g = unit // a.i7
+        var triangle = w + a.i2 + unit * wide * wide
+        for e in range(wide):  # its rows
+            for l in range(e, wide):
+                row[l] = triangle[e * wide + l]
+            for j in range(e, wide):
+                var turns = w + a.i3 + ((unit * wide + e) * wide + j) * 2
+                var held = s + k * n + g + j
+                held[0] = _turned(held[0], row[j], turns)
+                for l in range(j + 1, wide):
+                    var at = s + (k - (l - j)) * n + g + l
+                    var one = at[0]
+                    at[0] = dadd(dmul(turns[0], one), dmul(turns[1], row[l]))
+                    row[l] = dsub(dmul(turns[0], row[l]), dmul(turns[1], one))
+
+
+@always_inline
+def ic_qr_turn(v: Int, a: InterpArgs, w: StPtr, y: StPtr):
+    """IC_QR_TURN. Curve v's words of the triangles i10 .. i11 - 1 (i2, IC_QR_SIDE's, i6 triangles a curve) under
+    IC_QR_CHAIN's rotations (i3), into line v of y, n = i4 words, zeros before the first. i5 k, i7 R."""
+    var n = a.i4
+    var wide = a.i5 + 1
+    var line = y + v * n
+    if a.i10 == 0:
+        for r in range(n):
+            line[r] = D64_ZERO
+    for unit in range(a.i10, a.i11):  # the triangles, in order
+        var g = unit // a.i7
+        var side = w + a.i2 + (v * a.i6 + unit) * wide
+        for e in range(wide):
+            var rest = side[e]
+            for j in range(e, wide):
+                var turns = w + a.i3 + ((unit * wide + e) * wide + j) * 2
+                var one = line[g + j]
+                line[g + j] = dadd(dmul(turns[0], one), dmul(turns[1], rest))
+                rest = dsub(dmul(turns[0], rest), dmul(turns[1], one))
+
+
+# ---------------------------------------------------------------- the periodic spline
+
+
+@always_inline
+def ic_wrap_row(i: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
+    """IC_WRAP_ROW. Equation i < M = i6 of the periodic spline of N = i4 unknowns: its words over the first M unknowns into
+    the band s (H = k // 2 diagonals a side, H rows for the fill), those over the N - M taken out into the lines V = i10
+    on of y. i0 the knots, i1 the sites, i5 k."""
+    var order = a.i4
+    var kept = a.i6
+    var k = a.i5
+    var half = k // 2
+    for e in range(order - kept):
+        y[(a.i10 + e) * kept + i] = D64_ZERO
+    var t = w + a.i0
+    var x = w[a.i1 + i]
+    var ell = bs_interval(t, k, order + k, x)
+    var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    bs_basis(t, x, k, ell, 0, h)
+    for j in range(k + 1):  # the B-splines there
+        var off = ell - k + j - half - i
+        if off < -half or off > half:  # (an odd degree's last one, which begins at the site: 0)
+            continue
+        var col = (i + off) % order
+        if col < kept:
+            var at = (2 * half + i - col) * kept + col
+            s[at] = dadd(s[at], h[j])
+        else:
+            var at = (a.i10 + col - kept) * kept + i
+            y[at] = dadd(y[at], h[j])
+
+
+@always_inline
+def ic_wrap_small(u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr):
+    """IC_WRAP_SMALL. The system of the E = N - M unknowns taken out, from the equations M .. N - 1 less the others'
+    solutions (i2: (M, V + E), the curves, then the columns): unit e E + f its entry (e, f), into s row by row; unit E E +
+    v E + e the right-hand side of curve v, into line v of y. i3 the values (A, N + 1, B), i9 B; the others IC_WRAP_ROW's."""
+    var order = a.i4
+    var kept = a.i6
+    var taken = order - kept
+    var k = a.i5
+    var half = k // 2
+    var matrix = u < taken * taken
+    var own = u if matrix else u - taken * taken
+    var line = own // taken  # the row of an entry, the curve of a right-hand side
+    var e = line if matrix else own - line * taken
+    var f = own - line * taken if matrix else -1
+    var i = kept + e
+    var solved = a.i10 + f if matrix else line
+    var sum = D64_ZERO
+    if not matrix:
+        var before = line // a.i9
+        sum = w[a.i3 + (before * (order + 1) + i) * a.i9 + (line - before * a.i9)]
+    var t = w + a.i0
+    var x = w[a.i1 + i]
+    var ell = bs_interval(t, k, order + k, x)
+    var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    bs_basis(t, x, k, ell, 0, h)
+    for j in range(k + 1):  # the B-splines there
+        var off = ell - k + j - half - i
+        if off < -half or off > half:
+            continue
+        var col = (i + off) % order
+        if col < kept:
+            sum = dsub(sum, dmul(h[j], w[a.i2 + col * (a.i10 + taken) + solved]))
+        elif col - kept == f:
+            sum = dadd(sum, h[j])
+    if matrix:
+        s[own] = sum
+    else:
+        y[own] = sum
+
+
+@always_inline
+def ic_wrap_join(u: Int, a: InterpArgs, w: StPtr, y: StPtr):
+    """IC_WRAP_JOIN. Unit j V + v: coefficient j of the N + k of curve v, at i3 + u, from the solutions i2 (as above) and
+    the unknowns taken out, line v of y. i4 N, i5 k, i6 M, i10 V."""
+    var j = u // a.i10
+    var v = u - j * a.i10
+    var taken = a.i4 - a.i6
+    var col = (j - a.i5 // 2) % a.i4
+    if col >= a.i6:
+        w[a.i3 + u] = dcanon(y[v * taken + col - a.i6])
+        return
+    var row = w + a.i2 + col * (a.i10 + taken)
+    var sum = row[v]
+    for e in range(taken):  # the unknowns taken out
+        sum = dsub(sum, dmul(row[a.i10 + e], y[v * taken + e]))
+    w[a.i3 + u] = dcanon(sum)
+
+
+# ---------------------------------------------------------------- the design matrix
+
+
+@always_inline
+def ic_design_row(j: Int, a: InterpArgs, w: StPtr):
+    """IC_DESIGN_ROW. Row j of the matrix of the B-splines at the points i1 as a CSR matrix: its k + 1 values at i2, their
+    columns at i3 and where the next row begins at i6 + j + 1 (int64 words). i0 the knots, i4 n, i5 k."""
+    var k = a.i5
+    var t = w + a.i0
+    var x = w[a.i1 + j]
+    var ell = bs_interval(t, k, a.i4, x)
+    var h = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)
+    bs_basis(t, x, k, ell, 0, h)
+    for e in range(k + 1):
+        w[a.i2 + j * (k + 1) + e] = h[e]
+        w[a.i3 + j * (k + 1) + e] = UInt64(ell - k + e)
+    if j == 0:
+        w[a.i6] = UInt64(0)
+    w[a.i6 + j + 1] = UInt64((j + 1) * (k + 1))

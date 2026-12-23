@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -93,7 +93,7 @@
+         word = w[a.i7 + 1] if a.i6 == OUT_WORDS else D64_NAN
+     elif a.i5 == LINE_NEXT:
+         if low < n - 1 and dlt(places[low], x):
+-            pick = low + 1
++            pick = low  # SABOTAGE (w764-line-next-stays): 'next' answers the place before the point
+     elif a.i5 <= LINE_NEAREST_UP and n > 1:
+         low = min(low, n - 2)
+         var left = places[low]

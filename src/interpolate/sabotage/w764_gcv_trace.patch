@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -446,7 +446,7 @@
+             var s02 = dneg(dadd(dmul(l1, s12), dmul(l2, s22)))
+             var s01 = dneg(dadd(dmul(l1, s11), dmul(l2, s12)))
+             var s00 = dsub(dsub(ddiv(D64_ONE, pivots[j]), dmul(l1, s01)), dmul(l2, s02))
+-            var sides = dadd(dmul(_bent(x, weights, order, j, 1), s01), dmul(_bent(x, weights, order, j, 2), s02))
++            var sides = D64_ZERO  # SABOTAGE (w764-gcv-trace): the trace keeps the diagonal's part alone
+             trace = dadd(trace, dadd(dmul(_bent(x, weights, order, j, 0), s00), dmul(D64_TWO, sides)))
+             s22 = s11
+             s12 = s01

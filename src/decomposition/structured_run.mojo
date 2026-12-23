@@ -30,8 +30,8 @@ from decomposition.structured_cells import (
     BD_AT, BD_WORDS, PA_SYMMETRIC, SF_INVHILBERT_WHOLE, ST_BAND, ST_FAILED, StIntPtr, StPtr, SU_ADD_ROW,
     SU_BAND_IN, SU_CHUNK, SU_DOT_FOLD, SU_DOT_PART, SU_FINISH_Q, SU_FINISH_R, SU_LENGTH, SU_LESS, SU_LINE_IN, SU_OPEN,
     SU_OUTSIDE, SU_PUT_COLUMN, SU_PUT_ROW, SU_PUT_SIZE, SU_RESIZE, SU_REST, SU_SCALE, SU_SIGN, SU_SQUARE_PART, SU_UNIT,
-    TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_LEVINSON, TM_LU_SOLVE, TM_RESTORE, TM_TURN_COLUMN, TM_TURN_NEW,
-    TM_TURN_ROW, TM_TURN_W, bd_block, bd_line, cr_value, cr_vector, lv_words, pa_out_word, pa_units, pa_wave_unit, pa_waves,
+    TM_BAND_CHOLESKY, TM_BAND_LU, TM_CHOLESKY_SOLVE, TM_FULL_LU, TM_LEVINSON, TM_LU_SOLVE, TM_RESTORE, TM_TURN_COLUMN,
+    TM_TURN_NEW, TM_TURN_ROW, TM_TURN_W, bd_block, bd_line, cr_value, cr_vector, lv_words, pa_out_word, pa_units, pa_wave_unit, pa_waves,
     sf_first, sf_second, sf_word, sg_line, sg_word, ss_band_unit, ss_symmetric_unit, su_chunks, su_unit, tm_count, tm_phases,
     tm_steps, tm_unit, tm_where, tm_words,
 )
@@ -585,7 +585,7 @@ def tmk_kernel[OP: Int](a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, mp: 
 @always_inline
 def _phase_work[OP: Int, PHASE: Int](units: Int, s: Int, p1: Int, p2: Int) -> Int:
     """About how many operations a phase takes."""
-    comptime if OP == TM_BAND_LU:
+    comptime if OP == TM_BAND_LU or OP == TM_FULL_LU:
         return units * (p1 + p2)
     elif OP == TM_BAND_CHOLESKY:
         return units * p2 // 2

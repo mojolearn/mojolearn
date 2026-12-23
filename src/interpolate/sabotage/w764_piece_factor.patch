@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -489,7 +489,7 @@
+         for p in range(kept):  # the powers that stay
+             var c = src[p * step]
+             for k in range(a.i5):  # the derivative's factor of this power
+-                c = dmul(c, dfrom_int(a.i6 - 1 - p - k))
++                c = dmul(c, dfrom_int(a.i6 - p - k))  # SABOTAGE (w764-piece-factor): the factor of the next power
+             dst[p * step] = dcanon(c)
+         return
+     for p in range(a.i6):  # the powers

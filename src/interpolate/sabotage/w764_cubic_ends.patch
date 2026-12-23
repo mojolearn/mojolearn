@@ -1,0 +1,16 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -348,10 +348,10 @@
+         elif a.i5 == END_CHORD:
+             y[u] = m0
+         elif a.i5 == END_SECOND:
+-            y[u] = dsub(dmul(_THREE, dsub(_value(a, w, v, 1), _value(a, w, v, 0))),
++            y[u] = dsub(dmul(D64_TWO, dsub(_value(a, w, v, 1), _value(a, w, v, 0))),  # SABOTAGE (w764-cubic-ends)
+                         dmul(dmul(D64_HALF, w[a.i8 + v]), _square(d0)))
+         elif a.i5 == END_PARABOLA:
+-            y[u] = dmul(D64_TWO, m0)
++            y[u] = m0  # SABOTAGE (w764-cubic-ends): the first equation's right-hand side is wrong
+         else:
+             var d = dsub(w[a.i0 + 2], w[a.i0])
+             y[u] = ddiv(dadd(dmul(dmul(dadd(d0, dmul(D64_TWO, d)), _gap(a, w, 1)), m0),

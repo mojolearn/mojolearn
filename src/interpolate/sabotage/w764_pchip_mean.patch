@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -179,7 +179,7 @@
+         return D64_ZERO
+     var w1 = dadd(dmul(D64_TWO, after), before)
+     var w2 = dadd(after, dmul(D64_TWO, before))
+-    return ddiv(D64_ONE, ddiv(dadd(ddiv(w1, m0), ddiv(w2, m1)), dadd(w1, w2)))
++    return ddiv(dadd(dmul(w1, m0), dmul(w2, m1)), dadd(w1, w2))  # SABOTAGE (w764-pchip-mean): the arithmetic mean
+
+
+ @always_inline

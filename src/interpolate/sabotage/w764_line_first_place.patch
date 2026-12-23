@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -76,7 +76,7 @@
+     var places = w + a.i0
+     var n = a.i4
+     var low = pw_segment(places, n, x)
+-    var pick = low
++    var pick = 0  # SABOTAGE (w764-line-first-place): the steps take the first place's value
+     var share = D64_ZERO
+     var between = False
+     var fixed = False

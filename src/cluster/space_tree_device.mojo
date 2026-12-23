@@ -42,14 +42,14 @@ array, no device workspace, on any vendor.
 
 A kernel argument is a buffer's own pointer; offsets are words added inside the kernel (Metal). The metric is a
 compile-time CELL of each walk kernel, chosen once per launch (AGENTS.md part 6). The family's process context
-(cluster/nca_device.mojo NCA_DEVCTX_SLOT)."""
+(cluster/clext_context.mojo NCA_DEVCTX_SLOT)."""
 from std.atomic import Atomic, Ordering
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.numerics import ftz  # lane w749b: the density's norm less a caller's logarithm
-from cluster.nca_device import NCA_DEVCTX_SLOT
+from cluster.clext_context import NCA_DEVCTX_SLOT
 from cluster.space_tree import (
     SpaceTree, TREE_RAN_DEVICE, space_tree_shape, tree_cells_checked, tree_density_cut, tree_log_total,
     tree_log_weight, tree_no_cell, tree_radii_order, tree_rows_refusal, tree_unit_radius, tree_weight_total,

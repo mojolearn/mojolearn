@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The words of the interpolation functions (lane w764): the launches, their integers and how values are laid out. No
+import, no state.
+
+VALUES. An array of values with the interpolation axis in its middle is (A, n, B): A the product of the extents before
+the axis, B of those after it. Its curves are numbered v = a B + b, V = A B of them; the value of curve v at place i is
+word (a n + i) B + b. A function that answers an array with the axis in front is the case A = 1. LINES hold a curve's n
+words side by side: word v n + i (the solver's own layout).
+
+THREE BUFFERS of a run (interpolate/run.mojo): w the inputs, the tables and the answers; s a system's band; y its
+right-hand sides and solutions, one line a curve; and mp, places as int32 words. A cell names the integers it reads.
+
+HOW MANY KERNELS. One a launch below; what differs inside a family (the kind of a line, what a point outside takes, the
+condition at an end) is a word of the launch, read once a unit."""
+
+#: The curves one unit answers at one point, so that the point's place and weights are found once for all of them.
+comptime IP_BLOCK = 32
+#: The values one thread adds up; a longer sum is runs of this length, met in ascending order.
+comptime IP_RUN = 512
+
+comptime IC_LINE = 0        # interp1d's and interp's values: linear, nearest, previous, next
+comptime IC_TAKE = 1        # the places mp of an array of values
+comptime IC_PCHIP = 2       # the slopes of the monotone cubic at one knot
+comptime IC_AKIMA_SCALE = 3  # one run of the largest weight of Akima's slopes
+comptime IC_AKIMA = 4       # Akima's slopes, and the modified ones
+comptime IC_CUBIC_ROW = 5   # one equation of the cubic spline's slopes
+comptime IC_CUBIC_SIDE = 6  # its right-hand side for one curve
+comptime IC_CUBIC_WRAP = 7  # the slopes of a periodic spline from the condensed system
+comptime IC_HERMITE = 8     # the four coefficients of a piece from its values and slopes
+comptime IC_HERMITE_AT = 9  # the value or a derivative of such a piece at a point
+comptime IC_PIECE_SHIFT = 10  # one piece of a derivative or of an antiderivative
+comptime IC_SCAN = 11       # running sums: inside a block, over the blocks, and their join
+comptime IC_PIECE_AREA = 12  # the integral of one curve
+comptime IC_ROOTS = 13      # the real roots in one piece
+comptime IC_BERNSTEIN = 14  # one piece from the Bernstein to the power basis, or back
+comptime IC_BSPLINE = 15    # the value or a derivative of a B-spline at a point
+comptime IC_COLLOCATION = 16  # one equation of a spline through data
+comptime IC_LINES = 17      # values as the solver's lines, or back
+comptime IC_BASIS = 18      # the B-splines that are not zero at a data site
+comptime IC_NORMAL = 19     # one run of an entry of the normal equations
+comptime IC_NORMAL_JOIN = 20  # that entry: its runs, and the penalty's part
+comptime IC_JUMP = 21       # the jump of the highest derivative at an interior knot
+comptime IC_RESIDUAL = 22   # one run of the squared residuals between two knots
+comptime IC_SPLINE_SHIFT = 23  # one coefficient of a derivative or of an antiderivative
+comptime IC_INSERT = 24     # one coefficient after a knot more
+comptime IC_SPLINE_PIECE = 25  # one piece of a spline in the power basis
+comptime IC_SMOOTH_ROW = 26   # one equation of the smoothing spline
+comptime IC_SMOOTH_VALUE = 27  # its value at a data site
+comptime IC_GCV = 28        # the generalized cross-validation score of one parameter
+comptime IC_BARY_WEIGHT = 29  # one node's weight
+comptime IC_BARY = 30       # the barycentric formula at a point
+comptime IC_NEWTON = 31     # the divided differences of one curve
+comptime IC_NEWTON_AT = 32  # Newton's form at a point
+comptime IC_NEWTON_POWERS = 33  # Newton's form in powers of x
+comptime IC_GRID = 34       # the values of a grid at a point, linear or nearest
+comptime IC_GRID_PCHIP = 35  # the monotone cubic along each axis in turn
+comptime IC_GRID_SPLINE = 36  # the tensor product of B-splines at a point
+comptime IC_RBF_ROW = 37    # + the kernel's class (3): one row of a radial basis system
+comptime IC_RBF_SIDE = 40   # its right-hand side
+comptime IC_RBF_AT = 41     # + the kernel's class (3): the value at a point
+comptime IC_BERNSTEIN_AT = 44  # the value or a derivative of a piece in the Bernstein basis
+comptime IC_RBF_FRAME = 45  # the middle and half range of one coordinate of a system's points
+comptime IC_QR_RUN = 46     # one run of a knot interval's rows of the observation matrix, made a triangle
+comptime IC_QR_SIDE = 47    # one curve's data of that run under its rotations
+comptime IC_QR_CHAIN = 48   # the triangles, in order, taken into the banded factor
+comptime IC_QR_TURN = 49    # one curve's words of the triangles under the chain's rotations
+comptime IC_WRAP_ROW = 50   # one equation of a periodic spline, without the unknowns taken out
+comptime IC_WRAP_SMALL = 51  # one word of the system of the unknowns taken out
+comptime IC_WRAP_JOIN = 52  # one coefficient of a periodic spline
+comptime IC_DESIGN_ROW = 53  # one row of the matrix of the B-splines at points
+comptime IC_PERIOD = 54     # one place less its whole periods
+comptime IC_PERIOD_ENDS = 55  # the sorted places of a period with one more at each end
+
+# ---- the kind of a line (interp1d's words)
+comptime LINE_LINEAR = 0
+comptime LINE_NEAREST = 1
+comptime LINE_NEAREST_UP = 2
+comptime LINE_PREVIOUS = 3
+comptime LINE_NEXT = 4
+comptime LINE_ZERO = 5      # the previous value, the first one below them all
+comptime LINE_QUADRATIC = 6  # (splines through the data: IC_BSPLINE)
+comptime LINE_CUBIC = 7
+
+# ---- what a point outside takes
+comptime OUT_NAN = 0
+comptime OUT_EXTEND = 1     # the end piece
+comptime OUT_PERIOD = 2     # its place in the period
+comptime OUT_ZERO = 3
+comptime OUT_EDGE = 4       # the value at the end
+comptime OUT_WORDS = 5      # a word below, another above
+
+# ---- the condition at an end of a cubic spline
+comptime END_NOT_A_KNOT = 0
+comptime END_FIRST = 1      # the first derivative is given
+comptime END_SECOND = 2     # the second one is
+comptime END_PERIODIC = 3
+comptime END_PARABOLA = 4   # three points and not-a-knot at both ends: the parabola through them
+comptime END_CHORD = 5      # two points: the first derivative is their chord's slope
+
+#: The words of a piece's answer before its roots: how many there are, the polynomial's value at the piece's two ends
+#: (less the level sought).
+comptime ROOT_HEAD = 3
+#: The orders of derivative of one polynomial through all the data (a kernel's frame): 0 .. POLY_ORDERS - 1.
+comptime POLY_ORDERS = 16
+#: The most axes of a grid, and the integers of an axis's head: its places, where they are, the step of its index.
+comptime GRID_AXES = 7
+comptime GRID_HEAD = 3
+
+# ---- the radial functions, by the kernel's class
+comptime RBF_LINEAR = 0
+comptime RBF_CUBIC = 1
+comptime RBF_QUINTIC = 2
+comptime RBF_MULTIQUADRIC = 3
+comptime RBF_INVERSE_MULTIQUADRIC = 4
+comptime RBF_INVERSE_QUADRATIC = 5
+comptime RBF_THIN_PLATE = 6
+comptime RBF_GAUSSIAN = 7
+comptime RBF_PLAIN = 0      # the classes
+comptime RBF_LOG = 1
+comptime RBF_EXP = 2
+
+
+struct InterpArgs(ImplicitlyCopyable, Movable):
+    """A launch's integers; each cell names those it reads."""
+
+    var i0: Int
+    var i1: Int
+    var i2: Int
+    var i3: Int
+    var i4: Int
+    var i5: Int
+    var i6: Int
+    var i7: Int
+    var i8: Int
+    var i9: Int
+    var i10: Int
+    var i11: Int
+    var i12: Int
+
+    def __init__(out self, i0: Int = 0, i1: Int = 0, i2: Int = 0, i3: Int = 0, i4: Int = 0, i5: Int = 0, i6: Int = 0,
+                 i7: Int = 0, i8: Int = 0, i9: Int = 0, i10: Int = 0, i11: Int = 0, i12: Int = 0):
+        self.i0 = i0
+        self.i1 = i1
+        self.i2 = i2
+        self.i3 = i3
+        self.i4 = i4
+        self.i5 = i5
+        self.i6 = i6
+        self.i7 = i7
+        self.i8 = i8
+        self.i9 = i9
+        self.i10 = i10
+        self.i11 = i11
+        self.i12 = i12
+
+
+@always_inline
+def ip_root_step(powers: Int) -> Int:
+    """The words of a piece's answer: the head, at most powers - 1 roots, and the two of a piece that is the level."""
+    return powers + ROOT_HEAD + 1
+
+
+@always_inline
+def ip_blocks(curves: Int) -> Int:
+    """The units that answer `curves` curves at one point."""
+    return (curves + IP_BLOCK - 1) // IP_BLOCK

@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE ONE FUNCTION A LAUNCH RUNS (lane w764): `interp_cell`, unit u of the launch CELL (interpolate/words.mojo IC_*), called
+by the kernel and by the host's tasks of interpolate/run.mojo. The bodies are interpolate/piece_cells.mojo (lines, cubic
+slopes, pieces), interpolate/spline_fit_cells.mojo (B-splines) and interpolate/field_cells.mojo (one polynomial, grids,
+radial basis functions). No allocation, no state."""
+from decomposition.structured_cells import StPtr
+from interpolate.field_cells import (
+    ic_bary, ic_bary_weight, ic_grid, ic_grid_pchip, ic_grid_spline, ic_newton, ic_newton_at, ic_newton_powers,
+    ic_rbf_at, ic_rbf_frame, ic_rbf_row, ic_rbf_side,
+)
+from interpolate.piece_cells import (
+    ic_akima, ic_akima_scale, ic_bernstein, ic_bernstein_at, ic_cubic_row, ic_cubic_side, ic_cubic_wrap, ic_hermite,
+    ic_hermite_at, ic_line, ic_pchip, ic_period, ic_period_ends, ic_piece_area, ic_piece_shift, ic_roots, ic_scan,
+    ic_take,
+)
+from interpolate.spline_fit_cells import (
+    ic_basis, ic_bspline, ic_collocation, ic_gcv, ic_insert, ic_jump, ic_lines, ic_normal, ic_normal_join, ic_residual,
+    ic_smooth_row, ic_smooth_value, ic_spline_piece, ic_spline_shift,
+)
+from interpolate.spline_solve_cells import (
+    ic_design_row, ic_qr_chain, ic_qr_run, ic_qr_side, ic_qr_turn, ic_wrap_join, ic_wrap_row, ic_wrap_small,
+)
+from interpolate.words import (
+    IC_AKIMA, IC_AKIMA_SCALE, IC_BARY, IC_BARY_WEIGHT, IC_BASIS, IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE,
+    IC_COLLOCATION, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_DESIGN_ROW, IC_GCV, IC_GRID, IC_GRID_PCHIP,
+    IC_GRID_SPLINE, IC_HERMITE, IC_HERMITE_AT, IC_INSERT, IC_JUMP, IC_LINE, IC_LINES, IC_NEWTON, IC_NEWTON_AT,
+    IC_NEWTON_POWERS, IC_NORMAL, IC_NORMAL_JOIN, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT,
+    IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE, IC_QR_TURN, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_RESIDUAL,
+    IC_ROOTS, IC_SCAN, IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IC_TAKE, IC_WRAP_JOIN,
+    IC_WRAP_ROW, IC_WRAP_SMALL, InterpArgs,
+)
+from x_decomp.cells import I32Ptr
+
+
+@always_inline
+def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, mp: I32Ptr):
+    """w the inputs, tables and answers, s a system's band, y its lines, mp places (interpolate/words.mojo)."""
+    comptime if CELL == IC_LINE:
+        ic_line(u, a, w)
+    elif CELL == IC_TAKE:
+        ic_take(u, a, w, mp)
+    elif CELL == IC_PCHIP:
+        ic_pchip(u, a, w, y)
+    elif CELL == IC_AKIMA_SCALE:
+        ic_akima_scale(u, a, w)
+    elif CELL == IC_AKIMA:
+        ic_akima(u, a, w, y)
+    elif CELL == IC_CUBIC_ROW:
+        ic_cubic_row(u, a, w, s)
+    elif CELL == IC_CUBIC_SIDE:
+        ic_cubic_side(u, a, w, y)
+    elif CELL == IC_CUBIC_WRAP:
+        ic_cubic_wrap(u, a, w, y)
+    elif CELL == IC_HERMITE:
+        ic_hermite(u, a, w, y)
+    elif CELL == IC_HERMITE_AT:
+        ic_hermite_at(u, a, w, y)
+    elif CELL == IC_PIECE_SHIFT:
+        ic_piece_shift(u, a, w)
+    elif CELL == IC_SCAN:
+        ic_scan(u, a, w)
+    elif CELL == IC_PIECE_AREA:
+        ic_piece_area(u, a, w)
+    elif CELL == IC_ROOTS:
+        ic_roots(u, a, w)
+    elif CELL == IC_BERNSTEIN:
+        ic_bernstein(u, a, w)
+    elif CELL == IC_BERNSTEIN_AT:
+        ic_bernstein_at(u, a, w)
+    elif CELL == IC_BSPLINE:
+        ic_bspline(u, a, w)
+    elif CELL == IC_COLLOCATION:
+        ic_collocation(u, a, w, s)
+    elif CELL == IC_LINES:
+        ic_lines(u, a, w, y)
+    elif CELL == IC_BASIS:
+        ic_basis(u, a, w)
+    elif CELL == IC_NORMAL:
+        ic_normal(u, a, w)
+    elif CELL == IC_NORMAL_JOIN:
+        ic_normal_join(u, a, w, s, y)
+    elif CELL == IC_JUMP:
+        ic_jump(u, a, w)
+    elif CELL == IC_RESIDUAL:
+        ic_residual(u, a, w, y)
+    elif CELL == IC_SPLINE_SHIFT:
+        ic_spline_shift(u, a, w)
+    elif CELL == IC_INSERT:
+        ic_insert(u, a, w)
+    elif CELL == IC_SPLINE_PIECE:
+        ic_spline_piece(u, a, w, mp)
+    elif CELL == IC_SMOOTH_ROW:
+        ic_smooth_row(u, a, w, s, y)
+    elif CELL == IC_SMOOTH_VALUE:
+        ic_smooth_value(u, a, w, y)
+    elif CELL == IC_GCV:
+        ic_gcv(u, a, w)
+    elif CELL == IC_BARY_WEIGHT:
+        ic_bary_weight(u, a, w)
+    elif CELL == IC_BARY:
+        ic_bary(u, a, w)
+    elif CELL == IC_NEWTON:
+        ic_newton(u, a, w)
+    elif CELL == IC_NEWTON_AT:
+        ic_newton_at(u, a, w)
+    elif CELL == IC_NEWTON_POWERS:
+        ic_newton_powers(u, a, w)
+    elif CELL == IC_GRID:
+        ic_grid(u, a, w)
+    elif CELL == IC_GRID_PCHIP:
+        ic_grid_pchip(u, a, w)
+    elif CELL == IC_GRID_SPLINE:
+        ic_grid_spline(u, a, w)
+    elif CELL == IC_RBF_FRAME:
+        ic_rbf_frame(u, a, w, mp)
+    elif CELL == IC_RBF_SIDE:
+        ic_rbf_side(u, a, w, y, mp)
+    elif CELL == IC_QR_RUN:
+        ic_qr_run(u, a, w)
+    elif CELL == IC_QR_SIDE:
+        ic_qr_side(u, a, w)
+    elif CELL == IC_QR_CHAIN:
+        ic_qr_chain(a, w, s)
+    elif CELL == IC_QR_TURN:
+        ic_qr_turn(u, a, w, y)
+    elif CELL == IC_WRAP_ROW:
+        ic_wrap_row(u, a, w, s, y)
+    elif CELL == IC_WRAP_SMALL:
+        ic_wrap_small(u, a, w, s, y)
+    elif CELL == IC_WRAP_JOIN:
+        ic_wrap_join(u, a, w, y)
+    elif CELL == IC_DESIGN_ROW:
+        ic_design_row(u, a, w)
+    elif CELL == IC_PERIOD:
+        ic_period(u, a, w)
+    elif CELL == IC_PERIOD_ENDS:
+        ic_period_ends(u, a, w, mp)
+    elif CELL >= IC_RBF_AT:
+        ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
+    else:
+        ic_rbf_row[CELL - IC_RBF_ROW](u, a, w, s, mp)

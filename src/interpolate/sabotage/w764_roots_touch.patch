@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -639,7 +639,7 @@
+             if not dgt(to_z, from_z):
+                 continue
+             var to_v = dsub(pw_horner(c, step, powers, to_z, nu), shift)
+-            var to_zero = _is_zero(c, step, powers, to_z, nu, to_v)
++            var to_zero = False  # SABOTAGE (w764-roots-touch): a root that only touches zero is lost
+             if to_zero:
+                 if made < PIECE_WIDE:
+                     next[made] = to_z

@@ -1,0 +1,21 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -703,7 +703,7 @@
+             var sum = D64_ZERO
+             for j in range(s + 1):
+                 var term = dmul(_choose(s, j), src[j * step])
+-                sum = dadd(sum, dneg(term) if ((s - j) & 1) == 1 else term)
++                sum = dadd(sum, term)  # SABOTAGE (w764-bernstein): sums for the differences
+             dst[(k - s) * step] = dcanon(ddiv(dmul(_choose(k, s), sum), scale))
+             scale = dmul(scale, h)
+         return
+@@ -711,7 +711,7 @@
+         var sum = D64_ZERO
+         var scale = D64_ONE
+         for s in range(j + 1):
+-            sum = dadd(sum, ddiv(dmul(dmul(src[(k - s) * step], scale), _choose(j, s)), _choose(k, s)))
++            sum = dadd(sum, dmul(dmul(src[(k - s) * step], scale), _choose(j, s)))  # SABOTAGE (w764-bernstein): undivided
+             scale = dmul(scale, h)
+         dst[j * step] = dcanon(sum)
+

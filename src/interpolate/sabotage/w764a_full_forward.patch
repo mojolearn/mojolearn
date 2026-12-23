@@ -1,0 +1,12 @@
+diff --git a/interpolate/run.mojo b/interpolate/run.mojo
+--- a/interpolate/run.mojo
++++ b/interpolate/run.mojo
+@@ -182,7 +182,7 @@
+         tm_run[TM_FULL_LU, Self.DEVICE](systems, 2 * systems * most * most * order, self.s.at(), self.y.at(), self.z1.at(),
+                                         self.z2.at(), self.st.at(), self.line_of.at(), order, most, most, order, 0, 0)
+         tm_run[TM_FULL_SOLVE, Self.DEVICE](lines, 4 * lines * order * order, self.s.at(), self.y.at(), self.z1.at(),
+-                                           self.z2.at(), self.st.at(), self.line_of.at(), order, most, most, order, 0, 0)
++                                           self.z2.at(), self.st.at(), self.line_of.at(), order, 0, most, order, 0, 0)  # SABOTAGE (w764a-full-forward): the lower factor is not applied
+         return _failure(self.st, systems, ST_BAND + order) == 0
+
+     def solve_definite(mut self, systems: Int, order: Int, u: Int, lines: Int) raises -> Bool:

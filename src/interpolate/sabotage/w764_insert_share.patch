@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -279,7 +279,7 @@
+         w[a.i2 + u] = w[a.i1 + u - a.i10]
+     else:
+         var t = w + a.i0
+-        var share = ddiv(dsub(w[a.i7], t[i]), dsub(t[i + k], t[i]))
++        var share = D64_ONE  # SABOTAGE (w764-insert-share): the old coefficient, unmixed
+         w[a.i2 + u] = dcanon(dadd(dmul(share, src[0]), dmul(dsub(D64_ONE, share), w[a.i1 + u - a.i10])))
+
+
