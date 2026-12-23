@@ -126,6 +126,7 @@ from core.member_state_table import member_state_keep_owned
 # lane wire6: a conformal class / explainer holds the caller's nested estimators
 from core.member_state_table import member_state_hold_set
 from core.member_host_params import member_host_caller_handles
+from core.member_host_params import member_host_estimator_value  # lane w776: `_output_values`
 # lane w50-core: a search over a META base owns copies of the base's nested estimators (`_meta_nested_copies`)
 from core.member_state_table import member_state_mark_owned, member_state_owns, member_state_find_held
 from core.meta_kept_copy import meta_kept_copy  # lane w60-live-state: moved to a leaf (was core/member_meta_archive.mojo)
@@ -269,6 +270,17 @@ def member_state_publish_late(family: Int) raises:
         seam_meta_publish_late(family)
     elif family == MEMBER_FAMILY_EXPLAIN:
         seam_explain_publish_late()
+
+
+def member_state_publish_loads() raises:
+    """Every late-bound entry published before a file or a state blob is loaded (lane w776): the class a file holds is known
+    only once it is read, and a process that restores a conformal class, an explainer or a LanguageModelTrainer made with
+    devices before it made one by name found no entry ("is made through the C library's construction"). A split build
+    publishes them as it loads each unit: nothing here. Four locked scans of the few late entries, once per load."""
+    member_state_publish_late(MEMBER_FAMILY_NN_SCVI)
+    member_state_publish_late(MEMBER_FAMILY_CONFORMAL)
+    member_state_publish_late(MEMBER_FAMILY_LM_BYTE)
+    member_state_publish_late(MEMBER_FAMILY_EXPLAIN)
 
 
 def _renews_callers(entry: MemberStatePtr) -> Bool:
@@ -1710,6 +1722,42 @@ def member_state_output_mint(family: Int, kind: Int, member_handle: Int, index: 
     return handle
 
 
+def _output_values(handle: Int, holds: List[Int], keys: List[String], values: List[SchemaValue]):
+    """The named values of a state a method answered that HOLDS others (lane w776): a decode session of
+    `block.decode_session(state)` has its block and its state, a CausalLMState of `model.allocate_state(batch_size,
+    max_tokens)` its owner and the two sizes, as the same objects made by their constructors have them. The class's "keep"
+    params take the held states in order (the schema's "holds" names the calling state first, as the constructors do), its
+    other params the method's values of their names. Its get_params answered the class's defaults, and its saved state had
+    nothing to be made from. Nothing for a class with no "keep" param. Once per such state output: one scan of its
+    params. Never raises."""
+    try:
+        var entry = member_state_find(handle)
+        if not entry[].record.named():
+            return
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        var at = 0
+        var made_keys = List[String]()
+        var made_values = List[SchemaValue]()
+        for j in range(len(e.params)):  # small-loop(the class's params)
+            if e.params[j].est_fitted == SCHEMA_FITTED_KEEP and at < len(holds):
+                made_keys.append(e.params[j].name.copy())
+                made_values.append(member_host_estimator_value(holds[at]))
+                at += 1
+        if at == 0:
+            return
+        for j in range(len(e.params)):  # small-loop(the class's params)
+            if e.params[j].est_fitted == SCHEMA_FITTED_KEEP:
+                continue
+            for k in range(len(keys)):  # small-loop(the method's given values)
+                if keys[k] == e.params[j].name:
+                    made_keys.append(keys[k].copy())
+                    made_values.append(values[k].copy())
+        swap(entry[].record.keys, made_keys)
+        swap(entry[].record.values, made_values)
+    except:
+        pass
+
+
 def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMethod, call: MemberCall,
                          keys: List[String], values: List[SchemaValue], n_dst: Int, dsts: Int,
                          mut kept: List[ResultArray]) raises -> List[Int]:
@@ -1772,6 +1820,8 @@ def member_state_outputs(entry: MemberStatePtr, handle: Int, method: SchemaMetho
             var new_plan = plan.copy()
             new_plan.kind = kind
             made = member_state_output_mint(plan.family, kind, member_handle, index, new_plan, holds)
+        if len(holds) > 0:
+            _output_values(made, holds, keys, values)
         minted.append(made)
         var dst = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=dsts)[k] if k < n_dst and dsts != 0 else 0
         if dst != 0:

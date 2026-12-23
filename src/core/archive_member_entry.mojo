@@ -257,6 +257,18 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
     return seam_archive_save(plan, record, state)
 
 
+def archive_sequential_bytes(plan: MemberPlan, state: Int) raises -> List[UInt8]:
+    """A Sequential state's model file (its MLCKPT01 bytes): `archive_model_save`'s, and the block a saved state that
+    holds one carries (core/member_meta_archive.mojo `_save_member`). Once per save."""
+    # THE DEVICE-WORK LOCK (lane concurrency): a float64 / float16 Sequential's save settles its open wide
+    # session (seq_wide: a download, a wait and a device buffer dropped on the image's sequence context) outside
+    # any member call; held here with the state's work address (0 on a CPU route: nothing taken)
+    var hold = DeviceWorkHold(plan.member.work)
+    var bytes = seam_sequential_model_bytes(plan.route, state)
+    hold.give()
+    return bytes^
+
+
 def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[UInt8]:
     """The model file's bytes of the fitted `state` (made by name: its record names the class). The Python save's
     refusals in its words and order (an unfitted state first); a state made by mojolearn_member_new has no class to
@@ -272,13 +284,7 @@ def archive_model_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int)
             raise Error("AttributeError: '" + record.name + "' object has no model file (save the trainer's checkpoint)")
         return seam_byte_lm_model_save(state)
     if _sequential_class(record.name):
-        # THE DEVICE-WORK LOCK (lane concurrency): a float64 / float16 Sequential's save settles its open wide
-        # session (seq_wide: a download, a wait and a device buffer dropped on the image's sequence context) outside
-        # any member call; held here with the state's work address (0 on a CPU route: nothing taken)
-        var hold = DeviceWorkHold(plan.member.work)
-        var bytes = seam_sequential_model_bytes(plan.route, state)
-        hold.give()
-        return bytes^
+        return archive_sequential_bytes(plan, state)
     if plan.family == MEMBER_FAMILY_NN_SCVI:
         return seam_scvi_file_bytes(state)  # lane nn-scvi W6: one compare for every other family
     var members = _save_members(plan, record, state)

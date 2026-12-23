@@ -29,7 +29,8 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
   FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 5 (no other is read) | int64 the file's byte length
            | NAMED (depth 0)
   NAMED    a state made by name, its settings and (the top) its fit:
-           TEXT class | int64 fitted (1 the top, 0 a nested estimator's settings) | int64 n | n x (TEXT key, VALUE)
+           TEXT class | int64 fitted (1 the top, 0 a nested estimator's settings, META_MARK_HELD a state no fit made:
+           THE STATES NO FIT MADE below) | int64 n | n x (TEXT key, VALUE)
            | int64 g | g x (int64 grid dict, TEXT key, int64 count, count x VALUE)    the search's param grid
            | I64S fold train | I64S train ends | I64S fold test | I64S test ends          folds given after construction
            | (fitted only) I64S fitted shape | int64 L | L x LABELS | (version 3) int64 the dtype of the fit's numeric
@@ -138,6 +139,18 @@ the imputer's own plan store entry holds that library's clone, pair (0, H), and 
 library's member): those are written by that library as FOREIGN nodes (`MetaForeignNested`) and loaded through it on
 the imputer's step plan (`_load_foreign_nested`). The loaded imputer transforms with the same bits as the saved one.
 
+THE STATES NO FIT MADE (lane w776; `_saves_whole`): a neural block and its weights, a decode state, a decode session, an
+optimizer, a Sequential whose parameters were stepped or loaded, a causal language model, a byte language model trainer, a
+cross-vendor BatchFeed / Worker. Their state blob held their settings alone, so the weights, the caches, the moments and
+the batches were gone after the load and nothing said so. They are saved by the same NAMED node with its fit, the MEMBER's
+blocks being the parts the member hands of itself (core/member_held_block.mojo THE SAVED PARTS; a Sequential: its model
+file, the one block its IMPORT takes), and an estimator value of theirs (a session's block and state, a decode state's
+owner, a Worker's feed and trainer, an optimizer's module) is a fitted NAMED too, since the holder uses that very state. A
+state a method answered (`allocate_state`, `decode_session`, `CausalLM.load`) has no settings: the values that name the
+states it holds are put into its record when it is minted (core/member_state_ops.mojo `_output_values`), and where the
+class cannot be made by name without more, the load makes it empty (MEMBER_NEW_BLANK, `_blank`) and the parts fill it.
+What a load gives back is a state of its own: the same bits, no caller's array, no open connection.
+
 A NESTED STATE ON A GPU COLUMN (audit r8-core): saved as its plain save is. The walk's EXPORT carries no device flag,
 so every member answers host words (core/member_abi.mojo WHERE THE WORDS LIVE; a device-only block comes down once
 inside the member, decomposition/xdecomp_member.mojo `_export_mani`; its device answer needs XDECOMP_MANI_EXPORT_DEVICE,
@@ -225,6 +238,20 @@ from core.member_host_params import member_host_class
 from core.member_host_params import member_host_set_params
 from core.member_host_params import member_host_pending_drop  # audit w80a-state: `_saved_values_apply`
 from core.member_schema import _same_value
+# lane w776 (THE STATES NO FIT MADE)
+from core.member_schema import _bound_by_name
+from core.member_held_block import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK,
+)
+from core.member_families import (
+    MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_LM_BYTE,
+    MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL,
+)
+from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
+from core.archive_member_entry import archive_sequential_bytes
+from core.member_host_door import member_host_adopt
+from core.member_route_resolve import member_route
+from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
 from core.package_version_read import schema_hash  # the library's schema word, read at run time (no generated module)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -289,6 +316,9 @@ comptime _MARK_FOREIGN = 2
 #: rebuilds the estimator in the other column's library from its settings and fits it there): the class and settings
 #: only, made by name unfitted on load, for every class (a fitted mark is 1, a nested estimator's settings 0)
 comptime META_MARK_SETTINGS = 2
+#: (lane w776) the fitted mark of a NAMED whose member's state is more than its settings and was made by no fit
+#: (`_saves_whole`): the rest of the node is a fitted one's, and the loaded record says unfitted as the saved one did
+comptime META_MARK_HELD = 3
 comptime _FORM_RAW = 0
 comptime _FORM_CHILDREN = 1
 #: (leftovers2) block MEMBER_BLOCK_HELD of a held family: int64 n | n x (int64 mark: 0 none, 1 a CHILD NAMED follows,
@@ -462,7 +492,10 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
             + "mojolearn_member_new, not by name (make it with mojolearn_estimator_new_named)")
     var fitted = record.fitted or _fit_in_member(plan.family)
     var inner = List[UInt8]()
-    if fitted:
+    if not fitted and _member_holds(plan, state):
+        inner = meta_archive_save(plan, record, state)  # lane w776: THE STATES NO FIT MADE (module note)
+        fitted = True
+    elif fitted:
         inner = meta_handover_bytes(plan, record, state)
     elif plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
         inner = meta_archive_save(plan, record, state)  # a class with no fit: its settings are its whole state
@@ -1413,7 +1446,7 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     # lane iterimp-save (2026-12-10): an IterativeImputer is saved by the same walk (module note THE ITERATIVEIMPUTER);
     # its refusal here ("not saved to bytes yet") is gone
     var fitted = True
-    if not record.fitted and not _fit_in_member(plan.family):
+    if not record.fitted and not _fit_in_member(plan.family) and not _member_holds(plan, state):
         # (leftovers2) a held family is always saved with its walk: its fit lives in the member (conformalize, the
         # explainer's construction), not in the record; an unfitted one walks its empty words, as Python pickles it
         if plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
@@ -1453,7 +1486,12 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     nested estimator of the subtree saved with a fit (`with_fit` False below it; leftovers2: a held family's values)."""
     _depth(depth)
     w.text(record.name)
-    w.word(META_MARK_SETTINGS if settings_mark else (1 if fitted else 0))
+    var mark = 1 if fitted else 0
+    if settings_mark:
+        mark = META_MARK_SETTINGS
+    elif fitted and not record.fitted and _saves_whole(plan.family):
+        mark = META_MARK_HELD  # lane w776: its member's state follows, which no fit made
+    w.word(mark)
     var fit_values = with_fit and not settings_mark
     var used = List[Bool](length=len(record.nested_index), fill=False)
     # lane meta-rest (THE FOREIGN CHILD): the pairs (u, H) of this META's plan store entry, read once per META node
@@ -1637,10 +1675,15 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
         var entry = MemberStatePtr(unsafe_from_address=live)
         w.word(_MARK_CHILD)
         var at = w.open()
-        if with_fit and record.index >= 0 and _held_family(schema_estimator_ref(record.index)[].family):
+        var held = False
+        if with_fit and record.index >= 0:
+            var holder = schema_estimator_ref(record.index)[].family
             # leftovers2: a conformal class's or an explainer's estimator value names ITS OWN copy (the construction
             # cloned it): saved with its fit, so the load's construction copies it fitted as the first one did (a
-            # settings hand-over, check(fit_both=True), keeps the settings only)
+            # settings hand-over, check(fit_both=True), keeps the settings only). Lane w776: and a state no fit made
+            # (THE STATES NO FIT MADE) that any holder but a meta-estimator uses as it is
+            held = _held_family(holder) or (holder != MEMBER_FAMILY_ENSEMBLE and _saves_whole(entry[].plan.family))
+        if held:
             _save_held(w, h, depth)
         else:
             _save_named(w, entry[].record, entry[].plan, entry[].state, False, depth, False, with_fit)
@@ -1681,6 +1724,11 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
         var at = w.open()
         _save_named(w, kept, MemberPlan(), 0, False, depth)
         w.close(at)
+        return
+    if record.index >= 0 and with_fit and schema_estimator_ref(record.index)[].family == MEMBER_FAMILY_LM_CAUSAL:
+        # lane w776: a CausalLM's plan its caller freed: the model's saved parts hold the plan's text themselves, so the
+        # load makes the model from them (`_blank`). Was refused: "keep its handle alive until the save"
+        w.word(_MARK_NONE)
         return
     # audit verify-parts K6 (2026-12-09; native check core_state_check test_meta_clone_is_made_from_settings, which
     # reading could not settle): on this refusal path only, with MOJOLEARN_VERIFY_TRACE=1, what the lookup had: `want`
@@ -1885,9 +1933,27 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         w.word(0)  # no state (a search fitted with refit=False holds no refitted best)
         return
     w.word(1)
+    if plan.family == MEMBER_FAMILY_NN_SEQUENTIAL:
+        # lane w776: a Sequential's whole state is its model file, the one block its IMPORT takes (its blocks by index are
+        # reads: the walk wrote them and no load took them)
+        var file = archive_sequential_bytes(plan, state)
+        w.word(1)
+        w.word(SEQ_BLOCK_CHECKPOINT)
+        w.word(_FORM_RAW)
+        w.word(1)
+        w.word(len(file))
+        w.word(MEMBER_U8)
+        w.raw(Int(file.unsafe_ptr()), len(file))
+        _ = len(file)  # read through its address above
+        return
+    # lane w776: a member that saves itself hands its parts by name (core/member_held_block.mojo THE SAVED PARTS), any
+    # other its blocks by index: the first block's name and the flags, chosen once
+    var parts = _saves_parts(plan.family)
+    var first_block = MEMBER_BLOCK_SAVED if parts else 0
+    var walk_flags = 0 if parts else MEMBER_BLOCK_BY_INDEX
     var first = member_call_of(plan, state)
-    first.block = 0
-    first.flags = MEMBER_BLOCK_BY_INDEX
+    first.block = first_block
+    first.flags = walk_flags
     _ = member_call(plan.member, MEMBER_OP_EXPORT, first)
     var count = first.out_cols
     if count < 1:
@@ -1910,8 +1976,8 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         w.room(stated)
     for i in range(count):  # small-loop(the fitted blocks of one state)
         var exported = member_call_of(plan, state)
-        exported.block = i
-        exported.flags = MEMBER_BLOCK_BY_INDEX
+        exported.block = first_block + i
+        exported.flags = walk_flags
         _ = member_call(plan.member, MEMBER_OP_EXPORT, exported)
         w.word(exported.block)  # the name to import it under
         if meta and exported.block == META_BLOCK_NESTED:
@@ -1960,6 +2026,12 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         # (`_save_view`), and a re-export by name, also without the flag, could only answer the same
         w.word(_FORM_RAW)
         _save_view(w, exported.dst, plan, exported.block)
+    if parts:
+        # what the member gathered for this save is dropped (THE SAVED PARTS), once per saved state
+        var over = member_call_of(plan, state)
+        over.block = MEMBER_BLOCK_SAVED
+        over.flags = MEMBER_SAVED_RELEASE
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, over)
 
 
 def _iterimp_view(state: Int) raises -> MetaStateView:
@@ -2097,13 +2169,10 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
                                                                else String("cpu")))
         return _construct(s)
     # (lane lack-a2) a non-META class is the check driver's state hand-over (`meta_handover_save_into`): made by name
-    # from its settings and its walk imported, as a META's nested state is (`_load_member`); only a class whose own
-    # model file the core writes is refused here (its file is the plain format, never this one)
-    if (schema_estimator_ref(s.index)[].family != MEMBER_FAMILY_ENSEMBLE
-            and archive_class_format(s.name).byte_length() > 0):
-        _free_handles(s.children)
-        raise Error("ValueError: mojolearn: a mojolearn-meta-1 file holds a meta-estimator or a state hand-over; "
-            + s.name + " is saved in its own format (" + archive_class_format(s.name) + ")")
+    # from its settings and its walk imported, as a META's nested state is (`_load_member`). Lane w776: also a class with
+    # a model file of its own, whose hand-over is this walk when that file refuses the fit's settings (DBSCAN fitted
+    # without prediction data: `meta_handover_bytes`) or holds a state no fit made (a TransformerBlock, a Sequential):
+    # it was refused here ("is saved in its own format"), so such a blob saved and never loaded
     if device != ARCHIVE_DEVICE_DEFAULT:
         if device != ARCHIVE_DEVICE_GPU and device != ARCHIVE_DEVICE_CPU:
             _free_handles(s.children)
@@ -2112,15 +2181,17 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
         _no_device_refused(s)
         _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
                                                            else String("cpu")))
+    var unfit = s.unfit
     var made = _construct(s)
-    _load_fit(r, made, 1)
+    _load_fit(r, made, 1, unfit)
     return made^
 
 
-def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
+def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int, unfit: Bool = False) raises:
     """A fitted NAMED's tail into the state made by name from its settings: the fitted shape, the labels and the MEMBER
     walk imported (`_load_member`); the record keeps the saved shape and labels. ONE body for the file's top and for
-    a held state's NAMED (leftovers2: a conformal class's fitted copies). A refusal frees `made`."""
+    a held state's NAMED (leftovers2: a conformal class's fitted copies). `unfit` (lane w776): the member's state was made
+    by no fit, so the record stays unfitted. A refusal frees `made`."""
     try:
         var shape = r.ints("the fitted shape")
         var outputs = r.count("the label lists", 8)
@@ -2149,7 +2220,7 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
         _labels_of_state(made, labels)
         made.record.forget_fit()
         # (a text vectorizer's record is never marked: its member answers whether it is fitted, `_fit_in_member`)
-        made.record.fitted = made.plan.family != MEMBER_FAMILY_TEXT_FEATURES
+        made.record.fitted = made.plan.family != MEMBER_FAMILY_TEXT_FEATURES and not unfit
         made.record.shape_imported = False
         if len(shape) == 3:
             made.record.fitted_shape = shape^
@@ -2234,6 +2305,41 @@ def _fit_in_member(family: Int) -> Bool:
     return _held_family(family) or family == MEMBER_FAMILY_TEXT_FEATURES
 
 
+def _saves_parts(family: Int) -> Bool:
+    """A family whose member hands its whole state as parts (core/member_held_block.mojo THE SAVED PARTS; lane w776).
+    Five compares."""
+    return (family == MEMBER_FAMILY_NN_BLOCK or family == MEMBER_FAMILY_NN_OPTIM or family == MEMBER_FAMILY_LM_CAUSAL
+            or family == MEMBER_FAMILY_LM_BYTE or family == MEMBER_FAMILY_CROSS_VENDOR)
+
+
+def _saves_whole(family: Int) -> Bool:
+    """A family whose states may hold more than their settings with no fit having run (module note THE STATES NO FIT
+    MADE): saved with their member's state whenever they do (`_member_holds`)."""
+    return _saves_parts(family) or family == MEMBER_FAMILY_NN_SEQUENTIAL
+
+
+def _member_holds(plan: MemberPlan, state: Int) raises -> Bool:
+    """Whether a state of a `_saves_whole` family holds more than its settings; False for every other family, one compare
+    chain. A member's refusal is raised (a state that cannot be saved whole says why), never read as "holds nothing". Once
+    per saved state."""
+    if state == 0 or not _saves_whole(plan.family):
+        return False
+    var ask = member_call_of(plan, state)
+    if plan.family == MEMBER_FAMILY_NN_SEQUENTIAL:
+        # its parameters exist after a fit, a step, a load or a call that made them
+        ask.block = MEMBER_BLOCK_SCALARS
+        try:
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+        except error:
+            if String(error).startswith("NotFittedError:"):
+                return False
+            raise error^
+        return True
+    ask.block = MEMBER_BLOCK_SAVED
+    ask.flags = MEMBER_SAVED_ASK
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+    return ask.out_cols > 0
+
 def _walks(plan: MemberPlan, state: Int) -> Bool:
     """Whether a held state answers an EXPORT-by-index walk (it holds a fit to save): its block count, asked once; a
     refusal (scikit-learn's NotFittedError words of an unfitted state) is False."""
@@ -2257,7 +2363,9 @@ def _save_held(mut w: _Writer, handle: Int, depth: Int) raises:
     if not entry[].record.named():
         raise Error("ValueError: mojolearn core C API: a held estimator (state " + String(handle) + ") was made by "
             + "mojolearn_member_new; the model file saves states made by name")
-    var fitted = entry[].record.fitted or _walks(entry[].plan, entry[].state)
+    var fitted = _member_holds(entry[].plan, entry[].state)
+    if not fitted and not _saves_whole(entry[].plan.family):
+        fitted = entry[].record.fitted or _walks(entry[].plan, entry[].state)
     _save_named(w, entry[].record, entry[].plan, entry[].state, fitted, depth)
 
 
@@ -2269,11 +2377,12 @@ def _load_held(mut r: _Reader, depth: Int) raises -> Int:
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes are malformed: a held estimator carries a settings mark")
     var fitted = s.fitted
+    var unfit = s.unfit
     if not fitted:
         _settings_end(r, s)
     var made = _construct(s)
     if fitted:
-        _load_fit(r, made, depth + 1)
+        _load_fit(r, made, depth + 1, unfit)
     return _mint_kept(made^)  # lane w60a-live-state: the nested states a load kept held by the minted state
 
 
@@ -2284,6 +2393,7 @@ struct _Settings(Movable):
     var name: String
     var fitted: Bool
     var settings: Bool  # lane misc-b2: the top of a settings hand-over (META_MARK_SETTINGS)
+    var unfit: Bool  # lane w776: its member's state follows and no fit made it (META_MARK_HELD; `fitted` is set too)
     var keys: List[String]
     var values: List[SchemaValue]
     var children: List[Int]
@@ -2302,6 +2412,7 @@ struct _Settings(Movable):
         self.name = name^
         self.fitted = fitted
         self.settings = False
+        self.unfit = False
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.children = List[Int]()
@@ -2332,11 +2443,15 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
         raise Error("ValueError: mojolearn: the model bytes name the estimator class '" + name + "', which this "
             + "library does not serve: " + refusal)
     var mark = r.word("the fitted mark")
-    if mark != 0 and mark != 1 and mark != META_MARK_SETTINGS:
+    if mark != 0 and mark != 1 and mark != META_MARK_SETTINGS and not (
+            mark == META_MARK_HELD and _saves_whole(e.family)):
         raise Error("ValueError: mojolearn: the model bytes are malformed: the fitted mark of a " + name + " is "
             + String(mark))
-    var held = _held_family(e.family)  # leftovers2: its estimator values may be fitted NAMEDs
+    # leftovers2: a held family's estimator values may be fitted NAMEDs; lane w776: any holder's but a meta-estimator's,
+    # whose value is a state no fit made (`_save_template`)
+    var held = e.family != MEMBER_FAMILY_ENSEMBLE
     var s = _Settings(index, name^, mark != 0 and mark != META_MARK_SETTINGS)
+    s.unfit = mark == META_MARK_HELD
     s.settings = mark == META_MARK_SETTINGS  # lane misc-b2: a settings hand-over's top (one compare per NAMED)
     try:
         var n = r.count("the named values", 8)
@@ -2714,12 +2829,60 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
 
 
 def _named_or_free(s: _Settings) raises -> MemberNamed:
-    """`member_host_named_state` of the settings; its refusal frees the nested estimators' states first."""
+    """`member_host_named_state` of the settings (or, for a state whose saved parts follow and whose settings cannot make
+    its class, `_blank`); its refusal frees the nested estimators' states first."""
     try:
+        if s.fitted:
+            ref e = schema_estimator_ref(s.index)[]
+            if _saves_parts(e.family) and _lacks_required(e, s):
+                return _blank(e, s)
         return member_host_named_state(s.index, s.keys, s.values)
     except error:
         _free_handles(s.children)
         raise error^
+
+
+def _value_given(s: _Settings, key: String) -> Bool:
+    """The settings hold a value for `key`: neither None nor an estimator that names no state."""
+    for k in range(len(s.keys)):  # small-loop(the named values of one state)
+        if s.keys[k] == key:
+            ref v = s.values[k]
+            if v.kind == SCHEMA_VALUE_ESTIMATOR:
+                return len(v.handles) > 0 and v.handles[0] > 0
+            return v.kind != SCHEMA_VALUE_NONE
+    return False
+
+
+def _lacks_required(e: SchemaEstimator, s: _Settings) -> Bool:
+    """The settings lack a parameter class `e` cannot be made by name without: the saved state was answered by a method (a
+    TransformerState of `allocate_state`, a CausalLM of `CausalLM.load`) or its value is gone (a CausalLM's plan its
+    caller freed). One scan of the class's parameters, once per loaded state that saves itself."""
+    for j in range(len(e.params)):  # small-loop(the class's parameters)
+        if _bound_by_name(e.params[j]) and not _value_given(s, e.params[j].name):
+            return True
+    return False
+
+
+def _blank(e: SchemaEstimator, s: _Settings) raises -> MemberNamed:
+    """An EMPTY state of class `e` on this library's column (core/member_held_block.mojo MEMBER_NEW_BLANK), which the saved
+    parts that follow fill (`_load_fit`), its record the one a state a method answered has (`member_host_adopt`) with the
+    saved values it has. Once per such load."""
+    var device = ARCHIVE_DEVICE_DEFAULT
+    for k in range(len(s.keys)):  # small-loop(the named values of one state)
+        if s.keys[k] == "device" and s.values[k].kind == SCHEMA_VALUE_TEXT:
+            device = ARCHIVE_DEVICE_CPU if s.values[k].text == "cpu" else ARCHIVE_DEVICE_GPU
+    var plan = member_route(e.family, e.kind, device, MEMBER_ROUTE_MODE_DEFAULT, -1)
+    plan.params = [Float64(e.kind)]
+    var call = member_call_of(plan)
+    call.flags = MEMBER_NEW_BLANK
+    _ = member_call(plan.member, MEMBER_OP_NEW, call)
+    _ = len(plan.params)  # read by NEW through its address
+    var made = member_host_adopt(s.index, plan^, call.state)
+    for k in range(len(s.keys)):  # small-loop(the named values of one state)
+        if _value_given(s, s.keys[k]):
+            made.record.keys.append(s.keys[k].copy())
+            made.record.values.append(s.values[k].copy())
+    return made^
 
 
 def _put_value(mut s: _Settings, key: String, var value: SchemaValue):
