@@ -9793,7 +9793,7 @@ def _item(value, k, default=None):
     return items[k] if k < len(items) else default
 
 
-def _tuple_items(value, k):
+def _items_of_tuples(value, k):
     """Item k of a Python argument that is ONE tuple of arrays or a list / tuple of such tuples (lane w747b:
     optimize.milp's constraints, SciPy's one LinearConstraint (A, b_l, b_u) or a sequence of them), as the C form's
     ARRAY LIST: one item a tuple, None when no tuple gives it. A sequence of constraints holds tuples only; of two or

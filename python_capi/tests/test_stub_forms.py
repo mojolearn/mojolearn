@@ -4269,18 +4269,20 @@ def test_one_constraint_or_a_sequence_of_them_goes_as_array_lists():
     are never read as several constraints."""
     a = np.ones((2, 2))
     inf = float("inf")
-    assert rt._tuple_items((), 0) is None and rt._tuple_items(None, 0) is None
+    items = rt._items_of_tuples
+    assert items((), 0) is None and items(None, 0) is None
     one = (a, -inf, [4.0, 6.0])
-    assert [rt._tuple_items(one, k) for k in range(3)] == [[a], [-inf], [[4.0, 6.0]]]
-    assert rt._tuple_items((a, None, 4.0), 1) is None and rt._tuple_items((a,), 2) is None
+    assert items(one, 0)[0] is a and len(items(one, 0)) == 1
+    assert items(one, 1) == [-inf] and items(one, 2) == [[4.0, 6.0]]
+    assert items((a, None, 4.0), 1) is None and items((a,), 2) is None
     b = np.ones(2)
     for several in ([(a, 0.0, 4.0), (b, 0.5, 0.5)], ((a, 0.0, 4.0), (b, 0.5, 0.5))):
-        matrices = rt._tuple_items(several, 0)
+        matrices = items(several, 0)
         assert matrices[0] is a and matrices[1] is b and len(matrices) == 2
-        assert rt._tuple_items(several, 1) == [0.0, 0.5] and rt._tuple_items(several, 2) == [4.0, 0.5]
-    assert rt._tuple_items([(a, 0.0, 4.0)], 1) == [0.0]
+        assert items(several, 1) == [0.0, 0.5] and items(several, 2) == [4.0, 0.5]
+    assert items([(a, 0.0, 4.0)], 1) == [0.0]
     nested = (((1.0, 1.0), (1.0, -1.0)), (1.7, 0.5), (4.0, 0.5))
-    assert [rt._tuple_items(nested, k) for k in range(3)] == [[nested[0]], [nested[1]], [nested[2]]]
+    assert [items(nested, k) for k in range(3)] == [[nested[0]], [nested[1]], [nested[2]]]
 
 
 def test_a_tuple_of_ints_is_sent_as_ints():
