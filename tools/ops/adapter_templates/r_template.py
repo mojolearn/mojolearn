@@ -1503,13 +1503,17 @@ def objects_text(functions):
         methods = []
         for m in o["kind"]["methods"]:
             methods.append("    %s = list(path = %s, own = c(%s), required = %s, falls = %s, held = %s, answers = %s, "
-                           "sets = %s%s)" % (
+                           "sets = %s%s%s)" % (
                                json.dumps(m["name"]), json.dumps(m["function"]["path"]),
                                ", ".join("%s = %s" % (r_key(a["name"]), json.dumps(a["argument"])) for a in m["own"]),
                                texts([a["name"] for a in m["own"] if a["required"]]),
                                texts([a["name"] for a in m["own"] if a["held"]]), texts(m["held"]),
                                json.dumps("%s.%s" % (o["module"], m["answers"])) if m["answers"] else "NULL",
-                               rules(m["sets"]), ", varargs = TRUE" if m.get("varargs") else ""))
+                               rules(m["sets"]), ", varargs = TRUE" if m.get("varargs") else "",
+                               ", keeps = %s, numbers = %s, replaces = %s, drops = %s" % (
+                                   texts([k for k, _ in m["keeps"]]), texts([k for k, value in m["keeps"] if value]),
+                                   texts([a["argument"] for a in m["own"] if a["replaces"]]), texts(m["drops"]))
+                               if m["answers"] else ""))
         lines.append("  %s = list(\n%s)" % (json.dumps("%s.%s" % (o["module"], o["name"])), ",\n".join(methods)))
     out += [",\n".join(lines), ")", ""]
     for o in rows:

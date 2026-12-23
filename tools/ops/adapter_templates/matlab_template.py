@@ -1423,13 +1423,16 @@ def object_data_file(rows):
         methods = []
         for m in o["kind"]["methods"] if o["makes"] == o["name"] else ():
             methods.append("struct('name', %s, 'path', %s, 'own', {%s}, 'targets', {%s}, 'required', {%s}, 'falls', {%s}, "
-                           "'held', {%s}, 'answers', %s, 'sets', {%s}, 'varargs', %s)" % (
+                           "'held', {%s}, 'answers', %s, 'sets', {%s}, 'varargs', %s, 'keeps', {%s}, 'numbers', {%s}, "
+                           "'replaces', {%s}, 'drops', {%s})" % (
                                m_str(object_method(m)), m_str(m["function"]["path"]), cells([a["name"] for a in m["own"]]),
                                cells([a["argument"] for a in m["own"]]),
                                cells([a["name"] for a in m["own"] if a["required"]]),
                                cells([a["name"] for a in m["own"] if a["held"]]), cells(m["held"]),
                                m_str("%s.%s" % (o["module"], m["answers"]) if m["answers"] else ""), rules(m["sets"]),
-                               "true" if m.get("varargs") else "false"))
+                               "true" if m.get("varargs") else "false", cells([k for k, _ in m["keeps"]]),
+                               cells([k for k, value in m["keeps"] if value]),
+                               cells([a["argument"] for a in m["own"] if a["replaces"]]), cells(m["drops"])))
         lines += ["    case %s" % m_str(path),
                   "        row = struct('makes', %s, 'takes', {%s}, 'fit', %s, 'fit_takes', {%s}, 'keeps', {%s}, "
                   "'numbers', {%s}, 'holds', {%s}, 'defaults', {%s});" % (

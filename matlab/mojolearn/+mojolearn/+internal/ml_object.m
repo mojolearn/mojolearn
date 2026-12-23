@@ -56,6 +56,7 @@ entry = mojolearn.internal.ml_function_spec(path);
 end
 
 function held = kept(held, row, names, outs)
+% The outputs that a row's fit, or a method's function, leaves in the object (`row`: the row or the method).
 for k = 1:numel(row.keeps)
     value = outs{find(strcmp(names, row.keeps{k}), 1)};
     if any(strcmp(row.numbers, row.keeps{k}))
@@ -118,8 +119,16 @@ end
 pairs = [names; values];
 [onames, outs] = asked(m.path, pairs(:)');
 if ~isempty(m.answers)
-    row = mojolearn.internal.ml_object_data(m.answers);
-    varargout{1} = made(m.answers, kept(ruled(held, m.sets, held, true), row, onames, outs));
+    % another object: what this one holds less what the method drops, the method's own arguments where they stand for held
+    % ones (set_yi's yi), what its rules say, and its outputs
+    changed = rmfield(held, m.drops(cellfun(@(n) isfield(held, n), m.drops)));
+    for k = 1:numel(m.replaces)
+        j = find(strcmp(names, m.replaces{k}), 1);
+        if ~isempty(j)
+            changed.(m.replaces{k}) = values{j};
+        end
+    end
+    varargout{1} = made(m.answers, kept(ruled(changed, m.sets, held, true), m, onames, outs));
 elseif numel(outs) == 1
     varargout{1} = outs{1};
 else

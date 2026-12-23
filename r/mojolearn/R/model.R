@@ -3192,9 +3192,9 @@ mojolearn_restore_state <- function(saved) {
   held
 }
 
-.ml_object_keep <- function(held, name, answer) {
-  o <- .ml_objects[[name]]
-  for (k in o$keeps) held[[k]] <- if (k %in% o$numbers) as.integer(answer[[k]]) else answer[[k]]
+# The outputs that a row's fit, or a method's function, leaves in the object (`by`: the row or the method).
+.ml_object_keep <- function(held, by, answer) {
+  for (k in by$keeps) held[[k]] <- if (k %in% by$numbers) as.integer(answer[[k]]) else answer[[k]]
   held
 }
 
@@ -3203,7 +3203,7 @@ mojolearn_restore_state <- function(saved) {
   if (...length() > 0L) stop(sprintf("%s takes its other arguments by name", sub(".*\\.", "", name)), call. = FALSE)
   o <- .ml_objects[[name]]
   held <- .ml_object_rules(args[intersect(o$holds, names(args))], o$defaults, args)
-  if (!is.null(o$fit)) held <- .ml_object_keep(held, name, .ml_object_ask(o$fit, args[intersect(o$fit_takes, names(args))]))
+  if (!is.null(o$fit)) held <- .ml_object_keep(held, o, .ml_object_ask(o$fit, args[intersect(o$fit_takes, names(args))]))
   .ml_object_made(o$makes, held)
 }
 
@@ -3238,7 +3238,12 @@ mojolearn_restore_state <- function(saved) {
   if (is.null(m$answers)) given <- .ml_object_rules(given, m$sets, given)  # (derivative(x) is of order 1)
   out <- .ml_object_ask(m$path, given)
   if (is.null(m$answers)) return(if (length(out) == 1L) out[[1L]] else out)
-  .ml_object_made(m$answers, .ml_object_keep(.ml_object_rules(held, m$sets, held, TRUE), kind, out))
+  # another object: what this one holds less what the method drops, the method's own arguments where they stand for held
+  # ones (set_yi's yi), what its rules say, and its outputs
+  changed <- held[setdiff(names(held), m$drops)]
+  given <- given[intersect(m$replaces, names(given))]
+  changed[names(given)] <- given
+  .ml_object_made(m$answers, .ml_object_keep(.ml_object_rules(changed, m$sets, held, TRUE), m, out))
 }
 
 `$.mojolearn_object` <- function(x, name) {
