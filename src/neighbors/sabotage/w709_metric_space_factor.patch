@@ -1,0 +1,12 @@
+diff --git a/neighbors/metric_space.mojo b/neighbors/metric_space.mojo
+--- a/neighbors/metric_space.mojo
++++ b/neighbors/metric_space.mojo
+@@ -273,7 +273,7 @@
+     column (LINEAR False): (x_i - c_i) s_i. A triangular M: the sum over its nonzero entries of row i in ascending j,
+     one pinned multiply-add each."""
+     comptime if not LINEAR:
+-        return ftz(identical_mul(ftz(x[row * d + i] - c[i]), m[i]))
++        return ftz(x[row * d + i] - c[i])  # SABOTAGE w709-metric-space-factor: the feature's weight is left out
+     var first = 0 if lower else i
+     var last = i + 1 if lower else d
+     var total = Float32(0.0)

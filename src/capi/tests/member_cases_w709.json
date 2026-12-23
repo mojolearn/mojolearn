@@ -2,7 +2,7 @@
  "source": "lane w709: metric_params of NearestNeighbors, KNeighborsClassifier, KNeighborsRegressor, RadiusNeighborsClassifier, RadiusNeighborsRegressor and DBSCAN (docs/plans/refused_params_2026-12-23.tsv), beside the verify tests of core/schema/verify_lanes.d/refused_params_neighbors.json. The dicts are given as a language's lists (a TREE). Worked by hand from scikit-learn 1.9.1's distance formulas and refusals; no reference run.",
  "cases": [
   {"name": "w709_knn_weights",
-   "fixture": "worked by hand: NearestNeighbors(n_neighbors=2, metric='minkowski', metric_params={'w': [4, 1]}) on X = [(0, 0), (2, 0), (0, 3), (2, 6)]: the distance is sqrt(4 dx^2 + dy^2). The query (0, 1) finds row 0 at 1 and row 2 at 2 (row 1 at sqrt(17)); without X each row's nearest two others: row 0 -> 2 at 3, 1 at 4; row 1 -> 0 at 4, 2 at 5; row 2 -> 0 at 3, then rows 1 and 3 at 5 (a tie: the lower row); row 3 -> 2 at 5, 1 at 6. effective_metric_ 'minkowski' with {'p': 2, 'w': [4, 1]}. A model file keeps the weights. A w of three numbers for two features, a negative weight, a key minkowski has not and a w of text are refused",
+   "fixture": "worked by hand: NearestNeighbors(n_neighbors=2, metric='minkowski', metric_params={'w': [4, 1]}) on X = [(0, 0), (2, 0), (0, 3), (2, 6)]: the distance is sqrt(4 dx^2 + dy^2). The query (0, 1) finds row 0 at 1 and row 2 at 2 (row 1 at sqrt(17)); without X each row's nearest two others: row 0 -> 2 at 3, 1 at 4; row 1 -> 0 at 4, 2 at 5; row 2 -> 0 at 3, then rows 1 and 3 at 5 (a tie: the distances alone are judged); row 3 -> 2 at 5, 1 at 6. effective_metric_ 'minkowski' with {'p': 2, 'w': [4, 1]}. A model file keeps the weights. A w of three numbers for two features, a negative weight, a key minkowski has not and a w of text are refused",
    "estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "metric_params", "kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "w"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 4.0}, {"kind": "float", "number": 1.0}]}],
    "calls": [
      {"make": {"estimator": "NearestNeighbors", "construct": [{"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "metric_params", "kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "w"}, {"kind": "list", "count": 3}, {"kind": "float", "number": 4.0}, {"kind": "float", "number": 1.0}, {"kind": "float", "number": 1.0}]}]}, "as": "$long"},
@@ -13,7 +13,7 @@
      {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 1.0]}],
       "expect": [{"of": "indices", "values": [0, 2]}, {"of": "distances", "values": [1.0, 2.0], "tolerance": 0}]},
      {"method": "kneighbors",
-      "expect": [{"of": "indices", "values": [2, 1, 0, 2, 0, 1, 2, 1]}, {"of": "distances", "values": [3.0, 4.0, 4.0, 5.0, 3.0, 5.0, 5.0, 6.0], "tolerance": 0}]},
+      "expect": [{"of": "distances", "values": [3.0, 4.0, 4.0, 5.0, 3.0, 5.0, 5.0, 6.0], "tolerance": 0}]},
      {"attribute": "effective_metric_", "expect": [{"text": "minkowski"}]},
      {"present": "effective_metric_params_", "expect": [{"of": "p", "values": [2.0]}, {"of": "w", "values": [4.0, 1.0]}]},
      {"save": true, "as": "$blob"},
