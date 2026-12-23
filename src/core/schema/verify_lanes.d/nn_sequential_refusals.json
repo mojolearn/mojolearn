@@ -1,0 +1,127 @@
+{
+  "source": "lane w703e (2026-12-22): what a refused call leaves of a Sequential, and predict_proba of a float64 / float16 model. A FIT THAT IS REFUSED LEAVES THE MODEL AS IT WAS (sequence/sequential_member.mojo `_fit`, `_fit_own`: the parameters and optimizer buffers stay the model's until the fit has returned; they were taken out before the refusals of validation_data, lengths and graph, and the model answered from no parameters; `_program`: a program refused for its input is not kept under the fitted input's key). Worked by hand: linear(1) over 2 inputs with weight W = [[2, 1]] and bias 3 (torch's (out, in)); X = [[-1, -1], [1, 1], [0, 1]] gives -2 - 1 + 3 = 0, 2 + 1 + 3 = 6, 1 + 3 = 4. One SGD(lr=0.125) step of nn.MSELoss() on the one row x = [1, 1], y = 4 (torch: d = 2 (pred - y), W -= lr d x, b -= lr d): pred 6, d = 4, so W = [[1.5, 0.5]], b = 2.5 and X gives 0.5, 4.5, 3; a second step: pred 4.5, d = 1, so W = [[1.375, 0.375]], b = 2.375 and X gives 0.625, 4.125, 2.75. Every number is exact in float32, so the answers are judged with atol 0. PREDICT_PROBA IN FLOAT64 AND FLOAT16 (sequence/seq_wide.mojo W_PROBA2 and W_SOFTMAX_FWD): the fit's X is all zeros and the layer has no bias (or the two residuals cancel), so the gradient is exactly 0 and the loaded weights stay; the logits are then integers and the probabilities the logistic function's known values, sigmoid(1) = 0.7310585786300049, sigmoid(2) = 0.8807970779778824 (the softmax of two logits is the logistic function of their difference). Fault arms (tools/identity_lanes/native_faults.checks, block coverage-c-w703e): core/sabotage/w703e_refused_fit_drops_params.patch, w703e_refused_program_kept.patch, w703e_params_count_unchecked.patch, w703e_wide_proba2_swapped.patch, w703e_wide_nll_raw.patch.",
+  "lanes": [
+    {"lane": "identity.sequential-refusals.warm-fit", "profile": "identity",
+     "note": "load_state_dict's weights, then two fits refused after the model was read: validation_data of 3 features, then a lengths vector of 3 for one row. predict answers as before both: [0, 6, 4]. Tamper: predict's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [2.0, 1.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}]},
+       {"make": "MSELoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
+       {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "fit", "on": 0, "refusal": "ValueError: validation inputs must have the training sample shape",
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4.0]},
+                   {"key": "lengths", "absent": true}, {"key": "target_lengths", "absent": true}, {"key": "graph", "absent": true}, {"key": "graph_weight", "absent": true},
+                   {"key": "validation_data", "dtype": "F32", "shape": [1, 3], "data": [1.0, 1.0, 1.0]}, {"key": "validation_data", "dtype": "F32", "shape": [1, 1], "data": [4.0]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 1}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "fit", "on": 0, "refusal": "ValueError: lengths must be a vector of one length per sample (1)",
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4.0]},
+                   {"key": "lengths", "dtype": "F32", "shape": [3], "data": [1.0, 1.0, 1.0]}, {"key": "target_lengths", "absent": true}, {"key": "graph", "absent": true}, {"key": "graph_weight", "absent": true}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 1}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "predict", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [-1.0, -1.0, 1.0, 1.0, 0.0, 1.0]}]}
+     ],
+     "expect": [{"values": [0.0, 6.0, 4.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-refusals.resumed-fit", "profile": "identity",
+     "note": "One fit (one step), a fit(resume=True) refused for its validation_data, then fit(resume=True) again: the second step starts from the first's parameters and training state, so predict answers [0.625, 4.125, 2.75] (the module note). Tamper: predict's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [2.0, 1.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}]},
+       {"make": "MSELoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
+       {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "fit", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4.0]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 1}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "fit", "on": 0, "refusal": "ValueError: validation inputs must have the training sample shape",
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4.0]},
+                   {"key": "lengths", "absent": true}, {"key": "target_lengths", "absent": true}, {"key": "graph", "absent": true}, {"key": "graph_weight", "absent": true},
+                   {"key": "validation_data", "dtype": "F32", "shape": [1, 3], "data": [1.0, 1.0, 1.0]}, {"key": "validation_data", "dtype": "F32", "shape": [1, 1], "data": [4.0]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "resume", "kind": "bool", "integer": 1}]},
+       {"method": "fit", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4.0]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "resume", "kind": "bool", "integer": 1}]},
+       {"method": "predict", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [-1.0, -1.0, 1.0, 1.0, 0.0, 1.0]}]}
+     ],
+     "expect": [{"values": [0.625, 4.125, 2.75], "atol": 0}]},
+
+    {"lane": "identity.sequential-refusals.other-input-size", "profile": "identity",
+     "note": "Sequential(Linear(2, 1)) after one fitted step, then a new fit on 3 features, refused for the declared in_features: predict on 2 features answers as before it, [0.5, 4.5, 3] (the module note). Tamper: predict's first word.",
+     "estimator": "Sequential", "fit": false,
+     "make": [{"estimator": "Linear", "construct": {"in_features": 2, "out_features": 1}},
+              {"estimator": "Sequential", "construct": {}, "refs": {"layers": [0]}}],
+     "calls": [
+       {"method": "load_state_dict", "on": 1, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [2.0, 1.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}]},
+       {"make": "MSELoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.125}], "as": "$opt"},
+       {"method": "configure", "on": 1, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "fit", "on": 1, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4.0]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 1}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "fit", "on": 1, "refusal": "ValueError: linear: in_features=2 but its input has 3 features",
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 3], "data": [1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4.0]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}]},
+       {"method": "predict", "on": 1, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [-1.0, -1.0, 1.0, 1.0, 0.0, 1.0]}]}
+     ],
+     "expect": [{"values": [0.5, 4.5, 3.0], "atol": 0}]},
+
+    {"lane": "identity.sequential-refusals.layer-added", "profile": "identity",
+     "note": "A linear(1) appended after load_state_dict gave the model its 3 parameters: the layers now hold 3 + 2 = 5, and predict is refused in words (it read 2 values past the model's own on the CPU library).",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [2.0, 1.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [3.0]}]},
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "predict", "on": 0, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}]}
+     ],
+     "expect_refusal": "ValueError: params_ does not hold this model's 5 parameters"},
+
+    {"lane": "identity.sequential-wide-proba.bce-float64", "profile": "identity",
+     "note": "linear(1, bias=False) with W = [[1, -1]], nn.BCEWithLogitsLoss(), .to(dtype='float64'), one fit on zeros (gradient 0: W stays); predict_proba of [[1, 0], [0, 0], [0, 2]], whose logits are 1, 0, -2: [1 - p, p] with p = sigmoid(1) = 0.7310585786300049, 0.5, sigmoid(-2) = 0.1192029220221176, in float64 (atol 1e-12, past any float32 answer). Tamper: predict_proba's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, -1.0]}]},
+       {"make": "BCEWithLogitsLoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}], "as": "$opt"},
+       {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "to", "on": 0, "values": [{"key": "dtype", "kind": "str", "text": "float64"}]},
+       {"method": "fit", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [0, 1]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 2}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "predict_proba", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1.0, 0.0, 0.0, 0.0, 0.0, 2.0]}]}
+     ],
+     "expect": [{"values": [0.2689414213699951, 0.7310585786300049, 0.5, 0.5, 0.8807970779778824, 0.1192029220221176], "atol": 1e-12}]},
+
+    {"lane": "identity.sequential-wide-proba.bce-float16", "profile": "identity",
+     "note": "The .bce-float64 model with a bias of 0 in float16 (the two residuals of the fit on zeros, 0.5 and -0.5, cancel, so the bias stays 0 too): p is one float16 value, sigmoid(1) = 1497.208 / 2048 -> 1497 / 2048 = 0.73095703125 and sigmoid(-2) = 1953.02 / 16384 -> 1953 / 16384 = 0.11920166015625, and 1 - p is rounded once more: 551 / 2048 = 0.26904296875 exactly, 1803.875 / 2048 -> 1804 / 2048 = 0.880859375. Judged bit for bit. Tamper: the loaded bias (0 becomes 1).",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 1}]},
+       {"method": "load_state_dict", "on": 0, "tamper": true, "named_arrays": true, "arrays": [{"key": "0.bias", "dtype": "F32", "shape": [1], "data": [0.0]}, {"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [1.0, -1.0]}]},
+       {"make": "BCEWithLogitsLoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}], "as": "$opt"},
+       {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "to", "on": 0, "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
+       {"method": "fit", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [0, 1]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 2}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "predict_proba", "on": 0, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1.0, 0.0, 0.0, 0.0, 0.0, 2.0]}]}
+     ],
+     "expect": [{"values": [0.26904296875, 0.73095703125, 0.5, 0.5, 0.880859375, 0.11920166015625], "atol": 0}]},
+
+    {"lane": "identity.sequential-wide-proba.nll-float64", "profile": "identity",
+     "note": "linear(2, bias=False) with W the identity, log_softmax, nn.NLLLoss(), .to(dtype='float64'), one fit on zeros (gradient 0: W stays); predict_proba of [[1, 0], [0, 0], [0, 2]] is the softmax of the log-probabilities, which is the softmax of the logits: sigmoid(1), 1 - sigmoid(1); 0.5, 0.5; 1 - sigmoid(2), sigmoid(2), in float64 (atol 1e-12). Tamper: predict_proba's first word.",
+     "estimator": "Sequential", "construct": {}, "fit": false, "make": [{"estimator": "Sequential"}],
+     "calls": [
+       {"method": "linear", "on": 0, "values": [{"key": "out_features", "kind": "int", "integer": 2}, {"key": "bias", "kind": "bool", "integer": 0}]},
+       {"method": "log_softmax", "on": 0},
+       {"method": "load_state_dict", "on": 0, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}]},
+       {"make": "NLLLoss", "values": [], "as": "$loss"},
+       {"make": "SGD", "values": [{"key": "lr", "kind": "float", "number": 0.5}], "as": "$opt"},
+       {"method": "configure", "on": 0, "values": [{"key": "loss", "ref": "$loss"}, {"key": "optimizer", "ref": "$opt"}]},
+       {"method": "to", "on": 0, "values": [{"key": "dtype", "kind": "str", "text": "float64"}]},
+       {"method": "fit", "on": 0, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.0, 0.0, 0.0, 0.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [0, 1]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "batch_size", "kind": "int", "integer": 2}, {"key": "shuffle", "kind": "bool", "integer": 0}]},
+       {"method": "predict_proba", "on": 0, "tamper": true, "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1.0, 0.0, 0.0, 0.0, 0.0, 2.0]}]}
+     ],
+     "expect": [{"values": [0.7310585786300049, 0.2689414213699951, 0.5, 0.5, 0.1192029220221176, 0.8807970779778824], "atol": 1e-12}]}
+  ]
+}
