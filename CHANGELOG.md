@@ -119,6 +119,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`model_` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** is the fitted model as text, as
   `GradientBoosting*` has it (scikit-learn keeps this pair's trees private), and `digest_` reads it: two fits with
   different trees no longer have one digest.
+- **`NuSVC` and `NuSVR`** (`sklearn.svm`): `SVC` and `SVR` with `nu`, a bound on the fraction of errors, in the place
+  of `C` (`NuSVC`) or `epsilon` (`NuSVR`), with their methods, attributes, model file and several-device fits.
+  `NuSVC` refuses a `class_weight`, which scikit-learn accepts and ignores; `sample_weight` weights the rows.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved

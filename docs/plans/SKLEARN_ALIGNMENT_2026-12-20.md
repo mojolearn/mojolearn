@@ -702,8 +702,8 @@ B.0 / C.1 as a placement difference.
 | `SVR` | have: estimator `SVR` (exported: top level, `svm`) `core/schema/kernel_svm.json:213`; |
 | `LinearSVC` | have: estimator `LinearSVC` (exported: top level, `svm`) `core/schema/linear_svm.json:8`; |
 | `LinearSVR` | have: estimator `LinearSVR` (exported: top level, `svm`) `core/schema/linear_svm.json:127`; |
-| `NuSVC` | **missing** |
-| `NuSVR` | **missing** |
+| `NuSVC` | written (lane w732, not yet run): `core/schema/kernel_svm.json` over `SVC`'s rows; |
+| `NuSVR` | written (lane w732, not yet run): `core/schema/kernel_svm.json` over `SVR`'s rows; |
 | `OneClassSVM` | have: estimator `OneClassSVM` (exported: top level, `svm`) `core/schema/xneighbors.json:198`; |
 | `l1_min_c` | **missing** |
 
@@ -713,8 +713,8 @@ B.0 / C.1 as a placement difference.
 |---|---|
 | `DecisionTreeClassifier` | have: estimator `DecisionTreeClassifier` (exported: top level, `tree`) `core/schema/tree.json:8`; |
 | `DecisionTreeRegressor` | have: estimator `DecisionTreeRegressor` (exported: top level, `tree`) `core/schema/tree.json:536`; |
-| `ExtraTreeClassifier` | **missing** |
-| `ExtraTreeRegressor` | **missing** |
+| `ExtraTreeClassifier` | written (lane w732, not yet run): `core/schema/tree.json` over `DecisionTreeClassifier`'s rows; |
+| `ExtraTreeRegressor` | written (lane w732, not yet run): `core/schema/tree.json` over `DecisionTreeRegressor`'s rows; |
 | `export_graphviz` | **missing** |
 | `export_text` | **missing** |
 | `plot_tree` | **missing** |

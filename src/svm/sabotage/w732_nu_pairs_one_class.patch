@@ -1,0 +1,24 @@
+--- a/svm/impl/smoblocksolve.mojo
++++ b/svm/impl/smoblocksolve.mojo
+@@ -445,8 +445,8 @@
+         var f_lo_neg = neg_inf
+         comptime if NU:
+             if y < Float32(0.0):
+-                f_neg = f_tmp
+-                f_lo_neg = f_lo
++                f_neg = pos_inf  # SABOTAGE w732-nu-pairs-one-class: the rows of y = -1 never pair (device)
++                f_lo_neg = neg_inf
+                 f_tmp = pos_inf
+                 f_lo = neg_inf
+         # `tmp_u` of the alpha update, carried by the argmin's winner
+--- a/svm/host/smo_oracle.mojo
++++ b/svm/host/smo_oracle.mojo
+@@ -918,7 +918,7 @@
+         comptime if NU:
+             var up_neg = _ws_scan[dt, SMO_SCAN_MIN_UPPER, -1](f, a, y, C, key, n_ws, zero, Kd, tile, 0, eta_eps)
+             var low_neg = _ws_scan[dt, SMO_SCAN_MAX_LOWER, -1](f, a, y, C, key, n_ws, zero, Kd, tile, 0, eta_eps)
+-            f_u_neg = up_neg[0]
++            f_u_neg = _inf[dt]()  # SABOTAGE w732-nu-pairs-one-class: the rows of y = -1 never pair (host)
+             u_neg = up_neg[1]
+             var diff_neg = _flush[dt](low_neg[0] - f_u_neg)
+             if diff_neg > diff:

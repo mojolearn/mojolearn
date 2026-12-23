@@ -1,0 +1,37 @@
+{"source": "lane w732 (2026-12-23): NuSVC and NuSVR (scikit-learn 1.9.1 sklearn/svm, libsvm's solve_nu_svc, solve_nu_svr and Solver_NU: svm/impl/nu_rule.mojo), the nu arm of the SMO body the SVC and SVR lanes run. One feature and a linear kernel, so f = K (y alpha) is w x and every step is worked by hand below; every word is a dyadic fraction exact in float32. The fault arms that must make these answers WRONG: tools/identity_lanes/coverage_sabotage.tsv rows w732-nu-*.",
+ "lanes": [
+  {"lane": "identity.nu-svc.bound", "old_case": "lane w732: NuSVC whose support vectors are all at their bound", "profile": "identity",
+   "note": "NuSVC(nu=0.5, kernel='linear') on X = [-2, 0, 4, 2], y = [0, 0, 1, 1]: each class carries nu x 4 / 2 = 1 in rows of at most 1. libsvm starts at the first rows, alpha = [1, 0, 1, 0]: w = 2 + 4 = 6, f = [-12, 0, 24, 12]. A pair is two rows of ONE class: both classes' gaps are 12 and both gains 144 / 4 = 36, so the smaller row number moves first (row 1 takes row 0's whole unit, f = 4 x), then row 3 takes row 2's (f = 2 x = [-4, 0, 8, 4]); both gaps are -4: 2 steps, alpha = [0, 1, 0, 1]. No row is free, so a class's level is the middle of its bound rows' f: (8 + 4) / 2 = 6 and (0 - 4) / 2 = -2; the margin is (6 + 2) / 2 = 4 and rho (6 - 2) / 2 = 2: dual_coef_ -+1 / 4 at the rows 1 and 3, coef_ 2 / 4, intercept_ -2 / 4. Fault arms: w732-nu-margin-undivided leaves the coefficients whole (coef_ 2); w732-nu-pairs-one-class moves the pairs of class 1 only (support_ [0, 3], dual_coef_ -+1 / 8); WRONG.",
+   "estimator": "NuSVC", "construct": {"nu": 0.5, "kernel": "linear"}, "roundtrip": true,
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-2.0, 0.0, 4.0, 2.0]},
+     {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+   "expect_attributes": [{"of": "support_", "values": [1, 3], "tolerance": 0, "dtype": "I32", "shape": [2]},
+                         {"of": "dual_coef_", "values": [-0.25, 0.25], "tolerance": 0, "dtype": "F32", "shape": [1, 2]},
+                         {"of": "coef_", "values": [0.5], "tolerance": 0, "dtype": "F32", "shape": [1, 1]},
+                         {"of": "intercept_", "values": [-0.5], "tolerance": 0, "dtype": "F32", "shape": [1]},
+                         {"of": "n_iter_", "values": [2], "tolerance": 0}]},
+  {"lane": "identity.nu-svc.free", "old_case": "lane w732: NuSVC whose support vectors are free", "profile": "identity",
+   "note": "NuSVC(nu=0.25, kernel='linear') on identity.nu-svc.bound's rows: each class carries 0.5, the start is alpha = [0.5, 0, 0.5, 0], w = 3, f = [-6, 0, 12, 6]. The two steps are the same rows' (each moves the whole 0.5): alpha = [0, 0.5, 0, 0.5], w = 1, f = x. The rows 1 and 3 are free and give the levels themselves, 0 and 2: margin 1, rho 1, so dual_coef_ = -+0.5, coef_ 1, intercept_ -1: the two support vectors lie on the margins -1 and +1. Fault arm w732-nu-pairs-one-class: class 0 keeps its start, support_ [0, 3], WRONG.",
+   "estimator": "NuSVC", "construct": {"nu": 0.25, "kernel": "linear"},
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-2.0, 0.0, 4.0, 2.0]},
+     {"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}]},
+   "expect_attributes": [{"of": "support_", "values": [1, 3], "tolerance": 0, "dtype": "I32", "shape": [2]},
+                         {"of": "dual_coef_", "values": [-0.5, 0.5], "tolerance": 0, "dtype": "F32", "shape": [1, 2]},
+                         {"of": "coef_", "values": [1.0], "tolerance": 0, "dtype": "F32", "shape": [1, 1]},
+                         {"of": "intercept_", "values": [-1.0], "tolerance": 0, "dtype": "F32", "shape": [1]},
+                         {"of": "n_iter_", "values": [2], "tolerance": 0}]},
+  {"lane": "identity.nu-svr", "old_case": "lane w732: NuSVR on two points", "profile": "identity",
+   "note": "NuSVR(nu=0.25, C=1, kernel='linear') on X = [-1, 1], y = [0, 2]: the two halves alpha and alpha* each carry C x 2 x 0.25 / 2 = 0.25. The start gives it to row 0 in both, which cancels: f = -y = [0, -2] in both. In the alpha half row 1 (f -2) takes from row 0 (f 0): step min(2 / 4, 0.25) = 0.25, f = 0.5 x - y = [-0.5, -1.5]; the alpha* half has no gap, before or after: 1 step, alpha = [0, 0.25], alpha* = [0.25, 0]. Each half's free row gives its level, -1.5 and -0.5: intercept_ = 1 (and the tube is (-0.5 + 1.5) / 2 = 0.5, the residual of both rows). dual_coef_ = [-0.25, 0.25], coef_ 0.5. y is listed first: the tamper moves its 2. Fault arms: w732-nu-svr-start-whole carries 0.5 in each half, coef_ 1, WRONG.",
+   "estimator": "NuSVR", "construct": {"nu": 0.25, "C": 1.0, "kernel": "linear"}, "roundtrip": true,
+   "fit_output": {"method": "fit", "arrays": [
+     {"key": "y", "dtype": "F32", "shape": [2], "data": [0.0, 2.0]},
+     {"key": "X", "dtype": "F32", "shape": [2, 1], "data": [-1.0, 1.0]}]},
+   "expect_attributes": [{"of": "support_", "values": [0, 1], "tolerance": 0, "dtype": "I32", "shape": [2]},
+                         {"of": "dual_coef_", "values": [-0.25, 0.25], "tolerance": 0, "dtype": "F32", "shape": [1, 2]},
+                         {"of": "coef_", "values": [0.5], "tolerance": 0, "dtype": "F32", "shape": [1, 1]},
+                         {"of": "intercept_", "values": [1.0], "tolerance": 0, "dtype": "F32", "shape": [1]},
+                         {"of": "n_iter_", "values": [1], "tolerance": 0}]}
+ ]
+}

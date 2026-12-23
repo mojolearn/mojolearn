@@ -1,0 +1,8 @@
+--- a/svm/impl/nu_rule.mojo
++++ b/svm/impl/nu_rule.mojo
+@@ -139,4 +139,4 @@
+     var r = ftz(ftz(level_pos - level_neg) / Float32(2.0))
+     if r == Float32(0.0) or not isfinite(r):
+         raise Error(NU_NOT_FINITE)
+-    return r
++    return Float32(1.0)  # SABOTAGE w732-nu-margin-undivided: the coefficients and the intercept are left whole
