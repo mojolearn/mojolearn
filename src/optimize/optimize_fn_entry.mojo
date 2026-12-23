@@ -104,6 +104,14 @@ from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 from optimize.ivp_fn_entry import solve_ivp_run, OPTIMIZE_FN_SOLVE_IVP
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w750: SLSQP with program constraints
+from optimize.fn_shared import opt_mint_noted, opt_put, opt_put_column
+from optimize.opt_run import opt_min_status
+from optimize.rules_body import rules_row
+from optimize.rules_fn_run import RuledProblem, ruled_solve
+from optimize.words import MI_ITER, MI_NFEV
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
 comptime OPTIMIZE_FN_OPERATION_COUNT = 14
@@ -131,6 +139,9 @@ comptime _I_HESS_INV0 = 73
 comptime _I_DIREC = 74
 comptime _I_SCALE = 75
 comptime _I_OFFSET = 76
+#: lane w750: the programs of minimize's equality and inequality constraints (solve_qp's polish and verbose slots,
+#: unread by minimize; 0: none)
+comptime _I_EQ_PROGRAM = 77
 comptime _I_MAX_ITER = 72
 comptime _I_SCALING = 73
 comptime _I_ADAPTIVE = 74
@@ -1027,6 +1038,85 @@ def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String, wrong: Str
     return um_lower_record(xi, xf, params, where + ": the program record")
 
 
+def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where: String, result: Int) raises:
+    """minimize with constraints that are programs (lane w750; scipy's {'type': 'eq' or 'ineq', 'fun': ...}): SLSQP on
+    this library's column (optimize/rules_fn_run.mojo), linear rows and bounds beside them."""
+    if q[_I_METHOD] >= 0 and q[_I_METHOD] != MIN_SLSQP:
+        raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need method='SLSQP'")
+    if program == 0:
+        raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need the objective as a "
+                    + "mojolearn.optimize.UserObjective too")
+    if f[_F_JAC_GIVEN] != 0.0 and f[_F_JAC] == 0.0:
+        raise Error("TypeError: " + where + ": jac must be None or True: the objective's exact gradient is used")
+    var xs = _admitted(q, 0, "x0", where)
+    var batch = OptCallBatch()
+    var batched = opt_batched(xs, 1, batch, "x0", where)
+    var n = opt_tail(xs, 0, batched)
+    var B = batch.size if batched else 1
+    if B < 1:
+        raise Error("ValueError: " + where + ": the batch is empty")
+    var plan = _objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective")
+    opt_one_value(plan, where, "the objective")
+    var rules = List[List[Float32]]()
+    for k in range(2):  # small-loop(the equalities' program, the inequalities')
+        var name = String("eq_constraint") if k == 0 else String("ineq_constraint")
+        if q[_I_EQ_PROGRAM + k] == 0:
+            rules.append(List[Float32]())
+            continue
+        rules.append(_objective_plan(q[_I_EQ_PROGRAM + k], where, name + " must be a mojolearn.optimize.UserObjective"))
+        if um_plan_header(rules[k], UH_D) != n:
+            raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the program of " + name
+                        + " takes " + String(um_plan_header(rules[k], UH_D)))
+    if um_plan_header(plan, UH_D) != n:
+        raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the objective's program takes "
+                    + String(um_plan_header(plan, UH_D)) + " (the words of its inputs)")
+    var given = _options(a, q)
+    var notices = List[String]()
+    var opts = _min_options(given, True, True, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
+    var p = RuledProblem(n)
+    p.maxiter = opts.maxiter if given.has("maxiter") else 100
+    p.maxls = opts.maxls
+    p.acc = opts.ftol if f[_F_TOL_GIVEN] != 0.0 or given.has("ftol") else 1.0e-6
+    var block = _sqp_block(a, q, n, where, p.meq, p.mineq)
+    var rows = (p.meq + p.mineq) * (n + 1)
+    for k in range(rows):  # admission: the linear rows
+        p.linear.append(block[k])
+    for k in range(2 * n):  # admission: the bounds
+        p.bounds[k] = block[rows + k]
+    p.slots_of(plan, rules[0], rules[1])
+    var starts = List[Float32](capacity=B * n)
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[0])
+    for k in range(B * n):  # admission: the starts
+        starts.append(src[k])
+    var s = ruled_solve[not MEMBER_ROUTE_COLUMN_HOST](p, starts, B, plan, rules[0], rules[1])
+    var one = _per_problem(batched, B)
+    var row = rules_row(n)
+    var x = List[Float32](capacity=B * n)
+    var g = List[Float32](capacity=B * n)
+    var funs = List[Float32](capacity=B)
+    var codes = List[Float32](capacity=B)
+    var texts = List[String]()
+    for t in range(B):  # driver-loop: over the starts (PACK of their answers)
+        for j in range(n):  # PACK: one start's vectors
+            x.append(s.words[t * row + j])
+            g.append(s.words[t * row + n + j])
+        funs.append(s.fun(t))
+        codes.append(Float32(opt_min_status(s.code(t), False, True)))
+        codes.append(Float32(1 if s.ok(t) else 0))
+        texts.append(opt_min_message(s.code(t), False, True))
+    var fields = List[ResultArray]()
+    fields.append(opt_put("x", x, 0, opt_out_shape(batched, B, n)))
+    fields.append(opt_put("jac", g, 0, opt_out_shape(batched, B, n)))
+    fields.append(opt_put("fun", funs, 0, one))
+    fields.append(opt_put_column("status", codes, 0, 2, one, False))
+    fields.append(opt_put_column("success", codes, 1, 2, one, True))
+    fields.append(f5_text_field("message", texts, _rank(batched)))
+    fields.append(opt_put_column("nit", s.words, 2 * n + MI_ITER, row, one, False))
+    fields.append(opt_put_column("nfev", s.words, 2 * n + MI_NFEV, row, one, False))
+    fields.append(opt_put_column("njev", s.words, 2 * n + MI_NFEV, row, one, False))
+    opt_mint_noted(fields^, notices, MEMBER_NOTICE_CATEGORY_OPTIMIZE, result)
+
+
 def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """The door's `_opt_minimize` (:1052-1202), in its order."""
     var where = _where("minimize")
@@ -1052,6 +1142,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     if forms > 1:
         raise Error("TypeError: " + where + ": fun is one objective: give fun (a built-in objective's name), "
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
+    if q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0:
+        _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
+        return
     var kind = named if named >= 0 else OBJ_USER
     var method = q[_I_METHOD]
     var has_constraints = a[3] != 0 and f5_count(_shape(q, 3)) > 0
