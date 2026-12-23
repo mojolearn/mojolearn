@@ -306,6 +306,16 @@ comptime TNC_SEARCH = 4
 comptime TNC_NO_PROGRESS = 6
 
 
+#: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
+comptime OPT_WS_WORDS = 64 * 1024 * 1024
+
+
+@always_inline
+def opt_range(per_problem: Int, batch: Int) -> Int:
+    """Problems per launch so one launch's workspace stays within OPT_WS_WORDS (at least one)."""
+    return max(1, min(batch, OPT_WS_WORDS // max(per_problem, 1)))
+
+
 # ---- operation 6 (lane w741, integrate.solve_ivp): the call's ints
 comptime IV_N = 0
 comptime IV_NT = 1        # the times of t_eval (0: none)

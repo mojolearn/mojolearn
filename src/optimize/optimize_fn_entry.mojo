@@ -20,6 +20,8 @@ Lane w730: 5 minimize_scalar, 6 root_scalar, 7 brentq, 8 bisect, 9 newton (optim
 least_squares, 11 curve_fit, 12 nnls (optimize/lsq_fn_entry.mojo), host functions on every column as 4 is: one chain of
 iterations, each reading the last; each file states its request words. minimize's BFGS, CG, Newton-CG, Powell and TNC run
 the family table's operation 5 (optimize/minimize_methods_entry.mojo).
+Lane w741: 13 integrate.solve_ivp (optimize/ivp_fn_entry.mojo) on the family table's operation 6: a program's initial
+value problems, which use this entry's program form.
 
 THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
   - every array is given at the CALLER'S rank ("[...]" with rank_pack / extents_pack): P (n, n) or (B, n, n), q (n,)
@@ -101,13 +103,14 @@ from optimize.words import MIN_BFGS, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
+from optimize.ivp_fn_entry import solve_ivp_run, OPTIMIZE_FN_SOLVE_IVP
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 13
+comptime OPTIMIZE_FN_OPERATION_COUNT = 14
 comptime OPTIMIZE_FN_ADDRESSES = 15
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -1275,6 +1278,8 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
         _linprog(a, q, f, table, result)
     elif operation == 3:
         _minimize(a, q, f, table, result)
+    elif operation == OPTIMIZE_FN_SOLVE_IVP:
+        solve_ivp_run(a, q, f, table, result)
     else:
         raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
 

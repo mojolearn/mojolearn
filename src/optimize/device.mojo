@@ -31,6 +31,7 @@ from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
+from optimize.words import opt_range
 from optimize.simplex_body import opt_simplex_problem, opt_simplex_scratch, opt_simplex_iscratch, PW
 from core.d64_words import dw
 from optimize.words import (
@@ -42,8 +43,6 @@ from optimize.words import (
 
 #: Threads per block: one problem per thread, each a long chain of small dense loops.
 comptime OPT_TPB = 64
-#: The most Float32 workspace words one launch holds (256 MiB); a larger batch runs as consecutive ranges.
-comptime OPT_WS_WORDS = 64 * 1024 * 1024
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo): a context per call exhausts Metal
 #: command queues.
@@ -192,12 +191,6 @@ def opt_floats32(f: List[Float64]) -> List[Float32]:
     for i in range(len(f)):  # small-loop(the operation's settings)
         y_out.append(Float32(f[i]))
     return y_out^
-
-
-@always_inline
-def opt_range(per_problem: Int, batch: Int) -> Int:
-    """Problems per launch so one launch's workspace stays within OPT_WS_WORDS (at least one)."""
-    return max(1, min(batch, OPT_WS_WORDS // max(per_problem, 1)))
 
 
 # ---------------------------------------------------------------------------------------------------- operations
