@@ -618,9 +618,11 @@ def _fixture_fit(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
                 + " sample weights for " + String(rows) + " rows")
         weights = Int(lane.fit_weights.unsafe_ptr())
         weights_len = rows
-    if lane.before_fit:
+    if lane.before_fit and not lane.calls_first:
         # conformance_before_fit: the X-less, keyword-free partial fit the estimator's fit needs first (AutoARIMA's
-        # search), as the C smoke's `case_fit_call` runs it
+        # search), as the C smoke's `case_fit_call` runs it. Lane w719 (run r18): never after a lane's own calls that
+        # build the state (its search(...) with its options), which this default search replaced: three AutoARIMA
+        # tests fitted the default search whatever they stated, and trace_ was gone
         _fit_c(family, handle, 0, 0, 0, MEMBER_F32, 0, 0, 0, 0, MEMBER_F32, 0, 0, MEMBER_F32, 0, True, List[String](),
                List[SchemaValue]())
     # lane dist-train W-5 (wired by genfix4): a fit keyword's "{verify_dir}" text (Sequential.fit checkpoint_path)
