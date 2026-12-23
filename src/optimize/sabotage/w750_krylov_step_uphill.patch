@@ -8,5 +8,5 @@ diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 -                dx[j] = -dx[j]
 +                dx[j] = dx[j]  # SABOTAGE (w750-krylov-step-uphill): the Newton step is not turned around
          else:
-             # Anderson: dX (memory x n), dF (memory x n), the normal matrix, its right-hand side
-             var dX = own
+             # Anderson: dX (memory x n), dF (memory x n), the normal matrix, its right-hand side, and the products of
+             # the dF by their slots (memory x memory: only the newest pair's are formed, the others stand)

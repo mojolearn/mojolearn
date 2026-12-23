@@ -30,7 +30,9 @@ THE PINNED DECISIONS:
   E4 sums run over a chunk in ascending order, then over the chunks in order."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.linalg_body import PF, PI, opt_abs, opt_clamp, opt_is_nan, opt_sqrt
-from randstreams.stream import RandStream, rs_permutation_at, rs_stream_words, rs_u32_at, rs_uniform_word, rs_unit
+from randstreams.stream import (
+    RandStream, rs_block, rs_permutation_at, rs_stream_words, rs_u32_at, rs_uniform_word, rs_unit, rs_word,
+)
 from usermodel.eval import um_outputs, um_value
 
 comptime DE_CHUNKS = 64
@@ -238,13 +240,17 @@ def _evolved(t: Int, a: PF, q: PI, s: PF, ws: PF, step: Int, X: PF, mine: PF, le
     var scale = s[DS_SCALE]
     var cross = a[DF_CROSS]
     var fill = _below(rs_u32_at(rand, UInt64(0)), n)
+    var exponential = q[DQ_EXPONENTIAL] != Int32(0)
     var open_ = True
+    var four = rs_block(rand, UInt64(2))  # words 8 to 11: the generator makes four at a time
     for i in range(n):  # small-loop(over the variables)
         # the exponential crossover walks from the fill point; the binomial one tests every variable
-        var u = rs_unit(rs_u32_at(rand, UInt64(8 + i)))
+        if i > 0 and i & 3 == 0:
+            four = rs_block(rand, UInt64((8 + i) >> 2))
+        var u = rs_unit(rs_word(four, i & 3))
         var j = i
         var taken = u < cross
-        if q[DQ_EXPONENTIAL] != Int32(0):
+        if exponential:
             j = (fill + i) % n
             open_ = open_ and (i == 0 or taken)
             taken = open_

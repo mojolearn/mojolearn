@@ -9,4 +9,4 @@ diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 +                kept = 0  # SABOTAGE (w750-anderson-history-dropped): no pair is ever used
          _copy(x, xt, n)
          _copy(f, ft, n)
-         # Eisenstat and Walker's forcing term, as scipy sets it
+         if still >= ROOT_STILL and fixed == 0:

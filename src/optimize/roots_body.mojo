@@ -28,6 +28,8 @@ THE PINNED DECISIONS:
   R4 hybrj shortens its region from the last radius when a first Jacobian gives no step (MINPACK sets it to factor
      |D x| again, which repeats the same refused steps until its counters end the solve).
   R5 a step that is zero or not finite ends a Jacobian approximation's solve (scipy raises, or repeats it to maxiter).
+  R6 so do ROOT_STILL steps in a row that move no word of x (a tolerance on F below what float32 resolves of it), except
+     under scipy's nit option, which asks for its iterations whatever they do.
 No launch, no allocation, no module state: the scratch is the caller's (`root_scratch`)."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.dcsrch_body import OptPhiFn, opt_dcsrch
@@ -111,7 +113,8 @@ comptime RI_NJEV = 3
 comptime RI_METHOD = 4   # the ROOT_* that ran, written by the unit itself
 comptime RI_INNER = 5    # krylov: the RK_* that ran
 comptime RI_LEN = 6
-comptime ROOT_NO_STEP = 3  # the status of R5
+comptime ROOT_NO_STEP = 3  # the status of R5 and R6
+comptime ROOT_STILL = 10   # R6: unmeasured; it changes where such a solve stops (its nit), the same way on every column
 
 comptime ROOT_XTOL_MIN = Float32(4.76837158203125e-07)   # 2^-21
 comptime ROOT_FTOL_MIN = Float32(9.5367431640625e-07)    # 2^-20
@@ -137,7 +140,7 @@ def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, r
     elif method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2:
         own = 6 * n + n * n + (2 * rank * n if rank <= n else 0)
     elif method == ROOT_ANDERSON:
-        own = 6 * n + 2 * memory * n + memory * memory + memory
+        own = 6 * n + 2 * memory * n + 2 * memory * memory + memory
     elif method == ROOT_KRYLOV:
         own = 6 * n + max(unit_lgmres_scratch(n, memory, outer), unit_short_scratch(n))
     elif method == ROOT_DFSANE:
@@ -253,11 +256,13 @@ def _dogleg(R: PF, n: Int, diag: PF, qtf: PF, delta: Float32, p: PF, g: PF, w: P
     var qnorm = _norm(w, n)
     if qnorm <= delta:
         return
-    for k in range(n):  # small-loop(over the variables: the scaled gradient R^T qtf / diag)
-        var acc = Float32(0)
-        for i in range(k + 1):  # small-loop(over the column)
-            acc = _nd_add(acc, _nd_mul(R[i * n + k], qtf[i]))
-        g[k] = _nd_div(acc, diag[k])
+    for k in range(n):  # small-loop(over the variables)
+        g[k] = Float32(0)
+    for i in range(n):  # small-loop(over the rows: the scaled gradient R^T qtf / diag, each word's rows ascending)
+        for k in range(i, n):  # small-loop(over one row)
+            g[k] = _nd_add(g[k], _nd_mul(R[i * n + k], qtf[i]))
+    for k in range(n):  # small-loop(over the variables)
+        g[k] = _nd_div(g[k], diag[k])
     var gnorm = _norm(g, n)
     var sgnorm = Float32(0)
     var alpha = _nd_div(delta, qnorm)
@@ -695,6 +700,7 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
     var eta = Float32(1.0e-3)
     var dxn = _nd_inf()
     var status = 2
+    var still = 0  # R6: the steps in a row that moved no word of x
     var checks = 0
     for _ in range(maxiter):  # small-loop(over the iterations, at most maxiter: a setting)
         checks += 1
@@ -730,21 +736,28 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
             for j in range(n):  # small-loop(over the variables)
                 dx[j] = -dx[j]
         else:
-            # Anderson: dX (memory x n), dF (memory x n), the normal matrix, its right-hand side
+            # Anderson: dX (memory x n), dF (memory x n), the normal matrix, its right-hand side, and the products of
+            # the dF by their slots (memory x memory: only the newest pair's are formed, the others stand)
             var dX = own
             var dF = own + memory * n
             var G = dF + memory * n
             var y = G + memory * memory
+            var E = y + memory
             for j in range(n):  # small-loop(over the variables)
                 dx[j] = _nd_mul(alpha, f[j])
             if kept > 0:
+                var fresh = (head - 1 + memory) % memory
                 for i in range(kept):  # small-loop(over the pairs, oldest first)
-                    var si = ((head - kept + i + memory) % memory) * n
-                    y[i] = opt_dot(dF + si, f, n)
-                    for k in range(i + 1):  # small-loop(over the pairs up to this one)
-                        var d = opt_dot(dF + si, dF + ((head - kept + k + memory) % memory) * n, n)
-                        G[i * kept + k] = _nd_mul(_nd_add(Float32(1), _nd_mul(p[RP_W0], p[RP_W0])), d) if i == k else d
-                        G[k * kept + i] = G[i * kept + k]
+                    var si = (head - kept + i + memory) % memory
+                    var d = opt_dot(dF + si * n, dF + fresh * n, n)
+                    E[si * memory + fresh] = d
+                    E[fresh * memory + si] = d
+                    y[i] = opt_dot(dF + si * n, f, n)
+                for i in range(kept):  # small-loop(over the pairs, oldest first)
+                    var row = E + ((head - kept + i + memory) % memory) * memory
+                    for k in range(kept):  # small-loop(over the pairs, oldest first)
+                        G[i * kept + k] = row[(head - kept + k + memory) % memory]
+                    G[i * kept + i] = _nd_mul(_nd_add(Float32(1), _nd_mul(p[RP_W0], p[RP_W0])), G[i * kept + i])
                 if opt_cholesky(G, kept):
                     opt_cholesky_solve(G, kept, y)
                     for i in range(kept):  # small-loop(over the pairs, oldest first)
@@ -774,9 +787,12 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
         else:
             phi = _armijo(plan, scr, x, dx, _nd_mul(fnorm, fnorm), n, xt, ft, nfev)
         # the Jacobian's update from the step taken: u = x_new - x, df = F_new - F
+        var moved = False
         for j in range(n):  # small-loop(over the variables)
             u[j] = _nd_sub(xt[j], x[j])
             df[j] = _nd_sub(ft[j], f[j])
+            moved = moved or xt[j] != x[j]
+        still = 0 if moved else still + 1
         comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
             # J^-1 += (dx - J^-1 df) d^T, d = J^-T dx / (df . J^-T dx), or df / |df|^2; the pairs thinned first
             if thinned:
@@ -786,10 +802,11 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
             var den = Float32(0)
             comptime if METHOD == ROOT_BROYDEN1:
                 for k in range(n):  # small-loop(over the columns)
-                    var acc = Float32(0)
-                    for i in range(n):  # small-loop(over the column)
-                        acc = _nd_add(acc, _nd_mul(own[i * n + k], _nd_sub(xt[i], x[i])))
-                    v[k] = acc
+                    v[k] = Float32(0)
+                for i in range(n):  # small-loop(over the rows, ascending: a word of the step, then its row)
+                    var moved_by = _nd_sub(xt[i], x[i])
+                    for k in range(n):  # small-loop(over the columns)
+                        v[k] = _nd_add(v[k], _nd_mul(own[i * n + k], moved_by))
                 den = opt_dot(df, v, n)
             else:
                 _copy(v, df, n)
@@ -819,6 +836,9 @@ def _nonlin[METHOD: Int, INNER: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, s
                 kept = min(kept + 1, memory)
         _copy(x, xt, n)
         _copy(f, ft, n)
+        if still >= ROOT_STILL and fixed == 0:
+            status = ROOT_NO_STEP  # R6
+            break
         # Eisenstat and Walker's forcing term, as scipy sets it
         var ratio = _nd_div(phi, _nd_mul(fnorm, fnorm))
         var next = _nd_mul(Float32(0.9), ratio)
