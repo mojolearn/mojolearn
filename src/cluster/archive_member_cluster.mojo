@@ -26,6 +26,8 @@ from core.native_archive_writer import (
     archive_add_named, archive_f64_words,
 )
 from core.native_archive_reader import archive_f64  # (lane w695) a KMeans file's init_centers
+from core.native_archive_reader import archive_exact  # (lane w709a) DBSCAN's p
+from neighbors.archive_member_neighbors import archive_metric_params_save, archive_metric_params_load  # (lane w709a)
 from core.native_archive_fields import native_archive_field_index  # (lane w709) SpectralClustering's eigen_solver
 from core.member_schema_types import SchemaValue  # (lane w695) an array init put back as the init value
 from core.member_lent import lent_len, lent_f64_ptr  # (lane w695) an array init's words read where they are
@@ -247,6 +249,13 @@ def archive_save_dbscan(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     admitted.append(archive_view_member(String("core_sample_indices"), indices, [m]))
     admitted.append(archive_view_member(String("labels"), labels, [n]))
     admitted.append(archive_string(String("metric"), _given_text(record, String("metric")).lower()))
+    # lane w709a: metric_params and a given p, optional members: predict measures with them (a file without them loads
+    # as None, so the format keeps its version)
+    archive_metric_params_save(admitted, record)
+    var p = archive_named_value(record, String("p"))
+    if p.kind != SCHEMA_VALUE_NONE:
+        var power: List[Float64] = [p.number if p.kind != SCHEMA_VALUE_INT else Float64(p.integer)]
+        archive_add_named(admitted, archive_f64_words(String("p"), power))
     var meta: List[Int] = [nf, n, archive_word_int(record, 2)]
     return native_archive_dbscan_members(admitted^, est, archive_is_fast(plan), archive_word(record, 1), meta)
 
@@ -267,6 +276,12 @@ def archive_load_dbscan(members: List[NativeArchiveDecoded], index: Int) raises 
     load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
     load.put(String("algorithm"), archive_value_text(archive_saved_text(members, String("algorithm"))))
     load.put(String("prediction_data"), archive_value_bool(True))
+    archive_metric_params_load(members, load)
+    if native_archive_field_index(members, "p") >= 0:
+        var p_at = archive_exact(members, "p", "<f8")
+        if members[p_at].layout.count != 1:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: p must hold one value")
+        load.put(String("p"), archive_value_float(archive_f64(members[p_at], 0)))
     ref components = members[plan.blocks[0]]
     var m = members[plan.blocks[1]].layout.count
     if n > 0:

@@ -31,7 +31,7 @@ itself is made on the host in float64 (d or d x d words, once per fit), every pr
 once, so every column holds the same words.
 
 THE WORDS (the tail the schema hook neighbors/metric_params_schema.mojo appends to the eight NEW words of both
-members): [8] the form (MSPACE_FORM_*), [9] the size d, [10] 1 when the dict gave p, [11 ..] the float64 values as
+members): [8] the form (MSPACE_FORM_*), [9] the size d, [10] the dict's p or 0, [11 ..] the float64 values as
 given: d of them (w, seuclidean's V) or d x d row by row (mahalanobis' V or VI). No dict: no tail.
 """
 from std.math import isfinite, sqrt
@@ -104,7 +104,7 @@ def metric_space_take(words: MutPointer[Float64, MutUntrackedOrigin], count: Int
     space.form = missing
     if count < MSPACE_TAIL_VALUES:
         return space^
-    space.p_given = words[MSPACE_TAIL + 2] != 0.0
+    space.p_given = words[MSPACE_TAIL + 2] != 0.0  # the dict's p, 0 when it gave none
     var form = Int(words[MSPACE_TAIL])
     if form == MSPACE_FORM_NONE:
         return space^
