@@ -182,7 +182,7 @@ from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
     gbdt_text_scaled, gbdt_text_class_stages, gbdt_text_leaf_room, gbdt_text_leaf_weights,
 )
-from gbdt.options.stage_options import GbdtStageOptions, stage_options_text
+from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions, stage_options_text
 from ensemble.forest_member_flags import fm_saved_words
 from ensemble.forest_config_run import forest_features_count, FOREST_FEATURES_SQRT, FOREST_FEATURES_LOG2
 from core.member_families import MEMBER_FAMILY_GBDT
@@ -1863,11 +1863,20 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
     return bag
 
 
+def _sk_no_split(mut config: GbdtConfig):
+    """The learner's split bound (the config's first tail word) above every gain: each tree is its root."""
+    var hessian = config.tail[1] if len(config.tail) >= 2 else GBDT_UNSET
+    var fraction = config.tail[2] if len(config.tail) >= 3 else 1.0  # the fraction slot's default (`gbdt_pad_tail`)
+    var t: List[Float64] = [GBDT_NO_SPLIT_GAIN, hessian, fraction]
+    config.tail = t^
+
+
 def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: GbdtStageOptions) raises -> Int:
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
     pass over the weights only for min_weight_fraction_leaf with sample_weight):
-    - more than two classes fit MultiClass, starting at zero (MultiClass takes no boost_from_average: gbdt/train.mojo),
-      one of two ways. A GradientBoostingClassifier with every parameter that acts on a node's own rows at the value
+    - more than two classes fit MultiClass, starting at the log of each class's weighted share (scikit-learn's prior
+      init and baseline; init='zero' at zero: boost_from_average, as with two classes; lane w707b, it was always
+      zero), one of two ways. A GradientBoostingClassifier with every parameter that acts on a node's own rows at the value
       that asks nothing (its defaults): the learner's symmetric trees of max_depth, one a stage with a value per class
       (R18, gbdt/gbdt_schema.mojo `_non_symmetric_losses`). With min_samples_split above 2, a child bound above 1
       (min_samples_leaf, min_weight_fraction_leaf), min_impurity_decrease, ccp_alpha or max_leaf_nodes, and every
@@ -1914,6 +1923,12 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if ccp > 0.0:
         # the absolute-error gradient is half scikit-learn's (`_sk_set_min_gain`), so every node's cost is a quarter
         stage.ccp_alpha = identical_mul64(ccp, 0.25) if slot[].config.loss == "MAE" else ccp
+    if slot[].config.min_data_in_leaf > 1:
+        # (lane w707b) min_samples_split above 2: scikit-learn tests n_node_samples, the rows of the tree's own sample
+        if slot[].config.bootstrap == "Bernoulli":
+            stage.drawn_rows = True  # counted a leaf, the root with them (gbdt/methods/stage_boosting.mojo)
+        elif rows <= slot[].config.min_data_in_leaf:
+            _sk_no_split(slot[].config)  # the learner tests a split's children only: here no root may split
     if warm.stages > 0:
         slot[].config.n_estimators -= warm.stages
     var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
@@ -1928,7 +1943,6 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         stage.class_trees = True
         stage.whole_step = family == _SK_HGB
         slot[].config.loss = String("MultiClass")
-        slot[].config.boost_from_average = 0
         if bound > 1.0 and bound != leaf:
             _sk_set_child_bound(slot[].config, bound)
         if slot[].config.od == "sklearn_gb_x2":
@@ -1938,7 +1952,6 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         slot[].config.grow_code = _GROW_SYMMETRIC
         slot[].config.grow_symmetric = True
         slot[].config.max_leaves = -1
-        slot[].config.boost_from_average = 0
         _sk_set_child_bound(slot[].config, GBDT_UNSET)
         if slot[].config.od == "sklearn_gb_x2":
             slot[].config.od = String("sklearn_gb")

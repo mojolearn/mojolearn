@@ -230,7 +230,7 @@ struct TTreeStructureSearcherOptions(Copyable, Movable):
             )
 
 
-# THE THREE INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
+# THE FOUR INSTANTIATIONS OF THE NON-SYMMETRIC SEARCHER (lanes
 # gbdt-constraints-2 and -3, 2026-11-29). A fit resolves ONE of them, once,
 # and every tree of the fit runs that instantiation; the device driver
 # (`fit_non_symmetric_tree`) and the CPU driver (`_grow_non_symmetric_tree`)
@@ -244,6 +244,11 @@ comptime NS_VARIANT_HESSIAN_GUARD = 1
 #: a `TSplitConstraints` (with or without min_child_hessian): the
 #: constrained score kernels and the per-leaf constraint records
 comptime NS_VARIANT_CONSTRAINED = 2
+#: (lane w707b) NS_VARIANT_HESSIAN_GUARD whose `min_leaf_size` counts a leaf's
+#: DRAWN rows (kernel/drawn_rows.mojo): scikit-learn's min_samples_split under
+#: subsample < 1. The stage drivers pick it (`GbdtStageOptions.drawn_rows`);
+#: `ns_variant_for` never answers it. It takes no `TSplitConstraints`
+comptime NS_VARIANT_DRAWN = 3
 
 
 def ns_variant_for(min_child_hessian: Float64, has_split_constraints: Bool) -> Int:

@@ -201,6 +201,7 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_CONSTRAINED,
+    NS_VARIANT_DRAWN,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     ns_variant_for,
@@ -946,6 +947,37 @@ def _is_terminal_leaf(
     return leaf.depth() >= max_depth
 
 
+def _leaf_drawn_rows(stats: List[Float32], n_rows: Int, p_off: List[Int], p_sz: List[Int], n_live: Int) -> List[Int]:
+    """`drawn_rows_kernel` (kernel/drawn_rows.mojo; lane w707b) on the host: how many rows of each live leaf have a
+    nonzero weight, the weight plane `stats[0 .. n_rows)` in the partition's order. The positions split over the host
+    workers, each with its own counts, added after (integers)."""
+    var units = max(_gbdt_units(n_rows, n_rows), 1)
+    var chunk = host_predict_chunk(n_rows, units)
+    var parts = List[Int](length=units * n_live, fill=0)
+    var sp = Pointer(to=stats)
+    var op = Pointer(to=p_off)
+    var zp = Pointer(to=p_sz)
+    var cp = Pointer(to=parts)
+
+    def count(unit: Int) {imm sp, imm op, imm zp, imm cp, imm chunk, imm n_rows, imm n_live}:
+        var lo = unit * chunk
+        var hi = min(lo + chunk, n_rows)
+        for leaf in range(n_live):  # driver-loop: over the live leaves
+            var first = op[][leaf]
+            var mine = 0
+            for pos in range(max(first, lo), min(first + zp[][leaf], hi)):  # native data loop (one task's rows)
+                if sp[][pos] != Float32(0.0):
+                    mine += 1
+            cp[][unit * n_live + leaf] = mine
+
+    host_parallelize(count, units)
+    var drawn = List[Int](length=n_live, fill=0)
+    for unit in range(units):  # small-loop(the tasks' counts)
+        for leaf in range(n_live):  # small-loop(the live leaves)
+            drawn[leaf] += parts[unit * n_live + leaf]
+    return drawn^
+
+
 def _grow_non_symmetric_tree[
     ns_variant: Int
 ](
@@ -1011,7 +1043,10 @@ def _grow_non_symmetric_tree[
     # code below, NS_VARIANT_HESSIAN_GUARD the child-Hessian rejection and
     # its terminal flags, NS_VARIANT_CONSTRAINED the constrained score and
     # the per-leaf records. The scalars are read by the last one only.
-    comptime hessian_guard = ns_variant == NS_VARIANT_HESSIAN_GUARD
+    # NS_VARIANT_DRAWN (lane w707b): the guard, and `min_leaf_size` counting
+    # a leaf's drawn rows
+    comptime count_drawn = ns_variant == NS_VARIANT_DRAWN
+    comptime hessian_guard = ns_variant == NS_VARIANT_HESSIAN_GUARD or count_drawn
     comptime cons_full = ns_variant == NS_VARIANT_CONSTRAINED
     var cons_shaping = False
     var cons_alpha = Float32(0.0)
@@ -1278,6 +1313,13 @@ def _grow_non_symmetric_tree[
                 leaves[right_id].is_terminal = _is_terminal_leaf(
                     leaves[right_id], params.min_leaf_size, max_depth
                 )
+            comptime if count_drawn:
+                var drawn = _leaf_drawn_rows(stats, n_rows, p_off, p_sz, len(leaves))
+                for i in range(len(to_split)):  # driver-loop: over the new leaves (terminal flags)
+                    if Float64(drawn[to_split[i]]) <= params.min_leaf_size:
+                        leaves[to_split[i]].is_terminal = True
+                    if Float64(drawn[leaves_count + i]) <= params.min_leaf_size:
+                        leaves[leaves_count + i].is_terminal = True
         else:
             for i in range(len(leaves)):
                 leaves[i].is_terminal = True
