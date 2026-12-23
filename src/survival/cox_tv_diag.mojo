@@ -28,7 +28,8 @@ PREDICTION ALONG A COVARIATE PATH (`tv_path_body`, R's survfit(coxph, newdata, i
 (start, stop] rows with the covariates that hold on each; at a baseline event time u inside some row of the path
 the cumulative hazard grows by dH0(u) exp((x(u) - mean) . params) (dH0 the baseline increment of the row's stratum),
 outside the path by nothing. Read at the evaluation times (the baseline's by default) as cumulative hazard and
-survival exp(-H), subjects x times (the declared "[s,t]"). One subject per host task item or device thread
+survival exp(-H), subjects x times, the shape the function states (lane w719, run r18: the words were written times x
+subjects under that shape, so any call of other than one time or one subject read a scrambled matrix). One subject per host task item or device thread
 (survival/cox_tv_device.mojo), the same body over binary64 words.
 
 COST: the residuals and the test reuse ONE evaluation of the fit's step (the work of one Newton iteration) and one
