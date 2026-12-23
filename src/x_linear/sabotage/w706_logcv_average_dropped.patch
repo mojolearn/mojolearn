@@ -1,7 +1,7 @@
 diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
 --- a/x_linear/xlinear_member.mojo
 +++ b/x_linear/xlinear_member.mojo
-@@ -3319,7 +3319,7 @@
+@@ -3287,7 +3287,7 @@
      xl_logcv_fit_run(request, prep, not explicit, folds)
      _ = parts^
      _ = class_weight^

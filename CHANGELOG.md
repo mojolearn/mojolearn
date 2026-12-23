@@ -160,7 +160,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
   weighted impurity decrease, for a regression or two classes; more than two classes take 0.0 only.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
-  solution, as scikit-learn does; nothing is kept from an earlier `fit`.
+  solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
+- **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'
+  caps the solver's iterations, the three tolerances set its stopping tolerance (the smallest given), 'presolve' and
+  `disp=False` change nothing; 'time_limit', `disp=True` and any other name are refused in words.
 - **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
   intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
   `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization
