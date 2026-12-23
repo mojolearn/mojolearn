@@ -1,0 +1,477 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE DISTRIBUTIONS' SUMMARIES, ONE ELEMENT (lane w705b, 2026-12-23): scipy.stats' mean, var, std, median, support,
+interval, stats, moment, entropy, expect and rvs of norm, t, chi2, f, beta and gamma (core/stats_dist_entry.mojo, the
+table `mojolearn.stats.distributions.v1`). The distributions, their codes, their domains, CDFs, tails, quantiles and
+densities are core/special_tails_eval.mojo's (the one body of stats.<dist>.cdf / ppf / ...); here are the formulas of a
+distribution as a whole and the one element step (`dist_element[OP]`) that the host loop (core/stats_dist_host.mojo) and
+the device kernel (core/stats_dist_device.mojo) both call, so the columns run the same operations on the same words.
+
+THE COMPUTE CODES: DK_STRIDE d + k (d the distribution, special_tails_eval ST_NORM ..): k one of DK_*. One formula per
+instantiated loop or kernel (AGENTS.md part 6). An answer of several arrays (stats, support, interval) is one run per
+array; the median, the support and the interval are the one quantile code at q = c0 + c1 v, two words of the plan.
+
+THE OPERANDS: 0 the method's own array (order, confidence, lb), 1 and 2 the shape parameters, 3 loc, 4 scale, 5 ub.
+
+THE PLAN: core/special_tails_eval.mojo's layout (its words and `_operand`), six operands long, then DP_C0, DP_C1 (the
+quantile's two words), DP_FLAG (expect's conditional) and DP_SEED (rvs).
+
+THE FORMULAS (x = loc + scale z). NaN where loc is NaN, scale is not positive or a shape is outside its domain, as
+SciPy's `badvalue`.
+  moments     E z^k by the recurrence of each distribution (`_std_moment_step`), E x^n by Horner in loc; +inf or NaN
+              where SciPy's `_stats` answers them (t: E z is +inf for df <= 1; an even moment is +inf for
+              k / 2 < df <= k and NaN below; F: +inf for k >= dfd / 2)
+  entropy     with g(x) = log Gamma(x) - (x - 1) psi(x) + x, which stays of the size of log x (`_entropy_g`: its
+              Stirling form from 10 up, so no large terms cancel): gamma g(a); chi2 g(df / 2) + log 2;
+              beta g(a) + g(b) - g(a + b) - psi(a + b); F g(p) + g(q) - g(p + q) - 2 psi(q) + psi(p + q) +
+              log(dfd / dfn), p = dfn / 2, q = dfd / 2; t g(h) - g(h + 1/2) + 1/2 - 3/2 psi(h) + psi(h + 1/2) +
+              log(pi df) / 2, h = df / 2; the normal's (log(2 pi) + 1) / 2; plus log(scale)
+  expect      E[x 1(lb < x <= ub)] = loc P + scale M: P the range's probability, M = the integral of z f(z): the
+              density's difference (normal), a shifted distribution's range probability (gamma a + 1, chi2 df + 2,
+              beta a + 1, F through I(p + 1, q - 1) for dfd > 2), t's closed form through expm1 (every df, 1
+              included), F with dfd <= 2 by a tanh-sinh rule of fixed nodes (`_f_partial_low`)
+  rvs         element i: 52 bits of Philox block i of the stream (seed, 0), the midpoint u = (2 k + 1) / 2^53 of its
+              cell (never 0 or 1), then the quantile loc + scale ppf(u): exact inversion, one draw a block
+
+No state, no allocation, no launch: a body that inlines into the host loop and every kernel.
+"""
+from core.d64_words import (
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
+    dsqrt, dneg, dabs, deq, dgt, dge, dlt, disnan, dcanon, dfrom_int, dto_int,
+)
+from core.cast_in import f64_to_f32_bits
+from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1p
+from core.tails_d64 import _d_stirling_tail, _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
+from core.special_tails_eval import (
+    TailsP, _operand, _dist_ok, _dist_eval, _std_cdf, _std_sf, _std_ppf, ST_NORM, ST_T, ST_CHI2, ST_F, ST_BETA,
+    ST_GAMMA, ST_DIST_COUNT, ST_PPF, TP_OPS, TP_OP_WORDS, TP_OUT_F32,
+)
+from core.philox import philox4x32_10
+
+#: the compute codes are DK_STRIDE d + k
+comptime DK_STRIDE = 16
+comptime DK_MEAN = 0
+comptime DK_VAR = 1
+comptime DK_STD = 2
+comptime DK_SKEW = 3
+comptime DK_KURT = 4
+comptime DK_MOMENT = 5
+comptime DK_ENTROPY = 6
+comptime DK_EXPECT = 7
+comptime DK_QUANTILE = 8
+comptime DK_RVS = 9
+comptime DK_COUNT = 10
+
+comptime DIST_OPERANDS = 6
+comptime DP_C0 = TP_OPS + DIST_OPERANDS * TP_OP_WORDS
+comptime DP_C1 = DP_C0 + 1
+comptime DP_FLAG = DP_C0 + 2
+comptime DP_SEED = DP_C0 + 3
+comptime DIST_PLAN_WORDS = DP_C0 + 4
+
+comptime _TEN = UInt64(0x4024000000000000)
+comptime _PI = UInt64(0x400921FB54442D18)
+comptime _LN2 = UInt64(0x3FE62E42FEFA39EF)
+comptime _LOG_SQRT_2PI = UInt64(0x3FED67F1C864BEB5)  # 0.91893853320467274178
+comptime _TWO_M53 = UInt64(0x3CA0000000000000)       # 2^-53
+#: `_f_partial_low`: nodes t = j / 16 for |j| <= 64 (at |t| = 4 the weight is below 1e-34)
+comptime _TS_HALF_NODES = 64
+
+
+@always_inline
+def _exp_word(x: D64) -> D64:
+    """exp(x), 0 at -inf and +inf at +inf."""
+    if deq(x, D64_NEG_INF):
+        return D64_ZERO
+    if deq(x, D64_INF):
+        return D64_INF
+    return dexp(x)
+
+
+# ================================================================ the moments
+
+
+@always_inline
+def _std_moment_step[DIST: Int](k: Int, m1: D64, m2: D64, s1: D64, s2: D64) -> D64:
+    """E z^k of the standardized distribution from m1 = E z^(k-1) and m2 = E z^(k-2), k >= 1 (the module note)."""
+    var j = dfrom_int(k - 1)
+    comptime if DIST == ST_NORM:
+        return D64_ZERO if k % 2 == 1 else dmul(j, m2)
+    elif DIST == ST_T:
+        var order = dfrom_int(k)
+        if not dgt(s1, order):
+            if k == 1:
+                return D64_INF
+            return D64_INF if k % 2 == 0 and dgt(dadd(s1, s1), order) else D64_NAN
+        if k % 2 == 1:
+            return D64_ZERO
+        if deq(s1, D64_INF):
+            return dmul(j, m2)
+        return dmul(m2, ddiv(dmul(s1, j), dsub(s1, order)))
+    elif DIST == ST_CHI2:
+        return dmul(m1, dadd(s1, dmul(D64_TWO, j)))
+    elif DIST == ST_GAMMA:
+        return dmul(m1, dadd(s1, j))
+    elif DIST == ST_BETA:
+        return dmul(m1, ddiv(dadd(s1, j), dadd(dadd(s1, s2), j)))
+    else:
+        # F: E z^k = E z^(k-1) (dfd (dfn + 2 (k - 1))) / (dfn (dfd - 2 k)), +inf from dfd = 2 k down
+        var left = dsub(s2, dfrom_int(2 * k))
+        if not dgt(left, D64_ZERO):
+            return D64_INF
+        return dmul(m1, dmul(ddiv(s2, s1), ddiv(dadd(s1, dmul(D64_TWO, j)), left)))
+
+
+def _std_var[DIST: Int](s1: D64, s2: D64) -> D64:
+    """The standardized variance (SciPy's mu2)."""
+    comptime if DIST == ST_NORM:
+        return D64_ONE
+    elif DIST == ST_T:
+        if deq(s1, D64_INF):
+            return D64_ONE
+        if dgt(s1, D64_TWO):
+            return ddiv(s1, dsub(s1, D64_TWO))
+        return D64_INF if dgt(s1, D64_ONE) else D64_NAN
+    elif DIST == ST_CHI2:
+        return dadd(s1, s1)
+    elif DIST == ST_GAMMA:
+        return s1
+    elif DIST == ST_BETA:
+        var s = dadd(s1, s2)
+        return ddiv(dmul(ddiv(s1, s), ddiv(s2, s)), dadd(s, D64_ONE))
+    else:
+        var d4 = dsub(s2, dfrom_int(4))
+        if not dgt(d4, D64_ZERO):
+            return D64_INF
+        var mean = ddiv(s2, dsub(s2, D64_TWO))
+        var top = dmul(D64_TWO, dadd(s1, dsub(s2, D64_TWO)))
+        return dmul(dmul(mean, mean), ddiv(ddiv(top, s1), d4))
+
+
+def _std_skew[DIST: Int](s1: D64, s2: D64) -> D64:
+    """The skewness (SciPy's g1); NaN where the third moment is not finite."""
+    comptime if DIST == ST_NORM:
+        return D64_ZERO
+    elif DIST == ST_T:
+        return D64_ZERO if dgt(s1, dfrom_int(3)) else D64_NAN
+    elif DIST == ST_CHI2:
+        return dmul(D64_TWO, dsqrt(ddiv(D64_TWO, s1)))
+    elif DIST == ST_GAMMA:
+        return ddiv(D64_TWO, dsqrt(s1))
+    elif DIST == ST_BETA:
+        var s = dadd(s1, s2)
+        var top = dmul(dmul(D64_TWO, dsub(s2, s1)), dsqrt(dadd(s, D64_ONE)))
+        return ddiv(top, dmul(dadd(s, D64_TWO), dmul(dsqrt(s1), dsqrt(s2))))
+    else:
+        var d6 = dsub(s2, dfrom_int(6))
+        if not dgt(d6, D64_ZERO):
+            return D64_NAN
+        var d2 = dsub(s2, D64_TWO)
+        var root = dsqrt(ddiv(dmul(dfrom_int(8), dsub(s2, dfrom_int(4))), dmul(s1, dadd(s1, d2))))
+        return dmul(ddiv(dadd(dadd(s1, s1), d2), d6), root)
+
+
+def _std_kurt[DIST: Int](s1: D64, s2: D64) -> D64:
+    """The excess kurtosis (SciPy's g2)."""
+    comptime if DIST == ST_NORM:
+        return D64_ZERO
+    elif DIST == ST_T:
+        var four = dfrom_int(4)
+        if deq(s1, D64_INF):
+            return D64_ZERO
+        if dgt(s1, four):
+            return ddiv(dfrom_int(6), dsub(s1, four))
+        return D64_INF if dgt(s1, D64_TWO) else D64_NAN
+    elif DIST == ST_CHI2:
+        return ddiv(dfrom_int(12), s1)
+    elif DIST == ST_GAMMA:
+        return ddiv(dfrom_int(6), s1)
+    elif DIST == ST_BETA:
+        var s = dadd(s1, s2)
+        var ab = dmul(s1, s2)
+        var d = dsub(s1, s2)
+        var s_2 = dadd(s, D64_TWO)
+        var top = dsub(dmul(dmul(d, d), dadd(s, D64_ONE)), dmul(ab, s_2))
+        return dmul(dfrom_int(6), ddiv(top, dmul(ab, dmul(s_2, dadd(s, dfrom_int(3))))))
+    else:
+        var d8 = dsub(s2, dfrom_int(8))
+        if not dgt(d8, D64_ZERO):
+            return D64_NAN
+        var g1 = _std_skew[DIST](s1, s2)
+        var top = dadd(dfrom_int(8), dmul(dmul(g1, g1), dsub(s2, dfrom_int(6))))
+        return dmul(_q(3, 2), ddiv(top, d8))
+
+
+def _raw_moment[DIST: Int](order: D64, s1: D64, s2: D64, loc: D64, scale: D64) -> D64:
+    """E x^n = sum_k C(n, k) loc^(n-k) scale^k E z^k by Horner in loc; scale^n E z^n at loc = 0 (so an infinite lower
+    moment never meets a zero)."""
+    var n = dto_int(order)
+    var centered = deq(loc, D64_ZERO)
+    var total = D64_ONE
+    var weight = D64_ONE  # C(n, k) scale^k (scale^k at loc = 0)
+    var m1 = D64_ONE
+    var m2 = D64_ZERO
+    for k in range(1, n + 1):  # small-loop(the moment's order, admitted at most DIST_ORDER_MAX)
+        var m = _std_moment_step[DIST](k, m1, m2, s1, s2)
+        m2 = m1
+        m1 = m
+        weight = dmul(weight, scale)
+        if centered:
+            continue
+        weight = ddiv(dmul(weight, dfrom_int(n - k + 1)), dfrom_int(k))
+        total = dadd(dmul(total, loc), dmul(weight, m))
+    return dmul(weight, m1) if centered else total
+
+
+# ================================================================ the entropy
+
+
+def _entropy_g(x: D64) -> D64:
+    """g(x) = log Gamma(x) - (x - 1) psi(x) + x for x > 0. From 10 up, with log Gamma's Stirling form and psi's series:
+    log(x) / 2 + log(2 pi) / 2 + 1/2 - 1 / (2 x) + delta(x) + (x - 1) rho(x), rho(x) = log x - 1 / (2 x) - psi(x) =
+    1/(12 x^2) - 1/(120 x^4) + 1/(252 x^6) - 1/(240 x^8) + 1/(132 x^10) - 691/(32760 x^12) + 1/(12 x^14)."""
+    if dlt(x, _TEN):
+        return dadd(dsub(sd_gammaln(x), dmul(dsub(x, D64_ONE), sd_digamma(x))), x)
+    var r = ddiv(D64_ONE, x)
+    var r2 = dmul(r, r)
+    var rho = _q(1, 12)
+    rho = dsub(dmul(rho, r2), _q(691, 32760))
+    rho = dadd(dmul(rho, r2), _q(1, 132))
+    rho = dsub(dmul(rho, r2), _q(1, 240))
+    rho = dadd(dmul(rho, r2), _q(1, 252))
+    rho = dsub(dmul(rho, r2), _q(1, 120))
+    rho = dadd(dmul(rho, r2), _q(1, 12))
+    # (x - 1) rho(x) = (1 - 1/x) (rho / x^2's own factor) / x, formed without x^2
+    var tail = dmul(dmul(dsub(D64_ONE, r), rho), r)
+    var head = dadd(dadd(dmul(D64_HALF, dlog(x)), _LOG_SQRT_2PI), D64_HALF)
+    return dadd(head, dadd(dsub(_d_stirling_tail(x), dmul(D64_HALF, r)), tail))
+
+
+def _std_entropy[DIST: Int](s1: D64, s2: D64) -> D64:
+    """The standardized differential entropy (the module note)."""
+    comptime if DIST == ST_NORM:
+        return dadd(_LOG_SQRT_2PI, D64_HALF)
+    elif DIST == ST_T:
+        if deq(s1, D64_INF):
+            return dadd(_LOG_SQRT_2PI, D64_HALF)
+        var h = dmul(D64_HALF, s1)
+        var h1 = dadd(h, D64_HALF)
+        var e = dadd(dsub(_entropy_g(h), _entropy_g(h1)), D64_HALF)
+        e = dadd(e, dsub(sd_digamma(h1), dmul(_q(3, 2), sd_digamma(h))))
+        return dadd(e, dmul(D64_HALF, dlog(dmul(_PI, s1))))
+    elif DIST == ST_CHI2:
+        return dadd(_entropy_g(dmul(D64_HALF, s1)), _LN2)
+    elif DIST == ST_GAMMA:
+        return _entropy_g(s1)
+    elif DIST == ST_BETA:
+        var s = dadd(s1, s2)
+        return dsub(dadd(_entropy_g(s1), dsub(_entropy_g(s2), _entropy_g(s))), sd_digamma(s))
+    else:
+        var p = dmul(D64_HALF, s1)
+        var q = dmul(D64_HALF, s2)
+        var s = dadd(p, q)
+        var e = dadd(_entropy_g(p), dsub(_entropy_g(q), _entropy_g(s)))
+        e = dadd(e, dsub(sd_digamma(s), dmul(D64_TWO, sd_digamma(q))))
+        return dadd(e, dlog(ddiv(s2, s1)))
+
+
+# ================================================================ the partial expectation
+
+
+def _range_probability[DIST: Int](za: D64, zb: D64, s1: D64, s2: D64) -> D64:
+    """P(za < z <= zb), on the side of the distribution where the digits are (antisymmetric in its ends)."""
+    var lo = _std_cdf[DIST](za, s1, s2)
+    if dgt(lo, D64_HALF):
+        return dsub(_std_sf[DIST](za, s1, s2), _std_sf[DIST](zb, s1, s2))
+    return dsub(_std_cdf[DIST](zb, s1, s2), lo)
+
+
+def _f_shifted_tail(z: D64, dfn: D64, dfd: D64, upper: Bool) -> D64:
+    """I_u(dfn / 2 + 1, dfd / 2 - 1) (or its complement), u = dfn z / (dfn z + dfd): the F's partial mean is
+    dfd / (dfd - 2) times it (dfd > 2)."""
+    var w = dmul(dfn, z)
+    if not dgt(w, D64_ZERO):
+        return D64_ONE if upper else D64_ZERO
+    if deq(w, D64_INF):
+        return D64_ZERO if upper else D64_ONE
+    var den = dadd(w, dfd)
+    var p = dadd(dmul(D64_HALF, dfn), D64_ONE)
+    var q = dsub(dmul(D64_HALF, dfd), D64_ONE)
+    if upper:
+        return d_betainc(q, p, ddiv(dfd, den), ddiv(w, den))
+    return d_betainc(p, q, ddiv(w, den), ddiv(dfd, den))
+
+
+def _f_partial_low(za: D64, zb: D64, dfn: D64, dfd: D64) -> D64:
+    """The integral of z f(z) over finite [za, zb] >= 0 for dfd <= 2, where it has no closed form: with
+    w = log(1 + dfn z / dfd), p = dfn / 2, q = dfd / 2, (dfd / dfn) / B(p, q) times the integral of
+    (1 - e^-w)^p e^(-(q - 1) w), by the tanh-sinh rule w = Wa + (Wb - Wa) s, s = 1 / (1 + e^(-pi sinh t)), at 129
+    fixed nodes (the endpoint's power is met at double-exponential speed)."""
+    var ratio = ddiv(dfn, dfd)
+    var wa = sd_log1p(dmul(ratio, za))
+    var width = dsub(sd_log1p(dmul(ratio, zb)), wa)
+    var p = dmul(D64_HALF, dfn)
+    var q = dmul(D64_HALF, dfd)
+    var log_beta = dsub(sd_gammaln(q), d_log_gamma_ratio(p, q))
+    var slope = dsub(q, D64_ONE)
+    var total = D64_ZERO
+    for j in range(-_TS_HALF_NODES, _TS_HALF_NODES + 1):  # small-loop(the rule's fixed nodes)
+        var e = dexp(_q(j, 16))
+        var back = ddiv(D64_ONE, e)
+        var sinh_t = dmul(D64_HALF, dsub(e, back))
+        var cosh_t = dmul(D64_HALF, dadd(e, back))
+        var tail = dexp(dneg(dmul(_PI, dabs(sinh_t))))
+        var near = ddiv(D64_ONE, dadd(D64_ONE, tail))    # the larger of s and 1 - s
+        var far = dmul(tail, near)                       # the smaller, to its own digits
+        var s = far if j < 0 else near
+        var w = dadd(wa, dmul(width, s))
+        if not dgt(w, D64_ZERO):
+            continue  # an empty range at 0: the integrand is 0 there
+        var log_f = dsub(dmul(p, dlog(dneg(sd_expm1(dneg(w))))), dadd(dmul(slope, w), log_beta))
+        total = dadd(total, dmul(_exp_word(log_f), dmul(cosh_t, dmul(near, far))))
+    return dmul(dmul(dmul(total, _q(1, 16)), dmul(_PI, width)), ddiv(dfd, dfn))
+
+
+def _t_partial(za: D64, zb: D64, df: D64) -> D64:
+    """The integral of z f(z) for Student's t: C df (e^(-c La) - e^(-c Lb)) / (df - 1), c = (df - 1) / 2,
+    L = log(1 + z^2 / df), the difference through expm1, whose limit at df = 1 is C (Lb - La) / 2."""
+    var c_df = dmul(_exp_word(d_t_logpdf(df, D64_ZERO)), df)
+    var la = sd_log1p(ddiv(dmul(za, za), df))
+    var lb = sd_log1p(ddiv(dmul(zb, zb), df))
+    var over = dsub(df, D64_ONE)
+    var c = dmul(D64_HALF, over)
+    var a_inf = deq(la, D64_INF)
+    var b_inf = deq(lb, D64_INF)
+    if a_inf or b_inf:
+        if not dgt(over, D64_ZERO):
+            if a_inf and b_inf:
+                return D64_NAN
+            return D64_NEG_INF if a_inf else D64_INF
+        var ea = D64_ZERO if a_inf else dexp(dneg(dmul(c, la)))
+        var eb = D64_ZERO if b_inf else dexp(dneg(dmul(c, lb)))
+        return dmul(ddiv(c_df, over), dsub(ea, eb))
+    var width = dsub(lb, la)
+    if deq(over, D64_ZERO):
+        return dmul(c_df, dmul(D64_HALF, width))
+    var rise = dneg(sd_expm1(dneg(dmul(c, width))))
+    return dmul(dmul(ddiv(c_df, over), dexp(dneg(dmul(c, la)))), rise)
+
+
+def _std_partial[DIST: Int](za: D64, zb: D64, s1: D64, s2: D64) -> D64:
+    """The integral of z f(z) over [za, zb] (the module note)."""
+    comptime if DIST == ST_NORM:
+        return dsub(_exp_word(d_norm_logpdf(za)), _exp_word(d_norm_logpdf(zb)))
+    elif DIST == ST_T:
+        if deq(s1, D64_INF):
+            return dsub(_exp_word(d_norm_logpdf(za)), _exp_word(d_norm_logpdf(zb)))
+        return _t_partial(za, zb, s1)
+    elif DIST == ST_CHI2:
+        return dmul(s1, _range_probability[DIST](za, zb, dadd(s1, D64_TWO), s2))
+    elif DIST == ST_GAMMA:
+        return dmul(s1, _range_probability[DIST](za, zb, dadd(s1, D64_ONE), s2))
+    elif DIST == ST_BETA:
+        return dmul(ddiv(s1, dadd(s1, s2)), _range_probability[DIST](za, zb, dadd(s1, D64_ONE), s2))
+    else:
+        if deq(za, zb):
+            return D64_ZERO
+        if dgt(s2, D64_TWO):
+            var lo = _f_shifted_tail(za, s1, s2, False)
+            var part: D64
+            if dgt(lo, D64_HALF):
+                part = dsub(_f_shifted_tail(za, s1, s2, True), _f_shifted_tail(zb, s1, s2, True))
+            else:
+                part = dsub(_f_shifted_tail(zb, s1, s2, False), lo)
+            return dmul(ddiv(s2, dsub(s2, D64_TWO)), part)
+        if deq(zb, D64_INF):
+            return D64_INF
+        if deq(za, D64_INF):
+            return D64_NEG_INF
+        return _f_partial_low(za, zb, s1, s2)
+
+
+@always_inline
+def _to_support[DIST: Int](z: D64) -> D64:
+    """z moved to the nearest end of the standardized support."""
+    comptime if DIST == ST_NORM or DIST == ST_T:
+        return z
+    else:
+        if dlt(z, D64_ZERO):
+            return D64_ZERO
+        comptime if DIST == ST_BETA:
+            if dgt(z, D64_ONE):
+                return D64_ONE
+        return z
+
+
+def _expect[DIST: Int](lb: D64, ub: D64, s1: D64, s2: D64, loc: D64, scale: D64, conditional: Bool) -> D64:
+    """scipy.stats.<DIST>.expect with the default function (x itself) over [lb, ub]."""
+    if disnan(lb) or disnan(ub):
+        return D64_NAN
+    var za = _to_support[DIST](ddiv(dsub(lb, loc), scale))
+    var zb = _to_support[DIST](ddiv(dsub(ub, loc), scale))
+    var p = _range_probability[DIST](za, zb, s1, s2)
+    var value = dadd(dmul(loc, p), dmul(scale, _std_partial[DIST](za, zb, s1, s2)))
+    return ddiv(value, p) if conditional else value
+
+
+# ================================================================ one operation, one element
+
+
+@always_inline
+def _uniform_midpoint(seed: UInt64, i: Int) -> D64:
+    """Element i's uniform: 52 bits k of Philox block i (key: the seed; stream 0: randstreams/stream.mojo's layout),
+    (2 k + 1) / 2^53, exact."""
+    var block = SIMD[DType.uint32, 4](UInt32(UInt64(i) & 0xFFFFFFFF), UInt32(UInt64(i) >> 32), UInt32(0), UInt32(0))
+    var w = philox4x32_10(block, SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(seed >> 32)))
+    var k = (UInt64(w[0]) << 20) | (UInt64(w[1]) >> 12)
+    return dmul(dfrom_int(Int(2 * k + 1)), _TWO_M53)
+
+
+@always_inline
+def dist_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, o4: TailsP,
+                          o5: TailsP, dst: TailsP):
+    """Element i of compute code OP: read the operands, evaluate, write the canonical word (or its float32
+    rounding)."""
+    comptime DIST = OP // DK_STRIDE
+    comptime KIND = OP % DK_STRIDE
+    var s1 = _operand(plan, 1, i, o1)
+    var s2 = _operand(plan, 2, i, o2)
+    var loc = _operand(plan, 3, i, o3)
+    var scale = _operand(plan, 4, i, o4)
+    var r = D64_NAN
+    comptime if KIND == DK_QUANTILE:
+        var q = dadd(plan[DP_C0], dmul(plan[DP_C1], _operand(plan, 0, i, o0)))
+        r = _dist_eval[DIST, ST_PPF](q, s1, s2, loc, scale)
+    elif KIND == DK_RVS:
+        # (the parameters are admitted by the entry: a scale of 0 draws loc, as SciPy's)
+        r = dadd(loc, dmul(scale, _std_ppf[DIST](_uniform_midpoint(plan[DP_SEED], i), s1, s2)))
+    else:
+        if not disnan(loc) and dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2):
+            comptime if KIND == DK_MEAN:
+                r = dadd(loc, dmul(scale, _std_moment_step[DIST](1, D64_ONE, D64_ZERO, s1, s2)))
+            elif KIND == DK_VAR:
+                r = dmul(dmul(scale, scale), _std_var[DIST](s1, s2))
+            elif KIND == DK_STD:
+                r = dsqrt(dmul(dmul(scale, scale), _std_var[DIST](s1, s2)))
+            elif KIND == DK_SKEW:
+                r = _std_skew[DIST](s1, s2)
+            elif KIND == DK_KURT:
+                r = _std_kurt[DIST](s1, s2)
+            elif KIND == DK_MOMENT:
+                r = _raw_moment[DIST](_operand(plan, 0, i, o0), s1, s2, loc, scale)
+            elif KIND == DK_ENTROPY:
+                r = dadd(_std_entropy[DIST](s1, s2), dlog(scale))
+            else:
+                r = _expect[DIST](_operand(plan, 0, i, o0), _operand(plan, 5, i, o5), s1, s2, loc, scale,
+                                  plan[DP_FLAG] != 0)
+    r = dcanon(r)
+    if Int(plan[TP_OUT_F32]) != 0:
+        dst.bitcast[UInt32]()[i] = f64_to_f32_bits(r)
+    else:
+        dst[i] = r
+
+
+def dist_op_known(op: Int) -> Bool:
+    """A compute code of this body (host side, once per run)."""
+    return op >= 0 and op < DK_STRIDE * ST_DIST_COUNT and op % DK_STRIDE < DK_COUNT
