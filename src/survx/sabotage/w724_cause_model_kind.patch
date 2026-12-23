@@ -1,0 +1,12 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -738,7 +738,7 @@
+     # once, so the new state's words began at alpha, 0.05 read as kind 0, and a KaplanMeierFitter was made)
+     var spec = List[Float64](length=1 + SURV_COX_WORDS, fill=0.0)
+     spec[0] = Float64(SURV_KIND_COX)
+-    spec[1] = Float64(SURV_KIND_COX)
++    spec[1] = Float64(0)  # SABOTAGE (w724-cause-model-kind) the cause's model names the KaplanMeierFitter kind
+     for w in range(1, SURVX_COX_WORDS):  # small-loop(alpha, ties, l1_ratio, penalizer, its form and count: words 1-6)
+         spec[1 + w] = params[w]  # the same NEW words 1-6 in both; CoxPHFitter's [7] strata given 0, [8] count 0
+     for w in range(SURVX_COX_WORDS, len(params)):  # small-loop(the penalizer array: one value per covariate)
