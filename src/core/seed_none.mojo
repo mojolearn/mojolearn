@@ -27,7 +27,8 @@ THE TABLE: what None means, per caller group
                         stats.bootstrap's resamples and stats.permutation_test's random
                         rearrangements with rng=None (resample/fn_entry.mojo `_seed`: SciPy's
                         default_rng(None), new draws each call; the exact permutation test
-                        reads no seed; lane w602a, T2), RandomStream(seed=None) and
+                        reads no seed; lane w602a, T2), stats.<distribution>.rvs(random_state=None)
+                        (core/stats_dist_entry.mojo; lane w705b), RandomStream(seed=None) and
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: numpy.random.default_rng(None) and SciPy's rng=None;

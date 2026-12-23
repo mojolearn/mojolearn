@@ -834,7 +834,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   - `matmul` takes stacks of matrices as NumPy's does: `(..., m, k) @ (..., k, n)` with the leading axes broadcast
     (an extent 1 stretches), the product `(..., m, n)`; leading extents that do not broadcast are refused in NumPy's
     words. A 1-D operand is taken as NumPy takes it (the first as a row, the second as a column) and the added axis is
-    removed from the product. A stack by one matrix is computed as one matrix product. In `fast` mode on NVIDIA and
+    removed from the product. A stack by one matrix is computed as one matrix product, and a stack of small products
+    in one pass over the device (it was one launch per product). In `fast` mode on NVIDIA and
     AMD GPUs, float64 stacks, 1-D operands and zero extents give float64 products (they were refused).
   Results and their bits change wherever a default or a result changed, on every device together.
 - **`LinAlgError` is SciPy's class in Python.** linalg's refusals raise `numpy.linalg.LinAlgError` (the class
@@ -964,11 +965,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and
   `spectrogram` to `('tukey_periodic', 0.25)`, SciPy 1.18's spellings of the same windows. `filtfilt(method='gust')`
-  (Gustafsson's initial conditions, with `irlen`) is served, and `istft(input_onesided=False)` inverts a two-sided
+  (Gustafsson's initial conditions, with `irlen`) is served, computed whole on the call's device, and
+  `istft(input_onesided=False)` inverts a two-sided
   STFT into a complex64 signal; `istft` warns as SciPy does when the nonzero overlap-add condition fails, and the
   spectral functions warn when `nperseg` is cut to the signal's length; an empty signal answers empty arrays.
   `convolve` and `correlate` of two integer or bool arrays sum them exactly in 64-bit integers and answer in NumPy's
-  result type (int64, int32, or bool for two bools), whatever the method; they were float32, rounded above 2**24.
+  result type (int64, int32, or bool for two bools), whatever the method (`'fft'` is an exact number-theoretic
+  transform for them); they were float32, rounded above 2**24.
   `lombscargle(normalize='amplitude')` answers one complex128 value per frequency (it was float64 (re, im) pairs).
   `dpss` moved to `signal.windows.dpss`, SciPy's module; `signal.dpss` is gone. The filter docstrings state their
   float32 arithmetic. Bits change for integer and bool convolutions and for the outputs that are now complex; the
