@@ -1425,6 +1425,22 @@ def test_a_list_of_tuples_is_one_tree():
     assert words[5] == 3 and words[11] == 4 and named.texts == [b"\0\0\0w\x1f1\0\0\0b\0transpose\0"]
 
 
+def test_a_window_tuple_with_numbers_is_one_tree():
+    # lane w783: ('general_cosine', [1.0, 2.0]) and ('taylor', 4, 30.0, True) go as the tuple's items, which the core
+    # reads as the window's name and parameters (core/member_untyped.mojo `named_tuples_given`)
+    kind = "str|tuple|float|array"
+    named = rt._pack(rt._Named(), b"window", ("general_cosine", [1.0, 2.0]), kind)
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [5]
+    words = (rt.c_int64 * 10).from_address(named.handles[0])
+    assert [w & 255 for w in words[0::2]] == [rt._W["TREE_LIST"], rt._STR_KIND, rt._W["TREE_LIST"], rt._VALUE["float"],
+                                              rt._VALUE["float"]]
+    named = rt._pack(rt._Named(), b"window", ("taylor", 4, 30.0, True), kind)
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [5]
+    words = (rt.c_int64 * 10).from_address(named.handles[0])
+    assert [w & 255 for w in words[0::2]] == [rt._W["TREE_LIST"], rt._STR_KIND, rt._VALUE["int"], rt._VALUE["float"],
+                                              rt._VALUE["bool"]]
+
+
 def test_a_dict_is_one_untyped_tree_whatever_its_mapping_type():
     # (old test_runtime.py test_a_dict_param_is_sent_and_read_as_one_tree; test_boundary_value_forms.py OrderedDict /
     # defaultdict class weights: the caller's mapping is not changed)

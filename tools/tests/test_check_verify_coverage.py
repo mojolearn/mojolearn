@@ -273,6 +273,15 @@ def test_column_transformer_entries_are_a_tree_construct_value():
     assert len(numbers) == len(texts) == 11
 
 
+def test_a_window_tuple_is_a_tree_of_its_items():
+    # lane w783: the nodes python_capi `_pack_tree` lays out for ('taylor', 4, 30.0, True, None, [1.0]): a bool is a BOOL
+    # node (its number 1), None a NONE node; (planted fault: a bool read as the int it also is gives kind 0)
+    exact, numbers, texts = _gen().tree_value_nodes(["taylor", 4, 30.0, True, None, [1.0]], "w")
+    assert [w & 0xFF for w in exact[0::2]] == [20, 3, 0, 1, 2, 4, 20, 1]
+    assert exact[0] >> 8 == 6 and exact[12] >> 8 == 1 and exact[5] == 4
+    assert numbers == [0.0, 0.0, 0.0, 30.0, 1.0, 0.0, 0.0, 1.0] and texts[1] == "taylor"
+
+
 def test_a_refs_names_that_is_no_list_is_a_problem_not_a_crash():
     # (audit w509a) {"names": None, "makes": [...]} was read by list(names) and crashed the generator
     s = _schema_gen()

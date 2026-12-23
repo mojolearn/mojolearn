@@ -37,6 +37,9 @@ from core.member_schema_types import (
     SCHEMA_VALUE_BYTES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE,
     SCHEMA_UNTYPED_BYTES, SCHEMA_UNTYPED_FUNCTION_NAME, SCHEMA_UNTYPED_TYPE_NAME, SCHEMA_UNTYPED_DICT,
 )
+# lane w783: a (name, *parameters) tuple given to a parameter that takes a name (`named_tuples_given`)
+from core.member_schema_types import SCHEMA_ACCEPT_TEXT, SCHEMA_UNION, SCHEMA_VALUE_BOOL
+from core.float_text import schema_float_repr
 from std.memory import bitcast
 
 #: the `integer` word of a FLOAT decoded from MOJOLEARN_VALUE_UNTYPED ("uTypedNo" read as bytes; no FLOAT carries it).
@@ -463,6 +466,87 @@ def untyped_resolve(p: SchemaParam, value: SchemaValue) -> SchemaValue:
     var out = value.copy()
     out.integer = Int64(0)
     return out^
+
+
+def _takes_named_tuple(p: SchemaParam) -> Bool:
+    """Whether `p` takes a (name, *parameters) tuple as well as a name (scipy.signal's window, "str|tuple|..."): a union
+    with a text form whose value type states a str and a tuple and no list."""
+    comptime wants = SCHEMA_UNTYPED_STR | SCHEMA_UNTYPED_TUPLE
+    if p.reads != SCHEMA_UNION or (p.untyped_parts & (wants | SCHEMA_UNTYPED_LIST)) != wants:
+        return False
+    for i in range(len(p.forms)):  # small-loop(the forms of one union parameter)
+        if p.forms[i].accept == SCHEMA_ACCEPT_TEXT:
+            return True
+    return False
+
+
+def _leaf_text(value: SchemaValue, j: Int, mut text: String) -> Bool:
+    """Node j's text as Python prints it ("8.6", "4", "None", "True", a str itself); False for any other node."""
+    var kind = Int(value.exact[2 * j]) & 255
+    if kind == SCHEMA_VALUE_TEXT:
+        text += value.texts[j]
+    elif kind == SCHEMA_VALUE_INT:
+        text += String(value.exact[2 * j + 1])
+    elif kind == SCHEMA_VALUE_FLOAT:
+        text += schema_float_repr(value.numbers[j])
+    elif kind == SCHEMA_VALUE_BOOL:
+        text += "True" if value.numbers[j] != 0.0 else "False"
+    elif kind == SCHEMA_VALUE_NONE:
+        text += "None"
+    else:
+        return False
+    return True
+
+
+def named_tuples_given(e: SchemaEstimator, keys: List[String], mut values: List[SchemaValue]):
+    """A function's (name, *parameters) tuples in their one form, IN PLACE (lane w783). Every adapter lays a tuple out as its
+    language holds it: names alone are TEXTS, but ('kaiser', 8.6) and ('general_cosine', [0.5, 0.5]) hold a number or a
+    list, so they come as a TREE (Python and R a LIST root, Julia a TUPLE), which no reading of the parameter took. The
+    core writes it as the TEXTS value it is: the name, each parameter's text, a list of numbers as one item in brackets.
+    A TREE whose first item is no text, or that holds anything else, stays as given, and the parameter refuses it. Once
+    per call that is given a TREE."""
+    for k in range(len(values)):  # small-loop(the call's named values)
+        if values[k].kind != _VALUE_TREE or k >= len(keys):
+            continue
+        for j in range(len(e.params)):  # small-loop(the function's parameters, for a TREE only)
+            if e.params[j].name == keys[k]:
+                if _takes_named_tuple(e.params[j]):
+                    _name_tuple(values[k])
+                break
+
+
+def _name_tuple(mut value: SchemaValue):
+    var items = List[Int]()
+    if not _root_items(value, False, items) or len(items) == 0:
+        return
+    var root = Int(value.exact[0]) & 255
+    if (root != _TREE_LIST and root != _TREE_TUPLE) or (Int(value.exact[2 * items[0]]) & 255) != SCHEMA_VALUE_TEXT:
+        return
+    var texts = List[String](capacity=len(items))
+    var joined = String("")
+    for i in range(len(items)):  # small-loop(the tuple's items)
+        var at = items[i]
+        var word = Int(value.exact[2 * at])
+        var text = String("")
+        if (word & 255) == _TREE_LIST or (word & 255) == _TREE_TUPLE:
+            text += "["
+            for c in range(word >> 8):  # small-loop(the numbers of one parameter)
+                var leaf = Int(value.exact[2 * (at + 1 + c)]) & 255
+                if leaf != SCHEMA_VALUE_INT and leaf != SCHEMA_VALUE_FLOAT:
+                    return
+                if c > 0:
+                    text += ", "
+                _ = _leaf_text(value, at + 1 + c, text)
+            text += "]"
+        elif not _leaf_text(value, at, text):
+            return
+        if i > 0:
+            joined += chr(31)
+        joined += text
+        texts.append(text^)
+    var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+    listed.texts = texts^
+    value = listed^
 
 
 def untyped_resolve_given(e: SchemaEstimator, keys: List[String], mut values: List[SchemaValue]):

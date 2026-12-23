@@ -336,6 +336,7 @@ from core.text_utf8 import text_admitted  # the core's one text rule, where a ca
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
 # lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
 from core.member_untyped import UNTYPED_BYTEARRAY_MARK, UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
+from core.member_untyped import named_tuples_given  # lane w783: a window's (name, *parameters) tuple
 #: lane core-forms (B5): the element dtype words (capi MOJOLEARN_DTYPE_*; core/member_abi.mojo MEMBER_*) an untyped
 #: numeric container is read as INTEGERS from (its exact elements kept), besides MEMBER_I32 / _I64 / _U8 / _BOOL32
 comptime CAPI_DTYPE_BOOL_WORD = 16
@@ -5609,6 +5610,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
     var base1_at = List[Int]()  # lane wiring-core: the values given 1-based (MOJOLEARN_VALUE_BASE1); none: no heap
     # lane core-asks (item 4): some value was given UNTYPED, so a function's values are resolved by its params below
     var any_untyped = False
+    var any_tree = False  # lane w783: some value is a nested one (`named_tuples_given` below)
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
         if keys != 0:
             named.append(_c_text(key_words[i]))
@@ -5800,6 +5802,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # language laid out as n nodes pre-order (core/member_param_tree.mojo: the core reads it): integers[i] n,
             # handles[i] the 2n int64 node words, tuples[i] the n doubles, texts[i] the n NUL-ended texts back to back.
             # Copied once; an ESTIMATOR node's handle is resolved by the core where it reads the node
+            any_tree = True
             var t_n = Int(integer_words[i]) if integers != 0 else -1
             var t_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i] if handles != 0 else 0
             var t_doubles = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
@@ -6371,6 +6374,13 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
             if values[at].exact[k] != -1:
                 values[at].exact[k] -= 1
+    if any_tree and function >= 0:
+        # lane w783: a window's (name, *parameters) tuple with a number or a list in it, marked or not, is the TEXTS
+        # value every reading of the parameter takes (core/member_untyped.mojo)
+        try:
+            named_tuples_given(function_plan_at(function)[].params, named, values)
+        except error:
+            return _Named.refused_whole(String(error))
     if any_untyped and function >= 0:
         # lane core-asks (item 4; was Julia `_pack!` / `_names_keywords` and Lean `ml_pack_values`, which chose a function
         # value's kind from the manifest's value type): a FUNCTION's untyped values are read by the function's own params

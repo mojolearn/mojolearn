@@ -2091,6 +2091,9 @@ def function_value(v, where):
         items = v.get("texts", [])
         value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in items)
                                       if items else "List[String]()")
+    elif kind == "tree":
+        # lane w783: a nested value as the adapters lay it out (a window's ('general_cosine', [1.0, 2.0])): its "value"
+        return construct_value({"param": v["key"], "kind": "tree", "value": v["value"]}, where)
     elif kind == "bytes":
         # lane integ2 (lm1b W-V1): a BYTES value (byte strings with NUL) from its hex texts
         items = v.get("bytes", [])
@@ -4080,7 +4083,7 @@ def index_data(conformance, lanes, est, rows, units, cover, fixture_codes, layou
 
 
 #: lane trees-multi2: the TREE node kinds of core/member_param_tree.mojo a "tree" case value uses
-_TREE_INT, _TREE_FLOAT, _TREE_TEXT, _TREE_LIST, _TREE_DICT = 0, 1, 3, 20, 22
+_TREE_INT, _TREE_FLOAT, _TREE_BOOL, _TREE_TEXT, _TREE_NONE, _TREE_LIST, _TREE_DICT = 0, 1, 2, 3, 4, 20, 22
 
 
 def tree_value_nodes(v, where):
@@ -4095,9 +4098,11 @@ def tree_value_nodes(v, where):
         texts.append(text)
 
     def walk(x):
-        if isinstance(x, bool):
-            raise TableError("%s: a tree case value holds no bool" % where)
-        if isinstance(x, int):
+        if isinstance(x, bool):  # lane w783: ('taylor', nbar, sll, norm)
+            node(_TREE_BOOL, number=1.0 if x else 0.0)
+        elif x is None:
+            node(_TREE_NONE)
+        elif isinstance(x, int):
             node(_TREE_INT, word=x)
         elif isinstance(x, float):
             node(_TREE_FLOAT, number=x)
