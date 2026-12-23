@@ -14,15 +14,15 @@ NEW PARAMETER WORDS (float64; header of 12, then the kernel's postfix table):
   0 kind
   1 regressor: alpha (the estimator's `_alpha`, the starting ridge);
     classifier: max_iter_predict (>= 1). Words 3 to 7 are 0 for the
-    classifier, and so are F and B (its kernel is used as given: targets
-    all 0).
+    classifier: its kernel is fitted as given (its F, targets and B serve
+    log_marginal_likelihood(theta) and kernel_; lane w708).
   2 regressor: normalize_y (0 / 1); classifier: warm_start (0 / 1, lane w706)
   3 optimize (1: optimizer='fmin_l_bfgs_b' and the kernel has free
     hyperparameters; 0: the kernel is used as given)
   4 n_restarts_optimizer
   5 seed, low 32 bits; 6 seed, high 32 bits (random_state; None is 0)
-  7 reserved, not read (was the normalization direct word; since 2026-12-06 the member asks the scaler entry
-    in `route.second`, SCALER_OP_DIRECT, the same answer the door packed here)
+  7 regressor: n_targets (0: None; lane w708): the targets of the PRIOR a query before the first fit answers, and
+    the count a fit's y must have (`_fit`); classifier: 0
   8 N, postfix node count; 9 S, length-scale word count; 10 F, free
     hyperparameter values; 11 B, bound words (2 per free value)
   then kinds[N] (node kind codes), parameters[N] (each node's parameter),
@@ -96,7 +96,7 @@ SERIAL BY NATURE: one member call drives one provider request at a time
 (the optimizer's restarts and the factorization run inside the provider,
 on every core / the GPU); a caller runs its members in parallel.
 """
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, unsafe_memset_zero
 from std.sys.info import size_of
 from std.math import inf
 from std.atomic import Atomic, Ordering
@@ -108,7 +108,11 @@ from gaussian_process.gp_native_api import (
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest, GPCCombineRequest,
     GP_CAP_OVR, GP_CAP_POINTER, GP_CAP_RESIDENT, GP_CAP_OPTIMIZE,
     GP_CAP_COVARIANCE, GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_THETA,
+    # lane w708: the prior before a fit; the classifier's likelihood at a theta
+    GPRPriorRequest, GPCLikelihoodRequest, GP_CAP_PRIOR, GP_CAP_LAPLACE,
+    GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_PRIOR_SAMPLE,
 )
+from gaussian_process.checks.sample_y import gp_sample_y_validate  # lane w708: n_samples' refusal before a fit
 from gaussian_process.gp_native_fit_summary import GPCFitSummary
 from gaussian_process.gp_schema import gp_spec_is_kernel, gp_spec_counts, GP_SPEC_HEAD
 from gaussian_process.gp_kernel_public_native_run import _kernel_log
@@ -593,10 +597,11 @@ def _parse(call: _Call) raises -> Int:
         flags.append(Int32(0 if target == 0 else 1))
     if taken != free:
         raise Error("member ABI: the Gp member's free values do not match its kernel table")
-    if kind == _KIND_GPC and (free != 0 or bound_words != 0 or Int(words[1]) < 1):
-        # The classifier's kernel is used as given (optimizer=None) and its
+    if kind == _KIND_GPC and (words[3] != 0.0 or Int(words[1]) < 1):
+        # The classifier's kernel is fitted as given (optimizer=None; its free values serve
+        # log_marginal_likelihood(theta) and kernel_, lane w708) and its
         # Newton loop runs at least once (max_iter_predict >= 1).
-        raise Error("member ABI: a Gp classifier member takes a fixed kernel and max_iter_predict >= 1")
+        raise Error("member ABI: a Gp classifier member fits its kernel as given and takes max_iter_predict >= 1")
     at += nodes
     var bounds = List[Float32]()
     for i in range(bound_words):  # driver-loop: over the free values' bound words
@@ -645,6 +650,10 @@ def _fit(slot: _Slot, call: _Call) raises:
         raise Error("ValueError: " + String(_GPR) + ": X has no rows")
     if call[].y.rows != n or call[].y.cols != 1:
         raise Error(String(_GPR) + ": y has " + String(call[].y.rows) + " entries, X has " + String(n) + " rows")
+    if slot[].params[7] > 1.0:
+        # n_targets (lane w708): y has one target here; scikit-learn's words (_gpr.py fit). One compare per fit
+        raise Error("ValueError: The number of targets seen in `y` is different from the parameter `n_targets`. Got 1 != "
+                    + String(Int(slot[].params[7])) + ".")
     # MEMBER_X_TESTED: the public door's admission tested X and y already
     # (its fit scan and its target check): no second scan.
     if (call[].flags & MEMBER_X_TESTED) == 0:
@@ -666,7 +675,7 @@ def _fit(slot: _Slot, call: _Call) raises:
         # The direct route word is the scaler table's own answer (lane fam2-b, 2026-12-06): the value the Python
         # door packed as NEW word 7 from the same entry it put in `second`
         # (bindings/gp_normalization_boundary_unpack.mojo:34 `scaler.metadata(1)`), read here from the route so
-        # the C library's route (which carries no NEW words) gives the same answer. Word 7 is no longer read.
+        # the C library's route (which carries no NEW words) gives the same answer.
         # One metadata call per normalize_y fit.
         var scaler = ScalerDriver(route.second.call)
         var direct = scaler.metadata(SCALER_OP_DIRECT) != 0
@@ -737,16 +746,69 @@ def _fold_query(call: _Call) -> Bool:
             and call[].row_index.home == MEMBER_HOME_DEVICE)
 
 
+#: `_prior`'s mean alone (predict), beside gp_native_api.mojo GP_PRIOR_STD / _COVARIANCE / _SAMPLE
+comptime _PRIOR_MEAN = -1
+
+
+def _prior_targets(slot: _Slot) -> Int:
+    """The targets of the prior: n_targets, 1 for None (scikit-learn _gpr.py predict before a fit)."""
+    return max(Int(slot[].params[7]), 1)
+
+
+def _prior(slot: _Slot, call: _Call, what: Int) raises:
+    """A query of a regressor that was never fitted (lane w708; scikit-learn 1.9.1 _gpr.py `predict`, "Unfitted;
+    predict based on GP prior", and `sample_y`): the zero-mean prior of `kernel` as constructed, for T = n_targets
+    targets, at the q rows of X. `dst` (float32) and `y`, the method's second output, the mean:
+      _PRIOR_MEAN          dst q x T zeros
+      GP_PRIOR_STD         dst q x T, sqrt(k(x, x)); mean q x T; `weights` (q int32) no clamp
+      GP_PRIOR_COVARIANCE  dst q x (q T): K(X, X) with T on the last axis; mean q x T
+      GP_PRIOR_SAMPLE      dst q x (T n_samples): target t's draws at columns t n_samples ..
+    normalize_y shifts nothing (no y was seen). The words are the provider's (gaussian_process/gpr_prior.mojo, the host
+    column's sample_y_oracle.mojo); the mean's zeros are written here."""
+    var targets = _prior_targets(slot)
+    _whole(call)
+    _dense(call[].x, MEMBER_F32, "X")
+    var q = call[].x.rows
+    if q == 0:
+        return
+    if (call[].flags & MEMBER_X_TESTED) == 0 and call[].x.data >= 0:  # a fold X word is tested by the provider
+        _finite(call[].x, "X")
+    var options = _sample_options(call) if what == GP_PRIOR_SAMPLE else _SampleOptions(1, 0, 0)
+    var width = targets
+    if what == GP_PRIOR_COVARIANCE:
+        width = q * targets
+    elif what == GP_PRIOR_SAMPLE:
+        width = targets * options.samples
+    if what == GP_PRIOR_SAMPLE and options.samples < 1:
+        # the provider's own words (gaussian_process/checks/sample_y.mojo `gp_sample_y_validate`), with no output to give
+        gp_sample_y_validate(0, q, options.samples)
+    _dense(call[].dst, MEMBER_F32, "the output buffer")
+    if call[].dst.rows != q or call[].dst.cols != width:
+        raise Error("ValueError: the output buffer of the unfitted prior is " + String(q) + " x " + String(width)
+                    + " (rows of X by n_targets' values)")
+    if what == _PRIOR_MEAN:
+        unsafe_memset_zero(_f32p(call[].dst.data), q * width)
+        return
+    if call[].y.given() and what != GP_PRIOR_SAMPLE:
+        _dense(call[].y, MEMBER_F32, "the mean output")
+        if call[].y.rows != q or call[].y.cols != targets:
+            raise Error("ValueError: the mean output of the unfitted prior is " + String(q) + " x " + String(targets))
+        unsafe_memset_zero(_f32p(call[].y.data), q * targets)
+    var route = call[].route
+    if (route.flags & GP_CAP_PRIOR) == 0:
+        raise Error("ImportError: the connected GP provider does not support gpr_prior")
+    _ = GPDriver(route.entry.call).gpr_prior(GPRPriorRequest(call[].x.data, call[].dst.data, q, call[].x.cols,
+        slot[].base.view(), what, targets, options.samples, options.seed_low, options.seed_high))
+    if what == GP_PRIOR_STD:
+        call[].value = 0.0  # no variance is clamped
+        if call[].weights.dense_host(MEMBER_I32) and call[].weights.rows * call[].weights.cols == q:
+            unsafe_memset_zero(_f32p(call[].weights.data), q)  # int32 zeros: the same bytes
+
+
 def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     if not slot[].fitted:
-        # predict / predict(return_std=True) / score: the public method's words (audit-p3-m-gp, the sibling of the
-        # family queries' fix: the C path reaches this member without the door's `_gpr_predict_result` check,
-        # bindings/gpr_member_public_door.mojo:787, which every door caller passes first)
-        # audit deleted-doors-audit: scikit-learn's NotFittedError in the deleted lifecycle door's words (old
-        # bindings/gp_public_lifecycle_pyapi_door.mojo:288 -> classical_exceptions_door.mojo:82), raised before any
-        # member check; was an unclassed Mojolearn text (the adapter raised MojolearnError). Refusal path only
-        raise Error("NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with "
-                    + "appropriate arguments before using predict.")
+        _prior(slot, call, GP_PRIOR_STD if want_std else _PRIOR_MEAN)  # lane w708: scikit-learn's prior before a fit
+        return
     var route = call[].route
     var caps = route.flags
     var resident = (caps & GP_CAP_RESIDENT) == GP_CAP_RESIDENT
@@ -988,16 +1050,46 @@ def _lml_call(slot: _Slot, call: _Call) raises:
         slot[].call_grad = gradient^
 
 
+@fieldwise_init
+struct _SampleOptions(ImplicitlyCopyable, Movable):
+    """sample_y's n_samples and its seed's two 32-bit halves."""
+    var samples: Int
+    var seed_low: Int
+    var seed_high: Int
+
+
+def _sample_options(call: _Call) raises -> _SampleOptions:
+    """sample_y's keywords, of a fitted regressor's draws and the prior's. Two forms of the same request. THE DOOR'S: n
+    in `call.classes`, the seed's two 32-bit halves in `y` (a host int64 1 x 2 view). THE C PATH'S (lane M-GP;
+    core/member_host_door.mojo `member_host_call`): the method's keywords as its option words (gp.json sample_y: word 0
+    n_samples, words 1-2 random_state split in two 32-bit halves, SPLIT32), with MEMBER_FIT_OPTIONS. The keywords'
+    DEFAULTS have ONE source, the schema (gp.json sample_y: n_samples=1, random_state=0, Python's signature): the host
+    packs them for a C call given no keyword (audit-p3-m-gp SHARED NEED S1); a call carrying neither form is refused
+    here, never answered with defaults stated a second time. Once per sample_y call."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+        if call[].param_count < 3 or not call[].params:
+            raise Error("member ABI: a Gp sample_y call takes three option words (n_samples, seed low, seed high)")
+        var words = _F64P(unsafe_from_address=call[].params)
+        return _SampleOptions(Int(words[0]), Int(words[1]), Int(words[2]))
+    if call[].y.given():
+        _dense(call[].y, MEMBER_I64, "the seed words")
+        if call[].y.rows * call[].y.cols != 2:
+            raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
+        var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
+        return _SampleOptions(call[].classes, Int(seed[0]), Int(seed[1]))
+    raise Error("member ABI: a Gp sample_y call carries its keywords' option words (MEMBER_FIT_OPTIONS: n_samples, "
+                + "seed low, seed high; the schema packs their defaults) or the door's seed words in y")
+
+
 def _family_query(slot: _Slot, call: _Call) raises:
     var which = call[].block
     if not slot[].fitted:
         # the public method's own words (lane M-GP: the C path reaches this member without the Python door, whose
         # `_gpr_fitted` raised them first, bindings/gpr_member_public_door.mojo:855, :882, :934)
-        if which == GP_QUERY_COVARIANCE:
-            raise Error(String(_GPR_PUBLIC) + ": call fit() first (the unfitted-prior arm of sklearn's predict is not "
-                        + "implemented)")
-        if which == GP_QUERY_SAMPLE:
-            raise Error(String(_GPR_PUBLIC) + ": call fit() first (sampling the unfitted prior is not implemented)")
+        if which == GP_QUERY_COVARIANCE or which == GP_QUERY_SAMPLE:
+            # lane w708: predict_cov and sample_y of the prior, as scikit-learn's before a fit
+            _prior(slot, call, GP_PRIOR_COVARIANCE if which == GP_QUERY_COVARIANCE else GP_PRIOR_SAMPLE)
+            return
         if which == GP_QUERY_LML:
             raise Error(String(_GPR_PUBLIC) + ": call fit() first")
         raise Error("NotFittedError: this GaussianProcessRegressor member is not fitted yet")
@@ -1040,33 +1132,8 @@ def _family_query(slot: _Slot, call: _Call) raises:
             slot[].kernel.view(), slot[].info, normalize, slot[].y_std, slot[].y_mean))
         _ = len(mean_scratch)  # written by the request through `mean_address`: named again past it
         return
-    # Two forms of the same request (one body below). THE DOOR'S: n in `call.classes`, the seed's two 32-bit halves
-    # in `y` (a host int64 1 x 2 view). THE C PATH'S (lane M-GP; core/member_host_door.mojo `member_host_call`): the
-    # method's keywords as its option words (gp.json sample_y: word 0 n_samples, words 1-2 random_state split in two
-    # 32-bit halves, SPLIT32), with MEMBER_FIT_OPTIONS. The keywords' DEFAULTS have ONE source, the schema (gp.json
-    # sample_y: n_samples=1, random_state=0, Python's signature): the host packs them for a C call given no keyword
-    # (audit-p3-m-gp SHARED NEED S1, core/member_host_door.mojo `member_host_call`); a call carrying neither form is
-    # refused here, never answered with defaults stated a second time
-    var n = call[].classes
-    var seed_low = 0
-    var seed_high = 0
-    if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
-        if call[].param_count < 3 or not call[].params:
-            raise Error("member ABI: a Gp sample_y call takes three option words (n_samples, seed low, seed high)")
-        var words = _F64P(unsafe_from_address=call[].params)
-        n = Int(words[0])
-        seed_low = Int(words[1])
-        seed_high = Int(words[2])
-    elif call[].y.given():
-        _dense(call[].y, MEMBER_I64, "the seed words")
-        if call[].y.rows * call[].y.cols != 2:
-            raise Error("member ABI: a Gp sample_y seed is two int64 words (low, high)")
-        var seed = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].y.data)
-        seed_low = Int(seed[0])
-        seed_high = Int(seed[1])
-    else:
-        raise Error("member ABI: a Gp sample_y call carries its keywords' option words (MEMBER_FIT_OPTIONS: n_samples, "
-                    + "seed low, seed high; the schema packs their defaults) or the door's seed words in y")
+    var options = _sample_options(call)
+    var n = options.samples
     # Never a zero-length destination: n_samples < 1 still addresses one real word, so the provider refuses it in
     # its own words (gaussian_process/checks/sample_y.mojo `gp_sample_y_validate`), as the door's 1-word buffer does
     # (a C caller then has no output to give)
@@ -1083,7 +1150,7 @@ def _family_query(slot: _Slot, call: _Call) raises:
         raise Error("ImportError: the connected GP provider does not support gpr_sample_y")
     _ = driver.gpr_sample(GPRSampleRequest(training, Int(slot[].factor.unsafe_ptr()),
         Int(slot[].dual.unsafe_ptr()), call[].x.data, destination, slot[].rows, d, q, slot[].kernel.view(),
-        slot[].info, n, seed_low, seed_high, normalize, slot[].y_std, slot[].y_mean))
+        slot[].info, n, options.seed_low, options.seed_high, normalize, slot[].y_std, slot[].y_mean))
     _ = len(one)  # the provider's destination when n_samples < 1: named again past the request
 
 
@@ -2025,9 +2092,9 @@ comptime _CAN_GPR = _CAN_COMMON | MEMBER_CAN_PREDICT_STD | MEMBER_BORROWS_FIT | 
 comptime _CAN_GPC = _CAN_COMMON | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER | MEMBER_BORROWS_FIT
 
 
-def _gp_outputs(call: _Call, classifier: Bool, classes: Int) raises:
+def _gp_outputs(call: _Call, classifier: Bool, classes: Int, targets: Int = 1) raises:
     """OUTPUTS of either kind, with or without a state: the regressor's
-    predict / predict_std one float32 column; the classifier's predict one
+    predict / predict_std one float32 column (`targets` before a fit: `_prior`); the classifier's predict one
     int32 code column, predict_proba float64 x classes. Another operation is
     refused, never sized."""
     var op = call[].flags
@@ -2044,7 +2111,8 @@ def _gp_outputs(call: _Call, classifier: Bool, classes: Int) raises:
         return
     if op != MEMBER_OP_PREDICT and op != MEMBER_OP_PREDICT_STD:
         member_unsupported(_GPR, op)
-    call[].out_cols = 1
+    call[].out_cols = targets
+    call[].dst.cols = targets  # predict_std's second output, the mean
     call[].out_dtype = MEMBER_F32
     call[].classes = 0
 
@@ -2054,14 +2122,18 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
     `member_host_call_result` asks a query with no schema size rule AS ITSELF and takes the member's rows): the
     regressor's COVARIANCE (predict_cov: n x n, the mean its rank-1 second output) and SAMPLE (sample_y: n x
     n_samples, option word 0); the classifier's LATENT (latent_mean_and_variance: n x 1, the variance its second).
-    Unfitted: the query's own words (`_family_query`, `_gpc_family_query`). Every other query (LML: a RESULT the core
+    Unfitted: the classifier's words (`_gpc_family_query`); the regressor's PRIOR (`_prior`; lane w708), its
+    n_targets T > 1 as a last axis (COVARIANCE n x n x T, its mean n x T) or a middle one (SAMPLE n x T x n_samples):
+    `dst.steps` the last extent, `dst.cols` the second output's columns (core/member_host_door.mojo
+    `member_host_call_result`). Every other query (LML: a RESULT the core
     keeps) is refused in member-ABI words, the core's "not sized" refusal. Float32. Once per sizing call."""
     var which = call[].block
+    var targets = 1
     if not slot[].fitted:
         if classifier:
             _gpc_family_query(slot, call)  # raises the unfitted state's words (no query runs unfitted)
         else:
-            _family_query(slot, call)
+            targets = _prior_targets(slot)
     var q = call[].x.rows
     call[].classes = 0
     call[].out_dtype = MEMBER_F32
@@ -2071,14 +2143,19 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
         return
     if not classifier and which == GP_QUERY_COVARIANCE:
         call[].dst.rows = q
-        call[].out_cols = q
+        call[].out_cols = q * targets
+        if targets > 1:
+            call[].dst.steps = targets
+            call[].dst.cols = targets
         return
     if not classifier and which == GP_QUERY_SAMPLE:
         var samples = 1
         if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count >= 1:
             samples = Int(_F64P(unsafe_from_address=call[].params)[0])
         call[].dst.rows = q
-        call[].out_cols = samples
+        call[].out_cols = samples * targets
+        if targets > 1 and samples > 0:
+            call[].dst.steps = samples
         return
     raise Error("member ABI: a Gp member sizes no family query " + String(which))
 
@@ -2367,7 +2444,8 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
         _gp_query_outputs(slot, call, classifier)
         return 0
     if operation == MEMBER_OP_OUTPUTS:
-        _gp_outputs(call, classifier, slot[].classes if slot[].classes > 0 else call[].classes)
+        _gp_outputs(call, classifier, slot[].classes if slot[].classes > 0 else call[].classes,
+            1 if (classifier or slot[].fitted) else _prior_targets(slot))
         return 0
     if classifier:
         if operation == MEMBER_OP_FIT:

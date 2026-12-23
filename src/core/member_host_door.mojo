@@ -3914,7 +3914,9 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         (absent & 2) == 0)
     if has_second:
         second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
-        second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else (
+        # lane w708: a rank-1 second output of several targets (GaussianProcessRegressor's prior mean, n_targets before a
+        # fit) is as wide as the member's OUTPUTS says (`dst.cols` above 1; 0 or 1: a vector, as before) and kept rank 2
+        second_cols = max(ask.dst.cols, 1) if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else (
             second_width if second_width > 0 else cols)
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
         second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
@@ -3989,6 +3991,14 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         var field3 = ResultArray(name0^, dtype, 3, rows, cols, first^)
         field3.shape = shape3^
         kept.append(field3^)
+    elif ask.dst.steps > 0 and cols % ask.dst.steps == 0:
+        # lane w708: the member's OUTPUTS says a RANK-3 answer, its last extent in `dst.steps` (GaussianProcessRegressor's
+        # prior of several targets: predict_cov (n, n, n_targets), sample_y (n, n_targets, n_samples)): the same
+        # row-major words, rows x cols their flat view. One compare for every other call
+        var shape_m: List[Int] = [rows, cols // ask.dst.steps, ask.dst.steps]
+        var field_m = ResultArray(name0^, dtype, 3, rows, cols, first^)
+        field_m.shape = shape_m^
+        kept.append(field_m^)
     elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
