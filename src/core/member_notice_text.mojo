@@ -54,6 +54,7 @@ from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # la
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
 from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT  # lane w734: a leaf
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS  # lane w735: a leaf
+from core.member_notice_code_birch_tree_host import MEMBER_NOTICE_BIRCH_TREE_HOST  # lane w748: a leaf
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
@@ -360,6 +361,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # lane w735: Birch (sklearn/cluster/_birch.py `_global_clustering`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Number of subclusters found (" + String(Int(a)) + ") by BIRCH is less "
                 + "than (" + String(Int(b)) + "). Decrease the threshold.")
+        elif code == MEMBER_NOTICE_BIRCH_TREE_HOST:
+            # lane w748: a GPU library's Birch says where its tree was built (hierarchy/cf_tree.mojo); not scikit-learn's
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Birch: the clustering feature tree was built on the CPU (" + String(Int(a))
+                + " rows inserted one after the other: each row's place depends on every row before it). The grouping "
+                + "of the subclusters, the labels and the distances ran on the GPU.")
         elif code == MEMBER_NOTICE_AGGLO_COMPONENTS:
             # lane w735: a connectivity matrix of several components (sklearn/cluster/_agglomerative.py
             # `_fix_connectivity`)

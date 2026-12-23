@@ -166,6 +166,7 @@ from core.member_abi import (
 )
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLUSTERS
+from core.member_notice_code_birch_tree_host import MEMBER_NOTICE_BIRCH_TREE_HOST  # lane w748
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS
 from core.nested_clusterer import nested_clusterer_labels  # audit w735a: Birch grouped by another family's clusterer
 
@@ -1034,6 +1035,10 @@ def _birch_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int, partial: B
     slot[].features = d
     slot[].centers = slot[].tree.centers()
     _birch_group(slot, call)
+    if call[].route.device == DEVICE_GPU:
+        # lane w748: a GPU library says, once per fit, that the tree's insertion ran on the CPU (never silent);
+        # after `_birch_group`, which starts the fit's notices
+        member_notice_add(slot[].notices, MEMBER_NOTICE_BIRCH_TREE_HOST, Float64(n))
     slot[].labels = List[Int32]()
     if slot[].labels_wanted:
         slot[].labels = List[Int32](length=n, fill=Int32(0))
