@@ -6,19 +6,24 @@ peak_prominences, peak_widths, argrelextrema, argrelmin, argrelmax. The samples 
 
 WHERE THE WORK IS. Everything that walks the samples is a cell of signal/more_cells.mojo, on the device for a device
 request: whether a sample begins a peak (its plateau walked to its end), the count of every run of samples and the place
-of every peak found, a peak's bases, its prominence and its width. What is left on the host goes over the PEAKS found, in
-find_peaks' own order of conditions: each keeps some of them, and the next reads what is left.
+of every peak found, a peak's bases and its width. What is left on the host goes over the PEAKS found, in find_peaks' own
+order of conditions: each keeps some of them, and the next reads what is left; a condition not given reads nothing.
 
 THE DISTANCE RULE is a scan by definition: from the highest peak down, a peak still kept drops every lower one nearer
-than the distance. It is structure over the peaks, sequential, and stays on the host. Of two peaks of one height the
-later one goes first (SciPy leaves that order to an unstable sort).
+than the distance, so whether a peak is read depends on every higher one. It runs on the host, and a GPU library's answer
+says so in a notice (core/host_ran.mojo). TIE ORDER: OURS. SciPy documents "smaller peaks are removed first" and says
+nothing of equal ones (its order is that of an unstable sort); here the later of two peaks of one height goes first.
 
-CARE: once per call; the samples are uploaded once a launch. No state."""
+A PLATEAU is SciPy's documented one: a run of equal samples with a lower one on either side is one peak, at its middle
+rounded down; a run that reaches an end of the signal is none.
+
+CARE: once per call; the samples are uploaded once. No state."""
 from std.math import ceil
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from signal.more_cells import (
-    FLAG_RUN, MC_BASES, MC_EXTREME_COUNT, MC_EXTREME_PLACE, MC_PEAK_COUNT, MC_PEAK_PLACE, MC_PROMINENCE, MC_WIDTH,
+    FLAG_RUN, MC_BASES, MC_EXTREME_COUNT, MC_EXTREME_PLACE, MC_PEAK_COUNT, MC_PEAK_PLACE, MC_WIDTH,
 )
 from signal.more_request import mo_array, mo_axis, mo_list, mo_one, mo_whole_list, mo_word
 from signal.result_put import put_i64, put_vector
@@ -89,7 +94,7 @@ def extremes[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, how: Int) raises -> FnResul
     for d in range(axis + 1, x.rank()):  # driver-loop: over the axes after it
         inner *= x.dims[d]
     var out = mo_one(String("indices"), FN_I64)
-    var t = SampleTables(samples_of(x), _empty(), _empty(), List[Int64]())
+    var t = SampleTables(samples_of(x), _empty(), _empty(), List[Int64](), True)
     var header: List[Int64] = [Int64(x.count()), Int64(x.dims[axis]), Int64(inner), Int64(how),
                                Int64(mo_word(q, 2)), Int64(mo_word(q, 3))]
     var found = _find[False, DEVICE](t, header, 8 * mo_word(q, 2))
@@ -145,12 +150,12 @@ def _prominences[DEVICE: Bool](mut t: SampleTables, n: Int, peaks: List[Int], wl
     # a peak's walk is at most the window, or the samples
     var work = 4 * (wlen if wlen >= 2 else max(n // count, 1))
     var bases = samples_list[MC_BASES, 2, DEVICE](t, count, work)
-    var values = samples_list[MC_PROMINENCE, 1, DEVICE](t, count, work)
     var flat = False
     for i in range(count):  # driver-loop: over the peaks
         made.left.append(Int(bases[2 * i]))
         made.right.append(Int(bases[2 * i + 1]))
-        made.value.append(dv(values[i]))
+        # the height above the higher of the two bases
+        made.value.append(dv(t.a[peaks[i]]) - max(dv(t.a[made.left[i]]), dv(t.a[made.right[i]])))
         flat = flat or made.value[i] == 0.0
     if flat:
         out.notice(1, String("some peaks have a prominence of 0"))
@@ -211,7 +216,7 @@ def _widths[DEVICE: Bool](mut t: SampleTables, n: Int, peaks: List[Int], rel_hei
 def _line(x: FnArray) raises -> SampleTables:
     if x.rank() != 1:
         raise Error("ValueError: `x` must be a 1-D array")
-    return SampleTables(samples_of(x), _empty(), _empty(), List[Int64]())
+    return SampleTables(samples_of(x), _empty(), _empty(), List[Int64](), True)
 
 
 def prominences_of[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -376,17 +381,24 @@ def peaks_found[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
     var found = _find[True, DEVICE](t, header, 6)
     var left = found.first.copy()
     var right = found.last.copy()
-    var peaks = List[Int]()
+    var peaks = List[Int](capacity=len(left))
+    for i in range(len(left)):  # driver-loop: over the peaks
+        peaks.append((left[i] + right[i]) // 2)
     var tops = List[Float64]()
+    if height.given or mo_word(q, 0) != 0:
+        for i in range(len(peaks)):  # driver-loop: over the peaks
+            tops.append(dv(t.a[peaks[i]]))
     var before = List[Float64]()
     var after = List[Float64]()
-    for i in range(len(left)):  # driver-loop: over the peaks
-        var p = (left[i] + right[i]) // 2
-        peaks.append(p)
-        var top = dv(t.a[p])
-        tops.append(top)
-        before.append(top - dv(t.a[p - 1]))
-        after.append(top - dv(t.a[p + 1]))
+    if threshold.given:
+        for i in range(len(peaks)):  # driver-loop: over the peaks
+            var top = dv(t.a[peaks[i]])
+            before.append(top - dv(t.a[peaks[i] - 1]))
+            after.append(top - dv(t.a[peaks[i] + 1]))
+    comptime if HOST_RAN_REPORTS:
+        if mo_word(q, 0) != 0:
+            out.notice(1, host_ran_text("signal.find_peaks", "the distance rule over the peaks found",
+                "a peak is dropped by the higher ones kept before it, one after the other"))
 
     # each condition in SciPy's order, the later ones over the peaks the earlier ones kept
     if plateau.given:

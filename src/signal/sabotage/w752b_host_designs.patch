@@ -1,7 +1,7 @@
 diff --git a/signal/dft64.mojo b/signal/dft64.mojo
 --- a/signal/dft64.mojo
 +++ b/signal/dft64.mojo
-@@ -157,3 +157,3 @@
+@@ -159,3 +159,3 @@
          for k in range(length):  # small-loop(a design's numbers)
 -            var by = Float64(2)
 +            var by = Float64(1)  # SABOTAGE w752b-host-designs: the causal part once
@@ -9,7 +9,7 @@ diff --git a/signal/dft64.mojo b/signal/dft64.mojo
 diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
 --- a/signal/lti_fn.mojo
 +++ b/signal/lti_fn.mojo
-@@ -144,3 +144,3 @@
+@@ -145,3 +145,3 @@
      for k in range(1, 9):  # small-loop(the approximant's terms)
 -        c = m64(c, Float64(9 - k)) / Float64(k * (17 - k))
 +        c = m64(c, Float64(8 - k)) / Float64(k * (17 - k))  # SABOTAGE w752b-host-designs: the exponential's coefficients
@@ -17,20 +17,22 @@ diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
 diff --git a/signal/more_fn_entry.mojo b/signal/more_fn_entry.mojo
 --- a/signal/more_fn_entry.mojo
 +++ b/signal/more_fn_entry.mojo
-@@ -153,3 +153,3 @@
+@@ -155,3 +155,3 @@
      for j in range(w):  # small-loop(the filter)
 -        rows[w * w + j] = dw(h[w - 1 - j])
 +        rows[w * w + j] = dw(h[j])  # SABOTAGE w752b-host-designs: a separable filter read forwards
      return rows^
-@@ -276,5 +276,5 @@
-         var median = ordered[step // 2] if step % 2 == 1 else 0.5 * (ordered[step // 2 - 1] + ordered[step // 2])
--        holds = max(ordered[step - 1] - median, median - ordered[0]) < f[0]
-+        holds = max(ordered[step - 1] - median, median - ordered[0]) > f[0]  # SABOTAGE w752b-host-designs: the overlap rules turned round
+@@ -267,3 +267,3 @@
+         var median = sums[step // 2] if step % 2 == 1 else 0.5 * (sums[step // 2 - 1] + sums[step // 2])
+-        holds = max(sums[step - 1] - median, median - sums[0]) < f[0]
++        holds = max(sums[step - 1] - median, median - sums[0]) > f[0]  # SABOTAGE w752b-host-designs: the overlap rules turned round
      else:
--        holds = ordered[0] > f[0]
-+        holds = ordered[0] < f[0]  # SABOTAGE w752b-host-designs: the overlap rules turned round
+@@ -272,3 +272,3 @@
+             least = min(least, sums[i])
+-        holds = least > f[0]
++        holds = least < f[0]  # SABOTAGE w752b-host-designs: the overlap rules turned round
      var out = mo_one(String("result"), MEMBER_BOOL)
-@@ -366,3 +366,3 @@
+@@ -360,3 +360,3 @@
                  + " is out of bounds for axis " + String(d) + " with size " + String(shape[d]))
 -        place = place * shape[d] + i
 +        place = place + i  # SABOTAGE w752b-host-designs: the place's axes are added
@@ -38,8 +40,8 @@ diff --git a/signal/more_fn_entry.mojo b/signal/more_fn_entry.mojo
 diff --git a/signal/table_windows.mojo b/signal/table_windows.mojo
 --- a/signal/table_windows.mojo
 +++ b/signal/table_windows.mojo
-@@ -83,3 +83,3 @@
-     for i in range(1, half + 1):  # small-loop(a design's running sum)
--        kaiser[i] += kaiser[i - 1]
-+        kaiser[i] += 0.0  # SABOTAGE w752b-host-designs: no running sum
-     var w = List[Float64](length=length, fill=Float64(0))
+@@ -104,3 +104,3 @@
+         total += dv(sums[r])
+-    before.append(dw(total))
++    before.append(dw(2.0 * total))  # SABOTAGE w752b-host-designs: twice the window's sum
+     t.c = before^
