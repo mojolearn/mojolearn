@@ -2261,6 +2261,7 @@ def _bare_program(slot: _SlotP, cols: Int) raises:
     model."""
     var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, slot[].s_sample)
     _program(slot, 0 if ranked else cols, slot[].s_sample, ranked, True)
+    _params_held(0, slot[].prog_params)  # (the layers' names and sizes agree: nothing is read as a parameter)
 
 
 def _forward_train(slot: _SlotP, call: _CallP) raises:
