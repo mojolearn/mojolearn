@@ -20,6 +20,22 @@ def _place(names: List[String], name: String) -> Int:
     return -1
 
 
+struct Points(Movable):
+    """The points asked for: one array of them, or a list of the coordinate arrays, one per dimension, which broadcast
+    against one another (SciPy's `(X, Y)`)."""
+
+    var arrays: List[FunctionArray]
+
+    @implicit
+    def __init__(out self, var array: FunctionArray):
+        self.arrays = List[FunctionArray]()
+        self.arrays.append(array^)
+
+    @implicit
+    def __init__(out self, var arrays: List[FunctionArray]):
+        self.arrays = arrays^
+
+
 struct HeldFit(Movable):
     """What an object holds: `keys` / `values` its named values, `array_keys` / `arrays` its arrays (moved in, never
     copied), as function_call takes them; `notices` the warnings its fit left."""
@@ -79,6 +95,12 @@ struct HeldFit(Movable):
         while len(arrays) > 0:  # small-loop(the list's arrays)
             self.array_keys.append(name.copy())
             self.arrays.append(arrays.pop(0))
+
+    def put_points(mut self, name: String, var points: Points):
+        """Holds the arrays of the points asked for, each under `name`, in order."""
+        var arrays = List[FunctionArray]()
+        swap(arrays, points.arrays)
+        self.put_list(name, arrays^)
 
     def says(self, name: String, text: String) -> Bool:
         """The value held under `name` is the text `text`."""

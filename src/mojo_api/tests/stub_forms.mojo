@@ -208,6 +208,17 @@ def object_forms(mut failures: Int) raises:
     want = last_member()
     _ = grid(FunctionArray.f64(point.copy(), 1, 2))
     check(failures, last_member() == want, "a RegularGridInterpolator's call with the held method")
+    # coordinate arrays, one per dimension: the key of the points once each
+    grid_keys.append(String("xi"))
+    grid_arrays[3] = _vector(x)
+    grid_arrays.append(_vector(y))
+    _ = call("interpolate.interpn", method_key, method, grid_keys, grid_arrays)
+    want = last_member()
+    var both = List[FunctionArray]()
+    both.append(_vector(x))
+    both.append(_vector(y))
+    _ = grid(both^)
+    check(failures, want.count("\narray xi ") == 2 and last_member() == want, "points as two coordinate arrays")
 
 
 def adapter_own_forms(mut failures: Int) raises:

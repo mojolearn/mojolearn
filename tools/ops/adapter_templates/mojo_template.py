@@ -2896,11 +2896,11 @@ def objects_text(plans):
     classes) as structs over mojo_api/objects.mojo `HeldFit`: `var s = CubicSpline(x^, y^, bc_type=Value.text("natural"))`
     calls the fit once, `s(t^)` and `s.derivative()` are each one call of a public function with what is held. The
     arguments have the reference's names; the required ones come first, in its order. An object that makes another
-    (CubicSpline a PPoly) has that one's methods. A row with its fit's own name (make_interp_spline) is Python's: here
-    the function answers t, c and k, which BSpline takes. "" when the schema has no object."""
+    (CubicSpline a PPoly) has that one's methods. A row with its fit's own name (make_interp_spline) is a def that
+    answers the object: `var s = make_interp_spline(x^, y^, k=3)`. "" when the schema has no object."""
     if "words" not in plans:
         plans = plan.build_plans(plans)
-    rows = [o for o in plan.objects([f for f in plans["functions"] if not f.get("c_pending")]) if not o["same_name"]]
+    rows = plan.objects([f for f in plans["functions"] if not f.get("c_pending")])
     if not rows:
         return ""
 
@@ -2926,7 +2926,10 @@ def objects_text(plans):
             arg, key = mojo_name(name, "argument"), json.dumps(target)
             if arg in ("held", "got", "own", "made", "self"):
                 raise ValueError("mojo_template: %s takes %r, a name of the generated body" % (what, name))
-            if array and spec.get("list"):
+            if array and spec.get("or_array"):
+                typed.append((True, "var %s: Points" % arg))  # (one array, or a list of its coordinates)
+                lays.append("        %s.put_points(%s, %s^)" % (into, key, arg))
+            elif array and spec.get("list"):
                 typed.append((True, "var %s: List[FunctionArray]" % arg))
                 lays.append("        %s.put_list(%s, %s^)" % (into, key, arg))
             elif array and not spec["optional"]:
@@ -2956,7 +2959,8 @@ def objects_text(plans):
            "from std.collections import Optional",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id",
            "from mojo_api.member import Value, named_bool, named_float, named_int, named_text",
-           "from mojo_api.objects import HeldFit",
+           "from mojo_api.objects import HeldFit" + (", Points" if any(
+               a.get("or_array") for o in rows for m in o["kind"]["methods"] for a in m["function"]["arrays"]) else ""),
            "from mojo_api.functions_generated import %s" % ", ".join(consts), ""]
     for o in rows:
         name, path = mojo_name(o["name"], "object"), "%s.%s" % (o["module"], o["name"])
@@ -2967,13 +2971,18 @@ def objects_text(plans):
                                                      for m in methods)
         typed, lays = formals(path, [(s["name"], s["name"], specs[s["name"]][1], specs[s["name"]][0], False, "held")
                                      for s in o["signature"]])
-        out += ["", "struct %s(Movable):" % name, '    """%s"""' % _object_doc(o["doc"]), "",
-                "    var held: HeldFit", "    var _ids: List[Int]", "",
-                "    def __init__(out self, %s) raises:" % ", ".join(typed),
-                '        """%s %s; the arrays are moved in."""' % (
-                    "Calls %s once and holds its answer:" % o["fit"]["path"] if o["fit"] else "Holds the arguments:",
-                    ", ".join(s["name"] for s in o["signature"])),
-                "        var held = HeldFit()"] + lays
+        if o["same_name"]:
+            out += ["", "def %s(%s) raises -> %s:" % (name, ", ".join(typed), mojo_name(o["makes"], "object")),
+                    '    """%s The arrays are moved in."""' % _object_doc(o["fit"]["doc"])]
+        else:
+            out += ["", "struct %s(Movable):" % name, '    """%s"""' % _object_doc(o["doc"]), "",
+                    "    var held: HeldFit", "    var _ids: List[Int]", "",
+                    "    def __init__(out self, %s) raises:" % ", ".join(typed),
+                    '        """%s %s; the arrays are moved in."""' % (
+                        "Calls %s once and holds its answer:" % o["fit"]["path"] if o["fit"] else "Holds the arguments:",
+                        ", ".join(s["name"] for s in o["signature"]))]
+        body = len(out)
+        out += ["        var held = HeldFit()"] + lays
         if o["fit"]:
             taken = [s["name"] for s in o["fit"]["signature"] if s["name"] in set(o["fit_takes"])]
             arrays = {a["name"] for a in o["fit"]["arrays"]}
@@ -2989,8 +2998,13 @@ def objects_text(plans):
         if o["fit"]:
             out += kept(o["fit"], o["keeps"])
             out.append("        held.keep(got^, keeps, numbers, integers)")
+        if o["same_name"]:
+            # (a def's body, one step left of a method's)
+            out.append("        return %s(wrapped=held^)" % mojo_name(o["makes"], "object"))
+            out[body:] = [line[4:] for line in out[body:]]
+            continue
         out += ["        self.held = held^", ids]
-        if any(m["answers"] == o["name"] for m in methods):
+        if any(m["answers"] == o["name"] for m in methods) or any(r["same_name"] and r["makes"] == o["name"] for r in rows):
             out += ["", "    def __init__(out self, *, var wrapped: HeldFit) raises:",
                     '        """The object a method answers, over what it holds."""',
                     "        self.held = wrapped^", ids]
@@ -4709,8 +4723,8 @@ def identifiers(plans):
         yield "module:" + FROZEN_OUT, "type", module + ".frozen", frozen_struct(module)
     # lane w779: each object that holds a fit (`objects_text`)
     for o in plan.objects([f for f in plans["functions"] if not f.get("c_pending")]):
-        if not o["same_name"]:
-            yield "module:" + OBJECTS_OUT, "type", "%s.%s" % (o["module"], o["name"]), mojo_name(o["name"], "object")
+        yield "module:" + OBJECTS_OUT, "function" if o["same_name"] else "type", "%s.%s" % (o["module"], o["name"]), mojo_name(
+            o["name"], "object")
     for f in plans["functions"]:
         if f.get("c_pending"):
             continue
