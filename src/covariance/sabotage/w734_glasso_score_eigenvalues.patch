@@ -1,0 +1,12 @@
+diff --git a/covariance/covariance_member.mojo b/covariance/covariance_member.mojo
+--- a/covariance/covariance_member.mojo
++++ b/covariance/covariance_member.mojo
+@@ -381,7 +381,7 @@ def _score(slot: _Slot, call: _Call) raises:
+     var rows = _fitted_rows(slot, call, estimator)
+     call[].value = cov_score_run(_run_plan(call), _x_source(call, rows), rows.n, rows.d,
+                                  Int(slot[].location.unsafe_ptr()), Int(slot[].precision.unsafe_ptr()),
+-                                 Int(slot[].eigenvalues.unsafe_ptr()), call[].scope, call[].pin_kept, slot[].glasso())
++                                 Int(slot[].eigenvalues.unsafe_ptr()), call[].scope, call[].pin_kept, False)  # SABOTAGE w734-glasso-score-eigenvalues
+ 
+ 
+ def _dense_dst(call: _Call, rows: Int, cols: Int, what: String) raises:
