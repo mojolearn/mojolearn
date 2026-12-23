@@ -8521,6 +8521,11 @@ impl<'a> FunctionCall<'a> {
         self.params.set(name, value);
     }
 
+    /// The value given under `key`, None where none was (objects.rs `answered`: once per object made).
+    pub(crate) fn given(&self, key: &CStr) -> Option<&Value> {
+        self.params.entries.iter().find(|(k, _)| k.as_ref() == key).map(|(_, v)| v.as_ref())
+    }
+
     pub(crate) fn run(&self, cell: &FunctionCell) -> Result<Outputs> {
         if let Some(e) = &self.error {
             return Err(e.clone());

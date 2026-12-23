@@ -1369,10 +1369,11 @@ def frozen_file(module, fs):
 def object_names(functions):
     """lane w779: [(object, its MATLAB name)] of the objects MATLAB writes (plan.objects): the core's name, with "_" after
     it where a function file of its folder has the same letters (PPoly beside ppoly: macOS and Windows hold one of them). A
-    row with its fit's own name (make_interp_spline) is Python's: the function answers t, c and k, which BSpline takes."""
+    row with its fit's own name (make_interp_spline) is written in the place of that function's file."""
     out = []
     for o in plan.objects(functions):
         if o["same_name"]:
+            out.append((o, o["fit"]["matlab_name"]))
             continue
         taken = {f["matlab_name"].lower() for f in functions if f["module"] == o["module"]}
         name = identifier(o["name"], "function")
@@ -1421,12 +1422,13 @@ def object_data_file(rows):
         methods = []
         for m in o["kind"]["methods"] if o["makes"] == o["name"] else ():
             methods.append("struct('name', %s, 'path', %s, 'own', {%s}, 'targets', {%s}, 'required', {%s}, 'falls', {%s}, "
-                           "'held', {%s}, 'answers', %s, 'sets', {%s})" % (
+                           "'held', {%s}, 'answers', %s, 'sets', {%s}, 'varargs', %s)" % (
                                m_str(object_method(m)), m_str(m["function"]["path"]), cells([a["name"] for a in m["own"]]),
                                cells([a["argument"] for a in m["own"]]),
                                cells([a["name"] for a in m["own"] if a["required"]]),
                                cells([a["name"] for a in m["own"] if a["held"]]), cells(m["held"]),
-                               m_str("%s.%s" % (o["module"], m["answers"]) if m["answers"] else ""), rules(m["sets"])))
+                               m_str("%s.%s" % (o["module"], m["answers"]) if m["answers"] else ""), rules(m["sets"]),
+                               "true" if m.get("varargs") else "false"))
         lines += ["    case %s" % m_str(path),
                   "        row = struct('makes', %s, 'takes', {%s}, 'fit', %s, 'fit_takes', {%s}, 'keeps', {%s}, "
                   "'numbers', {%s}, 'holds', {%s}, 'defaults', {%s});" % (
@@ -1585,6 +1587,8 @@ def identifiers(plans):
     yield (internal, "file", "local:ml_object", "ml_object")
     yield (internal, "file", "local:ml_object_data", "ml_object_data")
     for o, name in object_names(functions):
+        if o["same_name"]:
+            continue  # (the function's own name, above)
         yield ("file:" + o["kind"]["methods"][0]["function"]["matlab_dir"], "function",
                "%s.%s" % (o["module"], o["name"]), name)
     if plans["verify"]:
@@ -1958,8 +1962,10 @@ def render(manifest, conformance, function_conformance=None):
     # lane adapters-thin (Layer 2): ONE data file of every estimator's schema (a local function each, Model.schema_of
     # reads it once per name), instead of one ml_schema_<E>.m per estimator; the classdef files stay (the API)
     out[INTERNAL + "ml_schema_data.m"] = schema_data_file(schemas)
+    answers = plan.object_answers(functions)  # (lane w779: make_interp_spline and its like answer an object, below)
     for f in functions:
-        out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
+        if f["path"] not in answers:
+            out[f["matlab_dir"] + "%s.m" % f["matlab_name"]] = function_file(f)
     # lane w656 (T9): each frozen distribution's file (`frozen_file`), beside its module's function files
     for module, (_holds, fs) in plan.frozen_modules(functions).items():
         target = fs[0]["matlab_dir"] + "frozen.m"

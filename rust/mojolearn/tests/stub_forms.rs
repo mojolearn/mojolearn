@@ -536,6 +536,13 @@ fn stub_forms_an_interpolator_object_makes_its_functions_calls() {
         call.call().unwrap();
         assert_eq!(record_last(), want, "method {method}");
     }
+    // coordinate arrays, one per dimension: the key of the points once each, by the function and by the object
+    let both = || objects::Coordinates(vec![ArrayRef::from(&x[..]), ArrayRef::from(&y[..])]);
+    interpolate::interpn(axes(), values, both()).keyword("method", "nearest").call().unwrap();
+    let want = record_last();
+    assert_eq!(want.lines().filter(|l| l.starts_with("array xi ")).count(), 2, "{want}");
+    grid.at(both()).call().unwrap();
+    assert_eq!(record_last(), want);
 }
 
 #[test]

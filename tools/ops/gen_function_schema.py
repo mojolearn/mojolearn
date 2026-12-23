@@ -108,7 +108,7 @@ FILE_KEYS = {"module", "functions", "source", "note",
 FROZEN_KEYS = {"holds", "doc", "note"}
 #: lane w779: the keys of a file's "objects" entry, of its methods and of its rules (`attach_objects`)
 OBJECT_KEYS = {"name", "doc", "note", "makes", "signature", "fit", "keeps", "defaults", "methods"}
-OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets"}
+OBJECT_METHOD_KEYS = {"name", "function", "signature", "names", "answers", "sets", "varargs"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
@@ -251,6 +251,9 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # N3); a note (documentation)
               "extents_pack", "sparse", "list", "named", "any_rank", "same_rows", "min_items", "max_items", "min_text",
               "none_positional", "part_of", "note",
+              # lane w779 (manifest only): an ARRAY LIST that is mostly ONE array: an adapter takes one array itself, or its
+              # language's tuple of arrays (SciPy's xi: points (..., D), or a tuple of D coordinate arrays)
+              "or_array",
               # lane thin5-core (D3; was python_capi `_chains`): a "[a,b] or [a,b,c]" array taken at ANY rank 2 .. 8,
               # its axes past the second folded into c (their product; 1 for rank 2) (FunctionArraySpec.fold_tail)
               "fold_tail",
@@ -793,7 +796,9 @@ def attach_objects(gen, functions, module, rows, where):
       methods    [{name, function, signature, names?, answers?, sets?}]: the function called with the method's own
                  arguments (`signature`; `names` {method's name: the function's} where they differ) and every held name it
                  takes. An own argument that is also held stands for the held one when it is given. `answers` the object the
-                 outputs make, its other held arguments the same, `sets` rules on them ("when" a held value)
+                 outputs make, its other held arguments the same, `sets` rules on them ("when" a held value). `varargs`
+                 the method's one argument, an "or_array" list: several positional arguments are its arrays (SciPy's
+                 interp(X, Y)), in the languages whose calls take any number
 
     Checked here (a problem stops the generators), then written whole into the manifest entry of the `__call__`'s function,
     "objects": every language renders the same record (adapter_templates/plan.py `objects`)."""
@@ -895,7 +900,10 @@ def object_kind(gen, by_name, row, available, at):
                 gen.problem(at, "%s is an array of one method's function and a value of another's" % n)
             if n not in into:
                 into.append(n)
-        methods.append({"name": m["name"], "function": f["_path"],
+        if m.get("varargs") and (list(own) != [m["varargs"]] or not any(
+                a["name"] == own[m["varargs"]] and a.get("or_array") for a in f["arrays"])):
+            gen.problem(at, "varargs names the method's one argument, an or_array list")
+        methods.append({"name": m["name"], "function": f["_path"], "varargs": bool(m.get("varargs")),
                         "own": [{"name": n, "argument": target, "array": target in is_array,
                                  "required": target in required_names(f), "held": target in held} for n, target in own.items()],
                         "held": held, "answers": m.get("answers"), "sets": m.get("sets") or []})
@@ -1693,11 +1701,14 @@ def check_array(gen, f, a, w, req):
         # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
         # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
         gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
-    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text") if k in a]
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text", "or_array")
+                 if k in a]
     if "list" in a or list_keys:
         # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
         if a.get("list") is not True:
             gen.problem(w, "%s belong to an ARRAY LIST (\"list\": true)" % list_keys)
+        if "or_array" in a and (a["or_array"] is not True or a.get("named") or a.get("min_items", 1) != 1):
+            gen.problem(w, "or_array takes true, on an unnamed list of 1 or more (one array given is its one item)")
         for key in ("named", "same_rows"):
             if key in a and not isinstance(a[key], bool):
                 gen.problem(w, "%s is true / false" % key)
@@ -2722,6 +2733,8 @@ def manifest_array(a):
         out["named"] = bool(a.get("named"))
         out["same_rows"] = a.get("same_rows", True)
         out["min_items"] = a.get("min_items", 1)
+        if a.get("or_array"):
+            out["or_array"] = True
         if "max_items" in a:
             out["max_items"] = a["max_items"]
     if "sparse" in a:

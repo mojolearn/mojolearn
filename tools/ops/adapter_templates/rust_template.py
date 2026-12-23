@@ -2637,6 +2637,12 @@ def function_rs(f, ind, names):
                         "the named arrays `%s` (%s), one per item (a name \"\": an unnamed item)%s" % (n, dtypes,
                                                                                                      written),
                         a.get("optional", False))
+            elif a.get("or_array"):
+                # lane w779 (griddata's xi): one array itself, or `Coordinates(vec![x, y])`, the key once per array
+                item = (arg, "impl crate::objects::Points<'a>",
+                        "for array in %s.points() { call.array(%s, array); }" % (arg, c_lit(n)),
+                        "the array `%s` (%s), or several as [`crate::objects::Coordinates`]" % (n, dtypes),
+                        a.get("optional", False))
             elif a.get("list"):
                 # W2-GEN T-CR (an ARRAY LIST): the key repeated once per item, in order
                 item = (arg, "impl IntoIterator<Item = %s<'a>>" % ty,
@@ -2724,7 +2730,18 @@ def function_rs(f, ind, names):
     # else the Estimator of its class), as Python returns it: `let d = read_h5ad(path).call()?; d.get(...)`. Made once
     # per call from the state the call answered (Outputs::take_estimator): no data copied; it drops, the state is freed
     state_type = one_state_type(f)
-    if state_type is None:
+    answer = OBJECT_ANSWERS.get(f["path"])
+    if answer is not None:
+        # lane w779 (plan.object_answers: make_interp_spline and its like): the object that holds the outputs, whose rules
+        # read the values given (`objects_rs` writes its row and its type)
+        kind = "objects::%s" % type_ident(answer["makes"], f["path"])
+        run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
+               "outputs are what the [`%s`] holds (`held().array(\"c\")`)." % (pad, kind),
+               "%s    pub fn call(self) -> Result<%s<'static>> {" % (pad, kind),
+               "%s        let outputs = self.call.run(&%s)?;" % (pad, cell),
+               "%s        crate::objects::answered(&objects::%s, &self.call, outputs)" % (pad, object_row(answer["name"])),
+               "%s    }" % pad]
+    elif state_type is None:
         run = ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path)." % pad,
                "%s    pub fn call(self) -> Result<Outputs> {" % pad,
                "%s        self.call.run(&%s)" % (pad, cell),
@@ -2833,7 +2850,7 @@ def emit_functions(node, ind, where):
             out += frozen_rs(module, fs, ind, names)
         except (ValueError, KeyError) as why:
             out += ["%s// LEFT: the frozen form of %s: %s" % (ind, module, " ".join(str(why).split())), ""]
-    held = [o for o in plan.objects(made) if not o["same_name"]]
+    held = plan.objects(made)
     if held:
         try:
             out += objects_rs(held, ind, names, where)
@@ -2907,13 +2924,22 @@ def frozen_rs(module, fs, ind, names):
     return out
 
 
+#: lane w779: {path: its object row} of the functions that answer an object (plan.object_answers), set by functions_text
+OBJECT_ANSWERS = {}
+
+
+def object_row(name):
+    """The static of an object's row in its module's `objects`."""
+    return "ROW_%s" % name_rule.plain("rust", name).upper()
+
+
 def objects_rs(rows, ind, names, where):
     """lane w779 (plan.objects): the objects that hold a fit (scipy.interpolate's classes), in a module `objects` of their
     functions' module, under the reference's names: `let s = objects::CubicSpline::builder(&x, &y).with("bc_type",
     "natural").build()?;` then `s.at(&t).call()?`, `s.derivative().call()?`. src/objects.rs is the runtime; written here are
     the rows (`ObjectRow`, `ObjectMethod`: data over the functions' own cells), a type per object with methods, and a
     `builder` per object that takes its arrays in the reference's order. A row with its fit's own name
-    (make_interp_spline) is Python's: here the function answers t, c and k, which `objects::BSpline` takes."""
+    (make_interp_spline) has a row alone: the function's `call` answers its object (`function_rs`)."""
     names.take("objects", "module objects")
     pad = ind + "    "
     inner = Names(where + ".objects")
@@ -2939,12 +2965,15 @@ def objects_rs(rows, ind, names, where):
            "%s#[allow(unused_imports)]" % pad,
            "%suse crate::objects::{HeldFit, MethodAnswer, MethodCall, ObjectBuilder, ObjectMethod, ObjectRow, ObjectRule, "
            "OwnValue, RuleValue};" % pad,
-           "%suse crate::runtime::{ArrayRef, Outputs};" % pad, ""]
+           "%suse crate::runtime::{ArrayRef, Outputs};" % pad]
+    if any(a.get("or_array") for o in rows for m in o["kind"]["methods"] for a in m["function"]["arrays"]):
+        out.append("%spub use crate::objects::Coordinates;" % pad)
+    out.append("")
     for o in rows:
-        cells[o["name"]] = inner.take("ROW_%s" % name_rule.plain("rust", o["name"]).upper(), "the row of %s" % o["name"])
+        cells[o["name"]] = inner.take(object_row(o["name"]), "the row of %s" % o["name"])
         fit = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("&[]", "&[]")
         values = [s["name"] for s in o["signature"] if not plan.object_spec(o, s["name"])[0]]
-        out += ["%sstatic %s: ObjectRow = ObjectRow {" % (pad, cells[o["name"]]),
+        out += ["%spub(super) static %s: ObjectRow = ObjectRow {" % (pad, cells[o["name"]]),
                 "%s    name: %s," % (pad, rust_str("%s.%s" % (o["module"], o["name"]))),
                 "%s    fit: %s," % (pad, "Some(%s)" % cell(o["fit"]) if o["fit"] else "None"),
                 "%s    fit_arrays: %s," % (pad, fit[0]), "%s    fit_values: %s," % (pad, fit[1]),
@@ -2954,6 +2983,8 @@ def objects_rs(rows, ind, names, where):
                 "%s    defaults: %s," % (pad, rules(o["defaults"])), "%s};" % pad, ""]
     types = {o["name"]: type_ident(o["name"], where) if o["name"][:1].isupper() else camel(o["name"], where) for o in rows}
     for o in rows:
+        if o["same_name"]:
+            continue  # (its function answers it: `function_rs`)
         typ = inner.take(types[o["name"]], "type %s" % o["name"])
         made = o["makes"] == o["name"]
         out += doc(o["doc"], pad)
@@ -3012,17 +3043,19 @@ def objects_rs(rows, ind, names, where):
                                 for a in own_values)),
                             "%s    answers: %s," % (pad, "Some(&%s)" % cells[m["answers"]] if m["answers"] else "None"),
                             "%s    sets: %s," % (pad, rules(m["sets"])), "%s};" % pad, ""]
-                arrays = [rust_ident(a["name"], where) for a in m["own"] if a["array"]]
                 answer = "%s<'a>" % types[m["answers"]] if m["answers"] else "Outputs"
                 out += [""] + doc("[`super::%s`] with what the object holds%s%s: run it with `.call()`." % (
                     FORMS["functions"][f["path"]]["ident"], ", its own %s by name" % ", ".join(
                         "`%s`" % a["name"] for a in own_values) if own_values else "",
                     "; it answers another [`%s`]" % types[m["answers"]] if m["answers"] else ""), pad + "    ")
+                several = {a["name"] for a in f["arrays"] if a.get("or_array")}  # (one array, or `Coordinates`)
+                own = [(rust_ident(a["name"], where), a["argument"]) for a in m["own"] if a["array"]]
                 out += ["%s    pub fn %s(%s) -> MethodCall<'a, %s> {" % (pad, ident, ", ".join(
-                            ["&self"] + ["%s: impl Into<ArrayRef<'a>>" % a for a in arrays]), answer),
+                            ["&self"] + ["%s: impl %s" % (arg, "crate::objects::Points<'a>" if target in several else
+                                                          "Into<ArrayRef<'a>>") for arg, target in own]), answer),
                         "%s        MethodCall::new(&%s, &self.0)%s" % (pad, const, "".join(
-                            ".lend(%s, %s.into())" % (c_lit(a["argument"]), rust_ident(a["name"], where))
-                            for a in m["own"] if a["array"])), "%s    }" % pad]
+                            (".lend_all(%s, %s.points())" if target in several else ".lend(%s, %s.into())") % (
+                                c_lit(target), arg) for arg, target in own)), "%s    }" % pad]
         out += ["%s}" % pad, ""] + methods
     return out + ["%s}" % ind, ""]
 
@@ -3030,6 +3063,8 @@ def objects_rs(rows, ind, names, where):
 def functions_text(plans):
     plans = _plans_of(plans)
     functions, left = rust_functions(plans)
+    OBJECT_ANSWERS.clear()
+    OBJECT_ANSWERS.update(plan.object_answers(functions))
     out = ["// SPDX-License-Identifier: Apache-2.0",
            "//! " + GENERATED,
            "//! From capi/mojolearn_api.json: every public function the C library serves, in the module of its public",

@@ -1631,6 +1631,13 @@ def objects(functions):
     return out
 
 
+def object_answers(functions):
+    """{a function's path: its object row} of the functions that answer an object (make_interp_spline a BSpline: a row with
+    the name of its fit): a language writes the object's constructor under the function's name, in the place of the plain
+    function, whose outputs are what the object holds."""
+    return {o["fit"]["path"]: o for o in objects(functions) if o["same_name"]}
+
+
 def object_spec(o, name):
     """(whether the constructor's argument `name` is an array, its array or param plan) of an object's row: as its fit
     states it, else as the first method that takes it does."""

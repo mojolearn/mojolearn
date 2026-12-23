@@ -14,7 +14,7 @@
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The breakpoints, (m + 1,), strictly increasing."},
       "points": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points of the data, (n, D), D from 2 to 10."},
       "values": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values there, (n, ...)."},
-      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The points asked for, (..., D)."},
+      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "list": true, "or_array": true, "any_rank": true, "min_items": 1, "pack": {"address": 2}, "doc": "The points asked for: one array (..., D), or a tuple of D coordinate arrays that broadcast against one another."},
       "simplices": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The triangulation that a fit answered, or None to make it in this call."},
       "neighbors": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "doc": "The simplices beside each one, as the fit answered them."}
     },
@@ -120,7 +120,7 @@
       "signature": ["points", "values", "xi", "fill_value", "tol", "maxiter", "rescale", "*", "simplices", "neighbors", "gradients", "device"],
       "entry": {"operation": 45},
       "arrays": [
-        {"like": "points", "doc": "The points of the data, (n, 2)."}, "values", {"like": "xi", "doc": "The points asked for, (..., 2)."}, "simplices", "neighbors",
+        {"like": "points", "doc": "The points of the data, (n, 2)."}, "values", {"like": "xi", "doc": "The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against each other."}, "simplices", "neighbors",
         {"name": "gradients", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The slopes at the points, (n, ..., 2), as the fit answered them."}
       ],
       "params": ["fill_value", "tol", "maxiter", "rescale", "device"],

@@ -4435,6 +4435,7 @@ struct _ObjectMethod
     values::Vector{String}
     answers::String
     sets::Vector{_ObjectRule}
+    varargs::Bool   # several arguments are the arrays of the one list it takes: s(X, Y)
 end
 
 # An object's row: whose methods it has, the function called at construction (nothing: none) with these of its
@@ -4497,6 +4498,7 @@ end
 function _object_call(o::FittedObject, name::String, @nospecialize(args), @nospecialize(keywords))
     kind, held = getfield(o, :kind), getfield(o, :held)
     m = _OBJECT_KINDS[kind][name]
+    m.varargs && length(args) > 1 && (args = (Tuple(args),))
     length(args) <= length(m.own) || throw(ArgumentError("$kind.$name takes at most $(length(m.own)) arguments"))
     mine = Dict{String,Any}(first(p) => v for (p, v) in zip(m.own, args))
     for (k, v) in pairs(keywords)

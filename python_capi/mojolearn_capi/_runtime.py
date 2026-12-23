@@ -8915,6 +8915,9 @@ def _function_call_body(f, arrays, values, outs=()):
                 items = ((key, a),)
         elif form is None:
             items = ((key, a),)
+        elif form == "or_array":
+            # lane w779: one array itself (a nested list too), or a TUPLE of arrays, the key once per item (SciPy's xi)
+            items = tuple((key, item) for item in a) if type(a) is tuple else ((key, a),)
         elif form == "named":
             # an ARRAY LIST of named items: {name: array}, each keyed "<list>.<name>" (ABI 11, audit-p3-f6a N6')
             if not isinstance(a, dict):

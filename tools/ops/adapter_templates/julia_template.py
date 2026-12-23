@@ -1835,12 +1835,13 @@ def functions_jl(plans):
             out.append("export %s" % f["julia_name"])
         out.append("")
     frozen = plan.frozen_modules(functions)
-    held = [o for o in plan.objects(functions) if not o["same_name"]]
+    held = plan.objects(functions)
+    answers = plan.object_answers(functions)  # (make_interp_spline and its like: `object_text` in the function's place)
     out += object_tables(held)
     for mod in [m for m in modules_of(functions, []) if m]:
         out += ["@eval %s begin" % mod, ""]
         for f in functions:
-            if f["julia_module"] == mod:
+            if f["julia_module"] == mod and f["path"] not in answers:
                 out += function_text(f)
         for module, (_holds, fs) in frozen.items():
             if fs[0]["julia_module"] == mod:
@@ -1929,13 +1930,13 @@ def object_tables(rows):
         out.append("    %s => Dict{String,_ObjectMethod}(" % key(o, o["name"]))
         for m in o["kind"]["methods"]:
             f = m["function"]
-            out.append("        %s => _ObjectMethod(%s, Pair{String,String}[%s], %s, %s, %s, %s, %s)," % (
+            out.append("        %s => _ObjectMethod(%s, Pair{String,String}[%s], %s, %s, %s, %s, %s, %s)," % (
                 jl_string(m["name"]), slot_of("_F_", f["path"]),
                 ", ".join("%s => %s" % (jl_string(a["name"]), jl_string(a["argument"])) for a in m["own"]),
                 jl_strings([a["name"] for a in m["own"] if a["required"]]),
                 jl_strings([a["name"] for a in m["own"] if a["held"]]),
                 split(f, set(m["held"]) | {a["argument"] for a in m["own"]}),
-                key(o, m["answers"]) if m["answers"] else '""', rules(m["sets"])))
+                key(o, m["answers"]) if m["answers"] else '""', rules(m["sets"]), "true" if m.get("varargs") else "false"))
         out.append("    ),")
     return out + [")", ""]
 

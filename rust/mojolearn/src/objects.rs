@@ -226,6 +226,40 @@ impl<'a, K: From<HeldFit<'a>>> ObjectBuilder<'a, K> {
     }
 }
 
+/// The object a function answers (make_interp_spline's BSpline): `outputs` kept, and what it holds of the values given.
+pub(crate) fn answered<K: From<HeldFit<'static>>>(row: &'static ObjectRow, call: &FunctionCall<'_>, outputs: Outputs)
+    -> Result<K> {
+    let given: Values = row.takes.iter().filter_map(|k| call.given(k).map(|v| (*k, v.clone()))).collect();
+    let mut held = HeldFit { arrays: Vec::new(), values: Vec::new() };
+    held.values.extend(given.iter().filter(|(k, _)| row.holds.contains(k)).cloned());
+    ruled(&mut held.values, row.defaults, &given, false);
+    held.keep(row, outputs)?;
+    Ok(K::from(held))
+}
+
+/// One array, or the coordinate arrays of the points asked for, one per dimension (SciPy's `(X, Y)`), which broadcast
+/// against one another: `Coordinates(vec![x.into(), y.into()])`.
+#[derive(Clone, Debug)]
+pub struct Coordinates<'a>(pub Vec<ArrayRef<'a>>);
+
+/// What points are given as: one array of them, or [`Coordinates`].
+pub trait Points<'a> {
+    /// The arrays, in order.
+    fn points(self) -> Vec<ArrayRef<'a>>;
+}
+
+impl<'a> Points<'a> for Coordinates<'a> {
+    fn points(self) -> Vec<ArrayRef<'a>> {
+        self.0
+    }
+}
+
+impl<'a, A: Into<ArrayRef<'a>>> Points<'a> for A {
+    fn points(self) -> Vec<ArrayRef<'a>> {
+        vec![self.into()]
+    }
+}
+
 /// The call of an object's method: its own values by name, then [`MethodCall::call`]. `R` is [`Outputs`], or the object the
 /// method answers.
 #[derive(Debug)]
@@ -253,6 +287,11 @@ impl<'a> MethodAnswer<'a> for Outputs {
 impl<'a, R: MethodAnswer<'a>> MethodCall<'a, R> {
     pub(crate) fn new(method: &'static ObjectMethod, held: &HeldFit<'a>) -> Self {
         MethodCall { method, held: held.clone(), given: Vec::new(), error: None, made: PhantomData }
+    }
+
+    pub(crate) fn lend_all(mut self, name: &'static CStr, arrays: Vec<ArrayRef<'a>>) -> Self {
+        self.held.arrays.extend(arrays.into_iter().map(|a| (name, HeldArray::Lent(a))));
+        self
     }
 
     pub(crate) fn lend(mut self, name: &'static CStr, array: ArrayRef<'a>) -> Self {

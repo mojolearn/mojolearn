@@ -3303,7 +3303,8 @@ def function_lines(f, def_name=None):
     # (lane last-py, core11 item 3: a named list Python takes as *args, resample(*arrays), goes as a plain list: each
     # item keyed by the list's name, unnamed)
     star = star_list(f)
-    lists = {a["name"]: ("named" if a.get("named") and a["name"] != star else "list")
+    # (lane w779: "or_array", one array itself or a tuple of arrays: griddata's xi)
+    lists = {a["name"]: ("or_array" if a.get("or_array") else "named" if a.get("named") and a["name"] != star else "list")
              for a in f["arrays"] if a.get("list")}
     dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
     if dd:
@@ -3404,6 +3405,8 @@ def function_lines(f, def_name=None):
         if a.get("part_of"):
             continue  # a C-only part of another argument: not Python's
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
+        if a.get("or_array"):
+            form = "array, or tuple of arrays"
         if a.get("python_shards"):
             form = "list of shards, each a list of arrays"  # lane old-python-core r2 F2
         if a["name"] == star_list(f):
@@ -3724,9 +3727,14 @@ def object_lines(functions, def_names):
                     formals.append(a["name"] + ("=" + text.split("=", 1)[1] if "=" in text else ""))
                     given[a["argument"]] = a["name"]
             call = object_call(f, def_names, given)
+            if m.get("varargs"):  # (SciPy's interp(X, Y): several positional arguments are the coordinate arrays)
+                formals = ["*%s" % formals[0]]
             out += ["", "    def %s(%s):" % (m["name"], ", ".join(["self"] + formals)),
                     '        """mojolearn.%s with what the object holds%s."""' % (
                         f["path"], ": another %s" % m["answers"] if m["answers"] else "")]
+            if m.get("varargs"):
+                name = m["own"][0]["name"]
+                out.append("        %s = %s[0] if len(%s) == 1 else %s" % (name, name, name, name))
             if m["answers"]:
                 sets = ["%r: %s" % (p, rule_text(p, rules, "self.%s" % p, "self.")) for p, rules in plan.object_rules(
                     m["sets"])]
