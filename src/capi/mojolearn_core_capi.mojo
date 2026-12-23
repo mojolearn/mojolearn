@@ -5704,9 +5704,9 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 if f32_view.lent_data != 0:
                     values.append(f32_view^)
                     continue
-        var described = kind >= CAPI_VALUE_STRIDED and kind < CAPI_VALUE_LENT and (kind & CAPI_VALUE_STRIDED) != 0
+        var by_descriptor = kind >= CAPI_VALUE_STRIDED and kind < CAPI_VALUE_LENT and (kind & CAPI_VALUE_STRIDED) != 0
         var names_desc = 0
-        if described:
+        if by_descriptor:
             # interface version 14 (lane core-admission W-ADM3, applied by lane wire5-core): an INTEGERS / DATETIMES /
             # ARRAY value given as a `mojolearn_strided` descriptor at tuples[i] (any rank 1-2, strides, byte order,
             # element type, datetime unit): admitted by the core (core/admission_array.mojo) and copied once into the
@@ -5726,8 +5726,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if kind == SCHEMA_VALUE_ESTIMATOR_LIST:
                 # lane w712: its names described the same way; the list itself is decoded in its own branch below
                 names_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
-                described = False
-        if described:
+                by_descriptor = False
+        if by_descriptor:
             # (lane core12, last-g2 FOR core 8: a NUMBERS value, a tuple of numbers, too: its elements in order)
             if (kind != SCHEMA_VALUE_ARRAY and kind != CAPI_VALUE_INTEGERS and kind != CAPI_VALUE_DATETIMES
                     and kind != SCHEMA_VALUE_NUMBERS):
