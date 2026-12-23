@@ -517,8 +517,12 @@ Narrower than SciPy in what is written: the coefficients of the filter forms (`t
 (`freqz`, `freqs`, `group_delay`, `residue` take complex ones), the 2-D convolutions and the smoothers take real
 arrays, `gausspulse` takes no `t='cutoff'`, `sawtooth`'s width and `square`'s duty are one number, a simulated system
 has at most 64 states and `deconvolve`'s divisor at most 65 terms (`more_cells.mojo` LTI_MAX_STATES: a cell's frame),
-`decimate` takes no system object as `ftype`, `resample` no function as `window`, `max_len_seq` and `argrelextrema`
-answer int64. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
+`decimate` takes no system object as `ftype`, `resample` no function as `window`, `argrelextrema` takes its comparison by
+name (lane w762: `max_len_seq` answers int8, as SciPy). On the host for a GPU request, each said in a notice or in its doc:
+`find_peaks`' distance rule (one peak after another), `check_COLA` / `check_NOLA` (a window's own samples), the filter
+designs (a filter's own numbers, split over the cores); the windows of the welch family are still host tables
+(`fn_entry.mojo` `window_values`), and `decimate` with `ftype='iir'` brings its filtered signal back once between its two
+steps. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
 `firwin_2d`, `vectorstrength`, `find_peaks_cwt`, `choose_conv_method`, `place_poles`, `dfreqresp`, `dbode`,
 `symiirorder1`, `symiirorder2`, `cspline1d`, `qspline1d` and the B-spline names, `ShortTimeFFT`, `whittaker_henderson`.
 
@@ -687,10 +691,9 @@ the measurements by label written; lane w753a added `find_objects`, `value_indic
 three dimensions and `zoom`, `map_coordinates`, the spline filters, `shift` and `rotate` above five (each refused in words
 that state the limit); complex inputs of the window filters, `shift` and `rotate`; `ndimage.label`'s mask and int32
 passes on the device for one to three dimensions (`medimg/fn_entry.mojo` `_ndi_label`: two host passes over the elements,
-lane w641); `watershed_ift` on the device (its ties are the order of a serial queue: it runs on the CPU and says so; its
-notice takes `core/host_ran.mojo`'s `host_ran_text` when lane w749 is in the same branch); the crossings of
-`medimg/body.mojo` `_mi_meet` in exact words, as `image/ndi_distance.mojo` has them (a surface distance along an axis of
-more than about 2000 elements can take a site one step from the nearest; the measured body, untouched).
+lane w641); `watershed_ift` on the device (its ties are the order of a serial queue: it runs on the CPU and says so in
+`core/host_ran.mojo`'s words). medimg's surface distances take their crossings from `image/ndi_distance.mojo`'s exact
+body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 

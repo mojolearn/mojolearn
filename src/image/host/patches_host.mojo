@@ -11,6 +11,7 @@ from std.memory import unsafe_memcpy
 from core.fn_entry_kit import FnResult
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from image.host.ndi_words import ndi_words
 from image.patches_body import (
     ImgI64Ptr, PatchPlan, grid_fill, grid_row_count, grid_row_start, patch_pixel, patch_start_all, patch_start_drawn,
 )
@@ -66,7 +67,7 @@ def _number(g: GridPlan, r: ImgI32Ptr, s: ImgI32Ptr) -> Tuple[Int, Int]:
     var tasks = host_predict_task_count_work(whole, whole * 8)
     var chunk = host_predict_chunk(whole, tasks)
     var totals = List[Int32](length=2 * tasks, fill=Int32(0))  # a task's kept voxels, then its entries
-    var t = ImgI32Ptr(unsafe_from_address=Int(totals.unsafe_ptr()))
+    var t: ImgI32Ptr = ndi_words(totals)
     var mask = ImgF32Ptr(unsafe_from_address=g.mask)
 
     def count(u: Int) {imm g, imm whole, imm chunk, imm mask, imm r, imm s, imm t}:
@@ -86,10 +87,10 @@ def _number(g: GridPlan, r: ImgI32Ptr, s: ImgI32Ptr) -> Tuple[Int, Int]:
     var side = Int32(0)
     var entries = Int32(0)
     for u in range(tasks):  # driver-loop: over the tasks' two totals, in order
-        var a = t[2 * u]
-        var b = t[2 * u + 1]
-        t[2 * u] = side
-        t[2 * u + 1] = entries
+        var a = totals[2 * u]
+        var b = totals[2 * u + 1]
+        totals[2 * u] = side
+        totals[2 * u + 1] = entries
         side += a
         entries += b
     r[whole] = side
@@ -114,8 +115,8 @@ def grid_graph_host(g: GridPlan, mut result: FnResult) raises:
     # (one word each that no row reads, without a mask)
     var rank = List[Int32](unsafe_uninit_length=whole + 1 if masked else 1)
     var start = List[Int32](unsafe_uninit_length=whole + 1 if masked else 1)
-    var r = ImgI32Ptr(unsafe_from_address=Int(rank.unsafe_ptr()))
-    var s = ImgI32Ptr(unsafe_from_address=Int(start.unsafe_ptr()))
+    var r: ImgI32Ptr = ndi_words(rank)
+    var s: ImgI32Ptr = ndi_words(start)
     var side = whole
     var entries: Int
     if masked:

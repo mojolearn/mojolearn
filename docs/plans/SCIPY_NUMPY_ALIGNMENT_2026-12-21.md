@@ -411,6 +411,18 @@ degenerate case's vertex and leave the optimum.
   - `watershed_ift` tests a neighbour's place on every axis, so no element is reached across the end of a row.
   Not defects, forms: `find_objects` answers arrays of (start, stop) for slices and no row for None; float32 arithmetic in
   the filters.
+- Tie orders (lane w762, 2026-12-23; `SP` signal/_peak_finding.py, ndimage/_morphology.py, ndimage/_measurements.py read).
+  Each is one fixed rule, the same on every machine. "Ours": SciPy's documentation and Python code name no order and its
+  compiled code decides, so agreement with SciPy at a tie is not claimed.
+  - `distance_transform_edt` indices: tie order: ours. The first zero along the last axis, of those the first along the
+    axis before it, and so on. The indices printed in SciPy's docstring agree at each of their ties.
+  - `distance_transform_bf` indices: tie order: ours. The last zero in row-major order.
+  - `distance_transform_cdt` indices: SciPy's Python code gives the two passes and each element's start at its own number;
+    which of several equal neighbours a pass keeps, the first in the structure's row-major order: tie order: ours.
+  - `watershed_ift`: SciPy's documentation puts negative markers after the others; among elements of one cost, positive
+    markers' last in first out, negative ones' first in first out: tie order: ours.
+  - `find_peaks` with `distance`: SciPy documents that smaller peaks are removed first; of two peaks of one height the later
+    is kept: tie order: ours. A flat peak is its middle sample, rounded down, as SciPy documents.
 - Sign conventions: `qr`'s R diagonal non-negative (`S linalg.json:255`), `svd`'s sign rule (`:363`), `eigh` and
   `eigh_tridiagonal` eigenvectors with their largest entry positive (`:280`, `:438`); valid factorizations, other signs
   than LAPACK's.

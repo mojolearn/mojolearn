@@ -105,7 +105,7 @@
      "values": [{"key": "metric", "kind": "str", "text": "taxicab"}],
      "arrays": [{"key": "input", "dtype": "BOOL", "rows": 2, "cols": 0, "data": [1, 1]}],
      "expect": [{"name": "distance_transform", "values": [-1, -1], "tolerance": 0, "dtype": "I32", "shape": [2]}], "refusal": null},
-    {"function": "ndimage.distance_transform_edt", "fixture": "of two nearest zeros the first of the line, as scipy's",
+    {"function": "ndimage.distance_transform_edt", "fixture": "of two nearest zeros the first of the line, as in the ties scipy's docstring prints",
      "values": [{"key": "return_distances", "kind": "bool", "integer": 0}, {"key": "return_indices", "kind": "bool", "integer": 1}],
      "arrays": [{"key": "input", "dtype": "BOOL", "rows": 3, "cols": 0, "data": [0, 1, 0]}],
      "expect": [{"name": "feature_transform", "values": [0, 0, 2], "tolerance": 0, "dtype": "I32", "shape": [1, 3]}], "refusal": null},

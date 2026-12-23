@@ -10,8 +10,8 @@ lines gives it; with g the answer of the axes done so far (0 at a 0, "none" else
   euclidean    dst[x] = min over q of (x - q)^2 + g[q], the lower envelope of parabolas. Squared distances are whole
                numbers, held in int32 words (int64 where the array's own diagonal squared passes 2^31), and the element
                from which a parabola is the nearest is a floored quotient of int64 words: every comparison is exact
-  sampled      the same with a spacing for each axis, in binary64 words (core/d64_words.mojo): scipy's own comparison of
-               three sites (Maurer, Qi and Raghavan 2003), multiplied out, so no quotient is rounded
+  sampled      the same with a spacing for each axis, in binary64 words (core/d64_words.mojo): the comparison of
+               three sites of Maurer, Qi and Raghavan (2003), multiplied out, so no quotient is rounded
   taxicab      dst[x] = min over q of |x - q| + g[q]: the nearest site from the left and from the right
   chessboard   dst[x] = min over q of max(|x - q|, g[q]): outwards from x until the step alone is no better
 A line is serial, the lines are independent: one thread or task a line.
@@ -21,9 +21,13 @@ steps to a 0, each step an element of the structure's first half, then of that h
 two raster passes take them (`ndi_chamfer_point`). Both counts are the least solutions of d = min(d, d[neighbour] + 1),
 so any order of evaluation that ends gives scipy's.
 
-OF SEVERAL NEAREST ZEROS the one reported is scipy's: distance_transform_edt the first along the last axis, then the
-first along the axis before it, and so on (a pass keeps the earlier site on a tie); distance_transform_bf the last in
-row-major order; distance_transform_cdt the one its two passes carry along."""
+OF SEVERAL NEAREST ZEROS, TIE ORDER: OURS, one answer on every machine (scipy's documentation names no order and its
+compiled code decides; docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md "Tie orders"):
+  edt   the first along the last axis, of those the first along the axis before it, and so on (a pass keeps the earlier
+        site). The indices printed in scipy's docstring agree at each of their ties
+  bf    the last in row-major order
+  cdt   the one the two passes carry along: scipy's own Python code starts each element at its own number and makes the
+        same two passes; which neighbour is kept among equal ones (the first in the structure's order) is ours"""
 from std.memory import bitcast
 
 from core.d64_words import (
@@ -154,7 +158,7 @@ def _reach(g: NdiU64Ptr, base: Int, stride: Int, q: Int, x: Int, step: D64) -> D
 @always_inline
 def ndi_sampled_line[LAST: Bool](src: NdiU64Ptr, dst: NdiU64Ptr, near: ImgI32Ptr, nearest: ImgI32Ptr, v: ImgI32Ptr,
                                  base: Int, stride: Int, n: Int, step: D64):
-    """The squared Euclidean distance with a spacing: scipy's `_VoronoiFT`, its products and sums in its order. A word
+    """The squared Euclidean distance with a spacing, the lower envelope over the sites. A word
     of `src` is read where `near` has a zero."""
     var k = -1
     for q in range(n):  # native data loop (the sites of one line)

@@ -126,7 +126,7 @@ def _distinct(asked: List[Float64]) -> List[UInt64]:
         _ = n
         return a < b
 
-    sort(Span(unsafe_ptr=every.unsafe_ptr(), length=n), ascending)
+    sort(Span(every), ascending)
     var kept = List[UInt64]()
     for j in range(n):  # driver-loop: over the labels asked for (a parameter, not data)
         if j == 0 or every[j] != every[j - 1]:
