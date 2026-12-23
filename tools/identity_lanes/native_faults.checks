@@ -2477,3 +2477,16 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_nll_raw.patch	# colu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: gpu
 checks/native_tests/seq_wide_check.mojo	core/sabotage/w703e_wide_proba2_swapped.patch
+# ---- lane w712 (2026-12-22): what the Julia, MATLAB, Go, Rust, C++, Lean and Mojo adapters computed, one core body
+# w712-text-count-unchecked: core/text_values.mojo takes a text holding a NUL as two; test_described_texts_are_held_to_their_count FAILS
+checks/native_tests/text_values_check.mojo	core/sabotage/w712_text_count_unchecked.patch
+# w712-sparse-base-dropped: core/sparse_write.mojo writes indices from zero whatever base was asked; test_a_csr_answer_as_a_one_based_csc FAILS
+checks/native_tests/sparse_write_check.mojo	core/sabotage/w712_sparse_base_dropped.patch
+# w712-sparse-kept-positions: core/sparse_write.mojo reads the values at their places before the zeros went; test_a_stored_zero_is_left_out FAILS
+checks/native_tests/sparse_write_check.mojo	core/sabotage/w712_sparse_kept_positions.patch
+# w712-keys-truncated: core/answer_fields.mojo answers the key 0.5 as the integer 0; test_keyed_states_numeric_keys_travel_as_numbers FAILS
+checks/native_tests/core_forms_check.mojo	core/sabotage/w712_keys_truncated.patch
+# w712-ids-column-order: core/member_call_forms.mojo reads a column-major matrix's ids column by column; test_ids_edge_cases FAILS
+checks/native_tests/core10_check.mojo	core/sabotage/w712_ids_column_order.patch
+# w712-nesting-gathered-order: core/result_array.mojo lists the root before the paths below it; test_nesting_fields_list_each_path_once FAILS
+checks/native_tests/core_state_nesting_check.mojo	core/sabotage/w712_nesting_gathered_order.patch
