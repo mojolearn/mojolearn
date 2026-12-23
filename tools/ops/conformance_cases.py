@@ -6065,13 +6065,10 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             # (w316: a class whose default construction is refused by design, as the mirrored API refuses it: Upsample
             # with neither size nor scale_factor, as torch's nn.Upsample. Its case expects that refusal of the make:
             # the case-level refusal, which member_cases_run.h `mc_run_case` checks for the case's estimator)
-            if made.get("estimator") is None:
-                tally.problems.append("DEFAULT-CASE listed refusal %s: its default construction makes estimator values "
-                                      "first, and only the case's own estimator carries a refusal" % name)
-                made = None
-            else:
-                made["refusal"] = {"contains": refused_make}
-                made["fixture"] += "; its default construction is refused by design: the refusal is expected"
+            # (lane w720: a class whose estimator values are made first, LambdaLR over its optimizer: its own make is the
+            # case's last call, `_construction_case`, and carries the refusal)
+            (made if made.get("estimator") is not None else made["calls"][-1])["refusal"] = {"contains": refused_make}
+            made["fixture"] += "; its default construction is refused by design: the refusal is expected"
         if made is not None:
             cname = _case_name("e", name)
             raw, _, record = _first_admitted([(made, {})], cname if cname not in names else cname + "_e", man,

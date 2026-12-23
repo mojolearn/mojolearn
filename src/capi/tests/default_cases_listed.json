@@ -119,6 +119,7 @@
   "signal.cheby2": {"note": "one normalized critical frequency in (0, 1) for the default lowpass (scipy's cheby2: 'Must specify a single critical frequency Wn for lowpass or highpass filter'); first, before the sources whose calls came first", "first": true, "values": {"Wn": {"kind": "float", "number": 0.25}}},
   "GridSearchCV": {"note": "the smallest grid of the default estimator (Ridge): alpha over two values, as a nested value (core/member_param_tree.mojo tree_grid_entries)", "construct": {"param_grid": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
   "HalvingGridSearchCV": {"note": "as GridSearchCV's", "construct": {"param_grid": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
+  "RandomizedSearchCV.predict_log_proba": {"note": "no value: its case is the class's own verify form, twelve rows for the default five folds (its one verify lane fits four rows at cv=2, and scikit-learn refuses five folds of four rows)"},
   "RandomizedSearchCV": {"note": "alpha's candidates as a list (a list is sampled uniformly)", "construct": {"param_distributions": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
   "HalvingRandomSearchCV": {"note": "as RandomizedSearchCV's", "construct": {"param_distributions": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
   "ParameterGrid": {"note": "one key over two values", "construct": {"param_grid": {"kind": "tree", "nodes": [{"kind": "dict", "count": 1}, {"kind": "str", "text": "alpha"}, {"kind": "list", "count": 2}, {"kind": "float", "number": 0.5}, {"kind": "float", "number": 1.0}]}}},
@@ -173,6 +174,7 @@
   "Session.param_group_optimizer": "its required param_groups are ParamGroup states holding this session's parameter tensors (states made by other calls); the default case had passed a Ridge, a wrong fixture; test: tests/native/parity_c_optim.mojo check_session_groups"
  },
  "recipe": {
+  "OneCycleLR": "test: capi/tests/conformance.cases sm__onecyclelr__*__on_recipe_model (7 cases); its default total_steps None needs epochs and steps_per_epoch, which default to None too: torch refuses the default construction ('You must define either total_steps OR (epochs AND steps_per_epoch)'); the recipe gives total_steps",
   "SplitConformalRegressor.conformalize": "test: capi/tests/conformance.cases sm__splitconformalregressor__conformalize__on_recipe_model; at the default prefit=True the estimator must come fitted and fit is refused ('the estimator is prefit (prefit=True); call conformalize directly', MAPIE's rule); the recipe's prefit=False fits it first",
   "SplitConformalRegressor.predict": "test: capi/tests/conformance.cases sm__splitconformalregressor__predict__on_recipe_model; as SplitConformalRegressor.conformalize's: the recipe's prefit=False",
   "SplitConformalRegressor.predict_interval": "test: capi/tests/conformance.cases sm__splitconformalregressor__predict_interval__on_recipe_model; as SplitConformalRegressor.conformalize's: the recipe's prefit=False",
@@ -273,7 +275,6 @@
   "Session.clamp": "clamp: give min, max or both",
   "Session.multihead_attention": "cross-attention (key is not query) takes in_proj_weight as a pair",
     "Session.interpolate": "give exactly one of size or scale_factor",
-  "GradScaler.update": "No inf checks were recorded prior to update",
   "Sequential.lm_head": "lm_head is missing vocab",
   "Sequential.predict_proba": "predict_proba needs a model fitted with cross_entropy, nll or bce_with_logits",
   "Sequential.predict_labels": "predict_labels needs a segmentation model",
@@ -329,6 +330,10 @@
   "LAMB.leave": "leave() without join()",
   "Adamax.leave": "leave() without join()",
   "NAdam.leave": "leave() without join()",
+  "RAdam.leave": "leave() without join()",
+  "Adadelta.leave": "leave() without join()",
+  "LambdaLR": "LambdaLR takes lr_lambda, a Python function",
+  "MultiplicativeLR": "MultiplicativeLR takes lr_lambda, a Python function",
   "DistributedProgram.leave": "leave() without join()",
   "Pipeline.inverse_transform": "member has no inverse_transform"
  }
