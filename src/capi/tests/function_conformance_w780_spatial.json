@@ -91,7 +91,7 @@
     {"function": "spatial.ConvexHull", "fixture": "worked by hand: the cube of side 1 and its center: 8 corners, 6 around, 1 inside (each face two triangles, 12 in all)", "values": [],
      "arrays": [{"key": "points", "dtype": "F64", "rows": 9, "cols": 3, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5]}],
      "expect": [{"name": "vertices", "values": [0, 1, 2, 3, 4, 5, 6, 7], "tolerance": 0}, {"name": "area", "values": [6], "tolerance": 1e-12}, {"name": "volume", "values": [1], "tolerance": 1e-12}], "refusal": null},
-    {"function": "spatial.ConvexHull", "fixture": "points on one line span no plane: Qhull's words", "values": [],
+    {"function": "spatial.ConvexHull", "fixture": "points on one line span no plane: this library's words, under Qhull's number for it", "values": [],
      "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 1.0, 2.0, 2.0]}],
      "expect": [], "refusal": "RuntimeError: QH6214 qhull input error: not enough points to construct initial simplex (the points span fewer dimensions than they have)"},
     {"function": "spatial.Delaunay", "fixture": "worked by hand: a triangle and a point inside it have one triangulation, 0 1 3, 0 2 3, 1 2 3; the second runs clockwise, so its last two points change places", "values": [],
