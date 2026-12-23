@@ -60,22 +60,18 @@ from core.member_schema_types import SCHEMA_VALUE_NONE
 from core.member_lent import lent_len  # lane LENT: another param's lent view is counted, not read as `numbers`
 from core.member_schema_text import schema_param_index, schema_hook_refuse, schema_repr_text
 
-#: gaussian_process/checks/kernels.mojo GP_K_* (the member's node kind codes; bindings/mojolearn/_gp_impl.py _K_*)
-comptime _GP_K_CONST = 0
-comptime _GP_K_WHITE = 1
-comptime _GP_K_RBF = 2
-comptime _GP_K_MATERN = 3
-comptime _GP_K_SUM = 4
-comptime _GP_K_PROD = 5
-comptime _GP_K_TANIMOTO = 6
-comptime _GP_K_MINMAX = 7
-#: gaussian_process/gp_leaf_cells.mojo GP_K_* (restated: this file is compiled into the core's front unit, those cells
-#: are the kernels')
-comptime _GP_K_RATQUAD = 8
-comptime _GP_K_EXPSINE = 9
-comptime _GP_K_DOT = 10
-comptime _GP_K_POW = 11
-comptime _GP_K_PAIRWISE = 12
+# the canonical words' codes, sizes and checks, and what reads them back into parameters (lane w773: moved there
+# unchanged, so the core names a kernel made from words without this file); every importer finds them here as before
+from core.gp_kernel_params import (
+    _GP_K_CONST, _GP_K_WHITE, _GP_K_RBF, _GP_K_MATERN, _GP_K_SUM, _GP_K_PROD, _GP_K_TANIMOTO, _GP_K_MINMAX,
+    _GP_K_RATQUAD, _GP_K_EXPSINE, _GP_K_DOT, _GP_K_POW, _GP_K_PAIRWISE,
+    GP_SPEC_CONSTANT, GP_SPEC_WHITE, GP_SPEC_RBF, GP_SPEC_MATERN, GP_SPEC_TANIMOTO, GP_SPEC_MINMAX, GP_SPEC_SUM,
+    GP_SPEC_PRODUCT, GP_SPEC_COMPOUND, GP_SPEC_RATQUAD, GP_SPEC_EXPSINE, GP_SPEC_DOT, GP_SPEC_PAIRWISE, GP_SPEC_POW,
+    GP_COMPOUND_HEAD, GP_SPEC_HEAD, GP_NOT_A_KERNEL,
+    GP_TARGET_NONE, GP_TARGET_PARAMETER, GP_TARGET_SCALES, GP_TARGET_FIRST, GP_TARGET_SECOND,
+    gp_spec_is_kernel, gp_spec_is_state, gp_spec_of_node, gp_target_values, gp_compound_parts, gp_spec_counts,
+)
+
 #: gaussian_process/gp_member.mojo `_HEADER`
 comptime GP_SCHEMA_HEADER = 12
 #: the estimators' word that counts a kernel specification's words packed after the header (gp.json `kernel`
@@ -84,32 +80,10 @@ comptime GP_SCHEMA_KERNEL_COUNT = 7
 #: the regressor's n_targets as the schema packs it (gp.json {"word": 11}; 0 None): the finish moves it to word 7, which
 #: the kernel's count leaves, and writes the bound words' count here (lane w708)
 comptime GP_SCHEMA_PRIOR_TARGETS = 11
-#: The GP family's kernel specification kinds (core/schema/gp_kernels.json; gaussian_process/gp_member.mojo)
-comptime GP_SPEC_CONSTANT = 2
-comptime GP_SPEC_WHITE = 3
-comptime GP_SPEC_RBF = 4
-comptime GP_SPEC_MATERN = 5
-comptime GP_SPEC_TANIMOTO = 6
-comptime GP_SPEC_MINMAX = 7
-comptime GP_SPEC_SUM = 8
-comptime GP_SPEC_PRODUCT = 9
-#: CompoundKernel (lane w708b): a specification that holds whole kernels and is no kernel itself (no estimator fits
-#: it, no Sum / Product takes it): `gp_spec_is_kernel` is False for it
-comptime GP_SPEC_COMPOUND = 10
-#: lane w737
-comptime GP_SPEC_RATQUAD = 11
-comptime GP_SPEC_EXPSINE = 12
-comptime GP_SPEC_DOT = 13
-comptime GP_SPEC_PAIRWISE = 14
-comptime GP_SPEC_POW = 15
 #: a table leaf's raw words (gp_kernels.json "words": 9) and their places
 comptime _TABLE_WORDS = 9
 comptime _TABLE_FIRST = 3
 comptime _TABLE_SECOND = 6
-#: its canonical words: the kind, the kernel count, then each kernel's word count and canonical words
-comptime GP_COMPOUND_HEAD = 2
-#: a specification's canonical head: kind, N, S, F, B
-comptime GP_SPEC_HEAD = 5
 #: a leaf's raw words (gp_kernels.json "words": 6) and their places
 comptime _LEAF_WORDS = 6
 comptime _LEAF_VALUE = 1
@@ -118,61 +92,6 @@ comptime _LEAF_FIXED = 3
 comptime _LEAF_BOUNDS = 4
 #: a pair's raw words (gp_kernels.json "words": 3)
 comptime _PAIR_WORDS = 3
-#: the Python door's refusal of an operand that is not one of the connected kernels
-#: (bindings/gp_kernel_public_native_door.mojo `_kernel_class_table`)
-comptime GP_NOT_A_KERNEL = "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols"
-
-
-def gp_spec_is_kernel(kind: Int) -> Bool:
-    """A GP family kind that is a kernel specification (2-9, 11-15)."""
-    return gp_spec_is_state(kind) and kind != GP_SPEC_COMPOUND
-
-
-def gp_spec_is_state(kind: Int) -> Bool:
-    """A GP family kind whose state is a specification: a kernel or a CompoundKernel (10)."""
-    return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_POW
-
-
-def gp_spec_of_node(code: Int) -> Int:
-    """The specification kind whose root is a node of `code` (gaussian_process/checks/kernels.mojo GP_K_*), -1 for a code
-    that is no node. The one map: kernel_ and the model files read it."""
-    if code >= _GP_K_CONST and code <= _GP_K_MATERN:
-        return code + GP_SPEC_CONSTANT
-    if code == _GP_K_SUM:
-        return GP_SPEC_SUM
-    if code == _GP_K_PROD:
-        return GP_SPEC_PRODUCT
-    if code == _GP_K_TANIMOTO:
-        return GP_SPEC_TANIMOTO
-    if code == _GP_K_MINMAX:
-        return GP_SPEC_MINMAX
-    if code == _GP_K_POW:
-        return GP_SPEC_POW
-    if code == _GP_K_PAIRWISE:
-        return GP_SPEC_PAIRWISE
-    if code >= _GP_K_RATQUAD and code <= _GP_K_DOT:
-        return code - _GP_K_RATQUAD + GP_SPEC_RATQUAD
-    return -1
-
-
-#: A NODE'S TARGET, its free hyperparameters (gp_member.mojo NEW PARAMETER WORDS): none, its parameter, every entry of
-#: its length scales, the first alone, the second alone
-comptime GP_TARGET_NONE = 0
-comptime GP_TARGET_PARAMETER = 1
-comptime GP_TARGET_SCALES = 2
-comptime GP_TARGET_FIRST = 3
-comptime GP_TARGET_SECOND = 4
-
-
-def gp_target_values(target: Int, length: Int) -> Int:
-    """How many free values a node of `length` length scales holds under `target`, -1 for no target."""
-    if target == GP_TARGET_NONE:
-        return 0
-    if target == GP_TARGET_SCALES:
-        return length
-    if target == GP_TARGET_PARAMETER or target == GP_TARGET_FIRST or target == GP_TARGET_SECOND:
-        return 1
-    return -1
 
 
 def gp_kernel_table_malformed(kinds: List[Int], params: List[Float64], lengths: List[Int], scales: List[Float64],
@@ -296,44 +215,6 @@ def gp_spec_reads_vectors(words: List[Float64], at: Int, count: Int) raises -> B
         if code != _GP_K_CONST and code != _GP_K_WHITE and code != _GP_K_SUM and code != _GP_K_PROD and code != _GP_K_POW:
             return True
     return False
-
-
-def gp_compound_parts(words: List[Float64]) raises -> List[Int]:
-    """Where each kernel of a CompoundKernel's canonical words begins, [first word, word count] per kernel, each
-    checked as a kernel's (`gp_spec_counts`). Refused in words otherwise."""
-    if len(words) < GP_COMPOUND_HEAD or Int(words[0]) != GP_SPEC_COMPOUND:
-        raise Error(GP_NOT_A_KERNEL)
-    var kernels = Int(words[1])
-    if kernels < 1:
-        raise Error("ValueError: CompoundKernel: kernels must hold at least one kernel")
-    var parts = List[Int]()
-    var at = GP_COMPOUND_HEAD
-    for _ in range(kernels):  # small-loop(the compound's kernels)
-        if at >= len(words):
-            raise Error(GP_NOT_A_KERNEL)
-        var count = Int(words[at])
-        _ = gp_spec_counts(words, at + 1, count)
-        parts.append(at + 1)
-        parts.append(count)
-        at += 1 + count
-    if at != len(words):
-        raise Error(GP_NOT_A_KERNEL)
-    return parts^
-
-
-def gp_spec_counts(words: List[Float64], at: Int, count: Int) raises -> Tuple[Int, Int, Int, Int]:
-    """(N, S, F, B) of the canonical specification words `words[at : at + count]`, checked: a kernel kind, N >= 1,
-    and the word count GP_SPEC_HEAD + 4 N + S + B. Anything else is not a kernel specification: refused in the
-    door's words for an operand that is not a connected kernel."""
-    if count < GP_SPEC_HEAD or at + count > len(words) or not gp_spec_is_kernel(Int(words[at])):
-        raise Error(GP_NOT_A_KERNEL)
-    var n = Int(words[at + 1])
-    var s = Int(words[at + 2])
-    var f = Int(words[at + 3])
-    var b = Int(words[at + 4])
-    if n < 1 or s < 0 or f < 0 or b < 0 or count != GP_SPEC_HEAD + 4 * n + s + b:
-        raise Error(GP_NOT_A_KERNEL)
-    return (n, s, f, b)
 
 
 def gp_schema_finish(kind: Int, mut words: List[Float64]) raises:
