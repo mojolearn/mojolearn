@@ -62,7 +62,7 @@ def result_item_bytes(dtype: Int) -> Int:
 
 #: The reserved RESULT fields of the notices a call leaves (audit-p3-f1b THE ONE LIST row 2; capi
 #: mojolearn_result_notice): one TEXT value per notice and its category (1 UserWarning, 2 RuntimeWarning, 3
-#: UndefinedMetricWarning: core/member_notice_text.mojo MEMBER_NOTICE_CATEGORY_*), in the order raised.
+#: UndefinedMetricWarning: core/member_notice_category.mojo MEMBER_NOTICE_CATEGORY_*), in the order raised.
 comptime RESULT_NOTICES = "notices"
 comptime RESULT_NOTICE_CATEGORIES = "notice_categories"
 

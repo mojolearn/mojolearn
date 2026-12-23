@@ -11,13 +11,28 @@ so the next round takes from the last one every library whose key is equal, and 
 THE KEY of a library is tools/ops/unit_store.py's (`fields_of`: target, mode, library, file, platform, flags, the box's
 system fields, and the LIBRARY BUILD KEY of tools/ops/core_reach.py: every file of the library's staged closure with
 its bytes, the generated tables among them, a unit's seam with the front, the flags, the build environment, the
-toolchain pin and the build steps), and three fields more:
-  compiler   the compiler itself: the sha256 of the installed `mojo`, its version line and the precompiled standard
-             library packages (tools/ops/check_sources.py toolchain_facts), not only the pin
+toolchain pin and the build steps), and four fields more:
+  compiler   the compiler itself: the sha256 of the installed `mojo`, its version line, the installed toolchain packages
+             (what is in the environment, which can lag the lock file) and the precompiled standard library packages
+             (tools/ops/check_sources.py toolchain_facts), not only the pin
+  link       what the link and the steps after it read and no other field holds (`link_facts`; audit w755a): the
+             linker's own version line (`ld --version`, which the system fields ask, names no version on macOS), the
+             environment the linker and the C compiler driver read (LINK_ENV: MACOSX_DEPLOYMENT_TARGET decides a Mac
+             library's minimum macOS, SDKROOT and the rest what it is linked against), the version of the LIEF that
+             rewrites every identical library (tools/ops/host_math.py lief_python: it may be another Python than the
+             lock's), and the audits no keyed build step holds (AUDIT_STEPS)
   map_row    the library's row of tools/ops/capi_units.json (its `note` text left out: no build step reads it)
-  runtime    the checkout's runtime library directory, which the compiler writes into every library: a library is
-             taken only from a build of the same checkout
+  runtime    the checkout's runtime library directory, which the compiler writes into every library
 and `tool`, this module's version word (TOOL): change it whenever what is recorded or compared here changes.
+
+WHERE EACH INPUT OF A COMPILE IS KEYED (audit w755a). Source files, the generated tables, the framework and Unicode
+tables a build writes, the unit map's generated modules, the hook forms, the split forms: files of the staged tree, in
+the closure when the library's root reaches them. The verify index and references: data files no compile reads. The
+owned host math (portable_math.c, its table, host_math.py), the PTX, cubin, hip, air and ISA steps, capi_build.sh and
+capi_split.py: capi_split.KEY_BUILD. The front's exports: read again from the header at the end of every build, reused
+front included. libMojolearnMath and the selector: built again in every build, never taken. The staging directory's
+path is in the front (a message's text) and not in the key: two fronts of one key can differ there, in no code.
+ANOTHER CHECKOUT'S LIBRARY IS NEVER TAKEN: `runtime` is this checkout's path, so its keys differ.
 
 WHAT IS WRITTEN, beside the libraries of a build given --reuse-from (also when DIR holds nothing yet):
   unit_keys.tsv    a line per library that passed every check of its build (its units.json row; the front's sha256):
@@ -63,9 +78,17 @@ import core_reach  # noqa: E402  (the library build key and the closures: one wa
 import unit_store  # noqa: E402  (the store key's fields, units.json's reader and writer, the copy)
 
 #: the version word: first in the key table and in every key
-TOOL = "mojolearn.unit-reuse.v1"
+#: (v2, audit w755a: the `link` field, the installed packages, the files recorded are the files the key holds)
+TOOL = "mojolearn.unit-reuse.v2"
+#: the environment the system linker and the C compiler driver read that no other field holds, "-" when unset
+LINK_ENV = ("MACOSX_DEPLOYMENT_TARGET", "SDKROOT", "DEVELOPER_DIR", "TOOLCHAINS", "LIBRARY_PATH", "COMPILER_PATH")
+#: the audits a build runs on a library that are no file of capi_split.KEY_BUILD: a library is recorded as passed, so an
+#: edited audit must see it again
+AUDIT_STEPS = ("tools/ops/macos_floor.py",)
 KEYS_TABLE, FILES_TABLE, INPUTS = "unit_keys.tsv", "unit_files.tsv", "unit_inputs.json"
 KEY_COLUMNS = ("library", "key", "file", "size", "sha256", "source")
+#: `judge`'s words for the ordinary case, a library whose inputs changed
+KEY_DIFFERS = "its key differs"
 CAUSES = "rebuild-causes.txt"
 TOP_CAUSES = 12
 #: the planning tables of an earlier build, taken when the out directory has none (they plan memory and the start order)
@@ -84,7 +107,32 @@ def compiler_facts(repo) -> dict:
     facts = check_sources.toolchain_facts(repo)
     if not facts.get("available") or not facts.get("compiler_sha256") or not facts.get("version"):
         raise ValueError("no readable compiler at %s" % installed)
-    return {k: facts[k] for k in ("compiler_sha256", "version", "precompiled_packages")}
+    return {k: facts[k] for k in ("compiler_sha256", "version", "installed", "precompiled_packages")}
+
+
+def lief_version(target, mode) -> str:
+    """The version of the LIEF the OWNED HOST MATH stage will rewrite this column's libraries with, "-" when the stage
+    rewrites nothing or no Python has LIEF (the build then refuses in its own words). Raises ValueError when the
+    Python it names cannot say."""
+    host_math = capi_split.host_math
+    python = host_math.lief_python() if host_math.staged(target, mode) and host_math.owned_enabled() else None
+    if not python:
+        return "-"
+    run = subprocess.run([str(python), "-c", "import lief; print(lief.__version__)"], capture_output=True, text=True,
+                         timeout=120)
+    if run.returncode != 0 or not run.stdout.strip():
+        raise ValueError("the LIEF of %s names no version" % python)
+    return run.stdout.strip()
+
+
+def link_facts(target, mode, repo, environ=None) -> dict:
+    """What the link and the steps after it read and no other field holds (module note THE KEY, `link`)."""
+    environ = os.environ if environ is None else environ
+    digests = capi_split.key_file_digests(AUDIT_STEPS, repo)
+    out = {"ld": bincache.first_line(["ld", "-v"]), "lief": lief_version(target, mode)}
+    out.update({"env " + name: environ.get(name, "-") for name in LINK_ENV})
+    out.update({"audit " + rel: (digests[rel].hex() if digests[rel] != b"-" else "-") for rel in AUDIT_STEPS})
+    return out
 
 
 def map_row(m: dict, name: str) -> dict:
@@ -97,17 +145,26 @@ class Facts:
     """This tree's side: per library its key, its closure files' digests and its other inputs by name; the seams.
     BUILD: {library: library build key}; CLOSURES: {library: {closure file: sha256}} (the files the key holds)."""
 
-    def __init__(self, target, mode, flags, m, build, seams, closures, compiler, system, runtime, inputs=None):
+    def __init__(self, target, mode, flags, m, build, seams, closures, compiler, system, runtime, link, inputs=None):
         self.target, self.mode, self.seams, self.closures = target, mode, dict(seams), closures
         self.file, self.key, self.inputs = {}, {}, {}
         for name, build_key in build.items():
-            own = {"tool": TOOL, "compiler": compiler, "map_row": map_row(m, name), "runtime": str(runtime)}
+            own = {"tool": TOOL, "compiler": compiler, "link": link, "map_row": map_row(m, name), "runtime": str(runtime)}
             fields = dict(unit_store.fields_of(target, mode, name, build_key, flags, system), **own)
             self.file[name] = fields["file"]
             self.key[name] = bincache.key_of(fields)
-            self.inputs[name] = {str(k): bincache.canonical(v) for k, v in dict(
+            self.inputs[name] = by_name(dict(
                 inputs or {}, target=target, mode=mode, flags=list(flags), system=system,
-                seam=self.seams.get(name, "-"), **own).items()}
+                seam=self.seams.get(name, "-"), **own))
+
+
+def by_name(inputs: dict) -> dict[str, str]:
+    """INPUTS as {name: text}, a table's entries each under "<table>.<entry>", so a cause names the one that moved."""
+    out = {}
+    for k, v in inputs.items():
+        out.update({"%s.%s" % (k, sub): bincache.canonical(x) for sub, x in v.items()} if isinstance(v, dict) and v
+                   else {str(k): bincache.canonical(v)})
+    return out
 
 
 def step_inputs(target, repo) -> dict:
@@ -128,14 +185,14 @@ def tree_facts(m, tree, roots, target, mode, flags, workers) -> Facts:
     tree = Path(tree).resolve()
     compiler = compiler_facts(repo)
     skip = capi_split.identical_key_skip(tree, mode, flags)
-    keys, closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode, flags), workers,
-                                                  skip=skip)
-    files = {name: set(closures[name]) - set(skip) for name in keys}
-    raw = capi_split.file_digests(tree, set().union(*files.values()) if files else (), workers)
+    keys, _closures, seams = core_reach.tree_facts(tree, roots, core_reach.build_common(target, mode, flags), workers,
+                                                   skip=skip)
+    # (audit w755a: the files the KEY holds; core_reach's closures also hold what only a fast-only file imports, which
+    # is in no identical key, so a cause could name a file that caused nothing)
     return Facts(target, mode, flags, m, {n: v["key"] for n, v in keys.items()}, seams,
-                 {name: {rel: raw[rel].hex() for rel in sorted(rels)} for name, rels in files.items()},
+                 {n: v["paths"] for n, v in keys.items()},
                  compiler, unit_store.system_fields(), repo / ".pixi" / "envs" / "default" / "lib",
-                 step_inputs(target, repo))
+                 link_facts(target, mode, repo), step_inputs(target, repo))
 
 
 # ---------------------------------------------------------------- the record of a directory
@@ -236,7 +293,7 @@ def judge(directory, name: str, facts: Facts, lines: dict, passed: dict, name_pr
     if line["file"] != facts.file[name]:
         return "its line names another file"
     if line["key"] != facts.key[name]:
-        return "its key differs"
+        return KEY_DIFFERS
     path = Path(directory) / line["file"]
     if not path.is_file():
         return "its library is gone"
@@ -278,6 +335,9 @@ def cause_lines(facts: Facts, why: dict[str, str], old_files: dict, old_inputs: 
         out += ["REBUILD %s: input %s changed" % (name, k) for k in others]
         for k in others:
             reach.setdefault("input " + k, []).append(name)
+        if not files and not others and why[name] == KEY_DIFFERS:
+            # (never expected: every input of the key is recorded by name; said, so that a compile always has a cause)
+            out.append("REBUILD %s: no recorded input differs from the earlier build's" % name)
     ranked = sorted(reach.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     return out, ["CAUSE %s -> %d libraries: %s" % (rel, len(names), ",".join(names)) for rel, names in ranked]
 

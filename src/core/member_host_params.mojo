@@ -1335,7 +1335,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
     state = made.state
     swap(record, made.record)
     # what the caller gave the old record beside its values (a search's grid and folds: audit-p3-e1c A5)
-    record.carry_given(made.record)
+    _record_carry_given(record, made.record)
     if fitted or held_walk:
         # lane w66-py99 (box job cpc1-0010, conv_c.py99_*_refused_settings_keep_the_fit): the values this set_params
         # changed are carried with the fit but the fit's model file may not give them back (a sequential forest's file
@@ -1347,7 +1347,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             if _at(record.set_keys, given_keys[i]) < 0:
                 record.set_keys.append(given_keys[i].copy())
     if len(grid_keys) > 0:
-        _swap_grid(record, made.record)  # a grid given whole replaces the kept one (carry_given swapped the old in)
+        _swap_grid(record, made.record)  # a grid given whole replaces the kept one (the carry swapped the old in)
     if cv_given:
         _drop_folds(record)  # a new cv: the explicit folds of the old one no longer apply
     # a replacement that waited on the old record is superseded by this one (its values were the merge's base)
@@ -1533,6 +1533,33 @@ def _free_kept_made(handles: List[Int]):
             member_state_release(handles[k])
         except:
             pass
+
+
+def _record_carry_given(mut record: MemberSchemaRecord, mut old: MemberSchemaRecord):
+    """After set_params swapped a new record in (`old` is the state's previous record): the param_grid entries
+    and the explicit folds given AFTER construction (mojolearn_estimator_grid / _folds) are the state's, not its
+    named values', so they stay (audit-p3-e1c A5: a search lost its grid here and searched ParameterGrid({}) at
+    its next fit). Swaps, no copy. Once per set_params. (Was the record's method `carry_given`, moved unchanged to its
+    one caller's module by lane w755a: what a set_params keeps is edited here, not in the 22 libraries of the record.)"""
+    swap(record.grid_dicts, old.grid_dicts)
+    swap(record.grid_keys, old.grid_keys)
+    swap(record.grid_counts, old.grid_counts)
+    swap(record.grid_values, old.grid_values)
+    swap(record.fold_train, old.fold_train)
+    swap(record.fold_train_ends, old.fold_train_ends)
+    swap(record.fold_test, old.fold_test)
+    swap(record.fold_test_ends, old.fold_test_ends)
+    record.grid_listed = old.grid_listed  # lane wire6 (audit-move-a W3): moves with the grid
+    record.fit_epoch = old.fit_epoch + 1  # lane p1b2 W8: a cached device copy of the old record's fit is never reused
+    # lane wire5-core (interface version 14): the carried fit's y rank / dtype (core-labels-out) and its kept feature
+    # names (core-admission row 32) stay with it, as the fitted blocks do (two words and a swap)
+    record.y_matrix = old.y_matrix
+    record.y_dtype = old.y_dtype
+    record.copied = old.copied  # and whether the fit's input was copied (input_copied_ answered False after)
+    swap(record.feature_names, old.feature_names)
+    record.feature_names_mode = old.feature_names_mode  # lane wire6 (audit-move-a W1): the names' convention
+    if len(old.kept_arrays) > 0:
+        record.keep_arrays_of(old)  # lane wire-core3: the kept copied arrays the new values still view
 
 
 def _swap_grid(mut a: MemberSchemaRecord, mut b: MemberSchemaRecord):

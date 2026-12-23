@@ -306,8 +306,8 @@ def build_steps() -> tuple[str, ...]:
 
 def keys_from_tree(tree: Path, roots: list[tuple[str, str]], common: bytes, workers: int,
                    adj: dict | None = None, skip=()) -> dict[str, dict]:
-    """{library: {"key", "files"}} over a staged `tree` (module note THE LIBRARY BUILD KEY): "front" and every unit of
-    `roots`. A unit's key also holds its seam with the front (when the front is a root). `skip`: `tree_facts`."""
+    """{library: {"key", "files", "paths"}} over a staged `tree` (module note THE LIBRARY BUILD KEY): "front" and every
+    unit of `roots`; "paths" is {file the key holds: its sha256}. A unit's key also holds its seam with the front (when the front is a root). `skip`: `tree_facts`."""
     return tree_facts(tree, roots, common, workers, adj, skip)[0]
 
 
@@ -349,7 +349,9 @@ def tree_facts(tree: Path, roots: list[tuple[str, str]], common: bytes, workers:
             h.update(rel.encode() + b"\0" + sha[rel].encode())
         if name != "front":
             h.update(b"seam\0" + seams.get(name, "-").encode())
-        out[name] = {"key": h.hexdigest(), "files": len(files[name])}
+        # ("paths": what tools/ops/unit_reuse.py records, so that a cause names only a file the key holds; w755a)
+        out[name] = {"key": h.hexdigest(), "files": len(files[name]),
+                     "paths": {rel: sha[rel] for rel in sorted(files[name])}}
     return out, theirs, seams
 
 
