@@ -290,14 +290,6 @@ def so_swap(t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, u: F32Ptr, ws: F32Ptr, 
 
 
 @always_inline
-def so_begin(st: I32Ptr):
-    """The state before the first round."""
-    for i in range(SO_STATE):
-        st.unsafe_store(i, Int32(0))
-    st.unsafe_store(SO_AT, Int32(-1))
-
-
-@always_inline
 def _so_count(t: F32Ptr, n: Int, sort: Int, ex: Int, st: I32Ptr):
     """The order done: the wanted eigenvalues counted on the final T, and whether they still lead it (rounding can move
     an eigenvalue across the condition: LAPACK gees)."""
