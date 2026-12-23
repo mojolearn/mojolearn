@@ -238,6 +238,9 @@ def _drop_device(slot: _SlotP):
 #: means, the two stds and the weights (the other blocks export empty); its operations fit and transform (each in its
 #: paired form too): the weights project, there is no coef, loading or rotation.
 comptime PLS_KIND_SVD = 3
+#: `route.flags` bit of a PLSSVD route (decomposition/member_route_rows_fam2e.mojo `pls_route_row`, once per
+#: construction): what a capability question of a state reads its kind from. Not a kit word.
+comptime PLS_ROUTE_SVD = 2097152
 
 
 def _name(kind: Int) -> String:
@@ -269,8 +272,9 @@ def _whole(call: _CallP, estimator: String) raises:
 def _kit(route: DeviceRoute) -> DKit:
     """The typed kit of the route's x_decomp image, as the door's
     `decomp_kit_unpack` builds it (one per operation). The store bit
-    (SEQ_ROUTE_STORE) is not a kit word."""
-    return DKit(route.entry, (route.flags & 1) != 0, (route.flags & 2) != 0, (route.flags & ~SEQ_ROUTE_STORE) >> 2)
+    (SEQ_ROUTE_STORE) and PLS_ROUTE_SVD are not kit words."""
+    return DKit(route.entry, (route.flags & 1) != 0, (route.flags & 2) != 0,
+                (route.flags & ~(SEQ_ROUTE_STORE | PLS_ROUTE_SVD)) >> 2)
 
 
 comptime PLS_STORE_PREFIX = "x_decomp"
@@ -694,8 +698,8 @@ def _pls_member(operation: Int, address: Int) raises -> Int:
         # has its own lock; the image's contexts are used only under the
         # device-work lock (`member_call`). No process-wide state is left for
         # the process lock to guard, so its C calls take none.
-        if call[].state != 0 and _SlotP(unsafe_from_address=_STORE.lookup(call[].state))[].kind == PLS_KIND_SVD:
-            # kind-exact: PLSSVD only projects
+        if call[].state != 0 and (call[].route.flags & PLS_ROUTE_SVD) != 0:
+            # kind-exact: PLSSVD only projects. Its route says so (one bit test; no store lookup for any kind)
             return (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
                 | MEMBER_CAN_MULTI_OUTPUT | MEMBER_GIL_FREE | _rows_bits(call))
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_INVERSE_TRANSFORM

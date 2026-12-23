@@ -65,11 +65,13 @@ def pls_host_admit(operation: Int, x: MemberMatrix, y: MemberMatrix, est: String
       X finite (`_pls_input_deferred` -> admit_x_unrecorded; a GPU kit tests a deferred X on its upload in the
         same words, core/decomp_kit_run.mojo `borrow_tested`): every operation (fit, predict, transform,
         inverse_transform);
-      y finite at a fit ("Input y contains NaN or infinity (<estimator>).", the door's `public_target` refusal).
+      y finite at a fit ("Input y contains NaN or infinity (<estimator>).", the door's `public_target` refusal), and
+        at transform(X, y), as scikit-learn's _PLS.transform and PLSSVD.transform check it (`check_array(y)`): a
+        non-finite y gave non-finite scores. No y: no pass.
     Left to the member (decomposition/pls_member.mojo `_fit`, on every path): the sample counts of X and y, n >= 2,
     1 <= n_components <= bound, the query widths. `y is None` is the C API's missing required input."""
     _finite_or_refuse(x, est, "X")
-    if operation == MEMBER_OP_FIT:
+    if operation == MEMBER_OP_FIT or (operation == MEMBER_OP_TRANSFORM and y.rows > 0):
         _finite_or_refuse(y, est, "y")
 
 
