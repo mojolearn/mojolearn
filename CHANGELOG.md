@@ -54,8 +54,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `add_param_group` read and write them on the GPU. One call's tensors are all on the device or all on the host.
   `GradScaler`'s `unscale_` and `step` take them for every optimizer: the gradients are unscaled in place on the GPU,
   and one word (whether a gradient was inf or NaN) is read back to decide the step, as PyTorch's does.
-  `step_accumulated`, the replica steps and `params_to_device` take host arrays and refuse a device tensor in words; so
-  does an optimizer constructed with `amsgrad=True`, and `Adafactor` in `fast`.
+  `step_accumulated` and `step_all_reduce` combine device gradients on the GPU, over arrays and over a model, and
+  `params_to_device`, `step_device`, `params_to_host`, `grads_to_device` and `grads_to_host` move device tensors without
+  a host copy; `step_device` takes device gradients whether the parameters came from the host or the GPU. Every optimizer
+  takes them in both modes, `Adam(amsgrad=True)` and `Adafactor` of a `fast` library included.
+- An optimizer's parameter that becomes NaN holds the same NaN word on every GPU and CPU in `identical` mode.
+- `step_all_reduce` of an optimizer over a model keeps the model's parameters on the GPU between steps.
 - `GradScaler.unscale_` refuses a second call before `update()` without touching the gradients, and a scaler made with
   `enabled=False` leaves them as they are, on a GPU gradient as on a host one.
 - A function given `out` returns that array in Python, as SciPy does (`special.expit(x, out=out)` returned None).
