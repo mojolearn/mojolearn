@@ -153,6 +153,7 @@ from gbdt.methods.greedy_subsets_searcher.split_properties_helper import (
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_CONSTRAINED,
     NS_VARIANT_DRAWN,
+    NS_VARIANT_DRAWN_CONSTRAINED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     TAllowedRows,
@@ -917,7 +918,7 @@ struct TDepthwiseWorkspace(Movable):
     # lane gbdt-constraints-2: the constrained fit's device state, built by
     # the constrained instantiation only; empty (no allocation) otherwise
     var cons: List[TConstraintWorkspace]
-    # lane w707b: the drawn-row counts of an NS_VARIANT_DRAWN fit, likewise
+    # lane w707b: the drawn-row counts of an NS_VARIANT_DRAWN* fit, likewise
     var drawn: List[TDrawnRows]
 
     def __init__(
@@ -2189,16 +2190,28 @@ def fit_non_symmetric_tree[
     #       `min_leaf_size` counts a leaf's drawn rows
     #       (kernel/drawn_rows.mojo): one more launch and copy a round,
     #       inside the wait for the leaf sizes.
+    #   NS_VARIANT_DRAWN_CONSTRAINED  (lane w707c) NS_VARIANT_CONSTRAINED
+    #       with that count.
     comptime constrained = ns_variant != NS_VARIANT_PLAIN
-    comptime count_drawn = ns_variant == NS_VARIANT_DRAWN
-    comptime hessian_guard = ns_variant == NS_VARIANT_HESSIAN_GUARD or count_drawn
-    comptime cons_full = ns_variant == NS_VARIANT_CONSTRAINED
+    comptime count_drawn = (
+        ns_variant == NS_VARIANT_DRAWN
+        or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
+    )
+    comptime hessian_guard = (
+        ns_variant == NS_VARIANT_HESSIAN_GUARD
+        or ns_variant == NS_VARIANT_DRAWN
+    )
+    comptime cons_full = (
+        ns_variant == NS_VARIANT_CONSTRAINED
+        or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
+    )
     comptime assert (
         ns_variant == NS_VARIANT_PLAIN
         or ns_variant == NS_VARIANT_HESSIAN_GUARD
         or ns_variant == NS_VARIANT_CONSTRAINED
         or ns_variant == NS_VARIANT_DRAWN
-    ), "fit_non_symmetric_tree: ns_variant is one of the four NS_VARIANT_*"
+        or ns_variant == NS_VARIANT_DRAWN_CONSTRAINED
+    ), "fit_non_symmetric_tree: ns_variant is one of the five NS_VARIANT_*"
     var min_child_hessian = Float32(-1.0)
     # read by the NS_VARIANT_CONSTRAINED instantiation only
     var cons_shaping = False  # value bounds or allowed sets go down the tree
@@ -2395,11 +2408,12 @@ def fit_non_symmetric_tree[
         if cons_shaping:
             dws[0].cons[0].begin_tree(ctx)
     comptime if count_drawn:
-        if len(cons_spec) != 0:
-            raise Error(
-                "fit_non_symmetric_tree: the drawn-row count takes no split"
-                " constraints"
-            )
+        comptime if not cons_full:
+            if len(cons_spec) != 0:
+                raise Error(
+                    "fit_non_symmetric_tree: split constraints with the"
+                    " drawn-row count run in NS_VARIANT_DRAWN_CONSTRAINED"
+                )
         if len(dws[0].drawn) == 0:
             dws[0].drawn.append(TDrawnRows(ctx, max_leaves, n_rows))
 
@@ -3436,10 +3450,10 @@ def fit_non_symmetric_tree[
             # constrained kernels (same grid, same record layout, so the
             # fold below is unchanged). lane gbdt-constraints-3: the choice
             # is COMPTIME (`cons_full` is `ns_variant ==
-            # NS_VARIANT_CONSTRAINED`): the other two instantiations hold
+            # NS_VARIANT_CONSTRAINED`, or its drawn-row form): the others hold
             # only the `else` arm, which is the launch chain as it was (one
             # indent deeper), with the child-Hessian rejection compiled into
-            # its kernels for NS_VARIANT_HESSIAN_GUARD alone.
+            # its kernels for NS_VARIANT_HESSIAN_GUARD and NS_VARIANT_DRAWN.
             comptime if cons_full:
                 ref cw = dws[0].cons[0]
                 var cons_l2 = (
@@ -4460,8 +4474,8 @@ def fit_non_symmetric_tree[
             comptime if count_drawn:
                 # home with the sizes, in the wait below
                 dws[0].drawn[0].enqueue(
-                    ctx, len(leaves), sm_count, stats, row_index, use_ridx,
-                    p_off, p_sz,
+                    ctx, len(leaves), sm_count, stats, stat_count * n_rows,
+                    row_index, use_ridx, p_off, p_sz,
                 )
                 mgr.stream_kernel()
             if not level_synced:
@@ -4984,9 +4998,9 @@ def fit_non_symmetric_tree_selected[
     cons_spec: List[TSplitConstraints],
 ) raises -> TNonSymmetricTree:
     """The boosting loop's entry (lanes gbdt-constraints-2 and -3): per tree,
-    one compare for a plain fit (two for a child-Hessian one, three for the
-    others) on the value the fit resolved once (`ns_variant_for`, or the stage
-    driver's NS_VARIANT_DRAWN), between the four instantiations of
+    one compare for a plain fit (two for a child-Hessian one, three for a
+    constrained one, four where the drawn rows are counted) on the value the
+    fit resolved once (`ns_variant_for`), between the five instantiations of
     `fit_non_symmetric_tree`. NS_VARIANT_PLAIN, tested first, is the
     instantiation that has none of the constraint code."""
     if variant == NS_VARIANT_PLAIN:
@@ -5038,6 +5052,29 @@ def fit_non_symmetric_tree_selected[
             device_plan=device_plan,
             cons_spec=cons_spec,
         )
+    if variant == NS_VARIANT_CONSTRAINED:
+        return fit_non_symmetric_tree[hist2_smem_mode, NS_VARIANT_CONSTRAINED](
+            ctx,
+            n_rows,
+            fold_counts,
+            options,
+            cindex,
+            stats,
+            row_index,
+            weight_magnitude,
+            gradient_magnitude,
+            ws,
+            dws,
+            trace,
+            one_hot=one_hot,
+            approx_dim=approx_dim,
+            multiclass_optimization=multiclass_optimization,
+            random_seed=random_seed,
+            tag_prefix=tag_prefix,
+            mags_dev=mags_dev,
+            device_plan=device_plan,
+            cons_spec=cons_spec,
+        )
     if variant == NS_VARIANT_DRAWN:
         return fit_non_symmetric_tree[hist2_smem_mode, NS_VARIANT_DRAWN](
             ctx,
@@ -5061,7 +5098,9 @@ def fit_non_symmetric_tree_selected[
             device_plan=device_plan,
             cons_spec=cons_spec,
         )
-    return fit_non_symmetric_tree[hist2_smem_mode, NS_VARIANT_CONSTRAINED](
+    return fit_non_symmetric_tree[
+        hist2_smem_mode, NS_VARIANT_DRAWN_CONSTRAINED
+    ](
         ctx,
         n_rows,
         fold_counts,

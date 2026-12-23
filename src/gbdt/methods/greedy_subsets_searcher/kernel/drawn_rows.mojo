@@ -1,11 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE DRAWN ROWS OF A LEAF (lane w707b): how many of a leaf's rows the tree's sample holds. scikit-learn's trees see
-only the rows of positive weight (sklearn/tree/_splitter.pyx `Splitter.init`: "Only work with positively weighted
-samples"), so under subsample < 1, where a row left out weighs 0, `min_samples_split` counts the drawn rows alone. The
-searcher keeps every row in the partition with a zero weight (gbdt/gpu_util/kernel/bootstrap.mojo, DEVIATION 69), so a
-leaf's size is the count of all of them. Asked by NS_VARIANT_DRAWN fits only (structure_searcher_options.mojo); the
-host twin is `_leaf_drawn_rows` of gbdt/host/gbdt_oracle_depthwise.mojo. Integer counts: the same in any order."""
+"""THE DRAWN ROWS OF A LEAF (lane w707b): how many of a leaf's rows the tree's sample holds. The searcher keeps every row
+in the partition, a row the draw left out with a zero weight (gbdt/gpu_util/kernel/bootstrap.mojo, DEVIATION 69), so a
+leaf's size is the count of all of them; `min_leaf_size` counts the sample's alone in both references:
+
+- scikit-learn's trees hold the rows of nonzero weight (sklearn/tree/_splitter.pyx `Splitter.init`: "Only work with
+  positively weighted samples"), so `min_samples_split` counts the rows whose sample weight times draw is not 0: the
+  searcher's weight plane (`GbdtStageOptions.drawn_rows`, gbdt/methods/stage_boosting.mojo);
+- CatBoost's partition holds the rows whose draw is not 0, whatever their own weight (cuda/gpu_data/bootstrap.h
+  `BootstrapAndFilter` filters by the draws), so the booster's `min_data_in_leaf` under Bernoulli or Poisson sampling
+  counts those (lane w707c): the plane of the draws behind the searcher's own planes, which the bootstrap wrote
+  (`BOOTSTRAP_KEEP_DRAWS`), in row order throughout the tree.
+
+Asked by the NS_VARIANT_DRAWN* fits only (structure_searcher_options.mojo); the host twin is `_leaf_drawn_rows` of
+gbdt/host/gbdt_oracle_depthwise.mojo. Integer counts: the same in any order."""
 from std.atomic import Atomic
 from max.gpu import block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
@@ -17,15 +25,16 @@ comptime DRAWN_ROWS_BLOCK = 256
 
 def drawn_rows_kernel(
     weights: MutPointer[Float32, MutAnyOrigin],
+    plane_start: Int64,
     row_index: MutPointer[UInt32, MutAnyOrigin],
     through_index: Int32,
     p_off: MutPointer[UInt32, MutAnyOrigin],
     p_sz: MutPointer[UInt32, MutAnyOrigin],
     drawn: MutPointer[UInt32, MutAnyOrigin],
 ):
-    """Block (x, y): leaf y's positions x * 256 + t, grid-stride; each thread adds the nonzero weights it met to
-    `drawn[y]` once. `weights` is the searcher's weight plane: by position, or by row through `row_index` where the
-    planes stay put and only the index is permuted."""
+    """Block (x, y): leaf y's positions x * 256 + t, grid-stride; each thread adds the nonzero words it met to
+    `drawn[y]` once. The words are the plane of `weights` that starts at `plane_start`: by position, or by row through
+    `row_index` where the plane stays put and only the index is permuted."""
     var leaf = Int(block_idx.y)
     var first = Int(p_off[leaf])
     var size = Int(p_sz[leaf])
@@ -36,7 +45,7 @@ def drawn_rows_kernel(
         var at = first + i
         if through_index != Int32(0):
             at = Int(row_index[at])
-        if weights[at] != Float32(0.0):
+        if weights[Int(plane_start) + at] != Float32(0.0):
             mine += UInt32(1)
         i += stride
     if mine != UInt32(0):
@@ -65,18 +74,22 @@ struct TDrawnRows(Movable):
         ctx: DeviceContext,
         n_leaves: Int,
         sm_count: Int,
-        mut weights: DeviceBuffer[DType.float32],
+        mut stats: DeviceBuffer[DType.float32],
+        own_planes: Int,
         mut row_index: DeviceBuffer[DType.uint32],
         through_index: Bool,
         mut p_off: DeviceBuffer[DType.uint32],
         mut p_sz: DeviceBuffer[DType.uint32],
     ) raises:
         """The counts of leaves 0 .. n_leaves - 1 into `home`, enqueued: `rows` reads them after the caller's next
-        wait."""
+        wait. `own_planes`: the words of the searcher's own planes in `stats`; where more follow, they are the draws,
+        in row order, and are what is counted, else the weight plane (`through_index`: it is in row order too)."""
+        var kept = len(stats) > own_planes
         enqueue_fill(ctx, self.counts, UInt32(0))
         ctx.enqueue_function[drawn_rows_kernel](
-            weights.unsafe_ptr(), row_index.unsafe_ptr(), Int32(1) if through_index else Int32(0), p_off.unsafe_ptr(),
-            p_sz.unsafe_ptr(), self.counts.unsafe_ptr(),
+            stats.unsafe_ptr(), Int64(own_planes if kept else 0), row_index.unsafe_ptr(),
+            Int32(1) if (kept or through_index) else Int32(0), p_off.unsafe_ptr(), p_sz.unsafe_ptr(),
+            self.counts.unsafe_ptr(),
             grid_dim=(split_points_grid_x(n_leaves, sm_count), n_leaves, 1), block_dim=(DRAWN_ROWS_BLOCK, 1, 1),
         )
         ctx.enqueue_copy(dst_buf=self.home, src_buf=self.counts)
@@ -91,7 +104,7 @@ struct TDrawnRows(Movable):
         """`enqueue` of a tree's root: every row, the weights in row order (the row index is not read)."""
         enqueue_fill(ctx, self.counts, UInt32(0))
         ctx.enqueue_function[drawn_rows_kernel](
-            weights.unsafe_ptr(), row_index.unsafe_ptr(), Int32(0), self.root_offset.unsafe_ptr(),
+            weights.unsafe_ptr(), Int64(0), row_index.unsafe_ptr(), Int32(0), self.root_offset.unsafe_ptr(),
             self.root_size.unsafe_ptr(), self.counts.unsafe_ptr(),
             grid_dim=(split_points_grid_x(1, sm_count), 1, 1), block_dim=(DRAWN_ROWS_BLOCK, 1, 1),
         )
