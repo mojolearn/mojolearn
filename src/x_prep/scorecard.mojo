@@ -31,7 +31,15 @@ group's IV plus the best value with g - 1 groups ending at a - 1 whose last grou
 visits every partition once and its maximum is the optimum over all contiguous partitions of the prebins that
 satisfy the constraints. Limits, stated: (1) optimality is relative to the prebins, as in optbinning; (2) the IV is
 float32 through the portable forms, and two partitions whose float32 totals are equal are separated by the first in
-the recurrence's order (fewer groups first, then the lower last-group start, then phase 0); (3) "peak" and "valley"
+the recurrence's order (fewer groups first, then the lower last-group start, then phase 0). max_pvalue (lane w777) is
+optbinning's test between bins, the two-sample z test of their event rates: two bins whose p-value is above it may
+not both be in the binning. Of consecutive bins (`max_pvalue_policy='consecutive'`) it is one more condition of the
+recurrence's step. Of all pairs ('all') it is no property of consecutive groups, so the recurrence's table becomes the
+bound of an exact search: the partitions are walked from their last group back (`_dp_all`), a branch left when its
+IV so far plus the table's best for the prebins before it does not exceed the best partition found. The answer is
+the optimum (status OPTIMAL). The work can grow with the number of partitions when many pairs fail the test, so the
+walk of one trend takes at most SC_ALL_VISITS turns; one that needs more returns the best binning it found, with
+optbinning's status FEASIBLE (UNKNOWN when it found none); (3) "peak" and "valley"
 admit the monotone sequences as their limiting case; "auto" is the best of ascending, descending, peak and valley
 (optbinning's "auto" uses a trained heuristic; "auto_asc_desc" is the best of ascending and descending, as
 optbinning's); (4) the state table is max_n_bins x max_n_prebins^2 x 2 words per feature.
@@ -74,6 +82,13 @@ comptime SC_KIND_CATEGORICAL = 1
 comptime SC_STATUS_OPTIMAL = 0
 comptime SC_STATUS_INFEASIBLE = 1
 comptime SC_STATUS_NO_VALUES = 2
+# optbinning's words of a solver stopped by its limit, here SC_ALL_VISITS: a binning found, or none
+comptime SC_STATUS_FEASIBLE = 3
+comptime SC_STATUS_UNKNOWN = 4
+#: the turns of one trend's `_dp_all` (max_pvalue_policy 'all'). A turn reads at most 2 max_n_prebins states of the
+#: table, so a feature's unit is bounded whatever the data; the count is of steps, never of time, so every column
+#: stops at the same one
+comptime SC_ALL_VISITS = 1 << 20
 
 # the binning plan words (q, Int32): the request's integers of SC_OP_BIN_FIT (x_prep/scorecard_table.mojo)
 comptime SCQ_N = 0
@@ -94,6 +109,8 @@ comptime SCQ_HAS_CAT = 14
 comptime SCQ_MAX_EV = 15
 comptime SCQ_MAX_NEV = 16
 comptime SCQ_WORDS = 17
+# the plan's float words (qf): min_event_rate_diff, max_pvalue's critical z squared (0: None), 1 for the policy 'all'
+comptime SCQF_WORDS = 3
 
 # the per-feature integer outputs (header words, then 3 words per table row: count, event, non-event)
 comptime SCO_NBINS = 0
@@ -143,17 +160,17 @@ def sc_dp_words(max_nb: Int, m_max: Int) -> Int:
 @always_inline
 def sc_wi_stride(n: Int, max_nb: Int, m_max: Int, has_cat: Int) -> Int:
     """Integer scratch words per feature: atom counts T and E (n each), the categorical order (n when any feature is
-    categorical), the prebins (T, E, start, prefix T, prefix E, flags, leaves lo / hi / cut), two group lists and
-    the recurrence's back pointers."""
+    categorical), the prebins (T, E, start, prefix T, prefix E, flags, leaves lo / hi / cut), two group lists,
+    `_dp_all`'s three lists of a level and the recurrence's back pointers."""
     var cat_words = n if has_cat != 0 else 0
-    return 2 * n + cat_words + 9 * (m_max + 2) + 2 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
+    return 2 * n + cat_words + 9 * (m_max + 2) + 5 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
 
 
 @always_inline
 def sc_wf_stride(n: Int, max_nb: Int, m_max: Int) -> Int:
-    """Float scratch words per feature: the atom values (n), the prebin cut values, the leaf improvements and the
-    recurrence's values."""
-    return n + 2 * (m_max + 2) + sc_dp_words(max_nb, m_max)
+    """Float scratch words per feature: the atom values (n), the prebin cut values, the leaf improvements,
+    `_dp_all`'s two lists of a level and the recurrence's values."""
+    return n + 2 * (m_max + 2) + 2 * (max_nb + 1) + sc_dp_words(max_nb, m_max)
 
 
 # ---------------------------------------------------------------- small helpers
@@ -284,6 +301,8 @@ struct ScPlan(Copyable, Movable):
     var max_ev: Int
     var max_nev: Int
     var diff: Float32
+    var z2: Float32  # max_pvalue's critical z squared (0: no test)
+    var all_pairs: Bool  # max_pvalue_policy 'all'
 
 
 @always_inline
@@ -291,7 +310,8 @@ def sc_plan(q: ScI, qf: ScF) -> ScPlan:
     return ScPlan(Int(q[SCQ_N]), Int(q[SCQ_D]), Int(q[SCQ_S]), Int(q[SCQ_METHOD]), Int(q[SCQ_M]),
                   Int(q[SCQ_MIN_PREBIN]), Int(q[SCQ_MIN_BIN]), Int(q[SCQ_MAX_BIN]), Int(q[SCQ_MIN_NB]),
                   Int(q[SCQ_MAX_NB]), Int(q[SCQ_TREND]), Int(q[SCQ_MIN_EV]), Int(q[SCQ_MIN_NEV]),
-                  Int(q[SCQ_CAT_MIN]), Int(q[SCQ_HAS_CAT]), Int(q[SCQ_MAX_EV]), Int(q[SCQ_MAX_NEV]), qf[0])
+                  Int(q[SCQ_CAT_MIN]), Int(q[SCQ_HAS_CAT]), Int(q[SCQ_MAX_EV]), Int(q[SCQ_MAX_NEV]), qf[0],
+                  qf[1], qf[2] != Float32(0))
 
 
 @fieldwise_init
@@ -399,18 +419,119 @@ def _allowed(trend: Int, ph2: Int, ph: Int, er_a: Float32, er_c: Float32, diff: 
     return diff <= Float32(0) or abs(up) >= diff
 
 
+@always_inline
+def _apart(a: Int, b: Int, c: Int, d: Int, ct: ScI, ce: ScI, z2: Float32) -> Bool:
+    """Do groups [a, b] and [c, d] pass optbinning's test of two proportions? z = (p1 - p2) / sqrt(p (1 - p)
+    (1 / n1 + 1 / n2)), p the event rate of both together, apart when z^2 >= z2. (Each group holds an event and a
+    non-event: `_group_ok`, so the variance is positive.)"""
+    var n1 = Int(ct[b + 1]) - Int(ct[a])
+    var e1 = Int(ce[b + 1]) - Int(ce[a])
+    var n2 = Int(ct[d + 1]) - Int(ct[c])
+    var e2 = Int(ce[d + 1]) - Int(ce[c])
+    var gap = sub(div(_f32(e1), _f32(n1)), div(_f32(e2), _f32(n2)))
+    var p = div(_f32(e1 + e2), _f32(n1 + n2))
+    var var_ = mul(mul(p, sub(Float32(1), p)), add(div(Float32(1), _f32(n1)), div(Float32(1), _f32(n2))))
+    return div(mul(gap, gap), var_) >= z2
+
+
 @fieldwise_init
 struct ScDp(Copyable, Movable):
     var found: Bool
     var value: Float32
     var groups: Int
+    var whole: Bool  # every partition was visited or ruled out (False: `_dp_all` met SC_ALL_VISITS)
 
 
 @always_inline
-def _dp(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
+def _dp_all(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
+            gout: ScI, level: ScI, sums: ScF) -> ScDp:
+    """max_pvalue_policy 'all' (module docstring): the best partition whose every two groups are apart, by a depth-first
+    walk from the last group back over the states `_dp[True]` left in dpv / back. Level k (0: the last group) holds its
+    first prebin, its phase and the next predecessor to try in `level` (three lists of max_nb + 1), and the IV of the
+    groups chosen up to it and its own IV in `sums` (two lists). At most SC_ALL_VISITS turns of the walk, a step into a
+    group or back out of one; past them the best partition so far is returned, `whole` False."""
+    var left = SC_ALL_VISITS
+    var mm = plan.m_max
+    var w = plan.max_nb + 1
+    var phase = level + w
+    var next_ = level + 2 * w
+    var own = sums + w
+    var nph = 2 if (trend == SC_TREND_PEAK or trend == SC_TREND_VALLEY) else 1
+    var found = False
+    var best = Float32(0)
+    var bg = 0
+    for g in range(max(1, plan.min_nb), min(plan.max_nb, m) + 1):
+        for top in range(m * nph):
+            var ix = (((g - 1) * mm + top // nph) * mm + (m - 1)) * 2 + top % nph
+            if Int(back[ix]) == -2 or (found and not (dpv[ix] > best)):
+                continue
+            var k = 0
+            level[0] = Int32(top // nph)
+            phase[0] = Int32(top % nph)
+            next_[0] = Int32(0)
+            own[0] = sc_row_stats(Int(ce[m]) - Int(ce[top // nph]), Int(ct[m]) - Int(ct[top // nph]), e_tot, ne_tot).iv
+            sums[0] = own[0]
+            while k >= 0:
+                if left == 0:
+                    return ScDp(found, best, bg, False)
+                left -= 1
+                if k == g - 1:
+                    # a whole partition: its IV folded from the first group on, as the recurrence folds it
+                    var v = own[k]
+                    for r in range(k - 1, -1, -1):
+                        v = add(v, own[r])
+                    if not found or v > best:
+                        found = True
+                        best = v
+                        bg = g
+                        for r in range(g):
+                            gout[g - 1 - r] = level[r]
+                    k -= 1
+                    continue
+                var a = Int(level[k])
+                var b = (Int(level[k - 1]) if k > 0 else m) - 1
+                var er_c = _group_er(a, b, ct, ce)
+                var it = Int(next_[k])
+                var stepped = False
+                while it < a * nph:
+                    var a2 = it // nph
+                    var ph2 = it % nph
+                    it += 1
+                    var pix = (((g - 2 - k) * mm + a2) * mm + (a - 1)) * 2 + ph2
+                    if Int(back[pix]) == -2:
+                        continue
+                    if found and not (add(dpv[pix], sums[k]) > best):
+                        continue
+                    if not _allowed(trend, ph2, Int(phase[k]), _group_er(a2, a - 1, ct, ce), er_c, plan.diff):
+                        continue
+                    var apart = True
+                    for r in range(k + 1):  # against every group chosen
+                        var last = (Int(level[r - 1]) if r > 0 else m) - 1
+                        if not _apart(a2, a - 1, Int(level[r]), last, ct, ce, plan.z2):
+                            apart = False
+                            break
+                    if not apart:
+                        continue
+                    next_[k] = Int32(it)
+                    k += 1
+                    level[k] = Int32(a2)
+                    phase[k] = Int32(ph2)
+                    next_[k] = Int32(0)
+                    own[k] = sc_row_stats(Int(ce[a]) - Int(ce[a2]), Int(ct[a]) - Int(ct[a2]), e_tot, ne_tot).iv
+                    sums[k] = add(sums[k - 1], own[k])
+                    stepped = True
+                    break
+                if not stepped:
+                    k -= 1
+    return ScDp(found, best, bg, True)
+
+
+@always_inline
+def _dp[PAIRS: Bool](trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: ScI, dpv: ScF, back: ScI,
         gout: ScI) -> ScDp:
     """The exact recurrence (module docstring) for one trend over m prebins; on success the group starts (prebin
-    indices, ascending) are in gout[0 : groups]."""
+    indices, ascending) are in gout[0 : groups]. PAIRS: two consecutive groups must also be apart by max_pvalue's test
+    (a compile-time choice: a fit without it runs none of it)."""
     var mm = plan.m_max
     var g_hi = min(plan.max_nb, m)
     var nph = 2 if (trend == SC_TREND_PEAK or trend == SC_TREND_VALLEY) else 1
@@ -442,6 +563,9 @@ def _dp(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: 
                     var bestv = Float32(0)
                     var barg = -2
                     for a2 in range(a):
+                        comptime if PAIRS:
+                            if not _apart(a2, a - 1, a, b, ct, ce, plan.z2):
+                                continue
                         var er_a = _group_er(a2, a - 1, ct, ce)
                         for ph2 in range(nph):
                             var pix = (((g - 1) * mm + a2) * mm + (a - 1)) * 2 + ph2
@@ -476,7 +600,7 @@ def _dp(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: 
                     bph = ph
                     found = True
     if not found:
-        return ScDp(False, Float32(0), 0)
+        return ScDp(False, Float32(0), 0, True)
     # back from the last group to the first
     var tg = bg
     var ta = ba
@@ -492,7 +616,7 @@ def _dp(trend: Int, m: Int, plan: ScPlan, e_tot: Int, ne_tot: Int, ct: ScI, ce: 
         ta = arg // 2
         tph = arg - 2 * (arg // 2)
         tg -= 1
-    return ScDp(True, best, bg)
+    return ScDp(True, best, bg, True)
 
 
 def sc_bin_fit_unit(j: Int, x: ScF, y: ScI, kinds: ScI, special: ScF, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: ScF,
@@ -581,11 +705,13 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
     var leaf_cut = leaf_hi + (mm + 2)
     var gcur = leaf_cut + (mm + 2)
     var gbest = gcur + (bmax + 1)
-    var back = gbest + (bmax + 1)
+    var level = gbest + (bmax + 1)
+    var back = level + 3 * (bmax + 1)
     var av = wf + j * sc_wf_stride(n, bmax, mm)
     var pv = av + n
     var limp = pv + (mm + 2)
-    var dpv = limp + (mm + 2)
+    var sums = limp + (mm + 2)
+    var dpv = sums + 2 * (bmax + 1)
     var na = 0
     var k0 = 0
     while k0 < cnt:
@@ -757,12 +883,20 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
         elif plan.trend == SC_TREND_AUTO_ASC_DESC:
             tries = 2
         var have = False
+        var proved = True
         var bestv = Float32(0)
         for tr in range(tries):
             var trend = plan.trend
             if tries > 1:
                 trend = SC_TREND_ASCENDING + tr
-            var res = _dp(trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
+            var res: ScDp
+            if plan.z2 > Float32(0):
+                res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
+                if plan.all_pairs and res.found:
+                    res = _dp_all(trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur, level, sums)
+            else:
+                res = _dp[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
+            proved = proved and res.whole
             if res.found and (not have or res.value > bestv):
                 have = True
                 bestv = res.value
@@ -771,9 +905,9 @@ def sc_bin_fit_sorted(j: Int, kinds: ScI, q: ScI, qf: ScF, u: ScU, wi: ScI, wf: 
                 for g in range(ng):
                     gbest[g] = gcur[g]
         if have:
-            status = SC_STATUS_OPTIMAL
+            status = SC_STATUS_OPTIMAL if proved else SC_STATUS_FEASIBLE
         else:
-            status = SC_STATUS_INFEASIBLE
+            status = SC_STATUS_INFEASIBLE if proved else SC_STATUS_UNKNOWN
             ng = 1
             gbest[0] = Int32(0)
         gbest[ng] = Int32(m)

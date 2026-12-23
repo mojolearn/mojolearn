@@ -90,7 +90,7 @@ def _fit(mut x: List[Float32], mut y: List[Int32], n: Int, trend: Int, min_nb: I
     # n, d, s, method, M, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, min_ev, min_nev, cat_min, has_cat,
     # max_ev, max_nev
     var ints: List[Int] = [n, 1, s, SC_PREBIN_QUANTILE, 3, 1, 0, 0, min_nb, 3, trend, 0, 0, 0, 0, 0, 0]
-    var floats: List[Float64] = [0.0]
+    var floats: List[Float64] = [0.0, 0.0, 0.0]
     _ = native_descriptor_call(entry, SC_OP_BIN_FIT, addrs, ints, floats)
     _ = kinds^
     _ = cv^
@@ -364,8 +364,8 @@ def _refused(op: Int, na: Int, np: Int, nf: Int) -> Bool:
 
 def test_table_spans() raises:
     require(SC_OPERATION_COUNT == 9, "nine operations")
-    require(not _refused(SC_OP_BIN_FIT, 8, 17, 1), "BIN_FIT's spans")
-    require(_refused(SC_OP_BIN_FIT, 8, 15, 1), "BIN_FIT with 15 integers")
+    require(not _refused(SC_OP_BIN_FIT, 8, 17, 3), "BIN_FIT's spans")
+    require(_refused(SC_OP_BIN_FIT, 8, 15, 3), "BIN_FIT with 15 integers")
     require(not _refused(SC_OP_LOGIT, 7, 4, 2), "LOGIT's spans")
     require(_refused(SC_OPERATION_COUNT, 0, 0, 0), "an unknown operation")
     require(not _refused(SC_OP_IV_SELECT, 3, 5, 0), "IV_SELECT's spans")

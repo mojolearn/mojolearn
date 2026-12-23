@@ -153,13 +153,24 @@ def oracle_bootstrap_statistic_f32(
         var sxy = host_tree_sum(cxy, n)
         var sxx = host_tree_sum(cxx, n)
         var syy = host_tree_sum(cyy, n)
-        # DEVIATION 1696, replayed: the canonical NaN, not the host's.
-        if sxx == Float32(0.0) or syy == Float32(0.0):
+        # DEVIATION 1696, replayed: the canonical NaN, not the host's, for a constant column (SciPy's equality test).
+        var varies_a = False
+        var varies_b = False
+        for i in range(1, n):
+            varies_a = varies_a or a[i] != a[0]
+            varies_b = varies_b or b2[i] != b2[0]
+        if not varies_a or not varies_b or sxx == Float32(0.0) or syy == Float32(0.0):
             return bitcast[DType.float32](UInt32(0x7FC00000))
-        # DEVIATION 1695, replayed: ONE sqrt of the product.
-        return ftz(
+        # The product scales its deviations by a power of two, which moves no bit at the fixtures' magnitudes, so they
+        # are replayed unscaled; and holds r to [-1, 1].
+        var r_ = ftz(
             identical_div(sxy, ftz(identical_sqrt(ftz(identical_mul(sxx, syy)))))
         )
+        if r_ > Float32(1.0):
+            return Float32(1.0)
+        if r_ < Float32(-1.0):
+            return Float32(-1.0)
+        return r_
 
     if stat == STAT_QUANTILE:
         var s = host_sort_stable(a, 0, n)

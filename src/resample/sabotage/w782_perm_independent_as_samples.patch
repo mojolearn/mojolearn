@@ -1,0 +1,11 @@
+diff --git a/resample/fn_entry.mojo b/resample/fn_entry.mojo
+--- a/resample/fn_entry.mojo
++++ b/resample/fn_entry.mojo
+@@ -537,5 +537,6 @@
+         elif split:
+-            var pairs: List[Int] = [nx, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch, code, 1]
++            # SABOTAGE w782-perm-independent-as-samples (lane w782): the pairs trade, the pool is not reassigned
++            var pairs: List[Int] = [nx, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch, code, 0]
+             _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), Int(y[0]), _out(a, 1), Int(scalars.unsafe_ptr())],
+                        pairs, [f[1]])
+         else:

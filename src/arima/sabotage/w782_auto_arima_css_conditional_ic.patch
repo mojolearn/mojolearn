@@ -1,0 +1,26 @@
+diff --git a/arima/estimator.mojo b/arima/estimator.mojo
+--- a/arima/estimator.mojo
++++ b/arima/estimator.mojo
+@@ -500,7 +500,8 @@
+     # "css" reports the likelihood it maximized, the conditional one; "ml" and "css-ml" the exact one
+     var loglike = _css_loglike_at(
+         ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic
+-    ) if method == ARIMA_METHOD_CSS else _loglike_at(
++        # SABOTAGE w782-auto-arima-css-conditional-ic (lane w782): a search ranks by the conditional likelihood
++    ) if (method == ARIMA_METHOD_CSS or method == 3) else _loglike_at(
+         ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic
+     )
+
+diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
+--- a/arima/host/arima_oracle.mojo
++++ b/arima/host/arima_oracle.mojo
+@@ -1930,7 +1930,8 @@
+     # `_loglike_at`: one more pass at the fitted point, trans = false (the
+     # `_copy_params` arm, no transform and no floor)
+     var loglike: List[Float32]
+-    if method == ARIMA_METHOD_CSS:
++    # SABOTAGE w782-auto-arima-css-conditional-ic (lane w782): a search ranks by the conditional likelihood
++    if method == ARIMA_METHOD_CSS or method == 3:
+         loglike = _css_at(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, fitted)  # `_css_loglike_at`
+     else:
+         var at = _kalman(y_kf, exog_kf, _zeros(1), n_obs_kf, fitted, order_kf, batch_size, 0, False)

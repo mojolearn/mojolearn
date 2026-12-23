@@ -29,7 +29,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from arima.arima_ops_forecast_host import publish_arima_ops_forecast_host
 from arima.arima_ops_host import publish_arima_ops_host
 from arima.host.arima_host_entries import arima_host_fit_into
-from arima.host.mojolearn_arima_host_run import ARIMA_METHOD_MLE
+from arima.impl.css_body import ARIMA_METHOD_MLE
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from arima.arima_entry_table import (
     ARIMA_OP_FIT, ARIMA_OP_FLAGS, ARIMA_OP_FORECAST, ARIMA_OPERATION_COUNT, ARIMA_TABLE_ARIMA,

@@ -52,6 +52,30 @@
       "refusal": null
     },
     {
+      "function": "ecg.calc_rr",
+      "fixture": "lane w777: wfdb hr.py calc_rr with qrs_units='seconds' takes the differences as they are for rr_units='seconds': beats at 0.5, 1.25, 2.25, 2.75 s are 0.75, 1 and 0.5 s apart, and min_rr 0.5 drops the last (binary fractions, exact); the second line holds two beats and its padding",
+      "values": [{"key": "min_rr", "kind": "float", "number": 0.5}, {"key": "qrs_units", "kind": "str", "text": "seconds"}, {"key": "rr_units", "kind": "str", "text": "seconds"}],
+      "arrays": [{"key": "qrs_locs", "dtype": "F64", "rows": 2, "cols": 4, "data": [0.5, 1.25, 2.25, 2.75, 0.0, 1.5, -1.0, -1.0]}],
+      "expect": [{"name": "counts", "values": [2, 1], "tolerance": 0}, {"name": "rr", "values": [0.75, 1.0, "nan", "nan", 1.5, "nan", "nan", "nan"], "tolerance": 0}],
+      "refusal": null
+    },
+    {
+      "function": "ecg.calc_rr",
+      "fixture": "lane w777: wfdb hr.py calc_rr with qrs_units='seconds' and rr_units='samples' multiplies the differences by fs: 0.75, 1 and 0.5 s at 200 Hz are 150, 200 and 100 samples",
+      "values": [{"key": "fs", "kind": "float", "number": 200.0}, {"key": "qrs_units", "kind": "str", "text": "seconds"}],
+      "arrays": [{"key": "qrs_locs", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.5, 1.25, 2.25, 2.75]}],
+      "expect": [{"name": "counts", "values": [3], "tolerance": 0}, {"name": "rr", "values": [150.0, 200.0, 100.0, "nan"], "tolerance": 0}],
+      "refusal": null
+    },
+    {
+      "function": "ecg.calc_rr",
+      "fixture": "lane w777: whole seconds given as integers, in samples: 1 and 2 s at 250 Hz are 250 and 500 samples",
+      "values": [{"key": "fs", "kind": "float", "number": 250.0}, {"key": "qrs_units", "kind": "str", "text": "seconds"}],
+      "arrays": [{"key": "qrs_locs", "dtype": "I32", "rows": 1, "cols": 3, "data": [1, 2, 4]}],
+      "expect": [{"name": "counts", "values": [2], "tolerance": 0}, {"name": "rr", "values": [250.0, 500.0, "nan"], "tolerance": 0}],
+      "refusal": null
+    },
+    {
       "function": "ecg.calc_mean_hr",
       "fixture": "wfdb hr.py calc_mean_hr: `if not len(rr): return 0` after the bounds (rr 1.0 s, max_rr 0.5 drops it)",
       "values": [{"key": "max_rr", "kind": "float", "number": 0.5}, {"key": "rr_units", "kind": "str", "text": "seconds"}],

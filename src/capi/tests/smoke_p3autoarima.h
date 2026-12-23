@@ -29,8 +29,8 @@
  *                   NotFittedError, tsa_public_native_door.mojo:361-363), forecast before fit
  *                   (autoarima_lifecycle_pyapi_door.mojo:188), forecast() without nsteps (Python's argument
  *                   TypeError), ic (autoarima_search_pyapi_door.mojo:150), no valid p (:135), several D with a
- *                   season (:166), a d list not 0 .. d_max (:217), fit(method="css") (tsa_autoarima_native_door.mojo
- *                   :84), level (autoarima_lifecycle_pyapi_door.mojo:177), and a search after a fit drops the fitted
+ *                   season (:166), a d list not 0 .. d_max (:217), fit(method="mle") (a word of no method: 'ml',
+ *                   'css' and 'css-ml' are served), level (autoarima_lifecycle_pyapi_door.mojo:177), and a search after a fit drops the fitted
  *                   models ("call fit() first", the door's commit of `_fitted` = [None, ...], :517).
  *
  *   PROBES          (audit-p3-n-autoarima) D of any kind without a season is accepted (the door reads D only with
@@ -283,9 +283,9 @@ static void aa_one_candidate_case(const float *y, const double *wide) {
         const char *k[1] = {"method"};
         const int64_t kk[1] = {MOJOLEARN_VALUE_TEXT};
         double n[1] = {0};
-        const char *tx[1] = {"css"};
-        REFUSED(aa_stage(family, state, 0, 1, k, kk, n, NULL, tx, NULL), "fit(method='css')");
-        EXPECT_TEXT("NotImplementedError: AutoARIMA.fit: method ml with the default h only");
+        const char *tx[1] = {"mle"};
+        REFUSED(aa_stage(family, state, 0, 1, k, kk, n, NULL, tx, NULL), "fit(method='mle')");
+        EXPECT_TEXT("ValueError: AutoARIMA.fit: method must be ml, css or css-ml");
     }
     OK(aa_stage(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     for (int i = 0; i < AA_S * AA_H; i++) fc[i] = NAN;

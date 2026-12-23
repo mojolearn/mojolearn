@@ -15,14 +15,15 @@ THE C FORMS (core/schema/forecast_x.json, the AutoARIMA entry in RESULT "WIRING 
       [0] ic code (0 aic, 1 aicc, 2 bic), [1] maxiter, [2] s, [3] 1 when s is not None,
       then for D, d, p, q, P, Q, fit_intercept at 4, 7, 10, 13, 16, 19, 22 three words each: [form] (1 one value,
       2 a list, 3 "auto": fit_intercept only, 4 D only: a float / str / None / dict the door refuses when it reads
-      D, i.e. with a season), [value] (form 1), [count] (form 2: its values follow the 26 words in the schema's
+      D, i.e. with a season), [value] (form 1), [count] (form 2: its values follow the 27 words in the schema's
       parameter order, d, D, p, q, P, Q, fit_intercept, as the core appends them; the schema's count_tail);
-      [25] trace (task T17: 1 keeps every candidate's criterion as trace_);
+      [25] trace (task T17: 1 keeps every candidate's criterion as trace_), [26] method (lane w782: 0 'auto' and 'ml',
+      1 'css', 2 'css-ml');
     a call with no keywords takes Python's defaults (s=None, d=range(3), D=range(2), p=q=range(1, 4),
     P=Q=range(3), fit_intercept="auto", ic="aicc", maxiter=20). ic / test / method / h / truncate / maxiter / s are
     checked by the schema (their kind and value texts are the door's); the order options' rules are this body's.
-  * `fit(h=1e-8, maxiter=1000, method="ml", truncate=0)` is the FIT operation (X-less): option word [0] maxiter (h,
-    method and truncate are the schema's refusals).
+  * `fit(h=1e-8, maxiter=1000, method="ml", truncate=0)` is the FIT operation (X-less): option words [0] maxiter,
+    [1] method (lane w782: 0 'ml', 1 'css', 2 'css-ml') (h and truncate are the schema's refusals).
   * `predict(start=0, end=None, level=None)` is the plain PREDICT (X-less): option words [0] start, [1] end, [2] 1
     when end is not None; `forecast(nsteps, level=None)` is PREDICT with MEMBER_FAMILY_QUERY, `call.block` 1:
     option word [0] nsteps (required). `level` is the schema's refusal. dst is series x steps float32 (Python's
@@ -68,7 +69,7 @@ from core.member_store import MemberStore, MEMBER_STORE_GONE
 from tsa.auto_arima_search import (
     AutoArimaSearch, AUTOARIMA_ORDER_WIDTH, AUTOARIMA_SEARCH_MAXITER, AUTOARIMA_FIT_MAXITER,
     autoarima_arima_member, autoarima_default_options, autoarima_options, autoarima_search_run, autoarima_fit_run,
-    autoarima_predict_run, autoarima_free_models, AUTOARIMA_TRACE_WIDTH,
+    autoarima_predict_run, autoarima_free_models, AUTOARIMA_TRACE_WIDTH, autoarima_search_method, autoarima_fit_method,
 )
 # lane doors-data P8: the LOAD rebuilds the groups and the chosen models' ARIMA states
 from tsa.auto_arima_search import AutoArimaGroup, AutoArimaBlock, _arima_new
@@ -113,7 +114,9 @@ comptime _OPT_S = 2
 comptime _OPT_S_GIVEN = 3
 comptime _OPT_ORDERS = 4  # D, d, p, q, P, Q, fit_intercept: three words each from here
 comptime _OPT_TRACE = 25  # task T17: pmdarima's trace (core/schema/forecast_x.json search "trace", option 25)
-comptime _OPT_WORDS = 26  # the tails follow (task T17: was 25, before the trace word)
+comptime _OPT_METHOD = 26  # lane w782: the candidates' fitting method (search "method", option 26)
+comptime _OPT_WORDS = 27  # the tails follow (task T17: was 25; lane w782: was 26, before the method word)
+comptime _FIT_OPT_METHOD = 1  # lane w782: fit's method (fit "method", option 1)
 comptime _FORM_VALUE = 1
 comptime _FORM_LIST = 2
 comptime _FORM_AUTO = 3
@@ -315,6 +318,7 @@ def _search(slot: _SlotP, call: _CallP) raises:
                                  raw_seasonal_q, auto_k, raw_k, seasonal_d_refused)
     # task T17: trace=True keeps every candidate's criterion (trace_); read once per search
     opts.trace = count > 0 and _option(call, _OPT_TRACE) != 0.0
+    opts.method = autoarima_search_method(_option_int(call, _OPT_METHOD, 0))
     _endog(call)  # after the option rules, where the door reads endog (autoarima_search_pyapi_door.mojo:177-180)
     var found =autoarima_search_run(call[].route, autoarima_arima_member(), call[].y.data, call[].y.rows,
                                      call[].y.cols, opts)
@@ -346,10 +350,12 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     if not slot[].searched or len(slot[].search.groups) == 0:
         raise Error("RuntimeError: AutoARIMA: call search() before fit()")
     var maxiter = _option_int(call, 0, AUTOARIMA_FIT_MAXITER)
+    var method = autoarima_fit_method(_option_int(call, _FIT_OPT_METHOD, 0))
     _endog(call)
     if call[].y.rows != slot[].search.batch or call[].y.cols != slot[].search.n_obs:
         raise Error("ValueError: AutoARIMA stored dimensions disagree with endog")
-    var handles = autoarima_fit_run(call[].route, autoarima_arima_member(), call[].y.data, slot[].search, maxiter)
+    var handles = autoarima_fit_run(call[].route, autoarima_arima_member(), call[].y.data, slot[].search, maxiter,
+                                    method)
     autoarima_free_models(call[].route, autoarima_arima_member(), slot[].handles)
     slot[].handles = handles^
     slot[].fitted = True

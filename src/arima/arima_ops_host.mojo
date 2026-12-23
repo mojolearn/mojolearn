@@ -3,13 +3,12 @@
 """The CPU reference image's column of the ARIMA operations table
 (core/arima_entry_table.mojo, family ARIMA_TABLE_ARIMA): the entry
 `_mojolearn_arima_host` publishes. The fit is `arima/host/`'s restatement
-(`_refuse_method`, then `arima_host_fit_into`); prediction and forecast are
+(`arima_host_fit_into`); prediction and forecast are
 the shared host bodies. One request is one fit or one prediction; it has no
 independent units to split here.
 """
 from arima.arima_ops_host_inference import arima_ops_host_absent, arima_ops_host_inference
 from arima.host.arima_host_entries import arima_host_fit_into
-from arima.host.mojolearn_arima_host_run import _refuse_method
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from arima.arima_entry_table import (
     ARIMA_OP_FLAGS, ARIMA_OP_VENDOR, ARIMA_OP_MODE, ARIMA_OP_FIT, ARIMA_OP_ORDER_CAPS, ARIMA_HAS_FIT,
@@ -41,11 +40,10 @@ def arima_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
             _ = f32_ptr(a[0])
             _ = f32_ptr(a[1])
-            _refuse_method(p[11])
             r[] = arima_host_fit_into(
                 a[0], a[1], f32_ptr(a[2]), f32_ptr(a[3]), f32_ptr(a[4]), f32_ptr(a[5]), i32_ptr(a[6]),
                 p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[12],
-                a[7], f[0], f[1],
+                a[7], f[0], f[1], p[11],
             )
         elif not arima_ops_host_inference(operation, aa, pp, result):
             arima_ops_host_absent(operation)

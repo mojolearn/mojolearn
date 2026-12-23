@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The conditional sum of squares on the device (lane w777): arima/impl/css_body.mojo, one thread a series, the series
+(and the points of a stacked evaluation) the parallel axis. The two entries are the counterparts of
+arima/impl/batched_arima.mojo `loglike_ws_packed` and of `_loglike_at`'s filter pass: they leave the log-likelihood in
+the workspace's `loglike`, the two refusal words 0 (no filter runs, so nothing refuses) and the concentrated innovation
+variance in the transformed parameters' `sigma2`. Launches only: nothing is read back and nothing waits."""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext
+
+from arima.impl.batched_arima import LoglikeResult
+from arima.impl.css_body import css_body
+from arima.impl.timeSeries.arima_helpers import batched_jones_transform
+from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams, unpack
+
+comptime _FP = MutPointer[Float32, MutAnyOrigin]
+comptime _IP = MutPointer[Int32, MutAnyOrigin]
+comptime CSS_TPB = 128
+
+
+def css_loglike_kernel(
+    y: _FP, exog: _FP, mu: _FP, beta: _FP, ar: _FP, ma: _FP, sar: _FP, sma: _FP, sigma2: _FP, loglike: _FP,
+    info0: _IP, info1: _IP, batch_in: Int32, n_in: Int32, p: Int32, q: Int32, P: Int32, Q: Int32, s: Int32, k: Int32,
+    n_exog: Int32,
+):
+    var bid = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if bid >= Int(batch_in):
+        return
+    var r = css_body(bid, y, exog, mu, beta, ar, ma, sar, sma, Int(n_in), Int(p), Int(q), Int(P), Int(Q), Int(s),
+                     Int(k), Int(n_exog))
+    loglike.unsafe_store(bid, r[0])
+    sigma2.unsafe_store(bid, r[1])
+    info0.unsafe_store(bid, Int32(0))
+    info1.unsafe_store(bid, Int32(0))
+
+
+def css_launch(
+    ctx: DeviceContext, mut d_y: DeviceBuffer[DType.float32], mut d_exog: DeviceBuffer[DType.float32],
+    batch_size: Int, n_obs: Int, order: ARIMAOrder, mut r: LoglikeResult,
+) raises:
+    """The conditional log-likelihood of the transformed parameters `r.t_params`, whose sigma2 it writes."""
+    ref t = r.t_params
+    ctx.enqueue_function[css_loglike_kernel](
+        d_y.unsafe_ptr(), d_exog.unsafe_ptr(), t.mu.unsafe_ptr(), t.beta.unsafe_ptr(), t.ar.unsafe_ptr(),
+        t.ma.unsafe_ptr(), t.sar.unsafe_ptr(), t.sma.unsafe_ptr(), t.sigma2.unsafe_ptr(), r.ws.loglike.unsafe_ptr(),
+        r.ws.info_init.unsafe_ptr(), r.ws.info_loop.unsafe_ptr(), Int32(batch_size), Int32(n_obs), Int32(order.p),
+        Int32(order.q), Int32(order.P), Int32(order.Q), Int32(order.s), Int32(order.k), Int32(order.n_exog),
+        grid_dim=((batch_size + CSS_TPB - 1) // CSS_TPB, 1, 1), block_dim=(CSS_TPB, 1, 1),
+    )
+
+
+def css_ws_packed(
+    ctx: DeviceContext, mut d_y: DeviceBuffer[DType.float32], mut d_exog: DeviceBuffer[DType.float32],
+    batch_size: Int, n_obs: Int, order: ARIMAOrder, mut d_params: DeviceBuffer[DType.float32],
+    mut params: ARIMAParams, mut r: LoglikeResult,
+) raises:
+    """`loglike_ws_packed` under the conditional objective: the packed unconstrained point unpacked into `params`, the
+    forward Jones transform into `r.t_params`, the recursion."""
+    unpack(ctx, params, order, batch_size, d_params)
+    batched_jones_transform(ctx, order, batch_size, False, params, r.t_params)
+    css_launch(ctx, d_y, d_exog, batch_size, n_obs, order, r)

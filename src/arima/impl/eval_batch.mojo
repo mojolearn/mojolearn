@@ -23,6 +23,7 @@ from arima.impl.batched_arima import (
     perturb_kernel,
     reset_param_kernel,
 )
+from arima.impl.css_device import css_ws_packed
 from arima.impl.fast_eval_ws import FastEvalWS
 from arima.impl.lbfgs_device import LBFGS_TPB, arima_eval_finish_kernel, arima_mark_infeasible_kernel
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams
@@ -49,13 +50,16 @@ struct EvalWork(Movable):
 
     def __init__(
         out self, ctx: DeviceContext, mut d_y_kf: DeviceBuffer[DType.float32], batch_size: Int, n_obs_kf: Int,
-        order_kf: ARIMAOrder,
+        order_kf: ARIMAOrder, css: Bool = False,
     ) raises:
+        # `css` (lane w777): the conditional objective keeps no per-observation state, so its workspaces hold one
+        # observation's worth of the filter's buffers (it writes the log-likelihoods and the refusal words only)
         var n = order_kf.complexity()
         var stacked = ARIMA_FAST_BATCH_GRAD and order_kf.n_exog == 0
         var eb = (n + 1) * batch_size if stacked else batch_size
+        var n_ws = 1 if css else n_obs_kf
         self.fut = ctx.enqueue_create_buffer[DType.float32](1)
-        self.base = loglike_work(ctx, order_kf, eb, n_obs_kf)
+        self.base = loglike_work(ctx, order_kf, eb, n_ws)
         self.y_ext = ctx.enqueue_create_buffer[DType.float32](eb * n_obs_kf if stacked else 1)
         self.x_ext = ctx.enqueue_create_buffer[DType.float32](eb * n if stacked else 1)
         if stacked:
@@ -68,11 +72,11 @@ struct EvalWork(Movable):
                     src_buf=d_y_kf.create_sub_buffer[DType.float32](0, nb_y),
                 )
         else:
-            self.pert = Optional[LoglikeResult](loglike_work(ctx, order_kf, batch_size, n_obs_kf))
+            self.pert = Optional[LoglikeResult](loglike_work(ctx, order_kf, batch_size, n_ws))
             self.p_ext = None
 
 
-def eval_batch_device(
+def eval_batch_device[CSS: Bool = False](
     ctx: DeviceContext,
     mut work: EvalWork,
     mut d_y_kf: DeviceBuffer[DType.float32],
@@ -114,7 +118,11 @@ def eval_batch_device(
     drained the stream once per forward-difference point and once at the
     end): every workspace is the solve's (`work`).
     The stacked arm (Apple, `ARIMA_FAST_BATCH_GRAD`) evaluates all of the
-    points in one batch."""
+    points in one batch.
+
+    CSS (lane w777), chosen at compile time, so the exact likelihood's
+    evaluation is the code it was: the log-likelihood is the conditional one
+    (`css_device.mojo::css_ws_packed`) and everything around it the same."""
     var n = order_kf.complexity()
     var bs = batch_size
     var grid = (bs + LBFGS_TPB - 1) // LBFGS_TPB
@@ -139,9 +147,15 @@ def eval_batch_device(
                     blk, blk_src, Int32(bs), Int32(n), Int32(i), h,
                     grid_dim=(grid, 1, 1), block_dim=(LBFGS_TPB, 1, 1),
                 )
-            loglike_ws_packed(
-                ctx, work.y_ext, d_exog_kf, work.fut, eb, n_obs_kf, order_kf, work.x_ext, work.p_ext.value(), work.base
-            )
+            comptime if CSS:
+                css_ws_packed(
+                    ctx, work.y_ext, d_exog_kf, eb, n_obs_kf, order_kf, work.x_ext, work.p_ext.value(), work.base
+                )
+            else:
+                loglike_ws_packed(
+                    ctx, work.y_ext, d_exog_kf, work.fut, eb, n_obs_kf, order_kf, work.x_ext, work.p_ext.value(),
+                    work.base
+                )
             ctx.enqueue_function[arima_mark_infeasible_kernel](
                 d_bad.unsafe_ptr(), work.base.ws.loglike.unsafe_ptr(), work.base.ws.info_init.unsafe_ptr(),
                 work.base.ws.info_loop.unsafe_ptr(), Int32(bs), Int32(m1),
@@ -175,9 +189,12 @@ def eval_batch_device(
         dst_buf=d_x_pert.create_sub_buffer[DType.float32](0, n * bs),
         src_buf=d_x.create_sub_buffer[DType.float32](0, n * bs),
     )
-    loglike_ws_packed(
-        ctx, d_y_kf, d_exog_kf, work.fut, bs, n_obs_kf, order_kf, d_x, scratch, work.base
-    )
+    comptime if CSS:
+        css_ws_packed(ctx, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x, scratch, work.base)
+    else:
+        loglike_ws_packed(
+            ctx, d_y_kf, d_exog_kf, work.fut, bs, n_obs_kf, order_kf, d_x, scratch, work.base
+        )
     ctx.enqueue_function[arima_mark_infeasible_kernel](
         d_bad.unsafe_ptr(), work.base.ws.loglike.unsafe_ptr(), work.base.ws.info_init.unsafe_ptr(),
         work.base.ws.info_loop.unsafe_ptr(), Int32(bs), Int32(1),
@@ -189,9 +206,12 @@ def eval_batch_device(
             d_x_pert.unsafe_ptr(), d_x.unsafe_ptr(), Int32(bs), Int32(n), Int32(i), h,
             grid_dim=(grid, 1, 1), block_dim=(LBFGS_TPB, 1, 1),
         )
-        loglike_ws_packed(
-            ctx, d_y_kf, d_exog_kf, work.fut, bs, n_obs_kf, order_kf, d_x_pert, scratch, pert
-        )
+        comptime if CSS:
+            css_ws_packed(ctx, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x_pert, scratch, pert)
+        else:
+            loglike_ws_packed(
+                ctx, d_y_kf, d_exog_kf, work.fut, bs, n_obs_kf, order_kf, d_x_pert, scratch, pert
+            )
         ctx.enqueue_function[arima_mark_infeasible_kernel](
             d_bad.unsafe_ptr(), pert.ws.loglike.unsafe_ptr(), pert.ws.info_init.unsafe_ptr(),
             pert.ws.info_loop.unsafe_ptr(), Int32(bs), Int32(1),
@@ -213,7 +233,7 @@ def eval_batch_device(
     )
 
 
-def arima_eval(
+def arima_eval[CSS: Bool = False](
     ctx: DeviceContext,
     mut ews: Optional[FastEvalWS],
     mut work: Optional[EvalWork],
@@ -235,11 +255,13 @@ def arima_eval(
     """One batched evaluation at the candidates in `d_x`: the held stacked
     workspace when the fit has one (`ews`), else `eval_batch_device` on the
     solve's `work` (made by the solver when `ews` is None). Same outputs,
-    same bits, nothing read back."""
-    if ews:
-        ews.value().eval(ctx, order_kf, h, scale, d_x, d_grad, d_x_pert, d_f, d_g, d_bad)
-        return
-    eval_batch_device(
+    same bits, nothing read back. CSS: the conditional objective, which holds
+    no filter workspace (`ews` is None for it)."""
+    comptime if not CSS:
+        if ews:
+            ews.value().eval(ctx, order_kf, h, scale, d_x, d_grad, d_x_pert, d_f, d_g, d_bad)
+            return
+    eval_batch_device[CSS](
         ctx, work.value(), d_y_kf, d_exog_kf, batch_size, n_obs_kf, order_kf, d_x, d_grad, d_x_pert,
         scratch, h, scale, d_f, d_g, d_bad,
     )

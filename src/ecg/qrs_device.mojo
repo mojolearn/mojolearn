@@ -110,12 +110,14 @@ def k_cmp(m: Int32, ref_i: IP32, a: Int32, test: IP32, b: Int32, window: Int32, 
     cmp_line_body(line, ref_i, Int(a), test, Int(b), Int(window), matching, stats, Int(m))
 
 
-def k_rr(m: Int32, beats: IP32, k: Int32, fs: UInt64, seconds: Int32, lo: UInt64, has_min: Int32, hi: UInt64,
-         has_max: Int32, rr: W64, counts: IP32):
+def k_rr[T: DType, TO_SAMPLES: Bool](
+    m: Int32, beats: MutPointer[Scalar[T], MutAnyOrigin], k: Int32, fs: UInt64, seconds: Int32, lo: UInt64,
+    has_min: Int32, hi: UInt64, has_max: Int32, rr: W64, counts: IP32,
+):
     var line = _tid()
     if line >= Int(m):
         return
-    rr_line_body(line, beats, Int(k), fs, seconds != 0, lo, has_min != 0, hi, has_max != 0, rr, counts)
+    rr_line_body[T, TO_SAMPLES](line, beats, Int(k), fs, seconds != 0, lo, has_min != 0, hi, has_max != 0, rr, counts)
 
 
 def k_mean_hr(m: Int32, rr: W64, k: Int32, fs: UInt64, seconds: Int32, lo: UInt64, has_min: Int32, hi: UInt64,
@@ -142,15 +144,10 @@ def _up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[D
     )
 
 
-def _up_i(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
-    return transfer_upload_ptr[DType.int32](
-        ctx, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address), count, max(count, 1),
-    )
-
-
-def _up_w(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
-    return transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address), count, max(count, 1),
+def _up[T: DType](ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[T]:
+    """The caller's `count` words of T at `address` on the device."""
+    return transfer_upload_ptr[T](
+        ctx, MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address), count, max(count, 1),
     )
 
 
@@ -244,7 +241,7 @@ def correct_peaks_device(sig: Int, m: Int, n: Int, peaks: Int, k: Int, radius: I
     var total = m * n
     var cells = m * k
     var x = _up_f(ctx, sig, total)
-    var pk = _up_i(ctx, peaks, cells)
+    var pk = _up[DType.int32](ctx, peaks, cells)
     var y = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
     ctx.enqueue_function[k_cp_smooth](x.unsafe_ptr(), y.unsafe_ptr(), Int32(total), Int32(n), Int32(smooth),
                                       Float32(1.0 / Float64(smooth)), grid_dim=(_grid(total), 1, 1),
@@ -273,8 +270,8 @@ def compare_device(m: Int, ref_i: Int, a: Int, test: Int, b: Int, window: Int, m
                    stats: List[Int]) raises:
     """ecg/qrs.mojo `compare_host` on the device: one line per thread."""
     var ctx = process_ctx[_ECG_DEVCTX_SLOT]()
-    var rd = _up_i(ctx, ref_i, m * a)
-    var td = _up_i(ctx, test, m * b)
+    var rd = _up[DType.int32](ctx, ref_i, m * a)
+    var td = _up[DType.int32](ctx, test, m * b)
     var md = ctx.enqueue_create_buffer[DType.int32](max(m * a, 1))
     var sd = ctx.enqueue_create_buffer[DType.uint64](max(m * CMP_WORDS, 1))
     ctx.enqueue_function[k_cmp](Int32(m), rd.unsafe_ptr(), Int32(a), td.unsafe_ptr(), Int32(b), Int32(window),
@@ -287,14 +284,16 @@ def compare_device(m: Int, ref_i: Int, a: Int, test: Int, b: Int, window: Int, m
     _ = sd^
 
 
-def rr_device(m: Int, beats: Int, k: Int, fs: Float64, seconds: Bool, min_rr: Float64, has_min: Bool, max_rr: Float64,
-              has_max: Bool, rr: Int, counts: Int) raises:
+def rr_device[T: DType, TO_SAMPLES: Bool](
+    m: Int, beats: Int, k: Int, fs: Float64, seconds: Bool, min_rr: Float64, has_min: Bool, max_rr: Float64,
+    has_max: Bool, rr: Int, counts: Int,
+) raises:
     """ecg/qrs.mojo `rr_host` on the device: one line per thread."""
     var ctx = process_ctx[_ECG_DEVCTX_SLOT]()
-    var bd = _up_i(ctx, beats, m * k)
+    var bd = _up[T](ctx, beats, m * k)
     var rd = ctx.enqueue_create_buffer[DType.uint64](max(m * k, 1))
     var cd = ctx.enqueue_create_buffer[DType.int32](max(m, 1))
-    ctx.enqueue_function[k_rr](Int32(m), bd.unsafe_ptr(), Int32(k), dw(fs), Int32(1) if seconds else Int32(0),
+    ctx.enqueue_function[k_rr[T, TO_SAMPLES]](Int32(m), bd.unsafe_ptr(), Int32(k), dw(fs), Int32(1) if seconds else Int32(0),
                                dw(min_rr), Int32(1) if has_min else Int32(0), dw(max_rr),
                                Int32(1) if has_max else Int32(0), rd.unsafe_ptr(), cd.unsafe_ptr(),
                                grid_dim=(_grid(m), 1, 1), block_dim=(ECG_TPB, 1, 1))
@@ -309,7 +308,7 @@ def mean_hr_device(m: Int, rr: Int, k: Int, fs: Float64, seconds: Bool, min_rr: 
                    max_rr: Float64, has_max: Bool, dst: Int) raises:
     """ecg/qrs.mojo `mean_hr_host` on the device: one line per thread."""
     var ctx = process_ctx[_ECG_DEVCTX_SLOT]()
-    var rd = _up_w(ctx, rr, m * k)
+    var rd = _up[DType.uint64](ctx, rr, m * k)
     var od = ctx.enqueue_create_buffer[DType.uint64](max(m, 1))
     ctx.enqueue_function[k_mean_hr](Int32(m), rd.unsafe_ptr(), Int32(k), dw(fs), Int32(1) if seconds else Int32(0),
                                     dw(min_rr), Int32(1) if has_min else Int32(0), dw(max_rr),
@@ -323,7 +322,7 @@ def mean_hr_device(m: Int, rr: Int, k: Int, fs: Float64, seconds: Bool, min_rr: 
 def hrv_device(m: Int, beats: Int, k: Int, fs: Float64, dst: List[Int]) raises:
     """ecg/qrs.mojo `hrv_host` on the device: one line per thread."""
     var ctx = process_ctx[_ECG_DEVCTX_SLOT]()
-    var bd = _up_i(ctx, beats, m * k)
+    var bd = _up[DType.int32](ctx, beats, m * k)
     var od = ctx.enqueue_create_buffer[DType.uint64](max(m * HRV_WORDS, 1))
     ctx.enqueue_function[k_hrv](Int32(m), bd.unsafe_ptr(), Int32(k), dw(1000.0 / fs), od.unsafe_ptr(),
                                 grid_dim=(_grid(m), 1, 1), block_dim=(ECG_TPB, 1, 1))

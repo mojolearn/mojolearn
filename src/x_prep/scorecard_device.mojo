@@ -25,7 +25,7 @@ from x_prep.scorecard_table import (
     SC_OP_MULTITEST, sc_ops_check_spans,
 )
 from x_prep.scorecard import (
-    ScF, ScI, ScU, SCQ_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
+    ScF, ScI, ScU, SCQ_WORDS, SCQF_WORDS, SC_METRIC_SCORE, SC_METRIC_INDICES, SC_COV_NONROBUST, SC_KS_OI, SC_KS_OF, SC_LOGIT_ROW,
     SC_LOGIT_SCALARS, sc_rows, sc_oi_stride, sc_of_stride, sc_wi_stride, sc_wf_stride, sc_bin_fit_sorted, sc_apply_unit,
     sc_score_unit, sc_points_scale_unit, sc_points_unit, sc_psi_expected, sc_psi_actual_count, sc_psi_finish,
     sc_psi_oi_stride, sc_psi_of_stride, sc_ks_unit,
@@ -409,7 +409,7 @@ def sc_logit_solve_kernel(pf: Int32, icpt: Int32, n: Int32, cov_type: Int32, lam
 
 
 def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
-                      diff: Float32) raises:
+                      f: MutPointer[Float64, MutUntrackedOrigin]) raises:
     var n = p[0]
     var d = p[1]
     var s = p[2]
@@ -419,7 +419,7 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
     for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
         q_words[w] = Int32(p[w])
-    var qf_words = List[Float32](length=1, fill=diff)
+    var qf_words: List[Float32] = [Float32(f[0]), Float32(f[1]), Float32(f[2])]  # the SCQF_WORDS
     var ctx = x_prep_ctx()
     var cvw = d * n if has_cat != 0 else 1
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n * d, 1))
@@ -435,7 +435,7 @@ def sc_bin_fit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
         ctx.enqueue_copy(dst_buf=dsp, src_ptr=_f(a[3]))
     var dq = ctx.enqueue_create_buffer[DType.int32](SCQ_WORDS)
     ctx.enqueue_copy(dst_buf=dq, src_ptr=_i(Int(q_words.unsafe_ptr())))
-    var dqf = ctx.enqueue_create_buffer[DType.float32](1)
+    var dqf = ctx.enqueue_create_buffer[DType.float32](SCQF_WORDS)
     ctx.enqueue_copy(dst_buf=dqf, src_ptr=_f(Int(qf_words.unsafe_ptr())))
     var du = ctx.enqueue_create_buffer[DType.uint64](max(d * n, 1))
     var dwi = ctx.enqueue_create_buffer[DType.int32](max(d * sc_wi_stride(n, bmax, mm, has_cat), 1))
@@ -820,7 +820,7 @@ def _scorecard_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         if operation == SC_OP_BIN_FIT:
-            sc_bin_fit_device(a, p, Float32(f[0]))
+            sc_bin_fit_device(a, p, f)
         elif operation == SC_OP_BIN_APPLY:
             sc_bin_apply_device(a, p, f)
         elif operation == SC_OP_POINTS:

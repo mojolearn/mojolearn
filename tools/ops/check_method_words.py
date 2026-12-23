@@ -63,6 +63,8 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import function_schema_file
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "src" / "core" / "schema"
 TESTS = [ROOT / "src" / "core" / "schema" / "verify_lanes.d", ROOT / "src" / "capi" / "tests"]
@@ -165,9 +167,14 @@ def shared_groups(spellings):
 def schema_rows(path, base, denied=frozenset()):
     """The method-like parameters of one schema file: [(file, owner, where, name, type, spellings, doc, default)].
     `owner` is the public name a test calls (an estimator's class, a function's path) and `where` "construct" for an
-    estimator's own parameter or a function's, else the method's name. `denied`: `read_not_algorithms`' names."""
+    estimator's own parameter or a function's, else the method's name. `denied`: `read_not_algorithms`' names.
+
+    Lane w777: a file's "shared" parameters and a template's are written out first (function_schema_file.expand, as
+    gen_function_schema.py reads them). Before, a function that names its parameter ("center") instead of stating it
+    was passed over, and the words of levene, binned_statistic, the sparse solvers and every distribution's fit were
+    never looked at. What is wrong in such a file is gen_function_schema.py's finding, not this check's."""
     try:
-        doc = json.loads(Path(path).read_text())
+        doc = function_schema_file.expand(json.loads(Path(path).read_text()), [])
     except (OSError, ValueError):
         return []
     rel = str(Path(path).relative_to(base))
@@ -252,11 +259,18 @@ def _estimator_case(node, owners, words):
         owners.add(obj_owner)
         for k, w in given.items():
             words.add((obj_owner, k, w))
-        for other in held.pop(name, []):
+        for other in held.pop("" if name == "$self" else name, []):
             ran(other)
 
     if _refuses(node):
         return
+    # lane w777: a loopback verify test's "peer" ({"estimator": "Worker", "construct": .., "method": "run"}) is another
+    # object that runs its method beside the test's own calls (core/core_verify.mojo `_run_with_peer`); lane w782: it
+    # runs with the first call that runs, so beside refused calls alone it has run nothing
+    peer = node.get("peer")
+    if isinstance(peer, dict) and isinstance(peer.get("estimator"), str) and isinstance(peer.get("method"), str):
+        objects["$peer"] = (peer["estimator"], dict(_given_words(peer.get("construct"))))
+        held.setdefault("", []).append("$peer")
     calls = node.get("calls")
     if not isinstance(calls, list):
         ran("")
@@ -288,7 +302,8 @@ def _estimator_case(node, owners, words):
             for item in values if isinstance(values, list) else []:
                 if isinstance(item, dict) and isinstance(item.get("ref"), str) and item["ref"] in objects:
                     if call.get("method") in HOLDING:
-                        held.setdefault(str(call.get("on", "")), []).append(item["ref"])
+                        keeper = str(call.get("on", ""))
+                        held.setdefault("" if keeper == "$self" else keeper, []).append(item["ref"])
                     else:
                         ran(item["ref"])
         if isinstance(call.get("function"), str):
@@ -330,9 +345,14 @@ def test_rows(path):
     """What one test file EXECUTES: (owners called, {(owner, key, word)}). An estimator's case or verify test is
     read by `_estimator_case` (in order, a refused call executes nothing). A function's case or test (a dict with
     "function") gives the texts of its "values" / "params" / "construct" unless it expects a refusal. Anything else
-    is walked for those two shapes."""
+    is walked for those two shapes.
+
+    Lane w777: a conformance file's "calls" and "distributions" rows are written out into cases first
+    (function_schema_file.expand_cases, as gen_function_schema.py reads them). Before, the ten stats files of rows ran
+    every word they name and passed none here: the rows are lists, and the file's own "calls" key read as one
+    estimator case of nothing. A malformed row is gen_function_schema.py's finding, not this check's."""
     try:
-        doc = json.loads(Path(path).read_text())
+        doc = function_schema_file.expand_cases(json.loads(Path(path).read_text()), [])
     except (OSError, ValueError):
         return set(), set()
     owners, words = set(), set()
@@ -456,29 +476,41 @@ def gather(schema_dir, test_dirs, jobs, denied=frozenset()):
     return rows, owners, words
 
 
-def untested_words(rows, owners, words):
+def untested_words(rows, owners, words, declared=None):
     """The served words of the constructors' and functions' method-like enum parameters that no test passes, sorted:
     [(owner, parameter, word)]. A word passed in any spelling that folds to it is executed; the default word is
-    executed when a test calls the owner."""
-    passed = {(o, k, fold(w)) for o, k, w in words}
+    executed when a test calls the owner (conformance_cases.py writes a "default settings" case of every function and
+    estimator, which gives no optional word).
+
+    Lane w782, two false passes closed. Words declared "chosen-elsewhere" (`declared`, `read_same_body`'s rows) share a
+    code but not a body: RidgeClassifier's 'lbfgs' run is no run of 'cholesky', so each of them is passed itself (by
+    name or as the default). And a passed text that is another served word of another code (two words that differ by
+    case alone) is not this word."""
+    passed = {}
+    for o, k, w in words:
+        passed.setdefault((o, k, fold(w)), set()).add(w)
     missing = set()
-    for _rel, owner, where, name, _type, spellings, _doc, default in rows:
+    for rel, owner, where, name, _type, spellings, _doc, default in rows:
         if where != "construct":
             continue
-        seen_codes = set()
-        for word in sorted(spellings):
-            if (owner, name, fold(word)) in passed:
-                seen_codes.add(repr(spellings[word]))
-            elif isinstance(default, str) and fold(default) == fold(word) and owner in owners:
-                seen_codes.add(repr(spellings[word]))  # the default word ran: so did every spelling of its code
-        for word in sorted(spellings):
-            if (owner, name, fold(word)) in passed:
-                continue
-            if isinstance(default, str) and fold(default) == fold(word) and owner in owners:
-                continue
-            if repr(spellings[word]) in seen_codes:
-                continue  # another spelling of the same code is passed: the body ran (SAME_BODY judges the sharing)
-            missing.add((owner, name, word))
+        own_body = set()
+        for (file, parameter, group), row in (declared or {}).items():
+            group_words = set(spellings) if group == "*" else set(group.split("|"))
+            if (file, parameter) == (rel, name) and row[0] == "chosen-elsewhere" and group_words <= set(spellings):
+                own_body |= group_words
+
+        def ran(word):
+            code = repr(spellings[word])
+            return any(repr(spellings.get(w, spellings[word])) == code for w in passed.get((owner, name, fold(word)), ())) \
+                or (isinstance(default, str) and owner in owners and fold(default) == fold(word)
+                    and repr(spellings.get(default, spellings[word])) == code)
+
+        tested = {word for word in spellings if ran(word)}
+        # another spelling of the same code is passed: the body ran (SAME_BODY judges the sharing)
+        seen_codes = {repr(spellings[word]) for word in tested}
+        for word in spellings:
+            if word not in tested and (word in own_body or repr(spellings[word]) not in seen_codes):
+                missing.add((owner, name, word))
     return sorted(missing)
 
 
@@ -530,7 +562,7 @@ def check(schema_dir, test_dirs, same_body_path, owed_path, jobs, write_owed, no
                                 "the sentence %r" % (at, ", ".join(repr(w) for w in group), row[1]))
     for key in sorted(set(declared) - used):
         print("METHOD_WORDS_NOTE %s %s %s: declared, but the schema shares no such code now (remove the row)" % key)
-    missing = untested_words(rows, owners, words)
+    missing = untested_words(rows, owners, words, declared)
     if write_owed:
         lines = ["# The served method words no test passes (tools/ops/check_method_words.py WORD_UNTESTED): the work",
                  "# list written once by --write-owed. A row is removed when a test passes its word; none is added.",

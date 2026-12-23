@@ -2,5 +2,5 @@
   "module": "stats.cauchy", "template": "stats_fit",
   "row": {"name": "cauchy", "title": "Cauchy", "code": 18, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "it is refused, since the distribution has no moments",
     "estimate": "the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to; where half of the data or more are one value the likelihood has no maximum and the answer is where SciPy's search ends, that value and a scale near 0"},
-  "functions": [{"name": "fit", "example": "stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0)."}, {"name": "nnlf"}]
+  "functions": [{"name": "fit", "example": "stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).", "params": {"method": {"refused": {"MM": "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'.", "mm": "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'."}}}}, {"name": "nnlf"}]
 }

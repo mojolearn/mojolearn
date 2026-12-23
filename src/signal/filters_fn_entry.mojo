@@ -559,7 +559,7 @@ def _fractions(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnR
         all.append(parts.k.copy())
         return _either([String("r"), String("p"), String("k")], all)
     var den = List[C64]()
-    var num = fractions_whole(first, second, _complex(_array(a, q, 2), String("k")), f[1], z_form, den)
+    var num = fractions_whole(first, second, _complex(_array(a, q, 2), String("k")), f[1], q[55], z_form, den)
     var both = List[List[C64]]()
     both.append(num.copy())
     both.append(den.copy())

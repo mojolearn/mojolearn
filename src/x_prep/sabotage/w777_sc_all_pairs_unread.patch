@@ -1,0 +1,13 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -876,7 +876,8 @@
+             var res: ScDp
+             if plan.z2 > Float32(0):
+                 res = _dp[True](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)
+-                if plan.all_pairs and res.found:
++                # SABOTAGE w777-woe-policy-unread (lane w777): max_pvalue_policy 'all' compares consecutive bins only
++                if plan.all_pairs and res.found and m < 0:
+                     res = _dp_all(trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur, level, sums)
+             else:
+                 res = _dp[False](trend, m, plan, e_tot, ne_tot, ct, ce, dpv, back, gcur)

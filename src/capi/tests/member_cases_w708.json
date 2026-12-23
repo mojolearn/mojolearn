@@ -221,7 +221,7 @@
    "estimator": "RidgeClassifier", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "positive", "kind": "bool", "value": true}, {"param": "solver", "kind": "str", "value": "lbfgs"}],
    "calls": [
      {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "positive", "kind": "bool", "value": true}, {"param": "max_iter", "kind": "int", "value": 1}]}, "as": "$cut"},
-     {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}]}, "as": "$free"},
+     {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "solver", "kind": "str", "value": "cholesky"}]}, "as": "$free"},
      {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "solver", "kind": "str", "value": "lbfgs"}]}, "as": "$lbfgs"},
      {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "positive", "kind": "bool", "value": true}, {"param": "max_iter", "kind": "int", "value": 0}]}, "as": "$none"},
      {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [2.0, 1.0, 0.0, 1.0, 0.0, -1.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},

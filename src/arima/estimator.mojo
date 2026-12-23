@@ -56,14 +56,9 @@ is float32 on both sides and the round trip is a copy; what changes is one
 upload of `N * batch_size` floats per predict, which is small beside the
 Kalman pass that follows it.
 
-DEVIATION 992: `method` CROSSES AS AN INTEGER AND IS REFUSED HERE, NOT IN
-PYTHON. `conditional_sum_of_squares` and `sum_of_squares_kernel`
-(`batched_arima.cu:271-391`) are NOT IMPLEMENTED and `arima/NOT_IMPLEMENTED.tsv`
-says so, so CSS and CSS-ML have to be refused somewhere. Refusing them in
-the Python wrapper would put the only copy of that policy where no Mojo gate
-can see it and would make the refusal unreachable from any other caller of
-this file. `_refuse_method` below is the refusal, it runs before the
-`DeviceContext` exists, and the wrapper passes the code through untouched.
+DEVIATION 992: `method` CROSSES AS AN INTEGER (0 ml, 1 css, 2 css-ml), checked
+here before the `DeviceContext` exists. Lane w777 (2026-12-23): css and css-ml,
+refused before, run: `arima/impl/css_body.mojo` states the objective.
 
 WHAT THIS SURFACE DOES NOT ADD. Every other refusal already exists one layer
 down and is raised there by name. `arima/impl/tsa/arima_common.mojo::
@@ -88,7 +83,9 @@ MI325X (bench/results/identity_break/2026-09-14_136-lanes/).
 
 # DEVIATION 2486: bulk host staging; stream/lifetime boundaries unchanged.
 from core.hostptr import copy_f32
-from core.transfer import transfer_download_f32_into, transfer_upload_list, transfer_upload_ptr
+from core.transfer import (
+    transfer_download_f32_into, transfer_download_f32_list, transfer_upload_list, transfer_upload_ptr,
+)
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from checks.numerics import GLOBAL_NUMERIC_MODE as _DEVCTX_MODE, NUMERIC_IDENTICAL as _DEVCTX_IDENTICAL
@@ -105,7 +102,11 @@ from std.memory import bitcast
 
 from arima.impl.arima_ic import ARIMA_IC_TPB, arima_ic_kernel
 from arima.impl.batched_kalman import KALMAN_TPB
-from arima.impl.batched_arima import LoglikeResult, batched_diff, batched_loglike_x, predict_x
+from arima.impl.batched_arima import (
+    LoglikeResult, _copy_params, batched_diff, batched_loglike_x, loglike_work, predict_x,
+)
+from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, arima_method_check
+from arima.impl.css_device import css_launch
 from arima.impl.batched_fit import batched_fit_x
 from arima.exog_layout import exog_filter_layout
 from tsa.impl.timeSeries.arima_helpers import prepare_data
@@ -123,38 +124,12 @@ from arima.impl.tsa.arima_common import (
 # cuML's `LoglikeMethod` is `{MLE, CSS}` and `arima.pyx:944` accepts the
 # three strings "ml", "css" and "css-ml". These are the codes the Python
 # wrapper sends, in the same order that file lists them.
-
-comptime ARIMA_METHOD_MLE = 0
-comptime ARIMA_METHOD_CSS = 1
-comptime ARIMA_METHOD_CSS_ML = 2
-
-
-def _refuse_method(method: Int) raises:
-    """Only MLE is offered, and the other two are refused BY NAME.
-
-    Not by clamping and not by a warning. `arima.pyx:947-950` DOES silently
-    force `method` to "ml" when the series has missing values, and that arm
-    is not copied: it is a downgrade the caller cannot see, and the missing
-    observation path it belongs to is itself unimplemented."""
-    if method == ARIMA_METHOD_MLE:
-        return
-    if method == ARIMA_METHOD_CSS:
-        raise Error(
-            "ARIMA: method='css' is not implemented; the conditional sum of"
-            " squares log-likelihood and its `truncate` parameter have no"
-            " implementation. Pass method='ml' (maximum likelihood)"
-        )
-    if method == ARIMA_METHOD_CSS_ML:
-        raise Error(
-            "ARIMA: method='css-ml' is not implemented; it starts the maximum"
-            " likelihood fit from the conditional sum of squares optimum, which"
-            " has no implementation. Pass method='ml' (maximum likelihood)"
-        )
-    raise Error(
-        "ARIMA: method code " + String(method) + " is not one of MLE ("
-        + String(ARIMA_METHOD_MLE) + "), CSS (" + String(ARIMA_METHOD_CSS)
-        + ") or CSS-ML (" + String(ARIMA_METHOD_CSS_ML) + ")"
-    )
+#
+# Lane w777: all three run (`arima/impl/css_body.mojo` holds the codes, the
+# check of them and the conditional objective). `arima.pyx:947-950` silently
+# forces `method` to "ml" when the series has missing values; that arm is not
+# copied: it is a downgrade the caller cannot see, and missing observations
+# are refused.
 
 
 # ---------------------------------------------------------------------------
@@ -297,6 +272,37 @@ def _loglike_at(
     _ = ll^
     _ = fut^
     return out^
+
+
+def _css_loglike_at(
+    ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], mut exog: DeviceBuffer[DType.float32], batch_size: Int,
+    n_obs: Int, order: ARIMAOrder, mut params: ARIMAParams, ic_address: Int, pen_aic: Float64, pen_bic: Float64,
+) raises -> List[Float32]:
+    """`_loglike_at` of a "css" fit (lane w777): the conditional log-likelihood of the fitted `params` on the
+    differenced series, one launch, with the criteria as there."""
+    var n_kf = n_obs - order.n_diff()
+    var n_ser = order.n_exog * batch_size
+    var y_kf = ctx.enqueue_create_buffer[DType.float32](n_kf * batch_size)
+    var x_kf = ctx.enqueue_create_buffer[DType.float32](max(1, n_kf * n_ser))
+    if order.need_diff():
+        batched_diff(ctx, y_kf, y, batch_size, n_obs, order)
+        if n_ser > 0:
+            prepare_data(ctx, x_kf, exog, n_ser, n_obs, order.d, order.D, order.s)
+    else:
+        ctx.enqueue_copy(dst_buf=y_kf, src_buf=y.create_sub_buffer[DType.float32](0, n_kf * batch_size))
+        if n_ser > 0:
+            ctx.enqueue_copy(dst_buf=x_kf, src_buf=exog.create_sub_buffer[DType.float32](0, n_kf * n_ser))
+    var order_kf = order.without_diff()
+    var at = loglike_work(ctx, order_kf, batch_size, 1)
+    _copy_params(ctx, params, at.t_params, order_kf, batch_size)
+    css_launch(ctx, y_kf, x_kf, batch_size, n_kf, order_kf, at)
+    if ic_address != 0:
+        _ic_into(ctx, at, batch_size, ic_address, pen_aic, pen_bic)
+    var got = transfer_download_f32_list[_XFER_POOL](ctx, at.ws.loglike, batch_size)
+    _ = at^
+    _ = x_kf^
+    _ = y_kf^
+    return got^
 
 
 def _ic_into(
@@ -463,7 +469,7 @@ def arima_fit_ptr_host(
     The penalties are the wrapper's (2N; log(T) N with T after
     differencing). It was the wrapper's native host helper (DEVIATION 991).
     """
-    _refuse_method(method)
+    arima_method_check(method)
     var order = _order(p, d, q, P, D, Q, s, k, n_exog)
     _refuse_shape(batch_size, n_obs, "arima_fit")
     if max_iterations < 1:
@@ -483,14 +489,18 @@ def arima_fit_ptr_host(
         + " seasonal=(" + String(P) + "," + String(D) + "," + String(Q)
         + "," + String(s) + ")"
         + " k=" + String(k) + " max_iterations=" + String(max_iterations)
+        + ("" if method == ARIMA_METHOD_MLE else " method=" + String(method))
     )
     var y = _upload_f32(ctx, y_ptr, batch_size * n_obs)
     var exog = _upload_list(ctx, exog_host)
     var params = ARIMAParams(ctx, order, batch_size)
     var r = batched_fit_x(
-        ctx, y, exog, batch_size, n_obs, order, params, trace, max_iterations
+        ctx, y, exog, batch_size, n_obs, order, params, trace, max_iterations, method=method
     )
-    var loglike = _loglike_at(
+    # "css" reports the likelihood it maximized, the conditional one; "ml" and "css-ml" the exact one
+    var loglike = _css_loglike_at(
+        ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic
+    ) if method == ARIMA_METHOD_CSS else _loglike_at(
         ctx, y, exog, batch_size, n_obs, order, params, ic_address, pen_aic, pen_bic
     )
 

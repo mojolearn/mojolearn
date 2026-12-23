@@ -31,7 +31,7 @@ two variable-length outputs (the bootstrap distribution, the null distribution) 
 
 WHAT THE GENERIC CALL ALREADY DID (core/schema/functions/resample.json): the arrays' ranks and their cast to float32
 (the door's `_rs_typed(..., "<f4", ...)`); the names by table (STATISTICS, METHODS (case-insensitive), ALTERNATIVES,
-INTEGRANDS) or their codes, the int / real kinds (`rs_int`, `rs_real`), permutation_type and its 'pairings' refusal,
+INTEGRANDS) or their codes, the int / real kinds (`rs_int`, `rs_real`), permutation_type,
 stratify / sample_weight, numeric_mode and device (the reader, in the door's words). What is left is here: the empty
 inputs (the door's `_rs_refuse_shape` words), the arm's statistic by NAME where the door reads it by name (the
 'samples' permutation, the unpaired bootstrap: lent as its text, an int code refused as the door refuses a non-str),
@@ -61,7 +61,7 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     0 reserved; 1 random_state given (0: None; lane w602a, stats.*); 2 bootstrap_result's length; 3 random_state
     (stats.*: SciPy 1.18's legacy rng); 4 statistic / integrand code; 5 n_resamples / n_samples
     (mc); 6 rng / random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type
-    (0 independent, 1 samples); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE);
+    (0 independent, 1 samples, 2 pairings); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE);
     16 replace; 17 .. 23 the capacities of outputs 0 .. 6; 24 the constant 2; 25 rng given (0: None); 26 axis;
     27 batch (stats.*; lane w602a); 28 batch given (0: None); 29 the count of `devices` (0: None)
   floats (RS_FN_FLOATS): 0 confidence_level, 1 q_or_prop
@@ -83,6 +83,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
 from core.host_parallel import host_parallelize
+from core.hostptr import f32_ptr
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
@@ -100,8 +101,8 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from resample.resample_statistics import (
     STAT_COUNT,
     STAT_DIFF_MEANS,
-    STAT_MEAN,
     STAT_PEARSON,
+    exact_pairing_count,
     exact_partition_count,
     exact_sign_count,
     stat_name,
@@ -126,7 +127,7 @@ comptime _I_DEVICES = 29
 comptime RS_FN_NONE = -9223372036854775808
 
 #: The operation list a later tool reads (code, public name, the float words' parameters).
-comptime RS_FN_OPERATIONS = "0 bootstrap confidence_level,q_or_prop;1 permutation_test -;2 monte_carlo_integrate -;3 resample_indices -;4 resample -"
+comptime RS_FN_OPERATIONS = "0 bootstrap confidence_level,q_or_prop;1 permutation_test -,q_or_prop;2 monte_carlo_integrate -;3 resample_indices -;4 resample -"
 
 # the table's operations (resample/host/resample_native.mojo, resample/resample_native.mojo)
 comptime _OP_BOOTSTRAP = 0
@@ -422,16 +423,20 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
 # named in a refusal by `stat_name`; its text is no longer lent.)
 
 
-def _permutation(a: WP, q: WP) raises:
+def _permutation(a: WP, q: WP, f: FP) raises:
     """scipy.stats.permutation_test (lane w602, T2): `data` is a sequence of 1-D samples. 'independent' (table
-    operation 2) takes two; 'samples' (operation 3) one ('mean', the sign flip) or two paired ('diff_means');
-    'pairings' and every other type were refused by the reader. When the distinct rearrangements number at most
+    operation 2) takes two; 'samples' (operation 3) one (its signs flipped) or two paired ('diff_means' and 'pearson'
+    take two; lane w782: every named statistic);
+    'pairings' two paired ('pearson', operation 2, lane w777) or one or two of any other statistic, which no order of
+    the observations moves: p = 1 without a resampling (lane w782). 'independent' of 'pearson' is operation 3's `split`
+    form. When the distinct rearrangements number at most
     n_resamples (and r_first is 0) every one is enumerated, as SciPy's exact test: the operation's last int is their
     count (0: sampled) and replaces n_resamples; the null's count is the hidden output 7.
 
     ORDER of the tables' operation 2: x, y, null, scalars; n_x, n_y, statistic, n_resamples, seed, alternative,
-    r_first, x's and y's store slots, the exact count, batch (lane w602a). Operation 3: x, y, null, scalars; n, n_y
-    (0: one sample), n_resamples, seed, alternative, r_first, x's and y's store slots, the exact count, batch."""
+    r_first, x's and y's store slots, the exact count, batch (lane w602a); float q_or_prop. Operation 3: x, y, null, scalars; n, n_y
+    (0: one sample), n_resamples, seed, alternative, r_first, x's and y's store slots, the exact count, batch,
+    statistic, split (lane w782); float q_or_prop."""
     var who = String("permutation_test")
     var m = _items(a)
     if m < 1:
@@ -448,14 +453,12 @@ def _permutation(a: WP, q: WP) raises:
     if q[_I_PTYPE] == 1:
         var where = String("permutation_test(permutation_type='samples')")
         if m > 2:
-            raise Error("ValueError: mojolearn " + where + ": data holds " + String(m) + " samples; the implemented "
-                        + "arms take one sample ('mean') or two paired samples ('diff_means')")
+            raise Error("ValueError: mojolearn " + where + ": data holds " + String(m) + " samples; the named "
+                        + "statistics take one sample or two paired samples")
         var one = m == 1
-        var want = STAT_MEAN if one else STAT_DIFF_MEANS
-        if code != want:
-            var arm = String("one sample") if one else String("two paired samples")
-            raise Error("ValueError: mojolearn " + where + ": statistic '" + stat_name(code) + "' is refused by name; "
-                        + "the implemented arm for " + arm + " is '" + stat_name(want) + "'")
+        if one and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
+            raise Error("ValueError: mojolearn " + where + ": statistic '" + stat_name(code) + "' is of two samples, "
+                        + "and data holds one")
         var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
         var n = _sample(x, who)
         var ny = 0
@@ -475,30 +478,70 @@ def _permutation(a: WP, q: WP) raises:
                         + " values, " + String(count) + " are needed")
         # the exact test reads no seed (no entropy is drawn for it)
         var seed = _seed(q, who) if exact == 0 else 0
-        var ints: List[Int] = [n, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch]
+        var ints: List[Int] = [n, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch, code, 0]
         _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), y, _out(a, 1), Int(scalars.unsafe_ptr())], ints,
-                   List[Float64]())
+                   [f[1]])
     else:
-        if m < 2:
+        var pairings = q[_I_PTYPE] == 2
+        if m < 2 and not pairings:
             raise Error("ValueError: mojolearn permutation_test: `data` must be a tuple containing at least two "
                         + "samples")
         if m > 2:
             raise Error("ValueError: mojolearn permutation_test: data holds " + String(m) + " samples; the named "
-                        + "statistics of permutation_type='independent' take two")
+                        + "statistics of permutation_type='" + ("pairings" if pairings else "independent") + "' take two")
+        if m == 1 and (code == STAT_DIFF_MEANS or code == STAT_PEARSON):
+            raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): statistic '"
+                        + stat_name(code) + "' is of two samples, and data holds one")
         var x = _item(a, 0, RS_FN_ITEM_WORDS_BOOTSTRAP)
-        var y = _item(a, 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
+        var y = _item(a, m - 1, RS_FN_ITEM_WORDS_BOOTSTRAP)
         var nx = _sample(x, who)
         var ny = _sample(y, who)
-        var exact = exact_partition_count(nx + ny, nx, r) if first == 0 else 0
+        if pairings and nx != ny:
+            raise Error("ValueError: mojolearn permutation_test(permutation_type='pairings'): the two samples must be "
+                        + "PAIRED, the same length; got n_x=" + String(nx) + ", n_y=" + String(ny))
+        # a correlation of a reassignment pairs the two samples as they then stand (lane w782): pearsonr's own refusal
+        var split = not pairings and code == STAT_PEARSON
+        if split and nx != ny:
+            raise Error("ValueError: mojolearn permutation_test: `x` and `y` must have the same length along `axis` for "
+                        + "statistic 'pearson'; got n_x=" + String(nx) + ", n_y=" + String(ny))
+        var exact = 0
+        if first == 0:
+            exact = exact_pairing_count(nx, r, m) if pairings else exact_partition_count(nx + ny, nx, r)
         if exact > 0:
             count = exact
         if q[_I_CAP + 1] < count:
             raise Error("RuntimeError: resample function entry: the null buffer holds " + String(q[_I_CAP + 1])
                         + " values, " + String(count) + " are needed")
         var seed = _seed(q, who) if exact == 0 else 0
-        var ints: List[Int] = [nx, ny, code, count, seed, q[_I_ALT], first, -1, -1, exact, batch]
-        _ = _table(a, _OP_PERMUTATION_TEST, [Int(x[0]), Int(y[0]), _out(a, 1), Int(scalars.unsafe_ptr())], ints,
-                   List[Float64]())
+        if pairings and code != STAT_PEARSON:
+            # NO ORDER MOVES IT (lane w782): the statistic of every pairing is the observed one, so SciPy's null holds
+            # `count` copies of it, both counts are whole and the p-value is 1 under every alternative. The observed
+            # value is the 'samples' operation's (one arrangement asked, its null not kept); nothing is resampled.
+            var unread = List[Float32](length=1, fill=0.0)
+            var once: List[Int] = [nx, ny if m == 2 else 0, 1, 0, q[_I_ALT], 0, -1, -1, 0, batch, code, 0]
+            _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), Int(y[0]), Int(unread.unsafe_ptr()),
+                       Int(scalars.unsafe_ptr())], once, [f[1]])
+            _ = len(unread)
+            var null_at = f32_ptr(_out(a, 1))
+            var seen = Float32(scalars[0])
+            for i in range(count):  # native data loop (the output's one value)
+                null_at[i] = seen
+            if seen == seen:
+                scalars[1] = 1.0
+                scalars[2] = Float64(count)
+                scalars[3] = Float64(count)
+            else:  # samples whose sums overflow: SciPy's NaN p-value, which no null value reaches
+                scalars[1] = scalars[0]
+                scalars[2] = 0.0
+                scalars[3] = 0.0
+        elif split:
+            var pairs: List[Int] = [nx, ny, count, seed, q[_I_ALT], first, -1, -1, exact, batch, code, 1]
+            _ = _table(a, _OP_PERMUTATION_SAMPLES, [Int(x[0]), Int(y[0]), _out(a, 1), Int(scalars.unsafe_ptr())],
+                       pairs, [f[1]])
+        else:
+            var ints: List[Int] = [nx, ny, code, count, seed, q[_I_ALT], first, -1, -1, exact, batch]
+            _ = _table(a, _OP_PERMUTATION_TEST, [Int(x[0]), Int(y[0]), _out(a, 1), Int(scalars.unsafe_ptr())], ints,
+                       [f[1]])
     # PACK: the door's `_rs_permutation_result` fields, and the null's count
     _f64_at(_out(a, 0))[] = scalars[0]
     _f64_at(_out(a, 2))[] = scalars[1]
@@ -724,7 +767,7 @@ def resample_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             if operation == RS_FN_BOOTSTRAP:
                 _bootstrap(a, q, f)
             elif operation == RS_FN_PERMUTATION:
-                _permutation(a, q)
+                _permutation(a, q, f)
             elif operation == RS_FN_MONTE_CARLO:
                 _monte_carlo(a, q)
             elif operation == RS_FN_INDICES:

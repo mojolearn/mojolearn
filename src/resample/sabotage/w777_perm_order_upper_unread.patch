@@ -1,0 +1,33 @@
+diff --git a/resample/resample_statistics.mojo b/resample/resample_statistics.mojo
+--- a/resample/resample_statistics.mojo
++++ b/resample/resample_statistics.mojo
+@@ -1361,10 +1361,11 @@
+                 comptime if stat == STAT_QUANTILE:
+                     if rank == lo:
+                         va[lane] = v
+-                    if rank == hi:
++                    # SABOTAGE w777-perm-order-upper-unread (lane w777): the upper neighbour is the lower, no upper cut (the device)
++                    if rank == lo:
+                         vb[lane] = v
+                 else:
+-                    if rank >= cut and rank < n_x - cut:
++                    if rank >= cut:
+                         va[lane] = v
+         var ta = virtual_block_sum[tpb](va)
+         if tid == 0:
+diff --git a/resample/host/resample_host.mojo b/resample/host/resample_host.mojo
+--- a/resample/host/resample_host.mojo
++++ b/resample/host/resample_host.mojo
+@@ -988,9 +988,10 @@
+             var v = ftz(pooled[n_pooled + k])
+             if rank == lo:
+                 low = v
+-            if rank == min(lo + 1, n_x - 1):
++            # SABOTAGE w777-perm-order-upper-unread (lane w777): the upper neighbour is the lower, no upper cut (the host)
++            if rank == lo:
+                 high = v
+-            if rank >= cut and rank < n_x - cut:
++            if rank >= cut:
+                 kept[k] = v
+             rank += 1
+         if stat == STAT_QUANTILE:

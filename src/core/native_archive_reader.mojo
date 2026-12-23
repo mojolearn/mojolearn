@@ -1215,7 +1215,7 @@ def native_archive_arima_plan(members: List[NativeArchiveDecoded], numpy: Bool, 
     var method_code = 1 if method_lower == "ml" else (2 if method_lower == "css" else (3 if method_lower == "css-ml" else 0))
     if method_code == 0:
         raise Error("ValueError: mojolearn ARIMA: unknown method " + archive_repr_text("method")
-                    + "; cuML's three are ['css', 'css-ml', 'ml'] and this implementation offers 'ml'")
+                    + "; it is one of ['css', 'css-ml', 'ml']")
     if k != expected_k:
         raise Error(archive_where() + " records k=" + String(k) + ", its trend " + archive_repr_text("trend")
                     + " resolves to " + String(expected_k))

@@ -39,7 +39,8 @@ def _i(address: Int) -> ScI:
     return ScI(unsafe_from_address=address)
 
 
-def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin], diff: Float32):
+def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
+                    f: MutPointer[Float64, MutUntrackedOrigin]):
     """SC_OP_BIN_FIT: one unit per feature over the host cores."""
     var n = p[0]
     var d = p[1]
@@ -49,7 +50,7 @@ def sc_bin_fit_host(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, M
     var q_words = List[Int32](length=SCQ_WORDS, fill=Int32(0))
     for w in range(SCQ_WORDS):  # small-loop(plan words: fixed count)
         q_words[w] = Int32(p[w])
-    var qf_words = List[Float32](length=1, fill=diff)
+    var qf_words: List[Float32] = [Float32(f[0]), Float32(f[1]), Float32(f[2])]  # the SCQF_WORDS
     var u_words = List[UInt64](length=max(d * n, 1), fill=UInt64(0))
     var wi_words = List[Int32](length=max(d * sc_wi_stride(n, bmax, mm, has_cat), 1), fill=Int32(0))
     var wf_words = List[Float32](length=max(d * sc_wf_stride(n, bmax, mm), 1), fill=Float32(0))
@@ -382,7 +383,7 @@ def scorecard_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var f = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
         if operation == SC_OP_BIN_FIT:
-            sc_bin_fit_host(a, p, Float32(f[0]))
+            sc_bin_fit_host(a, p, f)
         elif operation == SC_OP_BIN_APPLY:
             sc_bin_apply_host(a, p, f)
         elif operation == SC_OP_POINTS:

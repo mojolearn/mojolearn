@@ -11,9 +11,10 @@ from ecg.qrs import pt_design
 from ecg.qrs_device import (
     pt_detect_device, correct_peaks_device, compare_device, rr_device, mean_hr_device, hrv_device,
 )
+from core.member_dtypes import MEMBER_F64
 from ecg.ecg_entry import (
     ECG_ADDRESSES, ECG_INTS, ECG_FLOATS, ECG_OP_DETECT, ECG_OP_CORRECT, ECG_OP_COMPARE, ECG_OP_RR, ECG_OP_MEAN_HR,
-    ECG_OP_HRV, ecg_check, ecg_blocks,
+    ECG_OP_HRV, ecg_check, ecg_blocks, ecg_rr_scale,
 )
 from ecg.qrs_body import CMP_WORDS, HRV_WORDS
 
@@ -46,7 +47,18 @@ def _ecg_device_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int
         elif operation == ECG_OP_COMPARE:
             compare_device(q[0], a[0], q[1], a[1], q[2], q[3], a[2], ecg_blocks(a, 3, CMP_WORDS))
         elif operation == ECG_OP_RR:
-            rr_device(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+            var how = ecg_rr_scale(q)
+            var lo = f[1] >= 0.0
+            var hi = f[2] > 0.0
+            if q[4] == MEMBER_F64:
+                if how == 2:
+                    rr_device[DType.uint64, True](q[0], a[0], q[1], f[0], False, f[1], lo, f[2], hi, a[1], a[2])
+                else:
+                    rr_device[DType.uint64, False](q[0], a[0], q[1], f[0], how == 1, f[1], lo, f[2], hi, a[1], a[2])
+            elif how == 2:
+                rr_device[DType.int32, True](q[0], a[0], q[1], f[0], False, f[1], lo, f[2], hi, a[1], a[2])
+            else:
+                rr_device[DType.int32, False](q[0], a[0], q[1], f[0], how == 1, f[1], lo, f[2], hi, a[1], a[2])
         elif operation == ECG_OP_MEAN_HR:
             mean_hr_device(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1])
         elif operation == ECG_OP_HRV:
