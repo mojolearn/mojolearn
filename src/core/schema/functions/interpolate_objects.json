@@ -244,17 +244,55 @@
     {
       "name": "NearestNDInterpolator", "signature": ["x", "y", "rescale", "*", "device"],
       "doc": "The value at the nearest of scattered points, SciPy's NearestNDInterpolator(x, y, rescale). It holds the data and searches at each call (nearest_nd_interpolator).",
-      "methods": [{"name": "__call__", "function": "nearest_nd_interpolator", "signature": ["xi"]}]
+      "methods": [{"name": "__call__", "function": "nearest_nd_interpolator", "signature": ["xi"], "varargs": "xi"}]
     },
     {
       "name": "LinearNDInterpolator", "signature": ["points", "values", "fill_value", "rescale", "*", "device"], "fit": "linear_nd_fit", "keeps": ["simplices", "neighbors"],
       "doc": "The piecewise linear surface through scattered points, SciPy's LinearNDInterpolator(points, values, fill_value, rescale): in the plane the triangulation is made once, here.",
-      "methods": [{"name": "__call__", "function": "linear_nd_interpolator", "signature": ["xi"]}]
+      "methods": [{"name": "__call__", "function": "linear_nd_interpolator", "signature": ["xi"], "varargs": "xi"}]
     },
     {
       "name": "CloughTocher2DInterpolator", "signature": ["points", "values", "fill_value", "tol", "maxiter", "rescale", "*", "device"], "fit": "clough_tocher_2d_fit", "keeps": ["simplices", "neighbors", "gradients"],
       "doc": "The smooth surface through scattered points in the plane, SciPy's CloughTocher2DInterpolator(points, values, fill_value, tol, maxiter, rescale): the triangulation and the slopes are made once, here.",
-      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi"]}]
+      "methods": [{"name": "__call__", "function": "clough_tocher_2d_interpolator", "signature": ["xi"], "varargs": "xi"}]
+    },
+    {
+      "name": "BarycentricInterpolator", "signature": ["xi", "yi", "axis", "*", "wi", "rng", "device"], "fit": "barycentric_weights", "keeps": ["wi"],
+      "doc": "The polynomial of least degree through data by the barycentric formula, SciPy's BarycentricInterpolator(xi, yi, axis, wi=, rng=): its weights are made once, here, and serve every call.",
+      "methods": [
+        {"name": "__call__", "function": "barycentric_interpolate", "signature": ["x"]},
+        {"name": "derivative", "function": "barycentric_interpolate", "signature": ["x", "der"], "sets": [{"param": "der", "value": 1}]},
+        {"name": "derivatives", "function": "barycentric_derivatives", "signature": ["x", "der"]}
+      ]
+    },
+    {
+      "name": "KroghInterpolator", "signature": ["xi", "yi", "axis", "*", "device"],
+      "doc": "The polynomial of least degree through values and derivatives, SciPy's KroghInterpolator(xi, yi, axis): a node given m times stands for the value and the first m - 1 derivatives there. It holds the data and makes its divided differences at each call: ask for many points in one call.",
+      "methods": [
+        {"name": "__call__", "function": "krogh_interpolate", "signature": ["x"]},
+        {"name": "derivative", "function": "krogh_interpolate", "signature": ["x", "der"], "sets": [{"param": "der", "value": 1}]},
+        {"name": "derivatives", "function": "krogh_derivatives", "signature": ["x", "der"]}
+      ]
+    },
+    {
+      "name": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "s", "ext", "*", "device"], "fit": "univariate_spline", "keeps": ["t", "c", "k"],
+      "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. univariate_spline answers the sum of squared residuals too.",
+      "methods": [
+        {"name": "__call__", "function": "splev", "signature": ["x", "nu", "ext"], "names": {"nu": "der"}},
+        {"name": "derivative", "function": "splder", "signature": ["n"], "answers": "UnivariateSpline"},
+        {"name": "antiderivative", "function": "splantider", "signature": ["n"], "answers": "UnivariateSpline"},
+        {"name": "integral", "function": "splint", "signature": ["a", "b"]},
+        {"name": "derivatives", "function": "spalde", "signature": ["x"]},
+        {"name": "roots", "function": "sproot", "signature": []}
+      ]
+    },
+    {
+      "name": "InterpolatedUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "interpolated_univariate_spline", "keeps": ["t", "c", "k"],
+      "doc": "The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline."
+    },
+    {
+      "name": "LSQUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "t", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "lsq_univariate_spline", "keeps": ["t", "c", "k"],
+      "doc": "The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline."
     }
   ]
 }

@@ -10,10 +10,14 @@
       "dims": {}
     },
     "arrays": {
+      "xi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes, (n,), in any order, all different."},
+      "wi": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The nodes' weights, (n,), as barycentric_weights answers them, or None to make them in this call."},
       "yi": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values, any rank; n of them along `axis`."},
       "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "Where to evaluate, any shape."}
     },
     "params": {
+      "rng": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.interpolate: rng must be None or a non-negative int"}, "words": {"67": "value", "66": 1}}], "kind_texts": ["", "TypeError: mojolearn.interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the order in which the weights' products are taken; None is the fixed seed 0."},
+      "orders": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"65": -1}}, {"accept": "int", "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.interpolate: der takes None or a number of derivatives from 1 on, got {repr}"}, "words": {"65": "value"}}], "kind_texts": ["", "TypeError: mojolearn.interpolate: der takes a number of derivatives, an int, or None, got float", "TypeError: mojolearn.interpolate: der takes a number of derivatives, an int, or None, got bool", "TypeError: mojolearn.interpolate: der takes a number of derivatives, an int, or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "How many, the value among them, at most 16; None is one for each node."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
       "axis": {"type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis of the values that runs along the places."},
       "der": {"type": "number", "default": 0, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got float", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got bool", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got str", "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 for the value, at most 15 (one a call)."}
@@ -23,17 +27,10 @@
     {
       "name": "barycentric_interpolate",
       "doc": "Evaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi, yi, x, axis, der=...), by the barycentric formula, whose value is accurate even for many nodes that cluster at the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the fixed seed 0, so two calls agree. Float64, the same bits on every device. Example: barycentric_interpolate([0, 1, 2], [0, 1, 4], [3, 0.5]) gives [9, 0.25].",
-      "signature": ["xi", "yi", "x", "axis", "*", "der", "rng", "device"],
+      "signature": ["xi", "yi", "x", "axis", "*", "der", "wi", "rng", "device"],
       "entry": {"operation": 31},
-      "arrays": [
-        {"name": "xi", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The nodes, (n,), in any order, all different."},
-        "yi", "x"
-      ],
-      "params": [
-        "axis", "der",
-        {"name": "rng", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"66": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int"}, "words": {"67": "value", "66": 1}}], "kind_texts": ["", "TypeError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.interpolate.barycentric_interpolate: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the order in which the weights' products are taken; None is the fixed seed 0."},
-        "device"
-      ],
+      "arrays": ["xi", "yi", "x", "wi"],
+      "params": ["axis", "der", "rng", "device"],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: yi's shape with x's in the place of the axis."}],
       "conformance": {"refusal": {"param": "der", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: der takes one order of derivative, an int, got str"}}
     },
@@ -48,6 +45,36 @@
       ],
       "params": ["der", "axis", "device"],
       "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values: yi's shape with x's in the place of the axis."}],
+      "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
+    },
+    {
+      "name": "barycentric_weights",
+      "doc": "The weights of the barycentric formula for the nodes xi, what SciPy's BarycentricInterpolator makes of them once: barycentric_interpolate and barycentric_derivatives take them as wi. They are determined up to one factor for all, which the formula cancels. Weights given as wi are checked and answered as they are. Example: barycentric_weights([0, 1, 2]) is in the proportion 1 : -2 : 1.",
+      "signature": ["xi", "rng", "*", "wi", "device"],
+      "entry": {"operation": 48},
+      "arrays": ["xi", "wi"],
+      "params": ["rng", "device"],
+      "outputs": [{"name": "wi", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The weights, (n,)."}],
+      "conformance": {"refusal": {"param": "rng", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: rng must be None or a non-negative int (a seed of this library's generator)"}}
+    },
+    {
+      "name": "barycentric_derivatives",
+      "doc": "The polynomial of least degree through data and its first derivatives, all orders in one call, SciPy's BarycentricInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Example: barycentric_derivatives([0, 1, 2], [0, 1, 4], [3]) is [[9], [6], [2]], those of x^2.",
+      "signature": ["xi", "yi", "x", "der", "axis", "*", "wi", "rng", "device"],
+      "entry": {"operation": 49},
+      "arrays": ["xi", "yi", "x", "wi"],
+      "params": [{"like": "orders", "name": "der"}, "axis", "rng", "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The derivatives, their order along a first axis, then yi's shape with x's in the place of the axis."}],
+      "conformance": {"refusal": {"param": "der", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: der takes a number of derivatives, an int, or None, got str"}}
+    },
+    {
+      "name": "krogh_derivatives",
+      "doc": "The polynomial of least degree through values and derivatives, and its own first derivatives, all orders in one call, SciPy's KroghInterpolator(xi, yi, axis).derivatives(x, der): der of them, the value first; None is as many as there are nodes. Nodes as krogh_interpolate takes them. Example: krogh_derivatives([0, 0, 1], [1, 0, 3], [2]) is [[9], [8], [4]], those of 1 + 2 x^2.",
+      "signature": ["xi", "yi", "x", "der", "axis", "*", "device"],
+      "entry": {"operation": 50},
+      "arrays": [{"like": "xi", "doc": "The nodes, (n,); equal ones side by side."}, "yi", "x"],
+      "params": [{"like": "orders", "name": "der"}, "axis", "device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The derivatives, their order along a first axis, then yi's shape with x's in the place of the axis."}],
       "conformance": {"refusal": {"param": "axis", "kind": "str", "value": "one", "text": "TypeError: mojolearn.interpolate: axis must be an int, got str"}}
     },
     {

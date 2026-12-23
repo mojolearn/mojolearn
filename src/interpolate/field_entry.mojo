@@ -88,6 +88,14 @@ def _node_order(x: List[Float64], given: Bool, seed: Int, where: String) raises 
     return mixed^
 
 
+def _node_weights(a: FnIntPtr, q: FnIntPtr, n: Int, where: String) raises -> InterpArray:
+    """The weights given (wi), one a node, or no array."""
+    var weights = InterpArray(a, q, 3)
+    if weights.given and (len(weights.dims) != 1 or weights.dims[0] != n):
+        raise Error("ValueError: " + where + ": wi must hold one weight a node, " + String(n))
+    return weights^
+
+
 def _node_scale(x: List[Float64]) -> Float64:
     """4 over the nodes' range: what each factor of the weights' products is multiplied by."""
     var low = x[0]
@@ -99,13 +107,20 @@ def _node_scale(x: List[Float64]) -> Float64:
 
 
 def fn_barycentric_weights[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """barycentric_weights(xi, rng): the weights of barycentric_interpolate, which take `wi` for them. 2 whether a seed is
-    given, 3 the seed."""
+    """barycentric_weights(xi, rng, wi): the weights of barycentric_interpolate, which take `wi` for them; the ones given,
+    checked, where wi is given. 2 whether a seed is given, 3 the seed."""
     var where = String("mojolearn.interpolate.barycentric_weights")
     var x = _nodes(InterpArray(a, q, 0), where, String("xi"), False)
     var n = len(x)
+    var given = _node_weights(a, q, n, where)
     var fields = ip_field(String("wi"))
     var dst = fields.alloc(0, ip_one(n))
+    if given.given:
+        var kept = InterpRun[DEVICE](n)
+        kept.load(0, given.address, n)
+        kept.take(0, n, dst)
+        kept.finish()
+        return fields^
     var run = InterpRun[DEVICE](3 * n + 1)
     run.put(n, _node_order(x, q[IP_P + 2] != 0, q[IP_P + 3], where))
     run.put(3 * n, List[Float64](length=1, fill=_node_scale(x)))
@@ -146,9 +161,7 @@ def fn_polynomial[DEVICE: Bool](newton: Bool, a: FnIntPtr, q: FnIntPtr, several:
                     + String(der))
     var weights = InterpArray()
     if not newton:
-        weights = InterpArray(a, q, 3)
-        if weights.given and (len(weights.dims) != 1 or weights.dims[0] != n):
-            raise Error("ValueError: " + where + ": wi must hold one weight a node, " + String(n))
+        weights = _node_weights(a, q, n, where)
     var fields = ip_field(String("y"))
     var dst = fields.alloc(0, shape)
     var curves = at.curves()

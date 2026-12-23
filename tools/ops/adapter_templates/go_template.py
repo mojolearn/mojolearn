@@ -2795,6 +2795,8 @@ def functions_go(plans, names):
     out = header("capi/mojolearn_api.json", "The public functions of the core, one wrapper each.", left)
     OBJECT_ANSWERS.clear()
     OBJECT_ANSWERS.update(plan.object_answers(functions))
+    FUNCTION_WORDS.clear()
+    FUNCTION_WORDS.update((f.get("module") or "", pascal(f["name"])) for f in functions)
     made = {}
     classes = {}
     for f in functions:
@@ -2900,11 +2902,15 @@ def frozen_go(names, functions):
 
 #: lane w779: {path: its object row} of the functions that answer an object (plan.object_answers), set by functions_go
 OBJECT_ANSWERS = {}
+#: the functions' (module, name in Go's case), set by functions_go: `object_type`
+FUNCTION_WORDS = set()
 
 
 def object_type(o):
-    """The Go type of the object a row makes."""
-    return go_name(pascal(o["module"]) + pascal(o["makes"]), "function")
+    """The Go type of the object a row makes, with "Object" after it where a function has that name in Go's case
+    (univariate_spline and UnivariateSpline)."""
+    return go_name(pascal(o["module"]) + pascal(o["makes"]), "function") + (
+        "Object" if (o["module"], pascal(o["makes"])) in FUNCTION_WORDS else "")
 
 
 def object_row(o):

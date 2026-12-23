@@ -891,7 +891,9 @@ def object_kind(gen, by_name, row, available, at):
             gen.problem(at, "method %s: %s takes no %s" % (m["name"], f["name"], wrong or m.get("names")))
             return None
         is_array = {a["name"] for a in f["arrays"]}
-        held = [n for n in takes if n in available and n not in own.values() or own.get(n) == n and n in available]
+        # (an own argument the function requires is always given: UnivariateSpline's x at a call is not its data's)
+        held = [n for n in takes if n in available and (n not in own.values() or own.get(n) == n and n not in
+                                                        required_names(f))]
         missing = [n for n in required_names(f) if n not in own.values() and n not in held]
         if missing:
             gen.problem(at, "method %s: %s requires %s" % (m["name"], f["name"], missing))
