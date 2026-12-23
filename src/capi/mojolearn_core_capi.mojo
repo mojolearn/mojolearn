@@ -2195,7 +2195,7 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     return True
 
 
-def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
+def _text_y_refusal(family: Int, op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
     """The argument refusal of a TEXT y of a call, "" when it is well formed: y_rows labels x 1 column, given to SCORE
     (the y of a fit on TEXT labels) or TRANSFORM (a label transformer's labels, audit-p3-m-prep SHARED NEED 5; a
     splitter's labels, audit-p3-n-split W1-1: one text, both lanes' cases). The dtype part of the word only (255), as
@@ -2203,10 +2203,13 @@ def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
     if y_rows <= 0 or (y_dtype & 255) != SCHEMA_DTYPE_TEXT:
         return String("")
     # SCORE's y may be rows x cols TEXT labels (a recurrent classifier's one label a step, row- or column-major: the
-    # core reads it by its layout and refuses any other shape in its words, core/member_sequence_steps.mojo)
-    if y_cols < 1 or (y_cols != 1 and op != MEMBER_OP_SCORE) or (op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM):
+    # core reads it by its layout and refuses any other shape in its words, core/member_sequence_steps.mojo), and so
+    # may a splitter's (lane w754): StratifiedShuffleSplit makes one class of each distinct row, and the splitters that
+    # take one column refuse several in scikit-learn's words (model_selection/split_member.mojo `_split`)
+    var matrix = op == MEMBER_OP_SCORE or (op == MEMBER_OP_TRANSFORM and family == MEMBER_FAMILY_SPLIT)
+    if y_cols < 1 or (y_cols != 1 and not matrix) or (op != MEMBER_OP_SCORE and op != MEMBER_OP_TRANSFORM):
         return ("a TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows labels x 1 column) is SCORE's y of a fit on TEXT labels, or "
-            + "the labels of a TRANSFORM (a label transformer, a splitter's split)")
+            + "the labels of a TRANSFORM (a label transformer, or a splitter's split, which reads several columns too)")
     return String("")
 
 
@@ -3126,7 +3129,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
         bad = "weights are SCORE's or a fit's sample_weight; operation " + String(op) + " takes none"
     if bad.byte_length() == 0 and not fitting:
         # (lane behind-c-a, E1: a fit's TEXT y is its labels, checked below as mojolearn_member_fit checks it)
-        bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
+        bad = _text_y_refusal(family, op, y_rows, y_cols, y_dtype)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
     if not fitting and _sparse_yw(y, y_dtype, weights, weights_dtype):
