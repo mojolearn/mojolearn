@@ -241,6 +241,12 @@ func TestStubFormsKeywords(t *testing.T) {
 	if strings.Contains(strings.SplitN(l, "map=", 2)[1], "=t:") {
 		t.Errorf("number values were sent as texts: %s", l)
 	}
+	// lane w712: a mask described as its bools; a dict whose values are numbers or texts as ONE TREE, a separator in a
+	// key an ordinary character
+	rec = stubRecord(t, nil, With("mask", Bools(true, false, true)),
+		With("mixed", MixedDict([]string{"type", "b\x1f"}, []float64{0, 2.5}, []string{"linear", ""})))
+	mustHave(t, recordLine(t, rec, "value mask"), "kind=INTEGERS", "dtype=BOOL", "shape=3", "sum=2")
+	mustHave(t, recordLine(t, rec, "value mixed"), "kind=TREE", "t:type=t:linear;", "=n:2.5;")
 }
 
 // TestStubFormsAFitsYVectorAgainstAMatrix: y [n] goes as a vector, y [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX).

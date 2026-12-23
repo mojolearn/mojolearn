@@ -391,6 +391,18 @@ void keywords_sent() {
     CHECK(has(ln, "map=t:a=n:1;t:b=n:2;"));
     // search past "map=" itself: its "=" before the first key's "t:" is not a text value
     CHECK(ln.find("=t:", ln.find("map=") + 4) == std::string::npos);
+    // lane w712: a mask described as its bools; a dict whose values are numbers or texts as ONE TREE, a separator in a
+    // key an ordinary character
+    const std::vector<bool> mask = {true, false, true};
+    const std::vector<std::string> mixed_keys = {"type", "b\x1f"}, mixed_texts = {"linear", ""};
+    const std::string rm = echo(
+        mojolearn::Input(&one, {1}),
+        mojolearn::Keywords{{"mask", mojolearn::Value::bools(mask)},
+                            {"mixed", mojolearn::Value::dict(mixed_keys, std::vector<double>{0.0, 2.5}, mixed_texts)}});
+    CHECK(has(line(rm, "value mask"), "dtype=BOOL"));
+    CHECK(has(line(rm, "value mask"), "sum=2"));
+    CHECK(has(line(rm, "value mixed"), "t:type=t:linear;"));
+    CHECK(has(line(rm, "value mixed"), "=n:2.5;"));
 }
 
 // a fit's y [n] goes as a vector, [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX)

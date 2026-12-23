@@ -1795,8 +1795,7 @@ pub enum Dict {
     Text(Vec<(String, f64)>),
     /// Numeric keys (`class_weight={0: 1.0, 1: 3.0}`).
     Numbers(Vec<(f64, f64)>),
-    /// Text keys whose values are numbers or texts (`rope_scaling={"type": "linear", "factor": 2.0}`; header
-    /// MOJOLEARN_VALUE_DICT, ABI 13: the value texts after "\x1e").
+    /// Text keys whose values are numbers or texts (`rope_scaling={"type": "linear", "factor": 2.0}`).
     Mixed(Vec<(String, DictValue)>),
 }
 

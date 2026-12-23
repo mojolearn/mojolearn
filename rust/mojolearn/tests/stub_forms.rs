@@ -154,6 +154,13 @@ fn stub_forms_keywords() {
     let l = line(&rec, "value numbers");
     has(&l, &["map=t:a=n:1;t:b=n:2;"]);
     assert!(!l.split("map=").nth(1).unwrap_or("").contains("=t:"), "number values were sent as texts: {l}");
+    // lane w712: a mask described as its bools; a dict whose values are numbers or texts as ONE TREE, a separator in a
+    // key an ordinary character
+    let mixed = Dict::Mixed(vec![("type".into(), mojolearn::DictValue::Text("linear".into())),
+                                 ("b\u{1f}".into(), mojolearn::DictValue::Number(2.5))]);
+    let rec = record(&[], &[("mask", Value::bools(&[true, false, true])), ("mixed", Value::Dict(mixed))]);
+    has(&line(&rec, "value mask"), &["kind=INTEGERS", "dtype=BOOL", "shape=3", "sum=2"]);
+    has(&line(&rec, "value mixed"), &["kind=TREE", "t:type=t:linear;", "=n:2.5;"]);
 }
 
 /// A fit's y [n] goes as a vector, [n, 1] as a matrix (MOJOLEARN_LAYOUT_Y_MATRIX).

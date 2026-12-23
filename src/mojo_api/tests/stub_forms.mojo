@@ -26,7 +26,7 @@ from mojo_api.verify_generated import verify
 from std.collections import Optional
 from std.memory import ArcPointer
 from mojo_api.member import (
-    named_integers, named_texts, named_tuple_texts, FoldPairs, Value, lend_f32, Table, notice_category_name,
+    named_bools, named_dict, named_integers, named_shaped, named_texts, named_tuple_texts, FoldPairs, Value, lend_f32, Table, notice_category_name,
     EstimatorList, TreeValue,
 )
 from mojo_api.functions import DigestOf
@@ -471,6 +471,28 @@ def main() raises:
     earrays.append(FunctionArray.f64(empty^, 0, 0))
     var er = echo(no_keys, no_values, ekeys, earrays)
     check(failures, has(record_line(er, "array a"), "shape=0") and not has(er, "array b"), "empty against absent")
+    # lane w712: a mask described as its bools, a shaped value in its list's own element type, a dict of text keys as ONE
+    # TREE whose keys may hold any character
+    var fkeys: List[String] = ["mask", "shaped", "dict"]
+    var fvalues = List[SchemaValue]()
+    var mask: List[Bool] = [True, False, True]
+    fvalues.append(named_bools(mask))
+    var small: List[Int16] = [1, 2, 3, 4]
+    var small_shape: List[Int] = [2, 2]
+    fvalues.append(named_shaped(small, small_shape))
+    var dkeys: List[String] = ["a", String("b") + chr(31)]
+    var dnumbers: List[Float64] = [1.0, 2.5]
+    fvalues.append(named_dict(dkeys, dnumbers))
+    var fr = echo(fkeys, fvalues, List[String](), no_arrays)
+    var mask_line = record_line(fr, "value mask")
+    check(failures, has(mask_line, "kind=INTEGERS") and has(mask_line, "dtype=BOOL") and has(mask_line, "sum=2"),
+          "a mask described as its bools: " + mask_line)
+    var shaped_line = record_line(fr, "value shaped")
+    check(failures, has(shaped_line, "dtype=I16") and has(shaped_line, "shape=2x2") and has(shaped_line, "sum=10"),
+          "a shaped value in its own element type: " + shaped_line)
+    var dict_line = record_line(fr, "value dict")
+    check(failures, has(dict_line, "kind=TREE") and has(dict_line, "=n:1;") and has(dict_line, "=n:2.5;"),
+          "a dict of text keys as one TREE: " + dict_line)
     var kkeys: List[String] = ["i", "f", "nan", "zero", "items", "nothing"]
     var kvalues = List[SchemaValue]()
     kvalues.append(named_int(2))

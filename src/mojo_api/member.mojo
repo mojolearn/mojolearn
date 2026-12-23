@@ -61,6 +61,7 @@ from mojo_api.values import WritableMatrix  # lane w682c: an array the core writ
 # headers; were the core's modules and the C root itself, called in process)
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DATETIME_NS, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_U8, MEMBER_U16, MEMBER_U32, MEMBER_U64,  # a shaped value's element types
     # lane predict-cache: the ops of a PLAIN call (`_plain_op`) and the core's own dst check of a kept size
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, SCHEMA_OP_NAMES,
@@ -394,44 +395,74 @@ def named_integers(values: List[Int64], cols: Int) raises -> SchemaValue:
     return whole^
 
 
-def named_shaped(values: List[Float64], shape: List[Int], dtype: Int = 1) raises -> SchemaValue:
+def _element_dtype[T: DType]() -> Int:
+    """The MOJOLEARN_DTYPE_* word of a Mojo element type, -1 for one a shaped value does not hold."""
+    comptime if T == DType.float64:
+        return MEMBER_F64
+    elif T == DType.float32:
+        return MEMBER_F32
+    elif T == DType.int64:
+        return MEMBER_I64
+    elif T == DType.int32:
+        return MEMBER_I32
+    elif T == DType.int16:
+        return MEMBER_I16
+    elif T == DType.int8:
+        return MEMBER_I8
+    elif T == DType.uint64:
+        return MEMBER_U64
+    elif T == DType.uint32:
+        return MEMBER_U32
+    elif T == DType.uint16:
+        return MEMBER_U16
+    elif T == DType.uint8:
+        return MEMBER_U8
+    else:
+        return -1
+
+
+def _described_value(address: Int, count: Int, shape: List[Int], dtype: Int) -> SchemaValue:
+    """An ARRAY value of any shape whose elements are the `count` elements of `dtype` at `address`, their bytes copied once
+    into `exact` (its words are storage, not integers: the packer describes them, mojo_api/capi_pack.mojo `CNamed.add`)."""
+    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), shape[len(shape) - 1] if len(shape) >= 2 else 0,
+                            List[String]())
+    var nbytes = count * dtype_bytes(dtype)
+    whole.exact = List[Int64](length=(nbytes + 7) // 8, fill=0)
+    if nbytes > 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(whole.exact.unsafe_ptr())),
+                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address),
+                      count=nbytes)
+    whole.shape = shape.copy()
+    whole.elem_dtype = dtype
+    return whole^
+
+
+def named_shaped[T: DType](values: List[Scalar[T]], shape: List[Int]) raises -> SchemaValue:
     """AN ARRAY OF ANY SHAPE AND ELEMENT TYPE (lane w560-array-params): `values` in C (row-major) order, `shape` its
-    extents (rank 1 .. 8, product len(values)), `dtype` the element type the caller holds them in (MOJOLEARN_DTYPE_*:
-    float64 1, float32 0, an integer or bool type for whole numbers). DESCRIBED to the core as a caller's array is, so
-    its true shape and element type reach the parameter: one that reads them takes any rank (RandomStream's array
-    parameters broadcast as NumPy's; choice answers in a's own element type), any other refuses a rank above 2 in its
-    words."""
+    extents (rank 1 .. 8, product len(values)), T float64, float32 or an integer type. DESCRIBED to the core as a
+    caller's array is, so its true shape and element type reach the parameter: one that reads them takes any rank
+    (RandomStream's array parameters broadcast as NumPy's; choice answers in a's own element type), any other refuses a
+    rank above 2 in its words. The value holds one copy of the elements' bytes (lane w712: the list's own element type
+    is the array's; was float64 values converted here to a stated dtype, element by element, twice)."""
     var count = 1
     for k in range(len(shape)):  # small-loop(the axes of one value: at most eight)
         count *= shape[k]
-    var known = (dtype == 0 or dtype == 1 or dtype == 2 or dtype == 3 or dtype == 4 or dtype == 9 or dtype == 10
-                 or dtype == 16 or dtype == 17 or dtype == 18 or dtype == 19 or dtype == 22)
-    if len(shape) < 1 or len(shape) > 8 or count != len(values) or not known:
+    comptime DTYPE = _element_dtype[T]()
+    if len(shape) < 1 or len(shape) > 8 or count != len(values) or DTYPE < 0:
         raise mojo_api_error("a shaped value of " + String(len(values)) + " elements, " + String(len(shape))
-            + " extents holding " + String(count) + ", dtype " + String(dtype) + " (rank 1 .. 8, a real, integer or "
-            + "bool dtype)")
-    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, values.copy(), shape[len(shape) - 1] if len(shape) >= 2 else 0,
-                            List[String]())
-    whole.shape = shape.copy()
-    whole.elem_dtype = dtype
-    if dtype != 0 and dtype != 1:
-        var words = List[Int64](capacity=len(values))
-        for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
-            words.append(Int64(values[k]))
-        whole.exact = words^
+            + " extents holding " + String(count) + " (rank 1 .. 8, a float32, float64 or integer element type)")
+    var whole = _described_value(Int(values.unsafe_ptr()), count, shape, DTYPE)
+    _ = len(values)  # read through its address above
     return whole^
 
 
 def named_bools(values: List[Bool]) raises -> SchemaValue:
-    """A BOOLEAN MASK (C MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS): its 0 / 1 as an INTEGERS value marked as a
-    boolean array's (core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS): TotalCountNormalizer's columns reads a mask."""
-    var words = List[Int64](capacity=len(values))
-    var views = List[Float64](capacity=len(values))
-    for k in range(len(values)):  # small-loop(the elements of one parameter value, once per value)
-        words.append(Int64(1) if values[k] else Int64(0))
-        views.append(1.0 if values[k] else 0.0)
-    var whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, 0, List[String]())
-    whole.exact = words^
+    """A BOOLEAN MASK (C MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS): its bools, one byte each, described as they
+    are and marked as a boolean array's (mojo_api/values.mojo SCHEMA_INTEGERS_BOOLS): TotalCountNormalizer's columns
+    reads a mask (lane w712: each bool was made an int64 and a float64 here)."""
+    var shape: List[Int] = [len(values)]
+    var whole = _described_value(Int(values.unsafe_ptr()), len(values), shape, MEMBER_BOOL)
+    _ = len(values)  # read through its address above
     whole.integer = Int64(SCHEMA_INTEGERS_BOOLS)
     return whole^
 
@@ -1197,10 +1228,10 @@ struct Value(Copyable, Movable):
         return Value(named_array(values, cols))
 
     @staticmethod
-    def shaped(values: List[Float64], shape: List[Int], dtype: Int = 1) raises -> Value:
+    def shaped[T: DType](values: List[Scalar[T]], shape: List[Int]) raises -> Value:
         """An array of any shape (rank 1 .. 8) and element type (`named_shaped`): its true shape and dtype reach the
         parameter."""
-        return Value(named_shaped(values, shape, dtype))
+        return Value(named_shaped(values, shape))
 
     @staticmethod
     def estimator(model: MemberWords) -> Value:
