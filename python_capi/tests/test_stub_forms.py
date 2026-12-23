@@ -2623,13 +2623,14 @@ def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(regis
         reads = ("grads", 0, (), False, True)
         n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((inout, reads), ([on_device], [on_device]))
         assert n == 2 and dtypes[0] == rt.LAYOUT_DLPACK and dtypes[1] == rt.LAYOUT_DLPACK
-        assert finished == [on_device] * 5 and sum(type(k) is rt._DeviceArray for k in keep) == 2
+        # (lane w711: both tensors lie on one device: its library's queued work is waited for ONCE a call)
+        assert finished == [on_device] * 4 and sum(type(k) is rt._DeviceArray for k in keep) == 2
         n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((inout,), ([a],))
-        assert n == 1 and dtypes[0] == rt.DTYPE_F32 | rt.ARRAY_INOUT and finished == [on_device] * 5
+        assert n == 1 and dtypes[0] == rt.DTYPE_F32 | rt.ARRAY_INOUT and finished == [on_device] * 4
         # lane w703c: a method that only reads gradients where they lie (step_all_reduce, grads_to_device) lends them too
         n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((reads,), ([on_device],), lent=True)
         assert n == 1 and dtypes[0] == rt.LAYOUT_DLPACK and type(keep[4]) is rt._DeviceArray
-        assert finished == [on_device] * 6
+        assert finished == [on_device] * 5
         assert {b"step_all_reduce", b"grads_to_device"} == rt._DEVICE_READ_METHODS
     finally:
         rt._DEVICE_CLASSES[_OnDevice] = "standin"

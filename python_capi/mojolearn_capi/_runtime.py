@@ -3761,7 +3761,8 @@ def _held_block(value, name, lift):
         # lane w701: every step writes these arrays in place; a tensor lent as its library's host copy would never move
         # (lane w701b: a CUDA / ROCm tensor is registered, and stepped, where it lies: it goes as itself)
         _framework_writable(a, name, True)
-    return items, [(None, _device_written(a) or a) for a in items], None
+    finished = set()
+    return items, [(None, _device_written(a, finished) or a) for a in items], None
 
 
 def _held_of(obj):
@@ -4178,17 +4179,23 @@ def _device_array(obj):
     return _DeviceArray(managed, flags, (obj, capsule))
 
 
-def _device_written(obj):
+def _device_written(obj, finished):
     """`obj` as a _DeviceArray the core writes where it lies (lane w701b: an optimizer's parameters and gradients), its
-    library's queued work on it finished first; None for a host array, for any object that is no array library's own
-    class, and for a library that never lets its arrays be written (JAX, TensorFlow). One type lookup for a NumPy
-    array."""
+    library's queued work on its device finished first; None for a host array, for any object that is no array library's
+    own class, and for a library that never lets its arrays be written (JAX, TensorFlow). `finished`: this call's set of
+    (library, device) whose work is finished already, so a call over a model's tensors waits once per device (lane
+    w711: it waited once per tensor). The wait itself is the library's own method on its own stream: a legacy default
+    stream has no handle a C caller could wait on (`_torch_stream`). One type lookup for a NumPy array."""
     root = _device_framework(type(obj))
     if root is None or root not in _DEVICE_WRITES:
         return None
     found = _device_array(obj)
     if found is not None:
-        _DEVICE_WRITES[root](obj)
+        kind, number = obj.__dlpack_device__()
+        where = (root, int(kind), int(number))
+        if where not in finished:
+            _DEVICE_WRITES[root](obj)
+            finished.add(where)
     return found
 
 
@@ -5115,8 +5122,8 @@ class _Ragged(tuple):
 
 def _ragged_items(items, form):
     """lm1 G4: Python's list of items (texts / byte strings for U8, id sequences for I64) as `_Ragged`: each item
-    converted to its C vector as the caller holds it (a text its UTF-8 bytes, bytes a view of them, ids an int64
-    array: no copy when already int64). The language's containers to C descriptors only: no join, no length."""
+    converted to its C vector as the caller holds it (a text its UTF-8 bytes, bytes a view of them, ids the array they
+    are, a list laid out once). The language's containers to C descriptors only: no join, no length."""
     out = []
     # lane fix-py (round5 test_the_tokenizer_refuses_an_input_with_protocol_hooks_before_running_them; EXACT-TYPE
     # ADMISSION): the items are a plain list or tuple (a NumPy array of them too), read by the base type's iteration;
@@ -5136,7 +5143,9 @@ def _ragged_items(items, form):
             out.append(_np.frombuffer(raw, dtype=_np.uint8) if _np is not None else _array_from_bytes(
                 raw, "|u1", (len(raw),)))
         else:
-            out.append(_np.asarray(it, dtype=_np.int64).reshape(-1) if _np is not None else _int64_buffer(it, "X"))
+            # (lane w711: in the dtype the ids have; the core casts them and refuses one that is not whole or not an
+            # int64: core/member_call_forms.mojo `member_call_ragged`. dtype=int64 here cut 1.5 to 1 without a word)
+            out.append(_np.asarray(it) if _np is not None else _int64_buffer(it, "X"))
     made = _Ragged(out)
     made.form = form  # the item dtype's manifest name (the block's declared dtype)
     return made
@@ -5189,6 +5198,7 @@ def _block_arrays(specs, given, named_keys=None, lent=False):
     dtypes = (c_int64 * n)()
     shapes = (c_void_p * n)()
     keep = [addrs, ranks, dtypes, shapes]
+    finished = set()  # the devices whose library's queued work this call has waited for (`_device_written`)
     for k, (name, s, a) in enumerate(items):
         if a is None:
             ranks[k], dtypes[k] = 0, DTYPE_F32  # an absent optional array: NULL (Python's None)
@@ -5198,7 +5208,7 @@ def _block_arrays(specs, given, named_keys=None, lent=False):
             # lane w701b: a CUDA / ROCm tensor the call WRITES (an optimizer's parameters and gradients) goes as itself,
             # never as the host copy its library makes, whose values the caller would not see; the arrays the call reads
             # beside it (an optimizer's gradients) go the same way. One type lookup per array for a NumPy array
-            on_device = _device_written(a)
+            on_device = _device_written(a, finished)
             if on_device is not None:
                 a, lent = on_device, True
         if type(a) is _DeviceArray:
@@ -5790,7 +5800,9 @@ def _as_bytes(x, text=""):
     except TypeError:
         raise TypeError((text or "TypeError: text must be str or bytes-like, got {type}").replace(
             "{type}", type(x).__name__).split(": ", 1)[-1]) from None
-    flat = view.cast("B") if view.c_contiguous else memoryview(view.tobytes())
+    if not view.c_contiguous:
+        view = Array.from_buffer(x)._view  # (lane w711: the core's one C-order copy, mojolearn_array_contiguous)
+    flat = view.cast("B")
     return _np.frombuffer(flat, dtype=_np.uint8) if _np is not None else bytes(flat)
 
 
