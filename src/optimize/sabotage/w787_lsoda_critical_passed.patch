@@ -1,0 +1,12 @@
+diff --git a/optimize/lsoda_body.mojo b/optimize/lsoda_body.mojo
+--- a/optimize/lsoda_body.mojo
++++ b/optimize/lsoda_body.mojo
+@@ -488,7 +488,7 @@
+     var bound = t_bound
+     for k in range(Int(prm[options + LO_CRITICAL])):  # small-loop(the few times of tcrit, ascending)
+         if prm[options + LO_TIMES + k] > at:
+-            bound = pk_min(bound, prm[options + LO_TIMES + k])
++            bound = pk_max(bound, prm[options + LO_TIMES + k])  # SABOTAGE (w787-lsoda-critical-passed)
+             break
+     for i in range(n):
+         var scale = pk_fma(prm[pb + i], pk_abs(ws[o.dd + i]), prm[pb + n + i])

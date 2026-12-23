@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """integrate.solve_ivp behind the C interface (lane w741; scipy/integrate/_ivp/ivp.py `solve_ivp`): operation 13 of the
 optimize family's function entry, whose program form and family table it uses (the integrations are the table's
-operation 6: optimize/ivp_body.mojo on both columns); and integrate.odeint, operation 14 (`odeint_run`).
+operation 6: optimize/ivp_body.mojo on both columns); and integrate.odeint, operation 15 (`odeint_run`), LSODA.
 
 THE FUNCTION f(t, y, *args) and the events are UserObjectives, minimize's own form of a caller's function (a saved
 mojolearn.ops program: optimize/fn_shared.mojo `opt_objective_plan`), never a Python callable: the first input holds t
@@ -34,14 +34,17 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append, ResultNesting
 from core.result_store import ResultArray
-from optimize.fn_shared import opt_shape, opt_objective_plan
+from optimize.fn_shared import opt_shape, opt_objective_plan, opt_put
 from optimize.ivp_body import ivp_ints, ivp_record_words, ivp_words
 from optimize.ivp_tableau import ivp_tableau
+from optimize.lsoda_body import LSODA_NOTES, ivs_implicit
+from optimize.lsoda_table import ADAMS_ORDERS, BDF_ORDERS, LsodaOptions, lsoda_words
 from optimize.words import (
     OPT_OP_IVP, IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_PB, IV_FUN, IV_EVENTS, IV_ARGS, IV_TIMES,
     IV_SIGNS, IV_LIMITS, IV_NARGS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME, IV_LEN,
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IVP_FINISHED, IVP_EVENT, IVP_FULL,
-    IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, opt_range,
+    IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS, IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, opt_range, IVJ_COLUMNS, IV_NOTES,
+    IVP_METHOD_LSODA, LSODA_NO_SCALE, LSODA_EXCESS,
 )
 from pkpd.codes import PK_METHOD_BDF
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL, ode_implicit
@@ -72,6 +75,9 @@ comptime _I_RTOL_NONE = 82  # odeint's own four
 comptime _I_ATOL_NONE = 83
 comptime _I_FULL_OUTPUT = 84
 comptime _I_TFIRST = 85
+comptime _I_MOST_STEPS = 73  # and mxstep, mxordn and mxords, where solve_ivp's request has its events' handle, whether
+comptime _I_ADAMS_ORDER = 76  # first_step is given, and the method
+comptime _I_BDF_ORDER = 79
 comptime _A_RTOL = 8
 comptime _A_ATOL = 9
 comptime _A_JAC = 10
@@ -79,6 +85,9 @@ comptime _F_FIRST = 0
 comptime _F_MAX = 1
 comptime _F_RTOL = 2
 comptime _F_ATOL = 3
+comptime _F_LBAND = 4     # LSODA's: the band's two sides (-1: None), then the shortest step (solve_ivp: -1: None)
+comptime _F_MIN_STEP = 6
+comptime _F_COL_DERIV = 7  # odeint's
 
 #: The steps one launch takes a state: it bounds a launch's time, and the record a stepwise answer keeps between two of
 #: them (512 rows of 1 + n words). Where a launch ends changes no word of the answer.
@@ -266,6 +275,10 @@ def _message(state: Int, fail: Int) -> String:
         return "A termination event occurred."
     if fail == PK_ODE_TOO_SMALL:
         return "Required step size is less than spacing between numbers."
+    if fail == LSODA_NO_SCALE:
+        return "atol is 0 and a component of the state is 0: its error has no scale."
+    if fail == LSODA_EXCESS:
+        return "The next time was not reached in mxstep steps."
     return "The solution is no longer finite."
 
 
@@ -383,16 +396,45 @@ def _step_fields(rec: _Records, B: Int, n: Int, mut fields: List[ResultArray], m
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `solve_ivp`."""
     var notices = List[String]()
-    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, notices)
+    var own = LsodaOptions()
+    var given = String("")  # of the options that only LSODA reads
+    _band(f, own, "lband", "uband", String(_WHERE), given)
+    if f[_F_MIN_STEP] >= 0.0:
+        own.min_step = f[_F_MIN_STEP]
+        given += ("" if given.byte_length() == 0 else ", ") + "`min_step`"
+    elif f[_F_MIN_STEP] != -1.0:
+        raise Error("ValueError: " + String(_WHERE) + ": min_step must be a number of at least 0, or None")
+    var fields = _ivp_fields(a, q, f, table, String(_WHERE), "fun", False, own, given, notices)
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)
 
 
+def _band(f: F5FloatPtr, mut own: LsodaOptions, lower: String, upper: String, where: String, mut given: String) raises:
+    """The Jacobian's band: J[i, j] is 0 unless j - upper <= i <= j + lower. Where one side is given the other is 0, as
+    scipy has it. -1: None. `given` takes the names of the sides that are."""
+    var names: List[String] = [lower, upper]
+    var sides = List[Int]()
+    for k in range(2):  # small-loop(the band's two sides)
+        var v = f[_F_LBAND + k]
+        if v != -1.0:
+            if not (v >= 0.0) or v > 16777216.0 or Float64(Int(v)) != v:
+                raise Error("ValueError: " + where + ": " + names[k] + " must be a whole number of at least 0, or None")
+            given += ("" if given.byte_length() == 0 else ", ") + "`" + names[k] + "`"
+        sides.append(Int(v))
+    if sides[0] < 0 and sides[1] < 0:
+        return
+    own.lower = max(sides[0], 0)
+    own.upper = max(sides[1], 0)
+
+
 def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, where: String, fun_name: String,
-                t_last: Bool, mut notices: List[String]) raises -> List[ResultArray]:
+                t_last: Bool, own: LsodaOptions, own_given: String,
+                mut notices: List[String]) raises -> List[ResultArray]:
     """solve_ivp's answer, in scipy's order of refusals (t_span, t_eval, then the solver's own checks of y0, max_step,
-    the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`."""
+    the tolerances and first_step), then the programs, which take t before y, or after it with `t_last`. `own`: what
+    only LSODA reads, `own_given` the names of what the caller gave of it; with its `notes` the answer has the field
+    "notes" too, LSODA_NOTES words a time of t_eval, NaN where the integration did not come."""
     if a[0] == 0 or a[1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var span_shape = opt_shape(q, 1)
@@ -424,9 +466,14 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     _tolerance(a, q[_I_RTOL], _A_RTOL, q[_I_RTOL_COUNT], f[_F_RTOL], n, "ValueError: " + where + ": rtol must be a "
                + "number or hold one for each of the " + String(n) + " components of y0", tol)
     var jac_form = q[_I_JAC_FORM]
-    if jac_form != IVJ_EXACT and not ode_implicit(method):  # scipy's `warn_extraneous`
+    var idle = String("")  # scipy's `warn_extraneous`
+    if jac_form != IVJ_EXACT and not ivs_implicit(method):
         jac_form = IVJ_EXACT
-        notices.append("The following arguments have no effect for a chosen solver: `jac`.")
+        idle = "`jac`"
+    if own_given.byte_length() > 0 and method != IVP_METHOD_LSODA:
+        idle += ("" if idle.byte_length() == 0 else ", ") + own_given
+    if idle.byte_length() > 0:
+        notices.append("The following arguments have no effect for a chosen solver: " + idle + ".")
     var raised = False
     for i in range(n):  # admission: rtol's floor
         if not (tol[i] >= _RTOL_MIN):
@@ -472,7 +519,7 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
                     + " values; dy/dt has the " + String(n) + " of y0")
     var jac = List[Float32]()  # the program's plan, or the matrix's words
     var jac_slots = 0
-    if jac_form == IVJ_PROGRAM:
+    if jac_form == IVJ_PROGRAM or jac_form == IVJ_COLUMNS:
         var jac_name = String("Dfun") if fun_name == "func" else String("jac")
         jac = _program(q[_I_JAC], jac_name, n, nargs, where, t_last)
         jac_slots = um_plan_header(jac, UH_SLOTS)
@@ -503,7 +550,10 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     c.append(max(Float32(first_step), _TINY) if q[_I_FIRST_GIVEN] != 0 else Float32(0))
     p[IV_PB] = len(c)
     c.extend(tol^)
-    c.extend(ivp_tableau(method))
+    if method == IVP_METHOD_LSODA:
+        c.extend(lsoda_words(own, clock.t0, clock.tf))
+    else:
+        c.extend(ivp_tableau(method))
     p[IV_FUN] = len(c)
     p[IV_FUN_SLOTS] = um_plan_header(fun, UH_SLOTS)
     c.extend(fun^)
@@ -537,7 +587,10 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var words = ivp_words(method, n, ne, p[IV_FUN_SLOTS], jac_slots, p[IV_EVENT_SLOTS])
     var ints = ivp_ints(method, n, ne)
     var row = ivp_record_words(n, ne, stepwise, p[IV_STEPS], p[IV_ROOM])
-    var most = opt_range(words + ints + row + nt * n, B)
+    if own.notes:
+        p[IV_NOTES] = LSODA_NOTES
+    var wide = n + p[IV_NOTES]  # the words at one time of t_eval
+    var most = opt_range(words + ints + row + nt * wide, B)
     # the answers a state gives: its status words, and with t_eval its states there
     var one = List[Int]()
     if is_batch:
@@ -554,7 +607,7 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     var success_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(success))
     var texts = List[String]()
     var reached = List[Int](capacity=B)
-    var at_times = List[Float32](unsafe_uninit_length=max(B * nt * n, 1))
+    var at_times = List[Float32](unsafe_uninit_length=max(B * nt * wide, 1))
     var rec = _Records()
     if stepwise:  # scipy's first point is the start
         for b in range(B):  # driver-loop: over the states
@@ -574,7 +627,7 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
         var more = True
         while more:  # driver-loop: over the calls a full record needs
             _ = native_descriptor_call(table, OPT_OP_IVP,
-                [a[0] + first * n * 4, Int(c.unsafe_ptr()), Int(at_times.unsafe_ptr()) + first * nt * n * 4,
+                [a[0] + first * n * 4, Int(c.unsafe_ptr()), Int(at_times.unsafe_ptr()) + first * nt * wide * 4,
                  Int(rows.unsafe_ptr()), Int(ws.unsafe_ptr()), Int(iw.unsafe_ptr())], p, List[Float64]())
             more = False
             for t in range(count):  # driver-loop: over the states' status words
@@ -603,6 +656,17 @@ def _ivp_fields(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptor
     _ = len(at_times)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
+    if own.notes:
+        var notes = List[Float32](capacity=B * nt * LSODA_NOTES)
+        var states = List[Float32](capacity=B * nt * n)
+        for k in range(B * nt):  # PACK: each time's words, parted into the state's and LSODA's
+            for i in range(n):  # PACK: the state's
+                states.append(at_times[k * wide + i])
+            for i in range(LSODA_NOTES):  # PACK: LSODA's
+                notes.append(at_times[k * wide + n + i] if k % nt < reached[k // nt] else _nd_nan())
+        swap(at_times, states)
+        var noted: List[Int] = [B * nt, LSODA_NOTES]
+        fields.append(opt_put("notes", notes, 0, noted))
     if stepwise and is_batch:
         _step_fields(rec, B, n, fields, nesting)
     else:
@@ -649,16 +713,45 @@ def _count(fields: List[ResultArray], name: String) raises -> Int:
     return Int(_I32P(unsafe_from_address=_field_address(fields, name))[0])
 
 
-def _count_field(name: String, value: Int) -> ResultArray:
-    var field = f5_field(name, MEMBER_I32, List[Int](), False)
-    _I32P(unsafe_from_address=f5_addr(field))[0] = Int32(value)
-    return field^
+def _information(notes: List[Float32], row: List[Int], t0: Float64, along: Float64, message: String,
+                 mut fields: List[ResultArray]) raises:
+    """scipy's infodict: a value for each time after the first (`row`: the distinct time each is), from LSODA's words
+    of the distinct times (optimize/lsoda_body.mojo `lsoda_answered`); what was not reached is NaN, or 0 for a
+    count."""
+    var count = len(row) - 1
+    var real: List[String] = ["hu", "tcur", "tsw"]
+    for w in range(3):  # small-loop(the real numbers)
+        var field = f5_field("infodict." + real[w], MEMBER_F64, List[Int](length=1, fill=count), False)
+        var dst = _F64P(unsafe_from_address=f5_addr(field))
+        for k in range(count):  # PACK: the times
+            var v = Float64(notes[row[k + 1] * LSODA_NOTES + w])
+            dst[k] = v if w == 0 else t0 + (v if along > 0.0 else -v)
+        fields.append(field^)
+    var whole: List[String] = ["nst", "nfe", "nje", "nqu", "mused"]
+    for w in range(5):  # small-loop(the counts)
+        var field = f5_field("infodict." + whole[w], MEMBER_I32, List[Int](length=1, fill=count), False)
+        var dst = _I32P(unsafe_from_address=f5_addr(field))
+        for k in range(count):  # PACK: the times
+            var v = notes[row[k + 1] * LSODA_NOTES + 3 + w]
+            dst[k] = Int32(Int(v)) if v == v else Int32(0)
+        fields.append(field^)
+    var texts = List[String]()
+    texts.append(message)
+    fields.append(f5_text_field("infodict.message", texts, 0))
+
+
+def _order(value: Int, highest: Int, name: String, where: String) raises -> Int:
+    """mxordn or mxords, as LSODA reads them: 0 is the highest order, and a larger one is that."""
+    if value < 0:
+        raise Error("ValueError: " + where + ": " + name + " must be at least 0, got " + String(value))
+    return highest if value == 0 else min(value, highest)
 
 
 def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
-    """scipy's `odeint`: its signature and form of answer over solve_ivp's variable order BDF method (it names an
-    interface: the LSODA of scipy's is not here). The request is solve_ivp's, but for ints 82 and 83, whether rtol and
-    atol are None, 84 full_output, 85 tfirst, address 2 t, the times, t[0] that of y0, and address 1 none."""
+    """scipy's `odeint`: its signature and form of answer over LSODA, which it is in scipy (optimize/lsoda_body.mojo).
+    The request is solve_ivp's, but for ints 82 and 83, whether rtol and atol are None, 84 full_output, 85 tfirst, 73
+    mxstep, 76 mxordn, 79 mxords, float 6 hmin and 7 col_deriv, address 2 t, the times, t[0] that of y0, address 4
+    tcrit, and address 1 none."""
     var where = String("mojolearn.integrate.odeint")
     if a[0] == 0 or a[2] == 0:
         raise Error("TypeError: " + where + ": y0 and t are required")
@@ -692,8 +785,24 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     var shape: List[Int] = [count, n]
     var y = f5_field("y", MEMBER_F32, shape, False)
     var dst = f5_addr(y)
-    var nfev = 0
-    var njev = 0
+    var own = LsodaOptions()
+    var given = String("")
+    _band(f, own, "ml", "mu", where, given)
+    own.adams_order = _order(q[_I_ADAMS_ORDER], ADAMS_ORDERS, "mxordn", where)
+    own.bdf_order = _order(q[_I_BDF_ORDER], BDF_ORDERS, "mxords", where)
+    own.most_steps = q[_I_MOST_STEPS]
+    own.min_step = f[_F_MIN_STEP]
+    own.notes = q[_I_FULL_OUTPUT] != 0
+    if own.most_steps < 0 or own.most_steps > 16777216 or not (own.min_step >= 0.0):
+        raise Error("ValueError: " + where + ": mxstep must be in [0, 16777216] and hmin at least 0")
+    if a[4] != 0:  # tcrit
+        var critical = opt_shape(q, 4)
+        if len(critical) > 1:
+            raise Error("ValueError: " + where + ": tcrit must be 1-dimensional, got shape " + f5_shape_text(critical))
+        for k in range(f5_count(critical)):  # admission: the critical times
+            own.critical.append(_F64P(unsafe_from_address=a[4])[k])
+    var notes = List[Float32](length=distinct * LSODA_NOTES, fill=Float32(0))
+    var along = 1.0
     var message = String("Nothing was done; the integration time was 0.")
     if distinct == 1:
         for k in range(count):  # PACK: y0 at every time
@@ -715,8 +824,13 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         ints[1] = 1
         ints[16] = 2
         ints[24] = distinct
+        addresses[4] = 0
+        own.first_time = abs(times[1] - times[0])
+        along = span[1] - span[0]
         ints[_I_EVENTS] = 0
-        ints[_I_METHOD] = PK_METHOD_BDF
+        ints[_I_METHOD] = IVP_METHOD_LSODA
+        if ints[_I_JAC_FORM] == IVJ_PROGRAM and f[_F_COL_DERIV] != 0.0:
+            ints[_I_JAC_FORM] = IVJ_COLUMNS
         ints[_I_JAC_COUNT] = 0
         ints[_I_JAC_COLS] = 0
         var floats = List[Float64](capacity=8)
@@ -734,7 +848,8 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
         floats[_F_FIRST] = min(f[_F_FIRST], abs(span[1] - span[0]))
         floats[_F_MAX] = f[_F_MAX] if f[_F_MAX] > 0.0 else Float64(_nd_inf())
         var found = _ivp_fields(f5_ints(Int(addresses.unsafe_ptr())), f5_ints(Int(ints.unsafe_ptr())),
-                                f5_floats(Int(floats.unsafe_ptr())), table, where, "func", q[_I_TFIRST] == 0, notices)
+                                f5_floats(Int(floats.unsafe_ptr())), table, where, "func", q[_I_TFIRST] == 0, own, given,
+                                notices)
         _ = len(span)  # (read through their addresses by the integration)
         _ = len(times)
         _ = len(addresses)
@@ -747,21 +862,25 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
                 _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=src)[i * distinct + row[k]]
 
         host_parallelize(pack, count, count * n)
-        nfev = _count(found, "nfev")
-        njev = _count(found, "njev")
+        for k in range(count):  # PACK: y0 itself at its own time (a step's polynomial meets it only within the tolerance)
+            if row[k] > 0:
+                break
+            for i in range(n):  # PACK: the components
+                _F32P(unsafe_from_address=dst)[k * n + i] = _F32P(unsafe_from_address=a[0])[i]
+        if own.notes:
+            var words = _F32P(unsafe_from_address=_field_address(found, "notes"))
+            for k in range(LSODA_NOTES, distinct * LSODA_NOTES):  # PACK: the words of the times after the first
+                notes[k] = words[k]
         message = "Integration successful."
         if _count(found, "status") != 0:
             message = String("The integration stopped before the last time: its step fell below the spacing of float32 ")
-            message += "numbers, or a value was not finite; the rows it did not reach are NaN."
+            message += "numbers, mxstep steps did not reach the next time, or a value was not finite; the rows it did "
+            message += "not reach are NaN."
             notices.append(message + " Run with full_output = 1 to get quantitative information.")
         _ = len(found)
     fields.append(y^)
-    if q[_I_FULL_OUTPUT] != 0:
-        fields.append(_count_field("infodict.nfe", nfev))
-        fields.append(_count_field("infodict.nje", njev))
-        var texts = List[String]()
-        texts.append(message)
-        fields.append(f5_text_field("infodict.message", texts, 0))
+    if own.notes:
+        _information(notes, row, times[0], along, message, fields)
     if len(notices) > 0:
         result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
     f5_mint(fields^, result)

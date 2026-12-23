@@ -32,7 +32,8 @@ def ivp_kernel[M: Int](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: 
     var words = ivp_words(M, n, ne, Int(spec[IV_FUN_SLOTS]), Int(spec[IV_JAC_SLOTS]), Int(spec[IV_EVENT_SLOTS]))
     var row = ivp_record_words(n, ne, spec[IV_RECORD] != Int32(0), Int(spec[IV_STEPS]), Int(spec[IV_ROOM]))
     ivp_problem[M](y0 + t * n, prm, spec, ws + t * words, iw + t * ivp_ints(M, n, ne),
-                   yev + t * Int(spec[IV_NT]) * (n + Int(spec[IV_NOTES])), rec + t * row, start != Int32(0), fresh != Int32(0))
+                   yev + t * Int(spec[IV_NT]) * (n + Int(spec[IV_NOTES])), rec + t * row, start != Int32(0),
+                   fresh != Int32(0))
 
 
 def _run[M: Int](a: List[Int], p: List[Int]) raises:

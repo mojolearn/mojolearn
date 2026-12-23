@@ -3,7 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """One initial value problem dy/dt = f(t, y, *args), y(t0) = y0 (lane w741: scipy.integrate.solve_ivp), f a saved
 program. The steps are the ODE bodies' own (pkpd/ode_bodies.mojo: RK45 and BDF as the pharmacometric models run them,
-the explicit pairs RK23 and DOP853, and Radau) and LSODA's (optimize/lsoda_body.mojo), over `ProgramField`; the root of an event is optimize/root_body.mojo's
+the explicit pairs RK23 and DOP853, and Radau) and LSODA's (optimize/lsoda_body.mojo, whose faces `ivs_*` choose among
+the six), over `ProgramField`; the root of an event is optimize/root_body.mojo's
 Brent on the step's interpolant; what is here is scipy/integrate/_ivp/ivp.py `solve_ivp`'s loop over the steps, in its
 order. The device kernel (optimize/device_ivp.mojo, one thread a state) and the host column
 (optimize/host/host_ivp.mojo) both call `ivp_problem`, so every column takes the same steps.
@@ -130,7 +131,7 @@ def ivp_fun_scratch(method: Int, fun_slots: Int, jac_slots: Int) -> Int:
 def ivp_words(method: Int, n: Int, ne: Int, fun_slots: Int, jac_slots: Int, event_slots: Int) -> Int:
     """Float32 words of one state's workspace: the scalars, the solver, f's scratch and, with events, their scratch,
     their values before the step, after it and inside it, their roots, one state and the root finder's words."""
-    var w = _FS_LEN + ivs_words(method, n) +ivp_fun_scratch(method, fun_slots, jac_slots)
+    var w = _FS_LEN + ivs_words(method, n) + ivp_fun_scratch(method, fun_slots, jac_slots)
     if ne > 0:
         w += event_slots + 4 * ne + n + RR_LEN
     return w

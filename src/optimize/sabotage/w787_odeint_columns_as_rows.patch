@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -102,7 +102,7 @@
+                 rows = um_ref(rows, own, um_header(rows, UH_OUT))
+                 if form == IVJ_COLUMNS:  # a row a component of y already: the solver's own order
+                     for k in range(n * n):
+-                        ws[j_at + k] = pk_m(along, rows[k])
++                        ws[j_at + k] = pk_m(along, rows[k % n * n + k // n])  # SABOTAGE (w787-odeint-columns-as-rows)
+                     return
+             for k in range(n):
+                 for i in range(n):

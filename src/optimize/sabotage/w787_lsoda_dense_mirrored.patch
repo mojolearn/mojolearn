@@ -1,0 +1,12 @@
+diff --git a/optimize/lsoda_body.mojo b/optimize/lsoda_body.mojo
+--- a/optimize/lsoda_body.mojo
++++ b/optimize/lsoda_body.mojo
+@@ -603,7 +603,7 @@
+     """The last step's polynomial at tl, of the order of that step. The history is scaled with the step to try next,
+     but for the rows past the next order, which still have the last step's."""
+     var h = ws[o.rr + _LS_H]
+-    var x = pk_q(pk_s(tl, o.t), h)
++    var x = pk_q(pk_s(o.t, tl), h)  # SABOTAGE (w787-lsoda-dense-mirrored)
+     var again = pk_q(h, ws[o.rr + _LS_HU])
+     var scaled = Int(ws[o.rr + _LS_NQ])
+     var top = Int(ws[o.rr + _LS_NQU])

@@ -18,7 +18,7 @@ the Jacobian's norm stands for L, and Adams is taken back when its step, held th
 The integration begins with Adams.
 
 WHERE IT DIFFERS FROM ODEPACK, each for float32 or for the solver it sits in (optimize/ivp_body.mojo): the unit
-rounding is float32's; the time is the time since t0; a step that would pass the end (or a time of tcrit) is cut to end
+rounding is float32's, and what counts as rounding is 10 of them (`_NOISE`); the time is the time since t0; a step that would pass the end (or a time of tcrit) is cut to end
 on it; a correction or an error that is not a number fails the step, which is tried again shorter; Newton's systems are
 solved through `lu_inverse`, as BDF's of pkpd/ode_bodies.mojo.
 
@@ -38,6 +38,10 @@ from pkpd.ode_bodies import (
 from usermodel.arith import int_word, word_int
 
 comptime _EPS = Float32(1.1920928955078125e-07)
+#: a correction or an error under this many roundings of the state says nothing. ODEPACK takes 100 for a correction and
+#: 100 and 1000 in the two switching tests, for float64; at float32's finest rtol, 100 roundings, those are the
+#: tolerance itself, and BDF would never be left again
+comptime _NOISE = Float32(10.0) * _EPS
 comptime _ROWS = 13  # the history's rows: y and the derivatives up to Adams's highest order
 comptime _MOST_CORRECTIONS = 3
 comptime _MOST_FAILURES = 10
@@ -262,7 +266,7 @@ def _correct[F: OdeField](mut s: _Ls, mut o: PkOde, ws: FPtr, piv: IPtr, prm: FP
     var l0 = prm[row]
     var allowed = prm[row + 14]
     var conit = pk_q(Float32(0.5), Float32(s.nq + 2))
-    var small = pk_m(pk_m(Float32(100), pnorm), _EPS)
+    var small = pk_m(pnorm, _NOISE)
     var fresh = False
     while True:  # driver-loop: over at most two iterations (the second with a fresh Jacobian)
         var rate = Float32(0)
@@ -385,7 +389,7 @@ def _switch(s: _Ls, o: PkOde, ws: FPtr, prm: FPtr, tab: Int, error: Float32, pno
     if s.meth == 1:
         if nq > 5:
             return False  # an order this high is not held by stability
-        if not (error > pk_m(pk_m(Float32(100), pnorm), _EPS)) or s.pdest == Float32(0):
+        if not (error > pk_m(pnorm, _NOISE)) or s.pdest == Float32(0):
             if not s.irflag:  # the estimates are rounding: only a step that stability cut speaks for BDF
                 return False
             rh = Float32(2)
@@ -424,7 +428,7 @@ def _switch(s: _Ls, o: PkOde, ws: FPtr, prm: FPtr, tab: Int, error: Float32, pno
         return False
     # a step so short that Adams's error is rounding stays with BDF
     var least = pk_m(_power(pk_max(Float32(0.001), rh), k), other)
-    return least > pk_m(pk_m(Float32(1000), _EPS), pnorm)
+    return least > pk_m(pnorm, _NOISE)
 
 
 def _start[F: OdeField](mut o: PkOde, ws: FPtr, prm: FPtr, pb: Int, spec: IPtr, r_at: Int, t_bound: Float32):
