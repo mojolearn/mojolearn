@@ -59,7 +59,7 @@ from core.d64_words import (
     disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
 from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
-from core.special_tails_eval import _dist_eval, ST_CDF, ST_CONTINUOUS
+from core.special_tails_eval import _dist_eval, ST_CDF, ST_CONTINUOUS, ST_MORE, ST_DIST_COUNT
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
@@ -108,7 +108,10 @@ comptime SK_WB_SUMS = SK_BASE + 43
 comptime SK_WB_STEP = SK_BASE + 44
 comptime SK_WB_NARROW = SK_BASE + 45
 comptime SK_WB_AD_SUM = SK_BASE + 46
-comptime SK_N = 47
+#: the CDF distances of the further continuous distributions (lane w745), one kind a distribution (core/contin_d64.mojo's
+#: rows, special_tails_eval ST_MORE ..), as SK_KS's
+comptime SK_KS_MORE = SK_BASE + 47
+comptime SK_N = 47 + ST_DIST_COUNT - ST_MORE
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
 comptime SK_BLOCK = 1024
@@ -770,8 +773,8 @@ def sk_shapiro_fin_unit(t: Int, f: FP, q: IP):
 def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     """q = [SORTED, n, START, nb, PAR, REC]; t = c nb + b. Over positions [b SK_BLOCK, (b + 1) SK_BLOCK) of line c's m
     sorted values x: the largest (i + 1) / m - F(x) (D+) and F(x) - i / m (D-), each with the first x that reaches it,
-    F scipy.stats.<DIST>.cdf with the parameters PAR (float64 words: the shapes, loc, scale). Four float64 words; a block
-    without values writes NaN values at distance -1 (below every real one)."""
+    F scipy.stats.<DIST>.cdf with the parameters PAR (float64 words: two shapes, loc, scale, ncf's third shape). Four
+    float64 words; a block without values writes NaN values at distance -1 (below every real one)."""
     var nb = p(q, 3)
     var c = t // nb
     var b = t - c * nb
@@ -781,6 +784,7 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     var s2 = _get_d(f, p(q, 4) + 2)
     var loc = _get_d(f, p(q, 4) + 4)
     var scale = _get_d(f, p(q, 4) + 6)
+    var s3 = _get_d(f, p(q, 4) + 8)
     var mm = dfrom_int(m)
     var up = dneg(D64_ONE)
     var up_x = D64_NAN
@@ -788,7 +792,7 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     var down_x = D64_NAN
     for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
         var x = _sorted_x(f, at + i)
-        var cdf = _dist_eval[DIST, ST_CDF](x, s1, s2, loc, scale)
+        var cdf = _dist_eval[DIST, ST_CDF](x, s1, s2, loc, scale, s3)
         if disnan(cdf):
             up = D64_NAN  # a parameter outside its domain: every value answers NaN
             down = D64_NAN
@@ -1382,6 +1386,8 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
         sk_jarque_unit(t, f, q)
     elif OP >= SK_KS and OP < SK_KS + ST_CONTINUOUS:
         _ks_distances[OP - SK_KS](t, f, q)
+    elif OP >= SK_KS_MORE and OP < SK_BASE + SK_N:
+        _ks_distances[OP - SK_KS_MORE + ST_MORE](t, f, q)
     elif OP == SK_KS_FIN:
         sk_ks_fin_unit(t, f, q)
     elif OP == SK_AD_MOMENTS:
