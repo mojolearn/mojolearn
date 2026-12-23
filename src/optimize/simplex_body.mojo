@@ -56,6 +56,7 @@ from optimize.words import LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNB
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU
 from optimize.words import SW_BATCH  # lane w641 (T1): the bounds' block sits after the batch's row blocks
 from optimize.words import SF_PRIMAL
+from optimize.words import LI_SOLVER, LP_SOLVER_PRIMAL_SIMPLEX  # lane w747: the info row names the solver that ran
 
 #: binary64 numbers as their words (the caller's float64 arrays, read in place)
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
@@ -412,6 +413,18 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
             db[i] = dcanon(dmul(ws[L.sign + row], ws[L.pi + row]))
         else:
             db[i] = D64_NAN
+    lp64_publish(status, nit, w, D64_ZERO, D64_ZERO, LP_SOLVER_PRIMAL_SIMPLEX, n, mub, meq, cb, aubb, bubb, aeqb,
+                 beqb, lbb, ubb, xob, db, dual + Int(pw[SW_BATCH]) * 2 * (mub + meq) + bidx * 4 * n, ib)
+
+
+@always_inline
+def lp64_publish(status: Int, nit: Int, w: D64, dua: D64, gap: D64, solver: Int, n: Int, mub: Int, meq: Int, cb: PW,
+                 aubb: PW, bubb: PW, aeqb: PW, beqb: PW, lbb: PW, ubb: PW, xob: PW, db: PW, bnd: PW, ib: PW):
+    """What every float64 method of linprog publishes after its solve (lane w747: the primal simplex's own lines,
+    moved here unchanged so the dual simplex, optimize/dual_simplex_body.mojo, and the interior-point method,
+    optimize/ipm_body.mojo, publish through the same words): from x (`xob`) and the rows' marginals (`db`, already
+    written) the residuals, the bounds' blocks `bnd`, fun and the info row, whose LI_SOLVER names the body that ran.
+    `status` 0 is solved; `w`, `dua`, `gap` the method's primal, dual and gap figures."""
     # the residuals b - A x on the caller's data (scipy's slack and con), each row folded ascending
     var m = mub + meq
     for i in range(m):  # native data loop (over the constraint rows)
@@ -431,7 +444,6 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
     # ub - x, then the reduced cost r_j = c_j - sum_i A_ub[i, j] lam_i - sum_k A_eq[k, j] nu_k (lam, nu the row
     # marginals above, d fun / d b) split by its sign: d fun / d lb_j = r_j where r_j > 0, d fun / d ub_j = r_j where
     # r_j < 0, else 0 (NaN unless solved, as the rows' marginals). Every fold ascending; one pass per variable
-    var bnd = dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n
     for j in range(n):  # native data loop (over the variables)
         bnd[j] = dcanon(dsub(xob[j], lbb[j]))
         bnd[n + j] = dcanon(dsub(ubb[j], xob[j]))
@@ -454,6 +466,7 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
     ib[LI_ITER] = dfrom_int(nit)
     ib[LI_FUN] = dcanon(fun)
     ib[LI_PRI] = dcanon(w)
-    ib[LI_DUA] = D64_ZERO
-    ib[LI_GAP] = D64_ZERO
+    ib[LI_DUA] = dcanon(dua)
+    ib[LI_GAP] = dcanon(gap)
     ib[LI_RESTARTS] = D64_ZERO
+    ib[LI_SOLVER] = dfrom_int(solver)
