@@ -1,11 +1,11 @@
 --- a/usermodel/lower.mojo
 +++ b/usermodel/lower.mojo
-@@ -535,7 +535,7 @@
-     for e in range(consts):  # lowering: the header, the inputs' table and the instructions
-         if e >= at and (e - at) % UI_WORDS == UI_F:
-             var k = word_int(plan[e - UI_F + UI_K]) if word_int(plan[e - UI_F + UI_OP]) == UO_SCALE else 0
--            wide.append(dw(1.0 / Float64(k)) if k > 0 else dfrom_f32(plan[e]))
-+            wide.append(dw(1.0) if k < 0 else dfrom_f32(plan[e]))  # SABOTAGE (w763-mean-float32): 1 / K stays a float32
-         else:
-             wide.append(int_word64(word_int(plan[e])))
-     for e in range(consts, len(plan)):  # admission: the constants, once per call
+@@ -500,7 +500,7 @@
+                 var inv = _nd_div(Float32(1.0), Float32(kk))
+                 var m = pl.alloc(outn, what)
+                 pl.emit(UO_SCALE, m, dst, 0, 1, outn, 0, 0, 1, 0, 0, inv)
+-                pl.wide.keep(len(pl.inst) - 1, inv, 1.0 / Float64(kk))
++                pl.wide.keep(len(pl.inst) - 1, inv, Float64(inv))  # SABOTAGE (w763-mean-float32): 1 / K stays a float32
+                 dst = m
+             vref.append(dst)
+             vshape.append(sh)
