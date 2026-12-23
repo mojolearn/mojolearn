@@ -2,5 +2,5 @@
   "module": "stats.triang", "template": "stats_continuous",
   "row": {"name": "triang", "title": "triangular", "code": 19, "shapes": [{"name": "c", "doc": "Where the peak stands, in [0, 1]: at loc + c scale (array_like)."}],
     "law": "z^2 / c up to z = c and 1 - (1 - z)^2 / (1 - c) above, z = (x - loc) / scale in [0, 1]", "density": "2 z / (c scale) up to z = c and 2 (1 - z) / ((1 - c) scale) above", "domain": "scale is not positive or c is outside [0, 1]"},
-  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.triang.cdf(0.5, 0.5) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.triang.cdf(0.5, 0.5) is 0.5."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
 }

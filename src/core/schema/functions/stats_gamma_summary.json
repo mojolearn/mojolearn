@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.distributions.v1", "host": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "device": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 64, "floats": 0},
+      "entry": {"table": "mojolearn.stats.distributions.v1", "host": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "device": "core/stats_dist_entry.mojo stats_dist_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 75, "floats": 0},
       "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
@@ -117,10 +117,10 @@
       "arrays": [
         "a", "loc", "scale",
         {"name": "lb", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "Lower bound (array_like); None is the support's lower end."},
-        {"name": "ub", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 46}, "dtype_pack": {"int": 59}, "doc": "Upper bound (array_like); None is the support's upper end."}
+        {"name": "ub", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.gamma.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "optional": true, "pack": {"address": 8}, "rank_pack": {"int": 64}, "extents_pack": {"int": 65}, "dtype_pack": {"int": 73}, "doc": "Upper bound (array_like); None is the support's upper end."}
       ],
       "params": [
-        {"name": "func", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.stats.gamma.expect: func must be None: the expected value of x itself is computed in the library, which never calls a function of yours (weight your own values by stats.gamma.pdf for another function)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code."},
+        {"name": "func", "type": "enum", "default": null, "pack": {"int": 74}, "spellings": {"identity": 0, "square": 1, "log": 2}, "enum_text": "NotImplementedError: mojolearn.stats.gamma.expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "kind_texts": ["NotImplementedError: mojolearn.stats.gamma.expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.gamma.expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "NotImplementedError: mojolearn.stats.gamma.expect: func must be None or 'identity' (x itself), 'square' or 'log', got {repr}; a function of yours is never called", "", ""], "stage": "construct", "value": "str|None", "doc": "The function of x whose expected value is taken: None or 'identity' is x itself, 'square' its square and 'log' its natural logarithm (NaN where x can be below 0). A function of yours is refused: the library never calls back into your code."},
         {"name": "conditional", "type": "truthy", "default": false, "pack": {"int": 61}, "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there."},
         "device"
       ],

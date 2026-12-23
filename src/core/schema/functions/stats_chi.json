@@ -2,5 +2,5 @@
   "module": "stats.chi", "template": "stats_continuous",
   "row": {"name": "chi", "title": "chi", "code": 24, "shapes": [{"name": "df", "doc": "Degrees of freedom, df > 0 (array_like)."}],
     "law": "gammainc(df / 2, z^2 / 2), z = (x - loc) / scale >= 0", "density": "z^(df - 1) exp(-z^2 / 2) / (2^(df / 2 - 1) Gamma(df / 2) scale)", "domain": "scale or df is not positive"},
-  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.chi.cdf(2.0, 2.0) is 1 - exp(-2) = 0.8646647167633873."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "rvs"}]
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.chi.cdf(2.0, 2.0) is 1 - exp(-2) = 0.8646647167633873."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
 }
