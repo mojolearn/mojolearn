@@ -1155,7 +1155,7 @@ def host_permutation_pairings(
             else:
                 for i in range(n):
                     at[i] = pair_partner(key, r_first + rr, n, half, i)
-            np_.unsafe_store(rr, canonicalize_nan(pair_correlation(_host_pair_fold(x, y, mx, my, at), scale)))
+            np_[rr] = canonicalize_nan(pair_correlation(_host_pair_fold(x, y, mx, my, at), scale))
 
     if tasks == 1:
         _replicates(0)

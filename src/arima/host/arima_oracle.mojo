@@ -1063,8 +1063,8 @@ def _css_at(
                 bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
                 order_kf.Q, order_kf.s, order_kf.k, n_exog,
             )
-            ll_p.unsafe_store(bid, r[0])
-            s2_p.unsafe_store(bid, r[1])
+            ll_p[bid] = r[0]
+            s2_p[bid] = r[1]
 
     if tasks <= 1:
         _css_series(0)
