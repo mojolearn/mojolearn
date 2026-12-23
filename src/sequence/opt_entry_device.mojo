@@ -33,7 +33,8 @@ def _step_caller_tensors(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     """One step on the caller's own device tensors (lane w701b; SO_DEV_CALLER): the 2 J addresses at the head of `a`
     taken as resident tensors for this call (`seq_tensor_adopt`: views, no copy), the device-parameter step on them
     (the same launches a host step's uploaded copies get), the handles closed after it, refused or not. An empty tensor
-    keeps handle 0: the step leaves empty tensors out."""
+    keeps handle 0: the step leaves empty tensors out. A gradient whose kind word is 1 is in host memory (the reduced
+    gradient of a worker joined to a Coordinator, lane w703c): its address stays, and the step uploads it once."""
     var J = p[2]
     if J < 1 or len(p) < 4 + 2 * J or len(a) < 2 * J:
         raise Error("sequence optimizer: a step requires J >= 1 tensors, their sizes and 2 J addresses")
@@ -43,6 +44,8 @@ def _step_caller_tensors(op: Int, a: List[Int], p: List[Int], f: List[Float64]) 
     var lent = List[Int](capacity=2 * J)
     try:
         for i in range(2 * J):  # small-loop(the model's parameter and gradient tensors: one handle each, no data)
+            if i >= J and p[4 + i - J] != 0:
+                continue
             var n = p[4 + J + (i if i < J else i - J)]
             at[i] = 0
             if n > 0:

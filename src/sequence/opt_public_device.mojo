@@ -6,8 +6,8 @@
 
 Here the route is chosen: device parameters (resident sequence tensors)
 step where they live; otherwise the state stays resident on the device
-(the per-call step on a `DeviceExec` remains only for a binding without the
-resident Adafactor entries). The resident handle is opened here, the host copies of the state are uploaded
+(Adafactor's per-call step of a `fast` NVIDIA / AMD library is
+sequence/adafactor_step_fast.mojo's). The resident handle is opened here, the host copies of the state are uploaded
 before a step when they are the newest (a reader may have written them)
 and downloaded for a state read, and host gradients for device parameters
 are uploaded into temporary resident tensors and freed after the step.
@@ -22,7 +22,6 @@ moves. No Python here."""
 # TOMBSTONE: MOJOLEARN_OPTIMIZER_RESIDENT_OFF (LOSER: per-call optimizer step, arm/base geomean 1.129 over 5 cells, samba-train-step 1.97, NV L40S ab3 2026-11-18) deleted 2026-11-18 by lane/fx-verdicts2; code recoverable at 85c36e324f.
 # Restore: git apply experiments/removed/MOJOLEARN_OPTIMIZER_RESIDENT_OFF.patch; record in docs/TOMBSTONES.md.
 
-from sequence.exec_device import DeviceExec
 from sequence.opt_public import (
     IP64,
     SeqStep,
