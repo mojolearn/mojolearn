@@ -34,6 +34,10 @@ from core.archive_member_common import (
 )
 from core.archive_member_common import archive_classes_member, archive_load_classes  # w2-core-b: TEXT labels
 from core.native_archive_fields import native_archive_field_index
+# lane w709: metric_params in the k-NN file
+from core.native_archive_reader import archive_exact, archive_f64
+from core.native_archive_writer import archive_add_named, archive_f64_words
+from neighbors.metric_params_schema import metric_params_saved, metric_params_loaded
 
 #: w2-core-b: the class names of a k-NN classifier fitted on TEXT labels (a list of str beside the codes' table)
 comptime _KNN_CLASS_NAMES = "class_names"
@@ -199,6 +203,11 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
     if kind == 0:
         var r = archive_named_value(record, String("radius"))
         radius = r.number if r.kind != SCHEMA_VALUE_INT else Float64(r.integer)
+    # lane w709: metric_params, an optional member <f8: a file without it (every one written without the parameter or
+    # before it) loads as None, so the format keeps its version. One length test per save
+    var params = metric_params_saved(record.words)
+    if len(params) > 0:
+        archive_add_named(admitted, archive_f64_words(String("metric_params"), params))
     return native_archive_knn_members(admitted^, est, archive_is_fast(plan),
         p.number if p.kind != SCHEMA_VALUE_INT else Float64(p.integer), meta, radius)
 
@@ -219,6 +228,14 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
     load.put(String("metric"), archive_value_text(archive_saved_text(members, String("metric"))))
     load.put(String("algorithm"), archive_value_text(archive_saved_text(members, String("algorithm"))))
     load.put(String("p"), archive_value_float(plan.reals[0]))
+    var params_at = native_archive_field_index(members, "metric_params")
+    if params_at >= 0:
+        # lane w709: the optional member (`archive_save_knn`); the completing import makes the metric's map from it
+        params_at = archive_exact(members, "metric_params", "<f8")
+        var saved = List[Float64]()
+        for k in range(members[params_at].layout.count):  # small-loop(the metric's own values, once per load)
+            saved.append(archive_f64(members[params_at], k))
+        load.put(String("metric_params"), metric_params_loaded(saved))
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], n, nf))
     if kind == 0:
         if len(plan.reals) > 1:

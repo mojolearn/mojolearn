@@ -43,6 +43,8 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     # `host_archive_neighbor_metric`, moved: the typed tables of neighbors/neighbors_knn_run.mojo.
     var key = archive_lower(metric)
     var code = knn_rbc_metric_code(key) if rbc else knn_metric_code(key)
+    if code < 0 and (key == "seuclidean" or key == "mahalanobis") and archive_has(members, "metric_params"):
+        code = 1  # lane w709: the euclidean search over rows metric_params' map moves
     if code < 0:
         raise Error("saved neighbor metric is unsupported by its search algorithm")
     if code == 9:

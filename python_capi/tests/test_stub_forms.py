@@ -1330,6 +1330,17 @@ def test_a_dict_is_one_untyped_tree_whatever_its_mapping_type():
         assert list(weight.items()) == [(7, 0.25)]
 
 
+def test_an_array_inside_a_dict_goes_as_its_lists():
+    # metric_params={'V': V}: a named value has no array block, so the matrix travels as the list of its rows: the dict,
+    # its key, the list, and per row a list and its two numbers; the caller's dict keeps its array
+    given = {"V": np.array([[2.0, 0.5], [0.5, 1.0]])}
+    named = rt._pack(rt._Named(), b"metric_params", given, "dict|None")
+    assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [9]
+    as_lists = rt._pack(rt._Named(), b"metric_params", {"V": [[2.0, 0.5], [0.5, 1.0]]}, "dict|None")
+    assert as_lists.integers == named.integers and as_lists.kinds == named.kinds
+    assert type(given["V"]) is np.ndarray
+
+
 def test_the_four_forms_go_untyped_whatever_the_parameter():
     # (old test_runtime.py)
     for vtype in ("", "array|None", "bytes", "tuple"):

@@ -360,3 +360,65 @@ def metric_params_packed(space: MetricSpace, p: Float64, minkowski: Bool) -> Lis
     for k in range(len(space.given)):  # small-loop(the metric's own values, once per construction)
         packed.append(space.given[k])
     return packed^
+
+
+# ---- the model file (neighbors/archive_member_neighbors.mojo): metric_params as float64 words and back
+
+
+def metric_params_saved(words: List[Float64]) -> List[Float64]:
+    """The words a k-NN model file keeps of metric_params: [the form, the size, 1 when the dict gave p, that p], then the
+    values as given; empty when the state was made without any. `words` the state's NEW words. Once per save."""
+    var saved = List[Float64]()
+    if len(words) < MSPACE_TAIL_VALUES:
+        return saved^
+    for k in range(3):  # small-loop(the tail's three head words)
+        saved.append(words[MSPACE_TAIL + k])
+    saved.append(words[_P_WORD])
+    for k in range(MSPACE_TAIL_VALUES, len(words)):  # small-loop(the metric's own values)
+        saved.append(words[k])
+    return saved^
+
+
+def metric_params_loaded(saved: List[Float64]) raises -> SchemaValue:
+    """The dict `metric_params_saved` wrote, as the TREE a caller's dict arrives as: {'p': p, 'w': [...]} or a matrix as
+    the list of its rows. The words come from a file: their layout is checked here, their values by the import that makes
+    the map. Once per load."""
+    var malformed = String("ValueError: mojolearn: the model bytes are malformed: metric_params")
+    if len(saved) < 4:
+        raise Error(malformed)
+    var form = saved[0]
+    if not (form == 0.0 or form == 1.0 or form == 2.0 or form == 3.0 or form == 4.0) or not (
+            saved[1] >= 0.0 and saved[1] <= Float64(len(saved))) or not (saved[2] == 0.0 or saved[2] == 1.0):
+        raise Error(malformed)
+    var matrix = Int(form) == MSPACE_FORM_COV or Int(form) == MSPACE_FORM_VI
+    var d = Int(saved[1])
+    var given_p = saved[2] != 0.0
+    if len(saved) != 4 + (d * d if matrix else d) or (Int(form) == MSPACE_FORM_NONE) != (d == 0) or (
+            form == 0.0 and not given_p):
+        raise Error(malformed)
+    var tree = SchemaValue(_TREE, 0.0, String(""))
+    _node_put(tree, _TREE_DICT, (1 if given_p else 0) + (1 if d > 0 else 0), 0.0, String(""))
+    if given_p:
+        _node_put(tree, SCHEMA_VALUE_TEXT, 0, 0.0, String("p"))
+        _node_put(tree, SCHEMA_VALUE_FLOAT, 0, saved[3], String(""))
+    if d > 0:
+        var key = String("w") if Int(form) == MSPACE_FORM_W else (
+            String("VI") if Int(form) == MSPACE_FORM_VI else String("V"))
+        _node_put(tree, SCHEMA_VALUE_TEXT, 0, 0.0, key^)
+        _node_put(tree, _TREE_LIST, d, 0.0, String(""))
+        for i in range(d):  # small-loop(the metric's own values)
+            if matrix:
+                _node_put(tree, _TREE_LIST, d, 0.0, String(""))
+            for j in range(d if matrix else 1):  # small-loop(one row of a matrix)
+                _node_put(tree, SCHEMA_VALUE_FLOAT, 0, saved[4 + (i * d + j if matrix else i)], String(""))
+    tree.integer = Int64(len(tree.numbers))
+    tree.number = Float64(len(tree.numbers))
+    return tree^
+
+
+def _node_put(mut tree: SchemaValue, kind: Int, count: Int, number: Float64, var text: String):
+    """One node of a TREE value (core/member_param_tree.mojo's layout), after the nodes before it."""
+    tree.exact.append(Int64(kind | (count << 8)))
+    tree.exact.append(0)
+    tree.numbers.append(number)
+    tree.texts.append(text^)
