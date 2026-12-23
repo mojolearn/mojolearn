@@ -7893,8 +7893,8 @@ def notice_category_words():
     """{Python warning class: category code} of the core's notice categories, read from
     core/member_notice_category.mojo's own lines (the MEMBER_NOTICE_CATEGORY_<NAME> codes and
     `member_notice_category_name`'s `if category == MEMBER_NOTICE_CATEGORY_<NAME>: return String("<Class>")` pairs), so
-    the manifest's "notice_categories" cannot drift from the core: the words an adapter prints or raises a warning as (the Lean and MATLAB C files' words header,
-    plan.c_words_header), never a table of the adapter's own."""
+    the manifest's "notice_categories" cannot drift from the core: the words an adapter prints or raises a warning as
+    (the Lean and MATLAB C files' words header, plan.c_words_header), never a table of the adapter's own."""
     text = NOTICE_CATEGORY.read_text() if NOTICE_CATEGORY.exists() else ""
     codes = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_(NOTICE_CATEGORY_\w+) = (\d+)", text,
                                                               re.M)}
