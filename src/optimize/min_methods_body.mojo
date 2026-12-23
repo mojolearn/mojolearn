@@ -35,6 +35,9 @@ THE PINNED DECISIONS:
      epsilon), or scipy's option where the caller gives one (Newton-CG's eps, TNC's accuracy); TNC steps the other way
      when the point would leave the box. Curvature v'Hv <= 3e-7 |v| |Hv| counts as none.
   N6 a Newton direction that is zero or no descent direction is replaced by the steepest descent one.
+  N7 a search that finds no better point is a success when the gradient has fallen to 2^-20 of the largest one of the
+     solve: its terms cancel to float32's rounding there, so scipy's gtol 1e-5 can be out of reach. Above that it is
+     scipy's "precision loss".
 """
 from astro.math import as_atan
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, _nd_nan
@@ -58,6 +61,7 @@ from usermodel.arith import upow, usin, ucos
 comptime UPF = MutPointer[Float32, MutUntrackedOrigin]
 
 comptime WOLFE_NOISE = Float32(2.384185791015625e-07)   # 2^-22 (N2)
+comptime GRAD_NOISE = Float32(9.5367431640625e-07)      # 2^-20 (N7)
 comptime WOLFE_BRACKETS = 20
 comptime WOLFE_ZOOMS = 20
 comptime WOLFE_AMAX = Float32(1.0e30)
@@ -302,6 +306,7 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
     var nfev = 1
     var f_old = _nd_add(f, _nd_mul(Float32(0.5), opt_sqrt(opt_dot(g, g, n))))
     var gnorm = _vecnorm(g, n, ord)
+    var steepest = gnorm
     var it = 0
     var status = MM_SUCCESS
     while gnorm > gtol and it < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
@@ -313,7 +318,8 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
                 Float32(0), gtol, ord, xt, gt, tmp, st):
             if gd < Float32(0):
                 nfev += Int(st[ST_EVALS])
-            status = MM_PRECISION
+            if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
+                status = MM_PRECISION
             break
         nfev += Int(st[ST_EVALS])
         var t = st[ST_STEP]
@@ -326,6 +332,7 @@ def _opt_bfgs(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, ma
         f = st[ST_F]
         it += 1
         gnorm = _vecnorm(g, n, ord)
+        steepest = opt_max(steepest, gnorm)
         if gnorm <= gtol:
             break
         if _nd_mul(t, opt_sqrt(opt_dot(p, p, n))) <= _nd_mul(xrtol, _nd_add(xrtol, opt_sqrt(opt_dot(x, x, n)))):
@@ -359,6 +366,7 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
     var gg = opt_dot(g, g, n)
     var f_old = _nd_add(f, _nd_mul(Float32(0.5), opt_sqrt(gg)))
     var gnorm = _vecnorm(g, n, ord)
+    var steepest = gnorm
     for j in range(n):  # small-loop(over the variables)
         p[j] = -g[j]
     var it = 0
@@ -370,7 +378,8 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
                 gg, gtol, ord, xt, gt, tmp, st):
             if gd < Float32(0):
                 nfev += Int(st[ST_EVALS])
-            status = MM_PRECISION
+            if not (gnorm <= _nd_mul(GRAD_NOISE, steepest)):  # N7
+                status = MM_PRECISION
             break
         nfev += Int(st[ST_EVALS])
         var g1 = opt_dot(gt, gt, n)
@@ -383,6 +392,7 @@ def _opt_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxi
         f_old = f
         f = st[ST_F]
         gnorm = _vecnorm(g, n, ord)
+        steepest = opt_max(steepest, gnorm)
         it += 1
     if status == MM_SUCCESS:
         if it >= maxiter:
@@ -483,6 +493,7 @@ def _opt_newton_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float3
     var f_old = f
     var xtol = _nd_mul(Float32(n), pf[XF_XTOL])
     var update = _nd_inf()
+    var steepest = opt_norm_inf(g, n)
     var it = 0
     var status = MM_SUCCESS
     while update > xtol:  # small-loop(over the iterations, at most maxiter: a setting)
@@ -506,13 +517,15 @@ def _opt_newton_cg(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float3
             nfev += Int(st[ST_EVALS])
             njev += Int(st[ST_EVALS])
         if not ok:
-            status = MM_PRECISION
+            if not (opt_norm_inf(g, n) <= _nd_mul(GRAD_NOISE, steepest)):  # N7
+                status = MM_PRECISION
             break
         update = Float32(0)
         for j in range(n):  # small-loop(over the variables)
             update = _nd_add(update, opt_abs(_nd_sub(xt[j], x[j])))
         _copy(x, xt, n)
         _copy(g, gt, n)
+        steepest = opt_max(steepest, opt_norm_inf(g, n))
         f_old = f
         f = st[ST_F]
         it += 1
