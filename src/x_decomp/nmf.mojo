@@ -32,6 +32,8 @@ from x_decomp.kit import (
 comptime NMF_F32_EPS: Float64 = 1.1920928955078125e-07
 #: the `logs` floor of `_err` (FLT_MIN)
 comptime NMF_LOG_FLOOR: Float64 = 1.1754943508222875e-38
+#: scikit-learn's refusal of a zero in X with a beta at or below 0 (NMF's fit and transform, MiniBatchNMF's fit)
+comptime NMF_ZEROS = "ValueError: When beta_loss <= 0 and X contains zeros, the solver may diverge. Please add small values to X, or use a positive beta_loss."
 #: the driver's return when err0 is 0 (Python's ZeroDivisionError)
 comptime NMF_ZERO_ERR0 = -1
 #: `_err`'s three forms: beta 2 (Frobenius), 1 (KL), 0 (IS)

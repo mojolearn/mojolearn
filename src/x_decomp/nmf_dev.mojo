@@ -29,13 +29,13 @@ from core.fit_history import history_at
 from x_decomp.cells import F32Ptr, I32Ptr, add
 from x_decomp.device import xd_ctx
 from x_decomp.kit import (
-    Mat, OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_MUZ, OP_RECIP,
+    Mat, OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_EXP, OP_GTS, OP_LOGS, OP_MAXS, OP_MUL, OP_MUZ, OP_RECIP,
     OP_MINS, OP_SCALE, OP_SELECT, OP_SQ, OP_SQDIFF, OP_SQRT, mat_const, mat_eye, mat_from,
 )
 from x_decomp.kit_device import DKit, DMat
 from x_decomp.nmf import (
-    NMF_ERR_FRO, NMF_ERR_KL, NMF_F32_EPS, NMF_LOG_FLOOR, NMF_ZERO_ERR0, NmfArgs, _f32_prod, _nrm_or0,
-    nmf_cd_stop_f32, nmf_err_f32, nmf_err_kind, nmf_mu_stop_f32,
+    NMF_ERR_FRO, NMF_ERR_KL, NMF_F32_EPS, NMF_LOG_FLOOR, NMF_SMALL, NMF_ZERO_ERR0, NmfArgs, _f32_prod, _nrm_or0,
+    nmf_cd_stop_f32, nmf_err_f32, nmf_err_kind, nmf_floors, nmf_gamma, nmf_mu_stop_f32,
 )
 
 #: CD's iterations enqueued between two reads of the loop's register block.
@@ -59,13 +59,13 @@ def _gate(mut registers: LoopRegisters) -> I32Ptr:
     return registers.words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def _err_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, kind: Int) raises -> List[DMat]:
+def _err_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64) raises -> List[DMat]:
     """`NMF._err`'s summed words, on the device, in `nmf_err_f32`'s order."""
-    if kind == NMF_ERR_FRO:
+    if beta == 2.0:
         var out = List[DMat]()
         out.append(k.ew1(OP_SQRT, _sqdiff_total_dev(k, M, k.mm(W, H, False, False)), 0.0))
         return out^
-    return nmf_divergence_words_dev(k, M, W, H, kind)
+    return nmf_divergence_words_dev(k, M, W, H, beta)
 
 
 def _sqdiff_total_dev(k: DKit, A: DMat, B: DMat) raises -> DMat:
@@ -73,8 +73,37 @@ def _sqdiff_total_dev(k: DKit, A: DMat, B: DMat) raises -> DMat:
     return k.total(k.ew2(OP_SQDIFF, A, B))
 
 
-def nmf_divergence_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, kind: Int) raises -> List[DMat]:
+def nmf_pow_pos_dev(k: DKit, A: DMat, p: Float64) raises -> DMat:
+    """`nmf_pow_pos`."""
+    return k.ew1(OP_EXP, k.ew1(OP_SCALE, k.ew1(OP_LOGS, A, NMF_LOG_FLOOR), p), 0.0)
+
+
+def nmf_pow_dev(k: DKit, A: DMat, p: Float64) raises -> DMat:
+    """`nmf_pow`."""
+    return k.ew3(OP_SELECT, A, nmf_pow_pos_dev(k, A, p), A, 0.0)
+
+
+def _beta_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64) raises -> List[DMat]:
+    """`_beta_words`: the one combined word, then two zero words (each its own buffer, as the criterion kernels take
+    three)."""
+    var P = k.mm(W, H, False, False)
+    var kept = k.ew2(OP_MUL, M, k.ew1(OP_GTS, M, NMF_F32_EPS))
+    var r = k.total(nmf_pow_dev(k, kept, beta))
+    var cross = k.total(k.ew2(OP_MUL, kept, nmf_pow_pos_dev(k, k.ew1(OP_MAXS, P, NMF_F32_EPS), beta - 1.0)))
+    r = k.ew2s(OP_AXPY, r, cross, -beta)
+    r = k.ew2s(OP_AXPY, r, k.total(nmf_pow_dev(k, P, beta)), beta - 1.0)
+    var out = List[DMat]()
+    out.append(k.ew1(OP_SCALE, r, 1.0 / (beta * (beta - 1.0))))
+    out.append(k.zeros(1, 1))
+    out.append(k.zeros(1, 1))
+    return out^
+
+
+def nmf_divergence_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64) raises -> List[DMat]:
     """`nmf_divergence_words` on the device, in `nmf_divergence_f32`'s order (one to three words)."""
+    var kind = nmf_err_kind(beta)
+    if kind == NMF_ERR_KL and beta != 1.0:
+        return _beta_words_dev(k, M, W, H, beta)
     var out = List[DMat]()
     if kind == NMF_ERR_FRO:
         out.append(_sqdiff_total_dev(k, M, k.mm(W, H, False, False)))
@@ -187,7 +216,13 @@ def nmf_cd_crit_hist_kernel(
 
 # ---- THE MULTIPLICATIVE UPDATE, one body (lane w736, 2026-12-23): x_decomp/nmf.mojo's functions on the resident kit,
 # the launches `_MuStep` enqueued inline, in the same order; `_MuStep` and the mini-batch steps (x_decomp/
-# nmf_batch_dev.mojo) call them. Each only enqueues: the caller writes its state through `put_gated`.
+# nmf_batch_dev.mojo) call them, inlined. Each only enqueues: the caller writes its state through `put_gated`.
+
+
+@always_inline
+def nmf_floor_small_dev(k: DKit, A: DMat, zero: DMat) raises -> DMat:
+    """`nmf_floor_small`."""
+    return k.ew3(OP_SELECT, A, A, zero, NMF_SMALL)
 
 
 @fieldwise_init
@@ -197,6 +232,7 @@ struct NmfTermsDev(Movable):
     var den: DMat
 
 
+@always_inline
 def _mu_regs_dev(k: DKit, var den: DMat, A: DMat, l1: Float64, l2: Float64) raises -> DMat:
     """`_mu_regs`."""
     if l1 > 0:
@@ -206,42 +242,74 @@ def _mu_regs_dev(k: DKit, var den: DMat, A: DMat, l1: Float64, l2: Float64) rais
     return den^
 
 
-def _mu_scale_dev(k: DKit, A: DMat, num: DMat, den: DMat, root: Bool, eps: DMat) raises -> DMat:
+@always_inline
+def _mu_scale_dev(k: DKit, A: DMat, num: DMat, den: DMat, gamma: Float64, eps: DMat) raises -> DMat:
     """`_mu_scale`."""
     # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED (its use here: the fused multiplicative update cell) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 9eacb23639.
     # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED.expdel2-17-decomposition.patch.
     var safe = k.ew3(OP_SELECT, k.ew1(OP_ABS, den, 0.0), den, eps, 0.0)
     var delta = k.ew2(OP_DIV, num, safe)
-    if root:
+    if gamma == 0.5:
         delta = k.ew1(OP_SQRT, delta, 0.0)
+    elif gamma != 1.0:
+        delta = nmf_pow_dev(k, delta, gamma)
     return k.ew2(OP_MUL, A, delta)
 
 
+def _beta_terms_dev(k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64) raises -> NmfTermsDev:
+    """`_beta_terms`."""
+    var P = k.mm(W, H, False, False)
+    if beta > 2.0:
+        return NmfTermsDev(k.ew2(OP_MUL, M, nmf_pow_dev(k, P, beta - 2.0)), nmf_pow_dev(k, P, beta - 1.0))
+    var safe = k.ew1(OP_MAXS, P, NMF_F32_EPS)
+    var num = k.ew2(OP_MUL, M, nmf_pow_pos_dev(k, safe, beta - 2.0))
+    if beta > 1.0:
+        return NmfTermsDev(num^, nmf_pow_dev(k, P, beta - 1.0))
+    return NmfTermsDev(num^, nmf_pow_pos_dev(k, safe, beta - 1.0))
+
+
+def nmf_w_beta_dev(
+    k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, l1: Float64, l2: Float64, eps: DMat
+) raises -> DMat:
+    """`nmf_w_beta`."""
+    var t = _beta_terms_dev(k, M, W, H, beta)
+    var num = k.mm(t.num, H, False, True)
+    var den = _mu_regs_dev(k, k.mm(t.den, H, False, True), W, l1, l2)
+    return _mu_scale_dev(k, W, num, den, nmf_gamma(beta), eps)
+
+
+@always_inline
 def nmf_w_fro_dev(k: DKit, W: DMat, num: DMat, gram: DMat, l1: Float64, l2: Float64) raises -> DMat:
     """`nmf_w_fro`."""
     var den = _mu_regs_dev(k, k.mm(W, gram, False, False), W, l1, l2)
     return k.ew3(OP_MUZ, W, num, den, NMF_F32_EPS)
 
 
-def nmf_w_kl_dev(
-    k: DKit, M: DMat, W: DMat, H: DMat, h_sum: DMat, l1: Float64, l2: Float64, eps: DMat
-) raises -> DMat:
-    """`nmf_w_kl`."""
+@always_inline
+def nmf_w_kl_num_dev(k: DKit, M: DMat, W: DMat, H: DMat) raises -> DMat:
+    """`nmf_w_kl_num`."""
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
-    var num = k.mm(k.ew2(OP_DIV, M, WH), H, False, True)
+    return k.mm(k.ew2(OP_DIV, M, WH), H, False, True)
+
+
+@always_inline
+def nmf_w_kl_dev(k: DKit, W: DMat, num: DMat, h_sum: DMat, l1: Float64, l2: Float64, eps: DMat) raises -> DMat:
+    """`nmf_w_kl`."""
     var den = _mu_regs_dev(k, k.ew2(OP_ADD, k.zeros(W.r, W.c), h_sum), W, l1, l2)
-    return _mu_scale_dev(k, W, num, den, False, eps)
+    return _mu_scale_dev(k, W, num, den, 1.0, eps)
 
 
+@always_inline
 def nmf_w_is_dev(k: DKit, M: DMat, W: DMat, H: DMat, l1: Float64, l2: Float64, eps: DMat) raises -> DMat:
     """`nmf_w_is`."""
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
     var P = k.ew1(OP_RECIP, WH, 0.0)
     var num = k.mm(k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH), H, False, True)
     var den = _mu_regs_dev(k, k.mm(P, H, False, True), W, l1, l2)
-    return _mu_scale_dev(k, W, num, den, True, eps)
+    return _mu_scale_dev(k, W, num, den, 0.5, eps)
 
 
+@always_inline
 def nmf_w_update_dev(
     k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, l1: Float64, l2: Float64, eps: DMat
 ) raises -> DMat:
@@ -249,10 +317,13 @@ def nmf_w_update_dev(
     if beta == 2.0:
         return nmf_w_fro_dev(k, W, k.mm(M, H, False, True), k.mm(H, H, False, True), l1, l2)
     if beta == 1.0:
-        return nmf_w_kl_dev(k, M, W, H, k.vec_t(k.rowsum(H)), l1, l2, eps)
-    return nmf_w_is_dev(k, M, W, H, l1, l2, eps)
+        return nmf_w_kl_dev(k, W, nmf_w_kl_num_dev(k, M, W, H), k.vec_t(k.rowsum(H)), l1, l2, eps)
+    if beta == 0.0:
+        return nmf_w_is_dev(k, M, W, H, l1, l2, eps)
+    return nmf_w_beta_dev(k, M, W, H, beta, l1, l2, eps)
 
 
+@always_inline
 def nmf_h_terms_dev(
     k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, l1: Float64, l2: Float64, one: DMat
 ) raises -> NmfTermsDev:
@@ -262,6 +333,10 @@ def nmf_h_terms_dev(
     if beta == 2.0:
         num = k.mm(W, M, True, False)
         den = k.mm(k.mm(W, W, True, False), H, False, False)
+    elif beta != 1.0 and beta != 0.0:
+        var t = _beta_terms_dev(k, M, W, H, beta)
+        num = k.mm(W, t.num, True, False)
+        den = k.mm(W, t.den, True, False)
     else:
         var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
         if beta == 1.0:
@@ -290,8 +365,11 @@ struct _MuStep[HIST: Bool](LoopStep, Movable):
     var H: DMat
     var a: NmfArgs
     var kind: Int
+    var gamma: Float64
+    var floors: Bool
     var eps: DMat
     var one: DMat
+    var zero: DMat
     var state: DMat
     var hist: DMat
 
@@ -301,12 +379,18 @@ struct _MuStep[HIST: Bool](LoopStep, Movable):
         var one = k.upload(mat_const(1.0, 1, 1))
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_PRODUCTS (its use here: the fixed-H products computed once) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at e46341292a.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_PRODUCTS.expdel2-17-decomposition.patch.
+        self.floors = nmf_floors(a.beta)
+        if self.floors:
+            self.zero = k.zeros(1, 1)
+        else:
+            self.zero = DMat(rows_of=eps, row0=0, rows=0)  # an empty view: no allocation
         self.k = k^
         self.M = _view(M)
         self.W = _view(W)
         self.H = _view(H)
         self.a = a.copy()
         self.kind = nmf_err_kind(a.beta)
+        self.gamma = nmf_gamma(a.beta)
         self.eps = eps^
         self.one = one^
         var state = DMat(1, 2)
@@ -320,7 +404,7 @@ struct _MuStep[HIST: Bool](LoopStep, Movable):
     def criterion(self, mut registers: LoopRegisters, it: Int) raises:
         """The error words of the current W, H and the criterion kernel
         (it == 0: err0, before the loop)."""
-        var w = _err_words_dev(self.k, self.M, self.W, self.H, self.kind)
+        var w = _err_words_dev(self.k, self.M, self.W, self.H, self.a.beta)
         var pa = w[0].p()
         var pb = pa
         var pc = pa
@@ -345,15 +429,19 @@ struct _MuStep[HIST: Bool](LoopStep, Movable):
     ) raises:
         var gate = _gate(registers)
         var beta = self.a.beta
-        self.k.put_gated(
-            gate, self.W, nmf_w_update_dev(self.k, self.M, self.W, self.H, beta, self.a.l1w, self.a.l2w, self.eps)
-        )
+        var Wn = nmf_w_update_dev(self.k, self.M, self.W, self.H, beta, self.a.l1w, self.a.l2w, self.eps)
+        if self.floors:
+            Wn = nmf_floor_small_dev(self.k, Wn, self.zero)
+        self.k.put_gated(gate, self.W, Wn)
         if self.a.update_h:
             var t = nmf_h_terms_dev(self.k, self.M, self.W, self.H, beta, self.a.l1h, self.a.l2h, self.one)
             if beta == 2.0:
                 self.k.put_gated(gate, self.H, self.k.ew3(OP_MUZ, self.H, t.num, t.den, NMF_F32_EPS))
             else:
-                self.k.put_gated(gate, self.H, _mu_scale_dev(self.k, self.H, t.num, t.den, beta == 0.0, self.eps))
+                var Hn = _mu_scale_dev(self.k, self.H, t.num, t.den, self.gamma, self.eps)
+                if self.floors:
+                    Hn = nmf_floor_small_dev(self.k, Hn, self.zero)
+                self.k.put_gated(gate, self.H, Hn)
         loop_lap(ctx, timers, "mu_update")
         if self.a.tol > 0 and it % NMF_MU_CHECK_PERIOD == 0:
             self.criterion(registers, it)
@@ -361,7 +449,7 @@ struct _MuStep[HIST: Bool](LoopStep, Movable):
 
 
 def nmf_mu_dev(M: DMat, mut W: DMat, mut H: DMat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
-    """`NMF._mu` (and `_mu_beta` for beta 1 / 0): W and H updated in place.
+    """`NMF._mu` (and `_mu_beta` for any other beta): W and H updated in place.
     Returns the iteration count, or NMF_ZERO_ERR0. `loop` receives the
     update loop's clock: read before the bounded loop and after its last
     register read, which drains the stream (no synchronization added).

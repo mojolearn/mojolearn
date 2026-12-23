@@ -20,17 +20,16 @@ from x_decomp.kit import (
     OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SQRT, mat_const, mat_from,
 )
 from x_decomp.kit_device import DKit, DMat
-from x_decomp.nmf import NMF_F32_EPS, nmf_err_kind
-from x_decomp.nmf_batch import (
-    NMF_BATCH_ZEROS, nmf_batch_check, nmf_batch_cost_f32, nmf_batch_regs, nmf_batch_share,
-)
+from x_decomp.nmf import NMF_F32_EPS, NMF_ZEROS, nmf_err_kind, nmf_gamma
+from x_decomp.nmf_batch import nmf_batch_check, nmf_batch_cost_f32, nmf_batch_regs, nmf_batch_share
 from x_decomp.nmf_batch_words import (
-    NMF_BATCH_FIRST, NMF_BATCH_FIT, NMF_BATCH_SMALL, NMF_BATCH_SOLVE, NmfBatchArgs, NmfBatchTrack,
+    NMF_BATCH_FIRST, NMF_BATCH_FIT, NMF_BATCH_SOLVE, NmfBatchArgs, NmfBatchTrack,
     nmf_batch_moved_f32, nmf_batch_track_f32,
 )
 from x_decomp.nmf_dev import (
-    NMF_CD_LOOP_CHUNK, _gate, _sqdiff_total_dev, _view, nmf_divergence_words_dev, nmf_h_terms_dev, nmf_w_fro_dev,
-    nmf_w_is_dev, nmf_w_kl_dev, nmf_w_update_dev,
+    NMF_CD_LOOP_CHUNK, _gate, _sqdiff_total_dev, _view, nmf_divergence_words_dev, nmf_floor_small_dev,
+    nmf_h_terms_dev, nmf_pow_dev, nmf_w_beta_dev, nmf_w_fro_dev, nmf_w_is_dev, nmf_w_kl_dev, nmf_w_kl_num_dev,
+    nmf_w_update_dev,
 )
 from x_decomp.nmf_native_api import NMFRegularization, nmf_regularization
 from x_decomp.select_ops import SEL_MIN
@@ -73,11 +72,6 @@ def nmf_batch_crit_kernel(
     if t.stop != Float32(0):
         words.unsafe_store(STEP_STOP_ITER, it)
         words.unsafe_store(STEP_DONE, Int32(1))
-
-
-def _floor_small_dev(k: DKit, A: DMat, zero: DMat) raises -> DMat:
-    """`_floor_small`."""
-    return k.ew3(OP_SELECT, A, A, zero, NMF_BATCH_SMALL)
 
 
 struct _SolveStep(LoopStep, Movable):
@@ -132,9 +126,14 @@ struct _SolveStep(LoopStep, Movable):
         if self.beta == 2.0:
             Wn = nmf_w_fro_dev(self.k, self.W, self.fixed, self.gram, self.l1w, self.l2w)
         elif self.beta == 1.0:
-            Wn = nmf_w_kl_dev(self.k, self.M, self.W, self.H, self.fixed, self.l1w, self.l2w, self.eps)
-        else:
+            Wn = nmf_w_kl_dev(
+                self.k, self.W, nmf_w_kl_num_dev(self.k, self.M, self.W, self.H), self.fixed, self.l1w, self.l2w,
+                self.eps,
+            )
+        elif self.beta == 0.0:
             Wn = nmf_w_is_dev(self.k, self.M, self.W, self.H, self.l1w, self.l2w, self.eps)
+        else:
+            Wn = nmf_w_beta_dev(self.k, self.M, self.W, self.H, self.beta, self.l1w, self.l2w, self.eps)
         if self.tol > 0:
             var moved = _sqdiff_total_dev(self.k, Wn, self.W)
             var size = self.k.total(self.k.ew1(OP_SQ, Wn, 0.0))
@@ -209,19 +208,23 @@ struct _BatchStep(LoopStep, Movable):
         """`_fold_h`: H, A and B after the mini-batch M with its W, not yet written."""
         var t = nmf_h_terms_dev(self.k, M, W, self.H, self.a.beta, regs.l1h, regs.l2h, self.one)
         var den = self.k.ew3(OP_SELECT, self.k.ew1(OP_ABS, t.den, 0.0), t.den, self.eps, 0.0)
-        var root = self.a.beta == 0.0
+        var gamma = nmf_gamma(self.a.beta)
         var num: DMat
-        if root:
+        if gamma == 0.5:
             num = self.k.ew2(OP_MUL, t.num, self.k.ew1(OP_SQ, self.H, 0.0))
-        else:
+        elif gamma == 1.0:
             num = self.k.ew2(OP_MUL, t.num, self.H)
+        else:
+            num = self.k.ew2(OP_MUL, t.num, nmf_pow_dev(self.k, self.H, 1.0 / gamma))
         var An = self.k.ew2s(OP_AXPY, num, self.A, self.a.rho)
         var Bn = self.k.ew2s(OP_AXPY, den, self.B, self.a.rho)
         var Hn = self.k.ew2(OP_DIV, An, Bn)
-        if root:
+        if gamma == 0.5:
             Hn = self.k.ew1(OP_SQRT, Hn, 0.0)
+        elif gamma != 1.0:
+            Hn = nmf_pow_dev(self.k, Hn, gamma)
         if self.a.beta <= 1.0:
-            Hn = _floor_small_dev(self.k, Hn, self.zero)
+            Hn = nmf_floor_small_dev(self.k, Hn, self.zero)
         return _Fold(Hn^, An^, Bn^)
 
     def penalty(self, W: DMat, regs: NMFRegularization) raises -> DMat:
@@ -243,7 +246,7 @@ struct _BatchStep(LoopStep, Movable):
         var gate = _gate(registers)
         var folded = self.fold(M, W, self.regs[b])
         if it > 1:
-            var w = nmf_divergence_words_dev(self.k, M, W, self.H, self.kind)
+            var w = nmf_divergence_words_dev(self.k, M, W, self.H, self.a.beta)
             var pen = self.penalty(W, self.regs[b])
             var moved = _sqdiff_total_dev(self.k, folded.H, self.H)
             var size = self.k.total(self.k.ew1(OP_SQ, folded.H, 0.0))
@@ -279,7 +282,7 @@ struct _BatchStep(LoopStep, Movable):
             self.k, M, Wb, self.H, self.a.beta, self.regs[b].l1w, self.regs[b].l2w, self.eps
         )
         if self.a.beta < 1.0:
-            Wn = _floor_small_dev(self.k, Wn, self.zero)
+            Wn = nmf_floor_small_dev(self.k, Wn, self.zero)
         self.k.put_gated(_gate(registers), Wb, Wn)
         self.advance(registers, it, b, M, Wn)
         loop_lap(ctx, timers, "mini_batch")
@@ -301,7 +304,7 @@ def _passes_dev(
         solve.begin(M, step.regs[b])
         _solve_dev(solve, ctx, inner, step.a.fresh_iter, timers)
         if step.a.beta < 1.0:
-            step.advance(registers, it, b, M, _floor_small_dev(step.k, solve.W, step.zero))
+            step.advance(registers, it, b, M, nmf_floor_small_dev(step.k, solve.W, step.zero))
         else:
             step.advance(registers, it, b, M, solve.W)
         registers.read(ctx)
@@ -340,7 +343,7 @@ def nmf_batch_dev_run(
         _ = H^
         return 0
     if what == NMF_BATCH_FIT and a.beta <= 0.0 and k.word(k.reduce(X, SEL_MIN)) == 0.0:
-        raise Error(NMF_BATCH_ZEROS)
+        raise Error(NMF_ZEROS)
     var A: DMat
     var B: DMat
     if what == NMF_BATCH_FIT or what == NMF_BATCH_FIRST:
@@ -370,7 +373,7 @@ def nmf_batch_dev_run(
         _solve_dev(solve, ctx, inner, a.fresh_iter, timers)
         registers.reset(ctx)  # an open gate: one step, no loop
         if a.beta < 1.0:
-            step.advance(registers, 1, 0, X, _floor_small_dev(step.k, solve.W, step.zero))
+            step.advance(registers, 1, 0, X, nmf_floor_small_dev(step.k, solve.W, step.zero))
         else:
             step.advance(registers, 1, 0, X, solve.W)
     k.ctx.enqueue_copy(dst_ptr=ph, src_buf=k._sub(H))

@@ -12,10 +12,6 @@ comptime NMF_BATCH_FIRST = 1  # partial_fit's first call: H from its start, one 
 comptime NMF_BATCH_NEXT = 2  # a later partial_fit: H and its two accumulators given, one step
 comptime NMF_BATCH_SOLVE = 3  # transform: W for a fixed H
 
-#: `W[W < eps] = 0` and `H[H < eps] = 0` with NumPy's float64 eps = 2^-52: a word is kept when it is above the float32
-#: just below 2^-52 (OP_SELECT keeps x > s)
-comptime NMF_BATCH_SMALL: Float64 = 2.220445916901415e-16
-
 
 @fieldwise_init
 struct NmfBatchArgs(Copyable, Movable):
