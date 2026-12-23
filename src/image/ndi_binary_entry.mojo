@@ -3,22 +3,30 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """ndimage's BINARY MORPHOLOGY (lane w753, 2026-12-23): SciPy 1.18.1's scipy/ndimage/_morphology.py binary_erosion,
 binary_dilation, binary_opening, binary_closing, binary_hit_or_miss, binary_propagation, generate_binary_structure and
-iterate_structure (core/schema/functions/ndimage.json, ndimage_binary.json), formed once per call into a program
-(image/ndi_binary.mojo) that both columns run, on the instance of image/ndi_entry.mojo's column. Any structure, of any
-lengths, over any of the axes.
+iterate_structure (core/schema/functions/ndimage.json, ndimage_binary.json), on the instance of image/ndi_entry.mojo's
+column. Two routes, chosen once per call (`_tuned`): a structure of length 3 on every axis of an image of 1 to 3
+dimensions, about its centre and without a mask, runs medimg's own erosion and dilation kernels (operation 8 of
+medimg/plan.mojo); any other structure, origin, mask or axes a program of image/ndi_binary.mojo.
 
 The request's own words (image/ndi_admit.mojo): arrays 1 the structure, 2 the second structure, 3 the mask; list 3 the
 second structure's origin; ints 0 iterations or rank, 1 border_value, 2 connectivity.
 binary_fill_holes and label keep their region labelling (medimg/fn_entry.mojo)."""
 from core.fn_entry_kit import FN_I64, FN_U8, FnArray, FnResult, fn_shape_text
-from image.host.ndi_host import ndi_run_host
+from image.host.ndi_binary_host import ndi_run_binary_host
 from image.ndi_admit import (
     NDI_FORM_NONE, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NdiRequest, ndi_check_origins, ndi_input, ndi_kept,
 )
-from image.ndi_binary import NdiElement, ndi_element_pass, ndi_morphology_program, ndi_repeated
-from image.ndi_body import NDI_BLEND_WITHOUT, NDI_MAX_RANK
-from image.ndi_device import ndi_run_device
+from image.ndi_binary import (
+    NDI_BINARY_WITHOUT, NdiElement, ndi_element_pass, ndi_morphology_program, ndi_repeated,
+)
+from image.ndi_binary_device import ndi_run_binary_device
+from image.ndi_body import NDI_MAX_RANK
 from image.ndi_program import NdiProgram
+from medimg.body import MI_MAX_RANK
+from medimg.fn_entry import _region_words
+from medimg.host.region_host import medimg_morph_host
+from medimg.plan import MI_MORPH_CLOSE, MI_MORPH_DILATE, MI_MORPH_ERODE, MI_MORPH_OPEN
+from medimg.region_device import medimg_morph_device
 
 
 def _cross(rank: Int, connectivity: Int) -> List[Bool]:
@@ -65,9 +73,40 @@ def _answer[DEVICE: Bool](srcs: List[Int], p: NdiProgram, mut result: FnResult) 
     if p.n == 0:
         return
     comptime if DEVICE:
-        ndi_run_device(srcs, p, dst, True)
+        ndi_run_binary_device(srcs, p, dst)
     else:
-        ndi_run_host(srcs, p, dst, True)
+        ndi_run_binary_host(srcs, p, dst)
+
+
+def _tuned(e: NdiElement, rank: Int, iterations: Int) -> Bool:
+    """Whether medimg's erosion and dilation kernels serve the element: 3 long on each of the image's 1 to 3 axes, in
+    their order, about its centre. They repeat until nothing changes without looking for a cycle, so below 1 iterations
+    only for an element that holds its centre."""
+    if rank > MI_MAX_RANK or len(e.axes) != rank:
+        return False
+    for k in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+        if e.axes[k] != k or e.lengths[k] != 3 or e.origins[k] != 0:
+            return False
+    return iterations >= 1 or e.holds_centre()
+
+
+def _tuned_words(dims: List[Int], e: NdiElement, shrink_first: Bool, both: Bool, iterations: Int,
+                 border: Bool) -> List[Int]:
+    """The words of medimg's operation 8 (medimg/plan.mojo RW_*): an element's code is its place in the 3 x 3 x 3 cube
+    whose leading axes the image does not have."""
+    var first = 13 - len(e.kept) // 2
+    var codes = List[Int]()
+    for k in range(len(e.kept)):  # small-loop(at most 27 elements)
+        if e.kept[k]:
+            codes.append(first + k)
+    var words = _region_words(dims, codes)
+    if both:
+        words.append(MI_MORPH_OPEN if shrink_first else MI_MORPH_CLOSE)
+    else:
+        words.append(MI_MORPH_ERODE if shrink_first else MI_MORPH_DILATE)
+    words.append(iterations)
+    words.append(1 if border else 0)
+    return words^
 
 
 def _bool_field() -> FnResult:
@@ -85,8 +124,17 @@ def ndi_morphology_call[DEVICE: Bool](r: NdiRequest, shrink_first: Bool, both: B
     var mask = r.array(3)
     if mask.given() and mask.dims != x.dims:
         raise Error("RuntimeError: mask and input must have equal sizes")
-    var p = ndi_morphology_program(x.dims, e, shrink_first, both, iterations, r.option(1) != 0, mask.given())
+    var border = r.option(1) != 0
     var result = _bool_field()
+    if x.count() > 0 and not mask.given() and _tuned(e, x.rank(), iterations):
+        var words = _tuned_words(x.dims, e, shrink_first, both, iterations, border)
+        var dst = result.alloc(0, x.dims)
+        comptime if DEVICE:
+            medimg_morph_device([x.address, dst], words, List[Float64]())
+        else:
+            medimg_morph_host([x.address, dst], words, List[Float64]())
+        return result.mint()
+    var p = ndi_morphology_program(x.dims, e, shrink_first, both, iterations, border, mask.given())
     var srcs: List[Int] = [x.address]
     if mask.given():
         srcs.append(mask.address)
@@ -115,7 +163,7 @@ def ndi_hit_or_miss_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
     var p = NdiProgram(x.dims, Float64(0))
     ndi_element_pass(p, hit, False, False, 0, 1)
     ndi_element_pass(p, miss, True, False, 0, 2)
-    p.blend(NDI_BLEND_WITHOUT, 1, 2)
+    p.blend(NDI_BINARY_WITHOUT, 1, 2)
     var result = _bool_field()
     _answer[DEVICE]([x.address], p, result)
     return result.mint()

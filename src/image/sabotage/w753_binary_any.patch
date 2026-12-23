@@ -1,8 +1,12 @@
-diff --git a/image/ndi_body.mojo b/image/ndi_body.mojo
---- a/image/ndi_body.mojo
-+++ b/image/ndi_body.mojo
-@@ -186,3 +186,3 @@ def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank
-                 return Float32(1) if KIND == NDI_WINDOW_ANY else Float32(0)
--        return Float32(0) if KIND == NDI_WINDOW_ANY else Float32(1)
-+        return Float32(1)  # SABOTAGE w753-binary-any: a dilation answers 1 where no element is set
-     else:
+diff --git a/image/ndi_binary.mojo b/image/ndi_binary.mojo
+--- a/image/ndi_binary.mojo
++++ b/image/ndi_binary.mojo
+@@ -59,7 +59,7 @@ def ndi_binary_point[ANY: Bool](src: NdiU8Ptr, g: ImgI32Ptr, rank: Int, m: Int,
+             v = src[t + Int(g[row + rank])]
+         if (v != UInt8(0)) == ANY:
+             return UInt8(1) if ANY else UInt8(0)
+-    return UInt8(0) if ANY else UInt8(1)
++    return UInt8(1)  # SABOTAGE w753-binary-any: a dilation answers 1 where no element is set
+
+
+ @fieldwise_init

@@ -5,9 +5,10 @@
 over whole arrays, formed ONCE per call from the lengths and the parameters (never from the data) and run by either
 column (image/ndi_device.mojo, image/host/ndi_host.mojo), so both do the same passes in the same order.
 
-A pass reads one buffer and writes another: a filter along one axis, a filter over a footprint, an elementwise step
-(image/ndi_body.mojo), a mask's choice between two buffers, or a window repeated until nothing changes. Buffers 0 ..
-inputs - 1 hold the inputs at the start; `answer` is the buffer the result is in.
+A pass reads one buffer and writes another: a filter along one axis, a filter over a footprint or an elementwise step
+(image/ndi_body.mojo). Buffers 0 .. inputs - 1 hold the inputs at the start; `answer` is the buffer the result is in.
+The binary morphology forms its programs of the same passes and words over uint8 buffers, with its own kinds, a mask and
+a window repeated until nothing changes (image/ndi_binary.mojo).
 The boundary mode, the taps and the footprint are settled here, outside every loop over elements. No GPU import."""
 from image.image_plan import img_gauss_kernel
 from image.ndi_body import (
@@ -17,14 +18,7 @@ from image.ndi_body import (
 comptime NDI_PASS_LINE = 0
 comptime NDI_PASS_WINDOW = 1
 comptime NDI_PASS_BLEND = 2
-comptime NDI_PASS_KEEP = 3  # dst keeps its word where the mask is not 0 and takes src's elsewhere
-comptime NDI_PASS_SETTLE = 4  # a window from src to dst and back (each with its mask) until a step changes no truth
-
-#: The steps of a settling pass between two reads of its one flag (even: the last step writes src's buffer).
-comptime NDI_SETTLE_STEPS = 8
-#: A window that grows or shrinks an array settles within as many steps as it has elements; one that turns it over never
-#: does (scipy repeats it for ever).
-comptime NDI_UNSETTLED = "ValueError: mojolearn.ndimage: iterations below 1 repeat until nothing changes, and this structure never settles on this input"
+comptime NDI_PASS_SETTLE = 3  # binary programs: a window from src to dst and back until a step changes no word
 
 
 @fieldwise_init
@@ -32,7 +26,7 @@ struct NdiPass(ImplicitlyCopyable, Movable):
     """One pass: `what` (NDI_PASS_*), its `kind` (NDI_LINE_* / NDI_WINDOW_* / NDI_BLEND_*), the buffers read and written.
     A line filter: `size` taps, `lead` (size // 2 + origin), the axis' `stride` and length `span`, its weights from
     `values`. A window: `size` kept elements, the rank `lead` picks, its words from `words`, its values from `values`.
-    `mask`: the buffer of a KEEP's or a SETTLE's mask (-1: none)."""
+    `mask`: a binary window's: the buffer where a 0 keeps the element's word (-1: none)."""
     var what: Int
     var kind: Int
     var src: Int
@@ -154,16 +148,6 @@ struct NdiProgram(Movable):
         p.src = src
         p.dst = dst
         self._add(p)
-
-    def keep(mut self, src: Int, dst: Int, mask: Int):
-        """Outside the mask (-1: there is none) dst takes src's words."""
-        if mask >= 0:
-            self._add(NdiPass(NDI_PASS_KEEP, 0, src, dst, 1, 0, 1, 1, 0, 0, 0, mask))
-
-    def settle(mut self, mask: Int):
-        """The latest window repeated until a step changes no element's truth, each step's words kept outside the mask."""
-        self.passes[self.latest].what = NDI_PASS_SETTLE
-        self.passes[self.latest].mask = mask
 
     def ranked(mut self, src: Int, dst: Int, w: NdiWindow, origins: List[Int], fmode: Int, pick: Int):
         """The element of rank `pick` (from 0) of each window."""

@@ -5,14 +5,14 @@
 morphology filters, one element's arithmetic written once. The device kernels (image/ndi_device.mojo) and the host
 column (image/host/ndi_host.mojo) call these bodies per output element, so the columns agree bit for bit. No launch, no
 allocation. Any filter over a window (scipy.signal's medfilt, order_filter and 2-D correlation included) is a program of
-these three (image/ndi_program.mojo).
+these three (image/ndi_program.mojo); the binary morphology has its own body over uint8 words (image/ndi_binary.mojo).
 
   `ndi_line_point`    one output element of a filter along one axis (correlate1d, uniform_filter1d, the 1-D minimum and
                       maximum): the taps in ascending position, or scipy's paired sum for symmetric and antisymmetric
                       weights (image/resample_body.mojo `img_pair_fold`)
   `ndi_window_point`  one output element of a filter over an N-d footprint (correlate, minimum, maximum, grey erosion
                       and dilation, rank): the footprint's kept elements in ROW-MAJOR order, the sum from the first term
-  `ndi_blend_point`   one element of two arrays (sums, differences, magnitudes, masks)
+  `ndi_blend_point`   one element of two arrays (sums, differences, magnitudes)
 
 Everything is float32, flushed, products pinned (image/resample_body.mojo's `img_add` / `img_mul`). Outside the array an
 element is read by `img_fold_filter`'s five extension modes; an element whose whole window lies inside reads it by flat
@@ -42,8 +42,6 @@ comptime NDI_WINDOW_MIN = 1  # the minimum of element + value (a grey erosion's 
 comptime NDI_WINDOW_MAX = 2
 comptime NDI_WINDOW_RANK_FEW = 3  # at most NDI_RANK_FEW elements: sorted in the thread's own words
 comptime NDI_WINDOW_RANK_MANY = 4  # any count: the word found bit by bit, 32 passes over the window
-comptime NDI_WINDOW_ALL = 5  # 1 when no element is 0 (a binary erosion; 1 over no element), else 0
-comptime NDI_WINDOW_ANY = 6  # 1 when an element is not 0 (a binary dilation; 0 over no element), else 0
 
 #: The most elements the sorting rank body holds.
 comptime NDI_RANK_FEW = 32
@@ -56,7 +54,6 @@ comptime NDI_BLEND_FROM = 3  # b - a
 comptime NDI_BLEND_SQUARE = 4  # b b
 comptime NDI_BLEND_ADD_SQUARE = 5  # a + b b
 comptime NDI_BLEND_ROOT = 6  # sqrt(a)
-comptime NDI_BLEND_WITHOUT = 7  # a where b is 0, else 0
 
 
 # ---------------------------------------------------------------------------------------------------- one axis
@@ -108,6 +105,19 @@ def ndi_line_point[KIND: Int](src: ImgF32Ptr, w: ImgF32Ptr, size: Int, lead: Int
 
 
 @always_inline
+def ndi_window_inside(g: ImgI32Ptr, rank: Int, t: Int, mut c: Array[Int, NDI_MAX_RANK]) -> Bool:
+    """Element `t`'s coordinates in `c`, and whether its whole window lies on the array."""
+    var inside = True
+    for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
+        var d = Int(g[a])
+        var i = (t // Int(g[rank + a])) % d
+        c[a] = i
+        if i + Int(g[2 * rank + a]) < 0 or i + Int(g[3 * rank + a]) >= d:
+            inside = False
+    return inside
+
+
+@always_inline
 def _window_read(src: ImgF32Ptr, g: ImgI32Ptr, rank: Int, k: Int, c: Array[Int, NDI_MAX_RANK], inside: Bool, fmode: Int,
                  cval: Float32, t: Int) -> Float32:
     var row = 4 * rank + k * (rank + 1)
@@ -146,13 +156,7 @@ def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank
     """Element `t` of a filter over the `m` kept elements of a footprint. `v`: the weight (SUM) or the value added
     (MIN, MAX) of each; `pick`: the rank wanted, counted from 0 (RANK)."""
     var c = Array[Int, NDI_MAX_RANK](fill=0)
-    var inside = True
-    for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-        var d = Int(g[a])
-        var i = (t // Int(g[rank + a])) % d
-        c[a] = i
-        if i + Int(g[2 * rank + a]) < 0 or i + Int(g[3 * rank + a]) >= d:
-            inside = False
+    var inside = ndi_window_inside(g, rank, t, c)
     comptime if KIND == NDI_WINDOW_RANK_FEW:
         var keys = Array[UInt32, NDI_RANK_FEW](fill=UInt32(0))
         for k in range(m):  # small-loop(at most NDI_RANK_FEW elements, sorted as they come)
@@ -177,12 +181,6 @@ def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank
                 left -= below
                 found |= UInt32(1) << UInt32(bit)
         return ndi_rank_value(found)
-    elif KIND == NDI_WINDOW_ALL or KIND == NDI_WINDOW_ANY:
-        for k in range(m):  # small-loop(the structure's elements, until one decides)
-            var on = _window_read(src, g, rank, k, c, inside, fmode, cval, t) != Float32(0)
-            if on == (KIND == NDI_WINDOW_ANY):
-                return Float32(1) if KIND == NDI_WINDOW_ANY else Float32(0)
-        return Float32(0) if KIND == NDI_WINDOW_ANY else Float32(1)
     else:
         var acc = _window_read(src, g, rank, 0, c, inside, fmode, cval, t)
         comptime if KIND == NDI_WINDOW_SUM:
@@ -217,7 +215,5 @@ def ndi_blend_point[KIND: Int](a: Float32, b: Float32) -> Float32:
         return img_mul(b, b)
     elif KIND == NDI_BLEND_ADD_SQUARE:
         return img_add(a, img_mul(b, b))
-    elif KIND == NDI_BLEND_WITHOUT:
-        return a if b == Float32(0) else Float32(0)
     else:
         return ftz(identical_sqrt(ftz(a)))
