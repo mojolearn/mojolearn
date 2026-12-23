@@ -3952,8 +3952,8 @@ static void cmd_attribute(ML_ARGS) {
  * ml_names (a cell of the keys, {} unless named), ml_listed (false for one STATE)}, every state held by this command
  * until MATLAB has it (Model.m adopts each at once); any other answer ml_formed (Model.m `read_result`). `mode` (the
  * optional 4th argument; Model.m knows which answer it asked for): 1 the construction's value, its nested estimators the
- * handles given (g_ml_given; any other answer's ESTIMATOR field a NEW state, held and adopted as before), 2 a byte text
- * or byte strings, uint8 fields as uint8 (g_ml_bytes). Outputs 2 and 3: the RESULT's warnings (Model.m raises them).
+ * handles given (g_ml_given; any other answer's ESTIMATOR field a NEW state, held and adopted as before), 2 byte
+ * strings, uint8 fields as uint8 (g_ml_bytes). Outputs 2 and 3: the RESULT's warnings (Model.m raises them).
  * (Replaces: Model.m `attribute_plain`'s manifest dispatch, `compose`, `keyed_map`'s two reads, `text_value`'s raw read;
  * this file's 'attribute_raw' and 'attribute_states'.) */
 static void cmd_present(ML_ARGS) {

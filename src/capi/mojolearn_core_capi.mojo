@@ -7966,8 +7966,8 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
 #|  * in the NAMED_STATES form ("@handles", "@names": the names the keys' values, a text as given, a whole number its
 #|  * digits, any other Python's repr; numeric keys as numbers too, "@keys"); a U8 text (the manifest's "text") utf8 /
 #|  * json ONE TEXT rank 0, trailing NULs cut (a JSON text is never parsed), bool a BOOL rank 1; a list of byte strings a
-#|  * LIST of uint8 rank-1 fields; a container, handle-valued or meta-estimator RESULT attribute what mojolearn_estimator_result answers (its NEW states
-#|  * the caller frees); any other attribute its PRESENTED value (mojolearn_estimator_attribute_form's form) as one field
+#|  * LIST of uint8 rank-1 fields; a container, handle-valued or meta-estimator RESULT attribute what
+#|  * mojolearn_estimator_result answers (its NEW states the caller frees); any other attribute its PRESENTED value (mojolearn_estimator_attribute_form's form) as one field
 #|  * named `name`, a list a LIST at the root (an item None MOJOLEARN_DTYPE_NONE, an optional item int64, a scalar int64
 #|  * for an integer read else float64), positions in the state's index base. Refused in the core's words for an unknown
 #|  * name. One call where the adapter made two per read (and 1 + 2k for a composed object). */
