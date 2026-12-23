@@ -10,9 +10,12 @@ called as it is and answered in root's fields.
 THE FUNCTION is a UserObjective of n variables that answers n values. The Jacobian is the program's own, exact: jac takes
 None or True, and band, eps and col_deriv, which say how scipy differences one or reads a caller's, change nothing.
 
+WHICH METHOD RAN is read back from the unit, not from the request: each writes its own code (RI_METHOD, RI_INNER), and
+the answer's `method` and `inner_method` are those.
+
 THE REQUEST (optimize/search_request.mojo): array 0 x0, 1 diag; ints 72 fun; 77 the method; 78 full_output; 84 jac given
-(0 None, else 1 + its truth); 85 tol given; 86 line_search (-1: the method's own); 87 maxfev or maxiter; floats 0 tol,
-1 xtol, 2 factor."""
+(0 None, else 1 + its truth); 85 tol given; 86 line_search (-1: the method's own); 87 maxfev or maxiter; 88
+inner_method (-1: None); 89 reduction_method (-1: None); floats 0 tol, 1 xtol, 2 factor."""
 from checks.numerics import _nd_inf
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.fn_f5_shared import f5_count, f5_mint, f5_text_field
@@ -20,13 +23,14 @@ from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_column, opt_put_int
 from optimize.inner_call import InnerCall
 from optimize.roots_body import (
-    RI_LEN, RI_NFEV, RI_NIT, RI_NJEV, RI_STATUS, ROOT_ANDERSON, ROOT_BROYDEN1, ROOT_BROYDEN2, ROOT_DEL2,
-    ROOT_DFSANE, ROOT_DIAGBROYDEN, ROOT_EXCITINGMIXING, ROOT_HYBR, ROOT_ITERATION, ROOT_KRYLOV, ROOT_LINEARMIXING,
-    ROOT_LM, RP_ALPHA, RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0, RP_XATOL,
-    RP_XRTOL, RP_XTOL, RQ_DIAG, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_PLAN, RQ_SEARCH, RQ_SLOTS, RQ_X0,
-    RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
+    RD_SVD, RI_INNER, RI_LEN, RI_METHOD, RI_NFEV, RI_NIT, RI_NJEV, RI_STATUS, RK_BICGSTAB, RK_CGS, RK_GMRES, RK_LGMRES,
+    RK_MINRES, RK_TFQMR, ROOT_ANDERSON, ROOT_BROYDEN1, ROOT_BROYDEN2, ROOT_DEL2, ROOT_DFSANE, ROOT_DIAGBROYDEN,
+    ROOT_EXCITINGMIXING, ROOT_HYBR, ROOT_ITERATION, ROOT_KRYLOV, ROOT_LINEARMIXING, ROOT_LM, ROOT_NO_STEP, RP_ALPHA,
+    RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0, RP_XATOL, RP_XRTOL, RP_XTOL,
+    RQ_DIAG, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_OUTER, RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH,
+    RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
 )
-from optimize.search_cells import SU_ROOT
+from optimize.search_cells import SU_KRYLOV, SU_ROOT
 from optimize.search_request import (
     LSQ_HOST_WHY, S_FULL, S_FUN, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
     plan_slots, plan_values,
@@ -37,6 +41,8 @@ comptime _I_JAC = S_OWN
 comptime _I_TOL_GIVEN = S_OWN + 1
 comptime _I_SEARCH = S_OWN + 2
 comptime _I_LIMIT = S_OWN + 3
+comptime _I_INNER = S_OWN + 4
+comptime _I_REDUCTION = S_OWN + 5
 comptime _F_TOL = 0
 comptime _F_XTOL = 1
 comptime _F_FACTOR = 2
@@ -53,6 +59,10 @@ struct _Solve(Movable):
     var memory: Int
     var search: Int
     var iterations: Int
+    var outer: Int   # krylov's outer_k
+    var rank: Int    # the Broyden methods' max_rank (0: none), reduction and to_retain
+    var reduction: Int
+    var retain: Int
     var row: Int
     var words: List[Float32]
 
@@ -65,10 +75,15 @@ struct _Solve(Movable):
         self.memory = 0
         self.search = RS_ARMIJO
         self.iterations = 0
+        self.outer = 0
+        self.rank = 0
+        self.reduction = 0
+        self.retain = -1
         self.row = 0
         self.words = List[Float32]()
 
-    def run[METHOD: Int, DEVICE: Bool](mut self, call: SearchCall, plan: List[Float32], diag: Bool) raises:
+    def run[METHOD: Int, DEVICE: Bool, INNER: Int = 0](mut self, call: SearchCall, plan: List[Float32],
+                                                       diag: Bool) raises:
         var a = self.p.copy()
         var x0 = block_put(a, call.array(0))
         var d = block_put(a, call.array(1)) if diag else 0
@@ -84,11 +99,19 @@ struct _Solve(Movable):
         q[RQ_MEMORY] = Int32(self.memory)
         q[RQ_SEARCH] = Int32(self.search)
         q[RQ_ITER] = Int32(self.iterations)
+        q[RQ_OUTER] = Int32(self.outer)
+        q[RQ_RANK] = Int32(self.rank)
+        q[RQ_REDUCE] = Int32(self.reduction)
+        q[RQ_RETAIN] = Int32(self.retain)
         self.row = root_row(METHOD, self.n)
         var total = self.count * self.row
-        var r = SearchRun[DEVICE](a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory), self.count,
-                                  self.limit * (len(plan) + self.n * self.n))
-        r.run[SU_ROOT + METHOD](self.count)
+        var r = SearchRun[DEVICE](
+            a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank), self.count,
+            self.limit * (len(plan) + self.n * self.n))
+        comptime if METHOD == ROOT_KRYLOV:
+            r.run[SU_KRYLOV + INNER](self.count)
+        else:
+            r.run[SU_ROOT + METHOD](self.count)
         self.words = r.words(0, total)
 
     def info(self, t: Int, word: Int) -> Int:
@@ -115,7 +138,28 @@ struct _Solve(Movable):
         return f5_text_field(name, texts, 1 if self.batched else 0)
 
 
-def _run[DEVICE: Bool](mut s: _Solve, method: Int, call: SearchCall, plan: List[Float32], diag: Bool) raises:
+def _run_krylov[DEVICE: Bool](mut s: _Solve, inner: Int, call: SearchCall, plan: List[Float32], diag: Bool) raises:
+    if inner == RK_LGMRES:
+        s.run[ROOT_KRYLOV, DEVICE, RK_LGMRES](call, plan, diag)
+    elif inner == RK_GMRES:
+        s.run[ROOT_KRYLOV, DEVICE, RK_GMRES](call, plan, diag)
+    elif inner == RK_BICGSTAB:
+        s.run[ROOT_KRYLOV, DEVICE, RK_BICGSTAB](call, plan, diag)
+    elif inner == RK_CGS:
+        s.run[ROOT_KRYLOV, DEVICE, RK_CGS](call, plan, diag)
+    elif inner == RK_MINRES:
+        s.run[ROOT_KRYLOV, DEVICE, RK_MINRES](call, plan, diag)
+    else:
+        s.run[ROOT_KRYLOV, DEVICE, RK_TFQMR](call, plan, diag)
+
+
+def _inner_word(inner: Int) -> String:
+    var names: List[String] = ["lgmres", "gmres", "bicgstab", "cgs", "minres", "tfqmr"]
+    return names[inner].copy()
+
+
+def _run[DEVICE: Bool](mut s: _Solve, method: Int, inner: Int, call: SearchCall, plan: List[Float32],
+                       diag: Bool) raises:
     if method == ROOT_HYBR:
         s.run[ROOT_HYBR, DEVICE](call, plan, diag)
     elif method == ROOT_BROYDEN1:
@@ -125,7 +169,7 @@ def _run[DEVICE: Bool](mut s: _Solve, method: Int, call: SearchCall, plan: List[
     elif method == ROOT_ANDERSON:
         s.run[ROOT_ANDERSON, DEVICE](call, plan, diag)
     elif method == ROOT_KRYLOV:
-        s.run[ROOT_KRYLOV, DEVICE](call, plan, diag)
+        _run_krylov[DEVICE](s, inner, call, plan, diag)
     elif method == ROOT_LINEARMIXING:
         s.run[ROOT_LINEARMIXING, DEVICE](call, plan, diag)
     elif method == ROOT_DIAGBROYDEN:
@@ -217,6 +261,11 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     if tolerant and not (tol >= 0.0):
         raise call.refuse("tol must be nonnegative, got " + String(tol))
     var search = call.q[_I_SEARCH]
+    var inner = call.q[_I_INNER]
+    if inner >= 0 and method != ROOT_KRYLOV:
+        raise call.refuse("inner_method is an option of method='krylov'")
+    if call.q[_I_REDUCTION] >= 0 and method != ROOT_BROYDEN1 and method != ROOT_BROYDEN2:
+        raise call.refuse("reduction_method is an option of method='broyden1' and 'broyden2'")
     if method == ROOT_LM:
         if search >= 0:
             raise call.refuse("line_search is an option of the methods that take one, not of 'lm'")
@@ -275,12 +324,33 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
         s.p[RP_XATOL] = Float32(o.number("xatol", inf))
         o.silent("disp")
         if method == ROOT_KRYLOV:
-            s.memory = o.whole("inner_maxiter", 20)
+            inner = max(inner, RK_LGMRES)
+            # scipy's 20 steps, and lgmres' own 30 (its inner_m), which scipy's inner_maxiter does not reach
+            s.memory = o.whole("inner_maxiter", 30 if inner == RK_LGMRES else 20)
             o.unread("rdiff")
             if s.memory < 1:
                 raise call.refuse("options['inner_maxiter'] must be at least 1, got " + String(s.memory))
+            if inner == RK_LGMRES:
+                s.outer = o.whole("outer_k", 10)
+                if s.outer < 0:
+                    raise call.refuse("options['outer_k'] must be at least 0, got " + String(s.outer))
+                s.outer = min(s.outer, n)  # n corrections span everything
         else:
+            var chosen = o.given.has("alpha")
             s.p[RP_ALPHA] = Float32(o.number("alpha", 0.0))
+            if chosen and s.p[RP_ALPHA] == Float32(0):
+                raise call.refuse("options['alpha'] must not be 0: the first Jacobian is -1 / alpha")
+        if method == ROOT_BROYDEN1 or method == ROOT_BROYDEN2:
+            s.reduction = max(call.q[_I_REDUCTION], 0)
+            if o.given.has("max_rank"):
+                s.rank = o.whole("max_rank", 0)
+                if s.rank < 2:
+                    raise call.refuse("options['max_rank'] must be at least 2 (or absent: no reduction), got "
+                                      + String(s.rank))
+            if s.reduction == RD_SVD:
+                s.retain = o.whole("to_retain", -1)
+                if s.retain < 0 and o.given.has("to_retain"):
+                    raise call.refuse("options['to_retain'] must be at least 0, got " + String(s.retain))
         if method == ROOT_ANDERSON:
             s.memory = o.whole("M", 5)
             s.p[RP_W0] = Float32(o.number("w0", 0.01))
@@ -293,7 +363,7 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     if s.limit < 0:
         raise call.refuse("the limit on the evaluations or iterations must be nonnegative, got " + String(s.limit))
     o.finish(notes)
-    _run[DEVICE](s, method, call, plan, _check_diag(call, n))
+    _run[DEVICE](s, method, inner, call, plan, _check_diag(call, n))
     var texts = List[String]()
     for t in range(count):  # driver-loop: over the starts (PACK of their messages)
         var code = s.info(t, RI_STATUS)
@@ -302,6 +372,8 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
         elif method == ROOT_DFSANE:
             texts.append(String("successful convergence") if code == 1 else String(
                 "too many function evaluations required"))
+        elif code == ROOT_NO_STEP:
+            texts.append("The Jacobian approximation gave a step that is zero or not finite.")
         else:
             texts.append(String("A solution was found at the specified tolerance.") if code == 1 else String(
                 "The maximum number of iterations allowed has been reached."))
@@ -322,8 +394,10 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
         _put_factors(s, fields)
     else:
         fields.append(opt_put_column("nit", s.words, words + RI_NIT, s.row, s.one(), False))
-    var names = List[String](length=count, fill=_method_word(method))
+    var names = List[String](length=count, fill=_method_word(s.info(0, RI_METHOD)))
     fields.append(s.text("method", names))
+    if method == ROOT_KRYLOV:
+        fields.append(s.text("inner_method", List[String](length=count, fill=_inner_word(s.info(0, RI_INNER)))))
     notes.mint(fields^, call.result)
 
 
