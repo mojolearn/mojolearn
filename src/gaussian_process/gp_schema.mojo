@@ -40,6 +40,14 @@ value). Their CANONICAL WORDS, the NEW words their state keeps (GP_SPEC_HEAD + t
     0 the kind, 1 the kernel count, then each kernel's word count and canonical words (`gp_compound_parts`), as the
     reader packs a list of specifications ({"count_tail": 1}). It holds kernels and is none: no estimator or pair
     takes it.
+  * a TABLE LEAF (kinds 11 RationalQuadratic, 12 ExpSineSquared, 13 DotProduct, 14 PairwiseKernel; lane w737): one node
+    whose hyperparameters are ALL length-scale entries (gaussian_process/gp_leaf_cells.mojo A LEAF), in theta's order:
+    [alpha, length_scale], [length_scale, periodicity], [sigma_0], [gamma, coef0, degree] (coef0 and degree are
+    settings, never free). Its parameter is a PairwiseKernel's metric code, else 0. TARGET 2 every entry free, 3 the
+    first alone, 4 the second alone. Raw words: 0 kind, 1 and 2 the two hyperparameters (2: a PairwiseKernel's metric),
+    3 .. 5 the first's bounds as ["fixed" (1), low, high], 6 .. 8 the second's (6, 7: a PairwiseKernel's coef0, degree).
+  * a POWER (kind 15 Exponentiation): raw words 0 kind, 1 the exponent, 2 the operand's word count, then its canonical
+    words; its nodes, then the node POW whose parameter is the exponent, fixed.
   `gp_kernel_bounds_hook` reads a leaf's `*_bounds` value as the door's `_kernel_bounds_input`
   (bindings/gp_kernel_public_native_door.mojo:376-393): "fixed", one pair for every hyperparameter, or one pair per
   hyperparameter (an ARRAY of rows x 2), each finite and positive with low <= high, in the door's words; the pairs
@@ -48,9 +56,10 @@ value). Their CANONICAL WORDS, the NEW words their state keeps (GP_SPEC_HEAD + t
 Python-free; once per construction. Serial by nature.
 """
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
-from core.member_schema_types import SCHEMA_VALUE_ARRAY
+from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT
+from core.member_schema_types import SCHEMA_VALUE_NONE
 from core.member_lent import lent_len  # lane LENT: another param's lent view is counted, not read as `numbers`
-from core.member_schema_text import schema_param_index, schema_hook_refuse
+from core.member_schema_text import schema_param_index, schema_hook_refuse, schema_repr_text
 
 #: gaussian_process/checks/kernels.mojo GP_K_* (the member's node kind codes; bindings/mojolearn/_gp_impl.py _K_*)
 comptime _GP_K_CONST = 0
@@ -61,6 +70,13 @@ comptime _GP_K_SUM = 4
 comptime _GP_K_PROD = 5
 comptime _GP_K_TANIMOTO = 6
 comptime _GP_K_MINMAX = 7
+#: gaussian_process/gp_leaf_cells.mojo GP_K_* (restated: this file is compiled into the core's front unit, those cells
+#: are the kernels')
+comptime _GP_K_RATQUAD = 8
+comptime _GP_K_EXPSINE = 9
+comptime _GP_K_DOT = 10
+comptime _GP_K_POW = 11
+comptime _GP_K_PAIRWISE = 12
 #: gaussian_process/gp_member.mojo `_HEADER`
 comptime GP_SCHEMA_HEADER = 12
 #: the estimators' word that counts a kernel specification's words packed after the header (gp.json `kernel`
@@ -81,6 +97,16 @@ comptime GP_SPEC_PRODUCT = 9
 #: CompoundKernel (lane w708b): a specification that holds whole kernels and is no kernel itself (no estimator fits
 #: it, no Sum / Product takes it): `gp_spec_is_kernel` is False for it
 comptime GP_SPEC_COMPOUND = 10
+#: lane w737
+comptime GP_SPEC_RATQUAD = 11
+comptime GP_SPEC_EXPSINE = 12
+comptime GP_SPEC_DOT = 13
+comptime GP_SPEC_PAIRWISE = 14
+comptime GP_SPEC_POW = 15
+#: a table leaf's raw words (gp_kernels.json "words": 9) and their places
+comptime _TABLE_WORDS = 9
+comptime _TABLE_FIRST = 3
+comptime _TABLE_SECOND = 6
 #: its canonical words: the kind, the kernel count, then each kernel's word count and canonical words
 comptime GP_COMPOUND_HEAD = 2
 #: a specification's canonical head: kind, N, S, F, B
@@ -99,13 +125,105 @@ comptime GP_NOT_A_KERNEL = "TypeError: native GP kernels require a connected bui
 
 
 def gp_spec_is_kernel(kind: Int) -> Bool:
-    """A GP family kind that is a kernel specification (2-9)."""
-    return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_PRODUCT
+    """A GP family kind that is a kernel specification (2-9, 11-15)."""
+    return gp_spec_is_state(kind) and kind != GP_SPEC_COMPOUND
 
 
 def gp_spec_is_state(kind: Int) -> Bool:
-    """A GP family kind whose state is a specification: a kernel (2-9) or a CompoundKernel (10)."""
-    return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_COMPOUND
+    """A GP family kind whose state is a specification: a kernel or a CompoundKernel (10)."""
+    return kind >= GP_SPEC_CONSTANT and kind <= GP_SPEC_POW
+
+
+def gp_spec_of_node(code: Int) -> Int:
+    """The specification kind whose root is a node of `code` (gaussian_process/checks/kernels.mojo GP_K_*), -1 for a code
+    that is no node. The one map: kernel_ and the model files read it."""
+    if code >= _GP_K_CONST and code <= _GP_K_MATERN:
+        return code + GP_SPEC_CONSTANT
+    if code == _GP_K_SUM:
+        return GP_SPEC_SUM
+    if code == _GP_K_PROD:
+        return GP_SPEC_PRODUCT
+    if code == _GP_K_TANIMOTO:
+        return GP_SPEC_TANIMOTO
+    if code == _GP_K_MINMAX:
+        return GP_SPEC_MINMAX
+    if code == _GP_K_POW:
+        return GP_SPEC_POW
+    if code == _GP_K_PAIRWISE:
+        return GP_SPEC_PAIRWISE
+    if code >= _GP_K_RATQUAD and code <= _GP_K_DOT:
+        return code - _GP_K_RATQUAD + GP_SPEC_RATQUAD
+    return -1
+
+
+#: A NODE'S TARGET, its free hyperparameters (gp_member.mojo NEW PARAMETER WORDS): none, its parameter, every entry of
+#: its length scales, the first alone, the second alone
+comptime GP_TARGET_NONE = 0
+comptime GP_TARGET_PARAMETER = 1
+comptime GP_TARGET_SCALES = 2
+comptime GP_TARGET_FIRST = 3
+comptime GP_TARGET_SECOND = 4
+
+
+def gp_target_values(target: Int, length: Int) -> Int:
+    """How many free values a node of `length` length scales holds under `target`, -1 for no target."""
+    if target == GP_TARGET_NONE:
+        return 0
+    if target == GP_TARGET_SCALES:
+        return length
+    if target == GP_TARGET_PARAMETER or target == GP_TARGET_FIRST or target == GP_TARGET_SECOND:
+        return 1
+    return -1
+
+
+def gp_kernel_table_malformed(kinds: List[Int], params: List[Float64], lengths: List[Int], scales: List[Float64],
+                              targets: List[Int]) -> Bool:
+    """A saved kernel's node table that no kernel's construction writes: a code that is no node, an operator without its
+    operands or with more than one kernel left, a leaf of another number of values, a target it does not have, a value
+    that is no hyperparameter. Once per load."""
+    var depth = 0
+    var at = 0
+    for i in range(len(kinds)):  # small-loop(the kernel's nodes)
+        var code = kinds[i]
+        var length = lengths[i]
+        var target = targets[i]
+        if gp_spec_of_node(code) < 0 or gp_target_values(target, length) < 0 or length < 0 or at + length > len(scales):
+            return True
+        if code == _GP_K_SUM or code == _GP_K_PROD:
+            depth -= 1
+        elif code != _GP_K_POW:
+            depth += 1
+        if depth < 1:
+            return True
+        var wanted = 0
+        if code == _GP_K_RATQUAD or code == _GP_K_EXPSINE:
+            wanted = 2
+        elif code == _GP_K_DOT:
+            wanted = 1
+        elif code == _GP_K_PAIRWISE:
+            wanted = 3
+        var scaled = code == _GP_K_RBF or code == _GP_K_MATERN
+        if (scaled and length < 1) or (not scaled and length != wanted):
+            return True
+        var joins = code == _GP_K_SUM or code == _GP_K_PROD or code == _GP_K_POW
+        if (joins and target != GP_TARGET_NONE) or (target == GP_TARGET_PARAMETER and (scaled or wanted > 0)) or (
+                target == GP_TARGET_SCALES and (not scaled and wanted != 1 and wanted != 2)) or (
+                target == GP_TARGET_FIRST and wanted < 2) or (target == GP_TARGET_SECOND and wanted != 2):
+            return True
+        for j in range(length):  # small-loop(the node's length scales)
+            var value = scales[at + j]
+            # a PairwiseKernel's settings are any finite numbers, sigma_0 may be 0, every other scale is positive
+            if value - value != 0.0 or (code != _GP_K_PAIRWISE and (value < 0.0 or (value == 0.0 and code != _GP_K_DOT))):
+                return True
+        at += length
+        var value = params[i]
+        if code == _GP_K_MATERN:
+            if not (value > 0.0):  # nu: any positive number, infinity included
+                return True
+        elif value - value != 0.0 or (code == _GP_K_PAIRWISE and not (value >= 0.0 and value <= 7.0
+                                                                      and value == Float64(Int(value)))):
+            return True
+    return depth != 1
 
 
 def gp_compound_parts(words: List[Float64]) raises -> List[Int]:
@@ -222,6 +340,12 @@ def gp_kernel_schema_finish(kind: Int, mut words: List[Float64]) raises:
     if kind == GP_SPEC_SUM or kind == GP_SPEC_PRODUCT:
         _pair_finish(kind, words)
         return
+    if kind == GP_SPEC_POW:
+        _power_finish(words)
+        return
+    if kind >= GP_SPEC_RATQUAD and kind <= GP_SPEC_PAIRWISE:
+        _table_finish(kind, words)
+        return
     if len(words) < _LEAF_WORDS:
         raise Error("RuntimeError: mojolearn core: a GP kernel specification packs " + String(_LEAF_WORDS)
             + " words, got " + String(len(words)))
@@ -263,6 +387,77 @@ def gp_kernel_schema_finish(kind: Int, mut words: List[Float64]) raises:
     if not fixed:
         for i in range(bound_words):  # small-loop(one (low, high) pair per free value)
             words.append(raw[_LEAF_WORDS + s + i])
+
+
+def _table_finish(kind: Int, mut words: List[Float64]) raises:
+    """A table leaf's canonical words (module note)."""
+    if len(words) < _TABLE_WORDS:
+        raise Error("RuntimeError: mojolearn core: a GP kernel specification packs " + String(_TABLE_WORDS)
+            + " words, got " + String(len(words)))
+    var raw = words.copy()
+    var node = _GP_K_RATQUAD + kind - GP_SPEC_RATQUAD
+    var table: List[Float64] = [raw[1]]
+    var parameter = 0.0
+    var two = kind == GP_SPEC_RATQUAD or kind == GP_SPEC_EXPSINE
+    if two:
+        table.append(raw[2])
+    elif kind == GP_SPEC_PAIRWISE:
+        node = _GP_K_PAIRWISE
+        parameter = raw[2]
+        table.append(raw[6])
+        table.append(raw[7])
+    var first = raw[_TABLE_FIRST] == 0.0
+    var second = two and raw[_TABLE_SECOND] == 0.0
+    var target = GP_TARGET_NONE
+    if first:
+        target = GP_TARGET_SCALES if second or len(table) == 1 else GP_TARGET_FIRST
+    elif second:
+        target = GP_TARGET_SECOND
+    var free = Int(first) + Int(second)
+    words.resize(0, 0.0)
+    words.append(Float64(kind))
+    words.append(1.0)  # N
+    words.append(Float64(len(table)))  # S
+    words.append(Float64(free))  # F
+    words.append(Float64(2 * free))  # B
+    words.append(Float64(node))  # kinds
+    words.append(parameter)  # parameters
+    words.append(Float64(len(table)))  # lengths
+    for i in range(len(table)):  # small-loop(the leaf's one to three values)
+        words.append(table[i])
+    words.append(Float64(target))
+    if first:
+        words.append(raw[_TABLE_FIRST + 1])
+        words.append(raw[_TABLE_FIRST + 2])
+    if second:
+        words.append(raw[_TABLE_SECOND + 1])
+        words.append(raw[_TABLE_SECOND + 2])
+
+
+def _power_finish(mut words: List[Float64]) raises:
+    """Exponentiation's canonical words (module note): the operand's sections, each followed by the node's own word."""
+    if len(words) < _PAIR_WORDS or len(words) != _PAIR_WORDS + Int(words[2]):
+        raise Error(GP_NOT_A_KERNEL)
+    var counts = gp_spec_counts(words, _PAIR_WORDS, Int(words[2]))
+    var n = counts[0]
+    var s = counts[1]
+    var raw = words.copy()
+    words.resize(0, 0.0)
+    words.append(Float64(GP_SPEC_POW))
+    words.append(Float64(n + 1))  # N
+    words.append(Float64(s))  # S
+    words.append(Float64(counts[2]))  # F
+    words.append(Float64(counts[3]))  # B
+    _section(raw, _PAIR_WORDS, n, s, 0, n, words)  # kinds
+    words.append(Float64(_GP_K_POW))
+    _section(raw, _PAIR_WORDS, n, s, n, n, words)  # parameters
+    words.append(raw[1])
+    _section(raw, _PAIR_WORDS, n, s, 2 * n, n, words)  # lengths
+    words.append(0.0)
+    _section(raw, _PAIR_WORDS, n, s, 3 * n, s, words)  # scales
+    _section(raw, _PAIR_WORDS, n, s, 3 * n + s, n, words)  # targets
+    words.append(Float64(GP_TARGET_NONE))
+    _section(raw, _PAIR_WORDS, n, s, 4 * n + s, counts[3], words)  # bounds
 
 
 def _pair_finish(kind: Int, mut words: List[Float64]) raises:
@@ -325,7 +520,6 @@ def gp_kernel_bounds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     word 4 the bound word count, the pairs (expanded: one per hyperparameter) after the length scales. The
     hyperparameter count is the length-scale count (RBF, Matern: `length_scale`'s values) or 1. `validate` False:
     pack only."""
-    var value = finals[at].copy()
     var count = 1
     if e.kind == GP_SPEC_RBF or e.kind == GP_SPEC_MATERN:
         var ls_at = schema_param_index(e, "length_scale")
@@ -333,12 +527,29 @@ def gp_kernel_bounds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
             ref ls = finals[ls_at]
             if ls.kind == SCHEMA_VALUE_NUMBERS or ls.kind == SCHEMA_VALUE_ARRAY:
                 count = lent_len(ls)  # a LENT length_scale's count (lane LENT: its elements stay the caller's)
+    var pairs = List[Float64]()
+    var said = _bounds_read(finals[at], count, validate, pairs)
+    if said == _BOUNDS_FIXED:
+        _put(words, _LEAF_FIXED, 1.0)
+    elif said == _BOUNDS_PAIRS:
+        _put(words, _LEAF_BOUNDS, Float64(2 * count))
+        words.extend(pairs^)  # one pair per hyperparameter, after the length scales
+
+
+#: What a `*_bounds` value says (`_bounds_read`)
+comptime _BOUNDS_REFUSED = 0
+comptime _BOUNDS_FIXED = 1
+comptime _BOUNDS_PAIRS = 2
+
+
+def _bounds_read(value: SchemaValue, count: Int, validate: Bool, mut pairs: List[Float64]) raises -> Int:
+    """A `*_bounds` value of `count` hyperparameters read as the door's `_kernel_bounds_input`: "fixed", or one (low,
+    high) for all of them or each, appended to `pairs` one per hyperparameter; anything else refused in its words."""
     if value.kind == SCHEMA_VALUE_TEXT:
         if value.text != "fixed":
             _ = schema_hook_refuse(validate, "ValueError: GP kernel bounds must be a pair or 'fixed'")
-            return
-        _put(words, _LEAF_FIXED, 1.0)
-        return
+            return _BOUNDS_REFUSED
+        return _BOUNDS_FIXED
     # the door's `_kernel_input` shape: (2,) one pair for every hyperparameter, (count, 2) one pair each
     var pair = False
     var listed = False
@@ -348,7 +559,7 @@ def gp_kernel_bounds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
         listed = value.cols == 2 and len(value.numbers) == 2 * count
     if not pair and not listed:
         _ = schema_hook_refuse(validate, "ValueError: GP kernel bounds must be a pair or one pair per hyperparameter")
-        return
+        return _BOUNDS_REFUSED
     for i in range(count):  # small-loop(one bound pair per hyperparameter)
         var offset = 0 if pair else 2 * i
         var low = value.numbers[offset]
@@ -356,12 +567,97 @@ def gp_kernel_bounds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
         if not (low - low == 0.0 and high - high == 0.0 and 0.0 < low and low <= high):
             _ = schema_hook_refuse(validate,
                 "ValueError: every GP kernel bound must be finite and positive with low <= high")
-            return
-    _put(words, _LEAF_BOUNDS, Float64(2 * count))
-    for i in range(count):  # small-loop(the expanded pairs, after the length scales)
-        var offset = 0 if pair else 2 * i
-        words.append(value.numbers[offset])
-        words.append(value.numbers[offset + 1])
+            return _BOUNDS_REFUSED
+        pairs.append(low)
+        pairs.append(high)
+    return _BOUNDS_PAIRS
+
+
+def gp_kernel_table_bounds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                                validate: Bool) raises:
+    """A table leaf's `*_bounds` (module note): the first hyperparameter's at words 3 .. 5, the second's at 6 .. 8."""
+    var slot = _TABLE_FIRST
+    if (e.kind == GP_SPEC_RATQUAD and at == schema_param_index(e, "length_scale_bounds")) or (
+            e.kind == GP_SPEC_EXPSINE and at == schema_param_index(e, "periodicity_bounds")):
+        slot = _TABLE_SECOND
+    var pairs = List[Float64]()
+    var said = _bounds_read(finals[at], 1, validate, pairs)
+    if said == _BOUNDS_FIXED:
+        _put(words, slot, 1.0)
+    elif said == _BOUNDS_PAIRS:
+        _put(words, slot, 0.0)
+        _put(words, slot + 1, pairs[0])
+        _put(words, slot + 2, pairs[1])
+
+
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE and TREE_DICT (restated, as neighbors/metric_params_schema.mojo does)
+comptime _TREE = 16
+comptime _TREE_DICT = 22
+
+
+def gp_pairwise_kwargs_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                            validate: Bool) raises:
+    """PairwiseKernel's pairwise_kernels_kwargs: coef0 into word 6, degree into word 7, scikit-learn's defaults (1 and 3)
+    for what is not given (None included: the schema runs this hook on its default). A value of None leaves its key
+    out."""
+    ref given = finals[at]  # read in place
+    var names = List[String]()
+    var values = List[Float64]()
+    var wrong = String("")
+    if given.kind == SCHEMA_VALUE_DICT:
+        if len(given.keys) != len(given.numbers):
+            wrong = "TypeError: pairwise_kernels_kwargs keywords must be strings"
+        for k in range(len(given.keys) if wrong.byte_length() == 0 else 0):  # small-loop(the dict's keys)
+            if k < len(given.texts) and given.texts[k].byte_length() > 0:
+                wrong = "TypeError: pairwise_kernels_kwargs[" + schema_repr_text(given.keys[k]) + "] takes a number"
+                break
+            if given.numbers[k] == given.numbers[k]:  # NaN: the C form's None
+                names.append(given.keys[k].copy())
+                values.append(given.numbers[k])
+    elif given.kind == _TREE:
+        # a dict of numbers: the node of the dict (its count above the low byte), then a text and a value per key
+        var count = Int(given.exact[0]) >> 8 if len(given.exact) > 1 and Int(given.exact[0]) & 255 == _TREE_DICT else -1
+        if count < 0 or len(given.exact) != 2 * (1 + 2 * count) or len(given.texts) < 1 + 2 * count:
+            wrong = "TypeError: pairwise_kernels_kwargs must be a dict of numbers or None"
+        for k in range(count if wrong.byte_length() == 0 else 0):  # small-loop(the dict's keys)
+            var key = 1 + 2 * k
+            var code = Int(given.exact[2 * (key + 1)]) & 255
+            if Int(given.exact[2 * key]) & 255 != SCHEMA_VALUE_TEXT:
+                wrong = "TypeError: pairwise_kernels_kwargs keywords must be strings"
+                break
+            if code == SCHEMA_VALUE_NONE:
+                continue
+            if code == SCHEMA_VALUE_INT:
+                values.append(Float64(Int(given.exact[2 * (key + 1) + 1])))
+            elif code == SCHEMA_VALUE_FLOAT and key + 1 < len(given.numbers):
+                values.append(given.numbers[key + 1])
+            else:
+                wrong = "TypeError: pairwise_kernels_kwargs[" + schema_repr_text(given.texts[key]) + "] takes a number"
+                break
+            names.append(given.texts[key].copy())
+    var coef0 = 1.0
+    var degree = 3.0
+    for k in range(len(names) if wrong.byte_length() == 0 else 0):  # small-loop(the dict's keys)
+        var x = values[k]
+        if names[k] == "coef0":
+            coef0 = x
+            if x - x != 0.0:
+                wrong = "ValueError: PairwiseKernel: coef0 must be a finite number"
+        elif names[k] == "degree":
+            degree = x
+            if x - x != 0.0 or x < 1.0:
+                wrong = ("InvalidParameterError: The 'degree' parameter of polynomial_kernel must be a float in the range "
+                    + "[1, inf)")
+        elif names[k] == "gamma":
+            wrong = "TypeError: pairwise_kernels() got multiple values for keyword argument 'gamma'"
+        else:
+            wrong = ("TypeError: PairwiseKernel: pairwise_kernels_kwargs takes 'coef0' and 'degree', got "
+                + schema_repr_text(names[k]))
+    if wrong.byte_length() > 0:
+        _ = schema_hook_refuse(validate, wrong)
+        return
+    _put(words, _TABLE_SECOND, coef0)
+    _put(words, _TABLE_SECOND + 1, degree)
 
 
 def _put(mut words: List[Float64], at: Int, x: Float64):
