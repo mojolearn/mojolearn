@@ -16,7 +16,6 @@ Every arithmetic step is a flushed, pinned float32 operation (x_decomp/eigh_trid
 allocation and no state in this file."""
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt
-from x_decomp.lanczos_step import LZ_BREAK_SALT, lz_break_word
 
 #: float32's machine epsilon (SciPy's finfo(xtype).eps)
 comptime KRY_EPS = Float32(1.1920928955078125e-07)
@@ -140,7 +139,6 @@ comptime GA_RR = 5
 comptime GA_BB = 6
 comptime GA_MB = 7
 comptime GA_T = 8
-comptime GA_SEED = 9
 
 # ---- the cells: d[i] is the element's old value, S and T slots of W
 comptime KC_COPY = 0  # a
@@ -160,7 +158,7 @@ comptime KC_MR_W = 13  # (a - W[S] d - W[T] b) W[T + 1]
 comptime KC_SQUARE = 14  # d + (W[S] a)^2
 comptime KC_ZERO_FLAG = 15  # 1 where a is 0, else 0
 comptime KC_RECIP = 16  # 1 / a, 0 where a is 0
-comptime KC_HASH = 17  # the fixed start or breakdown vector number W[S]
+comptime KC_XMBY = 17  # a - W[S] d
 
 # ---- the scalar steps
 comptime KS_CG_BETA = 0
@@ -188,6 +186,7 @@ comptime KS_GA_NEXT = 21
 comptime KS_GM_START = 22
 comptime KS_GM_ROTATE = 23
 comptime KS_GM_SOLVE = 24
+comptime KS_GA_OPEN = 25  # eigs: no breakdown yet
 
 
 @always_inline
@@ -241,49 +240,47 @@ def kry_sym_ortho(a: Float32, b: Float32) -> SIMD[DType.float32, 4]:
 @always_inline
 def kry_cell[CELL: Int, S: Int, T: Int](w: F32Ptr, d: F32Ptr, a: F32Ptr, b: F32Ptr, i: Int) -> Float32:
     """The new d[i] of cell CELL (the list above)."""
-    comptime if CELL == KC_HASH:
-        var number = Int(w.unsafe_load(S))
-        return lz_break_word(LZ_BREAK_SALT + UInt64(number) if number > 0 else UInt64(0), i)
+    var x = a.unsafe_load(i)
+    comptime if CELL == KC_COPY:
+        return x
+    elif CELL == KC_MUL:
+        return tf_mul(x, b.unsafe_load(i))
+    elif CELL == KC_ADD:
+        return tf_add(d.unsafe_load(i), x)
+    elif CELL == KC_SUB:
+        return tf_sub(d.unsafe_load(i), x)
+    elif CELL == KC_LESS:
+        return tf_sub(x, d.unsafe_load(i))
+    elif CELL == KC_SCALE:
+        return tf_mul(w.unsafe_load(S), x)
+    elif CELL == KC_AXPY:
+        return tf_fma(w.unsafe_load(S), x, d.unsafe_load(i))
+    elif CELL == KC_AXMY:
+        return tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i))
+    elif CELL == KC_XPBY:
+        return tf_fma(w.unsafe_load(S), d.unsafe_load(i), x)
+    elif CELL == KC_XMBY:
+        return tf_fma(-w.unsafe_load(S), d.unsafe_load(i), x)
+    elif CELL == KC_KEEP:
+        var s = w.unsafe_load(S)
+        var old = d.unsafe_load(i)
+        return tf_fma(-s, old, x) if s != Float32(0.0) else old
+    elif CELL == KC_BI_P:
+        return tf_fma(w.unsafe_load(S), tf_fma(-w.unsafe_load(T), b.unsafe_load(i), d.unsafe_load(i)), x)
+    elif CELL == KC_TWO:
+        return tf_fma(w.unsafe_load(T), b.unsafe_load(i), tf_fma(w.unsafe_load(S), x, d.unsafe_load(i)))
+    elif CELL == KC_MR_Y:
+        return tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i)))
+    elif CELL == KC_MR_W:
+        var left = tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), d.unsafe_load(i), x))
+        return tf_mul(left, w.unsafe_load(T + 1))
+    elif CELL == KC_SQUARE:
+        var s = tf_mul(w.unsafe_load(S), x)
+        return tf_fma(s, s, d.unsafe_load(i))
+    elif CELL == KC_ZERO_FLAG:
+        return Float32(1.0) if x == Float32(0.0) else Float32(0.0)
     else:
-        var x = a.unsafe_load(i)
-        comptime if CELL == KC_COPY:
-            return x
-        elif CELL == KC_MUL:
-            return tf_mul(x, b.unsafe_load(i))
-        elif CELL == KC_ADD:
-            return tf_add(d.unsafe_load(i), x)
-        elif CELL == KC_SUB:
-            return tf_sub(d.unsafe_load(i), x)
-        elif CELL == KC_LESS:
-            return tf_sub(x, d.unsafe_load(i))
-        elif CELL == KC_SCALE:
-            return tf_mul(w.unsafe_load(S), x)
-        elif CELL == KC_AXPY:
-            return tf_fma(w.unsafe_load(S), x, d.unsafe_load(i))
-        elif CELL == KC_AXMY:
-            return tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i))
-        elif CELL == KC_XPBY:
-            return tf_fma(w.unsafe_load(S), d.unsafe_load(i), x)
-        elif CELL == KC_KEEP:
-            var s = w.unsafe_load(S)
-            var old = d.unsafe_load(i)
-            return tf_fma(-s, old, x) if s != Float32(0.0) else old
-        elif CELL == KC_BI_P:
-            return tf_fma(w.unsafe_load(S), tf_fma(-w.unsafe_load(T), b.unsafe_load(i), d.unsafe_load(i)), x)
-        elif CELL == KC_TWO:
-            return tf_fma(w.unsafe_load(T), b.unsafe_load(i), tf_fma(w.unsafe_load(S), x, d.unsafe_load(i)))
-        elif CELL == KC_MR_Y:
-            return tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i)))
-        elif CELL == KC_MR_W:
-            var left = tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), d.unsafe_load(i), x))
-            return tf_mul(left, w.unsafe_load(T + 1))
-        elif CELL == KC_SQUARE:
-            var s = tf_mul(w.unsafe_load(S), x)
-            return tf_fma(s, s, d.unsafe_load(i))
-        elif CELL == KC_ZERO_FLAG:
-            return Float32(1.0) if x == Float32(0.0) else Float32(0.0)
-        else:
-            return _ratio(Float32(1.0), x)
+        return _ratio(Float32(1.0), x)
 
 
 # ---------------------------------------------------------------- the scalar steps
@@ -478,6 +475,15 @@ def _bidiagonal_step[STEP: Int](w: F32Ptr):
 
 
 @always_inline
+def _right_side_norm(w: F32Ptr, beta: Float32):
+    """BD_NORMB from b . b to norm(b), or, for a b of zero (a start other than 0 then has the residual norm beta), to
+    beta, so the tests' ratios keep a meaning; BD_XX tells the driver a zero b by 1."""
+    var norm = _root(w.unsafe_load(BD_NORMB))
+    w.unsafe_store(BD_XX, Float32(1.0) if norm == Float32(0.0) else Float32(0.0))
+    w.unsafe_store(BD_NORMB, norm if norm != Float32(0.0) else beta)
+
+
+@always_inline
 def _lsqr_step[STEP: Int](w: F32Ptr, j: Int):
     """scipy/sparse/linalg/_isolve/lsqr.py: the words after the start, then iteration j's rotations and tests (BD_XX
     holds w . w, the norm of dk = w / rho without a vector of its own)."""
@@ -492,7 +498,7 @@ def _lsqr_step[STEP: Int](w: F32Ptr, j: Int):
         w.unsafe_store(LQ_R1NORM, beta)
         w.unsafe_store(LQ_R2NORM, beta)
         w.unsafe_store(LQ_ARNORM, tf_mul(alfa, beta))
-        return
+        _right_side_norm(w, beta)
     else:
         var alfa = w.unsafe_load(BD_ALFA)
         var beta = w.unsafe_load(BD_BETA)
@@ -585,6 +591,7 @@ def _lsmr_step[STEP: Int](w: F32Ptr, j: Int):
         w.unsafe_store(LM_CONDA, one)
         w.unsafe_store(LM_NORMR, beta)
         w.unsafe_store(LM_NORMAR, tf_mul(alpha, beta))
+        _right_side_norm(w, beta)
     elif STEP == KS_LM_ROTATE:
         var alpha = w.unsafe_load(BD_ALFA)
         var beta = w.unsafe_load(BD_BETA)
@@ -678,6 +685,8 @@ def _arnoldi_step[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int):
     elif STEP == KS_GA_ADD:
         for i in range(j + 1):  # small-loop(the basis' vectors so far)
             column.unsafe_store(i, tf_add(column.unsafe_load(i), b.unsafe_load(i)))
+    elif STEP == KS_GA_OPEN:
+        w.unsafe_store(GA_STATE, Float32(-1.0))
     elif STEP == KS_GA_NEXT:
         # h_{j+1, j}; a vector that A left in the space of the basis is a breakdown (gmres' own test, KS_GM_ROTATE)
         var h1 = _root(w.unsafe_load(GA_H1))
