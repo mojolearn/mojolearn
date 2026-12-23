@@ -564,6 +564,7 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         # names (core-admission row 32) stay with it, as the fitted blocks do (two words and a swap)
         self.y_matrix = old.y_matrix
         self.y_dtype = old.y_dtype
+        self.copied = old.copied  # and whether the fit's input was copied (input_copied_ answered False after)
         swap(self.feature_names, old.feature_names)
         self.feature_names_mode = old.feature_names_mode  # lane wire6 (audit-move-a W1): the names' convention
         if len(old.kept_arrays) > 0:
