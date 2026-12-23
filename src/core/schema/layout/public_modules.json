@@ -125,6 +125,9 @@
     "DiffusionMap": [
       "manifold"
     ],
+    "DotProduct": [
+      "gaussian_process.kernels"
+    ],
     "ElasticNet": [
       "linear_model"
     ],
@@ -137,8 +140,14 @@
     "Embedding": [
       "embedding"
     ],
+    "ExpSineSquared": [
+      "gaussian_process.kernels"
+    ],
     "ExperimentalTwoLevelFeatureFreq": [
       "ensemble"
+    ],
+    "Exponentiation": [
+      "gaussian_process.kernels"
     ],
     "ExponentialAFTFitter": [
       "survx"
@@ -557,6 +566,9 @@
     "PLSRegression": [
       "cross_decomposition"
     ],
+    "PairwiseKernel": [
+      "gaussian_process.kernels"
+    ],
     "ParameterGrid": [
       "model_selection"
     ],
@@ -649,6 +661,9 @@
     ],
     "RandomizedSearchCV": [
       "model_selection"
+    ],
+    "RationalQuadratic": [
+      "gaussian_process.kernels"
     ],
     "RealSHT": [
       "fft"

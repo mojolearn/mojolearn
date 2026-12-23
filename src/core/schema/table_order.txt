@@ -27,3 +27,8 @@ ChainedScheduler
 LambdaLR
 MultiplicativeLR
 CompoundKernel
+RationalQuadratic
+ExpSineSquared
+DotProduct
+PairwiseKernel
+Exponentiation
