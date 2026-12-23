@@ -193,7 +193,9 @@ def gram_cd_serial[T: Int, RANDOM: Bool = False](fw: FP, gg: Int, q: Int, qw: In
                            ynorm2: Float32, l1: Float32, l2: Float32, max_iter: Int, tol: Float32, positive: Bool,
                            gap_at: Int, seed: Int = 0, call: Int = 0) -> Int:
     """The sweep from the warm W at fw[w], Qw recomputed from it at entry: returns the sweeps run (scikit-learn's
-    n_iter + 1 at the stop; 0 when the starting gap already passes). T = 0 also leaves the last gap computed at
+    n_iter + 1 at the stop; 0 when the starting gap already passes: scikit-learn's `0 <= gap <= tol` of the Gram form,
+    whose words can give a start that is not converged a negative gap; lane w778, both forms, since both compute the gap
+    from the Gram words). T = 0 also leaves the last gap computed at
     fw[gap_at] and keeps the moved row's previous words at fw[old].
 
     RANDOM (lane w689, scikit-learn's selection='random'; the caller chooses the instantiation once per fit): visit
@@ -208,7 +210,7 @@ def gram_cd_serial[T: Int, RANDOM: Bool = False](fw: FP, gg: Int, q: Int, qw: In
     var g0 = gram_gap[T](fw, q, qw, w, d, tw, ynorm2, l1, l2, positive)
     comptime if T != 1:
         st(fw, gap_at, g0)
-    if g0 <= tol_s:
+    if g0 >= 0 and g0 <= tol_s:
         return 0
     for it in range(max_iter):
         var w_max = Float32(0)
@@ -277,7 +279,8 @@ def gram_cd_team[T: Int, RANDOM: Bool = False](t: Team, fw: FP, gg: Int, q: Int,
         g0 = gram_gap[T](fw, q, qw, w, d, tw, ynorm2, l1, l2, positive)
         comptime if T != 1:
             st(fw, gap_at, g0)
-    if t.bcast(g0, 6) <= tol_s:
+    g0 = t.bcast(g0, 6)
+    if g0 >= 0 and g0 <= tol_s:
         return 0
     var nb = 0
     for it in range(max_iter):
