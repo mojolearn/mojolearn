@@ -53,6 +53,7 @@ from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708a: a leaf
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED  # lane w732: a leaf
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
+from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -351,6 +352,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             # audit w736a: NMF and MiniBatchNMF (sklearn/decomposition/_nmf.py, both `_fit_transform`)
             found.add(MEMBER_NOTICE_CATEGORY_USER, "Maximum number of iterations " + String(Int(a)) + " reached. "
                 + "Increase it to improve convergence.")
+        elif code == MEMBER_NOTICE_NMF_NNDSVD_ZEROS:
+            # audit w736a: NMF (sklearn/decomposition/_nmf.py NMF._check_params)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, String("The multiplicative update ('mu') solver cannot update zeros ")
+                + "present in the initialization, and so leads to poorer results when used jointly with "
+                + "init='nndsvd'. You may try init='nndsvda' or init='nndsvdar' instead.")
         elif code == MEMBER_NOTICE_CV_SCORE_FAILED:
             # lane w708a: RidgeCV / RidgeClassifierCV with a scoring and a cv (sklearn/model_selection/_validation.py
             # `_score`)

@@ -146,7 +146,7 @@ MEMBER_OP_NEW parameters, NMF (13; word 12 store_history 0 / 1, lane w530-t11b):
       admission still refuses 'custom'); with MEMBER_FIT_OPTIONS (the C
       library's and the Mojo API's fit keywords W and H, lane P3-M-XDEC) the
       two come from the fit's option words instead (`_nmf_custom`)
-  [3] solver: 0 'cd', 1 'mu'     [4] beta: 2 frobenius, 1 kullback-leibler, 0 itakura-saito
+  [3] solver: 0 'cd', 1 'mu'     [4] beta: 2 frobenius, 1 kullback-leibler, 0 itakura-saito, or any finite number
   [5] max_iter   [6] tol   [7] alpha_W   [8] alpha_H (alpha_W for 'same')
   [9] l1_ratio   [10] shuffle 0 / 1   [11] seed: random_state & 0xFFFFFFFF, 0 for None
   [12] store_history 0 / 1 (the fit keeps `history_`, core/member_history.mojo)
@@ -303,12 +303,13 @@ from x_decomp.fa_native_run import (
 from x_decomp.nmf import NmfArgs
 from core.member_abi import MEMBER_BLOCK_HISTORY
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_FIT_OUTPUT_HELD  # audit w736a: NMF's
-from core.member_notices import MEMBER_NOTICE_WORDS
+from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a leaf
+from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # a leaf
 from core.sparse_result import dense_f32_result_take
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
-from x_decomp.nmf_words import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
+from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
     NMF_BATCH_FIT, NMF_BATCH_FIRST, NMF_BATCH_NEXT, NMF_BATCH_SOLVE, NmfBatchArgs,
 )
@@ -1314,15 +1315,20 @@ def _holds_fit_output(call: _Call) -> Bool:
 
 
 def _export_notices(slot: _Slot, call: _Call):
-    """MEMBER_BLOCK_NOTICES by name (core/member_notices.mojo): the one notice of the family, an NMF or MiniBatchNMF
-    fit that max_iter ended with tol > 0 (scikit-learn's ConvergenceWarning), read from the words the fit keeps anyway
-    (max_iter, tol, n_iter_; none after an import or a partial_fit, which ran no fit). rows 0: none, for every other
-    kind too. `loop_ms` holds the triple until the state's next export of it, fit, import or free."""
-    var rows = 0
-    if (slot[].looped and _is_nmf(slot[].kind()) and slot[].words[6] > 0.0
-            and slot[].scalars[2] == Float64(Int(slot[].words[5]))):
-        slot[].loop_ms = [Float64(MEMBER_NOTICE_MAX_ITER_REACHED), slot[].scalars[2], 0.0]
-        rows = 1
+    """MEMBER_BLOCK_NOTICES by name (core/member_notices.mojo): the family's two notices, read from the words a fit keeps
+    anyway (none after an import or a partial_fit, which ran no fit), in scikit-learn's order: an NMF fit by the
+    multiplicative update from init='nndsvd', and an NMF or MiniBatchNMF fit that max_iter ended with tol > 0 (its
+    ConvergenceWarning). rows 0: none, for every other kind too. `loop_ms` holds the triples until the state's next
+    export of it, fit, import or free."""
+    var words = List[Float64]()
+    if slot[].looped and _is_nmf(slot[].kind()):
+        if (slot[].kind() == XDECOMP_KIND_NMF and slot[].words[3] == 1.0
+                and slot[].words[2] == Float64(NMF_INIT_NNDSVD)):
+            member_notice_add(words, MEMBER_NOTICE_NMF_NNDSVD_ZEROS)
+        if slot[].words[6] > 0.0 and slot[].scalars[2] == Float64(Int(slot[].words[5])):
+            member_notice_add(words, MEMBER_NOTICE_MAX_ITER_REACHED, slot[].scalars[2])
+    var rows = len(words) // MEMBER_NOTICE_WORDS
+    slot[].loop_ms = words^
     call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), rows, MEMBER_NOTICE_WORDS, MEMBER_F64)
 
 

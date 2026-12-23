@@ -136,10 +136,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   of `C` (`NuSVC`) or `epsilon` (`NuSVR`), with their methods, attributes, model file and several-device fits.
   `NuSVC` refuses a `class_weight`, which scikit-learn accepts and ignores; `sample_weight` weights the rows.
 - **`decomposition.MiniBatchNMF`**: `NMF` learned from mini-batches of rows, with scikit-learn's parameters
-  (`batch_size`, `forget_factor`, `fresh_restarts`, `max_no_improvement`, `transform_max_iter`, the three named losses,
+  (`batch_size`, `forget_factor`, `fresh_restarts`, `max_no_improvement`, `transform_max_iter`, every `beta_loss`,
   the penalties and every `init`), `partial_fit`, `transform` and `inverse_transform`. A saved model carries what
-  `partial_fit` goes on from. The mini-batches are the rows in their order; a general float `beta_loss` is refused, as
-  `NMF` refuses it, and a negative X is refused by `transform` too.
+  `partial_fit` goes on from. The mini-batches are the rows in their order; a negative X is refused by `partial_fit`
+  and `transform` too.
+- **`beta_loss` of `NMF`, `MiniBatchNMF` and `non_negative_factorization` takes any finite number**, not only 0, 1 and
+  2 (with `solver='mu'`, as in scikit-learn). A fit that reaches `max_iter` with `tol > 0` now warns in scikit-learn's
+  words. `NMF` refuses a zero in X when `beta_loss` is 0 or below, and a starting `W` or `H` that is negative or all
+  zeros; `NMF(init='custom').fit_transform(X, W=W, H=H)` returns the fit's own `W` in every language, and
+  `non_negative_factorization` uses a number given for `alpha_H`.
 - **`cross_decomposition.PLSSVD`**: the singular vectors of the cross-covariance of `X` and `y`, signed as scikit-learn
   signs them, with `transform` and `fit_transform` of `X` alone or of both.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
