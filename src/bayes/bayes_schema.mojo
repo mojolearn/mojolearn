@@ -52,7 +52,8 @@ from core.member_schema_text import schema_word_put, schema_hook_refuse
 from core.cluster_member_words import member_words_append_f32
 from core.cluster_member_words import member_words_byte_slots  # lane wiring-rows (G12 W7): the names' byte words
 from std.memory import unsafe_memcpy
-from usermodel.lower import um_lower_file, um_lower_record
+from usermodel.lower import um_lower_file, um_lower_record, um_plan_header
+from usermodel.words import UH_NIN
 
 #: The kinds of family 49 (module note).
 comptime BAYES_KIND_MCMC = 0
@@ -132,6 +133,18 @@ def _plan_put(p_index: Int, plan: List[Float32], mut words: List[Float64]):
     member_words_append_f32(words, Int(plan.unsafe_ptr()), len(plan))
 
 
+def _too_many_sites(e: SchemaEstimator, plan: List[Float32], validate: Bool) raises -> Bool:
+    """True, refused, when a UserModel's program has more inputs than the sampler has site arrays (four: bayes/
+    usermodel_body.mojo `user_constrain`). A UserObjective's inputs are one vector of variables: any number of them
+    (lane w730a: the lowering's own limit of four left with its fixed header slots)."""
+    if e.name != "UserModel" or um_plan_header(plan, UH_NIN) <= 4:
+        return False
+    _ = schema_hook_refuse(validate, "ValueError: UserModel: the program has "
+        + String(um_plan_header(plan, UH_NIN)) + " inputs; a UserModel has 1 to 4 (its named sites): give the "
+        + "parameters as fewer, longer vectors")
+    return True
+
+
 def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                        validate: Bool) raises:
     """UserModel `program` (module note): word `index` the plan's float32 word count, the plan packed after the
@@ -146,6 +159,8 @@ def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
         except error:
             _ = schema_hook_refuse(validate, String(error))
             return
+        if _too_many_sites(e, plan, validate):
+            return
         _plan_put(p.index, plan, words)
         _ = len(plan)  # read through its address above
         return
@@ -159,6 +174,8 @@ def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
             record_plan = bayes_program_record_plan(value, e.name)
         except error:
             _ = schema_hook_refuse(validate, String(error))
+            return
+        if _too_many_sites(e, record_plan, validate):
             return
         schema_word_put(words, p.index, Float64(len(record_plan)))
         while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the plan, once)

@@ -19,7 +19,7 @@ its log-Jacobian in the program). Module state: none.
 """
 from bayes.common import F32P, fp
 from usermodel.eval import um_value_grad, um_header, um_scratch_words
-from usermodel.words import UH_NIN, UH_IN_SIZE
+from usermodel.words import UH_NIN, uh_in_size
 
 comptime MODEL_USER = 5
 
@@ -46,7 +46,7 @@ def user_constrain(plan: F32P, u: F32P, draw: Int, s0: F32P, s1: F32P, s2: F32P,
     var n_in = um_header(plan, UH_NIN)
     var at = 0
     for t in range(n_in):  # the program's inputs (at most four)
-        var size = um_header(plan, UH_IN_SIZE + t)
+        var size = um_header(plan, uh_in_size(t))
         # One call per site pointer (no conditional between two pointers, and no pointer rebuilt from an Int: in a
         # kernel that is an inttoptr into the generic address space, which Metal's AIR does not have; lane tfix3-a).
         if t == 0:
@@ -70,4 +70,4 @@ def user_site_size(plan_addr: Int, t: Int) -> Int:
     var plan = fp(plan_addr)
     if t >= um_header(plan, UH_NIN):
         return 0
-    return um_header(plan, UH_IN_SIZE + t)
+    return um_header(plan, uh_in_size(t))

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""One problem of operation 5 (optimize/words.mojo) by its method, a compile-time parameter: the one entry both columns
+call (optimize/device_methods.mojo's kernels, optimize/host/host_methods.mojo's task). The bodies: BFGS, CG, Newton-CG,
+Powell and TNC in optimize/min_methods_body.mojo; dogleg, trust-ncg, trust-krylov and trust-exact in
+optimize/trust_body.mojo; trust-constr in optimize/trust_constr_body.mojo (lane w730a: moved out of
+min_methods_body.mojo, which the other two files read)."""
+from optimize.linalg_body import PF, PI
+from optimize.min_methods_body import (
+    _copy, _opt_bfgs, _opt_cg, _opt_newton_cg, _opt_powell, _opt_tnc, opt_line_scratch,
+)
+from optimize.trust_body import opt_trust_region, opt_trust_scratch
+from optimize.trust_constr_body import opt_trust_constr, opt_trust_constr_scratch
+from optimize.words import (
+    MW_N, MW_M, MW_OBJECTIVE, MW_MAXITER, MW_MAXFEV, MW_MAXCG, MW_SUBMAX, MW_INEXACT, MW_SX0, MW_SA, MW_SB, MW_BOUNDED,
+    MW_SCALED, MW_START, MW_MEQ, MW_MINEQ, XF_ALPHA, XI_LEN, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
+    MIN_DOGLEG, MIN_TRUST_EXACT, MIN_TRUST_CONSTR,
+)
+
+
+@always_inline
+def opt_method_scratch(method: Int, n: Int, m: Int, meq: Int, mineq: Int) -> Int:
+    """Float32 words of one problem's scratch by `method`."""
+    if method <= MIN_TNC:
+        return opt_line_scratch(n, m)
+    if method == MIN_TRUST_CONSTR:
+        return opt_trust_constr_scratch(n, m, meq, mineq)
+    return opt_trust_scratch(n, m)
+
+
+@always_inline
+def opt_method_matrix_words(method: Int, n: Int) -> Int:
+    """The n x n answer of a problem (BFGS's hess_inv, Powell's direc, the Hessian of dogleg and trust-exact), 0 for
+    the other methods."""
+    return n * n if (method == MIN_BFGS or method == MIN_POWELL or method == MIN_DOGLEG
+                     or method == MIN_TRUST_EXACT) else 0
+
+
+@always_inline
+def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, mat: PF, pi: PI,
+                                        pf: PF, ws: PF, Cb: PF):
+    """Problem `bidx` of the batch by METHOD: x0 / A / b at bidx times their strides, scratch `ws`
+    (`opt_method_scratch` words), outputs x_out[bidx], jac_out[bidx], info[bidx] and the method's n x n matrix."""
+    var n = Int(pi[MW_N])
+    var m = Int(pi[MW_M])
+    var kind = Int(pi[MW_OBJECTIVE])
+    var x = xo + bidx * n
+    _copy(x, x0 + bidx * Int(pi[MW_SX0]), n)
+    var Ab = A + bidx * Int(pi[MW_SA])
+    var bb = b + bidx * Int(pi[MW_SB])
+    var g = jac + bidx * n
+    var row = info + bidx * XI_LEN
+    var alpha = pf[XF_ALPHA]
+    var maxiter = Int(pi[MW_MAXITER])
+    comptime if METHOD == MIN_BFGS:
+        _opt_bfgs(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, mat + bidx * n * n, Int(pi[MW_START]) != 0, row)
+    elif METHOD == MIN_CG:
+        _opt_cg(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row)
+    elif METHOD == MIN_NEWTON_CG:
+        _opt_newton_cg(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row)
+    elif METHOD == MIN_POWELL:
+        _opt_powell(x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[MW_MAXFEV]), pf, Int(pi[MW_BOUNDED]) != 0, Cb, ws, g,
+                    mat + bidx * n * n, Int(pi[MW_START]) != 0, row)
+    elif METHOD == MIN_TNC:
+        _opt_tnc(x, n, kind, Ab, bb, m, alpha, Int(pi[MW_MAXFEV]), Int(pi[MW_MAXCG]), pf, Int(pi[MW_BOUNDED]) != 0,
+                 Int(pi[MW_SCALED]) != 0, Cb, ws, g, row)
+    elif METHOD == MIN_TRUST_CONSTR:
+        opt_trust_constr(x, n, kind, Ab, bb, m, alpha, Cb, Int(pi[MW_MEQ]), Int(pi[MW_MINEQ]), maxiter, pf, ws, g, row)
+    else:
+        # dogleg and trust-exact write their Hessian; the other two take a pointer they never read
+        var whole = 0
+        comptime if METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT:
+            whole = bidx * n * n
+        opt_trust_region[METHOD](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[MW_SUBMAX]), Int(pi[MW_INEXACT]) != 0,
+                                 pf, ws, g, mat + whole, row)

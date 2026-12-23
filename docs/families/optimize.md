@@ -13,6 +13,11 @@ minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize`
 | `linprog(..., method='simplex')` | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/simplex_body.mojo`, binary64 words of `src/core/d64_words.mojo`: native on the host, soft in the kernel) |
 | `minimize(fun, x0, args, method='L-BFGS-B')` | `scipy.optimize.minimize` | L-BFGS (two-loop recursion) with a backtracking Armijo line search; bounds refused | GPU and CPU, same body (`src/optimize/min_body.mojo`) |
 | `minimize(..., method='Nelder-Mead')` | scipy's Nelder-Mead (`adaptive=False`) | reflection 1, expansion 2, contraction 1/2, shrink 1/2 | GPU and CPU, same body |
+| `minimize(..., method='BFGS' / 'CG' / 'Newton-CG' / 'Powell' / 'TNC')` (lane w730) | scipy's methods of these names | the strong Wolfe search of Nocedal and Wright; dense inverse Hessian; Polak-Ribiere+; truncated Newton with gradient differences (TNC with bounds); Powell's line searches by Brent | GPU (one kernel a method) and CPU, same body (`src/optimize/min_methods_body.mojo`, decisions N1 to N9) |
+| `minimize(..., method='dogleg' / 'trust-ncg' / 'trust-krylov' / 'trust-exact')` (lane w730a) | scipy's methods of these names | the trust-region loop with each method's step; the Hessian or its products analytic, a program's by forward over reverse sweeps (`src/usermodel/eval.mojo` `um_hessian_product`) | GPU (one kernel a method) and CPU, same body (`src/optimize/trust_body.mojo`, decisions T1 to T4) |
+| `minimize(..., method='trust-constr')` (lane w730a) | scipy's method of this name, linear constraints and bounds | the Byrd-Omojokun sequential quadratic method; with inequalities, on barrier problems | GPU and CPU, same body (`src/optimize/trust_constr_body.mojo`, decisions C1 to C4) |
+| `minimize_scalar`, `root_scalar`, `brentq`, `bisect`, `newton` (lane w730) | scipy's functions of these names | `src/optimize/scalar_body.mojo` (B1 to B3), `src/optimize/root_body.mojo` (R1 to R4), over a program of one variable | the CPU on every column: one chain of evaluations |
+| `least_squares`, `curve_fit`, `nnls` (lane w730) | scipy's functions of these names | `src/optimize/lsq_body.mojo` (L1 to L5): trf, dogbox and lm on the tree's Householder QR, the Jacobian by the program's forward sweep; Lawson and Hanson | the CPU on every column |
 
 `minimize` takes a BUILT-IN objective family by name (`src/optimize/objective_body.mojo`: rosenbrock, quadratic,
 least_squares, logistic); a Python callable is refused, never called. Every array argument may carry a leading batch
@@ -75,5 +80,4 @@ simplex vertex a pure function of the data and the words (no pricing heuristic r
 - `minimize` over a `mojolearn.ops` Program (value and gradient by the program's native vjp): an adapter file
   `src/optimize/program_objective.mojo` behind the same `opt_objective` interface once the ops Program exposes a
   native, GIL-free value-and-gradient entry to another family.
-- L-BFGS-B bounds (the generalized Cauchy point and subspace minimization), trust-region and SLSQP minimizers.
 - Block forms of one large QP / LP (a block of threads per problem) for single big problems.

@@ -1,0 +1,12 @@
+diff --git a/optimize/root_body.mojo b/optimize/root_body.mojo
+--- a/optimize/root_body.mojo
++++ b/optimize/root_body.mojo
+@@ -94,7 +94,7 @@
+     if fb == Float32(0):
+         _put(r, b, 0, 2, RF_CONVERGED)
+         return True
+-    if _negative(fa) == _negative(fb):
++    if opt_is_nan(fa) and _negative(fa) == _negative(fb):  # SABOTAGE (w730-root-sign-unchecked): ends of one sign are taken
+         _put(r, Float32(0), 0, 2, RF_SIGN)
+         return True
+     return False

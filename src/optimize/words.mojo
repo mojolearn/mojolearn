@@ -16,6 +16,9 @@ THE TABLE'S OPERATIONS (addresses, integer words, Float64 scalars):
                     (host column only: the device table refuses it)
     4   minimize    x0, A, b, x_out, jac_out, info_out                MW_LEN      MF_LEN
                     (a built-in objective family over its data A, b; L-BFGS or Nelder-Mead)
+    5   minimize    x0, A, b, x_out, jac_out, info_out, block,        MW_LEN      XF_LEN
+                    matrix_out (BFGS, CG, Newton-CG, Powell, TNC, dogleg, trust-ncg, trust-krylov, trust-exact,
+                    trust-constr); MW_START: matrix_out is read first
 
 Every problem of a batch has the same shape; each input has a STRIDE word in elements between consecutive problems,
 either its per-problem size (one block per problem) or 0 (one block shared by every problem of the batch: one P or A
@@ -32,7 +35,8 @@ comptime OPT_OP_QP = 1
 comptime OPT_OP_PDLP = 2
 comptime OPT_OP_SIMPLEX = 3
 comptime OPT_OP_MINIMIZE = 4
-comptime OPT_OPERATIONS = 5
+comptime OPT_OP_MIN_METHOD = 5  # lane w730: BFGS, CG, Newton-CG, Powell, TNC
+comptime OPT_OPERATIONS = 6
 
 comptime OPTIMIZE_NATIVE_ABI_NAME = "mojolearn.optimize.v1"
 
@@ -200,6 +204,104 @@ comptime MIN_LINE_SEARCH = 3
 comptime MIN_INFEASIBLE = 4  # lane nf-leftovers-2: SLSQP stopped with its constraints violated
 
 
+# ------------------------------------------------------------------------------------------------ minimize, the other
+# methods (lane w730: optimize/min_methods_body.mojo; w730a: optimize/trust_body.mojo and trust_constr_body.mojo;
+# operation 5). The ints are minimize's MW_* words: MW_METHOD the method below, MW_MAXFEV Powell's maxfev / TNC's
+# maxfun, MW_MAXCG (minimize's maxcor slot) TNC's maxCGit, MW_BOUNDED as minimize's (the block's 2 n words), MW_MEQ and
+# MW_MINEQ trust-constr's constraint rows (SLSQP's block); the MW_ words no method here reads are 0.
+comptime MIN_BFGS = 3
+comptime MIN_CG = 4
+comptime MIN_NEWTON_CG = 5
+comptime MIN_POWELL = 6
+comptime MIN_TNC = 7
+comptime MIN_DOGLEG = 8
+comptime MIN_TRUST_NCG = 9
+comptime MIN_TRUST_KRYLOV = 10
+comptime MIN_TRUST_EXACT = 11
+comptime MIN_TRUST_CONSTR = 12
+
+comptime MW_MAXCG = 7
+comptime MW_SUBMAX = 7     # trust-exact's subproblem_maxiter (TNC's maxCGit slot)
+comptime MW_SCALED = 8     # TNC: 1 when the block holds scale (n words) and offset (n) after its bounds; NaN: scipy's
+                           # default of that variable. The block's bounds are then always there
+comptime MW_INEXACT = 8    # trust-krylov's inexact (TNC's slot above)
+comptime MW_START = 15     # BFGS, Powell: 1 when matrix_out holds the caller's start (hess_inv0, direc) of every problem
+
+
+def opt_method_block_words(p: List[Int]) -> Int:
+    """The words of operation 5's block: trust-constr's rows and bounds, the bounds, TNC's scale and offset after
+    them; 1 (a stand-in, never read) without any."""
+    var n = p[0]
+    if p[MW_METHOD] == MIN_TRUST_CONSTR:
+        return (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n
+    if p[MW_METHOD] == MIN_TNC and p[MW_SCALED] != 0:
+        return 4 * n
+    return 2 * n if p[MW_BOUNDED] != 0 else 1
+
+
+comptime XF_GTOL = 0
+comptime XF_FTOL = 1
+comptime XF_XTOL = 2
+comptime XF_XRTOL = 3      # BFGS
+comptime XF_ALPHA = 4      # MF_ALPHA: the logistic objective's L2 weight
+comptime XF_NORM = 5       # BFGS, CG: the order of the gradient's norm
+comptime XF_C1 = 6         # the Wolfe search's two constants (TNC's c2 is its eta)
+comptime XF_C2 = 7
+comptime XF_EPS = 8        # Newton-CG's eps (0: the pinned step); TNC's relative step of a Hessian product
+comptime XF_STEPMX = 9     # TNC
+comptime XF_FMIN = 10      # TNC's minfev
+comptime XF_RESCALE = 11   # TNC: 10^rescale, the factor of the gradient's norm from 1 that rescales f
+comptime XF_RADIUS = 12    # the trust-region methods: the first radius, the largest one, the acceptance ratio
+comptime XF_MAX_RADIUS = 13
+comptime XF_ETA = 14
+comptime XF_LEN = 15
+# trust-constr's own (slots no line search reads there)
+comptime XF_PENALTY = 6    # initial_constr_penalty
+comptime XF_BARRIER = 7    # initial_barrier_parameter
+comptime XF_BARRIER_START = 8  # initial_barrier_tolerance
+comptime XF_BARRIER_TOL = 9
+
+#: The info row of one problem of these methods (the evaluations of the gradient beside the function's).
+comptime XI_STATUS = 0
+comptime XI_ITER = 1
+comptime XI_NFEV = 2
+comptime XI_NJEV = 3
+comptime XI_FUN = 4
+comptime XI_NHEV = 5       # the trust-region methods: Hessians formed, or their products
+comptime XI_CG = 6         # trust-constr: the conjugate gradients' iterations
+comptime XI_OPTIMALITY = 7  # trust-constr: the Lagrangian's gradient, max-norm
+comptime XI_VIOLATION = 8  # trust-constr: the largest constraint violation
+comptime XI_RADIUS = 9     # trust-constr: the last radius, penalty and barrier parameter
+comptime XI_PENALTY = 10
+comptime XI_BARRIER = 11
+comptime XI_LEN = 12
+
+#: The status words of BFGS, CG, Newton-CG and Powell (opt_run.mojo gives scipy's status and message of each).
+comptime MM_SUCCESS = 0
+comptime MM_MAXFEV = 1
+comptime MM_MAXITER = 2
+comptime MM_PRECISION = 3
+comptime MM_NAN = 4
+comptime MM_CURVATURE = 5  # Newton-CG: the inner conjugate gradients did not converge
+comptime MM_OUTSIDE = 6    # Powell: the result is outside the bounds
+comptime MM_NO_MODEL = 7   # the trust-region methods: the model predicts no improvement
+comptime MM_NOT_PSD = 8    # dogleg: the Hessian has no Cholesky factor
+
+#: trust-constr's status words are scipy's (minimize_trustregion_constr.py TERMINATION_MESSAGES).
+comptime TC_MAXITER = 0
+comptime TC_GTOL = 1
+comptime TC_XTOL = 2
+comptime TC_VIOLATED = 4
+
+#: TNC's status words are scipy's return codes (scipy/optimize/_tnc.py).
+comptime TNC_LOCAL = 0
+comptime TNC_F = 1
+comptime TNC_X = 2
+comptime TNC_MAXFUN = 3
+comptime TNC_SEARCH = 4
+comptime TNC_NO_PROGRESS = 6
+
+
 def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Every operation's address, int and float counts, no null address, and the shape words in range."""
     var na = 0
@@ -221,6 +323,12 @@ def optimize_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64])
         na = 7  # lane nf-leftovers-2: the seventh, the constraint block (a stand-in, never read, without SLSQP)
         np = MW_LEN
         nf = MF_LEN
+    elif op == OPT_OP_MIN_METHOD:
+        na = 8  # lane w730: minimize's seven, then the method's n x n matrix (a stand-in where it has none)
+        np = MW_LEN
+        nf = XF_LEN
+        if len(p) == np and (p[MW_METHOD] < MIN_BFGS or p[MW_METHOD] > MIN_TRUST_CONSTR):
+            raise Error("optimize native ABI: operation 5 has no method " + String(p[MW_METHOD]))
     else:
         raise Error("optimize native ABI: unknown operation " + String(op))
     if len(a) != na or len(p) != np or len(f) != nf:

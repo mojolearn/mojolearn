@@ -22,6 +22,8 @@ from optimize.words import (
     QP_SOLVED, QP_MAX_ITER, QP_PRIMAL_INFEASIBLE, QP_DUAL_INFEASIBLE, QP_NON_CONVEX,
     LI_STATUS, LI_ITER, LI_FUN, LI_LEN, LP_SUCCESS, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED,
     MI_STATUS, MI_ITER, MI_NFEV, MI_FUN, MI_LEN, MIN_SUCCESS, MIN_MAXFEV, MIN_LINE_SEARCH, MIN_INFEASIBLE,
+    MIN_NEWTON_CG, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR, MM_SUCCESS, MM_MAXFEV, MM_MAXITER, MM_PRECISION, MM_NAN,
+    MM_CURVATURE, MM_OUTSIDE, MM_NO_MODEL, MM_NOT_PSD, TC_GTOL, TC_XTOL, TC_VIOLATED, TNC_LOCAL, TNC_F, TNC_X, TNC_MAXFUN, TNC_SEARCH,
 )
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -201,6 +203,89 @@ def opt_min_status(code: Int, lbfgs: Bool, slsqp: Bool) -> Int:
 @always_inline
 def opt_min_message(code: Int, lbfgs: Bool, slsqp: Bool) -> String:
     return _sqp_message(code) if slsqp else _min_message(code, lbfgs)
+
+
+# lane w730: BFGS, CG, Newton-CG, Powell and TNC (optimize/min_methods_body.mojo's MM_* and TNC_* words)
+
+
+def opt_method_status(method: Int, code: Int) -> Int:
+    """scipy's status of the method's kernel code (scipy/optimize/_optimize.py: BFGS and CG 1 maxiter, 2 precision
+    loss, 3 NaN; Newton-CG the same, 3 also for a Hessian that is not positive definite; Powell 1 maxfev, 2 maxiter,
+    3 NaN, 4 outside the bounds; _trustregion.py: 1 maxiter, 2 no predicted improvement, 3 no Cholesky factor, and
+    here 3 for a NaN too). TNC's and trust-constr's codes are scipy's own."""
+    if method == MIN_TNC or method == MIN_TRUST_CONSTR:
+        return code
+    if code == MM_SUCCESS:
+        return 0
+    if code == MM_NO_MODEL:
+        return 2
+    if code == MM_NAN or code == MM_CURVATURE or code == MM_NOT_PSD:
+        return 3
+    if code == MM_OUTSIDE:
+        return 4
+    if code == MM_MAXITER:
+        return 2 if method == MIN_POWELL else 1
+    return 2 if code == MM_PRECISION else 1  # else MM_MAXFEV
+
+
+def opt_method_success(method: Int, code: Int) -> Bool:
+    """scipy's success: status 0; TNC's -1 < rc < 3; trust-constr's 1 and 2."""
+    if method == MIN_TRUST_CONSTR:
+        return code == TC_GTOL or code == TC_XTOL
+    return code < 3 if method == MIN_TNC else code == MM_SUCCESS
+
+
+def _tnc_message(code: Int) -> String:
+    """scipy/optimize/_tnc.py RCSTRINGS."""
+    if code == TNC_LOCAL:
+        return "Local minimum reached (|pg| ~= 0)"
+    if code == TNC_F:
+        return "Converged (|f_n-f_(n-1)| ~= 0)"
+    if code == TNC_X:
+        return "Converged (|x_n-x_(n-1)| ~= 0)"
+    if code == TNC_MAXFUN:
+        return "Max. number of function evaluations reached"
+    if code == TNC_SEARCH:
+        return "Linear search failed"
+    return "Unable to progress"
+
+
+def _trust_constr_message(code: Int) -> String:
+    """scipy/optimize/_trustregion_constr/minimize_trustregion_constr.py TERMINATION_MESSAGES."""
+    if code == TC_GTOL:
+        return "`gtol` termination condition is satisfied."
+    if code == TC_XTOL:
+        return "`xtol` termination condition is satisfied."
+    if code == TC_VIOLATED:
+        return "Constraint violation exceeds 'gtol'"
+    return "The maximum number of function evaluations is exceeded."
+
+
+def opt_method_message(method: Int, code: Int) -> String:
+    """scipy's message of the method's kernel code (_optimize.py `_status_message`; Newton-CG's begin with
+    "Warning: ")."""
+    if method == MIN_TNC:
+        return _tnc_message(code)
+    if method == MIN_TRUST_CONSTR:
+        return _trust_constr_message(code)
+    if code == MM_SUCCESS:
+        return "Optimization terminated successfully."
+    if code == MM_NO_MODEL:
+        return "A bad approximation caused failure to predict improvement."
+    if code == MM_NOT_PSD:
+        return "A linalg error occurred, such as a non-psd Hessian."
+    if code == MM_NAN:
+        return "NaN result encountered."
+    if code == MM_OUTSIDE:
+        return "The result is outside of the provided bounds."
+    var text = String("Maximum number of iterations has been exceeded.")
+    if code == MM_MAXFEV:
+        text = String("Maximum number of function evaluations has been exceeded.")
+    elif code == MM_PRECISION:
+        text = String("Desired error not necessarily achieved due to precision loss.")
+    elif code == MM_CURVATURE:
+        text = String("CG iterations didn't converge. The Hessian is not positive definite.")
+    return ("Warning: " + text) if method == MIN_NEWTON_CG else text
 
 
 @fieldwise_init

@@ -18,7 +18,7 @@ objective. Module state: none.
 """
 from optimize.linalg_body import PF
 from optimize.words import MW_OBJECTIVE
-from usermodel.eval import um_value, um_value_grad, um_plan_words, um_scratch_words, um_header
+from usermodel.eval import um_value, um_value_grad, um_hessian_product, um_plan_words, um_scratch_words, um_header
 from usermodel.arith import ufp
 from usermodel.words import UH_D
 
@@ -32,6 +32,13 @@ def user_objective(plan: PF, x: PF, g: PF, want_grad: Bool, scr: PF) -> Float32:
     if want_grad:
         return um_value_grad(plan, scr, x, g)
     return um_value(plan, scr, x)
+
+
+@always_inline
+def user_hessian_product(plan: PF, state: PF, v: PF, hv: PF, work: PF):
+    """hv = H v at the point whose `user_objective` with its gradient left `state` (the 2 S scratch words, only
+    read); `work` 2 S words of the caller's."""
+    um_hessian_product(plan, state, work, v, hv)
 
 
 def user_data_words(p: List[Int], plan_addr: Int, built_in: Int) -> Int:

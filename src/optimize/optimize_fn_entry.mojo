@@ -16,6 +16,10 @@ audit w550-a6a: SciPy's `linear_sum_assignment(cost_matrix, maximize=False)` on 
 `lsa_min`, the one metrics.consensus_score runs; no family table: a host function on every column, serial by nature,
 its body's docstring says why). Its request: address 0 cost_matrix (binary64, cast by the call), int 0 its rank, ints
 8 .. its extents, int 73 maximize (solve_qp's scaling slot, unread by this operation).
+Lane w730: 5 minimize_scalar, 6 root_scalar, 7 brentq, 8 bisect, 9 newton (optimize/scalar_fn_entry.mojo) and 10
+least_squares, 11 curve_fit, 12 nnls (optimize/lsq_fn_entry.mojo), host functions on every column as 4 is: one chain of
+iterations, each reading the last; each file states its request words. minimize's BFGS, CG, Newton-CG, Powell and TNC run
+the family table's operation 5 (optimize/minimize_methods_entry.mojo).
 
 THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
   - every array is given at the CALLER'S rank ("[...]" with rank_pack / extents_pack): P (n, n) or (B, n, n), q (n,)
@@ -44,8 +48,8 @@ THE C FORM (core/schema/functions/optimize.json; audit-p3-f5):
 THE REQUEST (descriptor; all words borrowed for the call):
   addresses (OPTIMIZE_FN_ADDRESSES): 0..7 the arrays (solve_qp: P q A l u; linprog: c A_ub b_ub A_eq b_eq bounds;
     minimize: x0 args_0 args_1 constraints bounds user_objective_int_words _float_words _parameters), 8 the options
-    dict's numbers, 9 its keys, 10 unused (was the user_objective text), 11 the column's optimize table (the route
-    row's companion)
+    dict's numbers, 9 its keys, 10 minimize's hess_inv0 (n x n), 11 the column's optimize table (the route row's
+    companion), 12 minimize's direc (n x n), 13 its scale (n), 14 its offset (n): their orders in ints 73 to 76
   ints (OPTIMIZE_FN_INTS): 0..7 the arrays' ranks, 8 + 8 k .. 15 + 8 k array k's extents, 72 max_iter (solve_qp)
     or the UserObjective state handle (minimize: 0 none), 73 scaling, 74 adaptive_rho, 75 adaptive_rho_interval,
     76 check_termination, 77 polish, 78 verbose, 79 method, 80 integrality, 81 integrality given, 82 the options'
@@ -67,11 +71,13 @@ from core.result_array import result_notices_append  # lane w641 (T1): minimize'
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
-from core.member_schema_text import schema_repr_text
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
-    f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_count, f5_field,
-    f5_text_field, f5_addr, f5_mint,
+    f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint,
+)
+from optimize.fn_shared import (
+    opt_where as _where, opt_shape as _shape, OptOptions as _Options, opt_options as _options, opt_int as _opt_int,
+    opt_unknown as _min_unknown, opt_objective_plan as _objective_plan, opt_one_value,
 )
 from optimize.opt_batch_run import (
     OptCallBatch, opt_batched, opt_tail, opt_check_dim, opt_positive, opt_nonneg, opt_admit_shape, opt_out_shape,
@@ -87,35 +93,41 @@ from optimize.opt_run import (
     opt_qp_info_row, opt_qp_status_text, opt_lp_info_row, opt_lp_success, opt_lp_message, opt_min_info_row,
     opt_min_message,
 )
-from usermodel.lower import um_lower_file, um_lower_record
-from core.member_state_entry import member_state_find
-from core.member_schema_types import SCHEMA_VALUE_TEXT
-from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
-from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan
-
-#: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
-comptime _PROGRAM_TREE = 16
+from usermodel.lower import um_lower_record
+from optimize.minimize_methods_entry import (
+    OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
+)
+from optimize.words import MIN_BFGS, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR
+from checks.numerics import _nd_nan
+from optimize.scalar_fn_entry import scalar_fn_run, SCALAR_FN_FIRST, SCALAR_FN_LAST
+from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 5
-comptime OPTIMIZE_FN_ADDRESSES = 12
+comptime OPTIMIZE_FN_OPERATION_COUNT = 13
+comptime OPTIMIZE_FN_ADDRESSES = 15
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
 comptime _I_MAXIMIZE = 73
 
-comptime _A_OPT_VALUES = 8
-comptime _A_OPT_KEYS = 9
 #: minimize's UserObjective state handle (lane misc-a: solve_qp's max_iter slot, unread by minimize; 0: none)
 comptime _I_OBJECTIVE = 72
 #: parity-api (2026-12-09): the UserObjective given as `fun` itself (Python's minimize(UserObjective(...), x0): the
 #: union's estimator form, core/schema/functions/optimize.json; 0: none). Was unused (the user_objective text's bytes)
 comptime _I_FUN_OBJECTIVE = 84
 comptime _A_TABLE = 11
-comptime _I_EXTENTS = 8
+#: lane w730a: minimize's array options and, in solve_qp's int slots that minimize does not read, their orders
+comptime _A_HESS_INV0 = 10
+comptime _A_DIREC = 12
+comptime _A_SCALE = 13
+comptime _A_OFFSET = 14
+comptime _I_HESS_INV0 = 73
+comptime _I_DIREC = 74
+comptime _I_SCALE = 75
+comptime _I_OFFSET = 76
 comptime _I_MAX_ITER = 72
 comptime _I_SCALING = 73
 comptime _I_ADAPTIVE = 74
@@ -126,8 +138,6 @@ comptime _I_VERBOSE = 78
 comptime _I_METHOD = 79
 comptime _I_INTEGRALITY = 80
 comptime _I_INTEGRALITY_GIVEN = 81
-comptime _I_OPT_COUNT = 82
-comptime _I_OPT_KEYS = 83
 comptime _I_ALPHA_GIVEN = 85
 comptime _F_TOL = 0
 comptime _F_TOL_GIVEN = 1
@@ -135,11 +145,6 @@ comptime _F_JAC = 2
 comptime _F_JAC_GIVEN = 3
 comptime _F_FUN = 4
 comptime _F_ALPHA = 5
-comptime _UNIT_SEPARATOR = 31
-
-
-def _where(name: String) -> String:
-    return "mojolearn.optimize." + name
 
 
 @always_inline
@@ -152,11 +157,6 @@ def _inf64() -> Float64:
     return bitcast[DType.float64](UInt64(0x7FF0000000000000))
 
 
-def _shape(q: F5IntPtr, k: Int) raises -> List[Int]:
-    """Array k's shape as the caller gave it (rank int k, extents from int 8 + 8 k)."""
-    return f5_rank_shape(q, k, _I_EXTENTS + 8 * k)
-
-
 def _admitted(q: F5IntPtr, k: Int, what: String, where: String) raises -> List[Int]:
     """Array k's shape with the door's `_opt_admit` refusals (rank 1 to 3, not empty, no dimension too large)."""
     var shape = _shape(q, k)
@@ -164,72 +164,7 @@ def _admitted(q: F5IntPtr, k: Int, what: String, where: String) raises -> List[I
     return shape^
 
 
-# ---------------------------------------------------------------- the options dicts (S-DICT: keys + numbers)
-
-
-struct _Options(Movable):
-    var keys: List[String]
-    var values: List[Float64]
-    var given: Bool
-
-    def __init__(out self):
-        self.keys = List[String]()
-        self.values = List[Float64]()
-        self.given = False
-
-    def find(self, key: String, mut seen: Int) -> Int:
-        """The index of `key` (counted in `seen`), or -1: the door's `_opt_key`."""
-        for k in range(len(self.keys)):  # small-loop(the caller's option keys)
-            if self.keys[k] == key:
-                seen += 1
-                return k
-        return -1
-
-    def has(self, key: String) -> Bool:
-        for k in range(len(self.keys)):  # small-loop(the caller's option keys)
-            if self.keys[k] == key:
-                return True
-        return False
-
-    def keys_text(self) -> String:
-        """The dict's keys as Python prints them, in its order: the C value carries numbers, not Python's value
-        kinds, so a refusal names the keys and leaves the values out (refusals only)."""
-        var text = String("(keys ")
-        for k in range(len(self.keys)):  # small-loop(the caller's option keys, refusal only)
-            text += (", " if k > 0 else "") + schema_repr_text(self.keys[k])
-        return text + ")"
-
-
-def _options(a: F5IntPtr, q: F5IntPtr) raises -> _Options:
-    """The lent dict (S-DICT): `count` numbers at address 8, their keys joined by chr(31) at address 9."""
-    var o = _Options()
-    var count = q[_I_OPT_COUNT]
-    if a[_A_OPT_VALUES] == 0 and q[_I_OPT_KEYS] == 0:
-        return o^
-    o.given = True
-    var text = f5_lent_text(a[_A_OPT_KEYS], q[_I_OPT_KEYS])
-    var bytes = text.as_bytes()
-    var start = 0
-    if len(bytes) > 0:
-        for k in range(len(bytes)):  # small-loop(the caller's option keys, a few bytes)
-            if Int(bytes[k]) == _UNIT_SEPARATOR:
-                o.keys.append(String(text[byte=start:k]))
-                start = k + 1
-        o.keys.append(String(text[byte=start:len(bytes)]))
-    if len(o.keys) != count:
-        raise Error("RuntimeError: mojolearn core: an options dict lent " + String(len(o.keys)) + " keys and "
-                    + String(count) + " values")
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_OPT_VALUES])
-    for k in range(count):  # small-loop(the caller's option values)
-        o.values.append(src[k])
-    return o^
-
-
-def _opt_int(v: Float64, what: String, where: String) raises -> Int:
-    """The door's `_opt_int` over a C number: a fraction (or NaN) is not an int (the C value has no int kind)."""
-    if not (v == v) or Float64(Int(v)) != v:
-        raise Error("TypeError: " + where + ": " + what + " must be an int, got float")
-    return Int(v)
+# (the options dicts, a caller's shape and a UserObjective's plan: optimize/fn_shared.mojo)
 
 
 @always_inline
@@ -821,22 +756,6 @@ struct _MinOptions(Movable):
         self.adaptive = 0
 
 
-def _min_unknown(v: _Options, known: List[String]) -> String:
-    """SciPy's notice of the options its method does not take (scipy/optimize/_optimize.py:176-182
-    `_check_unknown_options`: "Unknown solver options: k1, k2", an OptimizeWarning), "" when every key is known. Once
-    per call, only when a key was not found (the method's few keys against the caller's few)."""
-    var text = String("")
-    for k in range(len(v.keys)):  # small-loop(the caller's option keys: a handful)
-        var found = False
-        for j in range(len(known)):  # small-loop(the method's option keys: a dozen)
-            if v.keys[k] == known[j]:
-                found = True
-                break
-        if not found:
-            text += (", " if text.byte_length() > 0 else "") + v.keys[k]
-    return ("Unknown solver options: " + text) if text.byte_length() > 0 else String("")
-
-
 def _min_options(v: _Options, lbfgs: Bool, slsqp: Bool, n: Int, tol_given: Bool, tol: Float64, where: String,
                  mut notices: List[String]) raises -> _MinOptions:
     """The door's `_min_options` (:883-952) over the lent dict and `tol`. lane w641 (T1 of
@@ -1013,6 +932,19 @@ def _fill_bounds(a: F5IntPtr, q: F5IntPtr, n: Int, dst: MutPointer[Float32, MutU
                 raise Error("ValueError: An upper bound is less than the corresponding lower bound.")
 
 
+def _tnc_words(address: Int, count: Int, n: Int, at: Int, name: String, where: String,
+               mut block: List[Float32]) raises:
+    """TNC's scale or offset (n words, or absent: the block keeps its NaN marks) into the block at `at`."""
+    if address == 0:
+        return
+    if count != n:
+        raise Error("ValueError: " + where + ": " + name + " holds " + String(count) + " numbers for the " + String(n)
+                    + " variables of x0")
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+    for j in range(n):  # admission: the variables' words
+        block[at + j] = src[j]
+
+
 def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
     """Whether a start of x0 (`count` words, n a problem) lies outside the bounds (SciPy's Nelder-Mead check before
     its clip, scipy/optimize/_optimize.py:783-786). Once per call, Nelder-Mead with bounds only."""
@@ -1024,34 +956,6 @@ def _x0_outside(x0: Int, count: Int, n: Int, block: List[Float32]) -> Bool:
             if x[t * n + j] < block[j] or x[t * n + j] > block[n + j]:
                 return True
     return False
-
-
-def _objective_plan(handle: Int, where: String, wrong: String) raises -> List[Float32]:
-    """The plan of a UserObjective SPECIFICATION state (lane misc-a, 2026-12-07; core/schema/optimize_objective.json):
-    its construction ran the program hook (bayes/bayes_schema.mojo `bayes_program_hook`: usermodel/lower.mojo
-    `um_lower_file` of the saved program's path, the plan packed after the BAYES_USER_HEAD head words, its float32 word
-    count at word 1), so the plan is read back from the state's NEW words, never lowered twice. A program the hook
-    could not lower (its stage is fit, as Python's UserObjective holds its argument and minimize lowers it) packs no
-    plan: it is lowered here, so the loader's own words are raised, as the door raises them at minimize. Another
-    state is refused in the parameter's words. Once per call (a copy of the plan's words). `wrong`: those words (the
-    parameter that gave the state: user_objective, or fun as Python's minimize(UserObjective(...), x0); parity-api
-    audit, 2026-12-09: a state given as fun was refused in user_objective's words)."""
-    var entry = member_state_find(handle)
-    ref record = entry[].record
-    if record.name != "UserObjective":
-        raise Error("TypeError: " + where + ": " + wrong + " (got " + record.name + ")")
-    ref w = record.words
-    var count = Int(w[1]) if len(w) > 1 else 0
-    if count < 1 or len(w) < BAYES_USER_HEAD + member_words_f32_slots(count):
-        for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
-            if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
-                return um_lower_file(record.values[k].text)  # the loader's refusal in its words
-            if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
-                # the record tuple as a TREE (lane parity-large-a): the lowering's refusal in its words
-                return bayes_program_record_plan(record.values[k], record.name)
-        raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
-                    + "saved to: mojolearn.ops Program.save)")
-    return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
 
 
 def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String, wrong: String) raises -> List[Float32]:
@@ -1106,22 +1010,35 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var method = q[_I_METHOD]
     var has_constraints = a[3] != 0 and f5_count(_shape(q, 3)) > 0
     if method < 0:
-        # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): method=None, SciPy's rule
-        # (scipy/optimize/_minimize.py:600-606): constraints SLSQP, else bounds L-BFGS-B, else BFGS, which is not
-        # built yet (capability task C5): L-BFGS-B without bounds answers it (stated in the doc)
-        method = MIN_SLSQP if has_constraints else MIN_LBFGS
+        # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md), w730: method=None, SciPy's rule
+        # (scipy/optimize/_minimize.py:600-606): constraints SLSQP, else bounds L-BFGS-B, else BFGS
+        method = MIN_SLSQP if has_constraints else (MIN_LBFGS if a[4] != 0 else MIN_BFGS)
     var slsqp = method == MIN_SLSQP
     var lbfgs = method == MIN_LBFGS or slsqp
-    if f[_F_JAC_GIVEN] != 0.0 and (f[_F_JAC] == 0.0 or not lbfgs):
-        raise Error("TypeError: " + where + ": jac must be None or True (L-BFGS-B, SLSQP): the objectives' "
-                    + "analytic gradients are used; a Python function is never called during the solve")
-    # lane w641 (T1): bounds are honoured by every method (L-BFGS-B's projected method and Nelder-Mead's clip,
-    # optimize/min_body.mojo; SLSQP's rows): the refusal "bounds are available with method='SLSQP'" is gone
+    var other = method >= MIN_BFGS  # lane w730: optimize/minimize_methods_entry.mojo's methods
+    if f[_F_JAC_GIVEN] != 0.0 and (f[_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL):
+        raise Error("TypeError: " + where + ": jac must be None, or True for a method that uses the gradient (every "
+                    + "one but Nelder-Mead and Powell): the objectives' analytic gradients are used; a Python function "
+                    + "is never called during the solve")
+    # lane w641 (T1): bounds are honoured by every method that takes them (L-BFGS-B's projected method and
+    # Nelder-Mead's clip, optimize/min_body.mojo; SLSQP's rows; TNC's box and Powell's bounded lines)
+    if a[4] != 0 and other and not opt_method_bounds(method):
+        # SciPy warns "Method BFGS cannot handle bounds." and solves without them: another problem's answer
+        raise Error("ValueError: " + where + ": Method " + opt_method_name(method) + " cannot handle bounds: use "
+                    + "'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead' or 'trust-constr'")
+    var constr = method == MIN_TRUST_CONSTR  # lane w730a: it reads SLSQP's block, constraint rows and bounds
     var bounded = a[4] != 0 and not slsqp
-    if not slsqp and a[3] != 0:
+    if not slsqp and not constr and a[3] != 0:
         var cs = _shape(q, 3)
         if f5_count(cs) > 0:
-            raise Error("ValueError: " + where + ": constraints need method='SLSQP'")
+            raise Error("ValueError: " + where + ": constraints need method='SLSQP' or 'trust-constr'")
+    # lane w730a: SciPy's options that are arrays, minimize's own arguments
+    if a[_A_HESS_INV0] != 0 and method != MIN_BFGS:
+        raise Error("ValueError: " + where + ": hess_inv0 is an option of method='BFGS'")
+    if a[_A_DIREC] != 0 and method != MIN_POWELL:
+        raise Error("ValueError: " + where + ": direc is an option of method='Powell'")
+    if (a[_A_SCALE] != 0 or a[_A_OFFSET] != 0) and method != MIN_TNC:
+        raise Error("ValueError: " + where + ": scale and offset are options of method='TNC'")
     var batch = OptCallBatch()
     var xs = _admitted(q, 0, "x0", where)
     var bx = opt_batched(xs, 1, batch, "x0", where)
@@ -1160,6 +1077,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
         plan = _user_plan(a, q, program, where, wrong)
+        opt_one_value(plan, where, "the objective")  # lane w730: a vector output's first word was minimized unsaid
         A_addr = Int(plan.unsafe_ptr())
         var d = user_variables(A_addr)
         if d != n:
@@ -1180,7 +1098,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
             m = rows
     var given = _options(a, q)
     var notices = List[String]()
-    var opts = _min_options(given, lbfgs, slsqp, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
+    var opts = _MinOptions(lbfgs, n)
+    if not other:
+        opts = _min_options(given, lbfgs, slsqp, n, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], where, notices)
     if slsqp:
         # scipy's SLSQP defaults where the caller set none: maxiter 100, ftol (its acc) 1e-6
         if not given.has("maxiter"):
@@ -1190,8 +1110,15 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var sqp_meq = 0
     var sqp_mineq = 0
     var sqp_block = List[Float32](length=1, fill=Float32(0))  # one word, never read, without SLSQP
-    if slsqp:
+    var scaled = a[_A_SCALE] != 0 or a[_A_OFFSET] != 0  # TNC only (refused above for the others)
+    if slsqp or constr:
         sqp_block = _sqp_block(a, q, n, where, sqp_meq, sqp_mineq)
+    elif scaled:
+        # lane w730a: the bounds (or their fill), then scale and offset; NaN: SciPy's default of that variable
+        sqp_block = List[Float32](length=4 * n, fill=_nd_nan())
+        _fill_bounds(a, q, n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(sqp_block.unsafe_ptr())))
+        _tnc_words(a[_A_SCALE], q[_I_SCALE], n, 2 * n, "scale", where, sqp_block)
+        _tnc_words(a[_A_OFFSET], q[_I_OFFSET], n, 3 * n, "offset", where, sqp_block)
     elif bounded:
         # lane w641 (T1): lb then ub (2 n words), the block's bounds rows (no constraint rows: offset 0)
         sqp_block = List[Float32](unsafe_uninit_length=2 * n)  # every word is written by _fill_bounds
@@ -1200,8 +1127,9 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var B = batch.size if is_batch else 1
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
-    if bounded and not lbfgs and _x0_outside(a[0], (B if bx else 1) * n, n, sqp_block):
-        # SciPy's Nelder-Mead warns, then clips x0 into the bounds (the body clips)
+    if (bounded and (method == MIN_NELDER_MEAD or method == MIN_POWELL)
+            and _x0_outside(a[0], (B if bx else 1) * n, n, sqp_block)):
+        # SciPy's Nelder-Mead warns, then clips x0 into the bounds (the body clips); its Powell warns and starts there
         notices.append("Initial guess is not within the specified bounds")
     var a_words = n * n if kind == OBJ_QUADRATIC else m * n
     var b_words = n if kind == OBJ_QUADRATIC else m
@@ -1221,6 +1149,17 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var b_given = 0
     if bb:
         b_given = b_words
+    if other:
+        # lane w730: BFGS, CG, Newton-CG, Powell, TNC: their options, table operation and RESULT
+        var start = a[_A_HESS_INV0] if method == MIN_BFGS else a[_A_DIREC]  # 0: SciPy's identity
+        if start != 0:
+            opt_admit_start(method, start, q[_I_HESS_INV0] if method == MIN_BFGS else q[_I_DIREC], n, where, notices)
+        var request = OptMinRequest(kind, a[0], A_addr, b_addr, n, m, B, is_batch, x0_stride, a_given, b_given, alpha,
+                                    bounded, f[_F_TOL_GIVEN] != 0.0, f[_F_TOL], sqp_meq, sqp_mineq, start, scaled)
+        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result)
+        _ = len(stub)
+        _ = len(plan)
+        return
     var bounded_word = 0
     if bounded:
         bounded_word = 1
@@ -1322,6 +1261,12 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
     var f = f5_floats(ff)
     if operation == OPTIMIZE_FN_LSA:
         _lsa(a, q, result)  # a host function: no family table (module note)
+        return
+    if operation >= SCALAR_FN_FIRST and operation <= SCALAR_FN_LAST:
+        scalar_fn_run(operation, a, q, f, result)  # lane w730: host functions on every column
+        return
+    if operation >= LSQ_FN_FIRST and operation <= LSQ_FN_LAST:
+        lsq_fn_run(operation, a, q, f, result)
         return
     var table = f5_companion(a[_A_TABLE])
     if operation == 1:

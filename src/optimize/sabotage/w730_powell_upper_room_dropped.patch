@@ -1,0 +1,12 @@
+diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
+--- a/optimize/min_methods_body.mojo
++++ b/optimize/min_methods_body.mojo
+@@ -708,7 +708,7 @@
+         var to_lo = _nd_div(_nd_sub(lo[j], x[j]), d)
+         var to_hi = _nd_div(_nd_sub(hi[j], x[j]), d)
+         least = opt_max(least, to_lo if d > Float32(0) else to_hi)
+-        most = opt_min(most, to_hi if d > Float32(0) else to_lo)
++        most = opt_min(most, _nd_inf() if d > Float32(0) else to_lo)  # SABOTAGE (w730-powell-upper-room-dropped): a line walks past the upper bounds
+     if most < least:
+         least = Float32(0)
+         most = Float32(0)

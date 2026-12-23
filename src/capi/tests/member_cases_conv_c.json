@@ -16173,7 +16173,7 @@
   },
   {
    "name": "fn247_minimize_options_dict_refusals",
-   "fixture": "test_parity_optimizer.py:335-354 (archive) test_minimize_refusals: minimize('rosenbrock', [-1.2, 1.0]) with options {'maxfun': 10} (lane w641, T1: SciPy's L-BFGS-B key, now enforced: Rosenbrock from x0 needs some 35 iterations, so the evaluation limit stops it, SciPy's status 1 and words; was ValueError 'unknown key'); {'disp': True}: lane w696 corrected the last two calls to lane w641a's product (f77f22cd24, SciPy 1.18): L-BFGS-B, the default method here, has no disp in SciPy 1.18 (scipy/optimize/_lbfgsb_py.py), so the key is its 'Unknown solver options' notice and the minimization runs, converging (status 0); method='Nelder-Mead' with {'adaptive': True} is honoured (in two dimensions its coefficients are the standard ones, 1, 2, 0.5, 0.5, so the run converges as the plain one does, status 0) (was NotImplementedError 'disp' / 'adaptive'; checks-fn 247; the other rows are function_conformance_parity_optimize.json's or the Python adapter's callables)",
+   "fixture": "test_parity_optimizer.py:335-354 (archive) test_minimize_refusals: minimize('rosenbrock', [-1.2, 1.0]) with options {'maxfun': 10} (lane w641, T1: SciPy's L-BFGS-B key, now enforced: Rosenbrock from x0 needs some 35 iterations, so the evaluation limit stops it, SciPy's status 1 and words; was ValueError 'unknown key'); {'disp': True}: lane w696 corrected the last two calls to lane w641a's product (f77f22cd24, SciPy 1.18): L-BFGS-B (named since lane w730: the default without bounds is BFGS, SciPy's) has no disp in SciPy 1.18 (scipy/optimize/_lbfgsb_py.py), so the key is its 'Unknown solver options' notice and the minimization runs, converging (status 0); method='Nelder-Mead' with {'adaptive': True} is honoured (in two dimensions its coefficients are the standard ones, 1, 2, 0.5, 0.5, so the run converges as the plain one does, status 0) (was NotImplementedError 'disp' / 'adaptive'; checks-fn 247; the other rows are function_conformance_parity_optimize.json's or the Python adapter's callables)",
    "calls": [
     {
      "function": "optimize.minimize",
@@ -16182,6 +16182,11 @@
        "key": "fun",
        "kind": "str",
        "text": "rosenbrock"
+      },
+      {
+       "key": "method",
+       "kind": "str",
+       "text": "L-BFGS-B"
       },
       {
        "key": "options",
@@ -16224,6 +16229,11 @@
        "key": "fun",
        "kind": "str",
        "text": "rosenbrock"
+      },
+      {
+       "key": "method",
+       "kind": "str",
+       "text": "L-BFGS-B"
       },
       {
        "key": "options",

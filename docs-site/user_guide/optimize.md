@@ -7,7 +7,12 @@ problems. The calls follow `scipy.optimize` and OSQP.
 |---|---|
 | Minimize `c @ x` subject to linear constraints and bounds | `optimize.linprog` |
 | Minimize `1/2 x'Px + q'x` subject to `l <= Ax <= u` | `optimize.solve_qp` |
-| Minimize a smooth function from a starting point | `optimize.minimize` (L-BFGS-B, Nelder-Mead, SLSQP) |
+| Minimize a function of several variables from a starting point | `optimize.minimize` (BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP) |
+| Minimize a function of one variable | `optimize.minimize_scalar` |
+| Find a root of a function of one variable | `optimize.root_scalar`, `brentq`, `bisect`, `newton` |
+| Fit a model to data | `optimize.curve_fit` |
+| Minimize a sum of squared residuals, with bounds or a robust loss | `optimize.least_squares` |
+| Minimize the length of `A x - b` over `x >= 0` | `optimize.nnls` |
 
 ## A linear program
 
@@ -43,4 +48,57 @@ the status, the iteration count, the objective value and the residuals. The tole
 
 `optimize.minimize` takes the name of a built-in objective, or an objective you wrote as an `ops` program
 and wrapped in `UserObjective`; see [Compose your own models](custom_models.md) for writing one. A Python function is not
-accepted: the minimization runs inside the library and does not call back into Python.
+accepted: the minimization runs inside the library and does not call back into Python. The gradient is always the
+exact one of the objective or the program.
+
+```python
+from mojolearn import optimize
+
+result = optimize.minimize("rosenbrock", [-1.2, 1.0])   # BFGS, SciPy's choice without bounds
+print(result.x)         # close to [1. 1.]
+print(result.hess_inv)  # the approximate inverse Hessian, (2, 2)
+```
+
+Bounds are taken by L-BFGS-B, TNC, SLSQP, trust-constr, Powell and Nelder-Mead; linear constraints by SLSQP and
+trust-constr. The trust-region methods (`trust-constr`, `dogleg`, `trust-ncg`, `trust-krylov`, `trust-exact`) use the
+Hessian: the library forms it exactly from the objective or the program, so you give none.
+
+## Functions of one variable, and fitting a curve
+
+The other functions take the same `UserObjective`. For `minimize_scalar`, `root_scalar`, `brentq`, `bisect` and
+`newton` its program takes one value and answers one:
+
+```python
+from mojolearn import ops, optimize
+
+s = ops.Session(record=False)
+x = s.full([1], 0.0)
+two = s.tensor([2.0])
+f = s.sum(s.sub(s.mul(x, x), two))            # x^2 - 2
+s.capture(inputs=[x], outputs=[f]).save("square.prog")
+
+square = optimize.UserObjective("square.prog")
+print(optimize.brentq(square, 0.0, 2.0))      # 1.4142135
+print(optimize.newton(square, 1.5, fprime=True))   # the program's own derivative
+```
+
+For `least_squares` the program answers the vector of residuals. For `curve_fit` its first input is the data and its
+other inputs are the parameters, and it answers the model at every point:
+
+```python
+points = s.full([3], 0.0)
+a = s.full([1], 0.0)
+b = s.full([1], 0.0)
+line = s.add(s.mul(points, a), b)             # a x + b
+s.capture(inputs=[points, a, b], outputs=[line]).save("line.prog")
+
+popt, pcov = optimize.curve_fit(optimize.UserObjective("line.prog"), [0.0, 1.0, 2.0], [1.0, 3.0, 6.0])
+print(popt)     # [2.5  0.8333333]
+```
+
+`brentq`, `bisect` and `newton` return the root alone; with `full_output=True` the iterations, the evaluations, whether
+the method converged, why it stopped and the method's name follow it. `nan_policy="omit"` makes `curve_fit` leave out
+the points that hold a NaN.
+
+These functions compute in float32. The solves of one variable, `least_squares`, `curve_fit` and `nnls` run on the CPU
+for every device.

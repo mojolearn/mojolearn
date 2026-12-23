@@ -69,9 +69,10 @@ def _no_bound(v: Float32) -> Bool:
     return opt_is_nan(v) or opt_abs(v) >= SQP_NO_BOUND
 
 
-def _rows(Cb: PF, n: Int, meq: Int, mineq: Int, C: PF, rb: PF, kind: PF) -> Int:
+def _rows[PINNED: Bool = False](Cb: PF, n: Int, meq: Int, mineq: Int, C: PF, rb: PF, kind: PF) -> Int:
     """The rows of C d (=, <=) -c as coefficient rows C (n words each), their b words rb (row value a'x - rb) and
-    their kinds (0 equality, 1 inequality); returns the row count."""
+    their kinds (0 equality, 1 inequality); returns the row count. PINNED (trust-constr, whose inequalities need an
+    interior): a variable with lb = ub is one equality row, not two inequalities."""
     var k = 0
     var w = n + 1
     for i in range(meq + mineq):  # native data loop (the problem's linear rows, in the block's order)
@@ -86,6 +87,14 @@ def _rows(Cb: PF, n: Int, meq: Int, mineq: Int, C: PF, rb: PF, kind: PF) -> Int:
     var lb = Cb + (meq + mineq) * w
     var ub = lb + n
     for j in range(n):  # native data loop (the bounds by ascending variable: upper, then lower)
+        comptime if PINNED:
+            if not _no_bound(ub[j]) and lb[j] == ub[j]:
+                for t in range(n):  # native data loop (one bound row)
+                    C[k * n + t] = Float32(1) if t == j else Float32(0)
+                rb[k] = ub[j]
+                kind[k] = Float32(0)
+                k += 1
+                continue
         if not _no_bound(ub[j]):
             for t in range(n):  # native data loop (one bound row)
                 C[k * n + t] = Float32(1) if t == j else Float32(0)

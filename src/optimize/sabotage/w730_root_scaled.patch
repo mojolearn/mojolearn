@@ -1,0 +1,12 @@
+diff --git a/optimize/root_body.mojo b/optimize/root_body.mojo
+--- a/optimize/root_body.mojo
++++ b/optimize/root_body.mojo
+@@ -64,7 +64,7 @@
+
+ @always_inline
+ def _put(r: PF, x: Float32, it: Int, calls: Int, flag: Int):
+-    r[RR_X] = x
++    r[RR_X] = _nd_mul(x, Float32(1.0001))  # SABOTAGE (w730-root-scaled): every root 1e-4 of itself too large
+     r[RR_IT] = Float32(it)
+     r[RR_CALLS] = Float32(calls)
+     r[RR_FLAG] = Float32(flag)

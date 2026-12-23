@@ -1,0 +1,12 @@
+diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
+--- a/usermodel/eval.mojo
++++ b/usermodel/eval.mojo
+@@ -619,7 +619,7 @@
+                         gb = -ddy
+                     elif op == UO_MUL:
+                         ga = uadd(umul(ddy, bv), umul(dy, tbv))
+-                        gb = uadd(umul(ddy, av), umul(dy, tav))
++                        gb = umul(ddy, av)  # SABOTAGE (w730a-product-curve-dropped): the second factor's slope is taken as constant
+                     elif op == UO_DIV:
+                         # the reverse sweep's da = dy / b and db = -(dy y) / b, each differentiated
+                         var first = udiv(dy, bv)

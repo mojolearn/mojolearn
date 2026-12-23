@@ -92,7 +92,7 @@ from seqmc.seqmc_schema import (
 )
 from core.seqmc_pf_words import SEQMC_PF_STORE_HISTORY_WORD  # task T17
 from usermodel.lower import um_lower_file, um_plan_header
-from usermodel.words import UH_NIN, UH_IN_SIZE, UH_OUTN, UH_SLOTS
+from usermodel.words import UH_NIN, uh_in_size, UH_OUTN, UH_SLOTS
 
 #: the largest symbol, row count and particle count the family takes (bindings/seqmc_unpack.mojo SEQ_INDEX_LIMIT)
 comptime SEQMC_INDEX_LIMIT = 16777216
@@ -1030,15 +1030,17 @@ def seqmc_model_words(spec_kind: Int, sw: _F64P, count: Int, paths: List[String]
         var who = String("UserStateSpace")
         m.ut = _plan_of(paths[0], who, "the transition")
         m.uo = _plan_of(paths[1], who, "the observation log-density")
-        var dx = um_plan_header(m.ut, UH_IN_SIZE)
+        var dx = um_plan_header(m.ut, uh_in_size(0))
         var t_ok = (um_plan_header(m.ut, UH_NIN) == 2 and dx >= 1 and dx <= SEQ_PF_DIM
-                    and um_plan_header(m.ut, UH_IN_SIZE + 1) == dx and um_plan_header(m.ut, UH_OUTN) == dx)
+                    and um_plan_header(m.ut, uh_in_size(1)) == dx and um_plan_header(m.ut, UH_OUTN) == dx)
         if not t_ok:
             raise Error("ValueError: " + who + ": the transition program takes two inputs, the state x and the "
                         + "standard normal noise z (each dx numbers, dx at most " + String(SEQ_PF_DIM) + "), and "
                         + "returns the next state (dx numbers)")
-        var dy = um_plan_header(m.uo, UH_IN_SIZE + 1)
-        var o_ok = (um_plan_header(m.uo, UH_NIN) == 2 and um_plan_header(m.uo, UH_IN_SIZE) == dx and dy >= 1
+        var dy = 0  # a program of another input count has no second size word
+        if um_plan_header(m.uo, UH_NIN) == 2:
+            dy = um_plan_header(m.uo, uh_in_size(1))
+        var o_ok = (um_plan_header(m.uo, uh_in_size(0)) == dx and dy >= 1
                     and dy <= SEQ_PF_DIM and um_plan_header(m.uo, UH_OUTN) == 1)
         if not o_ok:
             raise Error("ValueError: " + who + ": the observation program takes two inputs, the state x (" + String(dx)

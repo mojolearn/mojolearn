@@ -9,4 +9,4 @@
 +    return -um_value(plan, scr, x)
  
  
- def user_data_words(p: List[Int], plan_addr: Int, built_in: Int) -> Int:
+ @always_inline
