@@ -43,8 +43,8 @@ from core.identity_trace import IdentityTrace
 from glm.impl.preprocess import subtract_one_kernel
 from solver.checks.profile_dot import profile_dot_into, profile_dot_workspace_floats
 from solver.multi_gpu import DotShard
-from solver.impl.cd import CdLaunch, cd_fit_traced
-from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO
+from solver.impl.cd import CdLaunch, cd_fit_traced, _cd_host_words
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_GIVEN, cd_gram_means_are_zero
 from solver.impl.stats.mean import mean_center, scale_n_kernel
 
 comptime CD_SW_TPB = 256
@@ -116,8 +116,13 @@ def cd_fit_weighted(
     warm: Bool = False,
     shuffle: Bool = False,
     seed: Int = 0,
-) raises -> Tuple[Int, Float32, Float64]:
-    """`shuffle` / `seed` (lane w689, selection='random'): passed to the unweighted solver as they are (the transformed
+    given_gram: Optional[List[Float32]] = None,
+) raises -> Tuple[Int, Float32, Float64, Bool]:
+    """`given_gram` (lane w732): `cd_fit_traced`'s, the Gram matrix of the transformed problem (rows scaled by the square
+    root of the rescaled weights), as scikit-learn reads it; with fit_intercept and a weighted column mean that is not
+    0 it is put aside (the fourth answer True) and the route is 'auto'.
+
+    `shuffle` / `seed` (lane w689, selection='random'): passed to the unweighted solver as they are (the transformed
     problem has the same coordinates, so the same draws).
 
     Weighted `cdFit` (module docstring); returns (n_iter, intercept, the transformed problem's last duality gap,
@@ -161,6 +166,8 @@ def cd_fit_weighted(
     )
     # 2. the weighted means (the profile dot against w', then * (1/n), the
     # unweighted column_mean's IDENTICAL arm with w' for ones) and centering
+    var route = precompute
+    var put_aside = False
     if fit_intercept:
         var inv_n = Float32(1.0) / Float32(n_rows)
         for j in range(n_cols):
@@ -179,6 +186,9 @@ def cd_fit_weighted(
             mu_labels.unsafe_ptr(), Int32(1), inv_n,
             grid_dim=(1, 1, 1), block_dim=(CD_SW_TPB, 1, 1),
         )
+        if precompute == CD_PRECOMPUTE_GIVEN and not cd_gram_means_are_zero(_cd_host_words(ctx, mu_input, n_cols)):
+            route = CD_PRECOMPUTE_AUTO  # lane w732: decided here, the transformed problem below has no intercept
+            put_aside = True
         mean_center(ctx, x, mu_input, n_cols, n_rows)
         mean_center(ctx, labels, mu_labels, 1, n_rows)
     # 3. rows scaled by sqrt(w')
@@ -198,7 +208,7 @@ def cd_fit_weighted(
     var out = cd_fit_traced(
         ctx, x, n_rows, n_cols, labels, coef, False, epochs, loss, alpha,
         l1_ratio, shuffle, tol, False, trace, prefix, launch, residual_out,
-        False, False, positive, precompute, warm, seed,
+        False, False, positive, route, warm, seed, given_gram,
     )
     var intercept = Float32(0.0)
     if fit_intercept:
@@ -228,4 +238,4 @@ def cd_fit_weighted(
     _ = mu_input^
     _ = mu_labels^
     _ = held_dots^
-    return (out[0], intercept, out[2])
+    return (out[0], intercept, out[2], put_aside)

@@ -153,6 +153,9 @@ from solver.impl.linalg.norm import col_norm_l2_squared
 from gemm.checks.gemm_identical import identical_gemm_into, identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
 from solver.impl.cd_gram_rule import CD_IDN_GRAM_ON, CD_PRECOMPUTE_AUTO, CD_PRECOMPUTE_FALSE, cd_idn_gram_shape
+from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix
+    CD_PRECOMPUTE_GIVEN, cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row, cd_gram_means_are_zero,
+)
 # TOMBSTONE: MOJOLEARN_IDN_CD_GRAM_EPOCHS_64 (DROPPED-slower) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
 # Tried: the C2 imports (CD_EK_SMALL_COLS, IDN_CD_GRAM_EPOCHS_64).
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CD_GRAM_EPOCHS_64.patch; record in docs/TOMBSTONES.md.
@@ -884,6 +887,29 @@ def cd_label_norm2(ctx: DeviceContext, mut labels: DeviceBuffer[DType.float32], 
     return v[0]
 
 
+def cd_check_given_gram(
+    ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], n_rows: Int, n_cols: Int, given: List[Float32],
+) raises:
+    """(lane w732) scikit-learn's check of a given Gram matrix: its one element (`cd_gram_element_row` / `_col`) against
+    the design's own, the dot of two columns through the profile GEMM (one 1 x 1 x n cell, the word X^T X would hold
+    there), refused in scikit-learn's words. Once per fit given a Gram matrix."""
+    var at_row = cd_gram_element_row(n_cols)
+    var at_col = cd_gram_element_col(n_cols)
+    var s = ctx.enqueue_create_buffer[DType.float32](1)
+    var gws = ctx.enqueue_create_buffer[DType.float32](max(identical_gemm_workspace_max_floats(1, 1, n_rows), 1))
+    var a = x.create_sub_buffer[DType.float32](at_row * n_rows, n_rows)
+    var b = x.create_sub_buffer[DType.float32](at_col * n_rows, n_rows)
+    identical_gemm_into(ctx, s, a, b, gws, 1, 1, n_rows, OP_NT)
+    var computed = Float32(_cd_host_words(ctx, s, 1)[0])
+    _ = a^
+    _ = b^
+    _ = gws^
+    _ = s^
+    var refusal = cd_gram_element_refusal(n_cols, computed, given)
+    if refusal.byte_length() > 0:
+        raise Error(refusal)
+
+
 def cd_gap_rows(
     ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], mut residual: DeviceBuffer[DType.float32],
     mut labels: DeviceBuffer[DType.float32], mut coef: DeviceBuffer[DType.float32], n_rows: Int, n_cols: Int,
@@ -1579,13 +1605,14 @@ def cd_fit_traced(
     precompute: Int = CD_PRECOMPUTE_AUTO,
     warm: Bool = False,
     seed: Int = 0,
-) raises -> Tuple[Int, Float32, Float64]:
+    given_gram: Optional[List[Float32]] = None,
+) raises -> Tuple[Int, Float32, Float64, Bool]:
     """Plan-less entry: reads the solver plan once and forwards."""
     return cd_fit_traced(
         device_plan_current("MOJOLEARN_SOLVER_DEVICE_COUNT"),
         ctx, x, n_rows, n_cols, labels, coef, fit_intercept, epochs, loss,
         alpha, l1_ratio, shuffle, tol, has_sample_weight, trace, prefix,
-        launch, residual_out, want_residual, row_major, positive, precompute, warm, seed,
+        launch, residual_out, want_residual, row_major, positive, precompute, warm, seed, given_gram,
     )
 
 
@@ -1615,9 +1642,19 @@ def cd_fit_traced(
     precompute: Int = CD_PRECOMPUTE_AUTO,
     warm: Bool = False,
     seed: Int = 0,
-) raises -> Tuple[Int, Float32, Float64]:
+    given_gram: Optional[List[Float32]] = None,
+) raises -> Tuple[Int, Float32, Float64, Bool]:
     """`cdFit` with a stage card, a scheduling surface and the residual
-    handed out; returns (n_iter, intercept, the last duality gap). The dispatch guards first, in their order.
+    handed out; returns (n_iter, intercept, the last duality gap, whether a given Gram matrix was put aside because
+    the fit centered the columns). The dispatch guards first, in their order.
+
+    `given_gram` (lane w732, scikit-learn's precompute given as an array): the n_cols x n_cols Gram matrix of the design
+    this solver sees, read under precompute = CD_PRECOMPUTE_GIVEN only, by scikit-learn's rule
+    (solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_GIVEN): with fit_intercept and a column mean that is not 0 it is put
+    aside and the fit goes on as 'auto' (the fourth answer True: the caller warns); else one element is checked
+    against the design's own, refused in scikit-learn's words, and the IDENTICAL Gram sweeps read the given matrix in
+    place of X^T X, its diagonal in place of the column norms. A `fast` build checks it and takes its own route, as for
+    True. A fit given none (every other `precompute`) tests one Int and runs the words it ran before.
 
     `shuffle` (lane w689, scikit-learn's selection='random'; cuML's shuffle): visit `pos` of epoch `e` updates the
     coordinate `cd_random_coordinate(seed, 0, e, pos, n_cols)` (solver/impl/cd_selection.mojo: uniform with
@@ -1768,6 +1805,18 @@ def cd_fit_traced(
         )
         record_device_canon(ctx, trace, prefix + ".mu_input", mu_input, n_cols, canon_ws)
         record_device_canon(ctx, trace, prefix + ".mu_labels", mu_labels, 1, canon_ws)
+
+    # lane w732: a given Gram matrix, decided once per fit (the docstring); every other fit pays this one compare
+    var route = precompute
+    var put_aside = False
+    if precompute == CD_PRECOMPUTE_GIVEN:
+        if not given_gram or len(given_gram.value()) != n_cols * n_cols:
+            raise Error("cd_fit: a given Gram matrix holds n_cols x n_cols float32 words")
+        if fit_intercept and not cd_gram_means_are_zero(_cd_host_words(ctx, mu_input, n_cols)):
+            route = CD_PRECOMPUTE_AUTO
+            put_aside = True
+        else:
+            cd_check_given_gram(ctx, x, n_rows, n_cols, given_gram.value())
 
     var ri = init_shuffle(n_cols)
 
@@ -1999,7 +2048,7 @@ def cd_fit_traced(
             not trace.enabled
             and not want_residual
             and not row_major
-            and cd_idn_gram_shape(n_rows, n_cols, precompute)
+            and cd_idn_gram_shape(n_rows, n_cols, route)
         ):
             device_sweeps = False
             var gp = n_cols
@@ -2016,14 +2065,30 @@ def cd_fit_traced(
             var x_b = x.create_sub_buffer[DType.float32](0, gp * n_rows)
             # X is column-major n_rows x n_cols: its columns are the rows of
             # an n_cols x n_rows NT operand. G = X^T X, q = X^T y.
-            identical_gemm_into(ctx, gram, x, x_b, gws, gp, gp, n_rows, OP_NT)
+            if route == CD_PRECOMPUTE_GIVEN:
+                # lane w732: the caller's matrix is G, and its diagonal the sweeps' denominators (scikit-learn 1.9.1
+                # `_cd_fast.pyx` enet_coordinate_descent_gram reads Q[ii, ii], never X's column norms)
+                ref words = given_gram.value()
+                var diagonal = List[Float32](capacity=gp)
+                for j in range(gp):  # small-loop(the columns, at most CD_IDN_GRAM_KERNEL_MAX_COLS)
+                    diagonal.append(ftz(words[j * gp + j] + l2_alpha))
+                ctx.enqueue_copy(dst_buf=gram, src_ptr=words.unsafe_ptr())
+                ctx.enqueue_copy(dst_buf=squared, src_ptr=diagonal.unsafe_ptr())
+                ctx.synchronize()
+                _ = len(diagonal)  # read through its address by the copy above
+            else:
+                identical_gemm_into(ctx, gram, x, x_b, gws, gp, gp, n_rows, OP_NT)
             identical_gemm_into(ctx, gq, x, labels, gws, gp, 1, n_rows, OP_NT)
             ctx.enqueue_memset(gst, Float32(0.0))
             # scikit-learn's stopping rule (lane w520-s1a): q0 = X^T y kept beside the kernel's q (= X^T r after each
             # launch), ||y||^2 once (the profile GEMM's 1 x 1 cell)
             var gq0 = ctx.enqueue_create_buffer[DType.float32](gp)
             ctx.enqueue_copy(dst_buf=gq0, src_buf=gq)
-            if warm:
+            if warm and route == CD_PRECOMPUTE_GIVEN:
+                # lane w732: scikit-learn's start under a given matrix, q = X^T y - Q w: the same body over the matrix
+                # (symmetric, so its rows are its columns) and q in place of the design and the residual
+                cd_warm_residual(ctx, gram, gp, gp, coef, gq)
+            elif warm:
                 # lane w659 (warm_start=True): the kernel's q is X^T r of the coefficients it starts from, so a
                 # warm fit sets r = y - X w up once (`cd_warm_residual`) and q = X^T r by the same profile GEMM as
                 # q0 (the host column's `_col_dot` cells); q0 stays X^T y for the gap. A cold fit keeps q = q0.
@@ -2447,7 +2512,7 @@ def cd_fit_traced(
     _ = canon_ws^
     _ = held_dots^
     # (n_iter, intercept, the duality gap of the last check: the Gram form's, n_rows times scikit-learn's dual_gap_)
-    return (n_iter, intercept, gap)
+    return (n_iter, intercept, gap, put_aside)
 
 
 def _pad3(i: Int) -> String:

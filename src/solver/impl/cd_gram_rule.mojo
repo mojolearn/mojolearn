@@ -11,6 +11,7 @@ The default serves the fits where the Gram's build plus sweeps is no more
 work than the row sweeps over CD_IDN_GRAM_PAYBACK sweeps
 (`cd_idn_gram_cost_ok`, up to the kernel ceiling 256).
 """
+from checks.numerics import identical_mul64
 
 # TOMBSTONE: MOJOLEARN_CD_IDN_GRAM_OFF, MOJOLEARN_CD_IDN_GRAM_COST_RULE_OFF (old paths, no A/B recorded),
 # MOJOLEARN_CD_IDN_GRAM_COLS_128, MOJOLEARN_CD_IDN_GRAM_COLS_256, MOJOLEARN_CD_IDN_GRAM_WIDE (opt-in arms, no A/B
@@ -51,6 +52,55 @@ comptime CD_IDN_GRAM_KERNEL_MAX_COLS = 256
 comptime CD_PRECOMPUTE_FALSE = 0
 comptime CD_PRECOMPUTE_TRUE = 1
 comptime CD_PRECOMPUTE_AUTO = 2
+#: (lane w732) `precompute` given as the Gram matrix itself, d x d float32: the Gram sweeps read it in place of X'X.
+#: scikit-learn 1.9.1 sklearn/linear_model/_base.py `_pre_fit`, over the design the solver sees (centered, its rows
+#: scaled by the weights): with fit_intercept and a column mean that is not 0 the given matrix is not X'X of the
+#: centered columns, so the fit warns and goes on as 'auto'; otherwise one element is compared with X's own
+#: (`cd_gram_element_refusal`) and the matrix is used. The one rule of the device and the host column.
+comptime CD_PRECOMPUTE_GIVEN = 3
+#: numpy.allclose(X_offset, 0)'s bound, and numpy.isclose's bounds for a float32 design
+#: (`_check_precomputed_gram_matrix`: rtol 1e-4, atol 1e-5)
+comptime CD_GRAM_MEAN_ATOL = 1e-8
+comptime CD_GRAM_ELEMENT_RTOL = 1e-4
+comptime CD_GRAM_ELEMENT_ATOL = 1e-5
+
+
+def cd_gram_means_are_zero(means: List[Float64]) -> Bool:
+    """(lane w732) Every column mean the fit centers at is 0 to numpy.allclose's bound, so a given Gram matrix is that of
+    the centered design. A NaN mean is not. One pass over the column means, once per fit given a Gram matrix."""
+    for j in range(len(means)):  # small-loop(the columns, at most CD_IDN_GRAM_KERNEL_MAX_COLS)
+        if not abs(means[j]) <= CD_GRAM_MEAN_ATOL:
+            return False
+    return True
+
+
+def cd_gram_element_row(n_cols: Int) -> Int:
+    """The row of the one element `_check_precomputed_gram_matrix` compares."""
+    return n_cols // 2
+
+
+def cd_gram_element_col(n_cols: Int) -> Int:
+    """The column of that element."""
+    return min(n_cols // 2 + 1, n_cols - 1)
+
+
+def cd_gram_element_refusal(n_cols: Int, computed: Float32, matrix: List[Float32]) -> String:
+    """(lane w732) The words that refuse a given n_cols x n_cols Gram matrix, else "": a value that is not finite, or
+    scikit-learn's words when its checked element is not X's own `computed` (numpy.isclose(computed, given): |computed -
+    given| <= atol + rtol |given|, in float64). Once per fit given a Gram matrix, one pass over its at most 65,536 words
+    (serial: less work than waking the host's workers)."""
+    for k in range(len(matrix)):  # small-loop(the matrix, at most CD_IDN_GRAM_KERNEL_MAX_COLS squared)
+        if matrix[k] - matrix[k] != Float32(0.0):  # NaN and the infinities
+            return String("ValueError: precompute contains NaN or infinity.")
+    var given = matrix[cd_gram_element_row(n_cols) * n_cols + cd_gram_element_col(n_cols)]
+    var c = Float64(computed)
+    var g = Float64(given)
+    if abs(c - g) <= CD_GRAM_ELEMENT_ATOL + identical_mul64(CD_GRAM_ELEMENT_RTOL, abs(g)):
+        return String("")
+    return (String("ValueError: Gram matrix passed in via 'precompute' parameter did not pass validation when a single ")
+        + "element was checked - please check that it was computed properly. For element ("
+        + String(cd_gram_element_row(n_cols)) + "," + String(cd_gram_element_col(n_cols)) + ") we computed "
+        + String(computed) + " but the user-supplied value was " + String(given) + ".")
 
 
 def cd_idn_gram_cost_ok(n_rows: Int, n_cols: Int) -> Bool:
@@ -69,6 +119,11 @@ def cd_precompute_refusal(n_cols: Int, precompute: Int) -> String:
         return (String("NotImplementedError: precompute=True runs the Gram-matrix coordinate descent, which holds up to ")
             + String(CD_IDN_GRAM_KERNEL_MAX_COLS) + " features (one coefficient a thread of one block); X has "
             + String(n_cols) + ": pass precompute='auto' or False (the row sweeps reach the same minimizer)")
+    if precompute == CD_PRECOMPUTE_GIVEN and n_cols > CD_IDN_GRAM_KERNEL_MAX_COLS:
+        return (String("NotImplementedError: a Gram matrix given as precompute runs the Gram-matrix coordinate descent, ")
+            + "which holds up to " + String(CD_IDN_GRAM_KERNEL_MAX_COLS) + " features (one coefficient a thread of one "
+            + "block); X has " + String(n_cols) + ": pass precompute='auto' or False (the row sweeps reach the same "
+            + "minimizer)")
     return String("")
 
 
@@ -77,8 +132,9 @@ def cd_idn_gram_shape(n_rows: Int, n_cols: Int, precompute: Int = CD_PRECOMPUTE_
     CD_PRECOMPUTE_TRUE takes them for every design the kernel holds (1 to CD_IDN_GRAM_KERNEL_MAX_COLS columns; a wider
     one is refused before the fit, `cd_precompute_refusal`), CD_PRECOMPUTE_FALSE never takes them, and
     CD_PRECOMPUTE_AUTO (the default, and any other word) leaves the choice to the work rule, the route of every fit
-    before the parameter was served (the same words). One call per fit, on both columns."""
-    if precompute == CD_PRECOMPUTE_TRUE:
+    before the parameter was served (the same words). CD_PRECOMPUTE_GIVEN takes them as True does (lane w732). One call
+    per fit, on both columns."""
+    if precompute == CD_PRECOMPUTE_TRUE or precompute == CD_PRECOMPUTE_GIVEN:
         return n_cols >= 1 and n_cols <= CD_IDN_GRAM_KERNEL_MAX_COLS
     if precompute == CD_PRECOMPUTE_FALSE:
         return False

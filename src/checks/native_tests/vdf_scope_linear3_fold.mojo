@@ -110,12 +110,12 @@ def _host_case(which: Int) raises:
     var pi: List[Int] = [4, 2, 1, 10, 0, 1, 1, 0, 2, 0, 0]  # lane w643: the eighth word, positive; w643b: the ninth, precompute (2 'auto', w643a); w659: the tenth, warm (0); w689: the eleventh, the seed (0)
     var pf: List[Float64] = [0.1, 0.5, 1e-4]
     # a y fold word, then a weights fold word (has_sw on)
-    var ay: List[Int] = [host, fold_x_word(0), host, host, host]
-    var rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(ay.unsafe_ptr()), 5, Int(pi.unsafe_ptr()), 11,
+    var ay: List[Int] = [host, fold_x_word(0), host, host, host, 0]  # the sixth: no given Gram matrix
+    var rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(ay.unsafe_ptr()), 6, Int(pi.unsafe_ptr()), 11,
         Int(pf.unsafe_ptr()), 3, Int(UnsafePointer(to=result)), 0, sink)
     require(rc != 0, "the solver host column read a fold y word")
-    var aw: List[Int] = [host, host, host, host, fold_x_word(1)]
-    rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(aw.unsafe_ptr()), 5, Int(pi.unsafe_ptr()), 11,
+    var aw: List[Int] = [host, host, host, host, fold_x_word(1), 0]
+    rc = solver_ops_host_v1(SV_OP_CD_FIT, Int(aw.unsafe_ptr()), 6, Int(pi.unsafe_ptr()), 11,
         Int(pf.unsafe_ptr()), 3, Int(UnsafePointer(to=result)), 0, sink)
     require(rc != 0, "the solver host column read a fold weights word")
     _ = result  # lane w697: written by the calls above through its address

@@ -15,11 +15,14 @@ the bridge's `(mode, vendor)` of the connected solver image
 operations with no independent numerical work to split.
 
 Request layouts (a: addresses, p: Int words, f: Float64 words):
-  SV_OP_CD_FIT      a [x, y, coef, info (2 words: intercept, dual_gap_), sample_weight (0: none)]
+  SV_OP_CD_FIT      a [x, y, coef, info (2 words: intercept, dual_gap_), sample_weight (0: none),
+                       gram (0: none; lane w732: precompute 3, the n_cols x n_cols float32 matrix; info then holds a
+                       third word, 1 when the fit put the matrix aside)]
                     p [n_rows, n_cols, fit_intercept, epochs, shuffle, has_sample_weight, row_major,
                        positive (lane w643: scikit-learn's positive=True, 0 or 1),
                        precompute (lane w643b; lane w643a: 0 False, never a Gram route; 1 True, the Gram
-                       sweeps; 2 'auto', the work rule: solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*),
+                       sweeps; 2 'auto', the work rule; lane w732: 3, the matrix at `gram`:
+                       solver/impl/cd_gram_rule.mojo CD_PRECOMPUTE_*),
                        warm (lane w659: scikit-learn's warm_start=True, 0 or 1: `coef` holds the starting
                        coefficients and is read; 0, the default, starts from zero and never reads it),
                        seed (lane w689: the random_state of shuffle = selection='random', its low 32 bits seed
@@ -74,7 +77,7 @@ def sv_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     var want_p: Int
     var want_f: Int
     if operation == SV_OP_CD_FIT:
-        want_a = 5
+        want_a = 6  # lane w732: the sixth address is a given Gram matrix
         want_p = 11  # lane w643: the eighth word is positive; lane w643b: the ninth precompute; lane w659: the tenth warm; lane w689: the eleventh the seed
         want_f = 3
     elif operation == SV_OP_CD_PREDICT:
@@ -139,13 +142,14 @@ def solver_cd_fit_call(entry: NativeDescriptorCall, x: Int, y: Int, coef: Int, i
                        n_rows: Int, n_cols: Int, fit_intercept: Bool, epochs: Int, shuffle: Bool,
                        row_major: Bool, alpha: Float64, l1_ratio: Float64, tol: Float64,
                        positive: Bool = False, precompute: Int = CD_PRECOMPUTE_AUTO,
-                       warm: Bool = False, seed: Int = 0) raises -> Int:
+                       warm: Bool = False, seed: Int = 0, gram: Int = 0) raises -> Int:
     """`cd_fit` through an operations entry: n_iter. The caller keeps every
     addressed buffer alive until the call returns. `positive`: scikit-learn's positive=True (lane w643);
     `precompute`: the route word (lane w643b; lane w643a: CD_PRECOMPUTE_FALSE / _TRUE / _AUTO); `warm` (lane w659:
     scikit-learn's warm_start=True): the fit starts from the `n_cols` words at `coef` instead of zeros; `seed` (lane
-    w689): the random_state of `shuffle` (selection='random')."""
-    var addresses: List[Int] = [x, y, coef, info, sample_weight]
+    w689): the random_state of `shuffle` (selection='random'); `gram` (lane w732): the n_cols x n_cols float32 words of a
+    given Gram matrix, 0 none (then `info` holds three words)."""
+    var addresses: List[Int] = [x, y, coef, info, sample_weight, gram]
     var ints: List[Int] = [n_rows, n_cols, Int(fit_intercept), epochs, Int(shuffle),
                            Int(sample_weight != 0), Int(row_major), Int(positive), precompute, Int(warm), seed]
     var floats: List[Float64] = [alpha, l1_ratio, tol]

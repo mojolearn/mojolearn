@@ -1,16 +1,15 @@
 diff --git a/solver/host/cd_oracle.mojo b/solver/host/cd_oracle.mojo
 --- a/solver/host/cd_oracle.mojo
 +++ b/solver/host/cd_oracle.mojo
-@@ -100,7 +100,7 @@
+@@ -100,6 +100,6 @@
  )
  # lane w689 (selection='random'): THE ONE DRAW of the coordinate order, shared with the device (a pure function of
  # integers; the host column's sweeps around it are written here on their own)
 -from solver.impl.cd_selection import cd_fill_random_order
 +from solver.impl.cd_selection import cd_fill_random_order, cd_random_coordinate
-
- comptime SAB_NO_FTZ_RESID = is_defined["MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID"]()
-
-@@ -517,7 +517,8 @@
+ from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix, the one rule of both columns
+     cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row, cd_gram_means_are_zero,
+@@ -567,7 +567,8 @@
              var g_coef_max = Float32(0.0)
              var g_diff_max = Float32(0.0)
              comptime if RANDOM:
@@ -20,7 +19,7 @@ diff --git a/solver/host/cd_oracle.mojo b/solver/host/cd_oracle.mojo
              for jv in range(d):
                  var j = jv
                  comptime if RANDOM:
-@@ -580,7 +581,8 @@
+@@ -630,7 +631,8 @@
          var coef_max = Float32(0.0)
          var diff_max = Float32(0.0)
          comptime if RANDOM:
