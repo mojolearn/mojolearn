@@ -926,6 +926,27 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
         *n = INTEGER(dim)[0];
         *cols = INTEGER(dim)[1];
     }
+    if (TYPEOF(dim) == INTSXP && XLENGTH(dim) > 2) {
+        /* lane w711: a y of rank 3 or more (an NN block's grad_output, rows x steps x features) AS R HOLDS IT, one
+         * strided descriptor as a rank-3 X is (ml_x): the core reads it beside an X of that rank or refuses its rank in
+         * its words. Was: R/model.R `.ml_y` transposed it into a row-major matrix (aperm, matrix, t: three copies) */
+        int r = (int)XLENGTH(dim);
+        int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0}, rest = 1;
+        for (int a = 0; a < r && a < 8; a++) {  /* driver-loop: over y's axes (at most 8) */
+            ext[a] = INTEGER(dim)[a];
+            if (a > 0) rest *= ext[a];
+        }
+        int real = TYPEOF(y) == REALSXP;
+        mojolearn_strided *d = ml_strided(
+            real ? (const void *)REAL(y) : TYPEOF(y) == INTSXP ? (const void *)INTEGER(y) : (const void *)LOGICAL(y),
+            real ? MOJOLEARN_DTYPE_F64 : MOJOLEARN_DTYPE_I32, real ? 0 : MOJOLEARN_STRIDED_INT_NA, r < 8 ? r : 8, ext,
+            real ? (int64_t)sizeof(double) : (int64_t)sizeof(int), 1);
+        d->rank = r;  /* (a rank above 8 keeps its rank word: the core refuses it in its words) */
+        *n = ext[0];
+        *cols = rest;
+        *dtype = MOJOLEARN_LAYOUT_STRIDED;
+        return (const void *)d;
+    }
     if (TYPEOF(y) == LGLSXP) {
         /* thin5-g2 (thin4-core D2, ABI 15 MOJOLEARN_DTYPE_BOOL32): R's logical AS R HOLDS IT, its 4-byte storage by
          * pointer (no copy): a classifier's labels (classes_ and predict answer BOOL32, an R logical), a regressor's

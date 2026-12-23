@@ -509,6 +509,11 @@ test_that("a fit's y [n] against [n, 1]", {
   expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=1 shape=3"))
   m <- fit(linear_regression(), X, matrix(c(1, 2, 3), ncol = 1))
   expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "rank=2 shape=3x1"))
+  # (lane w711: a y of rank 3 goes as R holds it, its first axis fastest, never transposed in R)
+  y3 <- array(as.double(1:24), c(2L, 3L, 4L))
+  m <- fit(linear_regression(), y3, y3)
+  expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "dtype=F64", "rank=3 shape=2x3x4",
+                  "strides=8,16,48", "sum=300"))
 })
 
 test_that("a method output the core marks absent is left out: kneighbors(return_distance = FALSE) is the indices", {

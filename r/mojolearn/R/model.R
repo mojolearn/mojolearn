@@ -1265,14 +1265,9 @@ is_live <- function(model) {
   # it, read value by value by the glue (`ml_text`); the core refuses a value that is no string among the labels in
   # np.unique's words. A data frame is no list of labels.
   if (is.list(y) && !is.data.frame(y) && is.null(dim(y))) return(y)
-  if ((is.numeric(y) || is.logical(y)) && length(dim(y)) > 2L) {
-    # lane w56-r (run 2, p3nn3_properties_fixed15_cpu: TransformerBlock.backward(x, dy of (2, 3, 8)): got R's "y must be
-    # a numeric or logical vector or matrix", want the core's refusal): a y of rank 3 or more is the C caller's
-    # (rows, the rest) block in row-major order, the matrix whose row i holds y[i, ...] with the last axis fastest (one
-    # copy, on this path only); was refused here, an adapter check
-    d <- dim(y)
-    y <- t(matrix(aperm(y, rev(seq_along(d))), nrow = prod(d[-1L])))
-  }
+  # a y of rank 3 or more (TransformerBlock.backward's dy of (2, 3, 8)) goes as R holds it, as a rank-3 X does (the glue's
+  # ml_y: one strided descriptor); the core takes or refuses the rank (lane w711: the aperm / matrix / t copies deleted)
+  if (length(dim(y)) > 2L && (is.double(y) || is.integer(y) || is.logical(y))) return(y)
   if (!(is.numeric(y) || is.logical(y)) || (!is.null(dim(y)) && length(dim(y)) != 2L)) {
     stop("y must be a numeric or logical vector or matrix, a character vector, a factor or a list of strings",
          call. = FALSE)
