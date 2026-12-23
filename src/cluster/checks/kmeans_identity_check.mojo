@@ -237,6 +237,7 @@ def check_pinned_fold_shape() raises:
     ctx.synchronize()
     download_host_into[DType.float32](ctx, out, hout)
     ctx.synchronize()
+    _ = len(a)  # read by the launch drained above
     var got = hout.unsafe_ptr().unsafe_load(0)
 
     comptime if IDENTICAL_BUILD:

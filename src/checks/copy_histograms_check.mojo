@@ -86,7 +86,7 @@ def check_copy_histograms() raises:
     var out = ctx.enqueue_create_host_buffer[DType.float32](cells)
     download_host_into[DType.float32](ctx, hist, out)
     ctx.synchronize()
-    _ = len(left)  # read by the launch drained above
+    _ = len(left) + len(right)  # read by the launch drained above
 
     var copied_wrong = 0
     var source_wrong = 0

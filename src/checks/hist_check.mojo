@@ -527,7 +527,7 @@ def check_half_byte_histogram() raises:
     ctx.synchronize()
     # read by the launches drained above
     _ = len(cindex) + len(bins) + len(p_off) + len(p_sz) + len(p_ids) + len(stats)
-    _ = len(fold_off) + len(grp_off) + len(grp_sz) + len(hb_acc)
+    _ = len(folds) + len(fold_off) + len(grp_off) + len(grp_sz) + len(hb_acc)
 
     print("  8 features x 4 folds, 64 rows, stat 1.0")
     print("  expected every (feature, fold) cell: 16.0")
@@ -1543,8 +1543,8 @@ def check_one_byte_bits[bits: Int](n_stats: Int = 1, rows_per_fold: Int = 10, sc
     download_host_into[DType.float32](ctx, sums, out)
     ctx.synchronize()
     # read by the launches drained above
-    _ = len(cindex) + len(bins) + len(p_off) + len(p_sz) + len(p_ids)
-    _ = len(fold_off) + len(grp_off) + len(grp_sz) + len(acc_unused)
+    _ = len(cindex) + len(bins) + len(p_off) + len(p_sz) + len(p_ids) + len(stats)
+    _ = len(folds) + len(fold_off) + len(grp_off) + len(grp_sz) + len(acc_unused)
 
     print(
         "  4 features x",

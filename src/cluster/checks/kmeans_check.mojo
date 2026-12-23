@@ -790,7 +790,7 @@ def check_fused_reduction_across_lanes() raises:
     var hk = ctx.enqueue_create_host_buffer[DType.uint32](n)
     download_host_into[DType.uint32](ctx, okey, hk)
     ctx.synchronize()
-    _ = len(c) + len(xn) + len(cn) + len(oval)  # read or written by the launches drained above
+    _ = len(x) + len(c) + len(xn) + len(cn) + len(oval)  # read or written by the launches drained above
 
     var wrong = 0
     var spread = List[Int]()
@@ -2606,7 +2606,7 @@ def check_scalable_sampling_selection() raises:
     download_host_into[DType.uint32](ctx, sab_index, h_sab)
     ctx.synchronize()
     # read or written by the launches and copies drained above
-    _ = len(is_centroid) + len(csum) + len(sel_index) + len(sab_index)
+    _ = len(is_centroid) + len(flags) + len(csum) + len(sel_index) + len(sab_index)
     for e in range(sab_sel):
         var got = Int(h_sab.unsafe_ptr().unsafe_load(e))
         if got % 3 == 0:

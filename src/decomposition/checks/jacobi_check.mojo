@@ -813,6 +813,7 @@ def check_jacobi_fold_shape() raises:
     download_host_into[DType.float32](ctx, op, hp)
     download_host_into[DType.float32](ctx, ol, hl)
     ctx.synchronize()
+    _ = len(a)  # read by the launch drained above
     var pinned = hp.unsafe_ptr().unsafe_load(0)
     var library = hl.unsafe_ptr().unsafe_load(0)
 
