@@ -558,6 +558,29 @@ def test_each_call_of_a_multi_call_test_is_judged_by_its_index():
         "    lane.expect_calls.append(-1)", "    lane.expect_calls.append(1)", "    lane.expect_calls.append(1)"]
 
 
+def test_the_forms_a_flag_of_predict_selects_answer_several_targets_on_a_last_axis():
+    # w723, run r23 (identity.gpr-two-targets): scikit-learn's _gpr.py predict after a fit on (n, targets): y_std is
+    # (n, targets), y_cov (n, n, targets); a method no flag of predict selects keeps the shape the schema states
+    def named(name, *outputs):
+        return {"name": name, "op": "PREDICT", "inputs": [{"name": "X", "shape": "[n,d]", "optional": False}],
+                "outputs": [{"name": o, "kind": "data", "dtype": "F32", "shape": shape, "rank": shape.count(",") + 1}
+                            for o, shape in outputs]}
+    predict = dict(REG_MANIFEST["methods"][1], squeeze_single_output=True, python_flags={
+        "flags": [{"name": "return_std", "method": "predict_std"}, {"name": "return_cov", "method": "predict_cov"}]})
+    reg = dict(REG_MANIFEST, methods=[REG_MANIFEST["methods"][0], predict, named("predict_std", ("std", "[n]")),
+                                      named("predict_cov", ("cov", "[n,n]")), named("other", ("rows", "[n]"))])
+    x = {"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0.0, 1.0, 2.0]}
+
+    def shapes(columns):
+        y = {"key": "y", "dtype": "F32", "shape": [3, columns], "data": [0.0] * (3 * columns)}
+        lane = _reg_lane(calls=[{"method": "fit", "arrays": [x, y]}]
+                         + [{"method": m, "arrays": [x]} for m in ("predict_std", "predict_cov", "other")])
+        expects, _undecided, _why = T._lane_schema_expects(lane, {}, {"Reg": reg}, {}, {"shared": FIXTURE})
+        return {e["of"]: e["shape"] for e in expects if "shape" in e}
+    assert shapes(2) == {"std": [3, 2], "cov": [3, 3, 2], "rows": [3]}
+    assert shapes(1) == {"std": [3], "cov": [3, 3], "rows": [3]}
+
+
 def test_a_fit_output_is_judged_as_a_call_output():
     # fit_transform's output from the lane's own arrays (n bound by X's rows); a dst the lane gives: its dtype and
     # shape are the caller's, only finite stays
