@@ -46,6 +46,10 @@ from decomposition.function_rows_tridiag import fn_tridiag_route_serves, fn_trid
 from decomposition.function_rows_eig_general import (
     fn_eig_general_route_serves, fn_eig_general_route, FN_EIG_GENERAL_ROUTE_TABLES,
 )
+# lane w746: linalg's matrix functions and equations, structured solves and special matrices (the decomposition unit)
+from decomposition.function_rows_linalg_matrix import (
+    fn_linalg_matrix_route_serves, fn_linalg_matrix_route, FN_LINALG_MATRIX_ROUTE_TABLES,
+)
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the series unit serves it)
@@ -172,6 +176,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_tridiag_route(table)
     if fn_eig_general_route_serves(table):
         return fn_eig_general_route(table)
+    if fn_linalg_matrix_route_serves(table):
+        return fn_linalg_matrix_route(table)
     if fn_f3a_route_serves(table):
         return fn_f3a_route(table)
     if fn_special_lse_route_serves(table):
@@ -261,6 +267,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
+        + ", " + FN_LINALG_MATRIX_ROUTE_TABLES
         + ", " + FN_FFT_ROUTE_TABLES + ", " + FN_SPECIAL_LSE_ROUTE_TABLES + ", " + FN_ARRAY_CUM_ROUTE_TABLES + ", "
         + FN_F3B_ROUTE_TABLES + ", " + FN_F4_ROUTE_TABLES + ", " + FN_F5_ROUTE_TABLES + ", "
         + CONF_FN_ABI + ", " + FN_F6C_ROUTE_TABLES + ", " + RS_FN_ABI + ", " + FN_F6B_ROUTE_TABLES + ", " + FN_F7_ROUTE_TABLES + ", " + FN_CLUSTER_ROUTE_TABLES + ", " + FN_HIERARCHY_ROUTE_TABLES + ", " + FN_F8_ROUTE_TABLES
