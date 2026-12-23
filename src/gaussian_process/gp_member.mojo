@@ -124,7 +124,8 @@ from gaussian_process.gp_native_fit_summary import GPCFitSummary
 from gaussian_process.gp_schema import gp_spec_is_state, gp_spec_counts, GP_SPEC_HEAD
 from gaussian_process.gp_schema import gp_compound_parts, GP_SPEC_COMPOUND  # lane w708b
 from gaussian_process.gp_schema import (  # lane w737
-    GP_TARGET_FIRST, GP_TARGET_NONE, GP_TARGET_SCALES, gp_spec_of_node, gp_target_values,
+    GP_TARGET_FIRST, GP_TARGET_NONE, GP_TARGET_SCALES, gp_spec_hyper_json, gp_spec_of_node, gp_spec_reads_vectors,
+    gp_target_values,
 )
 from gaussian_process.gp_leaf_cells import GP_K_DOT, GP_K_PAIRWISE, GP_K_POW
 from gaussian_process.gp_native_api import (
@@ -245,6 +246,8 @@ comptime _B_KERNEL_VALUES = MEMBER_BLOCK_FAMILY + 27
 comptime _B_KERNEL_GRADIENT = MEMBER_BLOCK_FAMILY + 28
 comptime _B_KERNEL_STATIONARY = MEMBER_BLOCK_FAMILY + 29
 comptime _B_KERNEL_CLONE = MEMBER_BLOCK_FAMILY + 30
+#: its `hyperparameters` (gp_schema.mojo `gp_spec_hyper_json`), by name only
+comptime _B_KERNEL_HYPER = MEMBER_BLOCK_FAMILY + 31
 #: lane w708b: a CompoundKernel's `kernels`, by name only: kernel k's specification words at + 2 k (`_compound_export`)
 comptime _B_COMPOUND_KERNELS = MEMBER_BLOCK_FAMILY + 40
 comptime _GPC_BLOCKS = 11
@@ -362,6 +365,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     var kernel_shape: List[Int]
     var kernel_said: List[UInt8]
     var kernel_made: List[Int64]
+    var kernel_text: List[UInt8]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -429,6 +433,7 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.kernel_shape = List[Int]()
         self.kernel_said = List[UInt8]()
         self.kernel_made = List[Int64]()
+        self.kernel_text = List[UInt8]()
 
     def clear(mut self):
         self.fitted = False
@@ -2419,6 +2424,8 @@ def _compound_export(slot: _Slot, call: _Call) raises:
         slot[].scalars[0] = slot[].params[0]
         for k in range(kernels):  # small-loop(the compound's kernels: each one's free values)
             slot[].scalars[1] = slot[].scalars[1] + slot[].params[parts[2 * k] + 3]
+            if gp_spec_reads_vectors(slot[].params, parts[2 * k], parts[2 * k + 1]):
+                slot[].scalars[7] = 1.0
         slot[].scalars[6] = Float64(kernels)
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif block == _B_SPEC_THETA:
@@ -2451,7 +2458,8 @@ def _compound_export(slot: _Slot, call: _Call) raises:
 def _spec_export(slot: _Slot, call: _Call) raises:
     """A kernel specification's blocks (lane M-GP; Python's Kernel properties, bindings/mojolearn/_gp_impl.py:
     n_dims, theta, bounds, computed as the door computes them, bindings/gp_kernel_public_native_door.mojo
-    `gp_kernel_operation`): SCALARS (16 float64: kind, n_dims, N, S, F, B, then 0); _B_SPEC_THETA the natural log of
+    `gp_kernel_operation`): SCALARS (16 float64: kind, n_dims, N, S, F, B, 0, requires_vector_input, then 0; a
+    CompoundKernel's word 6 is its kernel count); _B_SPEC_THETA the natural log of
     every free value in postfix order (a free node's parameter, or its length scales) by `_kernel_log` (the door's,
     with its math-domain refusal); _B_SPEC_BOUNDS the log of each free value's (low, high). By index: 0 SCALARS,
     1 theta, 2 bounds. Computed per export (a handful of words, never per row)."""
@@ -2476,6 +2484,7 @@ def _spec_export(slot: _Slot, call: _Call) raises:
         slot[].scalars[3] = Float64(s)
         slot[].scalars[4] = Float64(f)
         slot[].scalars[5] = Float64(b)
+        slot[].scalars[7] = 1.0 if gp_spec_reads_vectors(slot[].params, 0, len(slot[].params)) else 0.0
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, _SCALARS, MEMBER_F64)
     elif block == _B_SPEC_THETA:
         # a spec state never fits: its `theta` list holds the logs (the fitted regressor's theta_ is another state's)
@@ -2714,6 +2723,19 @@ def _spec_query_export(slot: _Slot, call: _Call) raises -> Bool:
         if len(slot[].kernel_made) != 2:
             raise Error("member ABI: this Gp kernel answered no such query yet")
         call[].dst = MemberMatrix(Int(slot[].kernel_made.unsafe_ptr()), 1, 2, MEMBER_I64)
+        return True
+    if block == _B_KERNEL_HYPER:
+        # `hyperparameters` (one NUL-ended value). scikit-learn's CompoundKernel lists none of its kernels'
+        var text = String("[")
+        if Int(slot[].params[0]) != GP_SPEC_COMPOUND:
+            gp_spec_hyper_json(slot[].params, 0, len(slot[].params), text)
+        text += "]"
+        var kept = List[UInt8](capacity=text.byte_length() + 1)
+        for byte in text.as_bytes():  # small-loop(a few hundred bytes, once per read of the attribute)
+            kept.append(byte)
+        kept.append(UInt8(0))
+        slot[].kernel_text = kept^
+        call[].dst = MemberMatrix(Int(slot[].kernel_text.unsafe_ptr()), 1, len(slot[].kernel_text), MEMBER_U8)
         return True
     return False
 

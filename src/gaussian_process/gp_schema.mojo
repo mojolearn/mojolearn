@@ -225,6 +225,79 @@ def gp_kernel_table_malformed(kinds: List[Int], params: List[Float64], lengths: 
     return depth != 1
 
 
+def gp_spec_hyper_json(words: List[Float64], at: Int, count: Int, mut text: String) raises:
+    """scikit-learn's `kernel.hyperparameters` of the kernel whose canonical words are `words[at : at + count]`: one JSON
+    object {"name", "value_type", "bounds", "n_elements", "fixed"} each, in the kernel's order (a pair's k1 then k2,
+    `k1__` and `k2__` before their names, `kernel__` under an Exponentiation; a leaf's by name), the fixed ones too with
+    the bounds "fixed", appended to `text` with commas between. Once per read of the attribute."""
+    var counts = gp_spec_counts(words, at, count)
+    var n = counts[0]
+    var kinds = at + GP_SPEC_HEAD
+    var lengths = kinds + 2 * n
+    var targets = kinds + 3 * n + counts[1]
+    # each node's prefix, from the root down: of a postfix table read backwards a node comes before its operands, the
+    # second operand first
+    var prefixes = List[String](length=n, fill=String(""))
+    var owed: List[String] = [String("")]
+    for i in range(n - 1, -1, -1):  # small-loop(the kernel's nodes)
+        var own = owed.pop()
+        var code = Int(words[kinds + i])
+        if code == _GP_K_SUM or code == _GP_K_PROD:
+            owed.append(own + "k1__")
+            owed.append(own + "k2__")
+        elif code == _GP_K_POW:
+            owed.append(own + "kernel__")
+        prefixes[i] = own^
+    var bound = targets + n
+    for i in range(n):  # small-loop(the kernel's nodes)
+        var code = Int(words[kinds + i])
+        var target = Int(words[targets + i])
+        var names: List[String] = [String("length_scale")]
+        var elements = 1
+        if code == _GP_K_SUM or code == _GP_K_PROD or code == _GP_K_POW:
+            continue
+        elif code == _GP_K_CONST:
+            names[0] = "constant_value"
+        elif code == _GP_K_WHITE:
+            names[0] = "noise_level"
+        elif code == _GP_K_TANIMOTO or code == _GP_K_MINMAX:
+            names[0] = "variance"
+        elif code == _GP_K_DOT:
+            names[0] = "sigma_0"
+        elif code == _GP_K_PAIRWISE:
+            names[0] = "gamma"
+        elif code == _GP_K_RATQUAD:
+            names = [String("alpha"), String("length_scale")]
+        elif code == _GP_K_EXPSINE:
+            names = [String("length_scale"), String("periodicity")]
+        else:
+            elements = Int(words[lengths + i])  # an RBF's or a Matern's length scales
+        for k in range(len(names)):  # small-loop(a leaf's one or two hyperparameters)
+            var free = target == GP_TARGET_PARAMETER or target == GP_TARGET_SCALES or target == GP_TARGET_FIRST + k
+            if text.byte_length() > 1:
+                text += ", "
+            text += '{"name": "' + prefixes[i] + names[k] + '", "value_type": "numeric", "bounds": '
+            if free:
+                for e in range(elements):  # small-loop(one pair a value)
+                    text += "[[" if e == 0 else ", ["
+                    text += String(words[bound]) + ", " + String(words[bound + 1]) + "]"
+                    bound += 2
+                text += "]"
+            else:
+                text += '"fixed"'
+            text += ', "n_elements": ' + String(elements) + ', "fixed": ' + ("false" if free else "true") + "}"
+
+
+def gp_spec_reads_vectors(words: List[Float64], at: Int, count: Int) raises -> Bool:
+    """scikit-learn's `kernel.requires_vector_input`: a leaf other than a ConstantKernel or a WhiteKernel."""
+    var n = gp_spec_counts(words, at, count)[0]
+    for i in range(n):  # small-loop(the kernel's nodes)
+        var code = Int(words[at + GP_SPEC_HEAD + i])
+        if code != _GP_K_CONST and code != _GP_K_WHITE and code != _GP_K_SUM and code != _GP_K_PROD and code != _GP_K_POW:
+            return True
+    return False
+
+
 def gp_compound_parts(words: List[Float64]) raises -> List[Int]:
     """Where each kernel of a CompoundKernel's canonical words begins, [first word, word count] per kernel, each
     checked as a kernel's (`gp_spec_counts`). Refused in words otherwise."""

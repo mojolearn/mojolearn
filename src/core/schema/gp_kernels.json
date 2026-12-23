@@ -50,7 +50,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -76,7 +78,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -103,7 +107,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -134,7 +140,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -160,7 +168,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -186,7 +196,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -218,7 +230,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, k1's then k2's."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -250,7 +264,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, k1's then k2's."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -277,6 +293,8 @@
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters of all the kernels (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, one kernel's after another's."},
         {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."},
         {"name": "kernels", "state": true, "block": "FAMILY+40", "list": {"count_at": 6, "step": 2}, "shape": "scalar", "dtype": "I64", "note": "decision (d): each a kernel SPECIFICATION state the caller owns (gaussian_process/gp_member.mojo `_compound_export`)", "doc": "The kernels, in order."}
       ]
     },
