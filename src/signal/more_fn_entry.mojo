@@ -53,7 +53,7 @@ from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbe
 from signal.table_windows import TW_CHEBYSHEV, TW_COSINE, TW_KAISER_DERIVED, TW_TAYLOR, table_window
 from signal.windows import WIN_BOXCAR, WIN_EXPONENTIAL, WIN_GENERAL_HAMMING, WinSpec
 
-comptime MO_ABI ="mojolearn.signal.more.v1"
+comptime MO_ABI = "mojolearn.signal.more.v1"
 comptime MO_OPERATION_COUNT = 55
 comptime MO_OPERATIONS = "0 fftconvolve -;1 oaconvolve -;2 deconvolve -;3 sepfir2d -;4 minimum_phase -;5 check_COLA -;6 check_NOLA -;7 find_peaks -;8 peak_prominences -;9 peak_widths -;10 argrelextrema -;11 argrelmin -;12 argrelmax -;13 wiener -;14 hilbert -;15 hilbert2 -;16 envelope -;17 resample -;18 czt -;19 zoom_fft -;20 unit_impulse -;21 max_len_seq -;22 lsim -;23 impulse -;24 step -;25 dlsim -;26 dimpulse -;27 dstep -;28 freqresp -;29 bode -;30 cont2discrete -;31 boxcar -;32 triang -;33 parzen -;34 bohman -;35 blackman -;36 nuttall -;37 blackmanharris -;38 flattop -;39 bartlett -;40 hann -;41 barthann -;42 hamming -;43 cosine -;44 kaiser -;45 gaussian -;46 general_gaussian -;47 tukey -;48 exponential -;49 lanczos -;50 general_hamming -;51 general_cosine -;52 taylor -;53 chebwin -;54 kaiser_bessel_derived -"
 

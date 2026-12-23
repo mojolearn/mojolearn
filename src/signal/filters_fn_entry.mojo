@@ -47,7 +47,7 @@ from signal.result_put import put_complex, put_f64, put_i64, put_int, put_number
 from signal.sig_math import C64, PI64, m64
 from signal.windows import WIN_KAISER, WinSpec
 
-comptime FI_ABI ="mojolearn.signal.filters.v1"
+comptime FI_ABI = "mojolearn.signal.filters.v1"
 comptime FI_OPERATION_COUNT = 43
 comptime FI_OPERATIONS = "0 iirfilter -;1 ellip -;2 bessel -;3 iirdesign -;4 buttord -;5 cheb1ord -;6 cheb2ord -;7 ellipord -;8 buttap -;9 cheb1ap -;10 cheb2ap -;11 ellipap -;12 besselap -;13 bilinear -;14 lp2lp -;15 lp2hp -;16 lp2bp -;17 lp2bs -;18 bilinear_zpk -;19 lp2lp_zpk -;20 lp2hp_zpk -;21 lp2bp_zpk -;22 lp2bs_zpk -;23 kaiserord -;24 kaiser_beta -;25 kaiser_atten -;26 firwin2 -;27 firls -;28 remez -;29 tf2zpk -;30 tf2sos -;31 sos2zpk -;32 tf2ss -;33 ss2tf -;34 zpk2ss -;35 ss2zpk -;36 normalize -;37 residue -;38 residuez -;39 invres -;40 invresz -;41 unique_roots -;42 lfiltic -"
 comptime FI_ADDRESSES = 8

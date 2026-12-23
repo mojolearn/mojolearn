@@ -44,7 +44,7 @@ from x_fft.host.r2r_host import hankel_run_host, r2r_run_host
 from x_fft.r2r_body import cloggamma_words, r2r_pass_length
 from x_fft.r2r_plan import HankelProgram, R2rPass, R2rProgram
 
-comptime RF_ABI ="mojolearn.fft.real.v1"
+comptime RF_ABI = "mojolearn.fft.real.v1"
 comptime RF_OPERATION_COUNT = 13
 comptime RF_OPERATIONS = "0 dct -;1 idct -;2 dst -;3 idst -;4 dctn -;5 idctn -;6 dstn -;7 idstn -;8 fht -;9 ifht -;10 fhtoffset -;11 next_fast_len -;12 prev_fast_len -"
 comptime RF_ADDRESSES = 3
