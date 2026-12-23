@@ -57,14 +57,15 @@ the histogram where they stream 66%, so the sampling buys accuracy here
 and buys accuracy AND about a third of the histogram time there. That is
 the whole of the difference and it is a real one to close.
 
-THE ONE PLACE THE ANSWER COULD DIVERGE, and it cannot today: a score-side
-test that counts ROWS rather than summing WEIGHTS would see the filtered
-count on their side and the full count on ours. `min_data_in_leaf` is
-that test, and it is NOT WIRED in this implementation's searcher -- grep
-`greedy_search_helper.mojo` for it and there is nothing. **If
-`min_data_in_leaf` is ever wired, this deviation stops being
-output-identical and the filter becomes required.** That sentence is the
-whole reason this paragraph exists.
+THE ONE PLACE THE ANSWER DIVERGES: a test that counts ROWS rather than
+summing WEIGHTS sees the filtered count on their side and the full count
+on ours. `min_data_in_leaf` is that test, wired in the non-symmetric
+searcher (Depthwise, Lossguide). scikit-learn's classes, whose
+`min_samples_split` it is, count the drawn rows (lane w707b:
+`GbdtStageOptions.drawn_rows`, NS_VARIANT_DRAWN,
+greedy_subsets_searcher/kernel/drawn_rows.mojo). The booster's own
+`min_data_in_leaf` under a Bernoulli bootstrap still counts every row of
+the partition, the ones the draw left out included.
 
 ONE kernel where they launch three. Theirs: `BayesianBootstrapImpl` over
 a ones buffer, then `MultiplyVector` twice (der, weights). Ours folds the

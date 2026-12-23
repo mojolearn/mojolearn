@@ -175,6 +175,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `min_weight_fraction_leaf` or `max_leaf_nodes` set, which were refused there or gave symmetric trees;
   `interaction_cst` is served with them. With `subsample` below 1, `min_weight_fraction_leaf` is of the weight each tree
   drew.
+- **`GradientBoostingClassifier` and `HistGradientBoostingClassifier` over more than two classes start at the log of
+  each class's (weighted) share**, as scikit-learn does, instead of at 0 (`init='zero'` keeps 0), and `init_` predicts
+  one starting score per class. `HistGradientBoostingRegressor(loss='poisson')` starts at the log of the mean target.
+  `GradientBoosting(boost_from_average=True)` is served for the MultiClass and Poisson losses.
+- **`min_samples_split` of `GradientBoostingClassifier` and `GradientBoostingRegressor`** counts, with `subsample`
+  below 1, the rows a tree drew, and a tree whose rows are fewer than it is one leaf, both as in scikit-learn.
+- **`oob_scores_`, `oob_improvement_` and `oob_score_` of a `GradientBoostingClassifier` over more than two classes** are
+  the multinomial loss over every class; the last class was left out of it.
+- **`tree_.impurity` of a `DecisionTreeRegressor(criterion='poisson')`** is each node's half Poisson deviance.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
   solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'

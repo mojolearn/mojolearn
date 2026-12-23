@@ -142,14 +142,14 @@ def recursion_trees(plan: MemberPlan, state: Int, name: String) raises -> Recurs
     # scikit-learn's traversal of a tree of several outputs reads its first one
     s.mean = List[Float64](length=nodes, fill=0.0)
     var values = _F32P(unsafe_from_address=leaves.data)
-    for i in range(nodes):  # driver-loop: over the forest's nodes (model data)
+    for i in range(nodes):  # driver-loop: over tree nodes (the forest's)
         s.mean[i] = Float64(values[i * k])
     var counts = _view(plan, state, FM_BLOCK_NODE_COUNTS, name, MEMBER_I32, "node counts")
     if counts.rows * counts.cols != nodes:
         raise Error("RuntimeError: mojolearn core: " + name + "'s node counts differ from its nodes")
     s.weight = List[Float64](length=nodes, fill=0.0)
     var held = _I32P(unsafe_from_address=counts.data)
-    for i in range(nodes):  # driver-loop: over the forest's nodes (model data)
+    for i in range(nodes):  # driver-loop: over tree nodes (the forest's)
         s.weight[i] = Float64(Int(held[i]))
     s.divisor = Float64(len(s.offsets) - 1)
     return s^
@@ -184,7 +184,7 @@ def recursion_prepare(mut s: RecursionTrees, features: List[Int], boosting: Bool
                        imm boosting}:
         var base = Int(off[t])
         var size = Int(off[t + 1]) - base
-        for back in range(size):  # driver-loop: over one tree's nodes, the last first
+        for back in range(size):  # driver-loop: over tree nodes (one tree's, the last first)
             var i = size - 1 - back
             var l = Int(lef[base + i])
             if l < 0:
@@ -246,7 +246,7 @@ def recursion_average(s: RecursionTrees, features: List[Int], grid: List[Float64
                 var base = Int(off[t])
                 nodes.append(base)
                 parts.append(1.0)
-                while len(nodes) > 0:  # small-loop(the features' splits the point meets)
+                while len(nodes) > 0:  # driver-loop: over tree nodes (those the grid point reaches)
                     var at = nodes.pop()
                     var part = parts.pop()
                     if below[at] == 0:
