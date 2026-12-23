@@ -36,6 +36,8 @@ Every product is `_nd_mul`, every sum an ascending fold from +0.0.
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, _nd_nan
 from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_clamp, opt_is_nan
 from optimize.objective_body import opt_objective
+# lane w774: Nelder-Mead's arithmetic and decisions, shared with the distributions' fits (x_prep/stats_fit.mojo)
+from optimize.nelder_mead_cells import NM_EXPAND, NM_OUTSIDE, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
 # lane nf-leftovers-2 (2026-12-02): the constrained method (SLSQP's class)
 from optimize.slsqp_body import opt_slsqp, opt_slsqp_rows, opt_slsqp_scratch
 from optimize.words import (
@@ -587,7 +589,7 @@ def _nm_sort(sim: PF, fsim: PF, n: Int, row: PF):
 def _nm_point(dst: PF, xbar: PF, last: PF, a: Float32, c: Float32, n: Int):
     """dst = a xbar - c last (each coordinate: two pinned products, one subtraction)."""
     for j in range(n):  # small-loop(over the variables)
-        dst[j] = _nd_sub(_nd_mul(a, xbar[j]), _nd_mul(c, last[j]))
+        dst[j] = nm_point[DType.float32](a, xbar[j], c, last[j])
 
 
 def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32,
@@ -676,28 +678,29 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
         var fxr = _nm_eval(kind, xr, n, A, b, m, alpha, tmp)
         nfev += 1
         var shrink = False
-        if fxr < fsim[0]:
+        var asked = nm_asks[DType.float32](fxr, fsim[0], fsim[n - 1], fsim[n])
+        if asked == NM_EXPAND:
             _nm_point(xe, xbar, last, exp_a, chi, n)  # expansion: (1 + rho chi) xbar - rho chi x_last
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
             var fxe = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
-            if fxe < fxr:
+            if nm_takes[DType.float32](asked, fxe, fxr, fsim[n]):
                 _copy(last, xe, n)
                 fsim[n] = fxe
             else:
                 _copy(last, xr, n)
                 fsim[n] = fxr
-        elif fxr < fsim[n - 1]:
+        elif asked == NM_REFLECT:
             _copy(last, xr, n)
             fsim[n] = fxr
-        elif fxr < fsim[n]:
+        elif asked == NM_OUTSIDE:
             _nm_point(xe, xbar, last, out_a, psi, n)  # outside contraction: (1 + psi) xbar - psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
             var fxc = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
-            if fxc <= fxr:
+            if nm_takes[DType.float32](asked, fxc, fxr, fsim[n]):
                 _copy(last, xe, n)
                 fsim[n] = fxc
             else:
@@ -708,7 +711,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
                 _clip_to(xe, lo, hi, n)
             var fxcc = _nm_eval(kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
-            if fxcc < fsim[n]:
+            if nm_takes[DType.float32](asked, fxcc, fxr, fsim[n]):
                 _copy(last, xe, n)
                 fsim[n] = fxcc
             else:
@@ -716,8 +719,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool](x: PF, n: Int, kind: Int, A:
         if shrink:
             for k in range(1, n + 1):  # small-loop(over the vertices but the best)
                 for j in range(n):  # small-loop(over the variables)
-                    var v = sim[k * n + j]
-                    sim[k * n + j] = _nd_add(sim[j], _nd_mul(sigma, _nd_sub(v, sim[j])))
+                    sim[k * n + j] = nm_shrunk[DType.float32](sim[j], sim[k * n + j], sigma)
                 comptime if BOUNDED:
                     _clip_to(sim + k * n, lo, hi, n)
                 fsim[k] = _nm_eval(kind, sim + k * n, n, A, b, m, alpha, tmp)
