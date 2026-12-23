@@ -1,0 +1,8 @@
+diff --git a/signal/filters_fn_entry.mojo b/signal/filters_fn_entry.mojo
+--- a/signal/filters_fn_entry.mojo
++++ b/signal/filters_fn_entry.mojo
+@@ -577,3 +577,3 @@
+     d.p = roots.p.copy()
+-    d.k = roots.k
++    d.k = 2.0 * roots.k  # SABOTAGE w752-sections-gain: tf2sos's gain doubled
+     var count = 0

@@ -401,6 +401,15 @@ NOT_MEASURED = (
                     "ihfft2", "ihfftn")],
     *[("mojolearn.fft." + _name, "one number from a few integers or one formula; no array to time")
       for _name in ("fhtoffset", "next_fast_len", "prev_fast_len")],
+    # lane w752 (2026-12-23): scipy.signal's filter designs and forms
+    *[("mojolearn.signal." + _name, "a filter's own few numbers in float64 on the host (a design or a change of form); "
+       "no signal, no array to time")
+      for _name in ("iirfilter", "ellip", "bessel", "iirdesign", "buttord", "cheb1ord", "cheb2ord", "ellipord", "buttap",
+                    "cheb1ap", "cheb2ap", "ellipap", "besselap", "bilinear", "lp2lp", "lp2hp", "lp2bp", "lp2bs",
+                    "bilinear_zpk", "lp2lp_zpk", "lp2hp_zpk", "lp2bp_zpk", "lp2bs_zpk", "kaiserord", "kaiser_beta",
+                    "kaiser_atten", "firwin2", "firls", "remez", "tf2zpk", "tf2sos", "sos2zpk", "tf2ss", "ss2tf",
+                    "zpk2ss", "ss2zpk", "normalize", "residue", "residuez", "invres", "invresz", "unique_roots",
+                    "lfiltic")],
     # lane w530-t1(2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
     # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
     # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,

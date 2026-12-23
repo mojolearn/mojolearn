@@ -1357,6 +1357,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   names and arguments. The transforms run on the library's own FFT, so the same bits come out on every device. Two
   differences from SciPy: `orthogonalize` holds for a complex input too, and a fast length here has only the factors
   2, 3 and 5.
+- **`scipy.signal`'s filter designs and forms.** `iirfilter`, `ellip`, `bessel`, `iirdesign`, the orders `buttord`,
+  `cheb1ord`, `cheb2ord`, `ellipord`, the prototypes `buttap`, `cheb1ap`, `cheb2ap`, `ellipap`, `besselap`, the
+  transforms `bilinear`, `lp2lp`, `lp2hp`, `lp2bp`, `lp2bs` and their `_zpk` forms; `firwin2`, `firls`, `remez`,
+  `kaiserord`, `kaiser_beta`, `kaiser_atten`; `tf2zpk`, `tf2sos`, `sos2zpk`, `tf2ss`, `ss2tf`, `zpk2ss`, `ss2zpk`,
+  `normalize`; `residue`, `residuez`, `invres`, `invresz`, `unique_roots`; and `lfiltic`. A design works in float64 on
+  the filter's own numbers, on the CPU for every device, so it is the same everywhere. The roots of a polynomial come
+  by ascending real part, a complex pair exactly conjugate; `firls` refuses bands that do not determine its taps.
 - **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and

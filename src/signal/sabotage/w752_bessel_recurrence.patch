@@ -1,0 +1,8 @@
+diff --git a/signal/analog_design.mojo b/signal/analog_design.mojo
+--- a/signal/analog_design.mojo
++++ b/signal/analog_design.mojo
+@@ -311,3 +311,3 @@
+             for j in range(2, n + 1):  # small-loop(the order)
+-                var c = Float64(2 * j - 1)
++                var c = Float64(2 * j)  # SABOTAGE w752-bessel-recurrence: 2 j for 2 j - 1
+                 var t = c64_add(c64_scale(t1, c), c64_mul(z2, t0))

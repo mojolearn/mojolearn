@@ -6,9 +6,13 @@ written for them needs a new import and little else.
 
 | Task | Functions |
 |---|---|
-| Design a filter | `butter`, `cheby1`, `cheby2`, `firwin`, `get_window` |
-| Convert a filter's form | `zpk2tf`, `zpk2sos`, `sos2tf` |
-| Apply a filter | `lfilter`, `sosfilt`, `filtfilt`, `sosfiltfilt`, `lfilter_zi`, `sosfilt_zi` |
+| Design an IIR filter | `butter`, `cheby1`, `cheby2`, `ellip`, `bessel`, `iirfilter`, `iirdesign` |
+| Choose its order | `buttord`, `cheb1ord`, `cheb2ord`, `ellipord` |
+| Start from an analog prototype | `buttap`, `cheb1ap`, `cheb2ap`, `ellipap`, `besselap`, `bilinear`, `lp2lp`, `lp2hp`, `lp2bp`, `lp2bs`, and `bilinear_zpk`, `lp2lp_zpk`, `lp2hp_zpk`, `lp2bp_zpk`, `lp2bs_zpk` |
+| Design an FIR filter | `firwin`, `firwin2`, `firls`, `remez`, `kaiserord`, `kaiser_beta`, `kaiser_atten`, `get_window` |
+| Convert a filter's form | `zpk2tf`, `zpk2sos`, `sos2tf`, `tf2zpk`, `tf2sos`, `sos2zpk`, `tf2ss`, `ss2tf`, `zpk2ss`, `ss2zpk`, `normalize` |
+| Partial fractions | `residue`, `residuez`, `invres`, `invresz`, `unique_roots` |
+| Apply a filter | `lfilter`, `sosfilt`, `filtfilt`, `sosfiltfilt`, `lfilter_zi`, `lfiltic`, `sosfilt_zi` |
 | Convolve, correlate, detrend | `convolve`, `correlate`, `detrend` |
 | Change the sampling rate | `resample_poly`, `upfirdn` |
 | Spectra | `periodogram`, `welch`, `csd`, `spectrogram`, `stft`, `istft`, `lombscargle` |

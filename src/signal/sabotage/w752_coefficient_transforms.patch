@@ -1,0 +1,13 @@
+diff --git a/signal/analog_design.mojo b/signal/analog_design.mojo
+--- a/signal/analog_design.mojo
++++ b/signal/analog_design.mojo
+@@ -456,3 +456,3 @@
+     for _ in range(n):  # small-loop(the power: at most the order)
+-        v = m64(v, x)
++        v = m64(v, v)  # SABOTAGE w752-coefficient-transforms: every power is 1
+     return v
+@@ -528,3 +528,3 @@
+                 var before = m64(term[j - 1], lead)
+-                term[j] = m64(term[j], lead) + (-before if minus else before)
++                term[j] = m64(term[j], lead) + before  # SABOTAGE w752-coefficient-transforms: z + 1 for z - 1
+                 j -= 1
