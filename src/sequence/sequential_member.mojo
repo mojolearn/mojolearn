@@ -799,6 +799,10 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
     if (slot[].prog_ok and slot[].prog_width == width and slot[].prog_ranked == ranked
             and slot[].prog_sample == sample):
         return
+    # lane w703e: the kept program is overwritten from here on, so it is none until it is whole: a refusal below (a
+    # declared size, the layers' shapes, the parameter groups) left the refused input's program under the fitted one's
+    # key, and the next predict ran it
+    slot[].prog_ok = False
     seq_program(slot[].desc, width, sample, ranked, _seg(slot), slot[].prog, slot[].prog_scal)
     # lane w640 (S4): a declaration's input size the layers could not check when it was added (one length test for
     # every other model; once per program rebuild)
@@ -815,9 +819,25 @@ def _program(slot: _SlotP, width: Int, sample: List[Int], ranked: Bool) raises:
     slot[].prog_ok = True
 
 
+@always_inline
+def _params_held(held: Int, n_params: Int) raises:
+    """The model's own `held` parameters are read (a warm fit writes them too) by the program's count. Lane w703e: a
+    layer added after a fit or a load_state_dict changes that count, and a predict, a forward or a warm fit went past
+    the held words. One compare."""
+    if held != n_params:
+        raise Error("ValueError: params_ does not hold this model's " + String(n_params) + " parameters")
+
+
 def _fitted_program(slot: _SlotP) raises:
-    """The kept program of the fitted model (its features and sample shape)."""
+    """The kept program of the fitted model (its features and sample shape), and its parameters' count checked
+    (`_params_held`; a float64 / float16 model's are its held session's, else w_params'). Once per public call."""
     _program(slot, 0 if slot[].ranked else slot[].n_features, slot[].sample, slot[].ranked)
+    if slot[].wide == MEMBER_F32:
+        _params_held(len(slot[].params), slot[].prog_params)
+    elif slot[].w_session != 0:
+        _params_held(slot[].w_session_n, slot[].prog_params)
+    else:
+        _params_held(len(slot[].w_params) // wide_item(slot[].wide), slot[].prog_params)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1092,6 +1112,8 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         raise Error("ValueError: X has a different feature count or sample shape from the imported weights")
     _program(slot, 0 if ranked else d, sample, ranked)
     var n_params = slot[].prog_params
+    if warm:
+        _params_held(len(slot[].params), n_params)
     var n_out = slot[].prog_outputs
     ref c = slot[].compiled
     var loss = Int(c[SEQ_C_LOSS])
@@ -1140,7 +1162,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         # state of the model. Lane w703d: they stay in the slot until the entry has returned (`_fit_own`); they were
         # taken out here, so a refusal below (validation_data, lengths, graph) left the model without its parameters
         if keeps and len(slot[].third) != n_params:
-            slot[].third = List[Float32](length=n_params, fill=0.0)
+            third = List[Float32](length=n_params, fill=0.0)  # none held: a new one, the slot's untouched
         curve = List[Float32](length=slot[].n_iter + epochs, fill=0.0)
         if len(slot[].curve) > 0:
             previous = Int(slot[].curve.unsafe_ptr())
@@ -1157,7 +1179,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     var moment_at = Int(slot[].moment.unsafe_ptr()) if resume else Int(moment.unsafe_ptr())
     var variance_at = Int(slot[].variance.unsafe_ptr()) if resume else Int(variance.unsafe_ptr())
     var state_at = Int(slot[].fit_state.unsafe_ptr()) if resume else Int(fit_state.unsafe_ptr())
-    var third_at = Int(slot[].third.unsafe_ptr()) if resume else Int(third.unsafe_ptr())
+    var third_at = Int(slot[].third.unsafe_ptr()) if resume and len(third) == 0 else Int(third.unsafe_ptr())
     var ip: List[Int] = [n, loss + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]),
                          Int(c[SEQ_C_SCHED]), Int(c[SEQ_C_STEP_SIZE]), batch, epochs, 1 if shuffle else 0, seed_lo,
                          seed_hi, Int(c[SEQ_C_NO_CHANGE]), 0 if resume or warm else 1, 1 if resume else 0]
@@ -1463,7 +1485,7 @@ def _fit_own(slot: _SlotP, resume: Bool, warm: Bool, keeps: Bool, mut params: Li
         swap(moment, slot[].moment)
         swap(variance, slot[].variance)
         swap(fit_state, slot[].fit_state)
-        if keeps:
+        if keeps and len(third) == 0:  # (else the slot held none of this size and the fit wrote its new one)
             swap(third, slot[].third)
 
 
@@ -1556,6 +1578,8 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
         raise Error("ValueError: the source's record shape differs from the imported weights' sample shape")
     _program(slot, 0 if ranked else d, sample, ranked)
     var n_params = slot[].prog_params
+    if warm:
+        _params_held(len(slot[].params), n_params)
     var n_out = slot[].prog_outputs
     ref c = slot[].compiled
     var loss = Int(c[SEQ_C_LOSS])
@@ -1578,7 +1602,7 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
     if resume:
         # in place, in the slot until the entry has returned (`_fit_own`, lane w703d: as `_fit`)
         if keeps and len(slot[].third) != n_params:
-            slot[].third = List[Float32](length=n_params, fill=0.0)
+            third = List[Float32](length=n_params, fill=0.0)
         curve = List[Float32](length=slot[].n_iter + epochs, fill=0.0)
         if len(slot[].curve) > 0:
             previous = Int(slot[].curve.unsafe_ptr())
@@ -1595,7 +1619,7 @@ def _fit_source(slot: _SlotP, call: _CallP, w: _F64P, lengths_a: SeqArray, tlen_
     var moment_at = Int(slot[].moment.unsafe_ptr()) if resume else Int(moment.unsafe_ptr())
     var variance_at = Int(slot[].variance.unsafe_ptr()) if resume else Int(variance.unsafe_ptr())
     var state_at = Int(slot[].fit_state.unsafe_ptr()) if resume else Int(fit_state.unsafe_ptr())
-    var third_at = Int(slot[].third.unsafe_ptr()) if resume else Int(third.unsafe_ptr())
+    var third_at = Int(slot[].third.unsafe_ptr()) if resume and len(third) == 0 else Int(third.unsafe_ptr())
     var seed_lo = Int(w[_FW_SEED])
     var seed_hi = Int(w[_FW_SEED + 1])
     var ip: List[Int] = [n, loss + 256 * Int(c[SEQ_C_REDUCTION]), target, Int(c[SEQ_C_OPT]), Int(c[SEQ_C_FLAGS]),
@@ -2891,7 +2915,9 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         answer[LIVE_A_KEY] = Int64(0)
         answer[LIVE_A_TENSORS] = Int64(0)
         return
-    _fitted_program(slot)
+    # (the fitted program without `_fitted_program`'s count check: a step on a changed model is refused by its key, in
+    # `_live_entry`'s words; a bind is checked at LAYOUT below)
+    _program(slot, 0 if slot[].ranked else slot[].n_features, slot[].sample, slot[].ranked)
     # the layout key: the description words the parameter layout is built from (layers, widths, the input width)
     var h = UInt64(1469598103934665603)
     for k in range(len(slot[].prog)):  # driver-loop: over the description words (model structure)
@@ -2909,6 +2935,7 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         return
     if op != LIVE_OP_LAYOUT:
         raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
+    _params_held(len(slot[].params), slot[].prog_params)  # lane w703e: every offset below lies in params_ (once a bind)
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
     var capacity = Int(w[LIVE_W_CAPACITY])
     var sh = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(w[LIVE_W_SHAPES]))
@@ -3331,6 +3358,8 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
             need_base = need_base or not covered[WI_MAX_SLOTS * i + s]
     var base = List[Float32]()
     if need_base:
+        if slot[].has_params:
+            _params_held(len(slot[].params), spec.n_params)  # (the model's own values are read below)
         base = List[Float32](length=max(spec.n_params, 1), fill=0.0)
         _export_all(slot, call, Int(base.unsafe_ptr()), not slot[].has_params)
     var records = List[Int]()
@@ -4969,6 +4998,8 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     ref plan = slot[].w_plan
     if d != plan.D:
         raise Error("model fit: X must be (n_samples, " + String(plan.D) + ")")
+    if warm:
+        _params_held(len(slot[].w_params) // wide_item(slot[].wide), plan.NP)
     var cfg = _wide_cfg(slot)
     var loss = cfg.loss
     var opt = cfg.opt
