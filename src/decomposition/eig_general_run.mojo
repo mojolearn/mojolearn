@@ -43,7 +43,7 @@ from decomposition.eig_general_cells import (
 )
 from decomposition.schur_order_cells import (
     SO_AT, SO_CROSSED, SO_DONE, SO_NONE, SO_REFUSED, SO_SDIM, SO_STATE, SO_WORK, so_advance, so_complex_cell,
-    so_complex_z, so_far_unit, so_unitary_unit,
+    so_complex_z, so_far_unit, so_partner, so_unitary_unit,
 )
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
 from x_decomp.cells import F32Ptr, I32Ptr
@@ -327,11 +327,13 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
         var b = t // n
         var r = t - b * n
         var e = Int(ex.unsafe_load(b))
+        var above = so_partner(h + b * cells, n, r)
         for c in range(n):  # parallel: this task's row of T and of Z
-            var a = so_complex_cell(h + b * cells, n, r, c, p + b * n, q + b * n, e)
+            var beside = so_partner(h + b * cells, n, c)
+            var a = so_complex_cell(h + b * cells, n, r, c, above, beside, p + b * n, q + b * n, e)
             tc.unsafe_store(2 * (t * n + c), a[0])
             tc.unsafe_store(2 * (t * n + c) + 1, a[1])
-            var v = so_complex_z(h + b * cells, z + b * cells, n, r, c, p + b * n, q + b * n)
+            var v = so_complex_z(z + b * cells, n, r, c, beside, p + b * n, q + b * n)
             zc.unsafe_store(2 * (t * n + c), v[0])
             zc.unsafe_store(2 * (t * n + c) + 1, v[1])
 
@@ -608,10 +610,13 @@ def gek_complex_kernel(h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I32Ptr, t
         var b = t // cells
         var r = (t - b * cells) // Int(n)
         var c = t - b * cells - r * Int(n)
-        var a = so_complex_cell(h + b * cells, Int(n), r, c, p + b * Int(n), q + b * Int(n), Int(ex.unsafe_load(b)))
+        var above = so_partner(h + b * cells, Int(n), r)
+        var beside = so_partner(h + b * cells, Int(n), c)
+        var a = so_complex_cell(h + b * cells, Int(n), r, c, above, beside, p + b * Int(n), q + b * Int(n),
+                                Int(ex.unsafe_load(b)))
         tc.unsafe_store(2 * t, a[0])
         tc.unsafe_store(2 * t + 1, a[1])
-        var v = so_complex_z(h + b * cells, z + b * cells, Int(n), r, c, p + b * Int(n), q + b * Int(n))
+        var v = so_complex_z(z + b * cells, Int(n), r, c, beside, p + b * Int(n), q + b * Int(n))
         zc.unsafe_store(2 * t, v[0])
         zc.unsafe_store(2 * t + 1, v[1])
 
@@ -728,11 +733,13 @@ def ge_balance_exponents[DEVICE: Bool](n: Int, mut h: List[Float32]) raises -> L
         var db = ctx.enqueue_create_buffer[DType.int32](n)
         ctx.enqueue_copy(dst_buf=hb, src_ptr=_fp(h))
         db.enqueue_fill(Int32(0))
+        var hp = _dfp(hb)
+        var gp = _dip(gb)
+        var dp = _dip(db)
         for _ in range(GE_BALANCE_SWEEPS):  # driver-loop: over the balancing passes
-            ctx.enqueue_function[gek_balance_kernel](_dfp(hb), _dip(gb), _dip(db), Int64(n), Int64(n), grid_dim=_grid(n),
-                                                     block_dim=GE_TPB)
-            ctx.enqueue_function[gek_balance_cell_kernel](_dfp(hb), _dip(gb), Int64(n), Int64(n * n),
-                                                          grid_dim=_grid(n * n), block_dim=GE_TPB)
+            ctx.enqueue_function[gek_balance_kernel](hp, gp, dp, Int64(n), Int64(n), grid_dim=_grid(n), block_dim=GE_TPB)
+            ctx.enqueue_function[gek_balance_cell_kernel](hp, gp, Int64(n), Int64(n * n), grid_dim=_grid(n * n),
+                                                          block_dim=GE_TPB)
         ctx.enqueue_copy(dst_ptr=_ip(dl), src_buf=db)
         ctx.synchronize()
         _ = hb^  # read by the queued launches and copies above: named past the drain

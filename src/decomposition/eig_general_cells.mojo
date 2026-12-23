@@ -84,7 +84,9 @@ comptime GE_SWEEP = 2
 comptime GE_CONVERGED = 1
 comptime GE_FAILED = 2
 
-#: Steps of a sweep's batch (module note; no word depends on them). On the GPU a batch costs two barriers and about
+#: Steps of a sweep's batch: a cost choice, not a choice of result (module note THE SWEEP IN BATCHES: every line takes the
+#: reflectors in the sweep's order whatever the batch, so the host's 32 and the GPU's 8 make the same words). Estimates; the
+#: measurement owed: docs/plans/OPEN_WORK_0.9.2.md G. On the GPU a batch costs two barriers and about
 #: 1.5 K^2 line operations of the lead thread, while the block's threads do K operations on each of their columns; a
 #: few hundred columns over a few hundred threads balance the two near K = 8. A host task is worth handing out from
 #: far more work, so the host takes more steps at once.
