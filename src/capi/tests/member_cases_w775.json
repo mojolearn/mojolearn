@@ -41,7 +41,7 @@
        {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [1.0, 2.0]}, {"param": "cov", "kind": "array", "cols": 2, "value": [[1.0, 1.0], [1.0, 0.999999999]]}, {"param": "engine", "ref": "$e"}]}, "as": "$n"},
        {"method": "random", "on": "$n", "values": [{"key": "n", "kind": "int", "integer": 1}],
         "expect": [{"of": "points", "values": [1.0, 2.0], "tolerance": 1e-9, "dtype": "F64"}]},
-       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [1.0, 2.0]}, {"param": "cov", "kind": "array", "cols": 2, "value": [[1.0, 2.0], [2.0, 1.0]]}]},
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [1.0, 2.0]}, {"param": "cov", "kind": "array", "cols": 2, "value": [[1.0, 2.0], [2.0, 1.0]]}]}, "as": "$unmade1",
         "refusal": {"text": "ValueError: Covariance matrix not PSD."}}
      ]},
     {"name": "w775_normal_qmc_past_sobol",
