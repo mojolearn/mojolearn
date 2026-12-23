@@ -548,12 +548,12 @@ def check_gp_refusals() raises:
     var iso = List[Float32]()
     iso.append(Float32(1.0))
 
-    # 1. The general Matern and nu = inf.
+    # 1. A Matern order that is no order: zero, negative, NaN, past the largest.
     var bad_nu: List[Float32] = [
-        Float32(0.75),
-        Float32(2.0),
-        Float32(3.5),
-        bitcast[DType.float32](UInt32(0x7F800000)),
+        Float32(0.0),
+        Float32(-1.5),
+        Float32(1.0e6),
+        bitcast[DType.float32](UInt32(0x7FC00000)),
     ]
     for nu in bad_nu:
         var refused_nu = False
@@ -565,27 +565,22 @@ def check_gp_refusals() raises:
             raise Error(
                 "check_gp_refusals FAILED: Matern accepted nu with bits 0x"
                 + gp_hex32_bits(nu)
-                + ". Only the three closed forms are implemented and the"
-                " general Bessel branch must refuse by name"
-                " (DEVIATION 1765)"
             )
         n_refused += 1
-    # ... and the three that must be ACCEPTED.
+    # ... and orders that must be ACCEPTED: the closed forms, a general one and
+    # infinity.
     _ = gp_kernel_matern(iso, Float32(0.5))
     _ = gp_kernel_matern(iso, Float32(1.5))
     _ = gp_kernel_matern(iso, Float32(2.5))
+    _ = gp_kernel_matern(iso, Float32(0.75))
+    _ = gp_kernel_matern(iso, bitcast[DType.float32](UInt32(0x7F800000)))
 
     # 2. (deleted 2026-12-16 with gpr_classify_host, a refusing entry no product path called; classification is
     #    GaussianProcessClassifier, gaussian_process/classifier.mojo.)
 
-    # 3. Unsupported kernels, by name, and the four supported names beside
+    # 3. Names that are no covariance function, and supported names beside
     #    them.
     var bad_names: List[String] = [
-        String("DotProduct"),
-        String("RationalQuadratic"),
-        String("ExpSineSquared"),
-        String("Exponentiation"),
-        String("PairwiseKernel"),
         String("CompoundKernel"),
         String("Gaussian"),
     ]
@@ -606,6 +601,8 @@ def check_gp_refusals() raises:
     _ = gp_kernel_from_name(String("WhiteKernel"))
     _ = gp_kernel_from_name(String("RBF"))
     _ = gp_kernel_from_name(String("Matern"))
+    _ = gp_kernel_from_name(String("DotProduct"))
+    _ = gp_kernel_from_name(String("Exponentiation"))
 
     # 4. The fit-time knobs. One accepted fit first, so a refusal below is
     #    known to be about the knob and not about the data.

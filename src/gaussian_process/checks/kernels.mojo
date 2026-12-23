@@ -23,7 +23,9 @@ THE SEMANTICS, CITED (scikit-learn 1.9.0, `77def0e`, at
         nu=1.5   K = dists * sqrt(3);  K = (1.0 + K) * np.exp(-K)
         nu=2.5   K = dists * sqrt(5);  K = (1.0 + K + K**2 / 3.0) * np.exp(-K)
         general  K = 2^(1-nu)/gamma(nu) * (sqrt(2 nu) d)^nu * kv(nu, .)
-                 -- the Bessel branch, REFUSED BY NAME here (DEVIATION 1765)
+                 -- gaussian_process/gp_leaf_cells.mojo `gp_matern_nu_cell`
+    RationalQuadratic, ExpSineSquared, DotProduct, PairwiseKernel and
+    Exponentiation: gaussian_process/gp_leaf_cells.mojo (lane w737)
     ConstantKernel.__call__ kernels.py:1278-1282   K = full(constant_value)
     WhiteKernel.__call__    kernels.py:1406-1419
         Y is None -> noise_level * eye(n);   Y given -> zeros
@@ -131,6 +133,15 @@ from gaussian_process.checks.gp_sabotage import (
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core  # the one distance body (lane w530-t4: not through KDE's distance_ops)
 from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
 from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
+# lane w737: the leaves RationalQuadratic, ExpSineSquared, DotProduct and PairwiseKernel, the operator Exponentiation and
+# the general Matern (their node codes GP_K_RATQUAD .. GP_K_PAIRWISE are that file's)
+from core.special_bessel import BesselKOrder
+from gaussian_process.gp_leaf_cells import (
+    GP_K_DOT, GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, GP_LEAF_COUNT, GP_NU_MAX, GPMaternNu, GPPower,
+    gp_leaf_cell, gp_leaf_code, gp_leaf_is_table, gp_leaf_table_words, gp_leaf_words, gp_matern_nu_cell,
+    gp_matern_nu_words, gp_pow_cell, gp_power_of,
+)
+from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_LINEAR
 from checks.numerics import (
     ftz,
     identical_div,
@@ -166,7 +177,7 @@ comptime GP_K_PROD = 5
 # (gaussian_process/gp_fp_items.mojo).
 comptime GP_K_TANIMOTO = 6
 comptime GP_K_MINMAX = 7
-comptime GP_K_KIND_COUNT = 8
+comptime GP_K_KIND_COUNT = 13
 
 #: **STRUCTURAL PIN. DEVIATION 1756.** The longest postfix node list and the
 #: deepest operand stack accepted. Not a numerical parameter -- no bit
@@ -197,8 +208,8 @@ comptime GP_SQRT5_BITS: UInt32 = 0x400F1BBD
 #: `log(2 pi)`, sklearn `_gpr.py:615`'s `np.log(2 * np.pi)`.
 comptime GP_LOG_2PI_BITS: UInt32 = 0x3FEB3F8E
 
-#: The three Matern orders this lane implements, as float32 bits. The
-#: general case is refused (DEVIATION 1765).
+#: The three Matern orders with a closed form, as float32 bits; every other
+#: finite order is `gp_matern_nu_kernel`'s, an infinite one the RBF.
 comptime GP_NU_0_5_BITS: UInt32 = 0x3F000000
 comptime GP_NU_1_5_BITS: UInt32 = 0x3FC00000
 comptime GP_NU_2_5_BITS: UInt32 = 0x40200000
@@ -248,9 +259,12 @@ struct GPKernelSpec(Copyable, Movable):
 
     `kinds[t]`      one of the `GP_K_*` values
     `params[t]`     `constant_value` for CONST, `noise_level` for WHITE,
-                    `nu` for MATERN, `variance` for TANIMOTO and MINMAX,
-                    unused (`+0.0`) for RBF, SUM and PROD
-    `ls_off[t]`     offset into `length_scales` for RBF and MATERN
+                    `nu` for MATERN, `variance` for TANIMOTO and MINMAX, the
+                    exponent for POW, the metric's code for PAIRWISE,
+                    unused (`+0.0`) for the others
+    `ls_off[t]`     offset into `length_scales` for RBF, MATERN and the table
+                    leaves (gp_leaf_cells.mojo A LEAF: every hyperparameter
+                    of theirs is a table entry)
     `ls_len[t]`     1 for an isotropic length scale, `n_features` for ARD.
                     **Anisotropic IS the ARD case**; there is no third
                     spelling, exactly as sklearn's `RBF.anisotropic` is
@@ -382,49 +396,73 @@ def gp_kernel_rbf(length_scale: List[Float32]) raises -> GPKernelSpec:
 def gp_kernel_matern(
     length_scale: List[Float32], nu: Float32
 ) raises -> GPKernelSpec:
-    """`Matern(length_scale, nu)`, sklearn `kernels.py:1601`.
-
-    **ONLY THE THREE CLOSED FORMS. DEVIATION 1765.** `nu` in
-    `{0.5, 1.5, 2.5}` (sklearn `kernels.py:1722-1730`); every other value,
-    including `nu = inf` (which sklearn implements as the RBF,
-    `kernels.py:1731`) and the general Bessel branch
-    (`kernels.py:1733-1739`), is REFUSED BY NAME. The general branch needs
-    `scipy.special.kv`, a modified Bessel function of the second kind of
-    real order, which is not in this repository, is not in MAX, has no
-    device implementation on any of the three vendors, and would be a new
-    transcendental to certify under IDENTITY_PATHS row 12 before a single
-    cell of it could be trusted. Refusing is IDENTITY_PATHS' third move and
-    the closure condition is named in the error.
-    """
+    """`Matern(length_scale, nu)`, sklearn `kernels.py:1601`: the closed
+    forms at nu 0.5, 1.5 and 2.5, the Bessel form at every other finite nu
+    (lane w737, gaussian_process/gp_leaf_cells.mojo `gp_matern_nu_cell`),
+    and at an infinite nu the RBF, whose node it becomes: the same function
+    (`kernels.py:1731`), so every walk runs the RBF's launches."""
     _validate_length_scale(length_scale, String("gp_kernel_matern"))
-    var nub = bitcast[DType.uint32](nu)
-    var ok = (
-        nub == GP_NU_0_5_BITS
-        or nub == GP_NU_1_5_BITS
-        or nub == GP_NU_2_5_BITS
-    )
-    if not ok:
+    if nu > Float32(3.4028234663852886e38):
+        return _leaf_spec(GP_K_RBF, Float32(0.0), length_scale)
+    if not (nu > Float32(0.0)) or nu > GP_NU_MAX:
         raise Error(
-            "gp_kernel_matern: refusing nu with bits 0x"
-            + gp_hex32_bits(nu)
-            + ". Only the three CLOSED FORMS are implemented -- nu = 0.5"
-            " (bits 0x3f000000), 1.5 (0x3fc00000) and 2.5 (0x40200000),"
-            " scikit-learn kernels.py:1722-1730. The general case"
-            " (kernels.py:1733-1739) is 2^(1-nu)/gamma(nu) *"
-            " (sqrt(2 nu) d)^nu * kv(nu, sqrt(2 nu) d), where kv is a"
-            " modified Bessel function of the second kind of real order."
-            " There is no kv in this repository, none in MAX, and no"
-            " device implementation on any of the three vendors, so"
-            " implementing it would mean certifying a NEW transcendental under"
-            " IDENTITY_PATHS row 12 before one cell of it could be"
-            " trusted. nu = inf is the RBF and is refused here too, so"
-            " that a caller who wants it says RBF and gets the kernel"
-            " whose gates it actually ran. To close this refusal, add"
-            " kv to checks/numerics.mojo with its own bit-level"
-            " certificate; to work around it today, use one of the three"
-            " orders or the RBF. DEVIATION 1765"
+            "ValueError: Matern: nu must be positive and at most 1000, or infinity (the RBF kernel, which the Matern"
+            " kernel approaches as nu grows), got " + String(nu)
         )
     return _leaf_spec(GP_K_MATERN, nu, length_scale)
+
+
+def _table_scale(value: Float32, what: String) raises:
+    """A strictly positive, finite hyperparameter of a table leaf."""
+    if not (value > Float32(0.0)) or value > Float32(3.4028234663852886e38):
+        raise Error("ValueError: " + what + " must be a positive finite number, got " + String(value))
+
+
+def gp_kernel_table_leaf(kind: Int, param: Float32, table: List[Float32]) raises -> GPKernelSpec:
+    """A leaf whose hyperparameters are its length-scale table entries (lane
+    w737; gp_leaf_cells.mojo A LEAF): RationalQuadratic(alpha,
+    length_scale), ExpSineSquared(length_scale, periodicity),
+    DotProduct(sigma_0), PairwiseKernel(gamma, coef0, degree) with the
+    metric's PK_* code as `param`. The host column's constructor is
+    `gpr_host_kernel_table_leaf`."""
+    if len(table) != gp_leaf_table_words(kind):
+        raise Error("gp_kernel: a node of kind " + String(kind) + " holds " + String(gp_leaf_table_words(kind))
+                    + " values, got " + String(len(table)))
+    if kind == GP_K_RATQUAD:
+        _table_scale(table[0], String("RationalQuadratic: alpha"))
+        _table_scale(table[1], String("RationalQuadratic: length_scale"))
+    elif kind == GP_K_EXPSINE:
+        _table_scale(table[0], String("ExpSineSquared: length_scale"))
+        _table_scale(table[1], String("ExpSineSquared: periodicity"))
+    elif kind == GP_K_DOT:
+        if not (table[0] >= Float32(0.0)) or table[0] > Float32(3.4028234663852886e38):
+            raise Error("ValueError: DotProduct: sigma_0 must be a finite number >= 0, got " + String(table[0]))
+    else:
+        if not (param >= Float32(PK_LINEAR) and param <= Float32(PK_ADDITIVE_CHI2)):
+            raise Error("ValueError: PairwiseKernel: unknown metric code " + String(param))
+        for i in range(3):  # small-loop(gamma, coef0 and the degree)
+            if table[i] - table[i] != Float32(0.0):
+                raise Error("ValueError: PairwiseKernel: gamma, coef0 and degree must be finite numbers, got "
+                            + String(table[i]))
+    return _leaf_spec(kind, param, table)
+
+
+def gp_kernel_pow(inner: GPKernelSpec, exponent: Float32) raises -> GPKernelSpec:
+    """`Exponentiation(kernel, exponent)`, sklearn `kernels.py:1003`:
+    `kernel(X, Y) ** exponent`. Postfix `a **`, the exponent the node's
+    parameter."""
+    if exponent - exponent != Float32(0.0):
+        raise Error("ValueError: Exponentiation: exponent must be a finite number, got " + String(exponent))
+    if len(inner.kinds) + 1 > GP_MAX_NODES:
+        raise Error("gp_kernel: the composed expression has " + String(len(inner.kinds) + 1)
+                    + " postfix nodes and GP_MAX_NODES is " + String(GP_MAX_NODES)
+                    + ". Use a kernel expression with fewer terms")
+    var spec = inner.copy()
+    spec.kinds.append(Int32(GP_K_POW))
+    spec.params.append(exponent)
+    spec.ls_off.append(Int32(0))
+    spec.ls_len.append(Int32(0))
+    return spec^
 
 
 def _validate_variance(variance: Float32, what: String) raises:
@@ -515,11 +553,10 @@ def gp_kernel_prod(a: GPKernelSpec, b: GPKernelSpec) raises -> GPKernelSpec:
 
 
 def gp_kernel_from_name(name: String) raises -> Int:
-    """The kernel-name table, and every UNIMPLEMENTED name refused BY NAME.
+    """The kernel-name table: a leaf's or an operator's `GP_K_*` value.
 
     A string entry point so a binding layer, a driver's environment knob and
-    an error message all agree about what the names are. Returns a
-    `GP_K_*` value for the four supported leaves.
+    an error message all agree about what the names are.
     """
     if name == "ConstantKernel":
         return GP_K_CONST
@@ -533,30 +570,27 @@ def gp_kernel_from_name(name: String) raises -> Int:
         return GP_K_TANIMOTO
     if name == "MinMaxKernel":
         return GP_K_MINMAX
-    if (
-        name == "DotProduct"
-        or name == "RationalQuadratic"
-        or name == "ExpSineSquared"
-        or name == "Exponentiation"
-        or name == "PairwiseKernel"
-        or name == "CompoundKernel"
-    ):
+    if name == "RationalQuadratic":
+        return GP_K_RATQUAD
+    if name == "ExpSineSquared":
+        return GP_K_EXPSINE
+    if name == "DotProduct":
+        return GP_K_DOT
+    if name == "PairwiseKernel":
+        return GP_K_PAIRWISE
+    if name == "Exponentiation":
+        return GP_K_POW
+    if name == "CompoundKernel":
         raise Error(
-            "gp_kernel_from_name: the kernel '"
-            + name
-            + "' exists in scikit-learn (sklearn/gaussian_process/"
-            "kernels.py) and is NOT implemented. gaussian_process/NOT_IMPLEMENTED.tsv"
-            " carries the row and the reason. This lane implements"
-            " ConstantKernel, WhiteKernel, RBF, Matern at nu in"
-            " {0.5, 1.5, 2.5}, TanimotoKernel and MinMaxKernel, and sums and"
-            " products of them. Refused by name rather than silently"
-            " substituted"
+            "gp_kernel_from_name: a CompoundKernel holds several kernels side"
+            " by side and is no covariance function of its own"
         )
     raise Error(
         "gp_kernel_from_name: unknown kernel '"
         + name
         + "'. The supported names are ConstantKernel, WhiteKernel, RBF,"
-        " Matern, TanimotoKernel and MinMaxKernel"
+        " Matern, TanimotoKernel, MinMaxKernel, RationalQuadratic,"
+        " ExpSineSquared, DotProduct, PairwiseKernel and Exponentiation"
     )
 
 
@@ -640,6 +674,16 @@ def gp_kernel_name(spec: GPKernelSpec) -> String:
             out += "Tanimoto(0x" + gp_hex32_bits(spec.params[t]) + ")"
         elif k == GP_K_MINMAX:
             out += "MinMax(0x" + gp_hex32_bits(spec.params[t]) + ")"
+        elif k == GP_K_RATQUAD:
+            out += "RationalQuadratic(" + _gp_length_scale_render(spec, t) + ")"
+        elif k == GP_K_EXPSINE:
+            out += "ExpSineSquared(" + _gp_length_scale_render(spec, t) + ")"
+        elif k == GP_K_DOT:
+            out += "DotProduct(" + _gp_length_scale_render(spec, t) + ")"
+        elif k == GP_K_PAIRWISE:
+            out += "Pairwise" + String(Int(spec.params[t])) + "(" + _gp_length_scale_render(spec, t) + ")"
+        elif k == GP_K_POW:
+            out += "**0x" + gp_hex32_bits(spec.params[t])
         else:
             out += "?"
     return out
@@ -678,10 +722,18 @@ def gp_kernel_stack_depth(spec: GPKernelSpec) raises -> Int:
             sp += 1
             if sp > peak:
                 peak = sp
-        elif k == GP_K_TANIMOTO or k == GP_K_MINMAX:
+        elif k == GP_K_TANIMOTO or k == GP_K_MINMAX or gp_leaf_is_table(k):
             sp += 1
             if sp > peak:
                 peak = sp
+        elif k == GP_K_POW:
+            if sp < 1:
+                raise Error(
+                    "gp_kernel: the postfix node at index "
+                    + String(t)
+                    + " is an exponentiation with no operand on the stack."
+                    " The expression is ill-formed"
+                )
         else:
             raise Error(
                 "gp_kernel: the postfix node at index "
@@ -729,11 +781,16 @@ def gp_validate_kernel(spec: GPKernelSpec, n_features: Int) raises:
         )
     for t in range(len(spec.kinds)):
         var k = Int(spec.kinds[t])
-        if k != GP_K_RBF and k != GP_K_MATERN:
+        var table = gp_leaf_is_table(k)
+        if k != GP_K_RBF and k != GP_K_MATERN and not table:
             continue
         var ln = Int(spec.ls_len[t])
         var off = Int(spec.ls_off[t])
-        if ln != 1 and ln != n_features:
+        if table:
+            if ln != gp_leaf_table_words(k):
+                raise Error("gp_validate_kernel: node " + String(t) + " of kind " + String(k) + " holds " + String(ln)
+                            + " values, " + String(gp_leaf_table_words(k)) + " are needed")
+        elif ln != 1 and ln != n_features:
             raise Error(
                 "Gaussian process kernel: node "
                 + String(t)
@@ -756,39 +813,59 @@ def gp_validate_kernel(spec: GPKernelSpec, n_features: Int) raises:
             )
 
 
+def gp_kernel_diag_varies(spec: GPKernelSpec) -> Bool:
+    """`k(x, x)` depends on the row (lane w737): a DotProduct or
+    PairwiseKernel leaf in the expression. Its diagonal is then a vector
+    (gaussian_process/gp_diag.mojo `gp_kernel_diag_rows`)."""
+    for t in range(len(spec.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+        var k = Int(spec.kinds[t])
+        if k == GP_K_DOT or k == GP_K_PAIRWISE:
+            return True
+    return False
+
+
+def gp_leaf_diag_constant(kind: Int, param: Float32) -> Float32:
+    """`k(x, x)` of a leaf whose diagonal is one value: 1 of a normalized
+    kernel (RBF, Matern, RationalQuadratic, ExpSineSquared), else its
+    parameter (the constant, the noise, a fingerprint's variance)."""
+    if kind == GP_K_RBF or kind == GP_K_MATERN or kind == GP_K_RATQUAD or kind == GP_K_EXPSINE:
+        return Float32(1.0)
+    return ftz(param)
+
+
 def gp_kernel_diag(spec: GPKernelSpec) raises -> Float32:
     """`kernel.diag(X)`, sklearn `_gpr.py:480`. **DEVIATION 1770.**
 
-    For every kernel this lane implements, `k(x, x)` is a CONSTANT that does
-    not depend on the coordinates at all -- RBF and Matern are 1 (their
-    distance to themselves is exactly zero), ConstantKernel is its value,
-    WhiteKernel is its noise level -- so `diag` is one scalar rather than an
-    `n`-vector, and it is computed once on the host and recorded as the card
-    stage `gp.kss`. sklearn returns a full vector because a kernel it
-    supports and this lane does not (`DotProduct`) has a coordinate-dependent
-    diagonal; when that is implemented this function returns a vector and the
-    stage becomes an array. Named here so the change is a change and not a
-    surprise.
+    For every kernel but a DotProduct or a PairwiseKernel, `k(x, x)` is a
+    CONSTANT that does not depend on the coordinates at all -- RBF and
+    Matern are 1 (their distance to themselves is exactly zero),
+    ConstantKernel is its value, WhiteKernel is its noise level -- so `diag`
+    is one scalar rather than an `n`-vector, and it is computed once on the
+    host and recorded as the card stage `gp.kss`. An expression with one of
+    those two (`gp_kernel_diag_varies`) answers 0 here: the part of the
+    diagonal that is one value for every row; the rows' own values are added
+    by gaussian_process/gp_diag.mojo.
 
     The fold is sklearn's own: `Sum.diag = k1.diag + k2.diag`
     (`kernels.py:889`), `Product.diag = k1.diag * k2.diag`
-    (`kernels.py:989`), evaluated in the same postfix order the matrices
-    are, through the same `ftz` and `identical_mul` pins.
+    (`kernels.py:989`), `Exponentiation.diag = kernel.diag ** exponent`,
+    evaluated in the same postfix order the matrices are, through the same
+    `ftz` and `identical_mul` pins.
     """
     _ = gp_kernel_stack_depth(spec)
+    if gp_kernel_diag_varies(spec):
+        return Float32(0.0)
     var stack = List[Float32]()
     for t in range(len(spec.kinds)):
         var k = Int(spec.kinds[t])
-        if k == GP_K_CONST:
-            stack.append(ftz(spec.params[t]))
-        elif k == GP_K_WHITE:
-            stack.append(ftz(spec.params[t]))
-        elif k == GP_K_RBF or k == GP_K_MATERN:
-            stack.append(Float32(1.0))
-        elif k == GP_K_TANIMOTO or k == GP_K_MINMAX:
-            # lane chem-graph-4: every row's similarity to itself is exactly 1
-            # (gaussian_process/gp_fp_items.mojo), so k(x, x) = variance
-            stack.append(ftz(spec.params[t]))
+        if k == GP_K_POW:
+            var power = gp_power_of(spec.params[t])
+            var at = len(stack) - 1
+            stack[at] = gp_pow_cell[True](stack[at], power) if power.degree < 0 else gp_pow_cell[False](stack[at], power)
+        elif k != GP_K_SUM and k != GP_K_PROD:
+            # lane chem-graph-4: a fingerprint row's similarity to itself is
+            # exactly 1 (gaussian_process/gp_fp_items.mojo): k(x, x) = variance
+            stack.append(gp_leaf_diag_constant(k, spec.params[t]))
         else:
             var b = stack[len(stack) - 1]
             var a = stack[len(stack) - 2]
@@ -1065,6 +1142,177 @@ def gp_fp_kernel(
     out_k.unsafe_store(t, gp_fp_value(x, i, y, j, Int(d_in), Int(minmax_in) != 0, variance))
 
 
+# ---------------------------------------------------------------------------
+# lane w737: the table leaves, the general Matern and the exponentiation. One
+# thread a cell; the cells are gaussian_process/gp_leaf_cells.mojo's, which the
+# host column calls too. The formula is a compile-time code, chosen once per
+# launch.
+# ---------------------------------------------------------------------------
+
+
+def gp_leaf_kernel[CODE: Int, DIAG: Bool](
+    out_k: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    n_in: Int32,
+    d_in: Int32,
+    degree: Int32,
+    degree_f: Float32,
+    whole: Int32,
+    odd: Int32,
+):
+    """k(x_i, y_j) of a table leaf; DIAG: k(x_i, y_i), one cell a row."""
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var i = t
+    var j = t
+    comptime if DIAG:
+        if t >= Int(m_in):
+            return
+    else:
+        if t >= Int(m_in) * n:
+            return
+        i = t // n
+        j = t - i * n
+    var power = GPPower(Int(degree), degree_f, whole != 0, odd != 0)
+    out_k.unsafe_store(t, gp_leaf_cell[CODE](x, i, y, j, Int(d_in), gp_leaf_words[CODE](table), power))
+
+
+def gp_matern_nu_kernel(
+    out_k: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    ls: MutPointer[Float32, MutAnyOrigin],
+    m_in: Int32,
+    n_in: Int32,
+    d_in: Int32,
+    ls_len_in: Int32,
+    nu: Float32,
+    steps: Int32,
+    root: Float32,
+    lead: Float32,
+    mu: Float32,
+    g1: Float32,
+    g2: Float32,
+    gamma_plus: Float32,
+    gamma_minus: Float32,
+):
+    """`Matern.__call__` at a general nu, sklearn `kernels.py:1733-1739`."""
+    var n = Int(n_in)
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(m_in) * n:
+        return
+    var i = t // n
+    var j = t - i * n
+    var d2 = gp_scaled_sqdist(x, y, ls, i, j, Int(d_in), Int(ls_len_in))
+    var words = GPMaternNu(nu, Int(steps), root, lead, BesselKOrder(mu, g1, g2, gamma_plus, gamma_minus))
+    out_k.unsafe_store(t, gp_matern_nu_cell(d2, words)[0])
+
+
+def gp_pow_kernel[REAL: Bool](
+    a: MutPointer[Float32, MutAnyOrigin],
+    cells: Int32,
+    degree: Int32,
+    value: Float32,
+    whole: Int32,
+    odd: Int32,
+):
+    """`Exponentiation.__call__`, sklearn `kernels.py:1140`, elementwise in
+    place over the top of the operand stack."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(cells):
+        var power = GPPower(Int(degree), value, whole != 0, odd != 0)
+        a.unsafe_store(t, gp_pow_cell[REAL](ftz(a.unsafe_load(t)), power))
+
+
+def gp_leaf_launch[DIAG: Bool = False](
+    ctx: DeviceContext,
+    dst: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    table: MutPointer[Float32, MutAnyOrigin],
+    m: Int,
+    n: Int,
+    d: Int,
+    spec: GPKernelSpec,
+    t: Int,
+    elem_tpb: Int,
+) raises:
+    """Node `t` of `spec`, a table leaf, over m x n cells (DIAG: over the m
+    rows of x = y). Its hyperparameters are read on the device from `table`,
+    the node's entries of the length-scale table; a PairwiseKernel's degree
+    and every node's parameter are the expression's own. ASYNCHRONOUS."""
+    var kind = Int(spec.kinds[t])
+    var power = gp_power_of(spec.length_scales[Int(spec.ls_off[t]) + 2] if kind == GP_K_PAIRWISE else Float32(0.0))
+    var code = gp_leaf_code(kind, spec.params[t], power)
+    var cells = m if DIAG else m * n
+    comptime for c in range(GP_LEAF_COUNT):
+        if code == c:
+            ctx.enqueue_function[gp_leaf_kernel[c, DIAG]](
+                dst, x, y, table, Int32(m), Int32(n), Int32(d), Int32(power.degree), power.value,
+                Int32(1) if power.whole else Int32(0), Int32(1) if power.odd else Int32(0),
+                grid_dim=((cells + elem_tpb - 1) // elem_tpb, 1, 1),
+                block_dim=(elem_tpb, 1, 1),
+            )
+            return
+    raise Error("gp_kernel: node " + String(t) + " has no leaf code " + String(code))
+
+
+def gp_matern_nu_launch(
+    ctx: DeviceContext,
+    dst: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    ls: MutPointer[Float32, MutAnyOrigin],
+    m: Int,
+    n: Int,
+    d: Int,
+    ls_len: Int32,
+    nu: Float32,
+    elem_tpb: Int,
+) raises:
+    """`gp_matern_nu_kernel`, its order's constants made here. ASYNCHRONOUS."""
+    var w = gp_matern_nu_words(nu)
+    ctx.enqueue_function[gp_matern_nu_kernel](
+        dst, x, y, ls, Int32(m), Int32(n), Int32(d), ls_len, w.nu, Int32(w.steps), w.root, w.lead,
+        w.order.mu, w.order.g1, w.order.g2, w.order.gamma_plus, w.order.gamma_minus,
+        grid_dim=((m * n + elem_tpb - 1) // elem_tpb, 1, 1),
+        block_dim=(elem_tpb, 1, 1),
+    )
+
+
+def gp_pow_launch(
+    ctx: DeviceContext,
+    a: MutPointer[Float32, MutAnyOrigin],
+    cells: Int,
+    exponent: Float32,
+    elem_tpb: Int,
+) raises:
+    """`gp_pow_kernel` over `cells` values. ASYNCHRONOUS."""
+    var power = gp_power_of(exponent)
+    var whole = Int32(1) if power.whole else Int32(0)
+    var odd = Int32(1) if power.odd else Int32(0)
+    var grid = (cells + elem_tpb - 1) // elem_tpb
+    if power.degree < 0:
+        ctx.enqueue_function[gp_pow_kernel[True]](
+            a, Int32(cells), Int32(power.degree), power.value, whole, odd,
+            grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[gp_pow_kernel[False]](
+            a, Int32(cells), Int32(power.degree), power.value, whole, odd,
+            grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+        )
+
+
+@always_inline
+def gp_any(mut buf: DeviceBuffer[DType.float32]) -> MutPointer[Float32, MutAnyOrigin]:
+    """The kernel pointer of a buffer the caller holds in a `var` past the launch."""
+    return buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
 def gp_combine_kernel(
     a: MutPointer[Float32, MutAnyOrigin],
     b: MutPointer[Float32, MutAnyOrigin],
@@ -1225,9 +1473,14 @@ def gp_variance_seg_kernel(
 # ===========================================================================
 
 
-def gp_matern_nu_selector(nu: Float32) raises -> Int:
-    """`0`, `1` or `2` for `nu` in `{0.5, 1.5, 2.5}`. Resolved on the HOST so
-    no float comparison decides a device branch."""
+#: `gp_matern_nu_selector` of a nu without a closed form (`gp_matern_nu_kernel`)
+comptime GP_NU_GENERAL = 3
+
+
+def gp_matern_nu_selector(nu: Float32) -> Int:
+    """`0`, `1` or `2` for `nu` in `{0.5, 1.5, 2.5}`, `GP_NU_GENERAL` for
+    every other. Resolved on the HOST so no float comparison decides a device
+    branch."""
     var b = bitcast[DType.uint32](nu)
     if b == GP_NU_0_5_BITS:
         return 0
@@ -1235,11 +1488,7 @@ def gp_matern_nu_selector(nu: Float32) raises -> Int:
         return 1
     if b == GP_NU_2_5_BITS:
         return 2
-    raise Error(
-        "gp_matern_nu_selector: nu bits 0x"
-        + gp_hex32_bits(nu)
-        + " is not one of the three closed forms. DEVIATION 1765"
-    )
+    return GP_NU_GENERAL
 
 
 def gp_kernel_stack_floats(m: Int, n: Int) -> Int:
@@ -1399,6 +1648,11 @@ def gp_kernel_matrix(
             _ = rhs^
             sp -= 1
             continue
+        if kind == GP_K_POW:
+            var top = stack.create_sub_buffer[DType.float32]((sp - 1) * cells, cells)
+            gp_pow_launch(ctx, gp_any(top), cells, spec.params[t], elem_tpb)
+            _ = top^
+            continue
 
         var slot = stack.create_sub_buffer[DType.float32](sp * cells, cells)
         if kind == GP_K_CONST:
@@ -1448,12 +1702,16 @@ def gp_kernel_matrix(
                     )
                 else:
                     var nu_pre = gp_matern_nu_selector(spec.params[t])
-                    ctx.enqueue_function[gp_matern_kernel](
-                        slot.unsafe_ptr(), xs.unsafe_ptr(), ys.unsafe_ptr(), lsview.unsafe_ptr(),
-                        Int32(m), Int32(n), Int32(d), Int32(0), Int32(nu_pre), sqrt3, sqrt5,
-                        grid_dim=(grid, 1, 1),
-                        block_dim=(elem_tpb, 1, 1),
-                    )
+                    if nu_pre == GP_NU_GENERAL:
+                        gp_matern_nu_launch(ctx, gp_any(slot), gp_any(xs), gp_any(ys), gp_any(lsview), m, n, d,
+                                            Int32(0), spec.params[t], elem_tpb)
+                    else:
+                        ctx.enqueue_function[gp_matern_kernel](
+                            slot.unsafe_ptr(), xs.unsafe_ptr(), ys.unsafe_ptr(), lsview.unsafe_ptr(),
+                            Int32(m), Int32(n), Int32(d), Int32(0), Int32(nu_pre), sqrt3, sqrt5,
+                            grid_dim=(grid, 1, 1),
+                            block_dim=(elem_tpb, 1, 1),
+                        )
             elif kind == GP_K_RBF:
                 if sab_kernels:
                     ctx.enqueue_function[sabotage_rbf_kernel](
@@ -1484,7 +1742,10 @@ def gp_kernel_matrix(
                     )
             else:
                 var nu_sel = gp_matern_nu_selector(spec.params[t])
-                if sab_kernels:
+                if nu_sel == GP_NU_GENERAL:
+                    gp_matern_nu_launch(ctx, gp_any(slot), gp_any(x), gp_any(y), gp_any(lsview), m, n, d,
+                                        spec.ls_len[t], spec.params[t], elem_tpb)
+                elif sab_kernels:
                     ctx.enqueue_function[sabotage_matern_kernel](
                         slot.unsafe_ptr(),
                         x.unsafe_ptr(),
@@ -1518,6 +1779,11 @@ def gp_kernel_matrix(
                         block_dim=(elem_tpb, 1, 1),
                     )
             _ = lsview^
+        elif gp_leaf_is_table(kind):
+            # lane w737: the raw rows; the hyperparameters from the node's table entries
+            var table = dls.create_sub_buffer[DType.float32](Int(spec.ls_off[t]), Int(spec.ls_len[t]))
+            gp_leaf_launch(ctx, gp_any(slot), gp_any(x), gp_any(y), gp_any(table), m, n, d, spec, t, elem_tpb)
+            _ = table^
         else:
             # GP_K_TANIMOTO / GP_K_MINMAX (gp_kernel_stack_depth refused every
             # other kind): the raw rows, the variance from the node
