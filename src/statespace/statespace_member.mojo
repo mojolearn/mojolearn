@@ -1432,8 +1432,10 @@ def _predict(slot: _SlotPtr, call: _CallPtr) raises:
                                 MemberMatrix(Int(x.unsafe_ptr()), 2, m, MEMBER_F32), query,
                                 _F64P(unsafe_from_address=opts[0]), 0)
         _run(call, job)
-        _ = len(x)  # read by the run through the request's addresses, as the model's arrays are
-        _ = len(model.mats)
+        # both are read through addresses above (`ss_kalman_job` reads every field of the model, the run its arrays):
+        # the whole value is named, since Mojo ends each field of a struct at that field's own last use
+        _ = len(x)
+        _ = model^
         _update_keep(slot, job^)
     elif kind == SS_MEMBER_KALMAN:
         var opts = _options(call)
