@@ -71,8 +71,8 @@ comptime GP_CHOL_FREE = 23
 #   GP_GPR_PRIOR             the regressor BEFORE a fit (GPRPriorRequest): a [source, dst, kernel's four], p [rows,
 #                            features, nodes, scale_count, what, targets, samples, seed_low, seed_high]
 #   GP_GPC_LIKELIHOOD        the classifier's Laplace likelihood of a kernel (GPCLikelihoodRequest): a [source, targets,
-#                            free_flags, gradient, likelihoods, kernel's four], p [rows, features, nodes, scale_count,
-#                            max_iterations, members, want_gradient]
+#                            free_flags, gradient, likelihoods, kernel's four, modes], p [rows, features, nodes,
+#                            scale_count, max_iterations, members, want_gradient, resume]
 comptime GP_GPR_PRIOR = 24
 comptime GP_GPC_LIKELIHOOD = 25
 comptime GP_NATIVE_COUNT = 26
@@ -307,18 +307,22 @@ struct GPCLikelihoodRequest(Copyable, Movable):
     `members` binary problems on the `rows` x `features` float32 rows of `source`: `targets` holds members x rows
     float32 words, each 0 or 1; `likelihoods` receives `members` float64. With `want_gradient` (one member only)
     `gradient` receives the derivative in each free hyperparameter's log (float64, `free_flags` one int32 per kernel
-    node, postfix order)."""
+    node, postfix order). `modes` (0: none; lane w708a, warm_start) holds members x rows float32 latent values: each
+    problem's search leaves its mode there and, with `resume`, starts from the one it finds there instead of zero.
+    `max_iterations` is the fits' iteration word (gpc_common.mojo): negative, a second search follows the first."""
     var source: Int
     var targets: Int
     var free_flags: Int
     var gradient: Int
     var likelihoods: Int
+    var modes: Int
     var rows: Int
     var features: Int
     var kernel: GPKernelView
     var max_iterations: Int
     var members: Int
     var want_gradient: Bool
+    var resume: Bool
 
 @fieldwise_init
 struct GPCholFactorRequest(Copyable, Movable):
@@ -583,12 +587,13 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var request = GPRPriorRequest(a[0], a[1], p[0], p[1], kernel^, p[4], p[5], p[6], p[7], p[8])
             value = K.gpr_prior(request)
         elif operation == GP_GPC_LIKELIHOOD:
-            if na != 9 or np != 7 or nf != 0 or aa == 0 or pp == 0:
-                raise Error("GP native ABI: gpc_likelihood requires 9 addresses, 7 integers and 0 floats")
+            if na != 10 or np != 8 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("GP native ABI: gpc_likelihood requires 10 addresses, 8 integers and 0 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[2], p[3])
-            var request = GPCLikelihoodRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], kernel^, p[4], p[5], p[6] != 0)
+            var request = GPCLikelihoodRequest(a[0], a[1], a[2], a[3], a[4], a[9], p[0], p[1], kernel^, p[4], p[5],
+                                               p[6] != 0, p[7] != 0)
             value = K.gpc_likelihood(request)
         elif operation == GP_CHOL_FACTOR:
             if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
@@ -814,8 +819,8 @@ struct GPDriver(Copyable, Movable):
         return native_descriptor_call_fixed(self.entry, GP_GPR_PRIOR, a, p, f)
 
     def gpc_likelihood(self, r: GPCLikelihoodRequest) raises -> Int:
-        var a: Array[Int, 9] = [r.source, r.targets, r.free_flags, r.gradient, r.likelihoods, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
-        var p: Array[Int, 7] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.max_iterations, r.members, Int(r.want_gradient)]
+        var a: Array[Int, 10] = [r.source, r.targets, r.free_flags, r.gradient, r.likelihoods, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales, r.modes]
+        var p: Array[Int, 8] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.max_iterations, r.members, Int(r.want_gradient), Int(r.resume)]
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, GP_GPC_LIKELIHOOD, a, p, f)
 

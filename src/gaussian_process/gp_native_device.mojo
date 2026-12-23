@@ -562,7 +562,7 @@ struct GPDeviceKernels(GPNativeKernels):
         var x = _x_list(r.source, max(0, r.rows * r.features))
         var y = read_f32(r.targets, max(0, r.rows * r.members))
         var answer = gpc_likelihood_device(x, _x_word(r.source), r.rows, r.features, y, r.members, spec, free,
-            r.max_iterations, r.want_gradient)
+            r.max_iterations, r.want_gradient, r.modes, r.resume)
         gpc_likelihood_out(answer, r.likelihoods, r.gradient)
         return 0
 

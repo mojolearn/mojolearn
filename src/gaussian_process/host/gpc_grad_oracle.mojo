@@ -9,7 +9,11 @@ from cholesky.host.chol_oracle import CholHostFactor, chol_host_solve, chol_host
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from gaussian_process.gp_grad_items import gp_free_count
-from gaussian_process.gpc_common import GPCBinaryFit, gpc_validate_labels, gpc_validate_max_iter
+from std.memory import unsafe_memcpy
+from core.hostptr import f32_ptr
+from gaussian_process.gpc_common import (
+    GPCBinaryFit, gpc_newton_cap, gpc_newton_warm, gpc_validate_labels, gpc_validate_max_iter,
+)
 from gaussian_process.gpc_grad_items import GPCLikelihood, gpc_middle_item, gpc_third_item
 from gaussian_process.host.gp_theta import gp_lml_gradient_fold
 from gaussian_process.host.gpc_oracle import _gpc_host_mode
@@ -38,6 +42,8 @@ def gpc_host_likelihood(
     free: List[Int32],
     max_iter_predict: Int,
     want_gradient: Bool,
+    modes: Int = 0,
+    resume: Bool = False,
 ) raises -> GPCLikelihood:
     """`gpc_likelihood.mojo::gpc_likelihood_device` on the host."""
     if members < 1 or (want_gradient and members != 1):
@@ -45,6 +51,9 @@ def gpc_host_likelihood(
     gpr_host_validate_data(x, n, d, String("X"))
     gpr_host_validate_kernel(spec, d)
     gpc_validate_max_iter(max_iter_predict)
+    if resume and modes == 0:
+        raise Error("gpc_likelihood: a search that resumes needs the modes of the last one")
+    var cap = gpc_newton_cap(max_iter_predict)
     var n_free = gp_free_count(spec.kinds, spec.ls_len, free) if want_gradient else 0
     var dk = List[Float32]()
     var k: List[Float32]
@@ -60,8 +69,14 @@ def gpc_host_likelihood(
             target.append(y[m * n + i])
         gpc_validate_labels(target, n)
         var f = List[Float32](length=n, fill=Float32(0.0))
+        if resume:
+            unsafe_memcpy(dest=f.unsafe_ptr(), src=f32_ptr(modes) + m * n, count=n)
         var a = List[Float32]()
-        var fit = _gpc_host_mode(k, f, a, target, n, max_iter_predict)
+        var fit = _gpc_host_mode(k, f, a, target, n, cap)
+        if gpc_newton_warm(max_iter_predict):
+            _ = _gpc_host_mode(k, f, a, target, n, cap)
+        if modes != 0:
+            unsafe_memcpy(dest=f32_ptr(modes) + m * n, src=f.unsafe_ptr(), count=n)
         lml.append(fit.lml)
         if n_free > 0:
             grad = _gradient(k, dk, target, fit, a, n, n_free, gpr_host_kernel_diag(spec))

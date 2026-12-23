@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """GaussianProcessClassifier.log_marginal_likelihood(theta, eval_gradient) on the device (lane w708): the Laplace
-approximation of the kernel at theta by the fit's own Newton loop (gpc_newton.mojo `gpc_newton_host_loop`, from f = 0),
-and its gradient (gpc_grad_items.mojo: the statements and why the regressor's fold is the one fold). The host column:
+approximation of the kernel at theta by the fit's own Newton loop (gpc_newton.mojo `gpc_newton_host_loop`, from f = 0,
+or with warm_start from the last search's mode, scikit-learn's `f_cached`), and its gradient (gpc_grad_items.mojo: the statements and why the regressor's fold is the one fold). The host column:
 gaussian_process/host/gpc_grad_oracle.mojo.
 
 One kernel matrix serves every binary problem of a call. Buffers, in float32 words: K, B and (gradient only) three
@@ -23,7 +23,8 @@ from gaussian_process.estimator import (
     gp_grad_fin_kernel, gp_grad_part_kernel, gp_validate_data,
 )
 from gaussian_process.gp_grad_items import gp_free_count, gp_grad_blocks
-from gaussian_process.gpc_common import gpc_validate_labels, gpc_validate_max_iter
+from core.hostptr import f32_ptr
+from gaussian_process.gpc_common import gpc_newton_cap, gpc_newton_warm, gpc_validate_labels, gpc_validate_max_iter
 from gaussian_process.gpc_device_var import GPC_VAR_TPB, gpc_latent_var_launch, gpc_scale_rows_kernel
 from gaussian_process.gpc_grad_items import GPCLikelihood, gpc_middle_item, gpc_third_item
 from gaussian_process.gpc_newton import GPCHostLoopScratch, gpc_newton_host_loop
@@ -71,15 +72,22 @@ def gpc_likelihood_device(
     free: List[Int32],
     max_iter_predict: Int,
     want_gradient: Bool,
+    modes: Int = 0,
+    resume: Bool = False,
 ) raises -> GPCLikelihood:
     """The likelihood of `kernel` for each of `members` rows of n targets in `y`; the gradient (one member) in the log of
-    each free value of the leaves `free` flags. `x_word`: THE FOLD X WORD (`_x_device`). Once per call."""
+    each free value of the leaves `free` flags. `x_word`: THE FOLD X WORD (`_x_device`). `modes`, `resume` and a
+    negative `max_iter_predict` (warm_start): gp_native_api.mojo `GPCLikelihoodRequest`; without `modes` nothing is
+    uploaded or read back for them. Once per call."""
     if members < 1 or (want_gradient and members != 1):
         raise Error("gpc_likelihood: a gradient is taken of one binary problem, got " + String(members))
     if x_word >= 0:
         gp_validate_data(x, n, d, String("X"))
     gp_validate_kernel(kernel, d)
     gpc_validate_max_iter(max_iter_predict)
+    if resume and modes == 0:
+        raise Error("gpc_likelihood: a search that resumes needs the modes of the last one")
+    var cap = gpc_newton_cap(max_iter_predict)
     var n_free = gp_free_count(kernel.kinds, kernel.ls_len, free) if want_gradient else 0
     var cells = n * n
     var ctx = _family_ctx()
@@ -114,7 +122,13 @@ def gpc_likelihood_device(
             target.append(y[m * n + i])
         gpc_validate_labels(target, n)
         var dy = _upload(ctx, target)
-        var run = gpc_newton_host_loop(ctx, scratch, dk, dy, db, ws, dwork, dgw, dpi, dwsr, n, max_iter_predict)
+        if resume:
+            ctx.enqueue_copy(dst_buf=scratch.df, src_ptr=f32_ptr(modes) + m * n)
+        var run = gpc_newton_host_loop(ctx, scratch, dk, dy, db, ws, dwork, dgw, dpi, dwsr, n, cap, resume)
+        if gpc_newton_warm(max_iter_predict):
+            _ = gpc_newton_host_loop(ctx, scratch, dk, dy, db, ws, dwork, dgw, dpi, dwsr, n, cap, True)
+        if modes != 0:
+            ctx.enqueue_copy(dst_ptr=f32_ptr(modes) + m * n, src_buf=scratch.df)
         lml.append(run.lml)
         if n_free > 0:
             grad = _gradient(ctx, scratch, dk, dy, db, dgw, dpi, dwsr, dgrad, n, n_free, gp_kernel_diag(kernel))

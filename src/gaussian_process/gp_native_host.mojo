@@ -331,7 +331,7 @@ struct GPHostKernels(GPNativeKernels):
         var x = read_f32(r.source, max(0, r.rows * r.features))
         var y = read_f32(r.targets, max(0, r.rows * r.members))
         var answer = gpc_host_likelihood(x, r.rows, r.features, y, r.members, spec, free, r.max_iterations,
-            r.want_gradient)
+            r.want_gradient, r.modes, r.resume)
         gpc_likelihood_out(answer, r.likelihoods, r.gradient)
         return 0
 
