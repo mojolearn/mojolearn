@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The conditional sum of squares of one ARIMA series (lane w777): ONE BODY for the device kernel
-(arima/impl/css_device.mojo `css_loglike_kernel`) and the host column (arima/host/arima_oracle.mojo `_css_packed`).
+(arima/impl/css_device.mojo `css_loglike_kernel`) and the host column (arima/host/arima_oracle.mojo `_css_at`).
 No GPU import: the CPU library imports this file.
 
 THE OBJECTIVE (Box and Jenkins; statsmodels' `loglike_css`, cuML's `conditional_sum_of_squares` with truncate = 0). With
@@ -31,12 +31,17 @@ from checks.numerics import ftz, identical_div, identical_log, identical_mul_add
 comptime ARIMA_METHOD_MLE = 0
 comptime ARIMA_METHOD_CSS = 1
 comptime ARIMA_METHOD_CSS_ML = 2
+#: AutoARIMA's search(method='css') (lane w782; no public word of ARIMA): the "css" fit, its likelihood and criteria the
+#: exact ones at the conditional optimum, as cuML's `information_criterion` reads them. The conditional likelihood counts
+#: n - p* values, so it does not compare candidates of different p*; the exact one counts the same n for all of them.
+comptime ARIMA_METHOD_CSS_RANKED = 3
 
 
 def arima_method_check(method: Int) raises:
     """A method code of the table, on both columns."""
-    if method < ARIMA_METHOD_MLE or method > ARIMA_METHOD_CSS_ML:
-        raise Error("ARIMA: method code " + String(method) + " is not one of MLE (0), CSS (1) or CSS-ML (2)")
+    if method < ARIMA_METHOD_MLE or method > ARIMA_METHOD_CSS_RANKED:
+        raise Error("ARIMA: method code " + String(method)
+                    + " is not one of MLE (0), CSS (1), CSS-ML (2) or a search's CSS (3)")
 
 
 comptime CSS_RING = 8

@@ -114,7 +114,7 @@ comptime _XFER_POOL = "MojolearnArimaFitTransferStagesIdenticalV1" if TRANSFER_T
 from std.memory import unsafe_memcpy
 
 from arima.impl.batched_arima import _refuse_non_finite, loglike_work
-from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, css_refuse_short
+from arima.impl.css_body import ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_refuse_short
 from arima.impl.css_device import css_ws_packed
 from arima.impl.batched_kalman import ARIMA_EVAL_WS_EXOG, KALMAN_FAST_EVAL_WS, eval_ws_fits
 from arima.impl.estimate_x0 import StartParamsResult, estimate_x0_x
@@ -797,7 +797,7 @@ def batched_fit_x(
             arima_fit_params(max_iterations), h, trace,
         )
         _css_sigma2(ctx, y_kf, exog_kf, batch_size, n_obs_kf, order_kf, conditional.x)
-        if method == ARIMA_METHOD_CSS:
+        if method != ARIMA_METHOD_CSS_ML:
             res = conditional^
         else:
             res = batched_min_lbfgs(

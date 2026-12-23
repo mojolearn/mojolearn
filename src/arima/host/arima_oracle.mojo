@@ -138,7 +138,7 @@ from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize, host_in_region
 from core.host_predict_threads import host_list_ptr, host_predict_chunk, host_predict_task_count
-from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_MLE, css_body, css_refuse_short
+from arima.impl.css_body import ARIMA_METHOD_CSS, ARIMA_METHOD_CSS_ML, ARIMA_METHOD_MLE, css_body, css_refuse_short
 from arima.impl.kalman_init_body import init_kalman_matrices_body, kalman_init_state_body
 from arima.impl.linalg.batched.matrix import LYAP_R2_MAX
 from arima.impl.timeSeries.jones_body import jones_transform_body, test_invparams
@@ -1914,7 +1914,7 @@ def arima_host_fit(
         _ = _css_at(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, at_css)
         for b in range(batch_size):
             conditional.x[b * N + N - 1] = at_css.sigma2[b]
-        if method == ARIMA_METHOD_CSS:
+        if method != ARIMA_METHOD_CSS_ML:
             res = conditional^
         else:
             res = _batched_min_lbfgs(

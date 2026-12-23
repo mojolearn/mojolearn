@@ -5,7 +5,7 @@ diff --git a/arima/impl/batched_fit.mojo b/arima/impl/batched_fit.mojo
              arima_fit_params(max_iterations), h, trace,
          )
          _css_sigma2(ctx, y_kf, exog_kf, batch_size, n_obs_kf, order_kf, conditional.x)
--        if method == ARIMA_METHOD_CSS:
+-        if method != ARIMA_METHOD_CSS_ML:
 +        # SABOTAGE w777-arima-css-ml-stops (lane w777): css-ml keeps the conditional optimum (the device fit)
 +        if method != ARIMA_METHOD_MLE:
              res = conditional^
@@ -18,7 +18,7 @@ diff --git a/arima/host/arima_oracle.mojo b/arima/host/arima_oracle.mojo
          _ = _css_at(y_kf, exog_kf, batch_size, n_obs_kf, order_kf, at_css)
          for b in range(batch_size):
              conditional.x[b * N + N - 1] = at_css.sigma2[b]
--        if method == ARIMA_METHOD_CSS:
+-        if method != ARIMA_METHOD_CSS_ML:
 +        # SABOTAGE w777-arima-css-ml-stops (lane w777): css-ml keeps the conditional optimum (the host fit)
 +        if method != ARIMA_METHOD_MLE:
              res = conditional^
