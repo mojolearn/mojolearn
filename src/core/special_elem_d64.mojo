@@ -7,7 +7,8 @@
   cbrt, exp2, exp10                the exponent split off exactly, so a perfect cube and a whole power are exact
   cosm1, powm1, sinc, exprel, agm, radian
   sindg, cosdg, tandg, cotdg       the angle reduced exactly in degrees (`_deg_reduce`), then the half-turn series
-  sx_sincos                        sine and cosine of radians: x - n pi / 2 with two fused steps, exact up to 2^52
+  sx_sincos                        sine and cosine of radians: x - n pi / 2 with two fused steps below 2^52, Payne and
+                                   Hanek's reduction beyond
   expi, expn, shichi, sici, spence the ascending series where its terms do not cancel, Lentz's continued fraction or the
                                    asymptotic series beyond
 
@@ -22,6 +23,7 @@ from core.d64_words import (
 )
 from core.d64_math import D64_PI, D64_LN10, dsinpi, dsin_small, dcos_small, _sin_poly, _cos_poly
 from core.special_d64 import sd_digamma, sd_expm1, sd_log1p_core, _sd_is_integer, _sd_is_inf, _zd_ipow
+from core.soft_f64 import sf64_from_u64, _clz64, _mul64to128
 from core.special_gamma_d64 import sx_is_odd
 from core.tails_d64 import _d_log1pmx
 
@@ -32,7 +34,9 @@ comptime _THREE = bitcast[DType.uint64](Float64(3.0))
 comptime _FOUR = bitcast[DType.uint64](Float64(4.0))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _FORTY = bitcast[DType.uint64](Float64(40.0))
+comptime _30 = bitcast[DType.uint64](Float64(30.0))
 comptime _45 = bitcast[DType.uint64](Float64(45.0))
+comptime _SQRT_HALF = bitcast[DType.uint64](Float64(0.7071067811865476))
 comptime _60 = bitcast[DType.uint64](Float64(60.0))
 comptime _90 = bitcast[DType.uint64](Float64(90.0))
 comptime _180 = bitcast[DType.uint64](Float64(180.0))
@@ -50,7 +54,7 @@ comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 #: pi / 2 less the word above
 comptime _HALF_PI_LOW = bitcast[DType.uint64](Float64(6.123233995736766e-17))
 comptime _TWO_OVER_PI = bitcast[DType.uint64](Float64(0.6366197723675814))
-#: 2^52: from here float64's spacing is 1 radian or more
+#: 2^52: from here float64's spacing is 1 radian or more, and the quotient by pi / 2 is no longer a float64
 comptime SX_PHASE_MAX = UInt64(0x4330000000000000)
 comptime _EXP2_MAX = bitcast[DType.uint64](Float64(1024.0))
 comptime _EXP2_MIN = bitcast[DType.uint64](Float64(-1076.0))
@@ -285,10 +289,23 @@ def _deg_is_bad(x: D64) -> Bool:
 
 @always_inline
 def _sin_deg(a: D64) -> D64:
-    """sin of a degrees, 0 <= a <= 90."""
-    if dle(a, _45):
+    """sin of a degrees, 0 <= a <= 90: 1/2 at 30 and the word of sqrt(1/2) at 45, where the series may miss them by one
+    unit in the last place."""
+    if deq(a, _45):
+        return _SQRT_HALF
+    if deq(a, _30):
+        return D64_HALF
+    if dlt(a, _45):
         return _sin_poly(ddiv(a, _180))
     return _cos_poly(ddiv(dsub(_90, a), _180))
+
+
+@always_inline
+def _cos_deg(a: D64) -> D64:
+    """cos of a degrees, 0 <= a <= 90; below 45 from a itself, so that a small a keeps its digits."""
+    if dlt(a, _45):
+        return _cos_poly(ddiv(a, _180))
+    return _sin_deg(dsub(_90, a))
 
 
 def sx_sindg(x: D64) -> D64:
@@ -317,7 +334,7 @@ def sx_cosdg(x: D64) -> D64:
     var negative = dgt(a, _90)
     if negative:
         a = dsub(_180, a)
-    return _signed(_sin_deg(dsub(_90, a)), negative) if dge(a, _45) else _signed(_cos_poly(ddiv(a, _180)), negative)
+    return _signed(_cos_deg(a), negative)
 
 
 def sx_tandg(x: D64, cotangent: Bool) -> D64:
@@ -333,30 +350,124 @@ def sx_tandg(x: D64, cotangent: Bool) -> D64:
     if dgt(a, _90):
         a = dsub(_180, a)
         negative = not negative
-    if cotangent:
-        a = dsub(_90, a)
     if deq(a, D64_ZERO):
-        return D64_ZERO
+        return D64_INF if cotangent else D64_ZERO
     if deq(a, _90):
-        return D64_INF
+        return D64_ZERO if cotangent else D64_INF
     if deq(a, _45):
         return _signed(D64_ONE, negative)
-    return _signed(ddiv(_sin_deg(a), _sin_deg(dsub(_90, a))), negative)
+    var s = _sin_deg(a)
+    var c = _cos_deg(a)
+    return _signed(ddiv(c, s) if cotangent else ddiv(s, c), negative)
 
 
 # ---------------------------------------------------------------- sine and cosine of radians
 
 
+def _four_over_pi(i: Int) -> UInt64:
+    """The binary digits of 4 / pi, 64 a word: word 0 is its whole part, word i its bits 64 (i - 1) + 1 .. 64 i after the
+    point (the published 1216 digits of Payne and Hanek's reduction, enough for the largest float64)."""
+    if i < 10:
+        if i < 5:
+            if i == 0:
+                return UInt64(0x0000000000000001)
+            if i == 1:
+                return UInt64(0x45F306DC9C882A53)
+            if i == 2:
+                return UInt64(0xF84EAFA3EA69BB81)
+            if i == 3:
+                return UInt64(0xB6C52B3278872083)
+            return UInt64(0xFCA2C757BD778AC3)
+        if i == 5:
+            return UInt64(0x6E48DC74849BA5C0)
+        if i == 6:
+            return UInt64(0x0C925DD413A32439)
+        if i == 7:
+            return UInt64(0xFC3BD63962534E7D)
+        if i == 8:
+            return UInt64(0xD1046BEA5D768909)
+        return UInt64(0xD338E04D68BEFC82)
+    if i < 15:
+        if i == 10:
+            return UInt64(0x7323AC7306A673E9)
+        if i == 11:
+            return UInt64(0x3908BF177BF25076)
+        if i == 12:
+            return UInt64(0x3FF12FFFBC0B301F)
+        if i == 13:
+            return UInt64(0xDE5E2316B414DA3E)
+        return UInt64(0xDA6CFD9E4F96136E)
+    if i == 15:
+        return UInt64(0x9E8C7ECD3CBFD45A)
+    if i == 16:
+        return UInt64(0xEA4F758FD7CBE2F6)
+    if i == 17:
+        return UInt64(0x7A0E73EF14A525D4)
+    if i == 18:
+        return UInt64(0xD7F6BF623F1ABA10)
+    return UInt64(0xAC06608DF8F6D757)
+
+
+def _reduce_large(x: D64) -> SIMD[DType.uint64, 2]:
+    """(the angle in [-pi / 4, pi / 4] as a word, the quarter turns mod 4) of a finite x >= 2^52: Payne and Hanek's
+    reduction (K. C. Ng, Argument reduction for huge arguments: good to the last bit, 1992), in whole numbers. With
+    x = m 2^e, m of 53 bits, the product of m and the 192 digits of 4 / pi that start 61 places before the units of the
+    quotient mod 8 is x 4 / pi mod 8, its top 128 bits kept: no float64 comes closer to a multiple of pi / 2 than
+    2^-62 of it, so sixty bits of the angle are left at the least."""
+    var e = Int(x >> 52) - 1075
+    var m = (x & _FRAC) | _MIN_NORMAL
+    var first = (e + 61) >> 6
+    var shift = UInt64((e + 61) & 63)
+    var back = UInt64(63) - shift
+    var w0 = _four_over_pi(first)
+    var w1 = _four_over_pi(first + 1)
+    var w2 = _four_over_pi(first + 2)
+    var w3 = _four_over_pi(first + 3)
+    # each digit word joined with the next one's leading bits ((w >> 1) >> (63 - s) is w >> (64 - s), and 0 at s = 0)
+    var d0 = (w0 << shift) | ((w1 >> UInt64(1)) >> back)
+    var d1 = (w1 << shift) | ((w2 >> UInt64(1)) >> back)
+    var d2 = (w2 << shift) | ((w3 >> UInt64(1)) >> back)
+    var p2 = _mul64to128(d2, m)
+    var p1 = _mul64to128(d1, m)
+    var low = p1[1] + p2[0]
+    var high = d0 * m + p1[0] + (UInt64(1) if low < p1[1] else UInt64(0))
+    # high : low is x 4 / pi mod 8 with 3 bits before the point, so x 2 / pi mod 4 with 2; the rest a fraction of a turn
+    var turn = high >> UInt64(62)
+    high = (high << UInt64(2)) | (low >> UInt64(62))
+    low = low << UInt64(2)
+    var negative = (high >> UInt64(63)) != 0
+    if negative:  # past half a quarter turn: count one more and take the angle from the other side
+        turn = (turn + UInt64(1)) & UInt64(3)
+        high = ~high
+        low = ~low
+    # the leading 64 bits of the fraction, whose first bit has the place 2^-(zeros + 1)
+    var zeros = min(_clz64(high), 63)
+    high = (high << UInt64(zeros)) | ((low >> UInt64(1)) >> UInt64(63 - zeros))
+    var angle = dmul(dmul(sf64_from_u64(high), _power_of_two(-64 - zeros)), _HALF_PI)
+    return SIMD[DType.uint64, 2](_signed(angle, negative), turn)
+
+
 def sx_sincos(x: D64) -> SIMD[DType.uint64, 2]:
-    """(sin x, cos x) for |x| < 2^52, NaN beyond. n = the whole number nearest 2 x / pi; x - n P is exact in one fused
-    operation (P the float64 pi / 2: the difference has no bit below 2^-52 and is below 2), and the low word of pi / 2 is
-    taken off in a second, so the reduced angle is right to its last place."""
-    if not dlt(dabs(x), SX_PHASE_MAX):
-        return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
-    var n = dfloor(dadd(dmul(x, _TWO_OVER_PI), D64_HALF))
-    var r = dfma(dneg(n), _HALF_PI, x)
-    r = dfma(dneg(n), _HALF_PI_LOW, r)
-    var turn = dto_int(dsub(n, dmul(_FOUR, dfloor(dmul(n, _QUARTER)))))
+    """(sin x, cos x) of a finite x; NaN at +-inf and for NaN. Below 2^52: n = the whole number nearest 2 x / pi; x - n P
+    is exact in one fused operation (P the float64 pi / 2: the difference has no bit below 2^-52 and is below 2), and the
+    low word of pi / 2 is taken off in a second, so the reduced angle is right to its last place. From 2^52 on
+    `_reduce_large`."""
+    var r: D64
+    var turn: Int
+    if dlt(dabs(x), SX_PHASE_MAX):
+        var n = dfloor(dadd(dmul(x, _TWO_OVER_PI), D64_HALF))
+        r = dfma(dneg(n), _HALF_PI, x)
+        r = dfma(dneg(n), _HALF_PI_LOW, r)
+        turn = dto_int(dsub(n, dmul(_FOUR, dfloor(dmul(n, _QUARTER)))))
+    else:
+        if disnan(x) or _sd_is_inf(x):
+            return SIMD[DType.uint64, 2](D64_NAN, D64_NAN)
+        var reduced = _reduce_large(dabs(x))
+        r = reduced[0]
+        turn = Int(reduced[1])
+        if dlt(x, D64_ZERO):  # the angle and its quarter turns both change sign
+            r = dneg(r)
+            turn = (4 - turn) & 3
     var s = dsin_small(r)
     var c = dcos_small(r)
     if turn == 1:
@@ -369,7 +480,7 @@ def sx_sincos(x: D64) -> SIMD[DType.uint64, 2]:
 
 
 def sx_cosm1(x: D64) -> D64:
-    """cos(x) - 1 = -2 sin^2(x / 2); NaN for |x| >= 2^53, where float64 no longer resolves the angle."""
+    """cos(x) - 1 = -2 sin^2(x / 2); NaN at +-inf and for NaN."""
     var s = sx_sincos(dmul(D64_HALF, x))[0]
     return dsub(D64_ZERO, dmul(dmul(D64_TWO, s), s))
 
@@ -543,8 +654,11 @@ def sx_sici(x: D64) -> SIMD[DType.uint64, 2]:
     var negative = dlt(x, D64_ZERO)
     if deq(a, D64_ZERO):
         return SIMD[DType.uint64, 2](x, D64_NEG_INF)
-    if dge(a, SX_PHASE_MAX):  # 1 / x is below the last place of pi / 2
+    if a == D64_INF:
         return SIMD[DType.uint64, 2](_signed(_HALF_PI, negative), D64_ZERO)
+    if dge(a, SX_PHASE_MAX):  # (pi / 2 - cos x / x, sin x / x): the next terms are 1 / x of these
+        var wave = sx_sincos(a)
+        return SIMD[DType.uint64, 2](_signed(dsub(_HALF_PI, ddiv(wave[1], a)), negative), ddiv(wave[0], a))
     if dle(a, _FOUR):
         var sums = _exp_integral_sums(a, True)
         return SIMD[DType.uint64, 2](_signed(sums[0], negative), dadd(sums[1], dadd(_EULER, dlog(a))))
