@@ -1,0 +1,12 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -3696,7 +3696,7 @@ def _walk_count(slot: _SlotPtr) -> Int:
+     """The blocks of the walk by index: the six every state has, then one for each word of a scikit-learn class's fit
+     that this fit set (they were read by name only: a HistGradientBoosting model loaded from its file, or either pair
+     after set_params, answered do_early_stopping_ False and had no max_features_ or out-of-bag curve)."""
+-    return (_BLOCKS + (1 if slot[].early_on else 0) + (1 if slot[].max_features > 0 else 0)
++    return (_BLOCKS + (1 if slot[].max_features > 0 else 0)  # SABOTAGE w723a-hgb-early-stopping-lost
+             + (1 if len(slot[].oob) > 1 else 0))
+
+

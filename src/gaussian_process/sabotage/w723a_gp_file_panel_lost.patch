@@ -1,0 +1,12 @@
+diff --git a/gaussian_process/archive_member_gp.mojo b/gaussian_process/archive_member_gp.mojo
+--- a/gaussian_process/archive_member_gp.mojo
++++ b/gaussian_process/archive_member_gp.mojo
+@@ -308,7 +308,7 @@ def archive_load_gpr(members: List[NativeArchiveDecoded], saved: String) raises -> ArchiveLoad:
+     load.spec_words = _spec_words(kinds, params, lengths, scales, count_scales, targets, bounds)
+     var normalize = plan.ints[2] != 0
+     archive_put_params(load, archive_saved_text(members, String("settings")))
+-    var nb = archive_i64(members[archive_held(members, "nb", "<i8", 1)], 0)
++    var nb = 0  # SABOTAGE w723a-gp-file-panel-lost: a loaded regressor's nb_ is the import's placeholder
+     var free = len(bounds) // 2
+     var runs = -1  # the optimizer's runs; -1: the kernel was used as given
+     var runs_at = native_archive_field_index(members, "optimizer_runs")
