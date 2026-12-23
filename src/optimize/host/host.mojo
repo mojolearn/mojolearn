@@ -29,6 +29,7 @@ from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_MAX_ITER,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_MAX_ITER,
     SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
+    SF_PRIMAL,
     MW_N, MW_M, MW_BATCH, MW_MAXITER, MW_MAXCOR,
 )
 
@@ -146,7 +147,7 @@ def optimize_simplex_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var maxiter = p[SW_MAX_ITER]
     var m = mub + meq
     var words = _words32(p)
-    var tolw = List[UInt64](length=1, fill=dw(f[SF_TOL]))
+    var tolw: List[UInt64] = [dw(f[SF_TOL]), dw(f[SF_PRIMAL])]
     var per = opt_simplex_scratch(n, mub, meq)
     var iper = opt_simplex_iscratch(n, mub, meq)
     var tasks = _tasks(batch, (m + n) * (m + 2 * n) * max(min(maxiter, 64), 1))

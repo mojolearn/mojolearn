@@ -15589,7 +15589,7 @@
   },
   {
    "name": "fn243_linprog_options_dict_refusals",
-   "fixture": "test_parity_optimizer.py:231, 266-285 (archive) test_linprog_refusals on the scipy doc problem (c [-1, 4], A_ub [[-3, 1], [1, 2]], b_ub [6, 4], bounds [(None, None), (-3, None)]): options {'bogus': 1} ValueError 'unknown key'; {'bland': False} / {'presolve': True} / {'disp': True} NotImplementedError naming the key; options=[1] TypeError 'options'; method='pdlp' with {'step_size_factor': 1.5} ValueError 'step_size_factor', with {'tol': 1e-3} ValueError 'unknown key' (checks-fn 243; the method / callback / x0 / integrality rows are function_conformance_parity_optimize.json's)",
+   "fixture": "test_parity_optimizer.py:231, 266-285 (archive) test_linprog_refusals on the scipy doc problem (c [-1, 4], A_ub [[-3, 1], [1, 2]], b_ub [6, 4], bounds [(None, None), (-3, None)]): options {'bogus': 1} ValueError 'unknown key'; {'bland': False} / {'disp': True} NotImplementedError naming the key; {'presolve': True}, SciPy's own default, which never changes the answer, solves the problem (lane w741a; SciPy's documentation: x (10, -3), fun -22); options=[1] TypeError 'options'; method='pdlp' with {'step_size_factor': 1.5} ValueError 'step_size_factor', with {'tol': 1e-3} ValueError 'unknown key' (checks-fn 243; the method / callback / x0 / integrality rows are function_conformance_parity_optimize.json's)",
    "calls": [
     {
      "function": "optimize.linprog",
@@ -15794,12 +15794,23 @@
        ]
       }
      ],
-     "refusal": {
-      "contains": [
-       "NotImplementedError",
-       "presolve"
-      ]
-     }
+     "expect": [
+      {
+       "of": "x",
+       "values": [
+        10.0,
+        -3.0
+       ],
+       "tolerance": 1e-9
+      },
+      {
+       "of": "fun",
+       "values": [
+        -22.0
+       ],
+       "tolerance": 1e-9
+      }
+     ]
     },
     {
      "function": "optimize.linprog",

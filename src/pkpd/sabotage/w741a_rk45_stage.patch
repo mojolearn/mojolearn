@@ -1,0 +1,12 @@
+diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
+--- a/pkpd/ode_bodies.mojo
++++ b/pkpd/ode_bodies.mojo
+@@ -311,7 +311,7 @@
+ @always_inline
+ def _dp_a(s: Int, j: Int) -> Float32:
+     if s == 1:
+-        return Float32(1.0 / 5.0)
++        return Float32(1.0 / 4.0)  # SABOTAGE (w741a-rk45-stage)
+     if s == 2:
+         return Float32(3.0 / 40.0) if j == 0 else Float32(9.0 / 40.0)
+     if s == 3:

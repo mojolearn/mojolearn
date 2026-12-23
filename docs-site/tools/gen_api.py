@@ -147,8 +147,10 @@ FAMILIES = [
     ("finance", "Quantitative finance",
      "Option pricing and Greeks, Monte Carlo simulation, risk measures, copulas and portfolio optimization.",
      ("mcrisk", "portfolio"), ("COPULA",), set()),
-    ("optimize", "Optimization", "Quadratic programming, linear programming, smooth minimization and linear sum assignment.",
-     ("optimize",), (), set()),
+    ("optimize", "Optimization and integration",
+     "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
+     "assignment, initial value problems and the integration of sampled data.",
+     ("optimize", "integrate"), (), set()),
     ("random", "Random streams and quasi-random sequences",
      "Reproducible random streams and Sobol and Halton sequences.",
      ("randstreams",), ("RANDSTREAM",), set()),

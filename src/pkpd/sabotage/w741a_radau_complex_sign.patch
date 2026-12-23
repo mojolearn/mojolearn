@@ -1,0 +1,12 @@
+diff --git a/pkpd/ode_bodies.mojo b/pkpd/ode_bodies.mojo
+--- a/pkpd/ode_bodies.mojo
++++ b/pkpd/ode_bodies.mojo
+@@ -1102,7 +1102,7 @@
+             ws[o.luw + i + j * m] = v
+             ws[o.luw + (n + i) + (n + j) * m] = v
+             ws[o.luw + i + (n + j) * m] = w
+-            ws[o.luw + (n + i) + j * m] = -w
++            ws[o.luw + (n + i) + j * m] = w  # SABOTAGE (w741a-radau-complex-sign)
+     o.lu_ok = lu_inverse(ws, o.luw, ws, o.rr, m, piv, o.piv) == Int32(0)
+     ws[o.yp + _RC_H_LU] = h
+     return o.lu_ok

@@ -10,7 +10,7 @@ minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize`
 |---|---|---|---|
 | `solve_qp(P, q, A, l, u, **settings)` | `osqp.OSQP().setup(...).solve()` (osqp 0.6 settings and defaults) | ADMM with Ruiz scaling and adaptive rho; the reduced KKT matrix by a dense Cholesky (`src/pmx/words.mojo`), factored once per rho | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/qp_body.mojo`) |
 | `linprog(..., method='pdlp')` | Google's PDLP / cuPDLP (option names of OR-tools' PDLP) | restarted average PDHG, Ruiz scaling, constant step from a norm bound, primal weight smoothing | GPU and CPU, same body (`src/optimize/lp_body.mojo`) |
-| `linprog(..., method='simplex')` | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/simplex_body.mojo`, binary64 words of `src/core/d64_words.mojo`: native on the host, soft in the kernel) |
+| `linprog(...)`: `method='highs'` (the default), `'highs-ds'`, `'highs-ipm'`, `'simplex'`, `'revised simplex'`, one method | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/simplex_body.mojo`, binary64 words of `src/core/d64_words.mojo`: native on the host, soft in the kernel) |
 | `minimize(fun, x0, args, method='L-BFGS-B')` | `scipy.optimize.minimize` | L-BFGS (two-loop recursion) with a backtracking Armijo line search; bounds refused | GPU and CPU, same body (`src/optimize/min_body.mojo`) |
 | `minimize(..., method='Nelder-Mead')` | scipy's Nelder-Mead (`adaptive=False`) | reflection 1, expansion 2, contraction 1/2, shrink 1/2 | GPU and CPU, same body |
 | `minimize(..., method='BFGS' / 'CG' / 'Newton-CG' / 'Powell' / 'TNC')` (lane w730) | scipy's methods of these names | the strong Wolfe search of Nocedal and Wright; dense inverse Hessian; Polak-Ribiere+; truncated Newton with gradient differences (TNC with bounds); Powell's line searches by Brent | GPU (one kernel a method) and CPU, same body (`src/optimize/min_methods_body.mojo`, decisions N1 to N9) |
@@ -18,6 +18,7 @@ minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize`
 | `minimize(..., method='trust-constr')` (lane w730a) | scipy's method of this name, linear constraints and bounds | the Byrd-Omojokun sequential quadratic method; with inequalities, on barrier problems | GPU and CPU, same body (`src/optimize/trust_constr_body.mojo`, decisions C1 to C4) |
 | `minimize_scalar`, `root_scalar`, `brentq`, `bisect`, `newton` (lane w730) | scipy's functions of these names | `src/optimize/scalar_body.mojo` (B1 to B3), `src/optimize/root_body.mojo` (R1 to R4), over a program of one variable | the CPU on every column: one chain of evaluations |
 | `least_squares`, `curve_fit`, `nnls` (lane w730) | scipy's functions of these names | `src/optimize/lsq_body.mojo` (L1 to L5): trf, dogbox and lm on the tree's Householder QR, the Jacobian by the program's forward sweep; Lawson and Hanson | the CPU on every column |
+| `integrate.solve_ivp` (lane w741) | scipy's `solve_ivp` | `src/optimize/ivp_body.mojo`: scipy's loop over the steps of `src/pkpd/ode_bodies.mojo` (RK45 and BDF, the steps `pharmacometrics.simulate` takes, and RK23, DOP853 and Radau), the right-hand side, the events and an optional Jacobian saved programs, float32 | GPU: one thread an initial state; CPU: one task per chunk of them; same body |
 
 `minimize` takes a BUILT-IN objective family by name (`src/optimize/objective_body.mojo`: rosenbrock, quadratic,
 least_squares, logistic); a Python callable is refused, never called. Every array argument may carry a leading batch
@@ -61,7 +62,7 @@ simplex vertex a pure function of the data and the words (no pricing heuristic r
   adaptive_rho_interval=25, eps_abs, eps_rel, max_iter, scaling=10, alpha=1.6, sigma=1e-6, rho=0.1)`): objective and
   x to the tolerances, status codes; time against `osqp` (CPU) and against `cuosqp` / OSQP 1.0 CUDA for batches.
   Expected differences: the dense direct solve (osqp uses QDLDL), float32.
-- `linprog(method='simplex')` against `scipy.optimize.linprog(method='highs-ds')`: objective to 1e-9; the vertex may
+- `linprog(method='highs')`, the simplex method, against `scipy.optimize.linprog(method='highs-ds')`: objective to 1e-9; the vertex may
   differ on degenerate problems (Bland's rule). Time against HiGHS on the CPU.
 - `linprog(method='pdlp')` against OR-tools `PDLP` (`l_inf_ruiz_iterations=10`, `major_iteration_frequency=64`,
   `restart_strategy=ADAPTIVE_HEURISTIC`, `primal_weight_update_smoothing=0.5`, the same eps) and cuPDLP.jl / cuPDLP-C

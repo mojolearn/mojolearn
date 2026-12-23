@@ -39,7 +39,7 @@ def _run(c: OracleCase) raises -> List[List[Float64]]:
     var dual = List[Float64](length=max(2 * (mub + meq) + 4 * max(n, 0), 1), fill=-7.0)
     var info = List[Float64](length=LI_LEN, fill=-7.0)
     var ints: List[Int] = [n, mub, meq, 1, c.word("MAXITER", 5000), 0, 0, 0, 0, 0, 0, 0]
-    var floats: List[Float64] = [c.real("TOL", 1e-9)]
+    var floats: List[Float64] = [c.real("TOL", 1e-9), c.real("TOL", 1e-9)]
     var a: List[Int] = [Int(slots[0].unsafe_ptr()), Int(slots[1].unsafe_ptr()), Int(slots[2].unsafe_ptr()),
                         Int(slots[3].unsafe_ptr()), Int(slots[4].unsafe_ptr()), Int(slots[5].unsafe_ptr()),
                         Int(slots[6].unsafe_ptr()), Int(x.unsafe_ptr()), Int(dual.unsafe_ptr()),
