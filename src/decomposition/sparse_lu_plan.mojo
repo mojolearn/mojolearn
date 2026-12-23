@@ -32,6 +32,7 @@ from decomposition.sparse_lu_cells import (
 from decomposition.sparse_lu_order import PERMC_NATURAL, column_order
 from decomposition.sparse_matrix64 import SpCsr, SpI32, sp_tasks
 from decomposition.structured_run import StWords
+from x_decomp.cells import I32Ptr
 
 #: What a singular matrix is refused with; the caller puts its function's words in place
 comptime LU_SINGULAR = "RuntimeError: Factor is exactly singular"
@@ -132,13 +133,13 @@ def _postorder(parent: List[Int]) -> List[Int]:
     return made^
 
 
-def _place_in(list: List[Int32], first: Int, count: Int, column: Int) -> Int:
-    """The place of `column` in the ascending list[first] .. of `count` columns, one of which it is."""
+def _place_in(list: I32Ptr, count: Int, column: Int32) -> Int:
+    """The place of `column` among `count` ascending columns, one of which it is."""
     var lo = 0
     var hi = count
     while hi - lo > 1:
         var middle = (lo + hi) // 2
-        if Int(list[first + middle]) <= column:
+        if list[middle] <= column:
             lo = middle
         else:
             hi = middle
@@ -326,7 +327,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool) raises -> Lu
                     at += 1
                 plan.x.append(Int32(at))
     plan.z = List[Int32](length=state, fill=Int32(0))
-    if plan.values > _MOST_WORDS:
+    if plan.values > _MOST_WORDS or len(plan.x) > 2147483647:
         raise Error("MemoryError: mojolearn.sparse.linalg: the factorization would hold " + String(plan.values)
             + " words; another permc_spec may need fewer")
     for at in range(fronts):
@@ -343,29 +344,41 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool) raises -> Lu
             plan.t.host[w + 1] += plan.t.host[w]
     # the rows of A in their fronts, and the place of every entry
     var row_place = StWords[DType.int64, False](n)  # where a row's words begin
-    var row_front = SpI32(n)
-    var row_list = List[Int](length=n, fill=0)
+    var row_list = SpI32(n)  # where its front's list begins, and how many columns it has
+    var row_cols = SpI32(n)
+    var places = SpI32(n)
     for r in range(n):
+        places.host[r] = Int32(place[r])
         var g = front_of[lead[r]]
         var i = given[g] + turn[r] - row_at[first[g]]
         var at = plan.word(g, F_IDS) + i
         plan.z[at] = Int32(r)
         row_place.host[r] = Int64(plan.word(g, F_VALUES) + i * cols[g])
-        row_front.host[r] = Int32(g)
-        row_list[r] = list_at[g]
+        row_list.host[r] = Int32(list_at[g])
+        row_cols.host[r] = Int32(cols[g])
     var tasks = sp_tasks(n, a.nnz())
     var chunk = host_predict_chunk(n, tasks)
+    var listed = SpI32(len(lists), Int(lists.unsafe_ptr()))
+    _ = len(lists)  # read through its address above
     var dst = plan.t.at() + plan.places
     var words = row_place.at()
-    var of = row_front.at()
+    var lp = listed.at()
+    var rl = row_list.at()
+    var rc = row_cols.at()
+    var cp = places.at()
+    var ap = a.ptr.at()
+    var ai = a.idx.at()
 
-    def part(task: Int) {imm a, imm lists, imm cols, imm place, imm row_list, imm words, imm of, imm dst, imm n, imm chunk}:
+    def part(task: Int) {imm lp, imm rl, imm rc, imm cp, imm ap, imm ai, imm words, imm dst, imm n, imm chunk}:
         for r in range(task * chunk, min((task + 1) * chunk, n)):  # parallel: this task's rows
-            for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
-                dst[e] = words[r] + Int64(_place_in(lists, row_list[r], cols[Int(of[r])], place[Int(a.idx.host[e])]))
+            for e in range(Int(ap[r]), Int(ap[r + 1])):
+                dst[e] = words[r] + Int64(_place_in(lp + Int(rl[r]), Int(rc[r]), cp[Int(ai[e])]))
 
     host_parallelize(part, tasks, a.nnz())
-    plan.t.keep()  # written through its words above
+    plan.t.keep()  # read and written through their words above
     row_place.keep()
-    row_front.keep()
+    listed.keep()
+    row_list.keep()
+    row_cols.keep()
+    places.keep()
     return plan^

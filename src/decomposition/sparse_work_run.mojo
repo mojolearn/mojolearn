@@ -1,0 +1,621 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE RUNS OF sparse.linalg's TRIANGULAR SOLVES, NORMS, 1-NORM ESTIMATE AND EXPONENTIAL ACTION (lane w786, 2026-12-23) on
+the host column or this library's GPU, over the cells of decomposition/sparse_work_cells.mojo. A launch is one GPU thread
+a unit on the linalg functions' process context, or one split of its units across the host's cores.
+
+  tri_solve         a block of right sides through one triangle, by the levels of its rows
+  line_norms        one norm a row of the matrix
+  WkFold            a list folded to one number, read by the host (the end of a norm; a stopping test)
+  onenorm_estimate  algorithm 2.4 of Higham and Tisseur (2000)
+  expm_action       algorithm 3.2 of Al-Mohy and Higham (2011): exp(t A) B by a truncated Taylor series
+
+HOST READS: a fold's one number, an estimator's few integers, once an iteration, each for the test that ends it. The rows'
+levels are found on the host on every column: a row's level reads the levels before it, and never a value.
+
+LIFETIMES. A list a queued copy reads is named after the wait that follows it. No state: a second binary compiling this
+file holds nothing."""
+from std.math import ceil
+from checks.numerics import identical_exp64, identical_mul64
+from core.d64_words import D64, D64_ONE, D64_ZERO, dgt, dv, dw
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk
+from core.neural_context import process_ctx
+from decomposition.eig_general_run import GE_TPB, _gid, _grid
+from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST
+from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_tasks
+from decomposition.sparse_work_cells import (
+    FD_LEAST, FD_MOST, FD_SUM, LN_COUNT, LN_DIAGONAL, LN_LEAST, LN_MOST, LN_POWER_ROOT, LN_POWERS, LN_ROOT, LN_SHIFTED,
+    LN_SQUARES, LN_SUM,
+    OE_AGREE, OE_AGREED, OE_BEST, OE_BEST_OF, OE_COLUMN, OE_DRAW, OE_PART, OE_SIGN, OE_START, OE_TAKE, OE_UNIT,
+    OE_WIDEST, PT_PUT, PT_TAKE, SM_ADD, SM_MUL, SM_ROW, SM_STEP, TR_CHAIN, TR_ROW, WK_COPY, WK_RUN, WkArgs, wk_cell,
+)
+from decomposition.structured_cells import StPtr
+from decomposition.structured_run import StWords, st_wait
+from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from x_decomp.cells import I32Ptr
+
+#: a level of fewer rows is walked by one unit a right side: a launch costs more than its rows
+comptime TR_WIDE = 64
+#: entries of the rows one launch walks, at most: it stays short of a display GPU's time limit
+comptime TR_WALK = 1 << 18
+#: steps of the exponential's scaling past which the call is refused (each is up to 55 products)
+comptime EXPM_STEPS = 1 << 31
+
+
+def wkk_kernel[CELL: Int](ptr: I32Ptr, idx: I32Ptr, list: I32Ptr, mark: I32Ptr, val: StPtr, p: StPtr, q: StPtr, w: StPtr,
+                          units: Int64, i0: Int64, i1: Int64, i2: Int64, i3: Int64, width: Int64):
+    """Unit u of the launch on thread u."""
+    var u = _gid()
+    if u < Int(units):
+        wk_cell[CELL](u, WkArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(width)), ptr, idx, list, mark, val, p, q, w)
+
+
+struct WkWords[DEVICE: Bool](Movable):
+    """The matrix of a run on its column, two words no launch reads for a cell's absent operands, and where the run's
+    launches were made."""
+    var ptr: StWords[DType.int32, Self.DEVICE]
+    var idx: StWords[DType.int32, Self.DEVICE]
+    var val: StWords[DType.uint64, Self.DEVICE]
+    var no_place: StWords[DType.int32, Self.DEVICE]
+    var no_word: StWords[DType.uint64, Self.DEVICE]
+    var ran: Int
+
+    def __init__(out self, a: SpCsr) raises:
+        """`a` uploaded; the caller names it after the next wait."""
+        self.ptr = StWords[DType.int32, Self.DEVICE](a.rows + 1, Int(a.ptr.at()))
+        self.idx = StWords[DType.int32, Self.DEVICE](a.nnz(), Int(a.idx.at()))
+        self.val = StWords[DType.uint64, Self.DEVICE](a.nnz(), Int(a.val.at()))
+        self.no_place = StWords[DType.int32, Self.DEVICE](1)
+        self.no_word = StWords[DType.uint64, Self.DEVICE](1)
+        self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
+
+    def launch[CELL: Int](mut self, units: Int, work: Int, a: WkArgs, list: I32Ptr, mark: I32Ptr, p: StPtr, q: StPtr,
+                          w: StPtr, answer: I32Ptr) raises:
+        """The units of CELL, each of about `work` operations. `answer`: what a cell sees as the columns `idx` when it
+        reads no matrix."""
+        if units <= 0:
+            return
+        var ptr = self.ptr.at()
+        var idx = answer
+        comptime if CELL != OE_BEST_OF:
+            idx = self.idx.at()
+        var val = self.val.at()
+        comptime if Self.DEVICE:
+            process_ctx[TD_CTX_SLOT]().enqueue_function[wkk_kernel[CELL]](
+                ptr, idx, list, mark, val, p, q, w, Int64(units), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3),
+                Int64(a.width), grid_dim=_grid(units), block_dim=GE_TPB)
+            self.ran = LU_RAN_DEVICE
+        else:
+            var total = units * max(work, 1)
+            var tasks = sp_tasks(units, total)
+            var chunk = host_predict_chunk(units, tasks)
+
+            def task(k: Int) {imm a, imm ptr, imm idx, imm list, imm mark, imm val, imm p, imm q, imm w, imm units,
+                              imm chunk}:
+                for u in range(k * chunk, min((k + 1) * chunk, units)):  # parallel: this task's units
+                    wk_cell[CELL](u, a, ptr, idx, list, mark, val, p, q, w)
+
+            host_parallelize(task, tasks, total)
+            self.ran = LU_RAN_HOST
+
+    def words[CELL: Int](mut self, units: Int, work: Int, a: WkArgs, p: StPtr, q: StPtr, w: StPtr) raises:
+        """A cell of words alone."""
+        var none = self.no_place.at()
+        self.launch[CELL](units, work, a, none, none, p, q, w, none)
+
+
+# ---------------------------------------------------------------- triangles
+
+
+def tri_solve[DEVICE: Bool](a: SpCsr, lower: Bool, unit: Bool, mut y: StWords[DType.uint64, DEVICE],
+                            width: Int) raises -> Int:
+    """The `width` right sides y (n rows) become the solutions of the triangle of A below (`lower`) or above its
+    diagonal; its other entries are not read, nor with `unit` the diagonal. Where it ran. Waits."""
+    var n = a.rows
+    var run = WkWords[DEVICE](a)
+    var level = List[Int](length=n, fill=0)
+    var levels = 0
+    for k in range(n):  # serial by nature: a row's level is one more than the levels of the rows it reads
+        var r = k if lower else n - 1 - k
+        var above = 0
+        for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
+            var j = Int(a.idx.host[e])
+            if j != r and (j < r) == lower:
+                above = max(above, level[j] + 1)
+        level[r] = above
+        levels = max(levels, above + 1)
+    var level_at = List[Int](length=levels + 1, fill=0)
+    var entries = List[Int](length=levels, fill=0)
+    for r in range(n):
+        level_at[level[r] + 1] += 1
+        entries[level[r]] += Int(a.ptr.host[r + 1] - a.ptr.host[r])
+    for l in range(levels):
+        level_at[l + 1] += level_at[l]
+    var order = SpI32(n)
+    var taken = level_at.copy()
+    for r in range(n):
+        order.host[taken[level[r]]] = Int32(r)
+        taken[level[r]] += 1
+    var list = StWords[DType.int32, DEVICE](n, Int(order.at()))
+    var none = run.no_place.at()
+    var rest = run.no_word.at()
+    var down = 1 if lower else 0
+    var ones = 1 if unit else 0
+    var l = 0
+    while l < levels:  # driver-loop: over the levels, a run of narrow ones at a time
+        var first = level_at[l]
+        if level_at[l + 1] - first >= TR_WIDE:
+            var rows = level_at[l + 1] - first
+            run.launch[TR_ROW](rows * width, entries[l] // rows + 1, WkArgs(first, 0, down, ones, width), list.at(), none,
+                               y.at(), rest, rest, none)
+            l += 1
+            continue
+        var walked = 0
+        while l < levels and level_at[l + 1] - level_at[l] < TR_WIDE and (walked == 0 or walked < TR_WALK):
+            walked += entries[l] + 1
+            l += 1
+        run.launch[TR_CHAIN](width, walked, WkArgs(first, level_at[l], down, ones, width), list.at(), none, y.at(), rest,
+                             rest, none)
+    st_wait[DEVICE]()
+    order.keep()  # read by the uploads the wait ended, as the matrix is
+    a.val.keep()
+    list.keep()
+    return run.ran
+
+
+def permuted[PUT: Bool, DEVICE: Bool](mut run: WkWords[DEVICE], places: SpI32, mut src: StWords[DType.uint64, DEVICE],
+                                      width: Int) raises -> StWords[DType.uint64, DEVICE]:
+    """The rows of a block: row k of src to row places[k] (PUT), or row places[k] of src to row k. Waits."""
+    var n = src.count // width
+    var made = StWords[DType.uint64, DEVICE](src.count, 0, False)
+    var list = StWords[DType.int32, DEVICE](n, Int(places.at()))
+    var none = run.no_place.at()
+    var rest = run.no_word.at()
+    comptime CELL = PT_PUT if PUT else PT_TAKE
+    run.launch[CELL](n * width, 1, WkArgs(width=width), list.at(), none, src.at(), made.at(), rest, none)
+    st_wait[DEVICE]()
+    places.keep()  # read by the upload the wait ended
+    list.keep()
+    return made^
+
+
+# ---------------------------------------------------------------- folds and norms
+
+
+struct WkFold[DEVICE: Bool](Movable):
+    """The room to fold a list of at most `most` words, made once and used by every fold of a run."""
+    var parts: StWords[DType.uint64, Self.DEVICE]
+    var answer: StWords[DType.uint64, Self.DEVICE]
+    var word: SpD64
+
+    def __init__(out self, most: Int) raises:
+        self.parts = StWords[DType.uint64, Self.DEVICE](most // (WK_RUN - 1) + 64, 0, False)
+        self.answer = StWords[DType.uint64, Self.DEVICE](1)
+        self.word = SpD64(1)
+
+    def fold[KIND: Int](mut self, mut run: WkWords[Self.DEVICE], src: StPtr, count: Int) raises -> D64:
+        """The `count` >= 1 words at src under KIND (FD_*), by runs of neighbours. Waits."""
+        var none = run.no_word.at()
+        var here = src
+        var at = 0
+        var left = count
+        var free = 0
+        while left > 1:  # driver-loop: over the fold's rounds (three for sixteen million words)
+            var units = (left + WK_RUN - 1) // WK_RUN
+            run.words[KIND](units, WK_RUN, WkArgs(at, left, free), here, self.parts.at(), none)
+            here = self.parts.at()
+            at = free
+            free += units
+            left = units
+        run.words[WK_COPY](1, 1, WkArgs(at), here, self.answer.at(), none)
+        self.answer.store(Int(self.word.at()), 1)
+        st_wait[Self.DEVICE]()
+        return self.word.host[0]
+
+
+def line_norms[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, order: Float64) raises -> StWords[DType.uint64, DEVICE]:
+    """The vector norm of `order` of every row of A (numpy.linalg.norm's: infinities, 0 the count of nonzeros)."""
+    var rows = a.rows
+    var work = a.nnz() // max(rows, 1) + 1
+    var made = StWords[DType.uint64, DEVICE](rows, 0, False)
+    var none = run.no_word.at()
+    var out = made.at()
+    if order == Float64.INFINITY:
+        run.words[LN_MOST](rows, work, WkArgs(), none, out, none)
+    elif order == -Float64.INFINITY:
+        run.words[LN_LEAST](rows, work, WkArgs(a.cols), none, out, none)
+    elif order == 0.0:
+        run.words[LN_COUNT](rows, work, WkArgs(), none, out, none)
+    elif order == 1.0:
+        run.words[LN_SUM](rows, work, WkArgs(), none, out, none)
+    elif order == 2.0:
+        run.words[LN_SQUARES](rows, work, WkArgs(), none, out, none)
+        run.words[LN_ROOT](rows, 8, WkArgs(), none, out, none)
+    else:
+        var powers = SpD64(2)
+        powers.host[0] = dw(order)
+        powers.host[1] = dw(1.0 / order)
+        var held = StWords[DType.uint64, DEVICE](2, Int(powers.at()))
+        run.words[LN_POWERS](rows, work * 32, WkArgs(), none, out, held.at())
+        run.words[LN_POWER_ROOT](rows, 32, WkArgs(a.cols, 1 if order < 0.0 else 0), none, out, held.at())
+        st_wait[DEVICE]()
+        powers.keep()  # read by the upload the wait ended
+        held.keep()
+    return made^
+
+
+def frobenius[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr) raises -> Float64:
+    """The square root of the sum of A's squares, by rows."""
+    if a.nnz() == 0:
+        return 0.0
+    var none = run.no_word.at()
+    var squares = StWords[DType.uint64, DEVICE](a.rows, 0, False)
+    run.words[LN_SQUARES](a.rows, a.nnz() // a.rows + 1, WkArgs(), none, squares.at(), none)
+    var folder = WkFold[DEVICE](a.rows)
+    var total = StWords[DType.uint64, DEVICE](1)
+    var word = SpD64(1)
+    word.host[0] = folder.fold[FD_SUM](run, squares.at(), a.rows)
+    total.load(Int(word.at()), 1)
+    run.words[LN_ROOT](1, 1, WkArgs(), none, total.at(), none)
+    var root = SpD64(1)
+    total.store(Int(root.at()), 1)
+    st_wait[DEVICE]()
+    word.keep()
+    squares.keep()
+    return dv(root.host[0])
+
+
+# ---------------------------------------------------------------- the 1-norm's estimate
+
+
+struct OneNorm(Movable):
+    """An estimate: norm(w, 1) = estimate * norm(v, 1), w = A v."""
+    var estimate: Float64
+    var v: SpD64
+    var w: SpD64
+    var ran: Int
+
+    def __init__(out self, n: Int) raises:
+        self.estimate = 0.0
+        self.v = SpD64(n)
+        self.w = SpD64(n)
+        self.ran = 0
+
+
+struct _Estimator[DEVICE: Bool](Movable):
+    """The buffers of one estimate."""
+    var n: Int
+    var t: Int
+    var runs: Int
+    var a: WkWords[Self.DEVICE]
+    var back: WkWords[Self.DEVICE]  # A^T
+    var fold: WkFold[Self.DEVICE]
+    var x: StWords[DType.uint64, Self.DEVICE]
+    var y: StWords[DType.uint64, Self.DEVICE]
+    var signs: StWords[DType.uint64, Self.DEVICE]
+    var before: StWords[DType.uint64, Self.DEVICE]
+    var parts: StWords[DType.uint64, Self.DEVICE]
+    var sums: StWords[DType.uint64, Self.DEVICE]
+    var widest: StWords[DType.uint64, Self.DEVICE]
+    var scale: StWords[DType.uint64, Self.DEVICE]
+    var agree: StWords[DType.int32, Self.DEVICE]
+    var agreed: StWords[DType.int32, Self.DEVICE]
+    var mark: StWords[DType.int32, Self.DEVICE]
+    var best: StWords[DType.int32, Self.DEVICE]
+    var picked: StWords[DType.int32, Self.DEVICE]
+    var draws: Int
+
+    def __init__(out self, a: SpCsr, turned: SpCsr, t: Int) raises:
+        self.n = a.rows
+        self.t = t
+        self.runs = (a.rows + WK_RUN - 1) // WK_RUN
+        self.a = WkWords[Self.DEVICE](a)
+        self.back = WkWords[Self.DEVICE](turned)
+        self.fold = WkFold[Self.DEVICE](a.rows)
+        self.x = StWords[DType.uint64, Self.DEVICE](a.rows * t, 0, False)
+        self.y = StWords[DType.uint64, Self.DEVICE](a.rows * t, 0, False)
+        self.signs = StWords[DType.uint64, Self.DEVICE](a.rows * t)
+        self.before = StWords[DType.uint64, Self.DEVICE](a.rows * t)
+        self.parts = StWords[DType.uint64, Self.DEVICE](self.runs * t, 0, False)
+        self.sums = StWords[DType.uint64, Self.DEVICE](t, 0, False)
+        self.widest = StWords[DType.uint64, Self.DEVICE](a.rows, 0, False)
+        self.scale = StWords[DType.uint64, Self.DEVICE](2)
+        self.agree = StWords[DType.int32, Self.DEVICE](2 * t * t * self.runs, 0, False)
+        self.agreed = StWords[DType.int32, Self.DEVICE](2 * t * t, 0, False)
+        self.mark = StWords[DType.int32, Self.DEVICE](a.rows)
+        self.best = StWords[DType.int32, Self.DEVICE](max(self.runs, t), 0, False)
+        self.picked = StWords[DType.int32, Self.DEVICE](1, 0, False)
+        self.draws = 0
+
+    def _agreements(mut self) raises -> SpI32:
+        """How many rows agree, for each column of the signs with each of them and of the signs before. Waits."""
+        var pairs = 2 * self.t * self.t
+        var none = self.a.no_place.at()
+        var rest = self.a.no_word.at()
+        var args = WkArgs(0, self.n, self.runs, 0, self.t)
+        self.a.launch[OE_AGREE](pairs * self.runs, WK_RUN, args, none, self.agree.at(), self.signs.at(), self.before.at(),
+                                rest, none)
+        self.a.launch[OE_AGREED](pairs, self.runs, args, self.agreed.at(), self.agree.at(), rest, rest, rest, none)
+        var found = SpI32(pairs)
+        self.agreed.store(Int(found.at()), pairs)
+        st_wait[Self.DEVICE]()
+        return found^
+
+    def _parallel(self, found: SpI32, c: Int, d: Int) -> Bool:
+        """Column c of the signs is column d's, or its negative."""
+        var same = Int(found.host[c * 2 * self.t + d])
+        return same == self.n or same == 0
+
+    def _draw(mut self, c: Int) raises:
+        self.draws += 1
+        var none = self.a.no_word.at()
+        self.a.words[OE_DRAW](self.n, 4, WkArgs(c, self.draws, width=self.t), none, self.signs.at(), none)
+
+    def fresh(mut self, first: Bool) raises:
+        """The columns of the signs that are parallel to one before them, or (not `first`) to a column of the signs of
+        the step before, drawn anew until none is (a hundred draws at most: a very small n has few sign vectors)."""
+        if self.t == 1:
+            return
+        for c in range(1 if first else 0, self.t):  # driver-loop: over the block's columns
+            for _ in range(100):  # driver-loop: over the draws of one column
+                var found = self._agreements()
+                var again = False
+                for d in range(self.t if first else 2 * self.t):  # small-loop(the columns it is compared with)
+                    if (d < c or d >= self.t) and self._parallel(found, c, d):
+                        again = True
+                if not again:
+                    break
+                self._draw(c)
+
+    def nothing_new(mut self) raises -> Bool:
+        """Every column of the signs is parallel to one of the signs of the step before."""
+        var found = self._agreements()
+        for c in range(self.t):  # small-loop(the block's columns)
+            var one = False
+            for d in range(self.t, 2 * self.t):
+                if self._parallel(found, c, d):
+                    one = True
+            if not one:
+                return False
+        return True
+
+    def pick(mut self, level: Int) raises -> Int:
+        """The place of the largest word of `widest` whose mark is below `level`, now its mark; -1: none. Waits."""
+        var none = self.a.no_place.at()
+        var rest = self.a.no_word.at()
+        self.a.launch[OE_BEST](self.runs, WK_RUN, WkArgs(level, self.n), self.best.at(), self.mark.at(), self.widest.at(),
+                               rest, rest, none)
+        self.a.launch[OE_BEST_OF](1, self.runs, WkArgs(level, self.n, self.runs), self.best.at(), self.mark.at(),
+                                  self.widest.at(), rest, rest, self.picked.at())
+        var found = SpI32(1)
+        self.picked.store(Int(found.at()), 1)
+        st_wait[Self.DEVICE]()
+        return Int(found.host[0])
+
+
+def onenorm_exact[DEVICE: Bool](a: SpCsr, turned: SpCsr) raises -> OneNorm:
+    """The 1-norm of a square A of order at most t (turned = A^T), which SciPy too answers exactly: the first column of
+    the largest sum, its unit vector and itself."""
+    var n = a.rows
+    var made = OneNorm(n)
+    var e = _Estimator[DEVICE](a, turned, 1)
+    var rest = e.a.no_word.at()
+    e.back.words[LN_SUM](n, turned.nnz() // n + 1, WkArgs(), rest, e.widest.at(), rest)
+    var k = e.pick(1)
+    made.estimate = dv(e.fold.fold[FD_MOST](e.a, e.widest.at() + k, 1))
+    a.val.keep()  # read by the uploads the wait ended
+    turned.val.keep()
+    made.v.host[k] = D64_ONE
+    for at in range(Int(turned.ptr.host[k]), Int(turned.ptr.host[k + 1])):  # small-loop(one column of a small matrix)
+        made.w.host[Int(turned.idx.host[at])] = turned.val.host[at]
+    made.ran = e.a.ran
+    return made^
+
+
+def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int) raises -> OneNorm:
+    """scipy.sparse.linalg.onenormest of the square A of order n > t (turned = A^T). The signs drawn are a fixed hash of
+    their number and place. The answer's v and w are the block's column that attained the estimate, so they certify it
+    (SciPy's may be a later, smaller column's)."""
+    var n = a.rows
+    var made = OneNorm(n)
+    var e = _Estimator[DEVICE](a, turned, t)
+    var rest = e.a.no_word.at()
+    var none = e.a.no_place.at()
+    var product = SpD64(2)  # c = 1 and no shift
+    product.host[0] = D64_ONE
+    var start = SpD64(1)
+    start.host[0] = dw(1.0 / Float64(n))
+    var level = StWords[DType.uint64, DEVICE](1, Int(start.at()))
+    e.scale.load(Int(product.at()), 2)
+    e.a.words[OE_SIGN](n * t, 1, WkArgs(width=t), e.before.at(), e.signs.at(), rest)  # (of zeros: a column of ones)
+    for c in range(1, t):  # driver-loop: over the block's columns
+        e._draw(c)
+    e.fresh(True)
+    e.a.words[OE_START](n * t, 1, WkArgs(width=t), e.x.at(), e.signs.at(), level.at())
+    st_wait[DEVICE]()
+    product.keep()  # read by the uploads the wait ended, as the matrices are
+    start.keep()
+    a.val.keep()
+    turned.val.keep()
+    var old = D64_ZERO
+    var visited = List[Int]()
+    var columns = List[Int]()
+    var at_best = -1
+    var step = 1
+    while True:  # driver-loop: over the estimator's steps
+        e.a.words[SM_MUL](n * t, a.nnz() // n + 2, WkArgs(width=t), e.x.at(), e.y.at(), e.scale.at())
+        e.a.words[OE_PART](t * e.runs, WK_RUN, WkArgs(0, n, e.runs, 0, t), e.y.at(), e.parts.at(), rest)
+        e.a.words[OE_COLUMN](t, e.runs, WkArgs(0, 0, e.runs), e.parts.at(), e.sums.at(), rest)
+        var sums = SpD64(t)
+        e.sums.store(Int(sums.at()), t)
+        st_wait[DEVICE]()
+        var best = 0
+        for c in range(1, t):  # small-loop(the block's columns)
+            if dgt(sums.host[c], sums.host[best]):
+                best = c
+        if step == 1 or dgt(sums.host[best], old):
+            var taken = StWords[DType.uint64, DEVICE](n, 0, False)
+            e.a.words[OE_TAKE](n, 1, WkArgs(best, width=t), e.y.at(), taken.at(), rest)
+            taken.store(Int(made.w.at()), n)
+            var given = StWords[DType.uint64, DEVICE](n, 0, False)
+            e.a.words[OE_TAKE](n, 1, WkArgs(best, width=t), e.x.at(), given.at(), rest)
+            given.store(Int(made.v.at()), n)
+            st_wait[DEVICE]()
+            taken.keep()
+            given.keep()
+            if step > 1:
+                at_best = columns[best]
+        else:
+            break
+        old = sums.host[best]
+        if step > itmax:
+            break
+        swap(e.signs, e.before)
+        e.a.words[OE_SIGN](n * t, 1, WkArgs(width=t), e.y.at(), e.signs.at(), rest)
+        if step > 1 and e.nothing_new():
+            break
+        e.fresh(step == 1)  # (the first signs have none before them)
+        e.back.words[SM_MUL](n * t, a.nnz() // n + 2, WkArgs(width=t), e.signs.at(), e.y.at(), e.scale.at())
+        e.a.words[OE_WIDEST](n, t, WkArgs(width=t), e.y.at(), e.widest.at(), rest)
+        if step > 1:
+            # the best unit vector's own row is the widest: no other column can do better
+            var most = e.fold.fold[FD_MOST](e.a, e.widest.at(), n)
+            var own = e.fold.fold[FD_MOST](e.a, e.widest.at() + at_best, 1)
+            if own == most:
+                break
+        # the widest rows, those not visited first
+        var fresh = List[Int]()
+        for _ in range(t):  # driver-loop: over the block's columns
+            var k = e.pick(step + 1)
+            var seen = False
+            for v in range(len(visited)):  # small-loop(at most t places a step)
+                if visited[v] == k:
+                    seen = True
+            if not seen:
+                fresh.append(k)
+        if len(fresh) == 0:
+            break
+        while len(fresh) < t:  # driver-loop: over the block's columns
+            var k = e.pick(1)
+            if k < 0:
+                break
+            fresh.append(k)
+        while len(fresh) < t:  # fewer rows than columns are left: the first again
+            fresh.append(fresh[0])
+        columns = fresh.copy()
+        visited.extend(fresh.copy())
+        var list = SpI32(t)
+        for c in range(t):  # small-loop(the block's columns)
+            list.host[c] = Int32(columns[c])
+        e.best.load(Int(list.at()), t)
+        e.a.launch[OE_UNIT](n * t, 1, WkArgs(width=t), e.best.at(), none, e.x.at(), rest, rest, none)
+        st_wait[DEVICE]()
+        list.keep()
+        step += 1
+    made.estimate = dv(old)
+    made.ran = e.a.ran
+    return made^
+
+
+# ---------------------------------------------------------------- the action of the exponential
+
+
+def _degrees(norm: Float64, mut degree: Int, mut steps: Int):
+    """The degree m of the series and the steps s of least cost m s with norm / s at most theta_m (Al-Mohy and Higham,
+    tables A.3 of Higham's Functions of Matrices and 3.1: the backward error is then at most 2^-53)."""
+    var degrees: List[Int] = [
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 35,
+        40, 45, 50, 55,
+    ]
+    var thetas: List[Float64] = [
+        2.29e-16, 2.58e-8, 1.39e-5, 3.40e-4, 2.40e-3, 9.07e-3, 2.38e-2, 5.00e-2, 8.96e-2, 1.44e-1, 2.14e-1, 3.00e-1,
+        4.00e-1, 5.14e-1, 6.41e-1, 7.81e-1, 9.31e-1, 1.09, 1.26, 1.44, 1.62, 1.82, 2.01, 2.22, 2.43, 2.64, 2.86, 3.08,
+        3.31, 3.54, 4.7, 6.0, 7.2, 8.5, 9.9,
+    ]
+    degree = 0
+    steps = 1
+    if norm == 0.0:
+        return
+    var least = Float64.INFINITY
+    for k in range(len(degrees)):  # small-loop(the table)
+        var s = max(ceil(norm / thetas[k]), 1.0)
+        var cost = identical_mul64(Float64(degrees[k]), s)
+        if cost < least:
+            least = cost
+            degree = degrees[k]
+            steps = Int(min(s, 1e18))
+
+
+def expm_shift[DEVICE: Bool](turned: SpCsr, mut norm: Float64) raises -> Float64:
+    """m, the mean of the diagonal of A (turned = A^T, square), and the 1-norm of A - m I."""
+    var n = turned.rows
+    var run = WkWords[DEVICE](turned)
+    var none = run.no_word.at()
+    var work = turned.nnz() // n + 1
+    var rows = StWords[DType.uint64, DEVICE](n, 0, False)
+    var fold = WkFold[DEVICE](n)
+    run.words[LN_DIAGONAL](n, work, WkArgs(), none, rows.at(), none)
+    var mean = dv(fold.fold[FD_SUM](run, rows.at(), n)) / Float64(n)
+    var word = SpD64(1)
+    word.host[0] = dw(mean)
+    var shift = StWords[DType.uint64, DEVICE](1, Int(word.at()))
+    run.words[LN_SHIFTED](n, work, WkArgs(), none, rows.at(), shift.at())
+    norm = dv(fold.fold[FD_MOST](run, rows.at(), n))
+    word.keep()  # read by the uploads the waits ended, as the matrix is
+    turned.val.keep()
+    return mean
+
+
+def expm_action[DEVICE: Bool](a: SpCsr, norm: Float64, mean: Float64, t: Float64, b_at: Int, width: Int,
+                              mut f: StWords[DType.uint64, DEVICE]) raises -> Int:
+    """f = exp(t A) B for the square A, m = `mean` and `norm` as `expm_shift` finds them, B the n x width float64 words
+    at b_at. The caller reads f and waits. Where it ran.
+
+    The degree and the steps come from the 1-norm of A - m I alone (m the mean of its diagonal): SciPy also tries the
+    norms of A's powers, which can save steps for a matrix far from normal and never makes the answer less exact."""
+    var n = a.rows
+    var run = WkWords[DEVICE](a)
+    var degree = 0
+    var steps = 1
+    _degrees(identical_mul64(abs(t), norm), degree, steps)
+    if steps > EXPM_STEPS:
+        raise Error("ValueError: mojolearn.sparse.linalg.expm_multiply: the norm of t A is too large for the series (it "
+            + "would take " + String(steps) + " steps)")
+    var count = n * width
+    var p = StWords[DType.uint64, DEVICE](count, b_at)
+    var q = StWords[DType.uint64, DEVICE](count, 0, False)
+    var rows = StWords[DType.uint64, DEVICE](n, 0, False)
+    var fold = WkFold[DEVICE](n)
+    f.load(b_at, count)
+    # every term's factors, uploaded once: t / (s j), the mean, and the end of a step's exp(t m / s)
+    var terms = max(degree, 1)
+    var factors = SpD64(3 * terms)
+    for j in range(terms):  # small-loop(at most 55 terms)
+        factors.host[3 * j] = dw(t / identical_mul64(Float64(steps), Float64(j + 1)))
+        factors.host[3 * j + 1] = dw(mean)
+        factors.host[3 * j + 2] = dw(identical_exp64(identical_mul64(t, mean) / Float64(steps)))
+    var w = StWords[DType.uint64, DEVICE](3 * terms, Int(factors.at()))
+    var none = run.no_word.at()
+    var work = a.nnz() // n + 2
+    for _ in range(steps):  # driver-loop: over the steps of the scaling
+        run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
+        var before = dv(fold.fold[FD_MOST](run, rows.at(), n))
+        for j in range(degree):  # driver-loop: over the terms of the series
+            run.words[SM_MUL](count, work, WkArgs(width=width), p.at(), q.at(), w.at() + 3 * j)
+            swap(p, q)
+            run.words[SM_ADD](count, 1, WkArgs(), p.at(), f.at(), none)
+            run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
+            var after = dv(fold.fold[FD_MOST](run, rows.at(), n))
+            run.words[SM_ROW](n, width, WkArgs(width=width), f.at(), rows.at(), none)
+            var whole = dv(fold.fold[FD_MOST](run, rows.at(), n))
+            if before + after <= identical_mul64(1.1102230246251565e-16, whole):
+                break
+            before = after
+        run.words[SM_STEP](count, 1, WkArgs(), p.at(), f.at(), w.at())
+    st_wait[DEVICE]()
+    factors.keep()  # read by the uploads the wait ended, as the matrix is
+    a.val.keep()
+    q.keep()
+    return run.ran
