@@ -22,8 +22,10 @@ take it as a nested level (core/device_work_lock.mojo: re-entrant)."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from decomposition.sparse_direct_fn_entry import sparse_expm_action_v1
 from gemm.linalg_fn_entry import (
-    linalg_fn_entry_v1, LINALG_FN_ABI, LINALG_FN_OPERATION_COUNT, LINALG_FN_LIN, LINALG_FN_XD, LINALG_FN_PKPD,
+    linalg_fn_entry_v1, LINALG_FN_ABI, LINALG_FN_ACTION, LINALG_FN_OPERATION_COUNT, LINALG_FN_LIN, LINALG_FN_XD,
+    LINALG_FN_PKPD,
     LINALG_FN_CAPS, LINALG_FN_CAP_BF16,
 )
 from gemm.afn_apple_gate import AFN_GEMM_BF16_MMA
@@ -57,7 +59,10 @@ def fn_f3a_route(table: String) raises -> FunctionRoute:
         route.companion(LINALG_FN_XD, seam_xd_table())
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             route.companion(LINALG_FN_PKPD, seam_pkpd_entry())
+            # lane w786: expm_multiply of a sparse A, a large one or a matrix B (one address word a call)
+            route.companion(LINALG_FN_ACTION, sparse_expm_action_v1[False])
         else:
+            route.companion(LINALG_FN_ACTION, sparse_expm_action_v1[True])
             route.companion(LINALG_FN_PKPD, seam_pkpd_entry())
             route.or_word(LINALG_FN_CAPS, _GPU_CAPS)
         return route^

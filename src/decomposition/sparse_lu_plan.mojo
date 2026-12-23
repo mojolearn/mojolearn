@@ -34,7 +34,7 @@ from decomposition.sparse_matrix64 import SpCsr, SpI32, sp_tasks
 from decomposition.structured_run import StWords
 from x_decomp.cells import I32Ptr
 
-#: What a singular matrix is refused with; the caller puts its function's words in place
+#: SciPy's refusal of a singular matrix by a factorization (spsolve has words of its own)
 comptime LU_SINGULAR = "RuntimeError: Factor is exactly singular"
 #: the most words of the fronts (8 TiB: past any device's memory, before an allocation is asked for)
 comptime _MOST_WORDS = 1 << 40
@@ -146,8 +146,9 @@ def _place_in(list: I32Ptr, count: Int, column: Int32) -> Int:
     return lo
 
 
-def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool) raises -> LuPlan:
-    """The fronts of the square A (t = A^T, no empty matrix) in the ordering `spec`; `marks`: room for the quotas'."""
+def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool, singular: String) raises -> LuPlan:
+    """The fronts of the square A (t = A^T, no empty matrix) in the ordering `spec`; `marks`: room for the quotas',
+    `singular`: the refusal of a matrix whose structure is singular."""
     var n = a.rows
     var plan = LuPlan()
     plan.n = n
@@ -179,7 +180,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool) raises -> Lu
         for e in range(Int(a.ptr.host[r]), Int(a.ptr.host[r + 1])):
             least = min(least, place[Int(a.idx.host[e])])
         if least == n:
-            raise Error(LU_SINGULAR)
+            raise Error(singular)
         lead.append(least)
         row_at[least + 1] += 1
     for k in range(n):
@@ -253,7 +254,7 @@ def lu_plan(a: SpCsr, t: SpCsr, spec: Int, relax: Int, marks: Bool) raises -> Lu
     for g in range(fronts):
         rows[g] = given[g] + row_at[first[g] + pivots[g]] - row_at[first[g]]
         if rows[g] < pivots[g]:
-            raise Error(LU_SINGULAR)
+            raise Error(singular)
         levels = max(levels, level[g] + 1)
         var up = parent[first[g] + pivots[g] - 1]
         if up >= 0:

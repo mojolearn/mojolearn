@@ -56,10 +56,12 @@ struct LuRules(Copyable, Movable):
     var drop: Int           # 0 a complete LU, 1 'basic', 2 'basic,column' (sparse_lu_cells.mojo DROPPING)
     var drop_tol: Float64
     var fill_factor: Float64
+    var singular: String    # what a singular matrix is refused with
 
     def __init__(out self, spec: Int):
         """splu's defaults."""
         self.spec = spec
+        self.singular = String(LU_SINGULAR)
         self.threshold = 1.0
         self.relax = LU_RELAX
         self.panel = LU_PANEL
@@ -117,9 +119,9 @@ struct SparseLu[DEVICE: Bool](Movable):
     var s: StWords[DType.uint64, Self.DEVICE]
 
     def __init__(out self, a: SpCsr, turned: SpCsr, rules: LuRules) raises:
-        """The square A (turned = A^T) factored; a zero pivot is refused with LU_SINGULAR."""
+        """The square A (turned = A^T) factored; a zero pivot is refused with rules.singular."""
         self.rules = rules.copy()
-        self.plan = lu_plan(a, turned, rules.spec, rules.relax, rules.drop == 2)
+        self.plan = lu_plan(a, turned, rules.spec, rules.relax, rules.drop == 2, rules.singular)
         self.ran = LU_RAN_DEVICE if Self.DEVICE else LU_RAN_HOST
         var n = self.plan.n
         self.quotas = len(self.plan.x)
@@ -153,7 +155,7 @@ struct SparseLu[DEVICE: Bool](Movable):
             self._factor[2](a.nnz())
         a.val.keep()  # read by the upload above, which `_factor` waits for
         if self._singular():
-            raise Error(LU_SINGULAR)
+            raise Error(rules.singular)
 
     def _column_bounds(mut self, turned: SpCsr) raises:
         """drop_tol times the largest entry of each column of A, by the pivot columns."""

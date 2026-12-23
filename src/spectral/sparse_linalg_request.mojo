@@ -30,6 +30,31 @@ comptime SPARSE_SOLVE_DAMP = 4
 comptime SPARSE_SOLVE_LSQR_ITN = 2
 
 
+# ---- the largest singular values alone (lane w786): sparse.linalg.norm's ord=2 (decomposition/sparse_direct_fn_entry.mojo)
+comptime SPARSE_SOLVE_SVDS = 8
+comptime SPARSE_SOLVE_XD = 3
+comptime SPARSE_SOLVE_DTYPE = 0
+comptime SPARSE_SOLVE_K = 26
+
+
+def sparse_svds_addresses(a: Int, table: Int) -> List[Int]:
+    """A (a descriptor, or rows x cols float32 words) and the column's x_decomp table, by address."""
+    var addresses = List[Int](length=SPARSE_SOLVE_ADDRESSES, fill=0)
+    addresses[SPARSE_SOLVE_A] = a
+    addresses[SPARSE_SOLVE_XD] = table
+    return addresses^
+
+
+def sparse_svds_ints(dtype: Int, rows: Int, cols: Int, k: Int) -> List[Int]:
+    """The k largest singular values, no vectors, svds' defaults (every other word 0)."""
+    var ints = List[Int](length=SPARSE_SOLVE_INTS, fill=0)
+    ints[SPARSE_SOLVE_DTYPE] = dtype
+    ints[SPARSE_SOLVE_ROWS] = rows
+    ints[SPARSE_SOLVE_COLS] = cols
+    ints[SPARSE_SOLVE_K] = k
+    return ints^
+
+
 def sparse_solve_addresses(a: Int, b: Int) -> List[Int]:
     """A (rows x cols float32 words) and b (rows float32 words), both the caller's; no start, no preconditioner."""
     var addresses = List[Int](length=SPARSE_SOLVE_ADDRESSES, fill=0)
