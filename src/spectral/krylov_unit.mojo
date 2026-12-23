@@ -1,0 +1,395 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE KRYLOV SOLVERS INSIDE ONE UNIT OF WORK (lane w750a, 2026-12-23): one thread of a kernel, or one host task, solves
+its own small system, whose matrix is a pair of products (`KrylovMap`) and never entries. A LEAF: it imports the cells
+and scalar steps of spectral/krylov_cells.mojo, which import the numerics alone, so another family may run it.
+
+WHAT IS SHARED AND WHAT IS NOT. Every recurrence, rotation, breakdown bound and stopping test is spectral/krylov_cells.mojo
+`kry_cell` / `kry_step`, the one body of sparse.linalg's solvers. This file holds the ORDER they run in, for a solve that
+is itself one of many units: spectral/krylov.mojo, krylov_short.mojo and krylov_flexible.mojo hold it for one solve whose
+every operation is a launch over buffers (a `KrylovOps`, which raises, allocates and waits, none of which a kernel can).
+
+    unit_lgmres   one cycle of gmres, its space led by the corrections kept from the calls before (scipy's lgmres with
+                  prepend_outer_v and store_outer_Av=False, maxiter=1: what optimize's Newton-Krylov runs); outer 0: gmres
+    unit_short    bicgstab, cgs, tfqmr and minres from x = 0
+    unit_lsmr     least squares, scipy's lsmr from x = 0
+
+THE PINNED DECISIONS:
+  U1 a dot product is an ascending fold of pinned multiply-adds.
+  U2 a kept correction whose image adds nothing to the space (parallel to one before it) is passed over: a cycle of
+     sparse.linalg's lgmres would end there and start again, and one cycle is all there is here.
+No launch, no allocation, no state; the scratch is the caller's."""
+from spectral.krylov_cells import (
+    BD_ATOL, BD_BB, BD_AA, BD_BTOL, BD_CTOL, BD_ALFA, BD_BETA, BD_IA, BD_IB, BD_LIMIT, BD_NORMB, BD_STATE, BD_XX,
+    GA_H0, GA_H1, GA_INV, GA_LD, GA_STATE, GA_T,
+    KC_ADD, KC_AMB, KC_APB, KC_AXMY, KC_AXPY, KC_BI_P, KC_CGS_P, KC_COPY, KC_KEEP, KC_LESS, KC_MR_W, KC_MR_Y, KC_SCALE,
+    KC_SUM, KC_TF_V, KC_TWO, KC_XMBY, KC_XPBY,
+    KRY_EPS, KRY_HUGE,
+    KS_BC_BETA, KS_BD_ALFA, KS_BD_BETA, KS_BI_ALPHA, KS_BI_BETA, KS_BI_DONE, KS_BI_HALF, KS_BI_OMEGA, KS_GA_ADD,
+    KS_GA_SET, KS_GM_ROTATE, KS_GM_SOLVE, KS_GM_START, KS_LM_BEGIN, KS_LM_ROTATE, KS_LM_TEST, KS_MR_ALFA, KS_MR_BEGIN,
+    KS_MR_ROTATE, KS_MR_TEST, KS_TF_BETA, KS_TF_COEF, KS_TF_OPEN, KS_TF_TURN,
+    KW_ALPHA, KW_ATOL, KW_BETA, KW_COEF, KW_ETA, KW_OMEGA, KW_RHO, KW_RR, KW_RV, KW_SS, KW_START, KW_STATE, KW_TS,
+    KW_TT, KW_WORDS, KW_WW,
+    LM_C1, LM_C2, LM_C3, LM_NORMAR,
+    MR_ALFA, MR_BETA2, MR_DELTA, MR_LIMIT, MR_OLDEPS, MR_PHI, MR_RATIO, MR_RTOL, MR_S, MR_SHIFT, MR_STATE, MR_XX,
+    kry_cell, kry_step,
+)
+from x_decomp.cells import F32Ptr
+from x_decomp.eigh_tridiag_cells import tf_div, tf_fma, tf_mul, tf_sqrt
+
+#: unit_short's methods
+comptime UNIT_BICGSTAB = 0
+comptime UNIT_CGS = 1
+comptime UNIT_TFQMR = 2
+comptime UNIT_MINRES = 3
+
+
+trait KrylovMap:
+    """A matrix A as its two products; `dst` is never the vector multiplied."""
+
+    def apply(self, v: F32Ptr, dst: F32Ptr):
+        """dst = A v."""
+        ...
+
+    def apply_t(self, u: F32Ptr, dst: F32Ptr):
+        """dst = A^T u (unit_lsmr alone asks for it)."""
+        ...
+
+
+@always_inline
+def _dot(a: F32Ptr, b: F32Ptr, n: Int) -> Float32:
+    """U1."""
+    var acc = Float32(0.0)
+    for i in range(n):  # native data loop (over the elements, ascending)
+        acc = tf_fma(a[i], b[i], acc)
+    return acc
+
+
+@always_inline
+def _cells[CELL: Int, S: Int, T: Int](w: F32Ptr, d: F32Ptr, a: F32Ptr, b: F32Ptr, n: Int):
+    """d[i] = the cell of (d, a, b) at i."""
+    for i in range(n):  # native data loop (over the elements)
+        d[i] = kry_cell[CELL, S, T](w, d, a, b, i)
+
+
+@always_inline
+def _zero(d: F32Ptr, count: Int):
+    for i in range(count):  # native data loop (over the words)
+        d[i] = Float32(0.0)
+
+
+@always_inline
+def _root(x: Float32) -> Float32:
+    return tf_sqrt(x) if x > Float32(0.0) else x
+
+
+# ---------------------------------------------------------------- gmres and lgmres
+
+
+@always_inline
+def unit_lgmres_steps(n: Int, inner: Int, outer: Int) -> Int:
+    """The most columns of the cycle: a space of more than n vectors holds nothing new."""
+    return min(inner + outer, n)
+
+
+@always_inline
+def unit_lgmres_scratch(n: Int, inner: Int, outer: Int) -> Int:
+    """The scratch: W, the basis (steps + 1 vectors), one more vector, a pass's coefficients, the small array, y, the
+    vector each column was made from; then the kept corrections (outer vectors), which the caller leaves alone between
+    the calls that share them."""
+    var steps = unit_lgmres_steps(n, inner, outer)
+    var small = steps * (steps + 1) + 2 * steps + steps + 1 + steps
+    return KW_WORDS + (steps + 2) * n + (steps + 1) + small + 2 * steps + outer * n
+
+
+@always_inline
+def unit_lgmres[M: KrylovMap](A: M, b: F32Ptr, n: Int, inner: Int, outer: Int, rtol: Float32, x: F32Ptr, ws: F32Ptr,
+                              mut held: Int, mut slot: Int):
+    """x with |b - A x| <= rtol |b| where one cycle reaches it: `held` kept corrections first, then at most `inner`
+    Krylov vectors, at most n in all. x / |x| is kept in the ring's `slot` (outer > 0)."""
+    var steps = unit_lgmres_steps(n, inner, outer)
+    var ld = steps + 1
+    var w = ws
+    var V = w + KW_WORDS
+    var wv = V + ld * n
+    var c = wv + n
+    var small = c + ld
+    var right = small + steps * ld + 2 * steps
+    var y = small + steps * ld + 2 * steps + ld + steps
+    var made_from = y + steps
+    var kept = made_from + steps
+    _zero(w, KW_WORDS)
+    _zero(x, n)
+    w[GA_LD] = Float32(ld)
+    w[GA_T] = _dot(b, b, n)
+    kry_step[KS_GM_START](w, small, w, 0)
+    var start = right[0]
+    if not (start > Float32(0.0) and start <= KRY_HUGE):
+        return
+    _cells[KC_SCALE, GA_INV, 0](w, V, b, b, n)
+    var bound = tf_mul(rtol, start)
+    var columns = 0
+    var candidate = 0
+    while columns < steps and candidate < held + inner:  # small-loop(over the space's vectors, each from the last)
+        # a kept correction; then the start; then the newest vector of the basis
+        var krylov = candidate - held
+        var place = 0 if krylov == 0 else columns
+        var z = kept + candidate * n if krylov < 0 else V + place * n
+        A.apply(z, wv)
+        w[GA_H0] = _dot(wv, wv, n)
+        for again in range(2):  # small-loop(the classical Gram-Schmidt, twice)
+            for i in range(columns + 1):  # small-loop(over the basis)
+                c[i] = _dot(V + i * n, wv, n)
+            for i in range(columns + 1):  # small-loop(over the basis)
+                var f = -c[i]
+                for e in range(n):  # native data loop (over the elements)
+                    wv[e] = tf_fma(f, V[i * n + e], wv[e])
+            if again == 0:
+                kry_step[KS_GA_SET](w, small, c, columns)
+            else:
+                kry_step[KS_GA_ADD](w, small, c, columns)
+        w[GA_H1] = _dot(wv, wv, n)
+        var before = right[columns]
+        kry_step[KS_GM_ROTATE](w, small, w, columns)
+        var state = w[GA_STATE]
+        if not (state <= KRY_HUGE):
+            break  # out of float32's range: the columns before it answer
+        if state < Float32(0.0) and not (small[columns * ld + columns] > tf_mul(KRY_EPS, _root(w[GA_H0]))):
+            # U2: nothing new in this image
+            right[columns] = before
+            if krylov >= 0:
+                break
+            candidate += 1
+            continue
+        made_from[columns] = Float32(candidate if krylov < 0 else held + place)
+        columns += 1
+        if state <= bound:  # (an exact solution is -1)
+            break
+        _cells[KC_SCALE, GA_INV, 0](w, V + columns * n, wv, wv, n)
+        candidate += 1
+    kry_step[KS_GM_SOLVE](w, small, y, columns)
+    for k in range(columns):  # small-loop(over the space's vectors)
+        var from_ = Int(made_from[k])
+        var z = kept + from_ * n if from_ < held else V + (from_ - held) * n
+        var f = y[k]
+        for e in range(n):  # native data loop (over the elements)
+            x[e] = tf_fma(f, z[e], x[e])
+    if outer < 1:
+        return
+    var size = _root(_dot(x, x, n))
+    if not (size > Float32(0.0) and size <= KRY_HUGE):
+        return
+    var inverse = tf_div(Float32(1.0), size)
+    for e in range(n):  # native data loop (over the elements)
+        kept[slot * n + e] = tf_mul(inverse, x[e])
+    slot = (slot + 1) % outer
+    held = min(held + 1, outer)
+
+
+# ---------------------------------------------------------------- the short recurrences
+
+
+@always_inline
+def unit_short_scratch(n: Int) -> Int:
+    """W and the vectors of the method that has the most (cgs)."""
+    return KW_WORDS + 8 * n
+
+
+@always_inline
+def unit_short[METHOD: Int, M: KrylovMap](A: M, b: F32Ptr, n: Int, maxiter: Int, rtol: Float32, x: F32Ptr, ws: F32Ptr):
+    """x from 0 until the recurrence's residual meets rtol |b|, a breakdown (x stays the last one) or `maxiter` steps
+    (tfqmr: half steps, as scipy counts them)."""
+    _zero(ws, unit_short_scratch(n))
+    _zero(x, n)
+    comptime if METHOD == UNIT_MINRES:
+        _unit_minres(A, b, n, maxiter, rtol, x, ws, ws + KW_WORDS)
+    else:
+        _unit_recurrence[METHOD](A, b, n, maxiter, rtol, x, ws, ws + KW_WORDS)
+
+
+@always_inline
+def _unit_recurrence[METHOD: Int, M: KrylovMap](A: M, b: F32Ptr, n: Int, maxiter: Int, rtol: Float32, x: F32Ptr,
+                                                w: F32Ptr, r: F32Ptr):
+    """bicgstab, cgs and tfqmr; w and the vectors from r on hold zeros on entry."""
+    var p = r + n
+    var v = p + n
+    var t = v + n
+    var shadow = t + n
+    var u = shadow + n
+    var q = u + n
+    _cells[KC_COPY, 0, 0](w, r, b, b, n)
+    w[KW_RR] = _dot(r, r, n)
+    var size = _root(w[KW_RR])
+    if not (size > Float32(0.0) and size <= KRY_HUGE):
+        return
+    w[KW_ATOL] = tf_mul(rtol, size)
+    comptime if METHOD == UNIT_TFQMR:
+        # r stays the start's residual; u, its image q, v, the recurrence's residual p and the direction t
+        kry_step[KS_TF_OPEN](w, w, w, 0)
+        _cells[KC_COPY, 0, 0](w, u, r, r, n)
+        _cells[KC_COPY, 0, 0](w, p, r, r, n)
+        A.apply(u, q)
+        _cells[KC_COPY, 0, 0](w, v, q, q, n)
+    else:
+        _cells[KC_COPY, 0, 0](w, shadow, r, r, n)
+        w[KW_START] = w[KW_RR]
+    for j in range(maxiter):  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if METHOD == UNIT_BICGSTAB:
+            w[KW_RHO] = _dot(shadow, r, n)
+            kry_step[KS_BI_BETA](w, w, w, j)
+            _cells[KC_BI_P, KW_BETA, KW_OMEGA](w, p, r, v, n)
+            A.apply(p, v)
+            w[KW_RV] = _dot(shadow, v, n)
+            kry_step[KS_BI_ALPHA](w, w, w, 0)
+            _cells[KC_AXMY, KW_ALPHA, 0](w, r, v, v, n)
+            w[KW_SS] = _dot(r, r, n)
+            kry_step[KS_BI_HALF](w, w, w, 0)
+            A.apply(r, t)
+            w[KW_TS] = _dot(t, r, n)
+            w[KW_TT] = _dot(t, t, n)
+            kry_step[KS_BI_OMEGA](w, w, w, 0)
+            _cells[KC_TWO, KW_ALPHA, KW_OMEGA](w, x, p, r, n)
+            _cells[KC_AXMY, KW_OMEGA, 0](w, r, t, t, n)
+            w[KW_RR] = _dot(r, r, n)
+            kry_step[KS_BI_DONE](w, w, w, 0)
+        elif METHOD == UNIT_CGS:
+            w[KW_RHO] = _dot(shadow, r, n)
+            kry_step[KS_BC_BETA](w, w, w, j)
+            _cells[KC_APB, KW_BETA, 0](w, u, r, q, n)
+            _cells[KC_CGS_P, KW_BETA, 0](w, p, u, q, n)
+            A.apply(p, v)
+            w[KW_RV] = _dot(shadow, v, n)
+            kry_step[KS_BI_ALPHA](w, w, w, 0)
+            _cells[KC_AMB, KW_ALPHA, 0](w, q, u, v, n)
+            _cells[KC_SUM, 0, 0](w, t, u, q, n)
+            _cells[KC_AXPY, KW_ALPHA, 0](w, x, t, t, n)
+            A.apply(x, r)
+            _cells[KC_LESS, 0, 0](w, r, b, b, n)
+            w[KW_RR] = _dot(r, r, n)
+            kry_step[KS_BI_DONE](w, w, w, 0)
+        else:
+            var even = j % 2 == 0
+            if even:
+                w[KW_RV] = _dot(r, v, n)
+            kry_step[KS_TF_COEF](w, w, w, j)
+            _cells[KC_AXMY, KW_ALPHA, 0](w, p, q, q, n)
+            _cells[KC_XPBY, KW_COEF, 0](w, t, u, u, n)
+            w[KW_WW] = _dot(p, p, n)
+            kry_step[KS_TF_TURN](w, w, w, j)
+            _cells[KC_AXPY, KW_ETA, 0](w, x, t, t, n)
+            if w[KW_STATE] == Float32(0.0) and j + 1 < maxiter:
+                if even:
+                    _cells[KC_AXMY, KW_ALPHA, 0](w, u, v, v, n)
+                else:
+                    w[KW_RHO] = _dot(r, p, n)
+                    kry_step[KS_TF_BETA](w, w, w, 0)
+                    _cells[KC_XPBY, KW_BETA, 0](w, u, p, p, n)
+                    _cells[KC_TF_V, KW_BETA, 0](w, v, q, q, n)
+                A.apply(u, q)
+                if not even:
+                    _cells[KC_ADD, 0, 0](w, v, q, q, n)
+        if w[KW_STATE] != Float32(0.0):
+            break
+
+
+@always_inline
+def _unit_minres[M: KrylovMap](A: M, b: F32Ptr, n: Int, maxiter: Int, rtol: Float32, x: F32Ptr, w: F32Ptr,
+                               room: F32Ptr):
+    """minres for a symmetric A; w and `room` (6 vectors) hold zeros on entry."""
+    var r1 = room
+    var r2 = room + n
+    var spare = room + 2 * n
+    var v = room + 3 * n
+    var last = room + 4 * n
+    var before = room + 5 * n
+    w[MR_RTOL] = rtol
+    w[MR_LIMIT] = Float32(maxiter)
+    _cells[KC_COPY, 0, 0](w, r2, b, b, n)
+    w[MR_BETA2] = _dot(r2, r2, n)
+    if not (w[MR_BETA2] > Float32(0.0) and w[MR_BETA2] <= KRY_HUGE):
+        return
+    for itn in range(1, maxiter + 1):  # small-loop(over the iterations, at most maxiter: a setting)
+        kry_step[KS_MR_BEGIN](w, w, w, itn)
+        _cells[KC_SCALE, MR_S, 0](w, v, r2, r2, n)
+        A.apply(v, spare)
+        _cells[KC_MR_Y, MR_SHIFT, MR_RATIO](w, spare, v, r1, n)
+        w[MR_ALFA] = _dot(v, spare, n)
+        kry_step[KS_MR_ALFA](w, w, w, itn)
+        _cells[KC_AXMY, MR_RATIO, 0](w, spare, r2, r2, n)
+        var freed = r1
+        r1 = r2
+        r2 = spare
+        spare = freed
+        w[MR_BETA2] = _dot(r2, r2, n)
+        kry_step[KS_MR_ROTATE](w, w, w, itn)
+        _cells[KC_MR_W, MR_OLDEPS, MR_DELTA](w, before, v, last, n)
+        var newest = before
+        before = last
+        last = newest
+        _cells[KC_AXPY, MR_PHI, 0](w, x, last, last, n)
+        w[MR_XX] = _dot(x, x, n)
+        kry_step[KS_MR_TEST](w, w, w, itn)
+        if w[MR_STATE] != Float32(0.0):
+            break
+
+
+# ---------------------------------------------------------------- lsmr
+
+
+@always_inline
+def unit_lsmr_scratch(rows: Int, cols: Int) -> Int:
+    return KW_WORDS + 2 * rows + 4 * cols
+
+
+@always_inline
+def unit_lsmr[M: KrylovMap](A: M, b: F32Ptr, rows: Int, cols: Int, atol: Float32, btol: Float32, conlim: Float32,
+                            maxiter: Int, x: F32Ptr, ws: F32Ptr) -> Int:
+    """scipy.sparse.linalg.lsmr from x = 0, without damping; the iterations made."""
+    var w = ws
+    var u = w + KW_WORDS
+    var au = u + rows
+    var v = au + rows
+    var atu = v + cols
+    var h = atu + cols
+    var hbar = h + cols
+    _zero(w, unit_lsmr_scratch(rows, cols))
+    _zero(x, cols)
+    w[BD_ATOL] = atol
+    w[BD_BTOL] = btol
+    w[BD_CTOL] = tf_div(Float32(1.0), conlim) if conlim > Float32(0.0) else Float32(0.0)
+    w[BD_LIMIT] = Float32(maxiter)
+    _cells[KC_COPY, 0, 0](w, u, b, b, rows)
+    w[BD_BB] = _dot(u, u, rows)
+    w[BD_NORMB] = w[BD_BB]
+    kry_step[KS_BD_BETA](w, w, w, 0)
+    _cells[KC_SCALE, BD_IB, 0](w, u, u, u, rows)
+    A.apply_t(u, v)
+    w[BD_AA] = _dot(v, v, cols)
+    kry_step[KS_BD_ALFA](w, w, w, 0)
+    _cells[KC_SCALE, BD_IA, 0](w, v, v, v, cols)
+    _cells[KC_COPY, 0, 0](w, h, v, v, cols)
+    kry_step[KS_LM_BEGIN](w, w, w, 0)
+    if not (w[LM_NORMAR] > Float32(0.0) and w[LM_NORMAR] <= KRY_HUGE):
+        return 0
+    var itn = 0
+    while itn < maxiter:  # small-loop(over the iterations, at most maxiter: a setting)
+        itn += 1
+        A.apply(v, au)
+        _cells[KC_XMBY, BD_ALFA, 0](w, u, au, au, rows)
+        w[BD_BB] = _dot(u, u, rows)
+        kry_step[KS_BD_BETA](w, w, w, 0)
+        _cells[KC_SCALE, BD_IB, 0](w, u, u, u, rows)
+        A.apply_t(u, atu)
+        _cells[KC_KEEP, BD_BETA, 0](w, v, atu, atu, cols)
+        w[BD_AA] = _dot(v, v, cols)
+        kry_step[KS_BD_ALFA](w, w, w, 0)
+        _cells[KC_SCALE, BD_IA, 0](w, v, v, v, cols)
+        kry_step[KS_LM_ROTATE](w, w, w, itn)
+        _cells[KC_XPBY, LM_C1, 0](w, hbar, h, h, cols)
+        _cells[KC_AXPY, LM_C2, 0](w, x, hbar, hbar, cols)
+        _cells[KC_XPBY, LM_C3, 0](w, h, v, v, cols)
+        w[BD_XX] = _dot(x, x, cols)
+        kry_step[KS_LM_TEST](w, w, w, itn)
+        if w[BD_STATE] != Float32(0.0):
+            break
+    return itn
