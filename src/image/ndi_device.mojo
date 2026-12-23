@@ -17,6 +17,7 @@ from image.ndi_body import (
     NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_RANK_FEW, NDI_WINDOW_RANK_MANY, NDI_WINDOW_SUM, ndi_blend_point,
     ndi_line_point, ndi_window_point,
 )
+from image.ndi_fourier import NDI_FOURIER_SHIFT, NdiFourier, NdiU64Ptr, ndi_fourier_point
 from image.ndi_program import NDI_PASS_LINE, NDI_PASS_WINDOW, NdiPass, NdiProgram
 from image.resample_body import ImgF32Ptr, ImgI32Ptr
 from image.resample_device import IMG_CTX_SLOT, IMG_TPB, _IMG_POOL
@@ -112,6 +113,33 @@ def ndi_pass_device(ctx: DeviceContext, p: NdiPass, src: ImgF32Ptr, dst: ImgF32P
             _blend[NDI_BLEND_ADD_SQUARE](ctx, dst, src, n)
         else:
             _blend[NDI_BLEND_ROOT](ctx, dst, src, n)
+
+
+def ndi_fourier_kernel[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, steps: NdiU64Ptr, rank: Int32,
+                                  pairs: Int32, n: Int32):
+    var t = _gid()
+    if t < Int(n):
+        ndi_fourier_point[KIND](src, dst, g, steps, Int(rank), pairs != 0, t)
+
+
+def ndi_fourier_device[KIND: Int](src: Int, f: NdiFourier, dst: Int) raises:
+    """A Fourier filter over the float32 words (pairs of them for a complex transform) at `src` into `dst`: one thread an
+    element."""
+    var n_in = 2 * f.n if f.pairs else f.n
+    var n_out = 2 * f.n if (f.pairs or KIND == NDI_FOURIER_SHIFT) else f.n
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.float32](ctx, f32_ptr(src), n_in, n_in)
+    var g = transfer_upload_list[DType.int32](ctx, f.words, len(f.words), len(f.words))
+    var steps = transfer_upload_list[DType.uint64](ctx, f.steps, len(f.steps), len(f.steps))
+    var y = ctx.enqueue_create_buffer[DType.float32](n_out)
+    ctx.enqueue_function[ndi_fourier_kernel[KIND]](
+        x.unsafe_ptr(), y.unsafe_ptr(), g.unsafe_ptr(), steps.unsafe_ptr(), Int32(f.rank), Int32(1 if f.pairs else 0),
+        Int32(f.n), grid_dim=_grid(f.n), block_dim=IMG_TPB)
+    transfer_download_f32_into[_IMG_POOL](ctx, y, n_out, f32_ptr(dst))
+    _ = y^
+    _ = steps^
+    _ = g^
+    _ = x^
 
 
 @always_inline

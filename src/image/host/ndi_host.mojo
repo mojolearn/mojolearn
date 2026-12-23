@@ -16,6 +16,7 @@ from image.ndi_body import (
     NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_RANK_FEW, NDI_WINDOW_RANK_MANY, NDI_WINDOW_SUM, ndi_blend_point,
     ndi_line_point, ndi_window_point,
 )
+from image.ndi_fourier import NdiFourier, NdiU64Ptr, ndi_fourier_point
 from image.ndi_program import NDI_PASS_LINE, NDI_PASS_WINDOW, NdiPass, NdiProgram
 from image.resample_body import ImgF32Ptr, ImgI32Ptr
 
@@ -100,6 +101,25 @@ def ndi_pass_host(p: NdiPass, src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, v: I
             _blend[NDI_BLEND_ADD_SQUARE](dst, src, n)
         else:
             _blend[NDI_BLEND_ROOT](dst, src, n)
+
+
+def ndi_fourier_host[KIND: Int](src: Int, f: NdiFourier, dst: Int):
+    """A Fourier filter (image/ndi_fourier.mojo) over the elements at `src` into `dst`."""
+    var n = f.n
+    var rank = f.rank
+    var pairs = f.pairs
+    var tasks = host_predict_task_count_work(n, n * 64 * rank)
+    var chunk = host_predict_chunk(n, tasks)
+    var x = ImgF32Ptr(unsafe_from_address=src)
+    var y = ImgF32Ptr(unsafe_from_address=dst)
+    var g = ImgI32Ptr(unsafe_from_address=Int(f.words.unsafe_ptr()))
+    var steps = NdiU64Ptr(unsafe_from_address=Int(f.steps.unsafe_ptr()))
+
+    def task(u: Int) {imm x, imm y, imm g, imm steps, imm rank, imm pairs, imm n, imm chunk}:
+        for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
+            ndi_fourier_point[KIND](x, y, g, steps, rank, pairs, t)
+
+    host_parallelize(task, tasks)
 
 
 def ndi_run_host(src: Int, program: NdiProgram, dst: Int):
