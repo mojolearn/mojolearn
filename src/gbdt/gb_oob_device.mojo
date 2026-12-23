@@ -10,13 +10,13 @@ is the host column."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
-from core.soft_f64 import sf64_div, sf64_mul, sf64_from_f32
+from core.soft_f64 import sf64_mul, sf64_from_f32
 from xtrees.exact_oob_sum import E64_LIMBS, E64_FLAGS, e64_add
 from xtrees.oob import E64_THREADS, limb_reduce_kernel, round_kernel
 from gbdt.gpu_util.kernel.bootstrap import (
     create_bootstrap_seeds, launch_bootstrap, bootstrap_grid_blocks, BOOTSTRAP_KERNEL_BERNOULLI,
 )
-from gbdt.gb_oob_body import gb_oob_term
+from gbdt.gb_oob_body import gb_oob_carry, gb_oob_mean, gb_oob_term
 
 comptime _TPB = 256
 
@@ -99,9 +99,8 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
         raise Error("ValueError: the out-of-bag loss is not finite")
     var op = MutPointer[UInt64, MutAnyOrigin](unsafe_from_address=dst)
     for k in range(stages + 1):  # small-loop(the curve's words: one division each)
-        if h_words[2 * k + 1] == UInt64(0):
-            raise Error("ValueError: a stage left no row out of its subsample, so it has no out-of-bag loss")
-        op[k] = sf64_div(h_words[2 * k], h_words[2 * k + 1])
+        op[k] = gb_oob_mean(h_words[2 * k], h_words[2 * k + 1])
+    gb_oob_carry(op, stages + 1)
     _ = d_staged^
     _ = d_y^
     _ = d_w^
