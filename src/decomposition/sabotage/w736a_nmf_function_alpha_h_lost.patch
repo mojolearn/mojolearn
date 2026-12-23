@@ -1,0 +1,11 @@
+--- a/decomposition/forms_entry.mojo
++++ b/decomposition/forms_entry.mojo
+@@ -504,7 +504,7 @@
+     if q[_I + 6] != 0:
+         s.put_text(String("alpha_H"), String("same"))
+     else:
+-        s.put_float(String("alpha_H"), f[2])
++        s.put_float(String("alpha_H"), 0.0)  # SABOTAGE w736a-nmf-function-alpha-h-lost: a given number read as 0
+     s.put_float(String("l1_ratio"), f[3])
+     _random_state(s, q, _I + 7)
+     s.put_flag(String("shuffle"), q[_I + 9])
