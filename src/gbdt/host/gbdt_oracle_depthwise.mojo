@@ -165,6 +165,7 @@ from gbdt.host.gbdt_oracle import (
     _snap_gradients,
     _target_std_dev,
     gbdt_bootstrap_seeds,
+    GBDT_BOOT_BERNOULLI,
     GBDT_FLOAT32_MAX,
     GBDT_MSE_BLOCK,
     GbdtHostGrid,
@@ -222,6 +223,7 @@ from gbdt.host.gbdt_oracle_tree_ctr import GbdtTreeCtrHost
 from gbdt.models.combination_map import TCombinationCtrs
 from gbdt.models.ctr_value_table import TCtrValueTable
 from gbdt.options.catboost_options import grow_policy_name
+from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees  # lane w707
 from gbdt.host.gbdt_oracle_eval import (
     GbdtHostEval,
     gbdt_eval_add_tree,
@@ -1632,6 +1634,8 @@ def gbdt_host_fit_non_symmetric(
     eval_group_sizes: List[Int] = List[Int](),
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
+    # lane w707: empty, or the kept model of a warm fit (its grid, its scores)
+    warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
 ) raises -> GbdtHostNsModel:
     """`train` then `fit_with_test`'s non-symmetric arm on the covered
     configuration (see the module docstring), numeric columns: the grid,
@@ -1667,11 +1671,15 @@ def gbdt_host_fit_non_symmetric(
     if len(y) != n_rows:
         raise Error("y size mismatch")
     var base = params.base
-    var grid = gbdt_host_grid(
-        x_colmajor, n_rows, n_features, base.border_count,
-        base.border_build_max_samples, base.random_seed, base.nan_mode,
-        base.border_type,
-    )
+    var grid: GbdtHostGrid
+    if len(warm) == 1:
+        grid = warm[0].grid()
+    else:
+        grid = gbdt_host_grid(
+            x_colmajor, n_rows, n_features, base.border_count,
+            base.border_build_max_samples, base.random_seed, base.nan_mode,
+            base.border_type,
+        )
     var one_hot = List[Bool](length=n_features, fill=False)
     var layout = build_layout(grid.fold_counts, one_hot)
     var cindexes = List[List[UInt32]]()
@@ -1684,7 +1692,7 @@ def gbdt_host_fit_non_symmetric(
     return _ns_fit_core(
         cindexes, 0, y, n_rows, n_features, grid, layout, one_hot, params,
         eval, test_cindex, start, weights, group_sizes, eval_group_sizes, eval_at,
-        split_constraints,
+        split_constraints, warm,
     )
 
 
@@ -1706,6 +1714,7 @@ def _ns_fit_core(
     eval_group_sizes: List[Int] = List[Int](),
     eval_at: Int = DEFAULT_NDCG_CUTOFF,
     split_constraints: List[TSplitConstraints] = List[TSplitConstraints](),
+    warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
 ) raises -> GbdtHostNsModel:
     """`fit_with_test`'s non-symmetric boosting loop over ONE compressed
     index PER PERMUTATION (`cindexes[p]`, all binned on `grid` and `layout`;
@@ -1840,6 +1849,26 @@ def _ns_fit_core(
     var detector = gbdt_eval_detector(eval)
     var test_losses = List[Float64]()
     var stopped_early = False
+    if len(warm) == 1:
+        # lane w707, `fit_with_test`'s warm start: the scores and the random
+        # streams where the kept stages left them
+        if perm_count != 1 or params.random_strength != Float32(0.0):
+            raise Error(
+                "a warm start continues a fit of numeric columns at one"
+                " permutation without random_strength"
+            )
+        cursors[0] = warm[0].start.copy()
+        if has_test:
+            test_cursor = warm[0].test_start.copy()
+        if bootstrap_on:
+            if params.loss.bootstrap_kind != GBDT_BOOT_BERNOULLI:
+                raise Error("a warm start continues the Bernoulli bootstrap only")
+            gbdt_host_skip_bootstrap(seeds, n_rows, warm[0].stages)
+        gbdt_host_skip_trees(
+            noise_rand, feature_random, grid.fold_counts,
+            params.feature_fraction, warm[0].stages,
+        )
+        detector.replay_kept(warm[0].test_losses)
 
     var losses = List[Float64]()
     var tree_node_offsets = List[Int]()
@@ -2156,7 +2185,7 @@ def _ns_fit_core(
 # ===========================================================================
 
 
-def gbdt_host_ns_model_text(m: GbdtHostNsModel) raises -> String:
+def gbdt_host_ns_model_text(m: GbdtHostNsModel, dim: Int = 1) raises -> String:
     """`model_text` for a float-only non-symmetric one-dimensional model with
     zero bias: the header comment and the four header records, one `feature`
     record per column (the categorical text's header, gbdt/host/
@@ -2170,12 +2199,14 @@ def gbdt_host_ns_model_text(m: GbdtHostNsModel) raises -> String:
         m.fold_counts, m.borders, m.nan_treatment, m.n_trees(), len(m.losses),
         one_hot, List[TCtrValueTable](), 0, TCombinationCtrs(),
     )
-    out += _ns_tree_records(m, one_hot)
+    out += _ns_tree_records(m, one_hot, dim)
     return out^
 
 
-def _ns_tree_records(m: GbdtHostNsModel, one_hot: List[Bool]) raises -> String:
-    """The non-symmetric trees and the losses (`model_text.mojo`, the
+def _ns_tree_records(m: GbdtHostNsModel, one_hot: List[Bool], dim: Int = 1) raises -> String:
+    """The non-symmetric trees of `dim` values a leaf (1, or the class
+    scores of a model of one tree per class per stage, lane w707; one weight
+    a leaf either way) and the losses (`model_text.mojo`, the
     NON-SYMMETRIC shape): per tree `ntree`, its pre-order `node` records (a
     node on a one-hot column carries the device's trailing `split_type
     take_bin`, its `split_types` off the layout's `one_hot_feature`),
@@ -2188,15 +2219,15 @@ def _ns_tree_records(m: GbdtHostNsModel, one_hot: List[Bool]) raises -> String:
         var n_nodes = m.tree_node_offsets[t + 1] - lo
         var n_bins = n_nodes + 1
         var leaf_lo = m.tree_leaf_offsets[t]
-        if m.tree_leaf_offsets[t + 1] - leaf_lo != n_bins:
+        if m.tree_leaf_offsets[t + 1] - leaf_lo != n_bins * dim:
             raise Error(
                 "non-symmetric tree " + String(t) + " has " + String(n_bins)
-                + " bins, dim 1 and "
+                + " bins, dim " + String(dim) + " and "
                 + String(m.tree_leaf_offsets[t + 1] - leaf_lo) + " leaf values"
             )
         out += (
             String("ntree ") + String(t) + " nodes " + String(n_nodes)
-            + " dim " + String(1) + " weights " + String(1) + "\n"
+            + " dim " + String(dim) + " weights " + String(1) + "\n"
         )
         for i in range(n_nodes):
             var line = (
@@ -2208,7 +2239,7 @@ def _ns_tree_records(m: GbdtHostNsModel, one_hot: List[Bool]) raises -> String:
             if one_hot[m.node_feature[lo + i]]:
                 line += " split_type take_bin"
             out += line + "\n"
-        for i in range(n_bins):
+        for i in range(n_bins * dim):
             out += (
                 String("leaf ") + String(t) + " " + String(i) + " "
                 + gbdt_f32_token(m.leaf_values[leaf_lo + i]) + "\n"
@@ -2216,7 +2247,7 @@ def _ns_tree_records(m: GbdtHostNsModel, one_hot: List[Bool]) raises -> String:
         for i in range(n_bins):
             out += (
                 String("weight ") + String(t) + " " + String(i) + " "
-                + gbdt_f64_token(m.leaf_weights[leaf_lo + i]) + "\n"
+                + gbdt_f64_token(m.leaf_weights[leaf_lo // dim + i]) + "\n"
             )
     for i in range(len(m.losses)):
         out += String("loss ") + String(i) + " " + gbdt_f64_token(m.losses[i]) + "\n"

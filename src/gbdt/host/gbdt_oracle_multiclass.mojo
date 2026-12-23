@@ -175,7 +175,8 @@ from gbdt.host.gbdt_oracle_eval import (
 )
 from gbdt.lapack.linear_system import solve_linear_system_cholesky
 from gbdt.metrics.sample_quantile import host_weighted_l2
-from gbdt.host.gbdt_oracle import _snap_plane
+from gbdt.host.gbdt_oracle import GBDT_BOOT_BERNOULLI, _snap_plane
+from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees  # lane w707
 from gbdt.host.gbdt_oracle_ordered import (
     _OrdSplit,
     _PwHelper,
@@ -993,6 +994,8 @@ def gbdt_multi_host_fit(
     # summed (`_ordered_tree_structure(dim_count=...)`), the device's
     # pointwise arm statement for statement
     use_pointwise_searcher: Bool = False,
+    # lane w707: empty, or the kept model of a warm fit (its grid, its scores)
+    warm: List[GbdtHostWarm] = List[GbdtHostWarm](),
 ) raises -> GbdtHostMultiFit:
     """`train` then `fit_with_test` on the covered configurations.
 
@@ -1161,11 +1164,14 @@ def gbdt_multi_host_fit(
         ctr_column_count = shape.ctr_column_count
         layout = shape.layout.copy()
     else:
-        grid = gbdt_host_grid(
-            x_colmajor, n_rows, n_features, params.border_count,
-            params.border_build_max_samples, params.random_seed, params.nan_mode,
-            params.border_type,
-        )
+        if len(warm) == 1:
+            grid = warm[0].grid()
+        else:
+            grid = gbdt_host_grid(
+                x_colmajor, n_rows, n_features, params.border_count,
+                params.border_build_max_samples, params.random_seed, params.nan_mode,
+                params.border_type,
+            )
         one_hot = List[Bool](length=n_features, fill=False)
         layout = build_layout(grid.fold_counts, one_hot)
         cindexes.append(
@@ -1256,6 +1262,26 @@ def gbdt_multi_host_fit(
     if bootstrap_kind >= 0:
         boot_seeds = gbdt_bootstrap_seeds(params.random_seed)
     var noise_rand = TRandom(params.random_seed)
+    if len(warm) == 1:
+        # lane w707, `fit_with_test`'s warm start: the scores and the random
+        # streams where the kept stages left them
+        if cat_arm or random_strength != Float32(0.0):
+            raise Error(
+                "a warm start continues a fit of numeric columns at one"
+                " permutation without random_strength"
+            )
+        cursors[0] = warm[0].start.copy()
+        if has_test:
+            test_cursor = warm[0].test_start.copy()
+        if bootstrap_kind >= 0:
+            if bootstrap_kind != GBDT_BOOT_BERNOULLI:
+                raise Error("a warm start continues the Bernoulli bootstrap only")
+            gbdt_host_skip_bootstrap(boot_seeds, n_rows, warm[0].stages)
+        gbdt_host_skip_trees(
+            noise_rand, feature_random, grid.fold_counts, feature_fraction,
+            warm[0].stages,
+        )
+        detector.replay_kept(warm[0].test_losses)
 
     # ---- the doc-parallel searcher's state (lane gbdt-pw-multiclass):
     # the dimensions' fold layout (`_dims_fold_shape`, the device's

@@ -1,0 +1,398 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE STAGE DRIVER ON THE HOST (lane w707): gbdt/methods/stage_boosting.mojo `fit_stage_trees` restated over the host
+column's own passes, statement for statement: `ccp_alpha` pruning each tree before its leaves, the split bound per unit
+of the tree's own weight, and one tree per class per stage. The bodies both columns call are
+gbdt/methods/stage_tree_body.mojo's; the gradients, the draw, the tree, the leaf sums and the leaves are the host fits'
+(gbdt_oracle.mojo, gbdt_oracle_depthwise.mojo, gbdt_oracle_losses.mojo, gbdt_oracle_multiclass.mojo). Rows run on the
+host workers inside each pass; the loops here are over stages, classes and one tree's structure. HOST ONLY."""
+from core.fit_loop_clock import fit_loop_start, fit_loop_stop
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import HostF32Ptr, host_predict_chunk
+from checks.fixed_point import choose_scale
+from gbdt.data.permutation import TRandom
+from gbdt.gpu_data.compressed_index_builder import build_layout
+from gbdt.gpu_data.feature_blocks import blocks_for
+from gbdt.host.gbdt_oracle import (
+    GBDT_BOOT_BERNOULLI,
+    GBDT_MSE_BLOCK,
+    GBDT_PARTITION_CHUNKS,
+    GbdtHostGrid,
+    _binarize_columns,
+    _bootstrap_pass,
+    _deterministic_sum_lanes,
+    _estimate_leaves,
+    _gather_rows,
+    _gbdt_units,
+    _logloss_search_pass,
+    _logloss_value,
+    _ns_project_index,
+    _partition_stats_level,
+    _sample_tree_folds,
+    _snap_gradients,
+    gbdt_bootstrap_seeds,
+    gbdt_host_grid,
+    rescale_apply_leaves_host,
+)
+from gbdt.host.gbdt_oracle_depthwise import (
+    GbdtHostNsModel,
+    GbdtHostTreeParams,
+    _NsConstraintState,
+    _NsTree,
+    _grow_non_symmetric_tree,
+    _non_symmetric_bins,
+    _ns_partition,
+)
+from gbdt.host.gbdt_oracle_eval import GbdtHostEval, gbdt_eval_add_tree, gbdt_eval_detector
+from gbdt.host.gbdt_oracle_losses import (
+    GBDT_LEAF_NEWTON,
+    GBDT_OBJ_LOGLOSS,
+    _estimate_leaves_for_loss,
+    _loss_search_pass,
+    _loss_value,
+)
+from gbdt.host.gbdt_oracle_multiclass import GBDT_OBJ_MULTICLASS, _multi_pass
+from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    NS_VARIANT_HESSIAN_GUARD,
+    NS_VARIANT_PLAIN,
+    TSplitConstraints,
+    ns_variant_for,
+)
+from gbdt.methods.stage_tree_body import (
+    stage_class_leaves,
+    stage_class_margin,
+    stage_class_rate,
+    stage_class_target,
+    stage_prune,
+    stage_split_bound,
+)
+from gbdt.options.stage_options import GbdtStageOptions
+
+
+def _class_targets(codes: List[Float32], n_rows: Int, k: Int) -> List[Float32]:
+    """Class k's 0 / 1 targets, `stage_targets_kernel`'s plane k; the rows split over the host workers."""
+    var plane = List[Float32](length=n_rows, fill=Float32(0.0))
+    var units = _gbdt_units(n_rows, n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var src = rebind[HostF32Ptr](codes.unsafe_ptr())
+    var dst = rebind[HostF32Ptr](plane.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm k, imm src, imm dst}:
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            dst[r] = stage_class_target(src[r], k)
+
+    host_parallelize(rows, units)
+    _ = len(codes)
+    _ = len(plane)
+    return plane^
+
+
+def _class_margins(scores: List[Float32], n_rows: Int, classes: Int, k: Int, mut plane: List[Float32]):
+    """Class k's margins at the stage's start, `stage_margins_kernel`'s plane k; the rows split over the host
+    workers."""
+    var units = _gbdt_units(n_rows, 40 * classes * n_rows)
+    var chunk = host_predict_chunk(n_rows, units)
+    var src = rebind[HostF32Ptr](scores.unsafe_ptr()).unsafe_origin_cast[MutAnyOrigin]()
+    var dst = rebind[HostF32Ptr](plane.unsafe_ptr())
+
+    def rows(unit: Int) {imm chunk, imm n_rows, imm classes, imm k, imm src, imm dst}:
+        for r in range(unit * chunk, min(n_rows, (unit + 1) * chunk)):
+            dst[r] = stage_class_margin(src, n_rows, r, classes, k)
+
+    host_parallelize(rows, units)
+    _ = len(scores)
+    _ = len(plane)
+
+
+def gbdt_host_fit_stages(
+    x_colmajor: List[Float32],
+    y: List[Float32],
+    n_rows: Int,
+    n_features: Int,
+    params: GbdtHostTreeParams,
+    options: GbdtStageOptions,
+    num_classes: Int,
+    eval: GbdtHostEval,
+    start: Float64,
+    weights: List[Float32],
+    warm: List[GbdtHostWarm],
+) raises -> GbdtHostNsModel:
+    """`fit_stage_trees`: the model's new trees, of `num_classes - 1` values a leaf with `options.class_trees` (then
+    `y` holds class codes and `params.loss` is the Logloss of one class against the rest), else of one."""
+    if n_rows < 1 or n_features < 1:
+        raise Error("train requires at least one row and one feature")
+    if len(x_colmajor) != n_rows * n_features:
+        raise Error("x_colmajor size mismatch")
+    if len(y) != n_rows:
+        raise Error("y size mismatch")
+    if len(weights) > 0 and len(weights) != n_rows:
+        raise Error("weights size mismatch")
+    var bootstrap_on = params.loss.bootstrap_kind >= 0
+    if bootstrap_on and params.loss.bootstrap_kind != GBDT_BOOT_BERNOULLI:
+        raise Error("the stage driver draws the Bernoulli bootstrap only")
+    var base = params.base
+    var classes = num_classes if options.class_trees else 1
+    var dim = num_classes - 1 if options.class_trees else 1
+    var rate = stage_class_rate(base.learning_rate, classes) if options.class_trees else base.learning_rate
+    var is_logloss = params.loss.objective == GBDT_OBJ_LOGLOSS
+    var plain_newton = is_logloss and params.loss.method == GBDT_LEAF_NEWTON and not bootstrap_on
+    var border = base.logloss_border
+    var ns_variant = ns_variant_for(Float64(params.min_child_hessian), False)
+
+    # ---- the grid and the indices ----
+    var grid: GbdtHostGrid
+    if len(warm) == 1:
+        grid = warm[0].grid()
+    else:
+        grid = gbdt_host_grid(
+            x_colmajor, n_rows, n_features, base.border_count, base.border_build_max_samples, base.random_seed,
+            base.nan_mode, base.border_type,
+        )
+    var one_hot = List[Bool](length=n_features, fill=False)
+    var layout = build_layout(grid.fold_counts, one_hot)
+    var blocks = blocks_for(layout, n_rows)
+    var cindex = _binarize_columns(x_colmajor, n_rows, n_features, grid, layout)
+    var has_test = eval.n_rows > 0
+    var n_eval = eval.n_rows if has_test else 1
+    var test_cindex = List[UInt32]()
+    if has_test:
+        test_cindex = _binarize_columns(eval.x_colmajor, eval.n_rows, n_features, grid, layout)
+    var bf_feature = List[Int](length=layout.hist_cells, fill=0)
+    var bf_bin = List[Int](length=layout.hist_cells, fill=0)
+    for f in range(n_features):  # driver-loop: over the features and their borders (the layout)
+        ref lf = layout.features[f]
+        for b in range(Int(lf.folds)):
+            bf_feature[Int(lf.first_fold_index) + b] = f
+            bf_bin[Int(lf.first_fold_index) + b] = b
+
+    # ---- the scores, the streams and the held-out arm, where the kept stages left them ----
+    var scores = List[Float32](length=dim * n_rows, fill=Float32(start))
+    var test_scores = List[Float32](length=dim * n_eval, fill=Float32(start))
+    var seeds = List[UInt64]()
+    if bootstrap_on:
+        seeds = gbdt_bootstrap_seeds(base.random_seed)
+    var noise_rand = TRandom(base.random_seed)
+    var feature_random = TRandom(base.random_seed ^ UInt64(0x4645415455524553))
+    var detector = gbdt_eval_detector(eval)
+    if len(warm) == 1:
+        scores = warm[0].start.copy()
+        if has_test:
+            test_scores = warm[0].test_start.copy()
+        if bootstrap_on:
+            gbdt_host_skip_bootstrap(seeds, n_rows, warm[0].stages)
+        gbdt_host_skip_trees(
+            noise_rand, feature_random, grid.fold_counts, params.feature_fraction, warm[0].stages * classes,
+        )
+        detector.replay_kept(warm[0].test_losses)
+
+    # each tree's targets and the scores its gradient is taken at: the class planes, or the fit's own
+    var targets = List[List[Float32]]()
+    var points = List[List[Float32]]()
+    if options.class_trees:
+        for k in range(classes):  # driver-loop: over the classes (one plane each)
+            targets.append(_class_targets(y, n_rows, k))
+            points.append(List[Float32](length=n_rows, fill=Float32(0.0)))
+    else:
+        targets.append(y.copy())
+        points.append(scores.copy())
+    var stats = List[Float32](length=2 * n_rows, fill=Float32(0.0))
+    var mse_blocks = (n_rows + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
+    var fv_part = List[Float32](length=mse_blocks, fill=Float32(0.0))
+    var mag_part = List[Float32](length=2 * mse_blocks, fill=Float32(0.0))
+    var class_stats = List[Float32](length=(1 + dim) * n_rows if options.class_trees else 1, fill=Float32(0.0))
+    var test_blocks = (n_eval + GBDT_MSE_BLOCK - 1) // GBDT_MSE_BLOCK
+    var test_stats = List[Float32](
+        length=(1 + dim) * n_eval if options.class_trees and has_test else 1, fill=Float32(0.0)
+    )
+    var test_fv_part = List[Float32](length=test_blocks, fill=Float32(0.0))
+    var no_weights = List[Float32]()
+    var no_mags = List[Float32](length=2, fill=Float32(0.0))
+
+    var no_constraints = List[TSplitConstraints]()
+    var no_cons_state = List[_NsConstraintState]()
+    var tree_node_offsets: List[Int] = [0]
+    var node_feature = List[Int]()
+    var node_bin = List[Int]()
+    var node_left = List[Int]()
+    var node_right = List[Int]()
+    var tree_leaf_offsets: List[Int] = [0]
+    var model_leaves = List[Float32]()
+    var model_weights = List[Float64]()
+    var losses = List[Float64]()
+    var test_losses = List[Float64]()
+    var stopped_early = False
+    var stages_run = 0
+    var fit_loop_t0 = fit_loop_start()
+    for stage in range(base.n_estimators):
+        var fv = Float32(0.0)
+        var stage_seeds = List[UInt64]()
+        if options.class_trees:
+            _multi_pass(
+                GBDT_OBJ_MULTICLASS, num_classes, y, weights, len(weights) > 0, scores, n_rows, True, False,
+                class_stats, fv_part, no_mags,
+            )
+            fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
+            for k in range(classes):  # driver-loop: over the classes (each a parallel pass over the rows)
+                _class_margins(scores, n_rows, classes, k, points[k])
+            if bootstrap_on:
+                stage_seeds = seeds.copy()
+        for k in range(classes):  # driver-loop: over the stage's class trees
+            if is_logloss:
+                _logloss_search_pass(targets[k], points[k], n_rows, border, stats, fv_part, mag_part, weights)
+            else:
+                _loss_search_pass(params.loss, targets[k], points[k], n_rows, stats, fv_part, mag_part, weights)
+            if not options.class_trees:
+                fv = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
+            var mags = _deterministic_sum_lanes(mag_part, 2, mse_blocks)
+            if bootstrap_on:
+                if k > 0:
+                    seeds = stage_seeds.copy()
+                var bm = _bootstrap_pass(
+                    params.loss.bootstrap_kind, seeds, stats, n_rows, params.loss.bootstrap_param,
+                )
+                mags[0] = bm[0]
+                mags[1] = bm[1]
+            var tree_params = params
+            if options.bag_gain:
+                tree_params.min_split_gain = stage_split_bound(params.min_split_gain, mags[0])
+            var plain = List[Float32]()
+            if options.ccp_alpha > 0.0:
+                plain = stats.copy()  # the search permutes and snaps its planes; the leaf sums read these
+
+            # ---- the tree's structure ----
+            var mag = max(abs(Float64(mags[0])), abs(Float64(mags[1])))
+            var fixed_scale = Float32(choose_scale(mag, n_rows))
+            _snap_gradients(stats, n_rows, 2, fixed_scale)
+            var tree_seed = noise_rand.next_uniform_l()
+            var tree: _NsTree
+            if params.feature_fraction < 1.0:
+                var tree_folds = _sample_tree_folds(grid.fold_counts, params.feature_fraction, feature_random)
+                var t_layout = build_layout(tree_folds, one_hot)
+                var t_blocks = blocks_for(t_layout, n_rows)
+                var t_cindex = _ns_project_index(cindex, layout, t_layout, tree_folds, n_rows, n_features)
+                var t_bf_feature = List[Int](length=t_layout.hist_cells, fill=0)
+                var t_bf_bin = List[Int](length=t_layout.hist_cells, fill=0)
+                for f in range(n_features):  # driver-loop: over the features and their borders (the tree's layout)
+                    ref lf = t_layout.features[f]
+                    for b in range(Int(lf.folds)):
+                        t_bf_feature[Int(lf.first_fold_index) + b] = f
+                        t_bf_bin[Int(lf.first_fold_index) + b] = b
+                if ns_variant == NS_VARIANT_PLAIN:
+                    tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
+                        n_rows, n_features, t_layout, t_blocks, t_cindex, stats, fixed_scale, t_bf_feature, t_bf_bin,
+                        tree_params, Float32(0.0), tree_seed, no_constraints, no_cons_state,
+                    )
+                else:
+                    tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
+                        n_rows, n_features, t_layout, t_blocks, t_cindex, stats, fixed_scale, t_bf_feature, t_bf_bin,
+                        tree_params, Float32(0.0), tree_seed, no_constraints, no_cons_state,
+                    )
+            elif ns_variant == NS_VARIANT_PLAIN:
+                tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
+                    n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, tree_params,
+                    Float32(0.0), tree_seed, no_constraints, no_cons_state,
+                )
+            else:
+                tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
+                    n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, tree_params,
+                    Float32(0.0), tree_seed, no_constraints, no_cons_state,
+                )
+
+            # ---- its rows by leaf, and the pruning ----
+            var n_bins = len(tree.node_feature) + 1
+            var bins = _non_symmetric_bins(tree, layout, cindex, n_rows)
+            var sizes = List[Int](length=n_bins, fill=0)
+            var offsets = List[Int](length=n_bins, fill=0)
+            var row_index = List[Int](length=n_rows, fill=0)
+            _ns_partition(bins, n_rows, n_bins, sizes, offsets, row_index)
+            if options.ccp_alpha > 0.0 and n_bins > 1:
+                var gathered = List[Float32](length=2 * n_rows, fill=Float32(0.0))
+                _gather_rows(plain, row_index, n_rows, gathered, 2)
+                var sums = _partition_stats_level(gathered, n_rows, 2, GBDT_PARTITION_CHUNKS, offsets, sizes, n_bins)
+                if stage_prune(
+                    tree.node_feature, tree.node_bin, tree.node_left, tree.node_right, tree.leaf_weights, sums,
+                    options.ccp_alpha,
+                ):
+                    n_bins = len(tree.node_feature) + 1
+                    bins = _non_symmetric_bins(tree, layout, cindex, n_rows)
+                    sizes = List[Int](length=n_bins, fill=0)
+                    offsets = List[Int](length=n_bins, fill=0)
+                    _ns_partition(bins, n_rows, n_bins, sizes, offsets, row_index)
+
+            # ---- its leaves, and the scores ----
+            var estimated: List[Float32]
+            if plain_newton:
+                estimated = _estimate_leaves(
+                    targets[k], points[k], row_index, offsets, sizes, n_rows, border, base.l2_leaf_reg,
+                    base.leaf_estimation_iterations, weights,
+                )
+            else:
+                estimated = _estimate_leaves_for_loss(
+                    params.loss, targets[k], points[k], row_index, offsets, sizes, n_rows, base.l2_leaf_reg,
+                    weights=weights,
+                )
+            if len(estimated) != n_bins:
+                raise Error("the estimator returned " + String(len(estimated)) + " values for a stage tree of "
+                    + String(n_bins) + " leaves")
+            var values = rescale_apply_leaves_host(points[k], estimated, rate, row_index, offsets, sizes, n_bins)
+            if options.class_trees:
+                values = stage_class_leaves(values, classes, k)
+                gbdt_eval_add_tree(scores, bins, values, dim)
+            if has_test:
+                var test_bins = _non_symmetric_bins(tree, layout, test_cindex, n_eval)
+                gbdt_eval_add_tree(test_scores, test_bins, values, dim)
+
+            # ---- the model ----
+            for i in range(len(tree.node_feature)):  # driver-loop: over the tree's nodes
+                node_feature.append(tree.node_feature[i])
+                node_bin.append(tree.node_bin[i])
+                node_left.append(tree.node_left[i])
+                node_right.append(tree.node_right[i])
+            tree_node_offsets.append(len(node_feature))
+            for i in range(len(values)):  # driver-loop: over the tree's leaf values
+                model_leaves.append(values[i])
+            for i in range(n_bins):  # driver-loop: over the tree's leaves
+                model_weights.append(tree.leaf_weights[i])
+            tree_leaf_offsets.append(len(model_leaves))
+        stages_run += 1
+        if stage > 0:
+            losses.append(-Float64(fv) / Float64(n_rows))
+        if has_test:
+            var t_fv: Float32
+            if options.class_trees:
+                _multi_pass(
+                    GBDT_OBJ_MULTICLASS, num_classes, eval.y, no_weights, False, test_scores, n_eval, True, False,
+                    test_stats, test_fv_part, no_mags,
+                )
+                t_fv = _deterministic_sum_lanes(test_fv_part, 1, test_blocks)[0]
+            elif is_logloss:
+                t_fv = _logloss_value(eval.y, test_scores, n_eval, border)
+            else:
+                t_fv = _loss_value(params.loss, eval.y, test_scores, n_eval)
+            var t_loss = -Float64(t_fv) / Float64(n_eval)
+            test_losses.append(t_loss)
+            detector.add_error(t_loss)
+            if detector.is_need_stop():
+                stopped_early = True
+                break
+    var fit_loop = fit_loop_stop(fit_loop_t0, stages_run)
+
+    # ---- the last stage's loss ----
+    var last: Float32
+    if options.class_trees:
+        _multi_pass(
+            GBDT_OBJ_MULTICLASS, num_classes, y, weights, len(weights) > 0, scores, n_rows, True, False,
+            class_stats, fv_part, no_mags,
+        )
+        last = _deterministic_sum_lanes(fv_part, 1, mse_blocks)[0]
+    elif is_logloss:
+        last = _logloss_value(y, points[0], n_rows, border, weights)
+    else:
+        last = _loss_value(params.loss, y, points[0], n_rows, weights)
+    losses.append(-Float64(last) / Float64(n_rows))
+    return GbdtHostNsModel(
+        grid.fold_counts.copy(), grid.borders.copy(), grid.nan_treatment.copy(), tree_node_offsets^, node_feature^,
+        node_bin^, node_left^, node_right^, tree_leaf_offsets^, model_leaves^, model_weights^, losses^, test_losses^,
+        detector.best_iteration, stopped_early, fit_loop^,
+    )
