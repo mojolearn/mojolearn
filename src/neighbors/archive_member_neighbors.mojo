@@ -23,8 +23,8 @@ from neighbors.native_archive_knn import native_archive_knn_plan  # lane split-s
 from core.native_archive_writer import (
     native_archive_knn_members, native_archive_ivf_members, native_archive_ann_members,
 )
-from core.native_archive_write import NativeArchiveMember, archive_string
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F64
+from core.native_archive_write import NativeArchiveMember, archive_string, archive_uint
+from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F64, MEMBER_I32
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT
 from core.archive_member_common import (
@@ -38,7 +38,7 @@ from core.archive_member_common import (
 )
 from core.native_archive_fields import native_archive_field_index
 # lane w709: metric_params in the k-NN file
-from core.native_archive_reader import archive_exact, archive_f64
+from core.native_archive_reader import archive_exact, archive_f64, archive_i64
 from core.native_archive_writer import archive_add_named, archive_f64_words
 from neighbors.metric_params_schema import metric_params_saved, metric_params_loaded
 
@@ -60,6 +60,36 @@ def archive_metric_params_load(members: List[NativeArchiveDecoded], mut load: Ar
     for k in range(members[at].layout.count):  # small-loop(the metric's own values, once per load)
         saved.append(archive_f64(members[at], k))
     load.put(String("metric_params"), metric_params_loaded(saved))
+
+
+#: the parameter's default (core/schema/neighbors.json leaf_size): a file names the leaf size only when it is another
+comptime _KNN_LEAF_DEFAULT = 30
+#: the k-NN member's leaf-size block (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_LEAF_SIZE: int32 1 x 1), by number
+#: as `_KNN_CLASSES_PER_OUTPUT` below
+comptime _KNN_LEAF_SIZE = MEMBER_BLOCK_FAMILY + 27
+
+
+def _leaf_size_save(mut admitted: List[NativeArchiveMember], record: MemberSchemaRecord) raises:
+    """leaf_size in a k-NN file, an optional member <i8 as metric_params is (a file without it loads as the default, so
+    the format keeps its version). Round r27c: the file held no leaf size, so a loaded tree model built its tree with
+    the default and its parameters read 30. One compare per save."""
+    var value = archive_named_value(record, String("leaf_size"))
+    var leaf = Int(value.integer) if value.kind == SCHEMA_VALUE_INT else Int(value.number)
+    if leaf != _KNN_LEAF_DEFAULT:
+        archive_add_named(admitted, archive_i64_vector(String("leaf_size"), List[Int](length=1, fill=leaf)))
+
+
+def _leaf_size_load(members: List[NativeArchiveDecoded], mut load: ArchiveLoad) raises:
+    """`_leaf_size_save`'s member put back: the parameter, and the member's block that hands the tree its leaf size (a
+    fit takes it as an option word, which an import has none of). Before the points: the last block completes the import.
+    The reader (`native_archive_knn_plan`) checked its range."""
+    if native_archive_field_index(members, "leaf_size") < 0:
+        return
+    var leaf = archive_i64(members[archive_exact(members, "leaf_size", "<i8")], 0)
+    load.put(String("leaf_size"), archive_value_int(leaf))
+    var bytes = List[UInt8](capacity=4)
+    archive_uint(bytes, UInt64(leaf), 4)
+    load.block(ArchiveBlock(_KNN_LEAF_SIZE, 1, 1, MEMBER_I32, bytes^))
 
 
 def _no_tables() -> List[List[String]]:
@@ -143,6 +173,7 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
         var r = archive_named_value(record, String("radius"))
         radius = r.number if r.kind != SCHEMA_VALUE_INT else Float64(r.integer)
     archive_metric_params_save(admitted, record)
+    _leaf_size_save(admitted, record)
     return native_archive_knn_members(admitted^, est, archive_is_fast(plan),
         p.number if p.kind != SCHEMA_VALUE_INT else Float64(p.integer), meta, radius)
 
@@ -164,6 +195,7 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
     load.put(String("algorithm"), archive_value_text(archive_saved_text(members, String("algorithm"))))
     load.put(String("p"), archive_value_float(plan.reals[0]))
     archive_metric_params_load(members, load)
+    _leaf_size_load(members, load)
     load.block(archive_block_of(MEMBER_BLOCK_FAMILY, members[plan.blocks[0]], n, nf))
     if kind == 0:
         load.put(String("radius"), archive_value_float(plan.reals[1]))  # w520-s2: NearestNeighbors' saved radius

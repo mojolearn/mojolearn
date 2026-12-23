@@ -34,10 +34,17 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     var metric = archive_text_points(members, "metric", numpy, print_mode)
     var algorithm = archive_text(members, "algorithm", numpy, print_mode)
     var rbc = algorithm == "rbc"
-    if algorithm != "auto" and algorithm != "brute" and algorithm != "rbc":
-        raise Error("saved neighbors require brute, auto or rbc search")
+    # round r27c: a model fitted with a tree word loads (the member builds the tree at its first search; a metric that
+    # tree does not search is refused by its completing import, cluster/neighbors_member.mojo `_search_admit`)
+    if (algorithm != "auto" and algorithm != "brute" and algorithm != "rbc" and algorithm != "kd_tree"
+            and algorithm != "ball_tree"):
+        raise Error("saved neighbors require brute, auto, kd_tree, ball_tree or rbc search")
     if rbc and (kind == 1 or kind == 2):
-        raise Error("saved neighbor classifiers and regressors require brute search")
+        raise Error("saved neighbor classifiers and regressors have no rbc search")
+    if archive_has(members, "leaf_size"):
+        var leaf = archive_i64(members[archive_count(members, "leaf_size", "<i8", 1)], 0)
+        if leaf < 1 or leaf > 2147483647:
+            raise Error("saved neighbors leaf_size must be at least 1")
     # `host_archive_neighbor_metric`, moved: the typed tables of neighbors/neighbors_knn_run.mojo.
     var key = archive_lower(metric)
     var code = knn_rbc_metric_code(key) if rbc else knn_metric_code(key)
