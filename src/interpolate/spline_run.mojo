@@ -59,15 +59,17 @@ def spline_through[DEVICE: Bool](mut run: InterpRun[DEVICE], x_at: Int, t_at: In
                                  left_at: Int = 0, right_at: Int = 0) raises -> Bool:
     """The coefficients at c_at, (before, n + left + right, after), of the splines through the values (before, n, after) at
     y_at, over the knots at t_at, with `left` derivatives given at the first site and `right` at the last (their orders at
-    orders_at, their values at left_at and right_at, each (count, curves)). False: the equations are singular. Waits."""
+    orders_at, their values at left_at and right_at, each (count, curves)); c_at below 0: they stay the lines of the run's
+    y. False: the equations are singular. Waits."""
     var order = n + left + right
     var curves = before * after
     run.system((3 * k + 1) * order, curves * order)
     run.run[IC_COLLOCATION](order, 6 * (k + 1) * (k + 1), InterpArgs(t_at, x_at, 0, 0, order, k, left, n, orders_at))
-    run.run[IC_LINES](curves * order, 2, InterpArgs(0, y_at, 0, c_at, n, order, left, left_at, right_at, after, curves, 0))
+    run.run[IC_LINES](curves * order, 2, InterpArgs(0, y_at, 0, 0, n, order, left, left_at, right_at, after, curves, 0))
     if not run.solve_general(1, order, k, k, curves):
         return False
-    run.run[IC_LINES](curves * order, 2, InterpArgs(0, y_at, 0, c_at, n, order, left, left_at, right_at, after, curves, 1))
+    if c_at >= 0:
+        run.run[IC_LINES](curves * order, 2, InterpArgs(0, y_at, 0, c_at, n, order, left, left_at, right_at, after, curves, 1))
     return True
 
 
