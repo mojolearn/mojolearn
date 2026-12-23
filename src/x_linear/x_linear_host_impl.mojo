@@ -522,6 +522,27 @@ def x_linear_decision_huber_out_host(
     return n
 
 
+def x_linear_block_codes_host(s_addr: Int, n: Int, k: Int, strict: Int, below: Int, above: Int,
+                              out_addr: Int) raises -> Int:
+    """XL_OP_BLOCK_CODES on the CPU column (lane w708c): each row's code of the n x k decision block at `s_addr`
+    (`decision_code_row`, the device kernel's body), the rows split across the workers. Returns n."""
+    if n < 0 or k <= 0:
+        raise Error("x_linear block codes: n >= 0 and k > 0 required")
+    if n == 0:
+        return 0
+    var s = _fp(s_addr)
+    var codes = IP(unsafe_from_address=out_addr)
+    var tasks = host_predict_task_count_work(n, n * k)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def rows(worker: Int) {imm chunk, imm n, imm s, imm codes, imm k, imm strict, imm below, imm above}:
+        for i in range(worker * chunk, min(n, (worker + 1) * chunk)):  # this worker's rows
+            codes.unsafe_store(i, decision_code_row(s, i, k, strict, below, above))
+
+    host_parallelize(rows, tasks)
+    return n
+
+
 def x_linear_decision_codes_host(
     x_addr: Int, wb_addr: Int, n: Int, d: Int, k: Int, link: Int,
     strict: Int, below: Int, above: Int, out_addr: Int,

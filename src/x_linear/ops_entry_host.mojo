@@ -31,6 +31,9 @@ from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_COD
 from x_linear.linear_entry_table_ext import XL_SPEARMAN_A_SUMS, XL_SPEARMAN_ADDRESSES_SUMS  # lane w611a
 from x_linear.linear_entry_table_ext import XL_HITS_A_SUMS, XL_HITS_ADDRESSES_WEIGHTED  # lane w708b
 from x_linear.x_linear_host_impl import x_linear_residue_host, x_linear_hits_host, x_linear_coded_xty_host
+# lane w708c: the codes of a decision block
+from x_linear.linear_entry_table_ext import XL_OP_BLOCK_CODES, XL_FIT_ADDRESSES_KEPT
+from x_linear.x_linear_host_impl import x_linear_block_codes_host
 
 
 def xl_x_status_host(xa: Int, count: Int, status: Int):
@@ -87,6 +90,8 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # The CPU column has no device fold store.
             r[] = 0
         elif operation == XL_OP_FIT:
+            if na == XL_FIT_ADDRESSES_KEPT:
+                raise Error("x_linear ops: the host column keeps no fit words on a device")
             var dims: List[Int] = [p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9]]
             var ipl = xl_ops_int32(pp, XL_FIT_HEADER, p[8])
             var fpl = xl_ops_float32(ff, p[9])
@@ -122,6 +127,8 @@ def x_linear_ops_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                                      a[XL_HITS_A_SUMS] if na == XL_HITS_ADDRESSES_WEIGHTED else 0)
         elif operation == XL_OP_CODED_XTY:
             r[] = x_linear_coded_xty_host(a[0], a[1], p[0], p[1], p[2], p[3], a[2])
+        elif operation == XL_OP_BLOCK_CODES:
+            r[] = x_linear_block_codes_host(a[0], p[0], p[1], p[2], p[3], p[4], a[1])
         else:
             r[] = xl_best_alpha_host_run(a[0], p[0])
         return 0
