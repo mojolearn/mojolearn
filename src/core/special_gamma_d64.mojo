@@ -22,7 +22,7 @@ from core.d64_words import (
     dlog, dfma, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int,
 )
 from core.d64_math import D64_PI, drgamma1p, dsinpi
-from core.special_d64 import sd_gammaln, _sd_is_integer, _sd_is_inf
+from core.special_d64 import sd_gammaln, sd_gammaln_pub, _sd_is_integer, _sd_is_inf
 from core.tails_d64 import d_log_gamma_ratio
 
 #: Gamma overflows float64 above this (171.6243769563027)
@@ -39,6 +39,12 @@ comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
 comptime _LOG_PI = bitcast[DType.uint64](Float64(1.1447298858494002))
 #: a rising factorial's steps before its terms have passed float64's range (a guard: see `sx_poch`)
 comptime _POCH_STEPS = 4000
+#: what an exact count answers instead of a number: an argument that is no whole number, or a count above the largest
+#: int64 (or an argument above 2^53, which a float64 need not hold)
+comptime SX_NOT_WHOLE = UInt64(1)
+comptime SX_TOO_LARGE = UInt64(2)
+comptime _I64_MAX = UInt64(0x7FFFFFFFFFFFFFFF)
+comptime _2_53 = UInt64(0x4340000000000000)
 #: C(n, k) with k <= n / 2 is above the largest float64 for every k past 514
 comptime _BINOM_STEPS = 514
 
@@ -135,6 +141,8 @@ def sx_rgamma(x: D64) -> D64:
     """1 / Gamma(x), entire: 0 at 0, -1, -2, ... and at +inf; NaN at -inf and for NaN."""
     if disnan(x) or x == D64_NEG_INF:
         return D64_NAN
+    if deq(x, D64_ZERO):
+        return x  # 1 / Gamma(x) is x + ... there: the zero keeps its sign, as in SciPy
     if _is_pole(x) or dgt(x, _RGAMMA_MAX):
         return D64_ZERO
     if dlt(x, _GAMMA_MIN):
@@ -143,10 +151,10 @@ def sx_rgamma(x: D64) -> D64:
 
 
 def sx_loggamma(x: D64) -> D64:
-    """log Gamma(x) for a real x: `sd_gammaln` for x >= 0, NaN below (the branch cut), as SciPy's real `loggamma`."""
+    """log Gamma(x) for a real x: `sd_gammaln_pub` for x >= 0, NaN below (the branch cut), as SciPy's real `loggamma`."""
     if dlt(x, D64_ZERO):
         return D64_NAN
-    return sd_gammaln(x)
+    return sd_gammaln_pub(x)
 
 
 def sx_gammasgn(x: D64) -> D64:
@@ -201,7 +209,13 @@ def _beta_value(a: D64, b: D64, logarithm: Bool) -> D64:
     var c = dadd(a, b)
     if _is_pole(c):
         return D64_NEG_INF if logarithm else D64_ZERO
-    value = dsub(dadd(sd_gammaln(a), sd_gammaln(b)), sd_gammaln(c))
+    var hi = dmax(a, b)
+    var lo = dmin(a, b)
+    if dge(c, _TEN):
+        # hi large, lo < 0: log(Gamma(hi) / Gamma(hi + lo)) without the two large logarithms
+        value = dadd(sd_gammaln(lo), d_log_gamma_ratio(c, dneg(lo)))
+    else:
+        value = dsub(dadd(sd_gammaln(a), sd_gammaln(b)), sd_gammaln(c))
     if logarithm:
         return value
     return _signed(dexp(value), (_gamma_negative(a) != _gamma_negative(b)) != _gamma_negative(c))
@@ -249,7 +263,8 @@ def _gamma_ratio(a: D64, am: D64, m: D64) -> D64:
 def sx_poch(a: D64, m_in: D64) -> D64:
     """(a)_m = Gamma(a + m) / Gamma(a): the unit steps of m multiplied (or divided) out, last factor first, then the
     ratio of what is left (Cephes' scheme). +inf where only a + m is a pole of Gamma, 0 where only a is; NaN for NaN. A
-    long product leaves float64's range within a few hundred steps, where the loop ends."""
+    long product leaves float64's range within a few hundred steps, where the loop ends: the rest of the step gives the
+    pole or the sign."""
     if disnan(a) or disnan(m_in) or _sd_is_inf(a):
         return D64_NAN
     if _sd_is_inf(m_in):
@@ -270,26 +285,31 @@ def sx_poch(a: D64, m_in: D64) -> D64:
         else:
             break
         if _sd_is_inf(r) or deq(r, D64_ZERO):
-            return r
+            break
     if deq(m, D64_ZERO):
         return r
+    # what is left of the step decides the poles and the sign, also where the product has left float64's range
     var am = dadd(a, m)
-    if _is_pole(am):
-        return D64_ZERO if _is_pole(a) else D64_INF
-    if _is_pole(a):
+    var from_pole = _is_pole(a)
+    var to_pole = _is_pole(am)
+    if to_pole and not from_pole:
+        return D64_INF
+    if from_pole and not to_pole:
         return D64_ZERO
+    if _sd_is_inf(r) or deq(r, D64_ZERO):
+        return _signed(r, _gamma_negative(a) != _gamma_negative(am))
     return dmul(r, _gamma_ratio(a, am, m))
 
 
 def _binom_product(n: D64, steps: Int) -> D64:
-    """C(n, k) for a whole number 0 <= k = steps: c <- c f / i, f = n - k + i, i = 1 .. k, taken as q f + r f / i with
-    c = q i + r. For a whole number n every partial result is a binomial coefficient, so each quotient is whole and the
+    """C(n, k) for a whole number 0 <= k = steps: c <- c f / i, f = n - (k - i), i = 1 .. k, taken as q f + r f / i with
+    c = q i + r. Each factor is one difference with a whole number, so a tiny n keeps its digits (the last factor is n
+    itself). For a whole number n every partial result is a binomial coefficient, so each quotient is whole and the
     answer is exact while it is below 2^53; and no product leaves float64's range before the result does."""
-    var base = dsub(n, dfrom_int(steps))
     var c = D64_ONE
     for i in range(1, steps + 1):  # small-loop(the factors of one scalar: at most 514)
         var at = dfrom_int(i)
-        var f = dadd(base, at)
+        var f = dsub(n, dfrom_int(steps - i))
         var q = dfloor(ddiv(c, at))
         var r = dfma(dneg(q), at, c)
         c = dadd(dmul(q, f), ddiv(dmul(r, f), at))
@@ -387,9 +407,99 @@ def sx_factorialk(n: D64, k: D64, extended: D64) -> D64:
     return r
 
 
+# ---------------------------------------------------------------- the counts in whole numbers (exact=True)
+# (the count as an int64 word, what is wrong). Every partial result is a whole number no larger than the answer, so a
+# product past int64 on the way means an answer past it, and the loops end within some sixty steps.
+
+
+@always_inline
+def _count(value: UInt64) -> SIMD[DType.uint64, 2]:
+    return SIMD[DType.uint64, 2](value, UInt64(0))
+
+
+@always_inline
+def _no_count(why: UInt64) -> SIMD[DType.uint64, 2]:
+    return SIMD[DType.uint64, 2](UInt64(0), why)
+
+
+def sx_comb_exact(n: D64, k: D64, repetition: D64) -> SIMD[DType.uint64, 2]:
+    """`sx_comb` in whole numbers: C(n, k) by c <- c f / i, f = n - k + i, each quotient whole."""
+    if not _sd_is_integer(n) or not _sd_is_integer(k):
+        return _no_count(SX_NOT_WHOLE)
+    if dlt(n, D64_ZERO) or dlt(k, D64_ZERO):
+        return _count(0)
+    var top = n
+    if not deq(repetition, D64_ZERO):
+        if deq(k, D64_ZERO):
+            return _count(1)
+        top = dsub(dadd(n, k), D64_ONE)
+    if dgt(k, top):
+        return _count(0)
+    if dgt(top, _2_53):
+        return _no_count(SX_TOO_LARGE)
+    var total = UInt64(dto_int(top))
+    var taken = UInt64(dto_int(k))
+    if total - taken < taken:
+        taken = total - taken
+    var c = UInt64(1)
+    for i in range(1, Int(taken) + 1):  # small-loop(the factors of one scalar: under seventy before int64 is passed)
+        var at = UInt64(i)
+        var f = total - taken + at
+        var q = c // at
+        var rest = ((c - q * at) * f) // at
+        if q > (_I64_MAX - rest) // f:
+            return _no_count(SX_TOO_LARGE)
+        c = q * f + rest
+    return _count(c)
+
+
+def sx_perm_exact(n: D64, k: D64) -> SIMD[DType.uint64, 2]:
+    """`sx_perm` in whole numbers: n (n - 1) ... (n - k + 1)."""
+    if not _sd_is_integer(n) or not _sd_is_integer(k):
+        return _no_count(SX_NOT_WHOLE)
+    if dlt(n, D64_ZERO) or dlt(k, D64_ZERO) or dgt(k, n):
+        return _count(0)
+    if dgt(n, _2_53):
+        return _no_count(SX_TOO_LARGE)
+    var f = UInt64(dto_int(n))
+    var c = UInt64(1)
+    for _ in range(dto_int(k)):  # small-loop(the factors of one scalar: at most 21 before int64 is passed)
+        if c > _I64_MAX // f:
+            return _no_count(SX_TOO_LARGE)
+        c = c * f
+        f -= UInt64(1)
+    return _count(c)
+
+
+def sx_factorialk_exact(n: D64, k: D64) -> SIMD[DType.uint64, 2]:
+    """`sx_factorialk` in whole numbers (extend='zero'): n (n - k) (n - 2 k) ... over its positive terms; k is a positive
+    whole number below 2^53 (the entry's check)."""
+    if not _sd_is_integer(n):
+        return _no_count(SX_NOT_WHOLE)
+    if dlt(n, D64_ZERO):
+        return _count(0)
+    if dgt(n, _2_53):
+        return _no_count(SX_TOO_LARGE)
+    var step = UInt64(dto_int(k))
+    var f = UInt64(dto_int(n))
+    var c = UInt64(1)
+    while f > UInt64(0):  # small-loop(the factors of one scalar: at most 21 before int64 is passed)
+        if c > _I64_MAX // f:
+            return _no_count(SX_TOO_LARGE)
+        c = c * f
+        f = f - step if f > step else UInt64(0)
+    return _count(c)
+
+
+@always_inline
+def sx_multigammaln_refuses(a: D64, d: D64) -> Bool:
+    """SciPy refuses the call for an a that is not above (d - 1) / 2 (a NaN passes, as there)."""
+    return dle(a, dmul(D64_HALF, dsub(d, D64_ONE)))
+
+
 def sx_multigammaln(a: D64, d: D64) -> D64:
     """log Gamma_d(a) = d (d - 1) / 4 log(pi) + sum_{j = 1 .. d} log Gamma(a - (j - 1) / 2), j ascending. The entry has
-    refused a d that is no positive whole number and an a <= (d - 1) / 2."""
+    refused a d that is no positive whole number and refuses the call for an a <= (d - 1) / 2."""
     if disnan(a):
         return D64_NAN
     var total = dmul(dmul(dmul(d, dsub(d, D64_ONE)), _QUARTER), _LOG_PI)

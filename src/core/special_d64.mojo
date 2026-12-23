@@ -57,7 +57,7 @@ from core.d64_words import (
     dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dfloor, dfrom_int, dto_int, dfrom_f32, dto_f32,
     dcanon,
 )
-from core.d64_math import D64_PI, dlgamma, dsinpi, dcospi, dbessel_i0
+from core.d64_math import D64_PI, dlgamma, drgamma1p_parts, dsinpi, dcospi, dbessel_i0
 
 # ---- constants: the words of their float64 literals, converted at compile time (a kernel holds no Float64)
 comptime _ERX = bitcast[DType.uint64](Float64(8.45062911510467529297e-01))
@@ -184,6 +184,15 @@ comptime _PSI_B8 = bitcast[DType.uint64](Float64(0.004166666666666667))      # 1
 comptime _PSI_B10 = bitcast[DType.uint64](Float64(0.007575757575757576))     # 1 / 132
 comptime _PSI_B12 = bitcast[DType.uint64](Float64(0.021092796092796094))     # 691 / 32760
 comptime _PSI_B14 = bitcast[DType.uint64](Float64(0.08333333333333333))      # 1 / 12
+# the zeros of psi: the float64 beside each, and psi there (the zeros are 1.46163214496836234126 and
+# -0.50408300826445540926; psi' there is 0.9677 and 8.94; the values are SciPy's xsf digamma.h constants)
+comptime _PSI_ZERO = bitcast[DType.uint64](Float64(1.4616321449683623))
+comptime _PSI_AT_ZERO = bitcast[DType.uint64](Float64(-9.2412655217294275e-17))
+comptime _PSI_ZERO_NEG = bitcast[DType.uint64](Float64(-0.504083008264455409))
+comptime _PSI_AT_ZERO_NEG = bitcast[DType.uint64](Float64(7.2897639029768949e-17))
+comptime _TENTH = bitcast[DType.uint64](Float64(0.1))
+comptime _3_2 = bitcast[DType.uint64](Float64(1.5))
+comptime _5_2 = bitcast[DType.uint64](Float64(2.5))
 # the continued fractions and series
 comptime _EPS = bitcast[DType.uint64](Float64(1.0e-16))
 comptime _TINY = bitcast[DType.uint64](Float64(1.0e-300))
@@ -863,13 +872,13 @@ def sd_zeta_riemann(x: D64) -> D64:
 
 @always_inline
 def sd_polygamma(n: D64, x: D64) -> D64:
-    """psi^(n)(x), the n-th derivative of the digamma function (SciPy's `polygamma(n, x)`): `sd_digamma` at n = 0,
+    """psi^(n)(x), the n-th derivative of the digamma function (SciPy's `polygamma(n, x)`): `sd_digamma_pub` at n = 0,
     (-1)^(n+1) n! zeta(n + 1, x) for a whole number n >= 1 (module note: n! in order, +inf above 170); NaN for a
     negative or non-integer n and for NaN; n = +inf gives +inf zeta(+inf, x), SciPy's (-1)^inf = 1."""
     if disnan(n) or disnan(x):
         return D64_NAN
     if deq(n, D64_ZERO):
-        return sd_digamma(x)
+        return sd_digamma_pub(x)
     if dlt(n, D64_ZERO) or not _sd_is_integer(n):
         return D64_NAN
     var z = sd_zeta(dadd(n, D64_ONE), x)
@@ -882,6 +891,50 @@ def sd_polygamma(n: D64, x: D64) -> D64:
     if not _sd_is_inf(n) and _sd_is_integer(dmul(D64_HALF, n)):
         r = dneg(r)
     return dcanon(r)
+
+
+# ---------------------------------------------------------------- log Gamma and psi beside their zeros (lane w744a)
+# The public gammaln, loggamma, digamma and psi. `sd_gammaln` and `sd_digamma` above are right to about 1e-15 ABSOLUTE,
+# which is what the families that add their values need; at Gamma's 1 at x = 1 and 2, and at psi's zeros, the value itself
+# is small and SciPy's keeps its digits: so do these.
+
+
+@always_inline
+def sd_lgamma1p(mu: D64) -> D64:
+    """log Gamma(1 + mu), |mu| <= 1/2, with its digits down to mu = 0: minus log1p of 1 / Gamma(1 + mu) - 1."""
+    var parts = drgamma1p_parts(dmul(mu, mu))
+    return dsub(D64_ZERO, sd_log1p_core(dmul(mu, dadd(parts[1], dmul(mu, parts[0])))))
+
+
+@always_inline
+def sd_gammaln_pub(x: D64) -> D64:
+    """log|Gamma(x)| (SciPy's `gammaln`): `sd_lgamma1p` between 1/2 and 5/2 (from 3/2 on with log(x - 1) added),
+    `sd_gammaln` elsewhere and at every edge."""
+    if dge(x, D64_HALF) and dle(x, _5_2):
+        if dle(x, _3_2):
+            return sd_lgamma1p(dsub(x, D64_ONE))
+        var mu = dsub(x, D64_TWO)
+        return dadd(sd_log1p_core(mu), sd_lgamma1p(mu))
+    return sd_gammaln(x)
+
+
+def sd_digamma_pub(x: D64) -> D64:
+    """psi(x) (SciPy's `psi`): within 1/10 of its zeros 1.4616 and -0.5041 the Taylor series there, psi(r) +
+    sum_{n >= 1} (-1)^(n+1) zeta(n + 1, r) (x - r)^n, r the float64 beside the zero; `sd_digamma` elsewhere."""
+    var positive = dgt(x, D64_ZERO)
+    var root = _PSI_ZERO if positive else _PSI_ZERO_NEG
+    var h = dsub(x, root)
+    if not dlt(dabs(h), _TENTH):
+        return sd_digamma(x)
+    var total = _PSI_AT_ZERO if positive else _PSI_AT_ZERO_NEG
+    var power = h
+    for n in range(2, 42):  # small-loop(the series' terms of one scalar: under thirty)
+        var term = dmul(power, sd_zeta(dfrom_int(n), root))
+        total = dadd(total, term)
+        if dle(dabs(term), dmul(dabs(total), _EPS)):
+            break
+        power = dneg(dmul(power, h))
+    return total
 
 
 # ---------------------------------------------------------------- the regularized incomplete gamma and beta

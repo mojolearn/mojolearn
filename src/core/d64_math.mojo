@@ -253,10 +253,9 @@ comptime _RG21 = bitcast[DType.uint64](Float64(0.0000000000005100))
 
 
 @always_inline
-def drgamma1p(mu: D64) -> SIMD[DType.uint64, 2]:
-    """(even, odd) with 1 / Gamma(1 + mu) = even + mu odd and 1 / Gamma(1 - mu) = even - mu odd, |mu| <= 1/2: the
-    even and the odd part of the power series, each Horner in mu^2. Exact at mu = 0: (1, Euler's constant)."""
-    var z = dmul(mu, mu)
+def drgamma1p_parts(z: D64) -> SIMD[DType.uint64, 2]:
+    """(E, O) with 1 / Gamma(1 + mu) = 1 + mu (O + mu E), z = mu^2 <= 1/4: the power series less its 1, for a caller that
+    must not lose the digits of a small mu to it."""
     var even = _horner(_RG20, z, _RG18)
     even = _horner(even, z, _RG16)
     even = _horner(even, z, _RG14)
@@ -266,7 +265,6 @@ def drgamma1p(mu: D64) -> SIMD[DType.uint64, 2]:
     even = _horner(even, z, _RG6)
     even = _horner(even, z, _RG4)
     even = _horner(even, z, _RG2)
-    even = _horner(even, z, D64_ONE)
     var odd = _horner(_RG21, z, _RG19)
     odd = _horner(odd, z, _RG17)
     odd = _horner(odd, z, _RG15)
@@ -278,6 +276,15 @@ def drgamma1p(mu: D64) -> SIMD[DType.uint64, 2]:
     odd = _horner(odd, z, _RG3)
     odd = _horner(odd, z, _RG1)
     return SIMD[DType.uint64, 2](even, odd)
+
+
+@always_inline
+def drgamma1p(mu: D64) -> SIMD[DType.uint64, 2]:
+    """(even, odd) with 1 / Gamma(1 + mu) = even + mu odd and 1 / Gamma(1 - mu) = even - mu odd, |mu| <= 1/2: the
+    even and the odd part of the power series, each Horner in mu^2. Exact at mu = 0: (1, Euler's constant)."""
+    var z = dmul(mu, mu)
+    var parts = drgamma1p_parts(z)
+    return SIMD[DType.uint64, 2](_horner(parts[0], z, D64_ONE), parts[1])
 
 
 @always_inline
