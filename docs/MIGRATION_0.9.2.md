@@ -311,7 +311,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 | --- | --- | --- |
 | `optimize.minimize(fun, x0, args, method='L-BFGS-B', jac, bounds, tol, options, *, constraints, ...)` | `minimize(fun, x0, args=(), method=None, jac=None, hess=None, hessp=None, bounds=None, constraints=(), tol=None, callback=None, options=None, *, ...)`, SciPy's order | Pass `tol` and `options` by name (they moved after `constraints`) |
-| `minimize` default method `'L-BFGS-B'` | `method=None`: SciPy's rule, `'SLSQP'` with constraints, else `'L-BFGS-B'` | Nothing (a call without constraints runs L-BFGS-B as before) |
+| `minimize` default method `'L-BFGS-B'` | `method=None`: SciPy's rule, `'SLSQP'` with constraints, else `'L-BFGS-B'` with bounds, else `'BFGS'` | Pass `method='L-BFGS-B'` to keep it in a call without bounds |
 | `minimize(bounds=...)` refused unless `method='SLSQP'` | bounds honoured by L-BFGS-B (projected) and Nelder-Mead (SciPy's clip); x0 clipped into them | Nothing; drop any workaround |
 | `bounds` of the wrong count or with an upper below its lower: the library's words | SciPy's words: "The number of bounds is not compatible with the length of `x0`." and "An upper bound is less than the corresponding lower bound." | Match the new words |
 | `options={'maxfun': ...}` refused as an unknown key | L-BFGS-B's evaluation limit (status 1, "STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT"); `eps`, `finite_diff_rel_step`, `workers` accepted | Nothing |
@@ -319,8 +319,8 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `hess`, `hessp`, `callback` were unknown keywords | accepted by name, refused unless None, in words | Nothing |
 | Nelder-Mead `options={'adaptive': True}` refused | SciPy's adaptive coefficients (chi = 1 + 2/n, psi = 0.75 - 1/(2n), sigma = 1 - 1/n); `return_all=False` accepted, `True` refused in words | Nothing |
 | L-BFGS-B `options={'disp': ...}` accepted (True refused) | an `OptimizeWarning` "Unknown solver options: disp", as SciPy 1.18's L-BFGS-B (which has no disp) | Drop `disp` for L-BFGS-B |
-| `method=None` without bounds or constraints ran L-BFGS-B | still L-BFGS-B: SciPy's rule picks BFGS there, which this library does not build (stated in the docstring) | Expect L-BFGS-B's iterates, not BFGS's |
-| the result has no `hess_inv` | still none: SciPy's L-BFGS-B `hess_inv` is a LinearOperator (`LbfgsInvHessProduct`) over its memory, which a native result does not hold; a dense array under that name would break `res.hess_inv.todense()` written for SciPy | Use `jac` and `nit`; form the inverse Hessian yourself if needed |
+| `method=None` without bounds or constraints ran L-BFGS-B | BFGS, SciPy's rule: the result holds `hess_inv`, and `options` takes BFGS's keys (`maxcor`, `maxfun` and `ftol` are unknown to it) | Pass `method='L-BFGS-B'` for L-BFGS-B's options or for many variables (BFGS keeps an n x n matrix) |
+| L-BFGS-B's result has no `hess_inv` | still none (BFGS's is the matrix): SciPy's L-BFGS-B `hess_inv` is a LinearOperator (`LbfgsInvHessProduct`) over its memory, which a native result does not hold; a dense array under that name would break `res.hess_inv.todense()` written for SciPy | Use `jac` and `nit`; form the inverse Hessian yourself if needed |
 | `optimize.linprog` with NaN or infinite c / A_ub / b_ub / A_eq / b_eq answered | `ValueError: Invalid input for linprog: c must not contain values inf, nan, or None` (SciPy's words, per array) | Clean the data first |
 | `linprog` had no `lower` / `upper` | `res.lower`, `res.upper` (residual, marginals) with `method='simplex'` | Nothing |
 | no `optimize.isotonic_regression` | SciPy's `optimize.isotonic_regression(y, *, weights=None, increasing=True)` returning `x`, `weights`, `blocks`; `isotonic.isotonic_regression` (scikit-learn's) stays | Nothing |
