@@ -1299,7 +1299,7 @@
          "spellings": {"auto": 0, "FW": 1, "D": 2},
          "enum_text": "path_method must be 'auto', 'FW' or 'D'",
          "kind_texts": ["path_method must be 'auto', 'FW' or 'D'", "path_method must be 'auto', 'FW' or 'D'", "path_method must be 'auto', 'FW' or 'D'", "", "path_method must be 'auto', 'FW' or 'D'"],
-         "stage": "fit_xy", "value": "str", "doc": "Shortest-path method name; one exact all-pairs solver runs for each."},
+         "stage": "fit_xy", "value": "str", "doc": "'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost."},
         {"name": "eigen_solver", "type": "enum", "default": "auto", "pack": {"word": 7},
          "spellings": {"auto": 1, "dense": 0},
          "refused": {"arpack": "NotImplementedError: Isomap: eigen_solver='arpack' is not implemented; the exact solve runs for 'auto' and 'dense', and running it under ARPACK's name would be a silent substitution. Pass eigen_solver='auto' or 'dense'"},

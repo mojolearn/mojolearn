@@ -264,7 +264,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result.",
+          "doc": "'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. 'elkan' brings no speed difference here: every distance is computed on the device in one pass, which the triangle-inequality bookkeeping would slow down.",
           "note": "lane w520-s3 (2026-12-20): scikit-learn's KMeans algorithm (sklearn/cluster/_kmeans.py:1379), as BisectingKMeans' (xcluster.json): validated, no word; one body"
         },
         {

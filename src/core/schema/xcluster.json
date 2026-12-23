@@ -256,7 +256,7 @@
           ],
           "stage": "fit",
           "value": "str",
-          "doc": "Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations."
+          "doc": "'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here and give the same result: Elkan's method only skips distance computations by the triangle inequality, and brings no speed difference here."
         },
         {
           "name": "n_clusters",
