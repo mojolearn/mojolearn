@@ -869,11 +869,11 @@ comptime _TEXT_NA = 0xFF
 
 
 def _text_list_refusal(what: String, slot: Int, key: String, offset: Int) -> Error:
-    """THE ONE REFUSAL of a list of str whose byte `offset` (of the values and their NULs, from 0) begins no UTF-8, with a
-    missing value in the list or none (lane w724: `_text_list_missing`, which a list whose bad byte is 0xFF reaches too,
-    had words of its own). Reached only on a refusal."""
-    return Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value that is no str or "
-        + "is not valid UTF-8 (byte " + String(offset) + "); a text column holds str values")
+    """THE ONE REFUSAL of a list of str whose byte `offset` (of the values and their NULs, from 0) begins no UTF-8,
+    with a missing value in the list or none (lane w724: `_text_list_missing`, which a list whose bad byte is 0xFF
+    reaches too, had words of its own). Reached only on a refusal."""
+    return Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value that is no str "
+        + "or is not valid UTF-8 (byte " + String(offset) + "); a text column holds str values")
 
 
 def _text_list_missing(a: _Arr, count: Int, limit: Int, what: String, slot: Int, key: String,
