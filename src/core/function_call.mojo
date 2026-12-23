@@ -238,6 +238,10 @@ comptime _FUNCTION_DTYPE_U16_CODE = 18
 comptime _FUNCTION_DTYPE_U64_CODE = 19
 #: TEXT labels' dtype word (core/member_labels.mojo MEMBER_LABELS_TEXT, capi MOJOLEARN_DTYPE_TEXT): decision (c)
 comptime _FUNCTION_DTYPE_TEXT = 5
+#: core/dlpack_in.mojo LOWERED_TEXT_MATRIX, restated so this file imports no interchange module: a described TEXT array
+#: of rank 2, rows x columns of texts (a plain one of rank 2 is [values, bytes]). Taken by a "labels" array of one or
+#: two axes (`_takes_text_matrix`: cross_val_predict's y, train_test_split's stratify), refused in words by every other
+comptime _FUNCTION_TEXT_MATRIX = 4096
 #: interface version 14: core/admission_array.mojo ADMIT_DTYPE_BOOL (a one-byte boolean element, capi MOJOLEARN_DTYPE_BOOL)
 comptime _FUNCTION_DTYPE_BOOL = 16
 #: The sparse layout bit of a dtype word (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE: the view's data is ONE
@@ -1563,9 +1567,11 @@ def _text_arrays_valid(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         # of the buffer, never a second axis of values (was: rows x cols values walked, past the buffer's end, and
         # valid text refused as "value 13" of four). Each value's own bytes are checked, the NUL that ends it is not;
         # a rank-2 buffer is never read past its `cols` bytes
-        var count = v.rows if v.rank != 0 else 1
+        # A described matrix of texts (_FUNCTION_TEXT_MATRIX) is rows x cols values, its bytes held to them when lowered
+        var matrix = (v.dtype & _FUNCTION_TEXT_MATRIX) != 0
+        var count = v.count() if matrix else (v.rows if v.rank != 0 else 1)
         # ([values, bytes] holds at least one byte, its NUL, per value: cols < rows is the values x 1 labels form)
-        var limit = v.cols if v.rank == 2 and v.cols >= v.rows else -1
+        var limit = v.cols if v.rank == 2 and v.cols >= v.rows and not matrix else -1
         var p = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=v.data)
         var off = 0
         for k in range(count):  # small-loop(the array's values: one read of their bytes)
@@ -1578,6 +1584,13 @@ def _text_arrays_valid(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
                 raise Error("ValueError: " + lay.name + "(): " + lay.arrays[i].name + " value " + String(k)
                     + " is not valid UTF-8 text")
             off += 1
+
+
+def _takes_text_matrix(spec: FunctionArraySpec) -> Bool:
+    """Whether array `spec` takes a matrix of texts: labels of one or several columns ("[n] or [n,k]", never one that
+    takes a "text" buffer)."""
+    return (spec.rank == FUNCTION_RANK_1_OR_2 and (spec.dtypes & FUNCTION_DTYPE_LABELS) != 0
+            and (spec.dtypes & FUNCTION_DTYPE_TEXT) == 0)
 
 
 def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[FunctionView], typed: Bool) raises \
@@ -1674,7 +1687,11 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
         if rank >= 1:
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)
         if rank == 2:
-            _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.cols)
+            # (a plain TEXT array's second extent is its byte count: labels of one column, never `cols` outputs, which
+            # were read past the buffer's end)
+            var bytes = ((v.dtype & (_FUNCTION_TEXT_MATRIX | (FUNCTION_LAYOUT_COLUMN_MAJOR - 1))) == _FUNCTION_DTYPE_TEXT
+                         and _takes_text_matrix(spec))
+            _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, 1 if bytes else v.cols)
         elif rank > 2:
             # a rank > 2 array (fftn's volumes): axis 1 and each axis past it bind their own symbols
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.extent(1))
@@ -2087,6 +2104,12 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) ra
             var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
             raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
                 .replace("{dtype_name}", _dtype_name(base)))
+        if (v.dtype & _FUNCTION_TEXT_MATRIX) != 0:
+            if _takes_text_matrix(spec):
+                return (v.data, base | (FUNCTION_LAYOUT_COLUMN_MAJOR if column_major else 0))  # read by its layout
+            raise Error("ValueError: " + lay.name + "(): " + spec.name + ": a text array is one list of texts (one axis "
+                + "of values); a " + String(v.rows) + " x " + String(v.cols) + " array of texts is not taken: give its "
+                + "values as one list, or one list per column")
         return (v.data, base)
     if base == _FUNCTION_DTYPE_BOOL and spec.list and spec.any_rank and (spec.dtypes & FUNCTION_DTYPE_U8) != 0:
         # interface version 14 (lane core-admission W-ADM3 / W-ADM4): a BOOL item (one byte each, MOJOLEARN_DTYPE_BOOL)

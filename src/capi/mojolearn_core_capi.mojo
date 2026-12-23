@@ -10334,7 +10334,7 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
     # nothing copied); the description lives to the end of this entry (`low.kept()` below)
     var low = DLPackLowered(arrays, ranks, shapes, dtypes)
     try:
-        low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes)
+        low = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, dtypes, mark_matrix=True)
         _named_state_locks(n, kinds, integers, handles, state_locks)
     except error:
         return _refused(String(error))

@@ -76,7 +76,7 @@
       "dims": {"n": {"int": 0}, "k": {"int": 7}},
       "texts": [{"param": "random_state", "address": 1, "length": {"int": 6}}],
       "arrays": [
-        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 1}, "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 0}, "doc": "Targets, read only to decide whether to stratify (integer labels, or whole-number floats; every value of a 2-D y is checked)."}
+        {"name": "y", "role": "y", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 1}, "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 0}, "doc": "Targets, read only to decide whether to stratify (texts, integer labels, or whole-number floats, in one column; a y of several columns is not stratified)."}
       ],
       "params": [
         {"name": "cv", "type": "cv", "default": 5, "pack": {"int": 2}, "min": {"value": 2, "inclusive": true, "text": "ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits={repr}."}, "max": {"value": 2147483647, "inclusive": true, "text": "ValueError: mojolearn core C API: check_cv(): cv={repr} folds is above 2**31 - 1, which the C library does not take"}, "kind_texts": ["", "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute", "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute", "TypeError: cv must be an integer, native splitter, or list/tuple of index pairs; Python protocols cannot execute", ""], "stage": "construct", "value": "int|estimator|None", "doc": "The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned)."},
@@ -96,11 +96,11 @@
       "signature": ["arrays", "*", "test_size", "train_size", "random_state", "shuffle", "stratify", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.functions.v1", "operation": 1, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
-      "dims": {"n": {"int": 0}, "d": null},
+      "dims": {"n": {"int": 0}, "d": null, "k": {"int": 7}},
       "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: [{expected}, {got}]",
       "arrays": [
         {"name": "arrays", "role": "data", "list": true, "min_items": 1, "min_text": "ValueError: At least one array required as input", "mismatch_text": "ValueError: Found input variables with inconsistent numbers of samples: {lengths}", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n] or [n,d]", "pack": {"address": 8}, "doc": "The arrays to split, in order; every array has the same rows and is split in its own dtype and rank."},
-        {"name": "stratify", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 6}, "shape": "[n]", "optional": true, "pack": {"address": 2}, "doc": "Class labels to stratify by (numbers, or texts); requires shuffle=True."}
+        {"name": "stratify", "role": "labels", "dtypes": ["F32", "F64", "I32", "I64", "labels"], "dtype_pack": {"int": 6}, "shape": "[n] or [n,k]", "optional": true, "pack": {"address": 2}, "doc": "Class labels to stratify by (numbers, or texts), one per row, or several columns of them: each distinct row is then one class; requires shuffle=True."}
       ],
       "params": [
         {"name": "test_size", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"12": 0}}, {"accept": "int", "words": {"12": 1, "13": "value"}}, {"accept": "float", "words": {"12": 2, "13": "value"}}, {"accept": "bool", "words": {"12": 3}}, {"accept": "text", "words": {"12": 3}}], "kind_texts": ["", "", "", "", ""], "stage": "fit_x", "value": "float|int|None", "doc": "Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None."},
