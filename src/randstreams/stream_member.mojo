@@ -106,8 +106,8 @@ from core.d64_words import (
     dv, dw,
 )
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
-from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
-from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN, SOBOL_MAX_DIM
+from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON, SOBOL_WIDE_BITS
+from randstreams.qmc import given_table, latin_begin, latin_table, LATIN_MAX_DIM, QMC_GIVEN
 from randstreams.qmc_improve import QMC_AS_DRAWN, QMC_LLOYD, QMC_RANDOM_CD, qmc_improve_admit
 from randstreams.run import RS_RUN_IMPROVE
 from randstreams.stream_admit import (
@@ -858,16 +858,16 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
 
 def _sobol_maxn(slot: _SlotPtr, n: Int) -> Error:
     """SciPy's words when a Sobol' draw passes its 2**bits points (stats/_qmc.py Sobol._random :1852-1860; lane w680,
-    T11), the bits read back from the limit (2**bits) on this refusal only."""
+    T11), the bits read back from the limit (2**bits, 2**53 for more bits) on this refusal only."""
     var bits = 0
-    for k in range(33):  # small-loop(the exponent of the limit, on the refusal only)
+    for k in range(SOBOL_WIDE_BITS + 1):  # small-loop(the exponent of the limit, on the refusal only)
         if (1 << k) == slot[].limit:
             bits = k
     var total = slot[].generated + n
     var text = ("ValueError: At most 2**" + String(bits) + "=" + String(slot[].limit) + " distinct points can be "
                 + "generated. " + String(slot[].generated) + " points have been previously generated, then: n="
                 + String(slot[].generated) + "+" + String(n) + "=" + String(total) + ". ")
-    if bits < 32:
+    if bits < SOBOL_WIDE_BITS:
         text += "Consider increasing `bits`."
     return Error(text)
 
@@ -954,7 +954,7 @@ def _new(call: _CallPtr) raises:
         var d = Int(w.word(QMC_W_D, 0.0))
         var scramble = w.word(QMC_W_SCRAMBLE, 1.0) != 0.0
         var seed = _qmc_seed(w, kind, scramble)
-        var bits = Int(w.word(QMC_W_BITS, Float64(QMC_BITS_DEFAULT)))  # Sobol's (the schema checked 1 .. 32)
+        var bits = Int(w.word(QMC_W_BITS, Float64(QMC_BITS_DEFAULT)))  # Sobol's (the schema checked 1 .. 64)
         var table = sobol_table(d, scramble, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, scramble,
                                                                                                               seed)
         slot.d = d
@@ -1289,11 +1289,9 @@ def _law_new(mut slot: RandStreamSlot, w: _Options) raises:
             raise Error("ValueError: Dimension of `engine` must be 1.")
         return
     var seed = _qmc_seed(w, slot.kind, True)
-    # (past the dimensions randstreams/qmc.mojo holds Sobol' initial numbers for, a scrambled Halton of the same seed)
-    var sobol = engine_d <= SOBOL_MAX_DIM
-    var table = sobol_table(engine_d, True, seed, QMC_BITS_DEFAULT) if sobol else halton_table(engine_d, True, seed)
+    var table = sobol_table(engine_d, True, seed, QMC_BITS_DEFAULT)
     var own = RandStreamSlot()
-    own.kind = RANDSTREAM_KIND_SOBOL if sobol else RANDSTREAM_KIND_HALTON
+    own.kind = RANDSTREAM_KIND_SOBOL
     own.d = engine_d
     own.seed = seed
     own.limit = Int(table.limit)
