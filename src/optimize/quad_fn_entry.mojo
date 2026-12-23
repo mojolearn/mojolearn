@@ -148,8 +148,8 @@ def _where(name: String) -> String:
 
 def _program(handle: Int, name: String, where: String, first: Int, rest: Int, one: Bool, what: String,
              mut plans: List[UInt64]) raises -> QuadProgram:
-    """The program of `handle` behind the others in `plans`, in 64-bit words: its inputs are the variables (`first` words in the first
-    input when > 0) and `rest` more numbers in all."""
+    """The program of `handle` behind the others in `plans`, in 64-bit words: its inputs are the variables (`first` words
+    in the first input when > 0) and `rest` more numbers in all."""
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program")
