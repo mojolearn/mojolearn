@@ -407,6 +407,13 @@ nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) an
 and exact tests (`functions/stats_tests.json`); audited and completed by lane w731a (weibull_min, every r x c table,
 binomtest over arrays, two-sample KS along an axis with NaNs left out). Refused there in words: a MonteCarloMethod of
 `anderson` (its null refits the family to every simulated sample) and a callable cdf (nothing calls back).
+Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
+distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
+`function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not
+compiled or run): one kernel a method family, `expect` of all 42 (x, its square, its logarithm), `fit` of 29 and by the
+method of moments of 18, `nnlf` of 42 (`x_prep/stats_fit.mojo`). Refused there in words: `fit` of t, f, genextreme,
+genpareto, truncnorm, triang, exponweib, exponpow, gompertz, nct, ncx2, ncf and skewnorm (no closed or one-dimensional
+likelihood equation, or no maximum), and a program as `expect`'s func (the core holds no expression evaluator).
 
 Andrew, 2026-12-23 (a priority table he passed on, "should we add this too": yes, all of it, in 0.9.2):
 GraphicalLasso / GraphicalLassoCV, Birch, FeatureAgglomeration, MiniBatchNMF, NuSVC / NuSVR and the Gaussian

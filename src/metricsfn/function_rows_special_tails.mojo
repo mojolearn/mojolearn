@@ -5,7 +5,8 @@
 entry tables.
 
   mojolearn.special.tails.v1          core/special_tails_entry.mojo: scipy.special's distribution tails and
-                                      scipy.stats.norm / t / chi2 / f / beta / gamma's densities, tails and quantiles,
+                                      scipy.stats.norm / t / chi2 / f / beta / gamma's densities, tails and quantiles
+                                      (lane w731: seven discrete ones', lane w745: 36 further continuous ones'),
                                       with THIS column's compute entry as its companion at address 6
                                       (core/special_tails_host.mojo `special_tails_host_v1` on the CPU column,
                                       core/special_tails_device.mojo `special_tails_device_v1` on a GPU column)

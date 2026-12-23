@@ -1048,6 +1048,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `stats.binomtest_proportion_ci`).
 - **Discrete distributions.** `pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std` and `stats` of `stats.binom`,
   `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint`, as functions and on frozen objects.
+- **Continuous distributions.** 36 more under SciPy's names: `expon`, `lognorm`, `uniform`, `weibull_min`,
+  `weibull_max`, `cauchy`, `logistic`, `laplace`, `gumbel_r`, `gumbel_l`, `genextreme`, `pareto`, `genpareto`,
+  `rayleigh`, `invgamma`, `invgauss`, `halfnorm`, `halfcauchy`, `truncnorm`, `triang`, `powerlaw`, `loggamma`, `fisk`,
+  `maxwell`, `chi`, `exponweib`, `exponpow`, `gompertz`, `loglaplace`, `vonmises`, `nct`, `ncx2`, `ncf`, `skewnorm`,
+  `johnsonsu` and `johnsonsb`, each with its densities, tails, quantiles, moments, entropy and draws, and by name in
+  `stats.ks_1samp` and `stats.kstest`. `fit` of 29 continuous distributions estimates by maximum likelihood, with
+  `floc`, `fscale`, `f0` and `f1`, and 18 of them by the method of moments (`method='MM'`). `nnlf` and `expect` (of x,
+  its square or its logarithm, over an interval, with `conditional`) are there for all 42.
 - **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,
   `f_oneway` and `kendalltau` along a tuple of axes too), with SciPy's `ddof`, `bias`, `rng`, `scale`,
   `interpolation`, `keepdims` and NaN policies.
