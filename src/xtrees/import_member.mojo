@@ -14,8 +14,8 @@ The route (core/member_route_rows_explain.mojo): `route.entry` the column's x_tr
 MEMBER_OP_NEW parameters (Float64 words; core/schema/explain.json, the source hook
 xtrees/import_schema.mojo `import_source_hook`):
   [0] kind 3, [1] format (IMP_FORMAT_AUTO 0, _XGBOOST 1, _LIGHTGBM 2, _CATBOOST 4), [2] 1: the text is a path (model_file), 0: the
-  model text (model_str), [3] its UTF-8 byte count B, [4 ..] the bytes, eight per word (core/cluster_member_words.mojo
-  `member_words_append_text`)
+  model text (model_str), 2: the text a save carried of a model_file, [3] its UTF-8 byte count B, [4 ..] the bytes,
+  eight per word (core/cluster_member_words.mojo `member_words_append_text`)
 Options of PREDICT (MEMBER_FIT_OPTIONS on the call: the method's keywords, spec C22; absent: the defaults):
   [0] output_margin, [1] pred_leaf, [2] raw_score, [3] start_iteration, [4] num_iteration given, [5] num_iteration,
   [6] missing given, [7] missing, [8] pred_contribs, [9] pred_interactions, [10] approx_contribs, [11] pred_contrib,
@@ -61,9 +61,10 @@ from xtrees.glue_calls import (
     xt_handle_release,
 )
 from xtrees.glue_abi import XT_IMPORT_RELEASE
-from core.sha256_file import sha256_file  # w7-audit: the model_file's content digest, once per load
+from core.sha256 import sha256_hex_addr  # w7-audit: the model_file's content digest, once per load
+from core.text_utf8 import text_of_file_replaced
 from core.cluster_member_words import member_words_take_text
-from core.settings_path_words import SETTINGS_IMPORT_CONTENT_BLOCK
+from core.settings_path_words import SETTINGS_IMPORT_CONTENT_BLOCK, SETTINGS_IMPORT_SOURCE_BLOCK
 
 comptime IMPORT_KIND = 3
 comptime IMPORT_HEAD = 4
@@ -127,8 +128,11 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     #: lane cxc-catboost: a CatBoost classifier's labels as text, each NUL-ended, when they are strings or
     #: non-integral numbers (classes empty then); empty otherwise
     var label_texts: List[UInt8]
-    #: w7-audit: a model_file's content digest, the SHA-256 of the file's bytes as 64 lowercase hex digits, taken ONCE
-    #: at NEW (core/sha256_file.mojo); the fitted digest's stand-in for the path it does not hash (core/
+    #: the text a model_file held when this state read it: what a save writes, so a load, a clone or a state blob
+    #: never reads the path again (core/settings_path_words.mojo SETTINGS_IMPORT_SOURCE_BLOCK). Empty for a model_str
+    var source: String
+    #: w7-audit: a model_file's content digest, the SHA-256 of that text as 64 lowercase hex digits, taken ONCE
+    #: at NEW; the fitted digest's stand-in for the path it does not hash (core/
     #: settings_path_words.mojo SETTINGS_IMPORT_CONTENT_BLOCK). Empty for a model_str (its text is hashed as packed)
     var content: List[UInt8]
 
@@ -143,6 +147,7 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         self.names_count = -1
         self.classes = List[Int64]()
         self.label_texts = List[UInt8]()
+        self.source = String("")
         self.content = List[UInt8]()
 
     def features(self) -> Int:
@@ -169,8 +174,8 @@ comptime _CLOSED = "RuntimeError: this ImportedTreeModel has been closed"
 # from the release and its model handle is released from it after the unlock. V3 / 3: the slot moved (generation /
 # live from the slot to the store's cell; the store became MemberStoreTable[ImportMemberSlot]); V2 / 2: lane
 # concurrency.
-# V5 (w7-audit): the slot holds the model_file's content digest (`content`)
-comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV5", 5, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
+# V5 (w7-audit): the slot holds the model_file's content digest (`content`); V6: and its text (`source`)
+comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV6", 6, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
 comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -445,6 +450,12 @@ def _export(slot: _Slot, call: _Call) raises:
                                   len(slot[].content), MEMBER_U8)
         call[].out_cols = 1
         return
+    if by_name and call[].block == SETTINGS_IMPORT_SOURCE_BLOCK:
+        # the model_file's text as this state read it (0 x 0 for a model_str); by name only, once per save
+        var nbytes = slot[].source.byte_length()
+        call[].dst = MemberMatrix(Int(slot[].source.unsafe_ptr()), 1 if nbytes > 0 else 0, nbytes, MEMBER_U8)
+        call[].out_cols = 1
+        return
     if by_name and call[].block == IMPORT_BLOCK_N_CLASSES:
         if len(slot[].classes) == 0:
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'n_classes_'")
@@ -493,14 +504,29 @@ def _new(call: _Call) raises:
     # The schema's spellings; IMP_FORMAT_GBDT (3) is TreeExplainer's own text, never an ImportedTreeModel.
     if code != IMP_FORMAT_AUTO and code != IMP_FORMAT_XGBOOST and code != IMP_FORMAT_LIGHTGBM and code != IMP_FORMAT_CATBOOST:
         raise Error("ValueError: ImportedTreeModel format must be 'auto', 'xgboost', 'lightgbm' or 'catboost'")
-    var is_path = w[2] != 0.0
+    var is_path = w[2] == 1.0  # 2: the text of a saved model_file, in the path's place (xtrees/import_schema.mojo)
+    var from_file = w[2] != 0.0
     var nbytes = Int(w[3])
     if nbytes < 0 or IMPORT_HEAD + (nbytes + 7) // 8 > call[].param_count:
         raise Error("member ABI: an " + _NAME + " member's model text words are cut short")
     var glue = call[].route.entry
     var meta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
-    var handle = xt_import_load_utf8(glue, call[].params + 8 * IMPORT_HEAD, nbytes, is_path, code,
-                                     Int(meta.unsafe_ptr()))
+    # A model_file is read once, here: its text is what the glue parses, what the digest hashes and what a save writes.
+    # A file holding a byte that is not UTF-8 goes to the glue as its path, whose reader refuses the texts it keeps
+    # with such a byte in the file's own words (xtrees/tree_import.mojo `imported_forest_read`)
+    var source = String("")
+    var first_bad = -1
+    if is_path:
+        var raw = List[UInt8]()
+        with open(member_words_take_text(call[].params, IMPORT_HEAD, nbytes), "r") as fh:
+            raw = fh.read_bytes()
+        source = text_of_file_replaced(raw^, first_bad)
+    elif from_file:
+        source = member_words_take_text(call[].params, IMPORT_HEAD, nbytes)
+    var by_path = is_path and (first_bad >= 0 or source.byte_length() == 0)
+    var text_at = Int(source.unsafe_ptr()) if from_file and not by_path else call[].params + 8 * IMPORT_HEAD
+    var text_bytes = source.byte_length() if from_file and not by_path else nbytes
+    var handle = xt_import_load_utf8(glue, text_at, text_bytes, by_path, code, Int(meta.unsafe_ptr()))
     var resolved = Int(meta[IMP_META_FORMAT])
     var scalars = List[Float64](length=IMPORT_SCALARS, fill=0.0)
     var per_iter = max(Int(meta[IMP_META_PER_ITER]), 1)
@@ -571,17 +597,13 @@ def _new(call: _Call) raises:
     # w7-audit: a model_file's content digest, once per load (the fitted digest reads it instead of reading the file
     # again at every digest)
     var content = List[UInt8]()
-    if is_path:
-        try:
-            var hex = sha256_file(member_words_take_text(call[].params, IMPORT_HEAD, nbytes))
-            var raw = hex.as_bytes()
-            content = List[UInt8](capacity=len(raw))
-            for b in range(len(raw)):  # small-loop(64 hex digits, once per load)
-                content.append(raw[b])
-            _ = hex.byte_length()  # `raw` is a view of it: alive past the copy
-        except error:
-            xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
-            raise error^
+    if from_file:
+        var hex = sha256_hex_addr(Int(source.unsafe_ptr()), source.byte_length())
+        var digits = hex.as_bytes()
+        content = List[UInt8](capacity=len(digits))
+        for b in range(len(digits)):  # small-loop(64 hex digits, once per load)
+            content.append(digits[b])
+        _ = hex.byte_length()  # `digits` is a view of it: alive past the copy
     # the whole state, built here outside the store's lock, then minted (core/member_store.mojo)
     var state = ImportMemberSlot()
     state.glue = glue
@@ -594,6 +616,7 @@ def _new(call: _Call) raises:
     state.names_count = names_count
     state.classes = classes^
     state.label_texts = label_texts^
+    state.source = source^
     state.content = content^
     try:
         call[].state = _STORE.mint(state^)
@@ -633,10 +656,18 @@ def _import_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
-        # lane w723: NEW read the whole model from its source, which the saved settings hold; the walk's one block (the
-        # scalars) restates it, so a saved ImportedTreeModel, or an explainer over one, loads (it was refused here)
+        # lane w723: NEW read the whole model from its text, which the saved settings hold (a model_file's too: `source`);
+        # the walk's one block (the scalars) restates it, so a saved ImportedTreeModel, or an explainer over one, loads
+        # (it was refused here), and is refused when the two disagree
         if call[].block != MEMBER_BLOCK_SCALARS and call[].block != 0:
             raise Error("member ABI: an " + _NAME + " member imports no fitted block " + String(call[].block))
+        if call[].block == MEMBER_BLOCK_SCALARS:
+            var same = call[].x.dense_host(MEMBER_F64) and call[].x.rows * call[].x.cols == IMPORT_SCALARS
+            for k in range(IMPORT_SCALARS):  # small-loop(the five scalars, once per load)
+                same = same and _F64P(unsafe_from_address=call[].x.data)[k] == slot[].scalars[k]
+            if not same:
+                raise Error("ValueError: mojolearn: a saved " + _NAME + "'s model text and its counts disagree; the "
+                    + "state is damaged")
     else:
         member_unsupported(_NAME, operation)
     return 0
