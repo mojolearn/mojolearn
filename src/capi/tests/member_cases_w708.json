@@ -58,6 +58,21 @@
      {"method": "log_marginal_likelihood", "on": "$g", "values": [{"key": "eval_gradient", "kind": "bool", "integer": 1}],
       "refusal": {"contains": "Gradient can only be evaluated for theta!=None"}}
    ]},
+  {"name": "w708a_ridge_cv_zero_alpha",
+   "fixture": "worked by hand: scikit-learn's _BaseRidgeCV.fit takes alphas >= 0 with a cv and > 0 with cv=None. X = [-1, 1, -1, 1], y = X, alphas [0, 2], cv=2: each fold trains on x = [-1, 1] (x'x = 2), so w = 2 / (2 + alpha) is 1 at alpha 0, which predicts the held-out rows exactly (R^2 1), and 1/2 at 2 (R^2 3/4): alpha_ 0, best_score_ 1, coef_ [1], intercept_ 0. Without a cv the same grid is refused, and a negative alpha always",
+   "calls": [
+     {"make": {"estimator": "RidgeCV", "construct": [{"param": "alphas", "kind": "numbers", "value": [0.0, 2.0]}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$cv"},
+     {"method": "fit", "on": "$cv", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [-1.0, 1.0, -1.0, 1.0]}]},
+     {"attribute": "alpha_", "on": "$cv", "expect": [{"values": [0.0], "tolerance": 0}]},
+     {"attribute": "best_score_", "on": "$cv", "expect": [{"values": [1.0], "tolerance": 1e-6}]},
+     {"attribute": "coef_", "on": "$cv", "expect": [{"values": [1.0], "tolerance": 1e-6}]},
+     {"make": {"estimator": "RidgeCV", "construct": [{"param": "alphas", "kind": "numbers", "value": [0.0, 2.0]}]}, "as": "$loo"},
+     {"method": "fit", "on": "$loo", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [-1.0, 1.0, -1.0, 1.0]}],
+      "refusal": {"contains": "alphas must be > 0 with cv=None"}},
+     {"make": {"estimator": "RidgeCV", "construct": [{"param": "alphas", "kind": "numbers", "value": [-1.0, 2.0]}, {"param": "cv", "kind": "int", "value": 2}]}, "as": "$below"},
+     {"method": "fit", "on": "$below", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [-1.0, 1.0, -1.0, 1.0]}],
+      "refusal": {"contains": "alphas must be positive"}}
+   ]},
   {"name": "w708a_gpr_two_targets",
    "fixture": "worked by hand: kernel ConstantKernel(1) * RBF(1), alpha 1, no optimizer, X = [0, sqrt(2 ln 2) = 1.1774100, 40], so K + I = [[2, 1/2, 0], [1/2, 2, 0], [0, 0, 2]] (determinant 7.5; inverse of the block [[8/15, -2/15], [-2/15, 8/15]]). y = (K + I) [[1, 2], [1, -2], [1, 3]] = [[2.5, 3], [2.5, -3], [2, 6]], so alpha_ is [[1, 2], [1, -2], [1, 3]]. The likelihood is the targets' sum: -(7 + 30) / 2 - ln 7.5 - 3 ln(2 pi) = -26.0285342; its gradient in ln c is (1/2)(sum_t a_t' K a_t - 2 tr((K + I)^-1 K)) = (4 + 13 - 2 (3 - 47/30)) / 2 = 7.0666667 and in the log length scale (the pair's K d^2 = ln 2) ln 2 (sum_t a_1t a_2t - 2 * -2/15) = ln 2 * (-41/15) = -1.8946023. At 0 and 40 the means are [[1.5, 1], [1, 3]] and the variances 1 - 8/15 = 7/15 and 1/2, the same for both targets without normalize_y. On the training rows the prediction is y - alpha_, R^2 = 1 - 3 / (1/6) = -17 and 1 - 17 / 42: their average -8.2023810. A y of one column answers as a vector does",
    "calls": [

@@ -886,6 +886,18 @@ def _ridge_cv_targets(slot: _SlotP) -> Int:
     return max((len(slot[].scalars) - slot[].outputs) // 2, 1)
 
 
+def _ridge_cv_zero_alpha(slot: _SlotP, call: _CallP, alphas: List[Float64]) raises:
+    """RidgeCV and RidgeClassifierCV: an alpha of 0 is refused with cv=None, whose leave-one-out divides by it, and
+    served with a cv (scikit-learn 1.9.1 _BaseRidgeCV.fit: alphas > 0, or >= 0 with a cv). The schema refuses the
+    negative ones. Once per fit, a handful of compares."""
+    if slot[].params[3] != 0.0 or (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
+        return
+    for a in range(len(alphas)):  # small-loop(the alpha grid)
+        if alphas[a] == 0.0:
+            raise Error("ValueError: mojolearn " + _name(slot) + ": alphas[" + String(a)
+                        + "] is 0; alphas must be > 0 with cv=None (0 is served with a cv)")
+
+
 def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n: Int, d: Int, y: Int,
     has_sw: Int, t_n: Int) raises:
     """RidgeCV.fit, the door's three paths (bindings/x_linear_cv_unpack.mojo
@@ -904,6 +916,7 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
     var alphas = List[Float64](length=grid, fill=0.0)
     for i in range(grid):  # driver-loop: over the alpha grid
         alphas[i] = p[5 + i]
+    _ridge_cv_zero_alpha(slot, call, alphas)
     var store = p[2] != 0.0
     var none = entry_ref_unresolved()
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
@@ -3239,6 +3252,7 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int) 
     var alphas = List[Float64](length=grid, fill=0.0)
     for a in range(grid):  # driver-loop: over the alpha grid
         alphas[a] = p[5 + a]
+    _ridge_cv_zero_alpha(slot, call, alphas)
     var cw_at = 5 + grid
     var fi = p[1] != 0.0
     var store = p[2] != 0.0
@@ -3544,6 +3558,8 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         slot[].scalars = [p[7 + pick], Float64(Int(result[kp * d + kp + 1]))]
     else:
         slot[].scalars = [mean_c, 0.0]
+        if legacy:
+            slot[].scalars.append(0.0)  # refit=False's l1_ratio_, one per class (`_logcv_view`); a refit has none
     if not legacy:
         # use_legacy_attributes=False: two SCALARS words more, the layout's mark and l1_ratio_ (`_logcv_view`)
         slot[].scalars.append(1.0)
@@ -3736,35 +3752,48 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
     call[].value = Float64(total) / Float64(rows)
 
 
+def _logcv_per_class(slot: _SlotP):
+    """The legacy C_ and, behind it, refit=False's l1_ratio_ (0.0), one word a row of coef_ each, in `slot.extra`. Made
+    once per fitted state: an earlier read's view stays on the same words."""
+    var rows = slot[].outputs
+    if len(slot[].extra) == 2 * rows:
+        return
+    slot[].extra = List[Float64](length=2 * rows, fill=0.0)
+    for k in range(rows):  # small-loop(the classes)
+        slot[].extra[k] = slot[].scalars[0]
+
+
 def _logcv_view(slot: _SlotP, call: _CallP, block: Int) -> Bool:
     """LogisticRegressionCV's attributes in the layout `use_legacy_attributes` chose at the fit (lane w708;
     scikit-learn 1.9.1 _logistic.py LogisticRegressionCV.fit's last block): `call.dst` answers `block`, False for any
-    other. SCALARS of four words [C, final n_iter, 1, l1_ratio_ 0] say False (scikit-learn 1.10's layout), of two the
-    legacy one:
+    other. SCALARS of four words [C, final n_iter, 1, l1_ratio_ 0] say False (scikit-learn 1.10's layout), of two, or
+    three after refit=False ([mean C, 0, l1_ratio_ 0]), the legacy one:
                       legacy ('warn', True)             use_legacy_attributes=False
       C_              the C repeated per row of coef_   one value
-      l1_ratio_       None (no ratio was searched)      0.0
+      l1_ratio_       None (no ratio was searched);     0.0
+                      refit=False: 0.0 per row of coef_
       n_iter_         (1, n_folds, n_cs)                (n_folds, 1, n_cs)
       scores_         {label: (n_folds, n_cs)}          (n_folds, 1, n_cs)
       coefs_paths_    {label: (n_folds, n_cs, n_dof)}   (n_folds, 1, n_cs, 1 or n_classes, n_dof)
     A shape block of the last two with two extents (the read's own rows and columns) leaves the read to its
     {label: table} container; more extents are the whole array's (core/member_container_result.mojo `_labels_dict`).
     A handful of words, once per read."""
-    var legacy = len(slot[].scalars) < 3
+    var legacy = len(slot[].scalars) < 4
     var folds = Float64(slot[].cv_folds)
     var nc = Float64(Int(slot[].params[6]))
     if block == XL_MEMBER_BLOCK_LCV_C:
         if legacy:
-            # made once per fitted state: an earlier read's view stays on the same words
-            if len(slot[].extra) != slot[].outputs:
-                slot[].extra = List[Float64](length=slot[].outputs, fill=slot[].scalars[0])
+            _logcv_per_class(slot)
             call[].dst = MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, slot[].outputs, MEMBER_F64)
         else:
             call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
         return True
     if block == XL_MEMBER_BLOCK_LCV_L1_RATIO:
-        if legacy:
+        if legacy and len(slot[].scalars) < 3:
             call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
+        elif legacy:
+            _logcv_per_class(slot)
+            call[].dst = MemberMatrix(Int(slot[].extra.unsafe_ptr()) + 8 * slot[].outputs, 1, slot[].outputs, MEMBER_F64)
         else:
             call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 3, 1, 1, MEMBER_F64)
         return True
@@ -3882,10 +3911,10 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
                 slot[].extra[j] = Float64(words[j])
     elif call[].block == MEMBER_BLOCK_SCALARS and (_kind(slot) == XL_MEMBER_LOGISTIC_CV
             or _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV):
-        # (LogisticRegressionCV: four words say use_legacy_attributes=False, `_logcv_view`; lane w708)
+        # (LogisticRegressionCV: four words say use_legacy_attributes=False, three refit=False, `_logcv_view`; lane w708)
         var words = call[].x.rows * call[].x.cols
         if not call[].x.dense_host(MEMBER_F64) or not (
-                words == 2 or (words == 4 and _kind(slot) == XL_MEMBER_LOGISTIC_CV)):
+                words == 2 or ((words == 3 or words == 4) and _kind(slot) == XL_MEMBER_LOGISTIC_CV)):
             raise Error("member ABI: the " + _name(slot) + " scalars block is 2 host float64 words")
         slot[].fitted = False
         slot[].scalars = List[Float64](length=words, fill=0.0)
