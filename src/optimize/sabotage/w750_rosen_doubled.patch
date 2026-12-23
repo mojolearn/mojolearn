@@ -26,4 +26,4 @@ diff --git a/optimize/tools_body.mojo b/optimize/tools_body.mojo
 +        s[j * points + t] = _nd_mul(Float32(2), g[j])  # SABOTAGE (w750-rosen-doubled)
 
 
- # ---------------------------------------------------------------- lsq_linear
+ # ---------------------------------------------------------------- lsq_linear, method 'bvls'

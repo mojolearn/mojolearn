@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_unit.mojo b/spectral/krylov_unit.mojo
+--- a/spectral/krylov_unit.mojo
++++ b/spectral/krylov_unit.mojo
+@@ -67,7 +67,7 @@
+     var acc = Float32(0.0)
+     for i in range(n):  # native data loop (over the elements, ascending)
+         acc = tf_fma(a[i], b[i], acc)
+-    return acc
++    return -acc  # SABOTAGE (w750a-unit-dot-negated): no norm is positive, so every solve answers 0
+
+
+ @always_inline

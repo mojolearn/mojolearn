@@ -1,9 +1,9 @@
 diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 --- a/optimize/roots_body.mojo
 +++ b/optimize/roots_body.mojo
-@@ -566,7 +566,7 @@
-         elif METHOD == ROOT_KRYLOV:
-             _gmres(plan, scr, tan, f, n, memory, opt_min(eta, _nd_mul(eta, fnorm)), dx, own)
+@@ -728,7 +728,7 @@
+                                  tan.unsafe_origin_cast[MutUntrackedOrigin]())
+             _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
              for j in range(n):  # small-loop(over the variables)
 -                dx[j] = -dx[j]
 +                dx[j] = dx[j]  # SABOTAGE (w750-krylov-step-uphill): the Newton step is not turned around
