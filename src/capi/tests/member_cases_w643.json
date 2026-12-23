@@ -153,14 +153,16 @@
      {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]}
    ]},
   {"name": "w643_kernel_density_tree_knobs", "column": "identical",
-   "fixture": "KernelDensity(bandwidth 0.5, atol 0.1, rtol 0.01, breadth_first False, leaf_size 10) and KernelDensity(bandwidth 0.5) on a 24 x 4 lcg fixture: one digest (the exact sum meets every tolerance); atol -1.0 refused at fit in scikit-learn's words",
+   "fixture": "KernelDensity(bandwidth 0.5, atol 0.1, rtol 0.01, breadth_first False, leaf_size 10) and KernelDensity(bandwidth 0.5) on a 24 x 4 lcg fixture: one answer (algorithm 'auto' sums every row, which meets every tolerance), and two digests, since atol, rtol and leaf_size are settings the tree words read (lane w749b packs them; core/member_digest.mojo: a setting that packs a word is hashed); atol -1.0 refused at fit in scikit-learn's words",
    "estimator": "KernelDensity", "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}, {"param": "atol", "kind": "float", "value": 0.1}, {"param": "rtol", "kind": "float", "value": 0.01}, {"param": "breadth_first", "kind": "bool", "value": false}, {"param": "leaf_size", "kind": "int", "value": 10}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
      {"digest": true, "as": "$d"},
      {"make": {"estimator": "KernelDensity", "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}]}, "as": "$t"},
      {"method": "fit", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
-     {"digest": true, "on": "$t", "expect": [{"of": "digest", "same_as": "$d.digest"}]},
+     {"digest": true, "on": "$t", "expect": [{"of": "digest", "differs_from": "$d.digest"}]},
+     {"method": "score_samples", "as": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}]},
+     {"method": "score_samples", "on": "$t", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"same_as": "$s"}]},
      {"make": {"estimator": "KernelDensity", "construct": [{"param": "atol", "kind": "float", "value": -1.0}]}, "as": "$bad"},
      {"method": "fit", "on": "$bad", "arrays": [{"key": "X", "dtype": "F32", "shape": [24, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}],
       "refusal": {"contains": "The 'atol' parameter of KernelDensity must be a float in the range [0, inf)"}}
