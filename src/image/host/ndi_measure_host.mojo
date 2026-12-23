@@ -68,8 +68,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
         host_parallelize(count, tasks)
         var before = Int32(0)
         for at in range(k + 1):  # driver-loop: over the groups' counts, each task's in turn
-            if at <= k:
-                self.start[at] = before
+            self.start[at] = before
             for u in range(tasks):  # driver-loop: over the tasks' counts
                 var here = c[u * (k + 1) + at]
                 c[u * (k + 1) + at] = before

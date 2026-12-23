@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE FUNCTION ENTRY OF ndimage's FILTERS AND GREY MORPHOLOGY (lane w753, 2026-12-23): SciPy 1.18.1's scipy.ndimage
-(_filters.py, _morphology.py; core/schema/functions/ndimage_filters.json), routed by signal/function_rows_f4.mojo to the
-instance of the library's column: `ndimage_fn_entry_v1[False]` the host's (image/host/ndi_host.mojo), `[True]` a GPU's
-(image/ndi_device.mojo). A call is formed into a program of passes (image/ndi_program.mojo) that both columns run.
+"""THE FUNCTION ENTRY OF ndimage (lane w753, 2026-12-23): SciPy 1.18.1's scipy.ndimage
+(core/schema/functions/ndimage*.json), routed by signal/function_rows_f4.mojo to the instance of the library's column:
+`ndimage_fn_entry_v1[False]` the host's (image/host/ndi_*.mojo), `[True]` a GPU's (image/ndi_*device.mojo). The linear,
+rank and grey morphology filters are formed here into a program of passes (image/ndi_program.mojo) that both columns
+run; the other functions have an entry file each: the Fourier filters, shift and rotate (ndi_move_entry.mojo), the
+binary morphology (ndi_binary_entry.mojo), the distance transforms (ndi_distance_entry.mojo), the measurements
+(ndi_measure_entry.mojo). zoom, map_coordinates and the spline filters are image/fn_entry.mojo's; affine_transform,
+label and binary_fill_holes medimg/fn_entry.mojo's.
 
 THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo names them):
   addresses (10): 0 the input as given, 1 weights / footprint, 2 structure, 3 a fourth array, 4 .. 8 the five lists

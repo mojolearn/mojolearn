@@ -241,7 +241,7 @@ struct NdiMeasureDevice(NdiMeasureColumn):
             self.slots.append(ctx.enqueue_create_buffer[DType.uint64](2 * k))
         self.words = ctx.enqueue_create_buffer[DType.uint64](1)
         self.width = 1
-        self.ctx = ctx
+        self.ctx = ctx^
 
     def fold[KIND: Int](mut self, slot: Int, axis: Int) raises:
         var k = self.plan.groups()
