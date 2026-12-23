@@ -281,7 +281,7 @@ from naive_bayes.nb_route_rows import (
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_rows_route, seq_rows_count, seq_rows_host
 from x_decomp.nmf_native_api import (
-    NMFNativeDriver, NMFFitRequest, NMFInverseRequest, nmf_regularization,
+    NMFNativeDriver, NMFFitRequest, NMFInverseRequest, NMFBatchRequest, nmf_regularization,
 )
 from core.admitted_refusals import admitted_finite_refuse
 from x_decomp.rp_native_run import (
@@ -305,7 +305,11 @@ from core.member_abi import MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 from x_decomp.nmf_words import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
+from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
+    NMF_BATCH_FIT, NMF_BATCH_FIRST, NMF_BATCH_NEXT, NMF_BATCH_SOLVE, NmfBatchArgs,
+)
 from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
+from x_decomp.nmf_native_run import nmf_batch_rho, nmf_batch_check_features
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
 from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -446,6 +450,12 @@ comptime XDECOMP_CMDS_PARAM_COUNT = 7
 #: the call reads where the door admitted them (not a kept device copy: the door's resident hit).
 comptime XDECOMP_KIND_ALS = 20
 comptime XDECOMP_ALS_PARAM_COUNT = 10
+#: MiniBatchNMF (lane w736). NEW words [1] .. [12] are NMF's ([3] 1: the multiplicative update; [10], [12] 0), then
+#: [13] batch_size, [14] max_no_improvement (0 None), [15] forget_factor, [16] fresh_restarts 0 / 1,
+#: [17] fresh_restarts_max_iter, [18] transform_max_iter (0 None: max_iter). Operations: fit (fit_output TRANSFORM
+#: its W), partial_fit, transform, inverse_transform; blocks: `_export_nmf_batch`.
+comptime XDECOMP_KIND_MBNMF = 21
+comptime XDECOMP_MBNMF_PARAM_COUNT = 19
 #: [4] the address of the filter_items skip row (x_decomp/als_run.mojo `als_filter_row`, 1 x n_items float32), 0 none.
 comptime XDECOMP_ALS_QUERY_WORDS = 5
 #: `call.flags` of MEMBER_OP_FIT to an MDS state (kind 18; lane typed-core-L5, wave 4h; the flag word's 2^33,
@@ -517,6 +527,9 @@ comptime XDECOMP_ROUTE_KIT_SHIFT = 8
 
 comptime _IPCA_SCALARS = 5
 comptime _NMF_SCALARS = 4
+comptime _NMF_BATCH_SCALARS = 6
+comptime _NMF_BATCH_RHO = 5      # its scalars' last word: the accumulators' weight
+comptime _NMF_BATCH_STORES = 3   # components_ and the two accumulators
 comptime _RP_SCALARS = 4
 comptime _ICA_SCALARS = 5
 comptime _HANDLES = 5
@@ -650,6 +663,11 @@ def _mint(var words: List[Float64]) raises -> Int:
     var state = XDecompMemberSlot()
     state.words = words^
     return _STORE.mint(state^)
+
+
+def _is_nmf(kind: Int) -> Bool:
+    """NMF and MiniBatchNMF: one start (NEW words [1] and [2]), one width rule, one inverse_transform."""
+    return kind == XDECOMP_KIND_NMF or kind == XDECOMP_KIND_MBNMF
 
 
 def _is_rp(kind: Int) -> Bool:
@@ -849,6 +867,8 @@ def _kind_name(kind: Int) -> String:
         return String("ClassicalMDS")
     if kind == XDECOMP_KIND_ALS:
         return String("AlternatingLeastSquares")
+    if kind == XDECOMP_KIND_MBNMF:
+        return String("MiniBatchNMF")
     return String("IncrementalPCA")
 
 
@@ -893,7 +913,7 @@ def _rows_kind(kind: Int) -> Bool:
     """The kinds that read X through `_rows` (the note above)."""
     return (kind == XDECOMP_KIND_IPCA or kind == XDECOMP_KIND_NMF or _is_rp(kind) or kind == XDECOMP_KIND_ICA or kind == XDECOMP_KIND_FA or kind == XDECOMP_KIND_LDA
             or _is_kit(kind)
-            or kind == XDECOMP_KIND_ENVELOPE or _is_mani(kind))
+            or kind == XDECOMP_KIND_ENVELOPE or _is_mani(kind) or kind == XDECOMP_KIND_MBNMF)
 
 
 def _rows(call: _Call, estimator: String) raises -> SeqRows:
@@ -1239,6 +1259,44 @@ def _nmf_custom(call: _Call, estimator: String, mut w: MemberMatrix, mut h: Memb
     h = MemberMatrix(call[].params + 8 * h_at, h_rows, h_cols)
 
 
+@fieldwise_init
+struct _NmfStart(Copyable, Movable):
+    """Where a factorization starts: the component count, the initialization code, and the addresses of a given W and
+    H (-1: not given)."""
+    var components: Int
+    var init: Int
+    var w: Int
+    var h: Int
+
+
+def _nmf_start(slot: _Slot, call: _Call, estimator: String, n: Int, d: Int) raises -> _NmfStart:
+    """The start of an NMF or MiniBatchNMF fit over n rows of d features, from NEW words [1] and [2] (moved unchanged
+    out of `_fit_nmf_rows`, lane w736: MiniBatchNMF's fit and partial_fit read the same words)."""
+    var init = Int(slot[].words[2])
+    if init == NMF_INIT_GIVEN:
+        var w_view = call[].y
+        var h_view = call[].weights
+        if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
+            # THE FIT KEYWORDS W AND H (lane P3-M-XDEC; C_LIBRARY_PASS3_SPEC.md 2.4: the C library and the Mojo API,
+            # `fit(X, W=..., H=...)`): the schema packs each as matrix_words into this fit's option words
+            # (core/schema/xdecomp.json NMF fit / fit_transform params), read in place as float32 (`_nmf_custom`)
+            _nmf_custom(call, estimator, w_view, h_view)
+        elif not w_view.given() or not h_view.given():
+            # a C fit with init='custom' given no keywords at all (the Python door always lends both): W and H None
+            raise Error(_NMF_CUSTOM_MISSING)
+        _dense(w_view, "W", estimator)
+        _dense(h_view, "H", estimator)
+        # RUN: the door's custom shape check; n_components is H's rows
+        var given = nmf_check_custom(n, d, w_view.rows, w_view.cols, h_view.rows, h_view.cols)
+        return _NmfStart(given, init, w_view.data, h_view.data)
+    var nc_auto = slot[].words[1] < 0.0
+    var nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
+    if init > NMF_INIT_NNDSVDAR:
+        raise Error("member ABI: unknown NMF init code " + String(init))
+    # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
+    return _NmfStart(nc, nmf_fit_init(init, nc, n, d), -1, -1)
+
+
 def _fit_nmf(slot: _Slot, call: _Call) raises:
     """THE RESIDENT ROUTE wrapper (lane vdf-scope-neural4): `_fit_nmf_rows` over the call's rows (`_rows`)."""
     var estimator = _name(slot)
@@ -1266,33 +1324,11 @@ def _fit_nmf_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         member_unsupported(estimator, call[].fit_output)
     var n = held.n
     var d = call[].x.cols
-    var nc: Int
-    var w_given = -1
-    var h_given = -1
-    if given:
-        var w_view = call[].y
-        var h_view = call[].weights
-        if (call[].flags & MEMBER_FIT_OPTIONS) != 0:
-            # THE FIT KEYWORDS W AND H (lane P3-M-XDEC; C_LIBRARY_PASS3_SPEC.md 2.4: the C library and the Mojo API,
-            # `fit(X, W=..., H=...)`): the schema packs each as matrix_words into this fit's option words
-            # (core/schema/xdecomp.json NMF fit / fit_transform params), read in place as float32 (`_nmf_custom`)
-            _nmf_custom(call, estimator, w_view, h_view)
-        elif not w_view.given() or not h_view.given():
-            # a C fit with init='custom' given no keywords at all (the Python door always lends both): W and H None
-            raise Error(_NMF_CUSTOM_MISSING)
-        _dense(w_view, "W", estimator)
-        _dense(h_view, "H", estimator)
-        # RUN: the door's custom shape check; n_components is H's rows
-        nc = nmf_check_custom(n, d, w_view.rows, w_view.cols, h_view.rows, h_view.cols)
-        w_given = w_view.data
-        h_given = h_view.data
-    else:
-        var nc_auto = slot[].words[1] < 0.0
-        nc = nmf_components(nc_auto, 0 if nc_auto else Int(slot[].words[1]), d)
-        if init > NMF_INIT_NNDSVDAR:
-            raise Error("member ABI: unknown NMF init code " + String(init))
-        # RUN (x_decomp/nmf_native_run.mojo): the default route and the nndsvd bound, the door's same function.
-        init = nmf_fit_init(init, nc, n, d)
+    var start = _nmf_start(slot, call, estimator, n, d)
+    var nc = start.components
+    init = start.init
+    var w_given = start.w
+    var h_given = start.h
     var w_output = 0
     var w_scratch = List[Float32]()
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -1396,6 +1432,180 @@ def _query_nmf_rows(slot: _Slot, call: _Call, inverse: Bool, held: SeqRows) rais
     _ = len(h_scratch)  # this call's scratch lives past the run that writes it
     if test:
         admitted_finite_refuse(result.finite, estimator)
+
+
+# ---------------------------------------------------------------- MiniBatchNMF (lane w736)
+# scikit-learn 1.9.1 sklearn/decomposition/_nmf.py MiniBatchNMF over NMF_BATCH (x_decomp/nmf_batch_owner.mojo). Its
+# first thirteen NEW words are NMF's (the module note), so its start, its W and H keywords and its inverse_transform are
+# NMF's own code. The state keeps the two accumulators of its last fit or partial_fit beside components_, and the weight
+# they keep at a step, which the first fit fixes (scikit-learn's `_components_numerator`, `_components_denominator`,
+# `_rho`): a later partial_fit, on this state or on a loaded one, goes on from them.
+
+
+def _nmf_batch_args(words: _F64P, batch: Int, rho: Float64) -> NmfBatchArgs:
+    """The solver's options from the nineteen NEW words; `batch` the rows of a mini-batch, `rho` the accumulators'
+    weight."""
+    var max_iter = Int(words[5])
+    var solve = Int(words[18])
+    return NmfBatchArgs(words[4], words[6], words[7], words[8], words[9], rho, max_iter, batch, Int(words[14]),
+                        words[16] != 0.0, Int(words[17]), solve if solve > 0 else max_iter)
+
+
+def _fit_nmf_batch(slot: _Slot, call: _Call, partial: Bool) raises:
+    """MiniBatchNMF's fit (fit_output TRANSFORM: fit_transform) or, `partial`, its partial_fit."""
+    var estimator = _name(slot)
+    _dense(call[].x, "X", estimator)
+    var held = _rows(call, estimator)
+    try:
+        _fit_nmf_batch_rows(slot, call, held, partial)
+    finally:
+        seq_rows_close(call, held)
+
+
+def _fit_nmf_batch_rows(slot: _Slot, call: _Call, held: SeqRows, partial: Bool) raises:
+    """The fit runs into its own stores and the state takes them when it is done: a refused fit or partial_fit leaves
+    the state as it was."""
+    var estimator = _name(slot)
+    var words = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
+    if call[].weights.rows > 0 and Int(words[2]) != NMF_INIT_GIVEN:
+        raise Error("TypeError: a " + estimator + " member takes no sample_weight")
+    if call[].fit_output != 0 and (partial or call[].fit_output != MEMBER_OP_TRANSFORM):
+        member_unsupported(estimator, call[].fit_output)
+    var n = held.n
+    var d = call[].x.cols
+    var goes_on = partial and slot[].fitted
+    var what = NMF_BATCH_FIT
+    var start = _NmfStart(slot[].count, NMF_INIT_GIVEN, 0, 0)
+    var rho = 0.0
+    if goes_on:
+        nmf_batch_check_features(d, slot[].features)
+        what = NMF_BATCH_NEXT
+        rho = slot[].scalars[_NMF_BATCH_RHO]
+    else:
+        start = _nmf_start(slot, call, estimator, n, d)
+        if partial:
+            what = NMF_BATCH_FIRST
+        rho = nmf_batch_rho(words[15], min(Int(words[13]), n), n)
+    var nc = start.components
+    var w_output = 0
+    if call[].fit_output == MEMBER_OP_TRANSFORM:
+        # W of the fit itself, written in the fit call
+        _dense(call[].dst, "the output buffer", estimator)
+        if call[].dst.rows != n or call[].dst.cols != nc:
+            raise Error("ValueError: the output buffer holds n_components values per row of X")
+        w_output = call[].dst.data
+    # components_, the numerator and the denominator, once per call: the last ones to go on from, else blank
+    var stores = List[List[Float32]](capacity=_NMF_BATCH_STORES)
+    for k in range(_NMF_BATCH_STORES):  # driver-loop: over the three fitted matrices
+        if goes_on:
+            stores.append(slot[].blocks[k].copy())
+        else:
+            stores.append(List[Float32](length=max(nc * d, 1), fill=Float32(0)))
+    var h_output = Int(stores[0].unsafe_ptr())
+    var h_initial = h_output if goes_on else max(start.h, 0)
+    # a partial_fit is one mini-batch, the whole of its X
+    var batch = n if partial else min(Int(words[13]), n)
+    var test = (call[].flags & MEMBER_X_FINITE) == 0
+    var result = NMFNativeDriver(call[].route.entry.call).batch(NMFBatchRequest(held.x, max(start.w, 0), h_initial,
+        w_output, h_output, Int(stores[1].unsafe_ptr()), Int(stores[2].unsafe_ptr()), n, d, nc, start.init, what,
+        Int(words[11]), test, _nmf_batch_args(words, batch, rho)))
+    if test:
+        admitted_finite_refuse(result.finite, estimator)
+    var passes = -1.0  # n_iter_ and reconstruction_err_ are a fit's: None before one, kept by a partial_fit after one
+    var error = -1.0
+    var steps = result.steps
+    if goes_on:
+        passes = slot[].scalars[2]
+        error = slot[].scalars[3]
+        steps += Int(slot[].scalars[4])
+    elif not partial:
+        var per_pass = (n + batch - 1) // batch
+        passes = Float64((steps + per_pass - 1) // per_pass)
+        error = result.error
+    _release(slot)
+    slot[].clear()
+    slot[].blocks = stores^
+    slot[].count = nc
+    slot[].features = d
+    slot[].scalars = [Float64(nc), Float64(d), passes, error, Float64(steps), rho]
+    slot[].fitted = True
+
+
+def _transform_nmf_batch(slot: _Slot, call: _Call) raises:
+    """transform: W of X's rows for the fitted H, by at most transform_max_iter updates (max_iter when None)."""
+    var estimator = _name(slot)
+    if not slot[].fitted:
+        raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+    _dense(call[].x, "X", estimator)
+    _dense(call[].dst, "the output buffer", estimator)
+    var d = slot[].features
+    nmf_batch_check_features(call[].x.cols, d)
+    var held = _rows(call, estimator)
+    try:
+        var n = held.n
+        if call[].dst.rows != n or call[].dst.cols != slot[].count:
+            raise Error("ValueError: the output buffer holds " + String(slot[].count) + " values per row of X")
+        var test = (call[].flags & MEMBER_X_FINITE) == 0
+        var result = NMFNativeDriver(call[].route.entry.call).batch(NMFBatchRequest(held.x, 0, _address(slot, 0),
+            call[].dst.data, 0, 0, 0, n, d, slot[].count, NMF_INIT_GIVEN, NMF_BATCH_SOLVE, 0, test,
+            _nmf_batch_args(_kit_words(slot, call), n, 0.0)))
+        if test:
+            admitted_finite_refuse(result.finite, estimator)
+    finally:
+        seq_rows_close(call, held)
+
+
+def _export_nmf_batch(slot: _Slot, call: _Call) raises:
+    """Blocks, in index order: 0 the scalars [n_components_, n_features_in_, n_iter_, reconstruction_err_ (both -1
+    before a fit), n_steps_, rho]; 1 components_; 2 the numerator and 3 the denominator, each n_components_ x
+    n_features_in_."""
+    var block = call[].block
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0 and block >= 0 and block <= _NMF_BATCH_STORES:
+        block = MEMBER_BLOCK_SCALARS if block == 0 else XDECOMP_BLOCK_COMPONENTS + block - 1
+    if block == MEMBER_BLOCK_SCALARS:
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, len(slot[].scalars), MEMBER_F64)
+    elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _NMF_BATCH_STORES:
+        call[].dst = MemberMatrix(_address(slot, block - XDECOMP_BLOCK_COMPONENTS), slot[].count, slot[].features)
+    else:
+        raise Error("member ABI: a MiniBatchNMF member has no fitted block " + String(block))
+    call[].block = block
+    call[].out_cols = 1 + _NMF_BATCH_STORES
+
+
+def _import_nmf_batch(slot: _Slot, call: _Call) raises:
+    var block = call[].block
+    if slot[].fitted or len(slot[].blocks) != _NMF_BATCH_STORES:
+        slot[].clear()
+        for _ in range(_NMF_BATCH_STORES):  # driver-loop: over the three fitted matrices
+            slot[].blocks.append(List[Float32]())
+    if block == MEMBER_BLOCK_SCALARS:
+        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != _NMF_BATCH_SCALARS:
+            raise Error("member ABI: the MiniBatchNMF scalars block is six host float64 words")
+        var source = _F64P(unsafe_from_address=call[].x.data)
+        slot[].scalars = List[Float64](length=_NMF_BATCH_SCALARS, fill=0.0)
+        for index in range(_NMF_BATCH_SCALARS):  # driver-loop: six fitted scalars
+            slot[].scalars[index] = source[index]
+    elif block >= XDECOMP_BLOCK_COMPONENTS and block < XDECOMP_BLOCK_COMPONENTS + _NMF_BATCH_STORES:
+        var size = call[].x.rows * call[].x.cols
+        var values = List[Float32](length=size, fill=0.0)
+        if size > 0:
+            _dense(call[].x, "a fitted block", _name(slot))
+            unsafe_memcpy(dest=values.unsafe_ptr(), src=_F32P(unsafe_from_address=call[].x.data), count=size)
+        slot[].blocks[block - XDECOMP_BLOCK_COMPONENTS] = values^
+    elif block != 0 or (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        raise Error("member ABI: a MiniBatchNMF member has no fitted block " + String(block))
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    if len(slot[].scalars) != _NMF_BATCH_SCALARS:
+        raise Error("member ABI: a fitted MiniBatchNMF state needs its scalars block")
+    var nc = Int(slot[].scalars[0])
+    var d = Int(slot[].scalars[1])
+    if (nc < 1 or d < 1 or len(slot[].blocks[0]) != nc * d or len(slot[].blocks[1]) != nc * d
+            or len(slot[].blocks[2]) != nc * d):
+        raise Error("member ABI: a fitted MiniBatchNMF state needs every fitted block, of the fitted sizes")
+    slot[].count = nc
+    slot[].features = d
+    slot[].fitted = True
 
 
 def _saved_scalars(slot: _Slot, timing: Int) -> MemberMatrix:
@@ -4715,6 +4925,9 @@ def _export(slot: _Slot, call: _Call) raises:
     if slot[].kind() == XDECOMP_KIND_ALS:
         _export_als(slot, call)
         return
+    if slot[].kind() == XDECOMP_KIND_MBNMF:
+        _export_nmf_batch(slot, call)
+        return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
         block = _block_index(block)
@@ -4767,6 +4980,9 @@ def _import(slot: _Slot, call: _Call) raises:
         return
     if slot[].kind() == XDECOMP_KIND_ALS:
         _import_als(slot, call)
+        return
+    if slot[].kind() == XDECOMP_KIND_MBNMF:
+        _import_nmf_batch(slot, call)
         return
     if slot[].fitted or len(slot[].blocks) != 6:
         slot[].clear()
@@ -4903,14 +5119,14 @@ def _outputs(call: _Call) raises:
         if kind == XDECOMP_KIND_ICA:
             call[].out_cols = _ica_width(words[1], words[2], call[].x.cols)
             return
-        if kind == XDECOMP_KIND_NMF and words[2] == Float64(NMF_INIT_GIVEN):
+        if _is_nmf(kind) and words[2] == Float64(NMF_INIT_GIVEN):
             # init='custom' (lane P3-M-XDEC): the width is H's rows, a fit keyword; n_components is not read
-            raise Error("NotFittedError: an NMF member with init='custom' knows its output width (the rows of H) "
-                        + "at its fit")
+            raise Error("NotFittedError: an " + _kind_name(kind) + " member with init='custom' knows its output width "
+                        + "(the rows of H) at its fit")
         if words[1] >= 0.0:
             call[].out_cols = Int(words[1])
             return
-        if kind == XDECOMP_KIND_NMF:
+        if _is_nmf(kind):
             call[].out_cols = call[].x.cols
             return
         raise Error("NotFittedError: a " + _kind_name(kind) + " member with this n_components knows its output width "
@@ -4956,15 +5172,15 @@ def _outputs(call: _Call) raises:
     if slot[].fitted:
         call[].out_cols = slot[].count if asked == MEMBER_OP_TRANSFORM else slot[].features
         return
-    if asked == MEMBER_OP_INVERSE_TRANSFORM and slot[].kind() == XDECOMP_KIND_NMF:
-        raise Error("NotFittedError: this NMF member's output width is known after its fit")
+    if asked == MEMBER_OP_INVERSE_TRANSFORM and _is_nmf(slot[].kind()):
+        raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
     if asked == MEMBER_OP_TRANSFORM and slot[].kind() == XDECOMP_KIND_ICA:
         call[].out_cols = _ica_width(slot[].words[1], slot[].words[2], call[].x.cols)
         return
-    if asked == MEMBER_OP_TRANSFORM and slot[].kind() == XDECOMP_KIND_NMF and slot[].words[2] == Float64(NMF_INIT_GIVEN):
+    if asked == MEMBER_OP_TRANSFORM and _is_nmf(slot[].kind()) and slot[].words[2] == Float64(NMF_INIT_GIVEN):
         # init='custom' (lane P3-M-XDEC): H's rows, known at the fit (n_components is not read)
-        raise Error("NotFittedError: this NMF member with init='custom' knows its output width (the rows of H) at its "
-                    + "fit")
+        raise Error("NotFittedError: this " + _name(slot) + " member with init='custom' knows its output width (the "
+                    + "rows of H) at its fit")
     if asked == MEMBER_OP_TRANSFORM and slot[].words[1] >= 0.0:
         call[].out_cols = Int(slot[].words[1])
         return
@@ -5010,7 +5226,7 @@ def _capabilities(call: _Call) raises -> Int:
         # with one made per call from components_ (`_query_rp_rows`, scikit-learn's behaviour). Before, only a state
         # with compute_inverse_components or an imported inverse_components_ did.
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
-    elif kind != XDECOMP_KIND_NMF or (call[].route.flags & XDECOMP_ROUTE_NMF_INVERSE) != 0:
+    elif not _is_nmf(kind) or (call[].route.flags & XDECOMP_ROUTE_NMF_INVERSE) != 0:
         mask |= MEMBER_CAN_INVERSE_TRANSFORM
     return mask
 
@@ -5104,6 +5320,9 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         elif source[0] == Float64(XDECOMP_KIND_ALS):
             if call[].param_count != XDECOMP_ALS_PARAM_COUNT:
                 raise Error("member ABI: an AlternatingLeastSquares member takes ten parameters")
+        elif source[0] == Float64(XDECOMP_KIND_MBNMF):
+            if call[].param_count != XDECOMP_MBNMF_PARAM_COUNT:
+                raise Error("member ABI: a MiniBatchNMF member takes nineteen parameters")
         else:
             raise Error("member ABI: unknown or unpublished XDecomp member kind")
         var words = List[Float64](length=call[].param_count, fill=0.0)
@@ -5168,6 +5387,8 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
             _fit_cmds(slot, call)
         elif kind == XDECOMP_KIND_ALS:
             _fit_als(slot, call)
+        elif kind == XDECOMP_KIND_MBNMF:
+            _fit_nmf_batch(slot, call, False)
         else:
             _fit_ipca(slot, call)
     elif kind == XDECOMP_KIND_ALS and operation == MEMBER_OP_PREDICT:
@@ -5182,6 +5403,8 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         _partial_ipca(slot, call)
     elif kind == XDECOMP_KIND_MBDL and operation == MEMBER_OP_PARTIAL_FIT:
         _partial_mbdl(slot, call)  # lane w520-s3: scikit-learn's MiniBatchDictionaryLearning.partial_fit
+    elif kind == XDECOMP_KIND_MBNMF and operation == MEMBER_OP_PARTIAL_FIT:
+        _fit_nmf_batch(slot, call, True)
     elif kind == XDECOMP_KIND_ENVELOPE and (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE_SAMPLES):
         if (operation == MEMBER_OP_SCORE_SAMPLES and (call[].flags & MEMBER_FAMILY_QUERY) != 0
@@ -5260,8 +5483,10 @@ def _xdecomp_operate(operation: Int, slot: _Slot, call: _Call) raises:
         _derived_ipca(slot, call)
     elif kind != XDECOMP_KIND_FA and (operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM):
         var inverse = operation == MEMBER_OP_INVERSE_TRANSFORM
-        if kind == XDECOMP_KIND_NMF:
-            _query_nmf(slot, call, inverse)
+        if kind == XDECOMP_KIND_NMF or (kind == XDECOMP_KIND_MBNMF and inverse):
+            _query_nmf(slot, call, inverse)  # W components_ is one body
+        elif kind == XDECOMP_KIND_MBNMF:
+            _transform_nmf_batch(slot, call)
         elif _is_rp(kind):
             _query_rp(slot, call, inverse)
         elif kind == XDECOMP_KIND_ICA:
