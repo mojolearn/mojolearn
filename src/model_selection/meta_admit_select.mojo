@@ -609,11 +609,11 @@ def meta_free_named(handle: Int):
 
 def _construction_carrier(keys: List[String], values: List[SchemaValue], clone: MetaNested) raises -> MetaNested:
     """RFECV's CONSTRUCTION CARRIER (lane w550-a2a): the GridSearchCV over its estimator with its cv and scoring
-    (`selector_carrier_keys`), made by name and taken as a nested clone (its construction plan: the scorer and
-    splitter words), its C state freed. Base plan 1 of every RFECV state made from this plan, so a state that was never
-    fitted in this process (a loaded model) scores as a fitted one does (`_call_rfe` RFECV.score), as a loaded
-    GridSearchCV scores from its construction plan; each fit admits a fresh carrier over it
-    (ensemble/meta_admit_named.mojo `_selector_renew`). Once per construction."""
+    (`selector_carrier_keys`), made by name and taken as a nested clone, its C state freed. Base plan 1 of every RFECV
+    state made from this plan, so a state that was never fitted in this process (a loaded model) has the search
+    `_call_rfe` scores through; a construction plan holds no scorer (scoring None), so a loaded RFECV's score puts the
+    saved fit's scorer into it (ensemble/ensemble_member.mojo META_BLOCK_SCORER); each fit admits a fresh carrier over
+    it (ensemble/meta_admit_named.mojo `_selector_renew`). Once per construction."""
     var index = schema_find(String("GridSearchCV"))
     if index < 0:
         raise Error("RuntimeError: mojolearn core: no estimator named 'GridSearchCV' in this library's schema")

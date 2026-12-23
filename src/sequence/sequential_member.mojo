@@ -837,6 +837,14 @@ def _parameterless(slot: _SlotP) -> Bool:
     return len(slot[].desc.layers) > 0
 
 
+@always_inline
+def _no_tensors(slot: _SlotP) -> Bool:
+    """Whether state_dict() of the model has no entries, as torch's: a model without layers (nn.Sequential()) or
+    without any parameter (`_parameterless`). Once per state_dict or load_state_dict call (lane w720: an empty model's
+    was refused)."""
+    return len(slot[].desc.layers) == 0 or _parameterless(slot)
+
+
 def _not_fitted(slot: _SlotP) -> Error:
     """predict's refusal of a model without parameters of its own: one that can be fitted, or one that has none to fit
     (lane w716a). On that refusal's path only."""
@@ -2758,8 +2766,8 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
     var form = _params_form(call)
     if form[0]:
         return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
-    if _parameterless(slot):
-        return  # lane w716a: no entries, as torch's state_dict() of nn.Sequential(nn.ReLU())
+    if _no_tensors(slot):
+        return  # lane w716a: no entries, as torch's state_dict() of nn.Sequential(nn.ReLU()) and of nn.Sequential()
     # lane w677 (S6): before a fit the parameters a fit with the default seed starts from (`_state_program`)
     var initial = _state_program(slot, "state_dict")
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
@@ -2834,8 +2842,6 @@ def _state_program(slot: _SlotP, what: String) raises -> Bool:
     if slot[].has_params:
         _fitted_program(slot)
         return False
-    if len(slot[].desc.layers) == 0:
-        raise Error("ValueError: " + what + ": the model has no layers")
     if slot[].desc.has_shape:
         _program(slot, 0, slot[].desc.shape, True)
         return True
@@ -3278,8 +3284,6 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
     count start at the next fit or step; PyTorch's load_state_dict leaves the optimizer, a separate object, as it
     was: load its state with the optimizer's own load_state_dict; a standalone optimizer bound to parameters() keeps
     its own state and steps the loaded words). Once per call."""
-    if len(slot[].desc.layers) == 0:
-        raise Error("ValueError: add at least one layer before load_state_dict")
     if not seq_value_none(call, _LV_ASSIGN) and seq_value_truthy(call, _LV_ASSIGN):
         raise Error("ValueError: load_state_dict(assign=True) is not supported: the tensors are copied into the "
             + "model's own parameters in its dtype, as PyTorch's assign=False copies them; convert the model with "
@@ -3311,7 +3315,7 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
             var name = seq_array_key(call, k)
             held.append(name.copy())
             by_name[name] = k
-    if _parameterless(slot):
+    if _no_tensors(slot):
         # lane w716a: nothing to load, as torch: an empty mapping loads, every key given is an unexpected one; the
         # model keeps no state of it (forward sizes such a model by each X)
         if path_given:
@@ -5848,7 +5852,7 @@ def _wide_state_dict(slot: _SlotP, call: _CallP) raises:
     var form = _params_form(call)
     if form[0]:
         return  # recurse=False: a Sequential holds no parameter of its own (torch yields none)
-    if _parameterless(slot):
+    if _no_tensors(slot):
         return  # (as `_state_dict`: no entries)
     # lane w677 (S6): the float32 model's plan, its keys, order and shapes; before a fit the initial parameters
     # (`_state_program`), converted once into the dtype as the wide fit starts from them (seq_wide.mojo _init_params)

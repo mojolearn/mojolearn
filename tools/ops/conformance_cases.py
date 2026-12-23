@@ -3636,7 +3636,12 @@ def _method_call(world, state, m, calls, given=None):
     # (a listed example wins over the verify form's own value: the fifth replay's LearningRateTable.call took the verify
     # call's step 11 of a table made with start_step 10, which the default construction does not keep, "step falls
     # outside its retained schedule")
-    examples = dict(given or {}, **_example_values(world, op))
+    listed_values = _example_values(world, op)
+    examples = dict(given or {}, **listed_values)
+    # (lane w720: a listed example of an OPTIONAL param is the call's value all the same, as an optional array's is: a
+    # param required under one of two names (torch's dim or NumPy's axis), which the schema marks required under
+    # neither. Session.cumprod's listed value was dropped and the call refused "missing the argument dim")
+    required = set(required) | {n for n, x in listed_values.items() if n in params and not _is_default(x, params[n])}
     for b in (world.examples.get(op) or {}).get("before") or []:
         # (2026-12-15: a listed call order the schema does not state, "before": the state's methods called first at
         # their defaults, step_device and param_device after params_to_device ("call params_to_device() first"),
@@ -5509,6 +5514,15 @@ def _method_candidates(world, e, m, found):
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, True, r, m.get("name")),
                 "verify form"),
                (lambda w, x, r: _verify_state(w, x, w.e_records.get(x["name"]), builder, False, r), "verify form"))
+    own_form = (world.e_records.get(e["name"]) or {}).get("verify")
+    if m.get("op") == "FIT" and isinstance(own_form, dict) and own_form.get("fit_method") == m.get("name") \
+            and not own_form.get("calls_first"):
+        # (lane w720: a class whose own verify form fits it on the conformance fixture states its default fit; a
+        # lane's own fit, on data sized for the settings the default call drops, comes after it. r18: the lane of
+        # RandomizedSearchCV(cv=2) on four rows was refused at the default cv=5, "Cannot have number of splits
+        # n_splits=5 greater than the number of samples", and the Pipeline over MissingIndicator(features="all") at
+        # its default "missing-only", "Found array with 0 feature(s)")
+        sources = (sources[0], sources[3], sources[2], sources[1])
     # (2026-12-15, the first generation: a verify lane whose calls record requires_grad tensors is never taken at the
     # defaults (`_verify_state`), and it does not by itself move a method to the recipe's model: relu or mul read from
     # a gradient lane run on Session() as made by default all the same (the first generation had moved ~50 Session
@@ -6062,13 +6076,10 @@ def default_records(manifest, member_doc, function_doc, member_case_docs, defaul
             # (w316: a class whose default construction is refused by design, as the mirrored API refuses it: Upsample
             # with neither size nor scale_factor, as torch's nn.Upsample. Its case expects that refusal of the make:
             # the case-level refusal, which member_cases_run.h `mc_run_case` checks for the case's estimator)
-            if made.get("estimator") is None:
-                tally.problems.append("DEFAULT-CASE listed refusal %s: its default construction makes estimator values "
-                                      "first, and only the case's own estimator carries a refusal" % name)
-                made = None
-            else:
-                made["refusal"] = {"contains": refused_make}
-                made["fixture"] += "; its default construction is refused by design: the refusal is expected"
+            # (lane w720: a class whose estimator values are made first, LambdaLR over its optimizer: its own make is the
+            # case's last call, `_construction_case`, and carries the refusal)
+            (made if made.get("estimator") is not None else made["calls"][-1])["refusal"] = {"contains": refused_make}
+            made["fixture"] += "; its default construction is refused by design: the refusal is expected"
         if made is not None:
             cname = _case_name("e", name)
             raw, _, record = _first_admitted([(made, {})], cname if cname not in names else cname + "_e", man,

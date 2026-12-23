@@ -412,6 +412,7 @@ from core.msel_scorer_words import msel_scorer_row  # lane w550-a7: TunedThresho
 from core.seam_scorer import seam_msel_scorer_value
 from model_selection.msel_route_entries import meta_route_entries
 from core.seam_metrics import seam_score_r2_weighted  # lane w550-a7: RegressorChain.score (TTR's one R^2 body)
+from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device  # lane w720: `_scorer_take`
 from ensemble.meta_ttr_run import (
     TtrFit, ttr_fit, ttr_fit_check, ttr_predict, ttr_score, ttr_mask, ttr_outputs, ttr_words_ok,
 )
@@ -688,6 +689,12 @@ comptime META_SFS_FRACTION = 2
 #: kept columns): SelectFromModel [threshold_], RFECV the cross-validation table (`_rfecv_tail`),
 #: SequentialFeatureSelector [n_features_to_select_]. RFE: none (0 words).
 comptime META_BLOCK_RFE_TAIL = MEMBER_BLOCK_FAMILY + 26
+#: Lane w720: THE FITTED SCORER of a search with a scorer and of an RFECV (`_scorer_pack`): the fit's settings words up
+#: to the end of its scorer groups and its labels' reprs, float64 1 x n; export and import (the restore walk, before the
+#: scalars). A model made by name holds no scorer (its construction plan is scoring None, model_selection/
+#: meta_admit_search_make.mojo), so a loaded search scored by its best estimator's own score whatever its scoring was,
+#: and a loaded RFECV over a class with no score operation was refused.
+comptime META_BLOCK_SCORER = MEMBER_BLOCK_FAMILY + 27
 #: THE RFE KIND's fitted words (float64, export / import): [d, k], the d support words (1.0 kept), the d
 #: ranking words, the k kept column ids.
 comptime META_BLOCK_RFE = MEMBER_BLOCK_FAMILY + 8
@@ -2140,6 +2147,8 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # lane w520-s5a: scikit-learn's refit_time_, the refit's seconds (one word; empty with refit=False), exported as
     # META_BLOCK_REFIT_TIME and kept by a save (`_walk_blocks`)
     var search_refit: List[Float64]
+    # lane w720: META_BLOCK_SCORER's words: the export's view, and a loaded RFECV's scorer (`_call_rfe`)
+    var scorer_words: List[Float64]
     # LANE w3f3-b: the search's failed fits' and failed scores' words under a
     # numeric error_score (`MselSearchResult.fit_failed` / `score_failed`),
     # handed to its PACK once (`meta_state_search_failures`).
@@ -2335,6 +2344,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.metric = MetricRoute(entry_ref_unresolved().call, False, False)
         self.search_words = List[Float64]()
         self.search_refit = List[Float64]()
+        self.scorer_words = List[Float64]()
         self.search_fit_failed = List[String]()
         self.search_score_failed = List[String]()
         self.target_fits = List[Int]()
@@ -2416,7 +2426,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV26", 26, "meta", _CHUNK, _INDEX_SPAN]  # V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV27", 27, "meta", _CHUNK, _INDEX_SPAN]  # V27 (lane w720: EnsembleMemberSlot.scorer_words, a loaded RFECV's scorer); V26 (2026-12-22: MemberPlan gained log_proba_op / _query / _dtype, lane w695b); V25 (2026-12-22: SchemaValue gained the text-column view, lane w663); V24 (audit w550-a7a merge: both V23s at once); V23 (lane w550-a2: EnsembleMemberSlot.rfe_tail, the feature selectors' fitted tail) / (lane w550-a7: EnsembleMemberSlot.more_words, more_codes, more_view, more_fit, more_label_words, THE MORE KINDS); V22 (lane w520-s4a: EnsembleMemberSlot.ada_imp, AdaBoost's feature_importances_); V21 (2026-12-21, the scikit-learn alignment: refit_time_ and the search forwards; layout changed); V20: EnsembleMemberSlot.seed_specs, seed_streams, seed_source, seed_origin (2026-12-16, the seed of every nested fit); V19: EnsembleMemberSlot.seeded (2026-12-16, a RandomStream's seed of every fit); V18: lane w28-compose (EnsembleMemberSlot.pipe_label_values); V17: both V16s at once (lane w24-audit batch_weights + lane w25-pipeline pipe_blocks); V16: lane w24-audit (EnsembleMemberSlot.batch_weights) / lane w25-pipeline (pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -2567,6 +2577,7 @@ def _drop_states(slot: _SlotPtr):
     slot[].ada_words = List[Float64]()
     slot[].search_words = List[Float64]()
     slot[].search_refit = List[Float64]()
+    slot[].scorer_words = List[Float64]()
     slot[].out_classes = List[Int]()
     slot[].rfe_support = List[Float32]()
     slot[].rfe_ranking = List[Float32]()
@@ -6428,6 +6439,100 @@ def _search_state_score(slot: _SlotPtr, base: MemberPlan, mask: Int, state: Int,
     return res.scorer_test[0][0][0]
 
 
+def _scorer_pack(slot: _SlotPtr) raises -> List[Float64]:
+    """EXPORT `META_BLOCK_SCORER` (lane w720) of a fitted search, or of the search that carries an RFECV's scorer: [own,
+    W, the W settings words up to the end of the scorer groups, L, then per label repr its byte count and its bytes].
+    `own` 1.0: the one scorer is the class's own score (`MselOtherTier.own_score`). Once per save."""
+    var count = Int(slot[].words[META_SEARCH_COUNT])
+    var at = META_SEARCH_WORDS
+    var sels = List[Int32]()
+    for _ in range(max(count, 1)):  # small-loop(one word group per scorer: where the last one ends)
+        var code = 0
+        var positive = -1
+        var opts = MselScorerOptions()
+        at = msel_scorer_group_read(slot[].words, at, code, positive, opts, sels)
+    var packed: List[Float64] = [1.0 if slot[].other.own_score else 0.0, Float64(at)]
+    for i in range(at):  # small-loop(the settings words)
+        packed.append(slot[].words[i])
+    packed.append(Float64(len(slot[].label_words)))
+    for i in range(len(slot[].label_words)):  # small-loop(the labels' reprs, once per save)
+        var text = slot[].label_words[i].as_bytes()
+        packed.append(Float64(len(text)))
+        for j in range(len(text)):  # small-loop(one repr's bytes)
+            packed.append(Float64(Int(text[j])))
+    return packed^
+
+
+def _scorer_take(slot: _SlotPtr, packed: List[Float64], device: Int) raises:
+    """IMPORT of `_scorer_pack`'s words into a search state: its settings words and label reprs, and this library's
+    metric entries as the fit's admission resolves them (model_selection/meta_admit_search.mojo `_mint_plan`); `device`
+    the estimator's route, whose R^2 entry the fit took. Every count is checked against what is left. Once per loaded
+    search, and once per score call of a loaded RFECV."""
+    var bad = String("member ABI: a meta member's scorer words are malformed")
+    var n = len(packed)
+    if n < 3:
+        raise Error(bad)
+    var held = Int(packed[1])
+    if held < META_SEARCH_WORDS or held > n - 3:
+        raise Error(bad)
+    var words = List[Float64](capacity=held)
+    for i in range(held):  # small-loop(the settings words)
+        words.append(packed[2 + i])
+    var count = Int(words[META_SEARCH_COUNT])
+    var refit_at = Int(words[META_SEARCH_REFIT_SCORER])
+    if count < 0 or count > held or refit_at < 0 or refit_at >= max(count, 1):
+        raise Error(bad)
+    var at = 2 + held
+    var total = Int(packed[at])
+    at += 1
+    if total < 0 or total > n - at:
+        raise Error(bad)
+    var labels = List[String](capacity=total)
+    for _ in range(total):  # small-loop(the labels' reprs)
+        if at >= n:
+            raise Error(bad)
+        var size = Int(packed[at])
+        at += 1
+        if size < 0 or size > n - at:
+            raise Error(bad)
+        var bytes = List[UInt8](capacity=size)
+        for j in range(size):  # small-loop(one repr's bytes)
+            bytes.append(UInt8(Int(packed[at + j]) & 255))
+        at += size
+        labels.append(String(from_utf8=Span(bytes)))
+    var entries = meta_route_entries()
+    slot[].words = words^
+    slot[].label_words = labels^
+    slot[].metric = entries.metric
+    slot[].cluster = entries.cluster
+    var kernel = EntryRef(seam_metrics_r2_host(), 0)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if device != DEVICE_CPU:
+            kernel = EntryRef(seam_metrics_r2_device(), 0)
+    var kernels = List[EntryRef]()
+    kernels.append(kernel)
+    var kernel_ok = List[UInt8]()
+    kernel_ok.append(UInt8(1))
+    slot[].other.kernels = kernels^
+    slot[].other.kernel_ok = kernel_ok^
+    slot[].other.own_score = packed[0] != 0.0
+
+
+def _rfecv_scorer(slot: _SlotPtr) raises -> List[Float64]:
+    """An RFECV's scorer words (`_scorer_pack`): a loaded one's as it was loaded, else its cross-validation carrier's
+    (base plan 1, the fit's admission). Once per save."""
+    if len(slot[].scorer_words) > 0:
+        return slot[].scorer_words.copy()
+    var cplan = slot[].base_plans[1].copy()
+    var carrier = member_new(cplan)
+    var packed = List[Float64]()
+    try:
+        packed = _scorer_pack(_SlotPtr(unsafe_from_address=_held(carrier.state)))
+    finally:
+        member_free(cplan, carrier)
+    return packed^
+
+
 def _import_search(slot: _SlotPtr, words: _F64P, count: Int) raises:
     """IMPORT `META_BLOCK_SEARCH` (`_fit_search`'s layout), after
     `META_BLOCK_NESTED`: the best candidate's plan becomes the one nested
@@ -8176,6 +8281,9 @@ def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         var carrier = member_new(cplan)
         try:
             var cslot = _SlotPtr(unsafe_from_address=_held(carrier.state))
+            if len(slot[].scorer_words) > 0:
+                # lane w720: a loaded RFECV: its carrier is the construction's (scoring None), the scorer the saved fit's
+                _scorer_take(cslot, slot[].scorer_words, slot[].plans[0].route.device)
             var labels = slot[].classes if slot[].kind == META_RFE_CLASSIFIER else 0
             call[].value = _search_state_score(cslot, slot[].plans[0], slot[].masks[0], slot[].states[0],
                                                Int(block.unsafe_ptr()), n, k, 0, call[].y.data, labels,
@@ -11757,6 +11865,13 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         # lane w520-s5a: refit_time_ (0 x 0 with refit=False: scikit-learn's search then has no such attribute)
         var held = len(slot[].search_refit)
         call[].dst = MemberMatrix(Int(slot[].search_refit.unsafe_ptr()), 1 if held > 0 else 0, held, MEMBER_F64)
+    elif block == META_BLOCK_SCORER and ((_search_kind(slot[].kind) and _search_scored(slot)) or (
+            _rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_CV)):
+        if _search_kind(slot[].kind):
+            slot[].scorer_words = _scorer_pack(slot)
+        else:
+            slot[].scorer_words = _rfecv_scorer(slot)
+        call[].dst = MemberMatrix(Int(slot[].scorer_words.unsafe_ptr()), 1, len(slot[].scorer_words), MEMBER_F64)
     elif block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the entry words with the fit's resolved columns by name
         call[].dst = MemberMatrix(Int(slot[].words.unsafe_ptr()), 1, len(slot[].words), MEMBER_F64)
@@ -11821,8 +11936,12 @@ def _walk_blocks(slot: _SlotPtr) -> List[Int]:
         names.append(META_BLOCK_SEARCH)
         if len(slot[].search_refit) > 0:
             names.append(META_BLOCK_REFIT_TIME)  # lane w520-s5a: refit_time_ of a refitted search
+        if _search_scored(slot):
+            names.append(META_BLOCK_SCORER)  # lane w720: the scorer its score calls
     elif _rfe_kind(kind):
         names.append(META_BLOCK_RFE)
+        if _rfe_mode(slot[].words) == RFE_MODE_CV and (len(slot[].base_plans) > 1 or len(slot[].scorer_words) > 0):
+            names.append(META_BLOCK_SCORER)
     elif _more_kind(kind):
         # lane w550-a7: THE MORE KINDS' fitted words, and SelfTrainingClassifier's codes
         names.append(META_BLOCK_MORE)
@@ -12091,6 +12210,19 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a search member imports its refit_time_ as one float64 word")
         slot[].search_refit = List[Float64]()
         slot[].search_refit.append(_F64P(unsafe_from_address=call[].x.data)[0])
+    elif call[].block == META_BLOCK_SCORER and (_search_kind(slot[].kind) or _rfe_kind(slot[].kind)):
+        # lane w720: the saved fit's scorer (`_scorer_pack`)
+        var count = call[].x.rows * call[].x.cols
+        if call[].x.dtype != MEMBER_F64 or call[].x.data == 0 or count < 1:
+            raise Error("member ABI: a meta member imports its scorer as float64 words")
+        var words = _F64P(unsafe_from_address=call[].x.data)
+        var packed = List[Float64](capacity=count)
+        for i in range(count):  # small-loop(the scorer's words, once per restore)
+            packed.append(words[i])
+        if _search_kind(slot[].kind):
+            _scorer_take(slot, packed, slot[].plans[0].route.device)
+        else:
+            slot[].scorer_words = packed^
     elif call[].block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the saved entry words (the fit's resolved columns by name), of the admitted words' length
         var count = call[].x.rows * call[].x.cols
@@ -13147,7 +13279,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV26) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV14) here, the member state
+# (MojolearnEnsembleMemberStoreV27) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV14) here, the member state
 # table (MojolearnMemberStateTableV26), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
