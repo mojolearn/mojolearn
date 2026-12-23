@@ -3174,6 +3174,11 @@ def result_class_spec(f):
         pairs = tuple(pf.items()) if isinstance(pf, dict) else tuple((x, x) for x in pf)
         parts.append((part["attribute"], part["class"], pairs))
     methods = rc.get("methods")
+    if rc.get("when"):
+        # audit w743a: the class only when the RESULT holds this output, else the plain tuple (make_classification's
+        # Bunch with return_X_y=False)
+        return (rc["name"], tuple(fields) if fields is not None else None, tuple(parts),
+                tuple(sorted((methods or {}).items())), rc["when"])
     if isinstance(methods, dict) and methods:
         # lane wiring-core (parity-main G08 W2): the class's zero-argument methods that read one field
         # (LogitInferenceResults.cov_params() / conf_int()): (method name, output) pairs
@@ -3425,6 +3430,9 @@ def function_lines(f, def_name=None):
         returned = "%s %s object with the attributes %s" % (
             "an" if spec[0][0] in "AEIOU" else "a", spec[0],
             ", ".join([x if isinstance(x, str) else x[0] for x in spec[1]] + [part[0] for part in spec[2]]))
+        if len(spec) > 4:
+            returned = "the tuple (%s), or, when %s is asked for, %s" % (
+                ", ".join(o["name"] for o in f["outputs"] if o["name"] != spec[4]), spec[4], returned)
     else:
         returned = "a tuple of its outputs (%s); an output given only for some arguments is left out otherwise" % names
     doc += ["", "    Returns", "    -------", "    %s" % returned]

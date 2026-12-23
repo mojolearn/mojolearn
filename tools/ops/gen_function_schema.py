@@ -190,7 +190,10 @@ FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 RESULT_CLASS_KEYS = {"name", "doc", "fields", "parts", "note",
                      # lane wiring-core (parity-main G08 W2; manifest only): {method: output}, a zero-argument method
                      # of the class answering that field (LogitInferenceResults.cov_params / conf_int)
-                     "methods"}
+                     "methods",
+                     # audit w743a: the name of an "entry_omits" output: the answer is the class only when the RESULT
+                     # holds it, else the tuple of the outputs (make_classification(return_X_y=False)'s Bunch)
+                     "when"}
 RESULT_PART_KEYS = {"attribute", "class", "doc", "fields"}
 #: lane wire-gen (nn2b W9 / D3): the function output kinds and their core/function_call.mojo FUNCTION_OUTPUT_* codes
 #: (the member grammar's OUTPUT_KINDS are the methods'; a function's own table is kept here so a method-only kind never
@@ -2290,6 +2293,9 @@ def check_result_class(gen, f, rc, w):
     if not (f.get("result_object") or f.get("entry_result")):
         gen.problem(w, "a result_class names the class of the RESULT: give result_object or entry_result")
     outs = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+    if "when" in rc and rc["when"] not in [o.get("name") for o in f["outputs"]
+                                           if isinstance(o, dict) and o.get("entry_omits") is True]:
+        gen.problem(w, "when names an entry_omits output of %s" % f.get("name"))
 
     def fields_ok(fields):
         if isinstance(fields, list):

@@ -545,6 +545,14 @@ def test_function_result_class_texts_json_text_and_states():
     assert "'OptimizeResult': _record_class('OptimizeResult'), 'Info': _record_class('Info')" in text
 
 
+def test_function_result_class_only_when_an_output_is_answered():
+    f = function("make", outputs=[{"name": "X", "kind": "data"}, {"name": "info", "kind": "data"}],
+                 result_class={"name": "Bunch", "fields": ["X", "info"], "when": "info"})
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "result_class=('Bunch', ('X', 'info'), (), (), 'info')" in text
+
+
 def test_none_positional_and_required_function_arrays():
     f = function("idwt", arrays=[{"name": "cA", "optional": True, "none_positional": True},
                                  {"name": "cD", "optional": True}])
