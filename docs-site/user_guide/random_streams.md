@@ -7,7 +7,7 @@ laptop's GPU and on a server's. The quasi-random generators follow `scipy.stats.
 | Need | Use |
 |---|---|
 | Random numbers with NumPy's `Generator` methods | `RandomStream` |
-| Points that fill a cube evenly | `Sobol`, `Halton` |
+| Points that fill a cube evenly | `Sobol`, `Halton`, `LatinHypercube` |
 
 ## Random streams
 
@@ -114,6 +114,10 @@ print(sobol.random(1))         # [[0. 0.]]: the first point again
 still taken, as SciPy takes it). With no `rng` the scrambling is seed 0's, the same points on every run (SciPy's
 change each time); give `rng` a seed of your own for a different scrambling. `fast_forward(n)` skips `n` points, and `Halton(d=...)` has
 the same methods. Both live in `mojolearn.stats.qmc`, where SciPy keeps them.
+
+`stats.qmc.LatinHypercube(d=...)` is there too: of the `n` points of one `random(n)`, exactly one lies in each of the `n`
+equal intervals of every column. With `strength=2`, `n` must be the square of a prime, and the points spread evenly over
+every two columns as well.
 
 The points are float32: a Sobol coordinate is its sequence word truncated to 24 bits, so the first `2**24` points keep
 their balance in every coordinate. `bits=` (1 to 32, 30 by default as in SciPy) bounds the sequence to `2**bits`

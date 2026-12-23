@@ -1080,6 +1080,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Frequencies, p-values, entropies and distances.** `stats.chisquare`, `power_divergence`, `combine_pvalues` (all five
   methods), `entropy`, `differential_entropy` (four estimators), `wasserstein_distance`, `energy_distance`,
   `percentileofscore`, `tiecorrect`, `stats.contingency.expected_freq` and `stats.contingency.association`.
+- **Rank association, goodness of fit and multiple comparisons.** `stats.page_trend_test`, `weightedtau`, `somersd`,
+  `chatterjeexi`, `cramervonmises`, `cramervonmises_2samp`, `anderson_ksamp`, `epps_singleton_2samp`, `goodness_of_fit`
+  (normal, exponential, uniform and Laplace), `tukey_hsd` and `dunnett`.
+- **Bins and empirical distributions.** `stats.contingency.crosstab` and `margins`, `stats.scoreatpercentile`, `cumfreq`,
+  `relfreq`, `ecdf`, `binned_statistic`, `binned_statistic_2d` and `binned_statistic_dd`; and
+  `stats.wasserstein_distance_nd`, for up to 4,096 pairs of points.
+- **Distributions of vectors and matrices.** `stats.multivariate_normal`, `multivariate_t`, `dirichlet`, `multinomial`,
+  `dirichlet_multinomial`, `multivariate_hypergeom`, `matrix_normal`, `wishart`, `invwishart`, `ortho_group`,
+  `special_ortho_group`, `unitary_group` and `random_correlation`, as functions of their parameters and with the parameters
+  held; one seed gives the same draws on every device.
+- **Quasi-Monte Carlo.** `stats.qmc.LatinHypercube` (strength 1 and 2), `scale`, `discrepancy`, `update_discrepancy` and
+  `geometric_discrepancy`.
 - **Tests of several samples.** `stats.kruskal`, `stats.friedmanchisquare`, `stats.alexandergovern`, `stats.levene`,
   `stats.bartlett` and `stats.fligner`, with SciPy's axes, NaN policies and `keepdims`; the rank sums are exact
   integers.

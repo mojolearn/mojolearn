@@ -457,13 +457,20 @@ binomtest over arrays, two-sample KS along an axis with NaNs left out). Refused 
 Written by lane w765 (2026-12-23), NOT compiled or run: 27 summary statistics (`functions/stats_summary.json`), 10
 location, scale and slope tests (`stats_pairs.json`), `contingency.expected_freq` and `association`
 (`stats_contingency.json`) and 9 frequency, p-value, entropy and distance functions (`stats_shares.json`), all rows of
-one kind of the stage table. STILL TO WRITE of `scipy.stats`, in the order of its brief: page_trend_test and
-quantile_test's confidence_interval; weightedtau, somersd, chatterjeexi; contingency.crosstab and margins,
-cramervonmises, cramervonmises_2samp, anderson_ksamp, epps_singleton_2samp, goodness_of_fit; tukey_hsd, dunnett;
-wasserstein_distance_nd, scoreatpercentile, binned_statistic / _2d / _dd, cumfreq, relfreq, ecdf; every multivariate
-distribution; `qmc.LatinHypercube`, PoissonDisk, MultivariateNormalQMC, MultinomialQMC, discrepancy,
-geometric_discrepancy, update_discrepancy and scale; and, in no brief yet, skewtest, kurtosistest, expectile, lmoment,
-sigmaclip, obrientransform, bws_test, poisson_means_test, bayes_mvs, mvsdist, sobol_indices.
+one kind of the stage table. Audited and continued by lane w765b (2026-12-23), NOT compiled or run, as further rows of
+the same kind (none added): page_trend_test, quantile_test's interval, weightedtau, somersd, chatterjeexi, crosstab and
+margins (`stats_ranks.json`, `stats_contingency.json`); the goodness-of-fit tests (`stats_goodness.json`); tukey_hsd and
+dunnett (`stats_multiple.json`); the binned and empirical statistics (`stats_bins.json`); wasserstein_distance_nd
+(`stats_shares.json`, 4,096 pairs of points: linprog's dual simplex body holds the whole dense program, on one thread);
+six distributions of vectors and seven of matrices (a file each, `x_prep/stats_vectors.mojo`, `stats_matrices.mojo`);
+qmc's scale and three discrepancies (`stats_qmc.json`) and `qmc.LatinHypercube` (`randstream.json` kind 3).
+STILL TO WRITE of `scipy.stats`: `qmc.PoissonDisk` (sequential dart throwing with a pool and a grid as state),
+`qmc.MultivariateNormalQMC` and `qmc.MultinomialQMC` (engines that hold arrays and take an engine object), the optimizers
+'random-cd' and 'lloyd' of every engine (refused in words), `vonmises_fisher` (its rvs is a rejection sampler, its fit a
+Bessel ratio's root); geometric_discrepancy's further metrics; cdf's maxpts and tolerances; arrays of parameters for
+the discrete distributions of vectors; and, in no brief yet, skewtest, kurtosistest, expectile, lmoment, sigmaclip,
+obrientransform, bws_test, poisson_means_test, bayes_mvs, mvsdist, sobol_indices, matrix_t, random_table,
+uniform_direction, normal_inverse_gamma.
 Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
 distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
 `function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not

@@ -24,7 +24,14 @@ the GPU or the CPU (`device=`).
 | Trimmed statistics | `stats.trim_mean`, `stats.trimboth`, `stats.trim1`, `stats.tmean`, `stats.tvar`, `stats.tstd`, `stats.tsem`, `stats.tmin`, `stats.tmax` |
 | Scores | `stats.zscore`, `stats.gzscore`, `stats.zmap`, `stats.percentileofscore` |
 | Angles and directions | `stats.circmean`, `stats.circvar`, `stats.circstd`, `stats.directional_stats` |
-| Entropy and distances of distributions | `stats.entropy`, `stats.differential_entropy`, `stats.wasserstein_distance`, `stats.energy_distance` |
+| Entropy and distances of distributions | `stats.entropy`, `stats.differential_entropy`, `stats.wasserstein_distance`, `stats.wasserstein_distance_nd`, `stats.energy_distance` |
+| Rank association | `stats.weightedtau`, `stats.somersd`, `stats.chatterjeexi`, `stats.page_trend_test` |
+| A sample against a distribution, or samples against each other | `stats.cramervonmises`, `stats.cramervonmises_2samp`, `stats.anderson_ksamp`, `stats.epps_singleton_2samp`, `stats.goodness_of_fit` |
+| Every pair of groups, or groups against a control | `stats.tukey_hsd`, `stats.dunnett` |
+| Counting and binning | `stats.contingency.crosstab`, `stats.contingency.margins`, `stats.binned_statistic`, `stats.binned_statistic_2d`, `stats.binned_statistic_dd`, `stats.cumfreq`, `stats.relfreq`, `stats.ecdf`, `stats.scoreatpercentile` |
+| Distributions of vectors | `stats.multivariate_normal`, `stats.multivariate_t`, `stats.dirichlet`, `stats.multinomial`, `stats.dirichlet_multinomial`, `stats.multivariate_hypergeom` |
+| Distributions of matrices | `stats.matrix_normal`, `stats.wishart`, `stats.invwishart`, `stats.ortho_group`, `stats.special_ortho_group`, `stats.unitary_group`, `stats.random_correlation` |
+| How evenly points fill a cube | `stats.qmc.discrepancy`, `stats.qmc.update_discrepancy`, `stats.qmc.geometric_discrepancy`, `stats.qmc.scale` |
 | Many p-values at once | `stats.false_discovery_control`, `stats.multipletests`, `stats.combine_pvalues` |
 | Resampled p-values | `PermutationMethod`, `MonteCarloMethod` (as `method=`) |
 | Ranks | `stats.rankdata`, `stats.tiecorrect` |
@@ -137,6 +144,25 @@ print(stats.zscore([1.0, 2.0, 3.0]))
 1 the maximum, so `mn, mx = res.minmax` works), the mean, the variance, the skewness and the kurtosis.
 `iqr` takes `rng=`, `scale=` (a number or `"normal"`) and `interpolation=`. `sem`, `iqr`, `f_oneway` and
 `kendalltau` take a tuple of axes, as in SciPy.
+
+## Distributions of vectors and matrices
+
+```python
+normal = stats.multivariate_normal([0, 0], [[2, 1], [1, 2]])
+normal.logpdf([[0, 0], [1, 1]])        # one value a point
+normal.cdf([0, 0])                     # the probability below the point
+normal.rvs(size=100, random_state=7)   # 100 points
+
+stats.wishart.mean(3, [[2, 1], [1, 2]])
+stats.dirichlet.rvs([1, 2, 3], size=2, random_state=7)
+```
+
+Every method is a function of the parameters, and `stats.multivariate_normal(mean, cov)` holds them, as in SciPy.
+`random_state` is an integer; the same one gives the same draws on every device. With none the draws are the same on every
+run; SciPy's change each time. The draws are not NumPy's.
+
+`cdf` integrates over a fixed set of 65,536 points, so its answer is an approximation. The discrete distributions take one
+vector of parameters and one number of trials a call. A singular covariance is served up to 128 dimensions.
 
 ## Permutation and Monte Carlo p-values
 
