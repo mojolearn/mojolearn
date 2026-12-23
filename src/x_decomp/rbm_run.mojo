@@ -22,12 +22,12 @@ RBM_STREAM_FLIP the feature `score_samples` turns over in each row.
 THE STEP'S BUFFERS are made once before the loop and written in place of nothing: each parameter has two buffers, one
 read and one written, swapped a step. No allocation inside the loop but the kit call's own word lists. No Python."""
 from x_decomp.cells import (
-    OP_ADD, OP_DRAW, OP_DRAW_SIGMOID, OP_FLIP_AT, OP_MINS, OP_SCALE, OP_SIGMOID_ADD, OP_SOFTPLUS_ADD, OP_SUB,
+    OP_ADD, OP_FLIP_AT, OP_MINS, OP_SCALE, OP_SIGMOID_ADD, OP_SOFTPLUS_ADD, OP_SUB,
 )
 from x_decomp.decomp_kit_run import DK_TAKE_ROWS, DKit
 from x_decomp.descriptor_schema import XD_DEV_EW, XD_DEV_GEMM, XD_EW, XD_GEMM, XD_RBM_PHASE
 from x_decomp.rbm_cells import (
-    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
+    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_SAMPLE, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
 )
 
 #: a uniform and a normal draw of the kit's stream (`rand_cell`'s kinds)
@@ -171,8 +171,8 @@ def rbm_step(kit: DKit, w: RbmWork, side: Int, v: Int, rows: Int, learning_rate:
 
 def rbm_start(mut kit: DKit, k: Int, d: Int, batch: Int, seed: Int) raises -> RbmModel:
     """A model before its first step: weights drawn from a normal of deviation 0.01, zero intercepts and chain."""
-    return RbmModel(kit.ew(OP_SCALE, kit.rand(k, d, seed, 0, _NORMAL), scalar=RBM_START_SCALE), kit.zeros(1, k), kit.zeros(1, d),
-                    kit.zeros(batch, k), 0)
+    return RbmModel(kit.ew(OP_SCALE, kit.rand(k, d, seed, 0, _NORMAL), scalar=RBM_START_SCALE), kit.zeros(1, k),
+                    kit.zeros(1, d), kit.zeros(batch, k), 0)
 
 
 def rbm_train(mut kit: DKit, x: Int, model: RbmModel, passes: Int, whole: Bool, learning_rate: Float64,
@@ -233,12 +233,27 @@ def rbm_hidden(mut kit: DKit, x: Int, weights: Int, hidden: Int) raises -> Int:
 
 
 def rbm_gibbs(mut kit: DKit, x: Int, weights: Int, hidden: Int, visible: Int, seed: Int, step: Int) raises -> Int:
-    """One Gibbs step from the visible rows of x: hidden samples, then visible ones, 0 or 1, rows x d."""
+    """One Gibbs step from the visible rows of x: hidden samples, then visible ones. The answer's rows x d cells are
+    bytes, 0 or 1, four a word (RBM_PHASE_SAMPLE): a matrix of `rbm_gibbs_words` words, to be copied and never read as
+    float32. Two products and two fused passes."""
     var n = kit.nrows(x)
-    var p = rbm_hidden(kit, x, weights, hidden)
-    var h = kit.ew(OP_DRAW, kit.rand(n, kit.ncols(p), seed, 2 * step + 2, _UNIFORM), p)
-    return kit.ew(OP_DRAW_SIGMOID, kit.rand(n, kit.ncols(x), seed, 2 * step + 1, _UNIFORM), kit.mm(h, weights),
-                  visible)
+    var d = kit.ncols(x)
+    var k = kit.nrows(weights)
+    var act = _word(kit, kit.mm(x, weights, tb=True))
+    var on = _output(kit, n, k)
+    var p = _word(kit, _output(kit, n, k))
+    _ = kit.xd(XD_RBM_PHASE, List[Int](), [RBM_PHASE_HIDDEN, act, _word(kit, hidden), p, _word(kit, on), 0, 0, 0, 0, 0,
+                                           n, n, k, d, seed, 2 * step + 2], [0.0])
+    var pull = _word(kit, kit.mm(on, weights))
+    var answer = _output(kit, 1, rbm_gibbs_words(n, d))
+    _ = kit.xd(XD_RBM_PHASE, List[Int](), [RBM_PHASE_SAMPLE, pull, _word(kit, visible), _word(kit, answer), 0, 0, 0, 0,
+                                           0, 0, n, n, k, d, seed, 2 * step + 1], [0.0])
+    return answer
+
+
+def rbm_gibbs_words(rows: Int, d: Int) -> Int:
+    """The words of `rbm_gibbs`' answer: a byte a cell."""
+    return (rows * d + 3) // 4
 
 
 def rbm_pseudo_likelihood(mut kit: DKit, x: Int, weights: Int, hidden: Int, visible: Int, seed: Int) raises -> Int:

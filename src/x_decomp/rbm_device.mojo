@@ -9,8 +9,9 @@ from x_decomp.descriptor_ops import xd_float
 from x_decomp.descriptor_schema import xd_dim
 from x_decomp.device import TPB, _blocks, xd_ctx
 from x_decomp.rbm_cells import (
-    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_OPERANDS, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
-    rbm_column_part, rbm_hidden_cell, rbm_intercept_cell, rbm_parts_sum, rbm_visible_cell, rbm_weight_cell,
+    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_OPERANDS, RBM_PHASE_SAMPLE, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS,
+    RbmU32, rbm_blocks, rbm_column_part, rbm_hidden_cell, rbm_intercept_cell, rbm_parts_sum, rbm_sample_word,
+    rbm_visible_cell, rbm_weight_cell,
 )
 from x_decomp.resident import _ptr
 
@@ -20,6 +21,13 @@ def rbm_visible_kernel(act: F32Ptr, visible: F32Ptr, v_neg: F32Ptr, count: Int32
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(count):
         rbm_visible_cell(act, visible, v_neg, i, Int(d), seed, stream)
+
+
+def rbm_sample_kernel(act: F32Ptr, visible: F32Ptr, answer: RbmU32, count: Int32, cells: Int32, d: Int32, seed: UInt32,
+                      stream: UInt32):
+    var w = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if w < Int(count):
+        rbm_sample_word(act, visible, answer, w, Int(cells), Int(d), seed, stream)
 
 
 def rbm_hidden_kernel(act: F32Ptr, hidden: F32Ptr, h_neg: F32Ptr, chain: F32Ptr, count: Int32, k: Int32, seed: UInt32,
@@ -90,6 +98,13 @@ def rbm_phase_device(p: List[Int], floats: Int) raises -> Int:
             _ptr(p[1], count), _ptr(p[2], d), _ptr(p[3], count), Int32(count), Int32(d), seed, stream,
             grid_dim=_blocks(count), block_dim=TPB)
         return count
+    if phase == RBM_PHASE_SAMPLE:
+        var cells = xd_dim(batch * d)
+        var count = (cells + 3) // 4
+        ctx.enqueue_function[rbm_sample_kernel](
+            _ptr(p[1], cells), _ptr(p[2], d), _ptr(p[3], count).bitcast[UInt32](), Int32(count), Int32(cells),
+            Int32(d), seed, stream, grid_dim=_blocks(count), block_dim=TPB)
+        return cells
     if phase == RBM_PHASE_HIDDEN:
         var count = xd_dim(batch * k)
         ctx.enqueue_function[rbm_hidden_kernel](

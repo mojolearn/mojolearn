@@ -11,6 +11,8 @@ THE PHASES of the table's XD_RBM_PHASE (x_decomp/descriptor_schema.mojo) and the
   RBM_PHASE_WEIGHTS     [weights, positive, negative, weights']          weights' = weights + rate (positive - negative)
   RBM_PHASE_INTERCEPTS  [h_pos, h_neg, v_pos, v_neg, hidden, visible, hidden', visible', parts]
                         each intercept + rate (its column's sum over the batch's rows less the chain's)
+  RBM_PHASE_SAMPLE      [v_act (batch x d), visible, answer]             RBM_PHASE_VISIBLE's samples as bytes 0 / 1, four
+                                                                         a word (gibbs' answer, never read as numbers)
 A column's sum is one chain a block of FOLD_BLOCK rows, the batch's rows and then the chain's taken off, and the blocks'
 partials ascending; `parts` holds the partials, `rbm_blocks` x (k + d)."""
 from checks.numerics import ftz, identical_mul_add, identical_sigmoid
@@ -20,6 +22,9 @@ comptime RBM_PHASE_VISIBLE = 0
 comptime RBM_PHASE_HIDDEN = 1
 comptime RBM_PHASE_WEIGHTS = 2
 comptime RBM_PHASE_INTERCEPTS = 3
+comptime RBM_PHASE_SAMPLE = 4
+#: a packed answer's words
+comptime RbmU32 = MutPointer[UInt32, MutAnyOrigin]
 #: operand words of XD_RBM_PHASE (a phase leaves those it does not name 0)
 comptime RBM_PHASE_OPERANDS = 9
 
@@ -31,9 +36,26 @@ def rbm_blocks(rows: Int, batch: Int) -> Int:
 
 
 @always_inline
-def rbm_visible_cell(act: F32Ptr, visible: F32Ptr, v_neg: F32Ptr, i: Int, d: Int, seed: UInt32, stream: UInt32):
+def _visible_on(act: F32Ptr, visible: F32Ptr, i: Int, d: Int, seed: UInt32, stream: UInt32) -> Bool:
     var p = ftz(identical_sigmoid(add(act.unsafe_load(i), visible.unsafe_load(i % d))))
-    v_neg.unsafe_store(i, Float32(1.0 if rand_cell(i, seed, stream, 0) < p else 0.0))
+    return rand_cell(i, seed, stream, 0) < p
+
+
+@always_inline
+def rbm_visible_cell(act: F32Ptr, visible: F32Ptr, v_neg: F32Ptr, i: Int, d: Int, seed: UInt32, stream: UInt32):
+    v_neg.unsafe_store(i, Float32(1.0 if _visible_on(act, visible, i, d, seed, stream) else 0.0))
+
+
+@always_inline
+def rbm_sample_word(act: F32Ptr, visible: F32Ptr, answer: RbmU32, w: Int, cells: Int, d: Int, seed: UInt32,
+                    stream: UInt32):
+    """Word w of the packed samples: cells 4 w .. 4 w + 3, one byte each from the low byte up."""
+    var word = UInt32(0)
+    for q in range(4):  # small-loop(the word's bytes)
+        var i = 4 * w + q
+        if i < cells and _visible_on(act, visible, i, d, seed, stream):
+            word |= UInt32(1) << UInt32(8 * q)
+    answer.unsafe_store(w, word)
 
 
 @always_inline

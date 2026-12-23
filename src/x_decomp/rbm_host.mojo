@@ -7,8 +7,8 @@ from x_decomp.descriptor_ops import xd_f32, xd_float
 from x_decomp.descriptor_schema import xd_dim
 from x_decomp.host import EW_CHUNK, xd_parallel
 from x_decomp.rbm_cells import (
-    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_OPERANDS, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS, rbm_blocks,
-    rbm_hidden_cell, rbm_intercept_cell, rbm_parts_sum, rbm_visible_cell, rbm_weight_cell,
+    RBM_PHASE_HIDDEN, RBM_PHASE_INTERCEPTS, RBM_PHASE_OPERANDS, RBM_PHASE_SAMPLE, RBM_PHASE_VISIBLE, RBM_PHASE_WEIGHTS,
+    rbm_blocks, rbm_hidden_cell, rbm_intercept_cell, rbm_parts_sum, rbm_sample_word, rbm_visible_cell, rbm_weight_cell,
 )
 
 
@@ -77,6 +77,17 @@ def rbm_phase_host(p: List[Int], floats: Int) raises -> Int:
 
         xd_parallel(visible, (count + EW_CHUNK - 1) // EW_CHUNK)
         return count
+    if phase == RBM_PHASE_SAMPLE:
+        var cells = batch * d
+        var count = (cells + 3) // 4
+        var answer = c.bitcast[UInt32]()
+
+        def sample(t: Int) {imm a, imm b, imm answer, imm count, imm cells, imm d, imm seed, imm stream}:
+            for i in range(t * EW_CHUNK, min(count, (t + 1) * EW_CHUNK)):  # native data loop (this task's words)
+                rbm_sample_word(a, b, answer, i, cells, d, seed, stream)
+
+        xd_parallel(sample, (count + EW_CHUNK - 1) // EW_CHUNK)
+        return cells
     var e = xd_f32(p[4])
     if phase == RBM_PHASE_HIDDEN:
         var count = batch * k

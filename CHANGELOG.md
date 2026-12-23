@@ -185,7 +185,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `mode='distance'`. `transform` returns `indptr`, `indices` and `data`.
 - **`BernoulliRBM`** (`sklearn.neural_network`): `fit`, `partial_fit`, `transform`, `gibbs` and `score_samples` by
   scikit-learn's update rule, on the GPU too. A saved model carries the chain `partial_fit` goes on from. Without a
-  `random_state` a fit is the same every time. `gibbs` returns 0 and 1 in float32, its own next input.
+  `random_state` a fit is the same every time. `gibbs` returns a boolean array and takes one.
 - **`metrics.pairwise.PAIRWISE_DISTANCE_FUNCTIONS` and `PAIRWISE_KERNEL_FUNCTIONS`**, the tables behind scikit-learn's
   `distance_metrics()` and `kernel_metrics()`: metric name to function name.
 - **`NeighborhoodComponentsAnalysis`** (`sklearn.neighbors`): every `init` (an array too), `warm_start`, `max_iter` and
