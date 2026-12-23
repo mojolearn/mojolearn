@@ -864,6 +864,9 @@ training/checks/byte_lm_codec_check.mojo	training/sabotage/lm2b_named_column_str
 # Python door, which now calls the same body) and Sequential.load_state_dict with a path
 # C smoke: capi/tests/smoke_p3nn1b.h's safetensors case (the loaded tensor against the file's values) catches it
 checks/native_tests/session_weights_check.mojo	autograd/sabotage/nn1b_weights_offset.patch
+# w712a-names-split: autograd/session_weights_load.mojo ends a tensor's name at U+001F, as the joined form did;
+# test_weights_named_arrays and capi/tests/smoke_p3nn1b.h's named case FAIL
+checks/native_tests/session_weights_check.mojo	autograd/sabotage/w712a_names_split.patch
 # ---- p1b (lane P1b MULTI-GPU-REST, 2026-12-07): the multi-GPU drivers in core (parallel/parallel_drive.mojo). Driver
 # checks/native_tests/parallel_drive_check.mojo (host column: the merges and the device admission every function and
 # holder of parallel_ensemble, parallel_forecasting, parallel_gaussian_process, parallel_graph, parallel_preprocessing,

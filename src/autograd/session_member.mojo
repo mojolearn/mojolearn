@@ -1062,7 +1062,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         # ops door:892 (lane nn1b): load_weights(path, names, *, source=None): the records are built in core
         # (autograd/session_weights_load.mojo; the door calls the same body for a path): a path's safetensors
         # checkpoint, or (source='torch', path None) the caller's named arrays; answers the handles in the order given
-        var names = a.texts(1)
+        var names = a.value(1)
         var source = String("") if a.nil(2) else a.text(2)
         var path_given = not a.nil(0)
         var handles = List[Int]()
