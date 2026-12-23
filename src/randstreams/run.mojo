@@ -19,12 +19,16 @@ from std.memory import bitcast
 from randstreams.stream import RandStream, rs_stream
 from randstreams.fill import rs_fill_host, rs_fill_int_host, rs_permutation_host
 from randstreams.qmc import latin_fill_host, qmc_fill_words_host
+from randstreams.qmc_improve import QiF32P, qmc_improve_host
 
 comptime RS_RUN_DRAW = 1
 comptime RS_RUN_INT = 2
 comptime RS_RUN_PERM = 3
 comptime RS_RUN_QMC = 4
 comptime RS_RUN_LATIN = 5  # lane w765b: one Latin hypercube (n, d, table, table_words, out)
+#: audit w769: the n x d points at `out` improved in place (kind: randstreams/qmc_improve.mojo's word; seed; first: the
+#: engine's point count before the draw)
+comptime RS_RUN_IMPROVE = 6
 
 comptime RS_REQUEST_WORDS = 13
 
@@ -130,5 +134,7 @@ def rs_run_host(address: Int, count: Int) raises:
                             MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out))
     elif q.op == RS_RUN_LATIN:
         latin_fill_host(q.d, q.table, q.table_words, q.n, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out))
+    elif q.op == RS_RUN_IMPROVE:
+        qmc_improve_host(q.kind, QiF32P(unsafe_from_address=q.out), q.n, q.d, q.seed, q.first)
     else:
         raise Error("RuntimeError: unknown randstreams request " + String(q.op))

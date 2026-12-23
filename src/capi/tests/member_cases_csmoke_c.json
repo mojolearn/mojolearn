@@ -537,10 +537,10 @@
      "refusal": {"text": "ValueError: randstreams: Sobol needs 1 <= d <= 37, got 38"}},
 
     {"name": "p3rand_qmc_sobol_lloyd",
-     "fixture": "capi/tests/smoke_p3rand.h:420-429 p3r_qmc: Sobol(2, optimization='lloyd') refused (randstreams_door.mojo:445-446)",
+     "fixture": "Sobol(2, optimization='loyd'): a word that names no optimization is refused in SciPy's words (stats/_qmc.py `_select_optimizer`); 'lloyd' and 'random-cd' are served (member_cases_w769.json)",
      "estimator": "Sobol",
-     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "optimization", "kind": "str", "value": "lloyd"}],
-     "refusal": {"text": "ValueError: Sobol: optimization must be None; 'random-cd' and 'lloyd' are not offered"}},
+     "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "optimization", "kind": "str", "value": "loyd"}],
+     "refusal": {"text": "ValueError: 'loyd' is not a valid optimization method. It must be one of {'random-cd', 'lloyd'}"}},
 
     {"name": "p3rand_copulas_gaussian_rvs",
      "fixture": "capi/tests/smoke_p3rand.h:475-500 p3r_copulas: GaussianCopula(corr=0.6).rvs(nobs=50, random_state=3): 100 values (nobs x k_dim) in [0, 1]; random_state 3 again the same bits; 4 other bits",

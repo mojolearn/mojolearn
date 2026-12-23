@@ -25,6 +25,7 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, disnan, dlt, dgt, deq, dneg,
     dabs, dfrom_int, dfrom_f32, dmin, dmax,
 )
+from core.discrepancy_d64 import cd_own, cd_pair
 
 comptime SJ_BASE = SZ_BASE + SZ_N
 comptime SJ_SCALE = SJ_BASE + 0
@@ -97,10 +98,10 @@ def sj_inside_unit(t: Int, f: FP, q: IP):
 @always_inline
 def _single[METHOD: Int](x: D64) -> D64:
     """A point's own factor for one coordinate."""
-    var z = dsub(x, D64_HALF)
     comptime if METHOD == SJD_CENTERED:
-        return dadd(D64_ONE, dmul(D64_HALF, dsub(dabs(z), dmul(z, z))))
+        return cd_own(x)
     elif METHOD == SJD_MIXTURE:
+        var z = dsub(x, D64_HALF)
         return dsub(_over(5, 3), dmul(_over(1, 4), dadd(dabs(z), dmul(z, z))))
     elif METHOD == SJD_STAR:
         return dsub(D64_ONE, dmul(x, x))
@@ -111,15 +112,15 @@ def _single[METHOD: Int](x: D64) -> D64:
 @always_inline
 def _pair[METHOD: Int](x: D64, y: D64) -> D64:
     """A pair's factor for one coordinate."""
-    var gap = dabs(dsub(x, y))
-    var zx = dabs(dsub(x, D64_HALF))
-    var zy = dabs(dsub(y, D64_HALF))
     comptime if METHOD == SJD_CENTERED:
-        return dadd(D64_ONE, dmul(D64_HALF, dsub(dadd(zx, zy), gap)))
+        return cd_pair(x, y)
     elif METHOD == SJD_WRAP:
+        var gap = dabs(dsub(x, y))
         return dsub(_over(3, 2), dmul(gap, dsub(D64_ONE, gap)))
     elif METHOD == SJD_MIXTURE:
-        var r = dsub(_over(15, 8), dmul(_over(1, 4), dadd(zx, zy)))
+        var gap = dabs(dsub(x, y))
+        var sides = dadd(dabs(dsub(x, D64_HALF)), dabs(dsub(y, D64_HALF)))
+        var r = dsub(_over(15, 8), dmul(_over(1, 4), sides))
         return dadd(dsub(r, dmul(_over(3, 4), gap)), dmul(D64_HALF, dmul(gap, gap)))
     else:
         return dsub(D64_ONE, dmax(x, y))

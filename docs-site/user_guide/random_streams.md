@@ -119,6 +119,10 @@ the same methods. Both live in `mojolearn.stats.qmc`, where SciPy keeps them.
 equal intervals of every column. With `strength=2`, `n` must be the square of a prime, and the points spread evenly over
 every two columns as well.
 
+Each engine takes `optimization=`: `'random-cd'` exchanges coordinates of its points where that lowers the centered
+discrepancy, and `'lloyd'` moves the points toward the centres of their Voronoi cells (2 to 4 dimensions). `integrate.qmc_quad`
+takes any of the three engines made without it.
+
 The points are float32: a Sobol coordinate is its sequence word truncated to 24 bits, so the first `2**24` points keep
 their balance in every coordinate. `bits=` (1 to 32, 30 by default as in SciPy) bounds the sequence to `2**bits`
 points; with up to 24 bits every coordinate is a multiple of `2**-bits`. `random(n, workers=-1)` takes SciPy's

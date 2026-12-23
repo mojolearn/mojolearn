@@ -68,7 +68,7 @@ of its estimators calls THIS library's member entry on this store's state (core/
 take this one word.
 
 SECOND BINARY: compiled into the C library only (it imports the C library's column constant); its state store is a
-process slot by name, `MojolearnRandStreamMemberStoreV6` (core/member_store.mojo): a second C library in the process has its own store and
+process slot by name, `MojolearnRandStreamMemberStoreV7` (core/member_store.mojo): a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). Nothing here publishes a
 member entry. The bodies it calls are the Python images' too; they keep no state but the device context slot of the
 GPU image (randstreams/device.mojo `_RS_DEVCTX_SLOT`, one per binding name: the C library's GPU column compiles its
@@ -100,6 +100,8 @@ from randstreams.device import rs_run_device
 from randstreams.fill import RS_UNIFORM, RS_NORMAL, RS_EXPONENTIAL, RS_GAMMA
 from randstreams.qmc import QmcTable, sobol_table, halton_table, QMC_SOBOL, QMC_HALTON
 from randstreams.qmc import latin_table, LATIN_MAX_DIM
+from randstreams.qmc_improve import QMC_AS_DRAWN, qmc_improve_admit
+from randstreams.run import RS_RUN_IMPROVE
 from randstreams.stream_admit import (
     RS_TWO_POW_32, rs_draw_who, rs_check_stream_state, rs_draw_params, rs_shape_count, rs_integers_range,
     rs_permutation_count, rs_load_state_check, rs_qmc_take, rs_qmc_base2_count, rs_qmc_forward_check,
@@ -147,6 +149,9 @@ comptime QMC_W_BITS = 9     # Sobol: bits (None packed as 30, SciPy's default)
 comptime QMC_WORDS = 9      # Halton's count; Sobol's is QMC_WORDS + 1 (bits)
 comptime QMC_BITS_DEFAULT = 30
 comptime QMC_W_STRENGTH = 9  # LatinHypercube: strength, 1 or 2 (its count is Sobol's)
+#: optimization, randstreams/qmc_improve.mojo's word: the last one of each engine (Halton has no word of its own at 9)
+comptime QMC_W_IMPROVE = 10
+comptime QMC_W_IMPROVE_HALTON = 9
 #: a Latin hypercube engine draws a hypercube a call: its point count has no end of its own
 comptime QMC_LATIN_LIMIT = 9007199254740992
 
@@ -251,12 +256,15 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
     # lane w560-array-params: the element type choice's last answer of an array a is written in (a's own)
     var choice_dtype: Int
+    # audit w769: what an engine does with a sample after it is drawn (randstreams/qmc_improve.mojo's word)
+    var improve: Int
 
     def __init__(out self):
         self.turn_lock = List[Int64](length=1, fill=Int64(0))
         self.words64 = List[UInt64]()
         self.choice_words = False
         self.choice_dtype = MEMBER_F64
+        self.improve = QMC_AS_DRAWN
         self.notices = List[Float64]()
         self.kind = 0
         self.seed = 0
@@ -278,8 +286,8 @@ struct RandStreamSlot(Copyable, Movable, Defaultable):
 # FREE's state is freed after the unlock). V3: the store became MemberStoreTable[RandStreamSlot] (generation / live
 # moved from the slot to the store's cell); name and version moved together. V4: the state gained `turn_lock`. V5 (lane
 # w530-t18): the state gained `words64`, `choice_words` and `notices`. V6 (lane w560-array-params): the state gained
-# `choice_dtype`.
-comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV6", 6, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
+# `choice_dtype`. V7 (audit w769): the state gained `improve`.
+comptime _STORE = MemberStore[RandStreamSlot, "MojolearnRandStreamMemberStoreV7", 7, "RANDSTREAM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[RandStreamSlot, MutUntrackedOrigin]
 
 
@@ -613,6 +621,7 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
     if slot[].kind == RANDSTREAM_KIND_SOBOL and n > 0 and first + n > slot[].limit:
         raise _sobol_maxn(slot, n)
     rs_qmc_take(first, n, slot[].limit, who)
+    qmc_improve_admit(slot[].improve, n, slot[].d)
     slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
     if n > 0:
         var q = RsRequest(RS_RUN_QMC)
@@ -625,7 +634,23 @@ def _qmc_draw(slot: _SlotPtr, n: Int, who: String) raises:
         q.table_words = len(slot[].table)
         q.out = Int(slot[].values.unsafe_ptr())
         _rs_run(q)
+        _improved(slot, first, n)
     slot[].generated = first + n
+
+
+def _improved(slot: _SlotPtr, first: Int, n: Int) raises:
+    """The n points just drawn, after the engine's `optimization` (one compare for an engine without). Its random choices
+    are the engine's seed's and the place `first`'s, so the same call of the same engine makes the same ones."""
+    if slot[].improve == QMC_AS_DRAWN:
+        return
+    var q = RsRequest(RS_RUN_IMPROVE)
+    q.n = n
+    q.d = slot[].d
+    q.kind = slot[].improve
+    q.seed = slot[].seed
+    q.first = UInt64(first)
+    q.out = Int(slot[].values.unsafe_ptr())
+    _rs_run(q)
 
 
 def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
@@ -633,6 +658,7 @@ def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
     stands where random(n) would, and reset starts again)."""
     var first = slot[].generated
     rs_qmc_take(first, n, slot[].limit, who)
+    qmc_improve_admit(slot[].improve, n, slot[].d)
     var table = latin_table(slot[].d, Int(slot[].table[0]), slot[].table[1] != 0, slot[].seed, UInt64(first), n)
     slot[].values = List[Float32](unsafe_uninit_length=n * slot[].d)
     if n > 0:
@@ -643,12 +669,35 @@ def _latin_draw(slot: _SlotPtr, n: Int, who: String) raises:
         q.table_words = len(table.words)
         q.out = Int(slot[].values.unsafe_ptr())
         _rs_run(q)
+        _improved(slot, first, n)
     _ = len(table.words)  # read through its address by the run: named past it
     slot[].generated = first + n
 
 
 #: The seeds of the engines made from an engine (`qmc_engine_tables`): draws of this stream of its own seed.
 comptime RS_TAG_SPAWN: UInt64 = 0x59A3000000000001
+
+
+def _spawned(spawn: RandStream, k: Int) -> UInt64:
+    """The seed of the k-th engine made from one."""
+    return (UInt64(rs_u32_at(spawn, UInt64(2 * k + 1))) << 32) | UInt64(rs_u32_at(spawn, UInt64(2 * k)))
+
+
+def _latin_tables(slot: _SlotPtr, n: Int, count: Int, mut tables: List[QmcTable]) raises -> Int:
+    """`qmc_engine_tables` of a LatinHypercube: each estimate a hypercube of n points of its own, the first the one random(n)
+    would draw, the others of new engines of its strength, scrambled (SciPy's). The first point is 0: a table is one
+    hypercube."""
+    var d = slot[].d
+    var strength = Int(slot[].table[0])
+    var first = slot[].generated
+    rs_qmc_take(first, n, slot[].limit, _qmc_who(slot, "random"))
+    tables.append(latin_table(d, strength, slot[].table[1] != 0, slot[].seed, UInt64(first), n))
+    slot[].generated = first + n
+    slot[].state[3] = Int64(slot[].generated)
+    var spawn = rs_stream(slot[].seed, RS_TAG_SPAWN)
+    for k in range(1, count):  # driver-loop: over the engines (one an estimate)
+        tables.append(latin_table(d, strength, True, _spawned(spawn, k), UInt64(0), n))
+    return 0
 
 
 def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, count: Int,
@@ -664,12 +713,16 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
     if state != 0:
         var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
         kind = slot[].kind
-        if kind != RANDSTREAM_KIND_SOBOL and kind != RANDSTREAM_KIND_HALTON:
-            raise Error("NotImplementedError: qmc_quad: a " + randstream_kind_name(kind) + " engine is not served; pass a "
-                        + "Sobol or a Halton engine")
         d = slot[].d
         seed = slot[].seed
         first = slot[].generated
+        if slot[].improve != QMC_AS_DRAWN:
+            raise Error("NotImplementedError: qmc_quad: an engine with optimization is not served, since the points are made "
+                        + "where they are integrated; make it with optimization=None")
+        if kind == RANDSTREAM_KIND_LATIN:
+            return _latin_tables(slot, n, count, tables)
+        if kind != RANDSTREAM_KIND_SOBOL and kind != RANDSTREAM_KIND_HALTON:
+            raise Error("TypeError: `qrng` must be an instance of scipy.stats.qmc.QMCEngine.")
         if kind == RANDSTREAM_KIND_SOBOL and first + n > slot[].limit:
             raise _sobol_maxn(slot, n)
         rs_qmc_take(first, n, slot[].limit, _qmc_who(slot, "random"))
@@ -681,7 +734,7 @@ def qmc_engine_tables(state: Int, kind_in: Int, d_in: Int, bits: Int, n: Int, co
         tables.append(sobol_table(d, True, seed, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, seed))
     var spawn = rs_stream(seed, RS_TAG_SPAWN)
     for k in range(1, count):  # driver-loop: over the engines (one an estimate)
-        var own = (UInt64(rs_u32_at(spawn, UInt64(2 * k + 1))) << 32) | UInt64(rs_u32_at(spawn, UInt64(2 * k)))
+        var own = _spawned(spawn, k)
         tables.append(sobol_table(d, True, own, bits) if kind == RANDSTREAM_KIND_SOBOL else halton_table(d, True, own))
     return first
 
@@ -790,6 +843,7 @@ def _new(call: _CallPtr) raises:
         slot.d = d
         slot.seed = seed
         slot.limit = Int(table.limit)
+        slot.improve = Int(w.word(QMC_W_IMPROVE if kind == RANDSTREAM_KIND_SOBOL else QMC_W_IMPROVE_HALTON, 0.0))
         swap(slot.table, table.words)
         slot.generated = 0
     elif kind == RANDSTREAM_KIND_LATIN:
@@ -802,6 +856,7 @@ def _new(call: _CallPtr) raises:
         # (its permutations are drawn whether the points are scrambled within their cells or not)
         slot.seed = _qmc_seed(w, kind, True)
         slot.limit = QMC_LATIN_LIMIT
+        slot.improve = Int(w.word(QMC_W_IMPROVE, 0.0))
         # what a call builds its table from (randstreams/qmc.mojo `latin_table`): the strength, scramble
         slot.table = [UInt32(Int(w.word(QMC_W_STRENGTH, 1.0))), UInt32(1 if w.word(QMC_W_SCRAMBLE, 1.0) != 0.0 else 0)]
         slot.generated = 0
