@@ -1,0 +1,64 @@
+{
+ "source": "lane w733 (2026-12-23): a model file of a replaced format is refused by its version, in words that name the format found and the one read (src/core/archive_words.mojo archive_replaced_by). A file of today is given the older format's name by hand: the text of the member 'format' starts 128 bytes after its name in the archive (the array's header) and holds four bytes a character, so the version digit of a tag of n characters is the byte 128 + 4 (n - 1) after the name. The member's checksum is changed with it, or the archive's own check would refuse the bytes before the format is read: CRC-32 is linear, so a digit exclusive-ored with m, followed by its character's three zero bytes, changes the checksum by a constant of m alone: 12b5afee for 3 ('2' to '1'), 256b5fdc for 6 ('4' to '2'), 9dd738b9 for 7 ('4' to '3'); it stands little-endian in the archive's directory, 30 bytes before the name's last occurrence (40 before its end). The replaced formats held other members than the renamed file does: the refusal reads the format alone.",
+ "cases": [
+  {"name": "w733_linear_1_file_refused",
+   "fixture": "LinearRegression on y = 1 + 2 x at x = 0, 1, 2: the file saved is mojolearn-linear-2 and loads, answering 7 at x = 3; named mojolearn-linear-1 it is refused",
+   "estimator": "LinearRegression",
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 1, 2]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 3, 5]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-linear-2"}]},
+     {"load": "$blob", "as": "$whole"},
+     {"method": "predict", "on": "$whole", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 1, "data": [3]}], "expect": [{"values": [7], "tolerance": 1e-5}]},
+     {"damage": "$blob", "flip": 196, "mask": 3, "after": "format.npy", "as": "$named"},
+     {"damage": "$named", "flip": -40, "mask": [238, 175, 181, 18], "after": "format.npy", "last": true, "as": "$old"},
+     {"load": "$old", "as": "$l", "refusal": {"contains": "the model file is mojolearn-linear-1; this library reads mojolearn-linear-2"}}
+   ]},
+  {"name": "w733_iforest_1_file_refused",
+   "fixture": "IsolationForest(n_estimators=2, max_samples=6, random_state=0) on six rows: the file saved is mojolearn-iforest-2 and loads; named mojolearn-iforest-1 (which held the training rows) it is refused",
+   "estimator": "IsolationForest", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_samples", "kind": "int", "value": 6}, {"param": "random_state", "kind": "int", "value": 0}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0.0, 1.0, 1.0, 0.5, 2.0, 2.5, 3.0, 0.25, 4.0, 4.5, 9.0, 9.5]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-iforest-2"}]},
+     {"load": "$blob", "as": "$whole"},
+     {"damage": "$blob", "flip": 200, "mask": 3, "after": "format.npy", "as": "$named"},
+     {"damage": "$named", "flip": -40, "mask": [238, 175, 181, 18], "after": "format.npy", "last": true, "as": "$old"},
+     {"load": "$old", "as": "$l", "refusal": {"contains": "the model file is mojolearn-iforest-1; this library reads mojolearn-iforest-2"}}
+   ]},
+  {"name": "w733_umap_1_file_refused",
+   "fixture": "UMAP(n_neighbors=3, init='random', n_epochs=5) on the points 0, 1, 3, 7 of a line: the file saved is mojolearn-umap-2 and loads; named mojolearn-umap-1 (which held no graph) it is refused",
+   "estimator": "UMAP", "construct": [{"param": "n_neighbors", "kind": "int", "value": 3}, {"param": "init", "kind": "str", "value": "random"}, {"param": "n_epochs", "kind": "int", "value": 5}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-umap-2"}]},
+     {"load": "$blob", "as": "$whole"},
+     {"damage": "$blob", "flip": 188, "mask": 3, "after": "format.npy", "as": "$named"},
+     {"damage": "$named", "flip": -40, "mask": [238, 175, 181, 18], "after": "format.npy", "last": true, "as": "$old"},
+     {"load": "$old", "as": "$l", "refusal": {"contains": "the model file is mojolearn-umap-1; this library reads mojolearn-umap-2"}}
+   ]},
+  {"name": "w733_hdbscan_2_and_3_files_refused",
+   "fixture": "HDBSCAN(min_cluster_size=2, min_samples=1, allow_single_cluster=True, prediction_data=True) on three rows: the file saved is mojolearn-hdbscan-4 and loads; named mojolearn-hdbscan-3 (no spanning tree) or mojolearn-hdbscan-2 (no cluster centers either) it is refused",
+   "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 2}, {"param": "min_samples", "kind": "int", "value": 1}, {"param": "allow_single_cluster", "kind": "bool", "value": true}, {"param": "prediction_data", "kind": "bool", "value": true}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [4.0, 2.0, 0.4, 2.0, 5.0, 1.0, 0.4, 1.0, 3.0]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-hdbscan-4"}]},
+     {"load": "$blob", "as": "$whole"},
+     {"damage": "$blob", "flip": 200, "mask": 7, "after": "format.npy", "as": "$named3"},
+     {"damage": "$named3", "flip": -40, "mask": [185, 56, 215, 157], "after": "format.npy", "last": true, "as": "$old3"},
+     {"load": "$old3", "as": "$l3", "refusal": {"contains": "the model file is mojolearn-hdbscan-3; this library reads mojolearn-hdbscan-4"}},
+     {"damage": "$blob", "flip": 200, "mask": 6, "after": "format.npy", "as": "$named2"},
+     {"damage": "$named2", "flip": -40, "mask": [220, 95, 107, 37], "after": "format.npy", "last": true, "as": "$old2"},
+     {"load": "$old2", "as": "$l2", "refusal": {"contains": "the model file is mojolearn-hdbscan-2; this library reads mojolearn-hdbscan-4"}}
+   ]},
+  {"name": "w733_knn_1_file_refused",
+   "fixture": "NearestNeighbors(n_neighbors=1) on x = 0, 1, 2: the file saved is mojolearn-knn-2 and loads; named mojolearn-knn-1 it is refused",
+   "estimator": "NearestNeighbors", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 1, 2]}]},
+     {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-knn-2"}]},
+     {"load": "$blob", "as": "$whole"},
+     {"damage": "$blob", "flip": 184, "mask": 3, "after": "format.npy", "as": "$named"},
+     {"damage": "$named", "flip": -40, "mask": [238, 175, 181, 18], "after": "format.npy", "last": true, "as": "$old"},
+     {"load": "$old", "as": "$l", "refusal": {"contains": "the model file is mojolearn-knn-1; this library reads mojolearn-knn-2"}}
+   ]}
+ ]
+}
