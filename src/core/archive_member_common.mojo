@@ -70,7 +70,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.member_schema_types import (
-    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_ESTIMATOR_LIST,
+    SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_ATTR_FIT_COPIED,
 )
 from core.member_schema_text import schema_repr_text, schema_float_repr
 
@@ -640,6 +640,11 @@ struct ArchiveLoad(Movable):
     # meta word, the Python loader's `plan.ints[11]`, bindings/host_archive_native_door.mojo:725): -1 not in the
     # file (the record's own, False after the load), else 0 / 1 set on the loaded record (SCHEMA_ATTR_FIT_COPIED)
     var copied: Int
+    # the fit's y rank and its feature names with their convention (`ARCHIVE_FIT_RECORD`, `ARCHIVE_FIT_NAMES`), given to
+    # the loaded record by `archive_load_state`; False, none and 0 for a file without them
+    var y_matrix: Bool
+    var feature_names: List[String]
+    var feature_names_mode: Int
     # (leftovers3, lack-a3 doubt) parameters the Python package's loaded model holds as None where the C construction
     # needed a placeholder (ExponentialSmoothing's required endog, which the file does not hold: made with an empty
     # array, so a refit is refused in the fit's words): the loaded record names them None after the construction, so
@@ -660,6 +665,9 @@ struct ArchiveLoad(Movable):
         self.spec_index = -1
         self.spec_words = List[Float64]()
         self.copied = -1
+        self.y_matrix = False
+        self.feature_names = List[String]()
+        self.feature_names_mode = 0
         self.classes = 0
         self.class_counts = List[Int]()
         self.labels_dtype = -1
@@ -885,6 +893,69 @@ def archive_mark_class_codes(record: MemberSchemaRecord, mut members: List[Nativ
     if not holds_table:
         return
     archive_add_named(members, archive_i64_vector(String(ARCHIVE_CLASS_CODES), List[Int](length=1, fill=1)))
+
+
+#: What a fit left in the state's record and no format holds (`<i8` [3]): whether its y was a matrix (a predict of a fit
+#: on an n x 1 y answers n x 1), whether its input was copied (`input_copied_`), and the convention of its feature
+#: names; and the names themselves (a list of str; `feature_names_in_`, and the check of a later table's columns). A
+#: "mojolearn-meta-1" file and a state blob hold the same words in their own forms. Written only when one is set, so
+#: every other file is unchanged; a file without them loads with none.
+comptime ARCHIVE_FIT_RECORD = "fit_record"
+comptime ARCHIVE_FIT_NAMES = "fit_feature_names"
+
+
+def archive_mark_fit_record(record: MemberSchemaRecord, mut members: List[NativeArchiveMember]) raises:
+    """`ARCHIVE_FIT_RECORD` and `ARCHIVE_FIT_NAMES` of a fit that set one of them, each at its name's place. The copied
+    word only for a class that answers it. The one step every save takes after its format's members
+    (`archive_model_save`). Once per save: three tests for every other state."""
+    var copied = False
+    if record.copied and record.index >= 0:
+        ref e = schema_estimator_ref(record.index)[]
+        for k in range(len(e.attributes)):  # small-loop(the class's attributes, once per save of a copied input)
+            if e.attributes[k].source == SCHEMA_ATTR_FIT_COPIED:
+                copied = True
+                break
+    if not copied and not record.y_matrix and len(record.feature_names) == 0:
+        return
+    var words: List[Int] = [1 if record.y_matrix else 0, 1 if copied else 0, record.feature_names_mode]
+    archive_add_named(members, archive_i64_vector(String(ARCHIVE_FIT_RECORD), words))
+    if len(record.feature_names) == 0:
+        return
+    var values = List[List[UInt32]](capacity=len(record.feature_names))
+    for k in range(len(record.feature_names)):  # small-loop(the fit's column names, once per save)
+        var points = List[UInt32]()
+        for point in record.feature_names[k].codepoints():  # small-loop(one name's code points)
+            points.append(UInt32(Int(point)))
+        values.append(points^)
+    archive_add_named(members, archive_unicode(String(ARCHIVE_FIT_NAMES), values))
+
+
+def archive_load_fit_record(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], saved: String) raises:
+    """`archive_mark_fit_record`'s members back into the load (`archive_load_state` gives them to the record), refused in
+    words when malformed. Once per load: one scan of the member names for a file without them."""
+    var at = native_archive_field_index(members, String(ARCHIVE_FIT_RECORD))
+    if at < 0:
+        return
+    ref mark = members[at]
+    if mark.layout.kind != 0 or mark.layout.dtype != "<i8" or mark.layout.count != 3:
+        raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold a malformed fit record ('"
+            + String(ARCHIVE_FIT_RECORD) + "'): three int64 words are expected")
+    for k in range(3):  # small-loop(the three words)
+        if archive_i64(mark, k) != 0 and archive_i64(mark, k) != 1:
+            raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold a malformed fit record ('"
+                + String(ARCHIVE_FIT_RECORD) + "'): word " + String(k) + " is " + String(archive_i64(mark, k)))
+    load.y_matrix = archive_i64(mark, 0) != 0
+    if archive_i64(mark, 1) != 0:
+        load.copied = 1
+    load.feature_names_mode = archive_i64(mark, 2)
+    var names_at = native_archive_field_index(members, String(ARCHIVE_FIT_NAMES))
+    if names_at < 0:
+        return
+    if members[names_at].layout.kind != 1 or len(members[names_at].texts) < members[names_at].layout.count:
+        raise Error("ValueError: mojolearn: the model bytes of a " + saved + " hold feature names that are no list of "
+            + "str ('" + String(ARCHIVE_FIT_NAMES) + "')")
+    for k in range(members[names_at].layout.count):  # small-loop(the fit's column names, once per load)
+        load.feature_names.append(archive_text_string(members[names_at].texts[k].points))
 
 
 def archive_load_class_codes(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], saved: String) raises:

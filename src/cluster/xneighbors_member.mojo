@@ -442,7 +442,7 @@ comptime OC_BLOCK_COEF = MEMBER_BLOCK_FAMILY + 42
 comptime OC_BLOCK_SHAPE_FIT = MEMBER_BLOCK_FAMILY + 43
 #: lane w530-t11 (task T11; scikit-learn's fit_status_; by name only, export only): float64 1 x 1, 1 when the solve
 #: ran to its iteration cap (`oc_iterations` reached `oc_cap`: scikit-learn's "Solver terminated early"), else 0; made
-#: at the read into word 4 of `oc_scalars` from the words a fit and a model file both hold. 48: after LOF's 47.
+#: at the read into word 5 of `oc_scalars` from the words a fit and a model file both hold. 48: after LOF's 47.
 comptime OC_BLOCK_FIT_STATUS = MEMBER_BLOCK_FAMILY + 48
 #: w520-s2 (scikit-learn's LocalOutlierFactor.effective_metric_params_; by name only): float64 0 x 0, the empty dict
 comptime LOF_BLOCK_METRIC_PARAMS = MEMBER_BLOCK_FAMILY + 44
