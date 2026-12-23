@@ -47,7 +47,7 @@ from cluster.space_tree_cells import TREE_FORM_SCAN, TREE_METRIC_PD, space_tree_
 from cluster.space_tree_device import (
     space_tree_build_device, space_tree_density_device, space_tree_index_device, space_tree_index_release_device,
     space_tree_knn_device, space_tree_pairs_device, space_tree_radius_device, space_tree_release_device,
-    space_tree_scan_density_device, space_tree_scan_knn_device, tree_moved_device,
+    space_tree_resident_here, space_tree_scan_density_device, space_tree_scan_knn_device, tree_moved_device,
 )
 from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
@@ -309,6 +309,16 @@ def tree_release[DEVICE: Bool](mut state: TreeState) raises:
         space_tree_index_release_device(state.index_id)
 
 
+def _tree_here[DEVICE: Bool](mut state: TreeState) raises:
+    """(A GPU column; nothing on the CPU column.) The tree's device words are on the device the calling thread is
+    bound to, before a query launches on them (cluster/space_tree_device.mojo `space_tree_resident_here`: one
+    compare a query call; they are put again once when a multi-device caller changed device, and the rows of the
+    brute-force routes then follow at their next use)."""
+    comptime if DEVICE:
+        if space_tree_resident_here(state.tree):
+            space_tree_index_release_device(state.index_id)
+
+
 def _index_resident(mut state: TreeState) raises:
     """(A GPU column.) The tree's rows in the caller's order and in the metric's space on the device, for the
     brute-force routes (`space_tree_scan_knn_device`, `space_tree_scan_density_device`): put once, at the first
@@ -368,6 +378,7 @@ def tree_query[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) raise
     if k < 1:
         raise Error("ValueError: k must be at least 1")
     var q = _query_rows[DEVICE](state, kind, call)
+    _tree_here[DEVICE](state)
     var nq = call[].x.rows
     state.forget()
     var dist = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
@@ -440,6 +451,7 @@ def tree_query_radius[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call
         if r[j] != r[j]:
             raise Error("ValueError: Input r contains NaN.")
     var q = _query_rows[DEVICE](state, kind, call)
+    _tree_here[DEVICE](state)
     state.forget()
     var counts = List[Int64](length=1, fill=Int64(0))
     var starts = List[Int32](length=1, fill=Int32(0))
@@ -476,6 +488,7 @@ def tree_two_point[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) r
     else:
         r = _option_values(call, 2, 3)
     var q = _query_rows[DEVICE](state, kind, call)
+    _tree_here[DEVICE](state)
     var nq = call[].x.rows
     state.forget()
     var totals = List[Int64](length=max(len(r), 1), fill=Int64(0))
@@ -502,6 +515,7 @@ def tree_kernel_density[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Ca
     if kernel < KDE_KERNEL_GAUSSIAN or kernel > KDE_KERNEL_COSINE:
         raise Error("member ABI: kernel code " + String(kernel) + " is not published")
     var q = _query_rows[DEVICE](state, kind, call)
+    _tree_here[DEVICE](state)
     var nq = call[].x.rows
     var answer = List[Float32](length=max(nq, 1), fill=Float32(0.0))
     var scan = _route(state, 1)

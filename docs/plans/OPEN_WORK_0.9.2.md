@@ -361,10 +361,11 @@ names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane 
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738 (the trees' GPU build and GPU queries by
 lane w748: one body for both columns, `src/cluster/space_tree_cells.mojo`; a GPU request served on the CPU refuses;
-written, not compiled, not run; still to write there: the tree's words kept on the device between query calls
-(section G), `NearestNeighbors(algorithm='kd_tree' | 'ball_tree')` routed to this tree in place of its refusal by
-name, and a verify form that reads an attribute after a query of a lane with its own arrays (`execution_` is judged
-after the fit only; the query's word is covered by the refusal's fault arm)); image feature extraction by lane w742.
+written, not compiled, not run; audit w748a, the same day: the tree's words stay on the device from the build on, the
+scan route's k nearest is the neighbours' own search and the exact kernel density KernelDensity's own sum, a pair
+count walks once for all its radii, and the verify form reads an attribute after a method call of a test with its
+own arrays, so `execution_` is judged after a query; still to write there: `NearestNeighbors(algorithm='kd_tree' |
+'ball_tree')` routed to this tree in place of its refusal by name, lane w749); image feature extraction by lane w742.
 Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
@@ -490,15 +491,24 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   The A/B that decides them, on NVIDIA, both routes forced on the same tree (the rule's one `return` is the switch):
   `query` at k = 1, 10 and 100, d = 2, 3, 8, 16 and 32, n = 10^3 to 10^7 by decades, leaf_size 10, 40 and 160, 10^4
   queries, on uniform rows and on clustered rows (a mixture of 100 Gaussians), euclidean and manhattan; `query_radius`
-  with r set for about 10 and about 1000 rows a query; `kernel_density` at rtol 1e-8 and 1e-3. Beside each: the same
-  search through `NearestNeighbors(algorithm='brute')` on the device (the tiled route the scan equals), which tells
-  whether the scan route should hand over to it. Also unmeasured: the device build's two radix sorts a level against
-  one segmented sort, and TREE_SLICE (256 rows a slice in the box and radius folds).
-- `KDTree` / `BallTree`: the tree's words are uploaded on every query call (`src/cluster/space_tree_device.mojo`
-  `TreeOnDevice`: n d + 2 nodes d words, one copy, no host work). Keeping them on the device between calls (the
-  neighbours' resident index pattern, `src/neighbors/resident_index.mojo`: a registry entry per state, released on
-  FREE, refit and import, moved when the calling thread's device differs) is written by no lane yet; its gain is the
-  upload's time at small query counts, to be read from the same A/B.
+  with r set for about 10 and about 1000 rows a query; `kernel_density` at rtol 1e-8 and 1e-3. Since audit w748a the
+  scan route of `query` IS the neighbours' brute-force search (`NearestNeighbors(algorithm='brute')`'s tiled route,
+  through its seam) and the scan route of `kernel_density` IS KernelDensity's sum, so the A/B's scan arm for those
+  two is that route itself; `query_radius` and `two_point_correlation` have no brute-force route with their contract
+  (the radius search is a ball cover of one radius above zero) and scan with the walk's leaf loop, a thread a query:
+  whether a tiled all-pairs count would beat it at small n is the same A/B's question. Also unmeasured: the device
+  build's two radix sorts a level against one segmented sort, TREE_SLICE (256 rows a slice in the box and radius
+  folds), the host radius walk's first list size (16 keys a query of a task, doubled when a query does not fit) and
+  the pair count's one walk for all radii against a walk a radius (the walk reads no more rows and judges each node
+  once; the A/B: 1, 8 and 64 radii on the shapes above).
+- `KDTree` / `BallTree`, the device words (audit w748a, 2026-12-23; written, not compiled, not run): the tree's words
+  stay on the device from the build on (`src/cluster/space_tree_device.mojo` TREE_STORE: slots the build writes; a
+  query uploads its own rows only; the member frees the slots on FREE, refit and import, and puts them again when
+  the calling thread's device plan names another device than the one they were written on). To run: the native
+  checks of the family and verify's tree tests on the CPU and on one GPU; a two-device driver's query of one tree
+  under each device (the move has no test yet: no verify form binds a test's calls to two devices). The caller's
+  sample_weight is uploaded for each exact kernel density call (n words; the estimator's own one-shot route does the
+  same).
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 - Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`

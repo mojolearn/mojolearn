@@ -60,7 +60,7 @@ from core.device_store import DeviceStore
 from core.device_zero import enqueue_fill
 from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
 from core.identity_trace import IdentityTrace
-from core.neural_context import process_ctx
+from core.neural_context import neural_device_plan, process_ctx
 from core.row_norms import enqueue_row_norms
 from core.shared_slot import SharedSlot
 from core.stable_radix_sort import (
@@ -482,6 +482,40 @@ def space_tree_release_device(mut t: SpaceTree) raises:
         store[].free(ctx, held[s])
 
 
+@always_inline
+def _tree_device_now() raises -> Int:
+    """The device the family's context of the calling thread runs on (core/neural_context.mojo `process_ctx`: the
+    device plan's root, device 0 without one; neighbors/resident_index.mojo `_device_of`)."""
+    var root = neural_device_plan().root
+    return root if root > 0 else 0
+
+
+def space_tree_resident_here(mut t: SpaceTree) raises -> Bool:
+    """A device-built tree's words on the device the calling thread is bound to. A caller that built the tree under
+    one device and queries it under another (a multi-device driver) gets the slots put again from the words the
+    state keeps, on this device, once per change (the neighbours' resident index does the same); True then, so the
+    caller drops what else it keeps on the old device. Every other query call pays one read of the thread's device
+    plan and one compare."""
+    if len(t.resident) == 0:
+        return False
+    var now = _tree_device_now()
+    if t.resident_device == now:
+        return False
+    space_tree_release_device(t)
+    var ctx = process_ctx[NCA_DEVCTX_SLOT]()
+    var store = TREE_STORE.get_or_create_ptr()
+    var slots = List[Int](capacity=TREE_SLOTS)
+    slots.append(store[].put(ctx, Int(t.rows.unsafe_ptr()), len(t.rows)))
+    slots.append(store[].put(ctx, Int(t.norms.unsafe_ptr()), len(t.norms)))
+    slots.append(store[].put(ctx, Int(t.nodef.unsafe_ptr()), len(t.nodef)))
+    slots.append(store[].put(ctx, Int(t.logw.unsafe_ptr()), len(t.logw)))
+    slots.append(store[].put(ctx, Int(t.ints.unsafe_ptr()), len(t.ints)))
+    _ = len(t.rows) + len(t.norms) + len(t.nodef) + len(t.logw) + len(t.ints)  # read by the uploads
+    swap(t.resident, slots)
+    t.resident_device = now
+    return True
+
+
 def space_tree_index_device(mut id: Int, rows: List[Float32]) raises:
     """The slot of the tree's rows in the CALLER's order (and in the metric's space), which the scan route's
     brute-force search and the exact density read: put once, at the first such query (`id` below zero), and kept
@@ -525,6 +559,7 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
     var store = TREE_STORE.get_or_create_ptr()
     var shape = space_tree_shape(n, d, ball, leaf_size, metric, p)
     var euclid = shape.form == TREE_FORM_L2
+    var here = _tree_device_now()
     var slots = List[Int](capacity=TREE_SLOTS)
     try:
         slots.append(store[].create(ctx, n * d))
@@ -538,6 +573,7 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
         var t = _tree_build_launches(ctx, rows, n, d, ball, leaf_size, metric, p, weights, placed, dnorms, dnodef,
                                      dlogw)
         slots.append(store[].put(ctx, Int(t.ints.unsafe_ptr()), len(t.ints)))
+        t.resident_device = here
         swap(t.resident, slots)
         return t^
     except error:

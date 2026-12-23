@@ -95,8 +95,10 @@ struct SpaceTree(Copyable, Movable, Defaultable):
     var built_on: Int
     # a tree built on a device: the ids of its words' slots there (cluster/space_tree_device.mojo TREE_STORE: rows,
     # norms, nodef, logw, ints), put once by the build and read by every query; empty for a tree built on the host.
-    # Whoever drops such a tree frees them (`space_tree_release_device`): the ids are plain words, not owners
+    # Whoever drops such a tree frees them (`space_tree_release_device`): the ids are plain words, not owners.
+    # `resident_device`: the device the slots were written on (the calling thread's, at the build)
     var resident: List[Int]
+    var resident_device: Int
 
     def __init__(out self):
         self.ball = False
@@ -117,6 +119,7 @@ struct SpaceTree(Copyable, Movable, Defaultable):
         self.weight_total = 0.0
         self.built_on = TREE_RAN_HOST
         self.resident = List[Int]()
+        self.resident_device = 0
 
     def dims(self, scan: Bool) -> TreeDims:
         """The sizes the bodies read, for one call's route."""
