@@ -40,6 +40,11 @@ comptime FFT_DOOR_SHT_INIT = 19
 comptime FFT_DOOR_SHT_APPLY = 20
 comptime FFT_DOOR_VSHT_INIT = 21  # lane ref-gaps-2: RealVectorSHT / InverseRealVectorSHT
 comptime FFT_DOOR_VSHT_APPLY = 22
+# lane w752: the Hermitian transforms over several axes
+comptime FFT_DOOR_HFFTN = 23
+comptime FFT_DOOR_IHFFTN = 24
+comptime FFT_DOOR_HFFT2 = 25
+comptime FFT_DOOR_IHFFT2 = 26
 
 comptime FFT_NORM_BACKWARD = 0
 comptime FFT_NORM_ORTHO = 1
@@ -81,6 +86,14 @@ def fft_op_name(op: Int) -> String:
         return "rfftfreq"
     if op == FFT_DOOR_FFTSHIFT:
         return "fftshift"
+    if op == FFT_DOOR_HFFTN:
+        return "hfftn"
+    if op == FFT_DOOR_IHFFTN:
+        return "ihfftn"
+    if op == FFT_DOOR_HFFT2:
+        return "hfft2"
+    if op == FFT_DOOR_IHFFT2:
+        return "ihfft2"
     return "ifftshift"
 
 
@@ -186,13 +199,17 @@ def fft_plan_one_axis(op: Int, in_real: Bool, dims: List[Int], axis_given: Int, 
 
 
 def fft_plan_many_axes(op: Int, in_real: Bool, dims: List[Int], has_s: Bool, s_given: List[Int], has_axes: Bool,
-                       axes_given: List[Int], norm: Int) raises -> FftPlanWords:
+                       axes_given: List[Int], norm_given: Int) raises -> FftPlanWords:
     """fftn, ifftn, rfftn, irfftn and the 2-D forms: numpy's `_cook_nd_args` for s and axes, and its pass order
     (fftn / ifftn: the axes last to first; rfftn: rfft on the last axis, then fft on the others last to first;
-    irfftn: ifft on all but the last axis first to last, then irfft on the last)."""
+    irfftn: ifft on all but the last axis first to last, then irfft on the last). hfftn is irfftn of the conjugate and
+    ihfftn the conjugate of rfftn, the norm's direction swapped, as hfft and ihfft (lane w752)."""
     var fname = fft_op_name(op)
-    var real_in = op == FFT_DOOR_RFFTN or op == FFT_DOOR_RFFT2
-    var real_out = op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2
+    var from_hermitian = op == FFT_DOOR_HFFTN or op == FFT_DOOR_HFFT2
+    var to_hermitian = op == FFT_DOOR_IHFFTN or op == FFT_DOOR_IHFFT2
+    var norm = fft_swap_norm(norm_given) if from_hermitian or to_hermitian else norm_given
+    var real_in = op == FFT_DOOR_RFFTN or op == FFT_DOOR_RFFT2 or to_hermitian
+    var real_out = op == FFT_DOOR_IRFFTN or op == FFT_DOOR_IRFFT2 or from_hermitian
     var inverse = op == FFT_DOOR_IFFTN or op == FFT_DOOR_IFFT2
     var rank = len(dims)
     var axes = List[Int]()
@@ -225,7 +242,7 @@ def fft_plan_many_axes(op: Int, in_real: Bool, dims: List[Int], has_s: Bool, s_g
         if s[i] == -1:
             s[i] = dims[axes[i]]
         s[i] = fft_points(s[i])
-    var prog = FftPlanWords(in_real, real_out, False, False, dims)
+    var prog = FftPlanWords(in_real, real_out, from_hermitian, to_hermitian, dims)
     if real_in:
         prog.add(axes[k - 1], s[k - 1], s[k - 1] // 2 + 1, False, False, norm)
         for i in range(k - 2, -1, -1):  # driver-loop: over the transformed axes, last to first

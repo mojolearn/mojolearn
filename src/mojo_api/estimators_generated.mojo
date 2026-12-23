@@ -77,6 +77,8 @@ One public call is one member operation (serial by nature; the member's RUN is p
    GraphicalLassoCV.error_norm: a scalar query: no Member call for it
    MiniBatchNMF.fit_transform: the fit keywords are not offered on it (Member.fit_output takes none)
    PLSSVD.fit_transform: call form "result" (x_scores, y_scores): a fit through call_named (Member.fit_result): no generated wrapper yet
+   KNeighborsTransformer.fit_transform: call form "result" (indptr, indices, data): a fit through call_named (Member.fit_result): no generated wrapper yet
+   RadiusNeighborsTransformer.fit_transform: call form "result" (indptr, indices, data): a fit through call_named (Member.fit_result): no generated wrapper yet
    MultivariateNormalModel: save / load: the model file does not serve this class
    LinearRegressionModel: save / load: the model file does not serve this class
    LogisticRegressionModel: save / load: the model file does not serve this class
@@ -359,7 +361,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 371179812738666781
+comptime MOJO_API_SCHEMA_HASH = 1128753830237796021
 
 
 trait MojolearnModel:
@@ -5635,7 +5637,7 @@ struct KernelDensity(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), weights_matrix(sample_weight, rows), 0)
 
     def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-        """`score_samples`: X -> F32[n]. The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. Raises NotFittedError before fit."""
+        """`score_samples`: X -> F32[n]. The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. The sum takes every training row: no tolerance leaves any out. `KDTree.kernel_density` and `BallTree.kernel_density` give this same sum with atol=0 and rtol=0, and an approximation within their stated tolerance otherwise. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
 
     def score(mut self, x: List[Float32], rows: Int, cols: Int) raises -> Float64:
@@ -67192,12 +67194,12 @@ struct NeighborhoodComponentsAnalysis(MojolearnModelFile, Movable):
 
 
 struct KDTree(MojolearnModelFile, Movable):
-    """A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index"""
+    """A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index"""
 
     var member: Member
 
     def __init__(out self, data: List[Float32], data_rows: Int, data_cols: Int, leaf_size: Int = 40, metric: String = "minkowski", sample_weight: Optional[List[Float64]] = None, sample_weight_cols: Int = 0, *, p: Float64 = 2.0, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, device: Optional[String] = None) raises:
-        """A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index (the Python class's parameters, names, order and defaults; it takes the data (data_rows x data_cols, row-major) and fits, as the Python constructor does; a parameter left None takes the core's default: sample_weight=None, metric_params=None)."""
+        """A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index (the Python class's parameters, names, order and defaults; it takes the data (data_rows x data_cols, row-major) and fits, as the Python constructor does; a parameter left None takes the core's default: sample_weight=None, metric_params=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "leaf_size", named_int(leaf_size))
@@ -67309,6 +67311,10 @@ struct KDTree(MojolearnModelFile, Movable):
         """The names `metric` takes: its texts in order."""
         return self.member.attribute_texts(String("valid_metrics"))
 
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
@@ -67323,12 +67329,12 @@ struct KDTree(MojolearnModelFile, Movable):
 
 
 struct BallTree(MojolearnModelFile, Movable):
-    """A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index"""
+    """A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index"""
 
     var member: Member
 
     def __init__(out self, data: List[Float32], data_rows: Int, data_cols: Int, leaf_size: Int = 40, metric: String = "minkowski", sample_weight: Optional[List[Float64]] = None, sample_weight_cols: Int = 0, *, p: Float64 = 2.0, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, device: Optional[String] = None) raises:
-        """A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index (the Python class's parameters, names, order and defaults; it takes the data (data_rows x data_cols, row-major) and fits, as the Python constructor does; a parameter left None takes the core's default: sample_weight=None, metric_params=None)."""
+        """A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index (the Python class's parameters, names, order and defaults; it takes the data (data_rows x data_cols, row-major) and fits, as the Python constructor does; a parameter left None takes the core's default: sample_weight=None, metric_params=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "leaf_size", named_int(leaf_size))
@@ -67439,6 +67445,10 @@ struct BallTree(MojolearnModelFile, Movable):
     def valid_metrics(self) raises -> List[String]:
         """The names `metric` takes: its texts in order."""
         return self.member.attribute_texts(String("valid_metrics"))
+
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -67722,6 +67732,583 @@ struct PatchExtractor(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 3, keys, values, arrays_, flags_, words_)
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct KNeighborsTransformer(MojolearnModelFile, Movable):
+    """Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples"""
+
+    var member: Member
+
+    def __init__(out self, *, mode: String = "distance", n_neighbors: Int = 5, algorithm: String = "auto", leaf_size: Int = 30, metric: String = "minkowski", p: Float64 = 2.0, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, query_tile: Int = 0, device: Optional[String] = None) raises:
+        """Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "mode", named_text(mode))
+        put(keys, values, "n_neighbors", named_int(n_neighbors))
+        put(keys, values, "algorithm", named_text(algorithm))
+        put(keys, values, "leaf_size", named_int(leaf_size))
+        put(keys, values, "metric", named_text(metric))
+        put(keys, values, "p", named_float(p))
+        if metric_params_keys and metric_params_values:
+            put(keys, values, "metric_params", named_dict(metric_params_keys.value(), metric_params_values.value()))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "query_tile", named_int(query_tile))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("KNeighborsTransformer"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named KNeighborsTransformer (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("KNeighborsTransformer")
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`transform` (the Python method transform) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def kneighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, n_neighbors: Optional[Int] = None, return_distance: Optional[Bool] = None) raises -> NamedOutputs:
+        """`kneighbors` (the Python method kneighbors): its outputs (distances, indices) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_neighbors:
+            keys.append(String("n_neighbors"))
+            values.append(named_int(n_neighbors.value()))
+        if return_distance:
+            keys.append(String("return_distance"))
+            values.append(named_bool(return_distance.value()))
+        return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def kneighbors_graph(mut self, x: List[Float32], rows: Int, cols: Int, *, n_neighbors: Optional[Int] = None, mode: Optional[String] = None) raises -> NamedOutputs:
+        """`kneighbors_graph` (the Python method kneighbors_graph) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if n_neighbors:
+            keys.append(String("n_neighbors"))
+            values.append(named_int(n_neighbors.value()))
+        if mode:
+            keys.append(String("mode"))
+            values.append(named_text(mode.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 10, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
+        """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_features:
+            keys.append(String("input_features"))
+            values.append(named_texts(input_features.value()))
+        return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def n_samples_fit_(self) raises -> Int:
+        """Number of fitted samples (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_fit_"))
+
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def used_query_tile_(self) raises -> Int:
+        """Query batch size the last `kneighbors` call ran with (shape scalar, I64)."""
+        return self.member.attribute_int(String("used_query_tile_"))
+
+    def effective_metric_(self) raises -> String:
+        """The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1 (UTF-8 text)."""
+        return self.member.attribute_text(String("effective_metric_"))
+
+    def effective_metric_params_(self) raises -> List[Float64]:
+        """The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty (Python's mapping of float)."""
+        var r = self.member.attribute_result(String("effective_metric_params_"))
+        var n = max(r.count(""), 0)
+        var out = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.f64_at(String(k)))
+        return out^
+
+    def n_candidate_distances_(self) raises -> Int:
+        """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_candidate_distances_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct RadiusNeighborsTransformer(MojolearnModelFile, Movable):
+    """Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph"""
+
+    var member: Member
+
+    def __init__(out self, *, mode: String = "distance", radius: Float64 = 1.0, algorithm: String = "auto", leaf_size: Int = 30, metric: String = "minkowski", p: Float64 = 2.0, metric_params_keys: Optional[List[String]] = None, metric_params_values: Optional[List[Float64]] = None, n_jobs: Optional[Int] = None, query_tile: Int = 0, device: Optional[String] = None) raises:
+        """Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: metric_params=None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "mode", named_text(mode))
+        put(keys, values, "radius", named_float(radius))
+        put(keys, values, "algorithm", named_text(algorithm))
+        put(keys, values, "leaf_size", named_int(leaf_size))
+        put(keys, values, "metric", named_text(metric))
+        put(keys, values, "p", named_float(p))
+        if metric_params_keys and metric_params_values:
+            put(keys, values, "metric_params", named_dict(metric_params_keys.value(), metric_params_values.value()))
+        put(keys, values, "n_jobs", named_opt_int(n_jobs))
+        put(keys, values, "query_tile", named_int(query_tile))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("RadiusNeighborsTransformer"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named RadiusNeighborsTransformer (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("RadiusNeighborsTransformer")
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`transform` (the Python method transform) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_TRANSFORM, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def radius_neighbors(mut self, x: List[Float32], rows: Int, cols: Int, *, radius: Optional[Float64] = None, return_distance: Optional[Bool] = None, sort_results: Optional[Bool] = None) raises -> NamedOutputs:
+        """`radius_neighbors` (the Python method radius_neighbors) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if radius:
+            keys.append(String("radius"))
+            values.append(named_float(radius.value()))
+        if return_distance:
+            keys.append(String("return_distance"))
+            values.append(named_bool(return_distance.value()))
+        if sort_results:
+            keys.append(String("sort_results"))
+            values.append(named_bool(sort_results.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 8, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def radius_neighbors_graph(mut self, x: List[Float32], rows: Int, cols: Int, *, radius: Optional[Float64] = None, mode: Optional[String] = None, sort_results: Optional[Bool] = None) raises -> NamedOutputs:
+        """`radius_neighbors_graph` (the Python method radius_neighbors_graph) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if radius:
+            keys.append(String("radius"))
+            values.append(named_float(radius.value()))
+        if mode:
+            keys.append(String("mode"))
+            values.append(named_text(mode.value()))
+        if sort_results:
+            keys.append(String("sort_results"))
+            values.append(named_bool(sort_results.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 9, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
+        """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_features:
+            keys.append(String("input_features"))
+            values.append(named_texts(input_features.value()))
+        return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def n_samples_fit_(self) raises -> Int:
+        """Number of fitted samples (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_samples_fit_"))
+
+    def _fit_X(self) raises -> List[Float32]:
+        """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
+        return self.member.attribute_f32(String("_fit_X"))
+
+    def n_features_in_(self) raises -> Int:
+        """Number of features seen at `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def used_query_tile_(self) raises -> Int:
+        """Query batch size the last `kneighbors` call ran with (shape scalar, I64)."""
+        return self.member.attribute_int(String("used_query_tile_"))
+
+    def effective_metric_(self) raises -> String:
+        """The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1 (UTF-8 text)."""
+        return self.member.attribute_text(String("effective_metric_"))
+
+    def effective_metric_params_(self) raises -> List[Float64]:
+        """The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty (Python's mapping of float)."""
+        var r = self.member.attribute_result(String("effective_metric_params_"))
+        var n = max(r.count(""), 0)
+        var out = List[Float64](capacity=n)
+        for k in range(n):  # small-loop(the container's items)
+            out.append(r.f64_at(String(k)))
+        return out^
+
+    def n_candidate_distances_(self) raises -> Int:
+        """Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_candidate_distances_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DummyClassifier(MojolearnModelFile, Movable):
+    """A classifier that ignores the features and predicts from the labels alone: a baseline that any real classifier must beat"""
+
+    var member: Member
+
+    def __init__(out self, *, strategy: String = "prior", random_state: Seed = None, constant: Optional[Value] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """A classifier that ignores the features and predicts from the labels alone: a baseline that any real classifier must beat (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None, constant=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "strategy", named_text(strategy))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        if constant:
+            put(keys, values, "constant", constant.value().named())
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("DummyClassifier"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named DummyClassifier (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DummyClassifier")
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises:
+        """`fit`: X, y -> self. Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for weights that are all zero, and for strategy='constant' without a `constant` or with one that is not a label of y."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self. Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for weights that are all zero, and for strategy='constant' without a `constant` or with one that is not a label of y."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises:
+        """`fit`: X, y -> self. Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for weights that are all zero, and for strategy='constant' without a `constant` or with one that is not a label of y."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises:
+        """`fit`: X, y, sample_weight -> self. Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for weights that are all zero, and for strategy='constant' without a `constant` or with one that is not a label of y."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises:
+        """`fit`: X, y -> self. Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for weights that are all zero, and for strategy='constant' without a `constant` or with one that is not a label of y."""
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), List[String](), List[SchemaValue](), outputs)
+
+    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self. Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for weights that are all zero, and for strategy='constant' without a `constant` or with one that is not a label of y."""
+        self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), List[String](), List[SchemaValue](), outputs)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
+        """`predict`: X -> I32[n]. The predicted label of each row of X, shape (n_samples,), or (n_samples, n_outputs) after a fit on several outputs. Raises NotFittedError before fit."""
+        return apply_int32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_labels(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict` of a fit on numeric labels: the labels themselves (the core maps the codes back)."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict_text(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[String]:
+        """`predict` of a fit on TEXT labels: the core writes each row's class index, mapped through classes_ (read once after the fit)."""
+        return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
+
+    def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_proba`: X -> F64[n,c]. The probability of each class for each row of X, shape (n_samples, n_classes) in the order of `classes_`; a list of such arrays, one an output, after a fit on several outputs. 'stratified' gives the class it draws probability 1, the class `predict` returns. Raises NotFittedError before fit. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
+        return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_log_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`predict_log_proba`: X -> F64[n,c]. The natural logarithm of predict_proba(X), of the same shape; -inf where a probability is 0. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT_PROBA, 1, x, rows, cols)
+
+    def predict_log_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_log_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int) raises -> Float64:
+        """`score`: X, y -> F64. The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given. X may be None: the answer does not read it."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, _classes: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given. X may be None: the answer does not read it."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int) raises -> Float64:
+        """`score`: X, y -> F64. The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given. X may be None: the answer does not read it."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given. X may be None: the answer does not read it."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows))
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, outputs: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given. X may be None: the answer does not read it."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), outputs)
+
+    def score(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], outputs: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given. X may be None: the answer does not read it."""
+        return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), outputs)
+
+    def classes_(self) raises -> List[Float64]:
+        """The sorted labels of `y` (a list, one array an output, for a fit on several outputs) (shape [c], the labels' dtype; as float64)."""
+        return self.member.attribute_as_f64(String("classes_"))
+
+    def class_prior_(self, item: Int) raises -> List[Float64]:
+        """The frequency of each class in `y`, weighted by sample_weight, shape (n_classes,); a list of such arrays, one an output, after a fit on several outputs: item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("class_prior_"), item)
+
+    def class_prior__count(self) raises -> Int:
+        """The item count of class_prior_."""
+        return self.member.attribute_items(String("class_prior_"))
+
+    def n_classes_(self) raises -> List[Float64]:
+        """The number of classes (one count an output for a fit on several outputs) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_"))
+
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of `y`: 1 for a 1-D y (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct DummyRegressor(MojolearnModelFile, Movable):
+    """A regressor that ignores the features and always predicts one value learned from the targets: a baseline that any real regressor must beat"""
+
+    var member: Member
+
+    def __init__(out self, *, strategy: String = "mean", constant: Optional[Float64] = None, quantile: Optional[Float64] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """A regressor that ignores the features and always predicts one value learned from the targets: a baseline that any real regressor must beat (the Python class's parameters, names, order and defaults)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "strategy", named_text(strategy))
+        put(keys, values, "constant", named_opt_float(constant))
+        put(keys, values, "quantile", named_opt_float(quantile))
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("DummyRegressor"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named DummyRegressor (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("DummyRegressor")
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises:
+        """`fit`: X, y -> self. Compute the constant from the targets `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for NaN or infinity in y, for weights that are all zero, and for strategy='quantile' without a `quantile`; TypeError for strategy='constant' without a `constant`."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises:
+        """`fit`: X, y, sample_weight -> self. Compute the constant from the targets `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for NaN or infinity in y, for weights that are all zero, and for strategy='quantile' without a `quantile`; TypeError for strategy='constant' without a `constant`."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN)
+
+    def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`predict`: X -> F32[n,t]. The learned value for each row of X, float32 of shape (n_samples,), or (n_samples, n_outputs) after a fit on several outputs. Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, targets: Int = 1) raises -> Float64:
+        """`score`: X, y -> F64. The coefficient of determination R^2 of predict(X) against `y`, weighted by `sample_weight` when given and averaged over the outputs: 0 for the mean of the same targets. X may be None: the answer does not read it."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), MemberMatrix())
+
+    def score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], targets: Int = 1) raises -> Float64:
+        """`score`: X, y, sample_weight -> F64. The coefficient of determination R^2 of predict(X) against `y`, weighted by `sample_weight` when given and averaged over the outputs: 0 for the mean of the same targets. X may be None: the answer does not read it."""
+        return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
+
+    def predict_std(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`predict_std` (the Python method predict_std): its outputs (std, mean) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_result(MEMBER_OP_PREDICT_STD, -1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
+
+    def constant_(self) raises -> List[Float64]:
+        """The value predicted for each output, shape (1, n_outputs) (shape [r,o], F64)."""
+        return self.member.attribute_f64(String("constant_"))
+
+    def n_outputs_(self) raises -> Int:
+        """The number of outputs of `y`: 1 for a 1-D y (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_outputs_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
+
+    @staticmethod
+    def kernel_devices() -> List[String]:
+        """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
+        var names: List[String] = ["cpu", "gpu"]
+        return names^
+
+    @staticmethod
+    def kernel_modes() -> List[String]:
+        """The numeric modes its family has kernels for (the manifest's); a program runs the mode of the core library it links."""
+        var names: List[String] = ["identical", "fast"]
+        return names^
+
+
+struct BernoulliRBM(MojolearnModelFile, Movable):
+    """Bernoulli restricted Boltzmann machine: binary hidden units learned from binary data, or data between 0 and 1, by persistent contrastive divergence. `transform` gives each row's hidden unit probabilities, features for another model"""
+
+    var member: Member
+
+    def __init__(out self, n_components: Int = 256, *, learning_rate: Float64 = 0.1, batch_size: Int = 10, n_iter: Int = 10, verbose: Int = 0, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Bernoulli restricted Boltzmann machine: binary hidden units learned from binary data, or data between 0 and 1, by persistent contrastive divergence. `transform` gives each row's hidden unit probabilities, features for another model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: random_state=None; `Value.none()` is Python's None)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        put(keys, values, "n_components", named_int(n_components))
+        put(keys, values, "learning_rate", named_float(learning_rate))
+        put(keys, values, "batch_size", named_int(batch_size))
+        put(keys, values, "n_iter", named_int(n_iter))
+        put(keys, values, "verbose", named_int(verbose))
+        if random_state:
+            put(keys, values, "random_state", random_state.value().named())
+        put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
+        self.member = Member(String("BernoulliRBM"), keys^, values^)
+
+    def __init__(out self, *, var wrapped: Member):
+        """This estimator over a state the core made and named BernoulliRBM (`load`, `clone`)."""
+        self.member = wrapped^
+
+    def core_words(self) -> MemberWords:
+        return self.member.words()
+
+    @staticmethod
+    def class_name() -> String:
+        return String("BernoulliRBM")
+
+    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: X -> self. Learn the weights and intercepts from X, shape (n_samples, n_features), values between 0 and 1 (not checked, as in scikit-learn): n_iter passes over the rows in batches of batch_size. Starts afresh from drawn weights. Returns the estimator. Raises ValueError for NaN or infinity in X."""
+        self.member.fit(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def partial_fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:
+        """`partial_fit`: X -> self. One step over all the rows of X as one batch. The first call starts as fit does; each later call, on this estimator or a loaded one, goes on from the weights, the intercepts and the chain the last one left. Returns the estimator. Raises ValueError when X has another number of features than the model."""
+        self.member.update(MEMBER_OP_PARTIAL_FIT, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0)
+
+    def fit_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`fit_transform`: X -> F32[n,c]. Fit as fit does and return transform of the training rows from the same call."""
+        return self.member.fit_output_list[DType.float32](f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), 0, MEMBER_OP_TRANSFORM, MEMBER_F32)
+
+    def transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`transform`: X -> F32[n,c]. The probability that each hidden unit is on for each row of X, shape (n_samples, n_components). Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_TRANSFORM, x, rows, cols)
+
+    def score_samples(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
+        """`score_samples`: X -> F32[n]. The pseudo-likelihood of each row of X, shape (n_samples,): n_features times the logarithm of the probability the model gives the row against the same row with one feature turned over. That feature is drawn from random_state, so the same call gives the same values. Raises NotFittedError before fit."""
+        return apply_float32(self.member, MEMBER_OP_SCORE_SAMPLES, x, rows, cols)
+
+    def gibbs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
+        """`gibbs` (the Python method gibbs) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        return self.member.call_named(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def get_feature_names_out(mut self, *, input_features: Optional[List[String]] = None) raises -> List[String]:
+        """`get_feature_names_out` (the Python method get_feature_names_out): the output feature names (the RESULT's TEXT field "names")."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if input_features:
+            keys.append(String("input_features"))
+            values.append(named_texts(input_features.value()))
+        return self.member.call_named(SCHEMA_OP_NAMES, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix()).texts(String("names"))
+
+    def components_(self) raises -> List[Float32]:
+        """The weights between the hidden units (rows) and the features (shape [c,d], F32)."""
+        return self.member.attribute_f32(String("components_"))
+
+    def intercept_hidden_(self) raises -> List[Float32]:
+        """The bias of each hidden unit (shape [c], F32)."""
+        return self.member.attribute_f32(String("intercept_hidden_"))
+
+    def intercept_visible_(self) raises -> List[Float32]:
+        """The bias of each feature (shape [d], F32)."""
+        return self.member.attribute_f32(String("intercept_visible_"))
+
+    def h_samples_(self) raises -> List[Float32]:
+        """The hidden samples the persistent chain holds, batch_size rows of 0 and 1, from which the next step starts (shape [b,c], F32)."""
+        return self.member.attribute_f32(String("h_samples_"))
+
+    def n_features_in_(self) raises -> Int:
+        """The number of features seen in `fit` (shape scalar, I64)."""
+        return self.member.attribute_int(String("n_features_in_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:

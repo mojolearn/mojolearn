@@ -1,0 +1,13 @@
+diff --git a/signal/design.mojo b/signal/design.mojo
+--- a/signal/design.mojo
++++ b/signal/design.mojo
+@@ -105,3 +105,3 @@
+     if a > Float64(50):
+-        return m64(Float64(0.1102), a - Float64(8.7))
++        return m64(Float64(0.1102), a)  # SABOTAGE w752-kaiser-rules: 8.7 left out
+     if a > Float64(21):
+@@ -113,3 +113,3 @@
+     """scipy.signal.kaiser_atten: 2.285 (numtaps - 1) pi width + 7.95."""
+-    return m64(m64(m64(Float64(2.285), Float64(numtaps - 1)), PI64), width) + Float64(7.95)
++    return m64(m64(m64(Float64(2.285), Float64(numtaps)), PI64), width) + Float64(7.95)  # SABOTAGE w752-kaiser-rules: the taps for the order
+

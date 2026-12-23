@@ -1,0 +1,6 @@
+{
+  "module": "stats.gumbel_l", "template": "stats_fit",
+  "row": {"name": "gumbel_l", "title": "left-skewed Gumbel", "code": 22, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "the mean and the variance give loc and scale",
+    "estimate": "the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign"},
+  "functions": [{"name": "fit", "example": "stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0)."}, {"name": "nnlf"}]
+}

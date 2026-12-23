@@ -1,0 +1,8 @@
+diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
+--- a/signal/samples_cells.mojo
++++ b/signal/samples_cells.mojo
+@@ -234,3 +234,3 @@
+                     below += 1
+-            if left >= below:
++            if left > below:  # SABOTAGE w752b-rank-bits: the rank is one place off, both columns
+                 left -= below

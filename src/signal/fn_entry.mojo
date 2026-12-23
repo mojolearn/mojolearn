@@ -86,6 +86,8 @@ from core.fn_words import fn_given, fn_word_int
 from core.member_schema_text import schema_parse_float
 from core.member_dtypes import MEMBER_BOOL
 from core.d64_words import dv
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from signal.table_windows import named_table_values
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.wavelets import WaveletFilters, wavelet_order, dwt_max_level, CwtTables, cwt_kind, CWT_MAX_PRECISION
 from signal.sig_body import (
@@ -109,12 +111,15 @@ from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slo
 from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
     WinSpec, window_code, window_params_required, window_params_allowed, WIN_NOT_BUILT, WIN_KAISER, WIN_EXPONENTIAL,
-    WIN_BOXCAR, window_suffix, window_base_name, WIN_DPSS,
+    WIN_BOXCAR, window_suffix, window_base_name, WIN_DPSS, WIN_HAMMING,
 )
 from signal.design import (
     window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
     lfilter_zi_design, lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2,
+    BT_LOWPASS, firwin_design, iir_design, zpk2sos,
 )
+from signal.more_cells import MC_COHERENCE
+from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
@@ -129,8 +134,8 @@ comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
 #: INTEGRATE of signal/sig_plan.mojo over signal/integ_body.mojo, the line geometry, the host column's task split and
 #: the device launches of this binding), so a second family table and binding would duplicate that plumbing for three
 #: operations (AGENTS.md "No duplicates"). The table's name says where the code lives, never the public module.
-comptime SIGNAL_FN_OPERATION_COUNT = 35
-comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -;26 detrend -;27 convolve -;28 correlate -;29 zpk2tf -;30 zpk2sos -;31 sos2tf -;32 trapezoid -;33 cumulative_trapezoid -;34 simpson -"
+comptime SIGNAL_FN_OPERATION_COUNT = 37
+comptime SIGNAL_FN_OPERATIONS = "0 lfilter -;1 sosfilt -;2 filtfilt -;3 sosfiltfilt -;4 upfirdn -;5 resample_poly -;6 get_window -;7 firwin -;8 butter -;9 cheby1 -;10 cheby2 -;11 lfilter_zi -;12 sosfilt_zi -;13 welch -;14 periodogram -;15 stft -;16 istft -;17 spectrogram -;18 csd -;19 dwt -;20 idwt -;21 wavedec -;22 waverec -;23 cwt -;24 cusum -;25 online_changepoint_detection -;26 detrend -;27 convolve -;28 correlate -;29 zpk2tf -;30 zpk2sos -;31 sos2tf -;32 trapezoid -;33 cumulative_trapezoid -;34 simpson -;35 decimate -;36 coherence -"
 comptime SIGNAL_FN_ADDRESSES = 12
 comptime SIGNAL_FN_INTS = 80
 comptime SIGNAL_FN_FLOATS = 14
@@ -247,6 +252,8 @@ comptime _OP_SOS2TF = 31
 comptime _OP_TRAPEZOID = 32
 comptime _OP_CUMTRAPZ = 33
 comptime _OP_SIMPSON = 34
+comptime _OP_DECIMATE = 35
+comptime _OP_COHERENCE = 36
 
 #: firwin's pass_zero names: the spelling form's codes in int 53, read only when its form word (int 79) is 1. Audit
 #: P3-F4: the lane packed the names as -1000001 .. -1000004 in the int slot itself, so a caller giving
@@ -486,7 +493,9 @@ def _window_text_spec(text: String, fname: String) raises -> WinSpec:
                     + "!")
     if code == WIN_NOT_BUILT:
         # (lane fix-hand: the served list names dpss, served since lane new-signal, signal/windows.mojo WIN_DPSS)
-        raise Error("ValueError: mojolearn.signal." + fname + ": the '" + name + "' window is not available; the "
+        # (lane w752b: get_window makes these four, signal/table_windows.mojo; a design's program holds two parameters)
+        raise Error("ValueError: mojolearn.signal." + fname + ": the '" + name + "' window is not available by name "
+                    + "here; pass its values, signal.get_window's or signal.windows'. By name the "
                     + "windows are boxcar, triang, parzen, bohman, blackman, nuttall, blackmanharris, flattop, "
                     + "bartlett, hann, barthann, hamming, general_hamming, cosine, kaiser, gaussian, "
                     + "general_gaussian, tukey, exponential, lanczos and dpss")
@@ -786,6 +795,69 @@ def _resample_poly(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     _run(a, job)
 
 
+def _decimate(a: FnIntPtr, q: FnIntPtr) raises:
+    """scipy.signal.decimate (lane w752b): word `_Q_DOWN` q, `_Q_N` n (its flag: given), `_Q_METHOD` ftype (0 iir, 1
+    fir), `_Q_PADDED` zero_phase. 'iir' filters by the Chebyshev sections cheby1(8, 0.05, 0.8 / q), forward and backward
+    or once, then keeps every q-th sample; 'fir' makes only the samples kept, by firwin(20 q + 1, 1 / q). Every step is a
+    program of the column: the samples kept are upfirdn's of one tap."""
+    var fname = String("decimate")
+    var down = q[_Q_DOWN]
+    if down < 1:
+        raise Error("ValueError: mojolearn.signal.decimate: q must be a positive integer, got " + String(down))
+    var given = fn_given(q, _Q_N_GIVEN)
+    var zero_phase = q[_Q_PADDED] != 0
+    var sig = _signal(a, q, _A_X, _Q_X, fname)
+    var n_out = (sig.n + down - 1) // down
+    if q[_Q_METHOD] == 1:
+        var order = q[_Q_N] if given else 20 * down
+        if order < 0:
+            raise Error("ValueError: mojolearn.signal.decimate: n must not be negative, got " + String(order))
+        var spec = WinSpec(WIN_HAMMING, Float64(0), Float64(0), 0, False)
+        var h = firwin_design(order + 1, [1.0 / Float64(down)], spec, True, True)
+        var y = _out(a, 0, sig.with_axis(n_out))
+        if zero_phase:
+            var plan = sig_resample_plan(1, down, sig.n, True, h, spec, fname)
+            var job = _filter_job(SIG_OP_UPFIRDN, sig, y, plan.n_out, len(plan.h))
+            job.words[12] = Int64(plan.up)
+            job.words[13] = Int64(plan.down)
+            job.words[14] = Int64(plan.r)
+            job.words[15] = Int64(plan.pre)
+            _set_tables(job, _f32(plan.h), List[Float32](), List[Float32]())
+            _run(a, job)
+            return
+        var job = _filter_job(SIG_OP_UPFIRDN, sig, y, n_out, len(h))
+        job.words[12] = Int64(1)
+        job.words[13] = Int64(down)
+        _set_tables(job, _f32(h), List[Float32](), List[Float32]())
+        _run(a, job)
+        return
+    var order = q[_Q_N] if given else 8
+    var design = iir_design(order, [0.8 / Float64(down)], 0.05, Float64(0), BT_LOWPASS, False, FT_CHEBY1, Float64(0), False)
+    var sos = zpk2sos(design)
+    var nsec = len(sos) // 6
+    var filtered = List[Float32](unsafe_uninit_length=max(sig.outer * sig.n * sig.inner, 1))
+    var at = Int(filtered.unsafe_ptr())
+    if zero_phase:
+        var edge = sig_pad_edge(PAD_ODD, False, 0, sig_sos_ntaps(sos, nsec), sig.n, fname)
+        var zi = sosfilt_zi_design(sos, nsec)
+        var job = _filter_job(SIG_OP_SOSFILTFILT, sig, at, sig.n, nsec)
+        job.words[12] = Int64(edge)
+        job.words[13] = Int64(PAD_ODD)
+        _set_tables(job, _f32(sos), List[Float32](), _f32(zi))
+        _run(a, job)
+    else:
+        var job = _filter_job(SIG_OP_SOS, sig, at, sig.n, nsec)
+        _set_tables(job, _f32(sos), List[Float32](), List[Float32]())
+        _run(a, job)
+    var kept = _Sig(at, sig.dims.copy(), sig.axis)
+    var job = _filter_job(SIG_OP_UPFIRDN, kept, _out(a, 0, sig.with_axis(n_out)), n_out, 1)
+    job.words[12] = Int64(1)
+    job.words[13] = Int64(down)
+    _set_tables(job, [Float32(1)], List[Float32](), List[Float32]())
+    _run(a, job)
+    _ = len(filtered)  # written and read by RUN
+
+
 # ---------------------------------------------------------------- the designs (SIG_OP_DESIGN programs on the column)
 
 
@@ -841,6 +913,13 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var nx = q[_Q_N]
     # Nx >= 1 is the schema's (signal.json get_window Nx `min`, SciPy 1.18.1's words with Python's repr, so Nx=False
     # reads as SciPy prints it; audit w678a: the entry's second check of it removed), before any window word
+    if _window_form(q) == _WIN_TEXT:
+        # the windows that take a table (lane w752b), on this library's column
+        var made = List[Float64]()
+        if named_table_values[not MEMBER_ROUTE_COLUMN_HOST](fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), nx,
+                                                            q[_Q_FFTBINS] == 0, made):
+            _write64(_out(a, 0, [nx]), made)
+            return
     var spec = _window_spec_only(_window(a, q, f, fname), fname)
     var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
     window_check(spec, nx, sym)
@@ -1404,6 +1483,86 @@ def _csd_geometry(sig: _Sig, other: _Sig, dims: List[Int], ax_out: Int) -> List[
     for j in range(nd):  # small-loop(y's strides)
         g.append(Int64(sy[j]))
     return g^
+
+
+def _coherence(aa: FnIntPtr, qq: FnIntPtr, f: FnF64Ptr) raises:
+    """scipy.signal.coherence (lane w752b): |Pxy|^2 / (Pxx Pyy) of csd and the two welch estimates, one-sided densities
+    averaged by their mean, each the function of its name on its own request. The quotient is a cell of
+    signal/more_cells.mojo on this column."""
+    var q_own = List[Int](length=SIGNAL_FN_INTS, fill=0)
+    for i in range(SIGNAL_FN_INTS):  # small-loop(the request's words)
+        q_own[i] = qq[i]
+    q_own[_Q_ONESIDED] = 1
+    q_own[_Q_SCALING] = 1
+    q_own[_Q_AVERAGE] = 0
+    var parts = List[FnResult](capacity=3)
+    var keeps = List[Int]()
+    for which in range(3):  # small-loop(the three estimates: of x, of y, of both)
+        parts.append(_fields(_OP_CSD if which == 2 else _OP_WELCH))
+        var own = List[Int](length=SIGNAL_FN_ADDRESSES, fill=0)
+        for i in range(SIGNAL_FN_ADDRESSES):  # small-loop(the request's addresses)
+            own[i] = aa[i]
+        var words = q_own.copy()
+        if which == 1:
+            # y in x's place
+            own[_A_X] = aa[_A_Y]
+            for i in range(9):  # small-loop(a shape's words)
+                words[_Q_X + i] = qq[_Q_Y + i]
+        own[_A_ALLOC] = Int(MutPointer(to=parts[which]))
+        var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
+        var q = FnIntPtr(unsafe_from_address=Int(words.unsafe_ptr()))
+        if which == 2:
+            _csd(a, q, f)
+        else:
+            _welch(a, q, f)
+        _ = len(own)  # read through their addresses above
+        _ = len(words)
+        keeps.append(parts[which].fields[0].rows)
+    var rx = qq[_Q_X]
+    var ry = qq[_Q_Y]
+    var keep = keeps[2]
+    if keeps[0] != keep or keeps[1] != keep:
+        raise Error("ValueError: operands could not be broadcast together: mojolearn.signal.coherence takes x and y "
+                    + "whose estimates have the same frequencies")
+    var dims = List[Int]()
+    var steps = List[Int]()
+    var strides: List[Int] = [1, 1]
+    var axis = _axis(qq[_Q_AXIS], rx) + max(ry - rx, 0)
+    for d in range(max(rx, ry) - 1, -1, -1):  # small-loop(the axes, the last first)
+        var dx = d - max(ry - rx, 0)
+        var dy = d - max(rx - ry, 0)
+        var nx = qq[_Q_X + 1 + dx] if dx >= 0 else 1
+        var ny = qq[_Q_Y + 1 + dy] if dy >= 0 else 1
+        if d == axis:
+            nx = keep
+            ny = keep
+        dims.insert(0, max(nx, ny))
+        steps.insert(0, 0 if ny == 1 else strides[1])
+        steps.insert(0, 0 if nx == 1 else strides[0])
+        strides[0] *= nx
+        strides[1] *= ny
+    var total = 1
+    for d in range(len(dims)):  # small-loop(the axes)
+        total *= dims[d]
+    var freq = _out(aa, 0, [keep])
+    if total == 0:
+        _ = _out(aa, 1, dims^)
+        return
+    unsafe_memcpy(dest=_F64P(unsafe_from_address=freq),
+                  src=_F64P(unsafe_from_address=Int(parts[2].fields[0].data.unsafe_ptr())), count=keep)
+    var tables: List[Int64] = [Int64(len(dims)), Int64(strides[0])]
+    for d in range(len(dims)):  # small-loop(the axes)
+        tables.append(Int64(dims[d]))
+    for d in range(2 * len(dims)):  # small-loop(the axes' two steps)
+        tables.append(Int64(steps[d]))
+    # the auto spectra one after the other
+    var auto = samples_words[DType.float32](Int(parts[0].fields[1].data.unsafe_ptr()), strides[0])
+    var second = samples_words[DType.float32](Int(parts[1].fields[1].data.unsafe_ptr()), strides[1])
+    auto.extend(second^)
+    var cross = samples_words[DType.float32](Int(parts[2].fields[1].data.unsafe_ptr()), 2 * total)
+    _ = len(parts)  # read through their addresses above
+    var t = SampleTables(cross^, auto^, List[UInt64](), tables^)
+    samples_run[MC_COHERENCE, DType.uint32, 1, not MEMBER_ROUTE_COLUMN_HOST](t, total, 60, _out(aa, 1, dims^))
 
 
 def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
@@ -2479,7 +2638,7 @@ def _fields(operation: Int) -> FnResult:
         names = [String("y"), String("zf")]
         dtypes = [FN_F32, FN_F32]
     elif (operation == _OP_FILTFILT or operation == _OP_SOSFILTFILT or operation == _OP_UPFIRDN
-          or operation == _OP_RESAMPLE_POLY or operation == _OP_IDWT):
+          or operation == _OP_RESAMPLE_POLY or operation == _OP_IDWT or operation == _OP_DECIMATE):
         names = [String("y")]
         dtypes = [FN_F32]
     elif operation == _OP_GET_WINDOW or operation == _OP_FIRWIN or operation == _OP_LFILTER_ZI or operation == _OP_SOSFILT_ZI:
@@ -2490,6 +2649,9 @@ def _fields(operation: Int) -> FnResult:
         dtypes = [FN_F64, FN_F64, FN_C128, FN_C128, FN_F64, FN_F64]
     elif operation == _OP_WELCH or operation == _OP_PERIODOGRAM:
         names = [String("f"), String("Pxx")]
+        dtypes = [FN_F64, FN_F32]
+    elif operation == _OP_COHERENCE:
+        names = [String("f"), String("Cxy")]
         dtypes = [FN_F64, FN_F32]
     elif operation == _OP_STFT:
         names = [String("f"), String("t"), String("Zxx")]
@@ -2620,6 +2782,10 @@ def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _sos2tf_fn(a, q)
         elif operation == _OP_TRAPEZOID or operation == _OP_CUMTRAPZ or operation == _OP_SIMPSON:
             _integrate_fn(a, q, f, operation)
+        elif operation == _OP_DECIMATE:
+            _decimate(a, q)
+        elif operation == _OP_COHERENCE:
+            _coherence(a, q, f)
         else:
             raise Error("RuntimeError: unknown signal function " + String(operation))
         _ = len(own)  # read through `a` above

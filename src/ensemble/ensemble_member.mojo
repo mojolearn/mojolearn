@@ -439,7 +439,7 @@ from core.member_state_entry import MEMBER_STATE_LIBRARY
 from core.column_forward import column_forward_clone, column_forward_free
 # lane w49-compile-fix: the copy a member body calls (a state that owns states through the late-bound walk entry; the
 # direct walk here put `ensemble_member_v2`'s own address inside its instantiation: core/meta_fitted_copy.mojo note)
-from core.meta_fitted_copy import meta_fitted_copy_late
+from core.meta_fitted_copy_late import meta_fitted_copy_late  # a leaf: the trees library compiles no model file archive
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST
 #: lane fault-arms (2026-12-09): the PREDICT query of BaggingClassifier / BaggingRegressor.set_estimators (schema
 #: python_property_setter "estimators_"; core/member_host_door.mojo `member_host_admit_call` hands it under

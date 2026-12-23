@@ -1,0 +1,36 @@
+diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
+--- a/x_prep/stats_fit.mojo
++++ b/x_prep/stats_fit.mojo
+@@ -122,24 +122,24 @@
+         var y = dsub(_sorted_x(f, p(q, 0) + i), loc)
+         var v = y
+         comptime if MAP == SFM_LOG:
+-            v = dlog(y)
++            v = dlog(dadd(y, D64_ONE))  # SABOTAGE w745-fit-maps: log(1 + y) for log y, both columns
+         elif MAP == SFM_LOG_BELOW:
+-            v = dlog(dneg(y))
++            v = dlog(dsub(D64_ONE, y))  # SABOTAGE w745-fit-maps
+         elif MAP == SFM_LOG_REST:
+-            v = sd_log1p(dneg(ddiv(y, scale)))
++            v = sd_log1p(ddiv(y, scale))  # SABOTAGE w745-fit-maps: log(1 + z) for log(1 - z)
+         elif MAP == SFM_LOGIT:
+-            v = sd_logit(ddiv(y, scale))
++            v = ddiv(y, scale)  # SABOTAGE w745-fit-maps: not mapped
+         elif MAP == SFM_ASINH:
+-            v = _asinh(ddiv(y, scale))
++            v = ddiv(y, scale)  # SABOTAGE w745-fit-maps: not mapped
+         elif MAP == SFM_EXP:
+-            v = dexp(ddiv(y, scale))
++            v = dadd(D64_ONE, dexp(ddiv(y, scale)))  # SABOTAGE w745-fit-maps: one more
+         elif MAP == SFM_INVERSE:
+-            v = ddiv(D64_ONE, y)
++            v = ddiv(D64_TWO, y)  # SABOTAGE w745-fit-maps: twice the reciprocal
+         elif MAP == SFM_COS:
+-            v = sx_sincos(y)[1]
++            v = dmul(D64_HALF, sx_sincos(y)[1])  # SABOTAGE w745-fit-maps: half the cosine
+         elif MAP == SFM_SIN:
+             v = sx_sincos(y)[0]
+         _put_d(f, p(q, 2) + 2 * i, v)
+
+
+ def sf_linear_unit(t: Int, f: FP, q: IP):

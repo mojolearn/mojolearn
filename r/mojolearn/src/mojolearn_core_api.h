@@ -1275,7 +1275,10 @@ typedef struct mojolearn_table {
  * PatchExtractor (core/schema/feature_extraction_image.json); its methods are admit methods
  * (mojolearn_member_call_named). MOJOLEARN_FAMILY_COUNT 83. */
 #define MOJOLEARN_FAMILY_IMAGE_FEATURES 82
-#define MOJOLEARN_FAMILY_COUNT 83
+/* lane w743 (no ABI bump: a new family number, every signature unchanged): DUMMY 83, scikit-learn's DummyClassifier
+ * and DummyRegressor (core/schema/dummy.json). MOJOLEARN_FAMILY_COUNT 84. */
+#define MOJOLEARN_FAMILY_DUMMY 83
+#define MOJOLEARN_FAMILY_COUNT 84
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
@@ -2188,6 +2191,6 @@ typedef struct mojolearn_table {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 371179812738666781LL
+#define MOJOLEARN_SCHEMA_HASH 1128753830237796021LL
 
 #endif /* MOJOLEARN_CORE_H */

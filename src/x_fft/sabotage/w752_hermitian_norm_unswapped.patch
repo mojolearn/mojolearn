@@ -1,0 +1,8 @@
+diff --git a/x_fft/fft_door_plan.mojo b/x_fft/fft_door_plan.mojo
+--- a/x_fft/fft_door_plan.mojo
++++ b/x_fft/fft_door_plan.mojo
+@@ -209,3 +209,3 @@
+     var to_hermitian = op == FFT_DOOR_IHFFTN or op == FFT_DOOR_IHFFT2
+-    var norm = fft_swap_norm(norm_given) if from_hermitian or to_hermitian else norm_given
++    var norm = norm_given  # SABOTAGE w752-hermitian-norm-unswapped: hfftn is scaled and ihfftn is not
+     var real_in = op == FFT_DOOR_RFFTN or op == FFT_DOOR_RFFT2 or to_hermitian

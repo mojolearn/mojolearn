@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""One function of the optimize table called by another (lane w750, 2026-12-23): scipy's older names (fmin, leastsq, brent,
+...) and the polishing step of its global searches are minimize, minimize_scalar and least_squares with another
+signature, so they build that function's own request (optimize/optimize_fn_entry.mojo's layout), run it as it is and
+answer its fields under their names. Python-free, no state; once per call."""
+from core.fn_f5_shared import f5_floats, f5_ints
+from core.member_abi import MEMBER_U8
+from core.result_store import ResultArray, result_at, result_field, result_release
+from optimize.lsq_fn_entry import OPTIMIZE_FN_LEAST_SQUARES, lsq_fn_run
+from optimize.optimize_fn_entry import OPTIMIZE_FN_ADDRESSES, OPTIMIZE_FN_FLOATS, OPTIMIZE_FN_INTS, optimize_fn_run
+from optimize.scalar_fn_entry import OPTIMIZE_FN_MINIMIZE_SCALAR, scalar_fn_run
+from optimize.search_request import S_TABLE, SearchCall, SearchNotes
+
+comptime _MINIMIZE = 3
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+
+
+struct InnerCall(Movable):
+    """The request words of one call of the optimize table, and its RESULT once it ran (freed by `done`)."""
+
+    var a: List[Int]
+    var q: List[Int]
+    var f: List[Float64]
+    var keys: List[UInt8]  # the options' keys, joined by chr(31)
+    var values: List[Float64]
+    var handle: Int
+
+    def __init__(out self):
+        self.a = List[Int](length=OPTIMIZE_FN_ADDRESSES, fill=0)
+        self.q = List[Int](length=OPTIMIZE_FN_INTS, fill=0)
+        self.f = List[Float64](length=OPTIMIZE_FN_FLOATS, fill=0.0)
+        self.keys = List[UInt8]()
+        self.values = List[Float64]()
+        self.handle = 0
+
+    def array(mut self, slot: Int, call: SearchCall, source: Int):
+        """The caller's array `source` as this request's array `slot`."""
+        self.a[slot] = call.a[source]
+        self.q[slot] = call.q[source]
+        for k in range(8):  # small-loop(the extents of one array)
+            self.q[8 + 8 * slot + k] = call.q[8 + 8 * source + k]
+
+    def lend(mut self, slot: Int, words: List[Float32], shape: List[Int]):
+        """A list of the caller's as array `slot`; the caller names it again after the run."""
+        self.a[slot] = Int(words.unsafe_ptr())
+        self.q[slot] = len(shape)
+        for k in range(len(shape)):  # small-loop(the extents of one array)
+            self.q[8 + 8 * slot + k] = shape[k]
+
+    def option(mut self, key: String, value: Float64):
+        if len(self.values) > 0:
+            self.keys.append(UInt8(31))
+        var bytes = key.as_bytes()
+        for k in range(len(bytes)):  # small-loop(one key's bytes)
+            self.keys.append(bytes[k])
+        self.values.append(value)
+
+    def _run(mut self, operation: Int) raises:
+        if len(self.values) > 0:
+            self.a[8] = Int(self.values.unsafe_ptr())
+            self.a[9] = Int(self.keys.unsafe_ptr())
+            self.q[82] = len(self.values)
+            self.q[83] = len(self.keys)
+        var answer = List[Int](length=1, fill=0)
+        var aa = Int(self.a.unsafe_ptr())
+        var pp = Int(self.q.unsafe_ptr())
+        var ff = Int(self.f.unsafe_ptr())
+        var at = Int(answer.unsafe_ptr())
+        if operation == OPTIMIZE_FN_LEAST_SQUARES:
+            lsq_fn_run(operation, f5_ints(aa), f5_ints(pp), f5_floats(ff), at)
+        elif operation == OPTIMIZE_FN_MINIMIZE_SCALAR:
+            scalar_fn_run(operation, f5_ints(aa), f5_ints(pp), f5_floats(ff), at)
+        else:
+            optimize_fn_run(operation, aa, pp, ff, at)
+        self.handle = answer[0]
+
+    def minimize(mut self, call: SearchCall, fun: Int, method: Int) raises:
+        """minimize(UserObjective, x0 = array 0, method); the bounds are array 4, (n, 2)."""
+        self.a[S_TABLE] = call.a[S_TABLE]
+        self.q[72] = fun
+        self.q[79] = method
+        self.f[4] = -1.0  # no built-in objective
+        self._run(_MINIMIZE)
+
+    def minimize_scalar(mut self, fun: Int, method: Int) raises:
+        """minimize_scalar(UserObjective, bracket = array 0, bounds = array 1, method)."""
+        self.q[72] = fun
+        self.q[79] = method
+        self._run(OPTIMIZE_FN_MINIMIZE_SCALAR)
+
+    def least_squares_lm(mut self, call: SearchCall, fun: Int, diag: List[Float64], ftol: Float64, xtol: Float64,
+                         gtol: Float64, limit: Int) raises:
+        """least_squares(UserObjective, x0 = array 0, method='lm'); `diag`: leastsq's scale factors (empty: the
+        columns' norms), x_scale's inverse."""
+        self.q[72] = fun
+        self.q[79] = 1
+        self.q[84] = limit
+        self.f[0] = max(ftol, 2.220446049250313e-16)  # least_squares refuses a smaller one with 'lm'
+        self.f[1] = max(xtol, 2.220446049250313e-16)
+        self.f[2] = max(gtol, 2.220446049250313e-16)
+        for k in range(3):  # small-loop(the three tolerances are given)
+            self.q[81 + k] = 1
+        self.f[3] = 1.0  # f_scale
+        var scale = List[Float64](capacity=len(diag))
+        for k in range(len(diag)):  # admission: the scale factors
+            scale.append(1.0 / diag[k])
+        if len(diag) > 0:
+            self.a[10] = Int(scale.unsafe_ptr())
+            self.q[77] = 3
+            self.q[78] = len(scale)
+        self._run(OPTIMIZE_FN_LEAST_SQUARES)
+        _ = len(scale)
+
+    # ---- the answer
+
+    def has(self, name: String) raises -> Bool:
+        var result = result_at(self.handle)
+        for k in range(len(result[].arrays)):  # small-loop(the fields of one result)
+            if result[].arrays[k].name == name:
+                return True
+        return False
+
+    def field(self, name: String, renamed: String) raises -> ResultArray:
+        """A field of the answer under the caller's name."""
+        var result = result_at(self.handle)
+        var f = result[].arrays[result_field(result, name)].copy()
+        f.name = renamed
+        return f^
+
+    def whole(self, name: String) raises -> Int:
+        """An int32 or a byte scalar of the answer."""
+        var result = result_at(self.handle)
+        ref f = result[].arrays[result_field(result, name)]
+        if f.dtype == MEMBER_U8:
+            return Int(f.data[0])
+        return Int(_I32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[0])
+
+    def number(self, name: String, k: Int = 0) raises -> Float32:
+        """Word k of a float32 field of the answer."""
+        var result = result_at(self.handle)
+        ref f = result[].arrays[result_field(result, name)]
+        return _F32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[k]
+
+    def numbers(self, name: String, count: Int) raises -> List[Float32]:
+        var result = result_at(self.handle)
+        ref f = result[].arrays[result_field(result, name)]
+        var src = _F32P(unsafe_from_address=Int(f.data.unsafe_ptr()))
+        var l = List[Float32](capacity=count)
+        for k in range(count):  # PACK: one field's words
+            l.append(src[k])
+        return l^
+
+    def done(mut self, mut notes: SearchNotes) raises:
+        """The answer's notices taken over, the answer freed."""
+        notes.take(self.handle)
+        result_release(self.handle)
+        self.handle = 0

@@ -1,0 +1,18 @@
+diff --git a/signal/design_words.mojo b/signal/design_words.mojo
+--- a/signal/design_words.mojo
++++ b/signal/design_words.mojo
+@@ -1072,3 +1072,3 @@
+             cw_set(p, i, cw_scale(cw_get(p, i), wo))
+-        k = dmul(k, _pow_int(wo, degree))
++        k = dmul(k, D64_HALF)  # SABOTAGE w752-band-gain: the lowpass gain is halved for the cutoff's power
+     elif btype == BT_HIGHPASS:
+@@ -1096,3 +1096,3 @@
+             nz += 1
+-        k = dmul(k, _pow_int(bw, degree))
++        k = dmul(k, wo)  # SABOTAGE w752-band-gain: the bandpass gain takes the centre for the width
+     else:
+@@ -1112,3 +1112,3 @@
+         for _ in range(degree):  # the added zeros at -i wo
+-            cw_set(z, nz, CW(D64_ZERO, dneg(wo)))
++            cw_set(z, nz, CW(D64_ZERO, wo))  # SABOTAGE w752-band-gain: the bandstop zeros are not conjugate
+             nz += 1

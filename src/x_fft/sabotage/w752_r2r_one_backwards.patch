@@ -1,0 +1,8 @@
+diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
+--- a/x_fft/r2r_body.mojo
++++ b/x_fft/r2r_body.mojo
+@@ -159,3 +159,3 @@
+         else:
+-            v = dfrom_f32(src.unsafe_load(2 * ((base + k) * inner + q)))
++            v = dfrom_f32(src.unsafe_load(2 * ((base + n - 1 - k) * inner + q)))  # SABOTAGE w752-r2r-one-backwards: type 1's cosines are read backwards, both columns
+             if ortho and (k == 0 or k == n - 1):

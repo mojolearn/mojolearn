@@ -54,6 +54,13 @@ def _dw_of(values: List[Float64]) -> DW:
     return DW(unsafe_from_address=Int(values.unsafe_ptr()))
 
 
+@always_inline
+def words_dw(mut words: List[UInt64]) -> DW:
+    """A host table in the argument form of the design units the kernels run too (signal/design_words.mojo). The caller
+    names `words` again after the last read or write through it. The one such conversion of the host's designs."""
+    return words.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+
 def design_error(status: Int) raises:
     """A design's status word in scipy's words (signal/design_words.mojo DS_*)."""
     if status == DS_NO_CONJUGATE:
@@ -214,7 +221,7 @@ def iir_design(order: Int, wn_in: List[Float64], rp: Float64, rs: Float64, btype
     var wn = iir_check(order, wn_in, rp, rs, btype, analog, ftype, fs, has_fs)
     var words = List[UInt64](length=iir_out_words(order, IIR_ZPK), fill=0)
     design_iir_host(order, dw(wn[0]), dw(wn[len(wn) - 1]), len(wn), dw(rp), dw(rs), btype, analog, ftype, IIR_ZPK,
-                    DW(unsafe_from_address=Int(words.unsafe_ptr())))
+                    words_dw(words))
     design_error(Int(words[0]))
     var nz = Int(words[1])
     var np = Int(words[2])
@@ -244,8 +251,7 @@ def _poly(roots: List[C64], k: Float64, scaled: Bool) -> List[Float64]:
     var rw = _root_words(roots, n)
     var table = List[UInt64](length=2 * (n + 1), fill=0)
     var out = List[Float64](length=n + 1, fill=Float64(0))
-    poly_into(DW(unsafe_from_address=Int(rw.unsafe_ptr())), n, DW(unsafe_from_address=Int(table.unsafe_ptr())),
-              _dw_of(out), dw(k), scaled)
+    poly_into(words_dw(rw), n, words_dw(table), _dw_of(out), dw(k), scaled)
     _ = len(rw)
     _ = len(table)
     return out^
@@ -269,9 +275,7 @@ def zpk2sos(f: Zpk) raises -> List[Float64]:
     var sos = List[Float64](length=6 * r, fill=Float64(0))
     var ws = List[UInt64](length=8 * r + 2 * (r + 1) + 16, fill=0)
     var nsec = 0
-    var st = zpk2sos_words(DW(unsafe_from_address=Int(z.unsafe_ptr())), len(f.z),
-                           DW(unsafe_from_address=Int(p.unsafe_ptr())), len(f.p), dw(f.k), _dw_of(sos), r,
-                           DW(unsafe_from_address=Int(ws.unsafe_ptr())), nsec)
+    var st = zpk2sos_words(words_dw(z), len(f.z), words_dw(p), len(f.p), dw(f.k), _dw_of(sos), r, words_dw(ws), nsec)
     _ = len(z)
     _ = len(p)
     _ = len(ws)

@@ -925,10 +925,10 @@ def tree_route_scan(n: Int, d: Int, k: Int, leaf_size: Int, levels: Int) -> Bool
         if power >= per_leaf:
             break
         c += 1
-    var read = 1
+    var reach = 1
     for _ in range(d):  # small-loop(d, until every leaf is read)
-        read *= c + 1
-        if read >= leaves:
-            read = leaves
+        reach *= c + 1
+        if reach >= leaves:
+            reach = leaves
             break
-    return 2 * read * (m + 3 * levels) >= n
+    return 2 * reach * (m + 3 * levels) >= n

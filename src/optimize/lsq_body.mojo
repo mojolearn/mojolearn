@@ -951,11 +951,13 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
 # ---------------------------------------------------------------- dogbox
 
 
-def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF, rows: Int):
+def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF, rows_in: Int = -1):
     """The least-squares solution of J_free p = -f over the columns with on[k] = 0 into dst (0 elsewhere). `a`: the
     QR's workspace, (m + n) (n + 1) + 2 n words. Columns of less than full rank (L2), or more of them than residuals:
-    the solution with the ridge sqrt(eps) |J|, close to the one of least norm that scipy's lstsq gives. `rows`: the
-    residuals' count L2's test counts (m, or the whole problem's for a reduced model: lane w749b)."""
+    the solution with the ridge sqrt(eps) |J|, close to the one of least norm that scipy's lstsq gives. `rows_in`:
+    the residuals' count L2's test counts (lane w749b: the whole problem's for a reduced model; -1, every other
+    caller's, is m)."""
+    var rows = rows_in if rows_in >= 0 else m
     var free = 0
     var widest = Float32(0)
     for k in range(n):  # native data loop (the columns)
@@ -1286,10 +1288,12 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
     _ = len(scale_in)
 
 
-def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows: Int) -> Bool:
-    """(J^T J)^-1 = R^-1 R^-T of J's QR into dst (n x n); False when J has not full rank (L2). J: the model's
-    Jacobian after a solve, m x n column-major (`LsqProblem.linearize`: J^T J is the whole problem's); `rows`: the
-    residuals' count L2's test counts (lane w749b: m, or the whole problem's for a reduced model)."""
+def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: Int = -1) -> Bool:
+    """(J^T J)^-1 = R^-1 R^-T of J's QR into dst (n x n); False when J has not full rank (L2). J: a Jacobian, or the
+    model's after a solve, m x n column-major (`LsqProblem.linearize`: J^T J is the whole problem's); `rows_in`: the
+    residuals' count L2's test counts (lane w749b: the whole problem's for a reduced model; -1, every other
+    caller's, is m)."""
+    var rows = rows_in if rows_in >= 0 else m
     if m < n:
         return False
     var work = List[Float32](length=m * (n + 1) + 2 * n + n * n, fill=Float32(0))
@@ -1317,12 +1321,13 @@ def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows: Int) -> Bool
     return ok
 
 
-def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows: Int):
-    """`rows`: the residuals' count the cut counts (lane w749b: m, or the whole problem's for a reduced model).
+def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: Int = -1):
+    """`rows_in`: the residuals' count the cut counts (lane w749b: the whole problem's for a reduced model; -1 is m).
     The Moore-Penrose inverse of J^T J into dst (n x n), for a J without full rank: scipy's curve_fit covariance
     after 'trf' and 'dogbox' (its lm gives none). The eigenvalues of J^T J by the tree's cyclic Jacobi rotations
     (pmx/words.mojo's cells); one at most eps max(m, n) of the largest counts as 0 (scipy cuts J's singular values at
     float64's epsilon; the square of one below float32's square root of it is lost in J^T J)."""
+    var rows = rows_in if rows_in >= 0 else m
     var work = List[Float32](length=2 * n * n + n, fill=Float32(0))
     var a = lsq_at(Int(work.unsafe_ptr()))
     var p = a + n * n

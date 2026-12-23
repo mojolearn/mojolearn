@@ -1,0 +1,6 @@
+{
+  "module": "stats.chi", "template": "stats_fit",
+  "row": {"name": "chi", "title": "chi", "code": 37, "shapes": [{"name": "df", "doc": "Degrees of freedom, df > 0."}], "without_loc": "it must be given, since with the location free the answer depends on where a search starts", "without_scale": "None estimates it", "moments": "it is refused here, since the moments are not closed in df",
+    "estimate": "the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale"},
+  "functions": [{"name": "fit", "example": "stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0)."}, {"name": "nnlf"}]
+}

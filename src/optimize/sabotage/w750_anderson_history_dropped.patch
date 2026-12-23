@@ -1,0 +1,12 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -635,7 +635,7 @@
+                 _copy(own + head * n, u, n)
+                 _copy(own + (memory + head) * n, df, n)
+                 head = (head + 1) % memory
+-                kept = min(kept + 1, memory)
++                kept = 0  # SABOTAGE (w750-anderson-history-dropped): no pair is ever used
+         _copy(x, xt, n)
+         _copy(f, ft, n)
+         # Eisenstat and Walker's forcing term, as scipy sets it

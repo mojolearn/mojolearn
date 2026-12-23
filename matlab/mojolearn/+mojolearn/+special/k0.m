@@ -1,8 +1,8 @@
 function varargout = k0(varargin)
-%K0  The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): kv(0, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k0(1.0) is 0.42102444.
+%K0  The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834.
 %   [result] = mojolearn.special.k0(x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     x: an array (F32).
+%     x: an array (F32/F64).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

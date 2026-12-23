@@ -1,0 +1,18 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -715,11 +715,11 @@
+                 dx[i] = -opt_dot(own + i * n, f, n)
+         elif METHOD == ROOT_LINEARMIXING:
+             for j in range(n):  # small-loop(over the variables)
+-                dx[j] = _nd_mul(alpha, f[j])
++                dx[j] = -_nd_mul(alpha, f[j])  # SABOTAGE (w750-mixing-step-reversed)
+         elif METHOD == ROOT_DIAGBROYDEN:
+             for j in range(n):  # small-loop(over the variables)
+-                dx[j] = _nd_div(f[j], v[j])
++                dx[j] = -_nd_div(f[j], v[j])  # SABOTAGE (w750-mixing-step-reversed)
+         elif METHOD == ROOT_EXCITINGMIXING:
+             for j in range(n):  # small-loop(over the variables)
+-                dx[j] = _nd_mul(v[j], f[j])
++                dx[j] = -_nd_mul(v[j], f[j])  # SABOTAGE (w750-mixing-step-reversed)
+         elif METHOD == ROOT_KRYLOV:

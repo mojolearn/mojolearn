@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""What the functions of the table "mojolearn.optimize.search.v1" read their call through (lane w750, 2026-12-23;
+optimize/search_fn_entry.mojo). Python-free, no state; every helper runs once per call.
+
+THE REQUEST (descriptor; borrowed for the call), the layout of the optimize table's functions (optimize/fn_shared.mojo
+reads both):
+  addresses (SEARCH_FN_ADDRESSES): 0 .. 7 the arrays in the function's order; 8, 9 the options dict's numbers and keys;
+    11 the column's family table (the route row's companion: optimize/words.mojo), through which minimize's own
+    operations run
+  ints (SEARCH_FN_INTS): k the rank of array k, 8 + 8 k .. 15 + 8 k its extents; 72, 73, 74 programs (UserObjective
+    handles, 0: none); 75, 76 the seed and whether it was given; 77 the method; 78 full_output; 82, 83 the options'
+    count and keys' bytes; 84 .. the function's own
+  floats (SEARCH_FN_FLOATS): the function's own"""
+from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_mint
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
+from core.result_store import ResultArray, result_notice_at
+from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
+from optimize.fn_shared import OptOptions, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_D, UH_NCONST, UH_NINST, UH_OUTN, UH_SLOTS
+
+comptime SEARCH_FN_ADDRESSES = 15
+comptime SEARCH_FN_INTS = 104
+comptime SEARCH_FN_FLOATS = 16
+comptime S_TABLE = 11
+comptime S_FUN = 72
+comptime S_FUN2 = 73
+comptime S_FUN3 = 74
+comptime S_SEED = 75
+comptime S_SEEDED = 76
+comptime S_METHOD = 77
+comptime S_FULL = 78
+comptime S_OWN = 84
+
+#: why the least-squares solve of root(method='lm') and leastsq is a host pass (optimize/lsq_fn_entry.mojo's module
+#: note). Both call least_squares' own entry (optimize/inner_call.mojo `least_squares_lm`), so they run where it runs:
+#: once that entry reports where it ran itself, or runs on the device, this text and the two `on_host` lines that use it
+#: (root_fn_entry.mojo `_root_lm`, legacy_fn_entry.mojo `leastsq_run`) are deleted; `done` takes its notices over.
+comptime LSQ_HOST_WHY = "least_squares has no device form in this library"
+comptime SEARCH_MOST = 16777216  # the largest count a float32 holds with every smaller one
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+struct SearchCall(Movable):
+    """One call's words and the name its refusals start with."""
+
+    var a: F5IntPtr
+    var q: F5IntPtr
+    var f: F5FloatPtr
+    var result: Int
+    var where: String
+
+    def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int, name: String):
+        self.a = a
+        self.q = q
+        self.f = f
+        self.result = result
+        self.where = "mojolearn.optimize." + name
+
+    def given(self, k: Int) -> Bool:
+        return self.a[k] != 0
+
+    def shape(self, k: Int) raises -> List[Int]:
+        return opt_shape(self.q, k)
+
+    def array(self, k: Int) raises -> List[Float32]:
+        """Array k's words, copied (the run owns what it uploads)."""
+        var count = f5_count(self.shape(k))
+        var src = _F32P(unsafe_from_address=self.a[k])
+        var l = List[Float32](capacity=count)
+        for i in range(count):  # admission: the array's words
+            l.append(src[i])
+        return l^
+
+    def refuse(self, text: String) -> Error:
+        return Error("ValueError: " + self.where + ": " + text)
+
+    def program(self, slot: Int, name: String) raises -> List[Float32]:
+        """The plan of the UserObjective in int `slot`."""
+        if self.q[slot] == 0:
+            raise Error("TypeError: " + self.where + ": no function: give " + name
+                        + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
+        return opt_objective_plan(self.q[slot], self.where, name + " must be a mojolearn.optimize.UserObjective")
+
+    def needs(self, name: String) raises:
+        """A function that another entry will read is given: the refusal names this function and its parameter."""
+        if self.q[S_FUN] == 0:
+            raise Error("TypeError: " + self.where + ": no function: give " + name
+                        + ", a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
+
+    def objective(self, slot: Int, name: String, n: Int) raises -> List[Float32]:
+        """A program of n variables that answers one value."""
+        var plan = self.program(slot, name)
+        self.variables(plan, name, n)
+        opt_one_value(plan, self.where, name)
+        return plan^
+
+    def variables(self, plan: List[Float32], name: String, n: Int) raises:
+        var d = um_plan_header(plan, UH_D)
+        if d != n:
+            raise self.refuse("the call has " + String(n) + " variables; the program of " + name + " takes " + String(d)
+                              + " (the words of its inputs)")
+
+    def starts(self, k: Int, mut batched: Bool, mut count: Int) raises -> Int:
+        """x0, array k: one start (n,), or a batch of them (B, n), as minimize takes it. n."""
+        if not self.given(k):
+            raise Error("TypeError: " + self.where + ": x0 is required")
+        var shape = self.shape(k)
+        if len(shape) > 2:
+            raise self.refuse("x0 must have 1 dimension (or 2, a start a row), got " + String(len(shape)))
+        batched = len(shape) == 2
+        count = shape[0] if batched else 1
+        var n = shape[len(shape) - 1] if len(shape) > 0 else 1
+        if n < 1 or count < 1:
+            raise self.refuse("x0 is empty")
+        return n
+
+    def seed(self) raises -> UInt64:
+        """rng, or the table's fixed seed (core/seed_none.mojo)."""
+        if self.q[S_SEEDED] == 0:
+            return seed_of_none(SEED_NONE_SAMPLER, self.where)
+        return UInt64(self.q[S_SEED])
+
+
+def plan_slots(plan: List[Float32]) -> Int:
+    return um_plan_header(plan, UH_SLOTS)
+
+
+def plan_values(plan: List[Float32]) -> Int:
+    return um_plan_header(plan, UH_OUTN)
+
+
+def block_put(mut block: List[Float32], words: List[Float32]) -> Int:
+    """The words after the block's; where they start."""
+    var at = len(block)
+    for k in range(len(words)):  # admission: the words of one part of the run's block
+        block.append(words[k])
+    return at
+
+
+struct SearchOptions(Movable):
+    """The options dict read key by key; `finish` is scipy's notice of the keys a method does not take."""
+
+    var given: OptOptions
+    var known: List[String]
+    var seen: Int
+    var where: String
+
+    def __init__(out self, call: SearchCall) raises:
+        self.given = opt_options(call.a, call.q)
+        self.known = List[String]()
+        self.seen = 0
+        self.where = call.where
+
+    def number(mut self, key: String, default: Float64) -> Float64:
+        self.known.append(key)
+        var k = self.given.find(key, self.seen)
+        return self.given.values[k] if k >= 0 else default
+
+    def whole(mut self, key: String, default: Int) raises -> Int:
+        self.known.append(key)
+        var k = self.given.find(key, self.seen)
+        if k < 0:
+            return default
+        var v = opt_int(self.given.values[k], "options['" + key + "']", self.where)
+        if v > SEARCH_MOST:
+            raise Error("ValueError: " + self.where + ": options['" + key + "'] must be at most 16777216, got "
+                        + String(v))
+        return v
+
+    def unread(mut self, key: String):
+        """A key that sets how scipy differences the function: the derivatives here are exact, so it changes nothing."""
+        self.known.append(key)
+        _ = self.given.find(key, self.seen)
+
+    def silent(mut self, key: String) raises:
+        """disp and its like: a true value asks for printing."""
+        if self.number(key, 0.0) != 0.0:
+            raise Error("NotImplementedError: " + self.where + ": options['" + key + "'] is not available (nothing is "
+                        + "printed: read the result)")
+
+    def finish(self, mut notes: SearchNotes):
+        if self.given.given and self.seen != len(self.given.keys):
+            notes.add(opt_unknown(self.given, self.known), MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+
+
+struct SearchNotes(Movable):
+    """The notices of one call, each with its category."""
+
+    var texts: List[String]
+    var categories: List[Int]
+
+    def __init__(out self):
+        self.texts = List[String]()
+        self.categories = List[Int]()
+
+    def add(mut self, var text: String, category: Int):
+        self.texts.append(text^)
+        self.categories.append(category)
+
+    def on_host[DEVICE: Bool](mut self, call: SearchCall, part: String, why: String):
+        """A GPU library says which data-sized part ran on the CPU (AGENTS.md "A name runs what it names")."""
+        comptime if DEVICE:
+            self.add(call.where + ": " + part + " ran on the CPU for this GPU request: " + why,
+                     MEMBER_NOTICE_CATEGORY_USER)
+
+    def scalar_on_host[DEVICE: Bool](mut self, call: SearchCall, name: String) raises:
+        """fminbound, brent, golden and bracket: a chain of evaluations of a function of ONE number, each choosing the
+        next, is CPU work by nature and says nothing (the functions' docs do). A program that holds an ARRAY of data
+        (more constant words than its instructions have scalar operands) makes each evaluation data-sized: that is
+        reported."""
+        comptime if DEVICE:
+            var plan = call.program(S_FUN, name)
+            if um_plan_header(plan, UH_NCONST) > 2 * um_plan_header(plan, UH_NINST):
+                self.on_host[DEVICE](call, "every evaluation of the program over its " + String(um_plan_header(
+                    plan, UH_NCONST)) + " words of data", "a function of one number is evaluated one point at a time")
+
+    def take(mut self, handle: Int) raises:
+        """The notices of another function's RESULT (one this call made)."""
+        var k = 0
+        var category = 0
+        var text = String("")
+        while result_notice_at(handle, k, category, text):  # small-loop(the notices of one call)
+            self.add(text.copy(), category)
+            k += 1
+
+    def mint(self, var fields: List[ResultArray], result: Int) raises:
+        result_notices_append(fields, self.texts, self.categories)
+        f5_mint(fields^, result)

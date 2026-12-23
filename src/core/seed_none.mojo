@@ -50,7 +50,10 @@ THE TABLE: what None means, per caller group
                         (model_selection/split_member.mojo `_rs_seed`), stats.fisher_exact's
                         r x c tables with no method (x_prep/stats_ktests_entry.mojo) and
                         feature_extraction.image's extract_patches_2d and PatchExtractor with
-                        max_patches (image/patches_entry.mojo, image/patches_member.mojo)
+                        max_patches (image/patches_entry.mojo, image/patches_member.mojo), and
+                        optimize's differential_evolution, dual_annealing, basinhopping,
+                        check_grad(direction='random') and quadratic_assignment with rng=None
+                        (optimize/search_request.mojo `seed`)
   (a Session)           its random operations with no seed and no counter (lanes w714, w714a:  fixed, one more at
                         OpsSession.draws, autograd/session_op_admit.mojo `draw_words` /       each call: draw n's
                         `draw_key`); no call reads this module: SESSION_DRAW_SEED_HIGH        seed is 2**62 + n

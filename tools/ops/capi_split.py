@@ -15,7 +15,10 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
                                              it shares with the front and with other units, and the front's family
                                              code (the seams still to cut): one table, nothing compiled
     capi_split.py build --target T --mode M [--out-dir DIR] [--units a,b] [--workers N] [--reserve-gib G]
-                        [--peaks peaks.tsv] [--slot] [--keep-stage DIR]
+                        [--peaks peaks.tsv] [--slot] [--keep-stage DIR] [--reuse-from DIR [--explain]]
+                                             --reuse-from: a library whose key equals the one DIR/unit_keys.tsv holds
+                                             is copied from DIR, the rest compiled (tools/ops/unit_reuse.py; the line
+                                             `REUSE built=N reused=M`); --explain prints why each would compile, only
                                              stage and build the front and every unit whose root exists, side by
                                              side, -j 1 each (MOJOLEARN_COMPILE_JOBS overrides), workers from the cores
                                              and the memory (each unit admitted while the sum of the running units'
@@ -1276,7 +1279,17 @@ def compile_one(tree, name, root, out, flags, jobs, log, slot, pixi):
     report on macOS), read from the unit's log (tools/ops/compile_sched.py `time_prefix` and `usage`: the wrapper and
     its reading, outside this keyed file; the command line it wraps is built here). `seconds` is this call's wall time:
     with --slot it includes the wait for a compile slot, which the account's real seconds do not."""
-    cmd = ["mojo", "build", "-j", str(jobs), "--emit", "shared-lib"] + flags + ["-I", ".", "-o", str(out), root]
+    # macOS: the INSTALL NAME is @rpath/<file> from the link (lane w755, 2026-12-23), as tools/ops/capi_wheel.py pack
+    # sets it on every shipped library and as the selector and libMojolearnMath are linked. ld's own default is the -o
+    # path, so every library held the absolute name of its round's out directory: a program linked against a library
+    # copied elsewhere loaded the directory it was built in, and two rounds of one source never had one code digest
+    # (tools/ops/built_bytes.py reads the staging directory, the checkout and the toolchain as fixed words, not this)
+    # LC_UUID needs no flag: ld makes it from a hash of the output's content (man ld, -random_uuid and -no_uuid). Rounds
+    # 24 and 25 of linalg differed in 49 bytes, which is the name's one digit (r24, r25), the UUID's 16 and the 32 of
+    # the one signed page that holds both. Left naming a path: LC_RPATH (the checkout's runtime directory) and the
+    # front's staging directory
+    named = ["-Xlinker", "-install_name", "-Xlinker", "@rpath/" + Path(out).name] if sys.platform == "darwin" else []
+    cmd = ["mojo", "build", "-j", str(jobs), "--emit", "shared-lib"] + flags + named + ["-I", ".", "-o", str(out), root]
     timed = compile_sched.time_prefix() + cmd
     shell = ["bash", "-c", 'cd "$1" && shift && exec "$@"', "_", str(tree)] + timed
     if pixi:
@@ -1322,6 +1335,22 @@ def build(m, args):
                       % (" ".join(unknown), " ".join(sorted(r[0] for r in roots))))
                 return 2
             roots = [r for r in roots if r[0] in wanted]
+        # --reuse-from (lane w755; tools/ops/unit_reuse.py, which no key hashes): the libraries of an earlier build's
+        # directory whose key is this tree's are copied into the out directory with their units.json rows, and the build
+        # goes on as a build of chosen units over the rest: every check below reads the whole directory
+        reuse = None
+        if args.explain and not args.reuse_from:
+            print("capi_split: REFUSING: --explain says what a build --reuse-from DIR would compile: name DIR")
+            return 2
+        if args.reuse_from:
+            import unit_reuse
+            reuse = unit_reuse.Reuse(m, tree, all_roots, args.target, args.mode, flags, out_dir, args.reuse_from)
+            if args.explain:
+                reuse.explain(roots)
+                return 0
+            roots = reuse.take(roots)
+            if reuse.hits:
+                args.units = ",".join(n for n, _ in roots) or "none"
         # the measured peaks: --peaks, else this out directory's own (a one-unit rebuild beside an existing build plans
         # from that build's measurement), else the newest in the checkout
         own_peaks = out_dir / "peaks.tsv"
@@ -1535,6 +1564,8 @@ def build(m, args):
                           "MATH; %s)" % (out.name, out_dir / "logs" / (name + ".hostmath.json")), flush=True)
                     rc = 5
                     results[name] = (out, rc, secs, peak)
+            if rc == 0 and reuse is not None:
+                reuse.finished(name, out, digest_paths)
             print("capi_split: %-14s rc=%d %5ds peak=%s GiB (est %.1f)%s" % (
                 name, rc, secs, "%.1f" % peak if peak >= 0 else "?", need[name],
                 compile_sched.unit_text(account.get(name), account.get(name, {}).get("wait_s"),
@@ -1731,6 +1762,9 @@ def build(m, args):
     lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
     manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
                         % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
+    if reuse is not None:
+        reuse.record()   # unit_keys.tsv beside units.json: what the next build may take from this directory
+        print("capi_split: " + reuse.summary())
     # the build's own line (compile_sched.wall_text; tools/ops/compile_board.py reads it): the wall and its parts, the
     # sum of the libraries' seconds and the compiler's user+system seconds (-1 when no unit's account was read)
     cpu = [a["user_s"] + a["sys_s"] for a in account.values() if a.get("user_s", -1.0) >= 0]
@@ -2435,6 +2469,10 @@ def main(argv=None):
     b.add_argument("--peaks", default="", help="a peaks.tsv of an earlier build: its measured peaks plan this one")
     b.add_argument("--slot", action="store_true", help="each compile through tools/compile_slot.sh (the laptop)")
     b.add_argument("--keep-stage", default="", help="stage into this directory and keep it")
+    b.add_argument("--reuse-from", default="", help="an earlier build's out directory: every library whose key is this "
+                   "tree's is copied from it, the rest compiled (tools/ops/unit_reuse.py; writes unit_keys.tsv)")
+    b.add_argument("--explain", action="store_true", help="with --reuse-from: print, per library that would compile, "
+                   "the closure files that differ from that build's record; compile and write nothing")
     k = sub.add_parser("keys", help="the verify's reuse key per unit (lane verify-parts; core_verify_column.sh)")
     k.add_argument("--target", default="host")
     k.add_argument("--mode", default="identical")

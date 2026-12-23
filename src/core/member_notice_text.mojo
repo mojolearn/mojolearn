@@ -14,12 +14,14 @@ every text below, file:line beside each), so every adapter shows the same warnin
                                       what the C entry `mojolearn_estimator_notice` (W1) reads
   member_notices_render_named(plan, state, record)  the same, reading a notice's named value from the state's record
                                       (MEMBER_NOTICE_RADIUS_OUTLIER's label repr; lane doors-meta D4)
-  member_notice_category_name(c)      the Python class of a category ("UserWarning", "RuntimeWarning",
-                                      "UndefinedMetricWarning", "DataConversionWarning": scikit-learn's
-                                      sklearn.exceptions classes)
+
+THE CATEGORIES (a category's number, its Python class, and the texts no code carries) are
+core/member_notice_category.mojo's (lane w755): an entry that wants only those imports that leaf, never this file, so
+a new notice code rebuilds only the libraries that render notices.
 
 The header constants (MOJOLEARN_NOTICE_<CODE>, MOJOLEARN_NOTICE_CATEGORY_<NAME>) are generated from core/
-member_notices.mojo and this file by tools/ops/gen_member_schema.py into capi/mojolearn_estimators.h.
+member_notices.mojo, its code leaves and core/member_notice_category.mojo by tools/ops/gen_member_schema.py into
+capi/mojolearn_estimators.h.
 
 ONE COPY: the Python PACK still holds its own copy of these words (bindings/ is not edited before the Python pass,
 AGENTS.md "The order"); the Python pass deletes it and raises these texts (REMOVAL OWED, recorded in the lane's
@@ -66,54 +68,11 @@ from core.float_text import schema_float_e  # lane w734a: the graphical lasso's 
 from core.numeric_profile_table import np_speed_text
 from core.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
 from core.spectral_init_notice import umap_init_fallback_words, umap_neighbors_truncated_words
-
-#: A warning's Python class (`member_notice_category_name`): builtins.UserWarning, builtins.RuntimeWarning, and
-#: scikit-learn's sklearn.exceptions.UndefinedMetricWarning (a UserWarning subclass in scikit-learn).
-comptime MEMBER_NOTICE_CATEGORY_USER = 1
-comptime MEMBER_NOTICE_CATEGORY_RUNTIME = 2
-comptime MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC = 3
-#: lane old-python-core r2 F1: scikit-learn's sklearn.exceptions.DataConversionWarning (a UserWarning subclass there;
-#: the Python runtime's own class of that name without scikit-learn): a column-vector y raveled for a fit whose y is a
-#: vector (core/member_state_ops.mojo `member_state_fit`; the old package's bindings/mojolearn/_sk_validate.py:447-455)
-comptime MEMBER_NOTICE_CATEGORY_DATA_CONVERSION = 4
-#: lane old-python-core r2 F1: builtins.DeprecationWarning (a `.npy` header's invalid escape sequence, the old
-#: package's bindings/classical_archive_output_door.mojo:24-43; KernelDensity's size-1 array bandwidth)
-comptime MEMBER_NOTICE_CATEGORY_DEPRECATION = 5
-#: lane old-python-core r2 F9: numpy's ComplexWarning (numpy.exceptions.ComplexWarning, a RuntimeWarning subclass;
-#: the Python runtime's own class of that name without it): complex values cast to real, the imaginary part discarded
-#: (Prophet's complex ds / y: sequence/prophet_member_form.mojo; the old bindings/mojolearn/_x_sequence_prophet.py:243)
-comptime MEMBER_NOTICE_CATEGORY_COMPLEX = 6
-#: lane old-python-core r2 F9: the old package's mojolearn.NumericProfileSpeedWarning (a UserWarning subclass; the
-#: Python runtime's class of that name): MEMBER_NOTICE_NUMERIC_SPEED (bindings/mojolearn/_numeric_profile.py:258)
-comptime MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED = 7
-#: lane deleted-api-audit: scikit-learn's sklearn.exceptions.FitFailedWarning (a RuntimeWarning subclass there; Python
-#: raises scikit-learn's class when it is imported, else RuntimeWarning, as the old package's
-#: bindings/msel_common_door.mojo:125-135 `msel_fit_failed_warn` did at e8b04101e1^; every other adapter names it
-#: "FitFailedWarning"): a search or cross-validation whose numeric error_score kept going past failed fits
-#: (model_selection/meta_admit_search.mojo `msel_some_fits_failed_words`'s warning)
-comptime MEMBER_NOTICE_CATEGORY_FIT_FAILED = 8
-#: lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's scipy.optimize.OptimizeWarning (a
-#: UserWarning subclass there; the adapter's own class of that name): minimize's unknown solver options and an initial
-#: guess outside the bounds (scipy/optimize/_optimize.py:176-182 `_check_unknown_options`, :785 and :3553)
-comptime MEMBER_NOTICE_CATEGORY_OPTIMIZE = 9
-#: audit w656a (T9 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's scipy.stats.ConstantInputWarning (a
-#: RuntimeWarning subclass there, through DegenerateDataWarning: scipy/stats/_warnings_errors.py:4-18; SciPy's own
-#: class when scipy.stats is imported, else the adapter's class of that name): pearsonr of a constant input
-#: (scipy/stats/_stats_py.py:4712-4727; x_prep/stats_measures_entry.mojo `_pearsonr`, which writes the 10 itself)
-comptime MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT = 10
-
-#: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
-#: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
-#: MEMBER_NOTICE_CATEGORY_COMPLEX
-comptime MEMBER_NOTICE_COMPLEX_TEXT: StaticString = "Casting complex values to real discards the imaginary part"
-#: lane old-python-core r2 F9: numpy's words for float() of a size-1 array of ndim > 0 (NumPy 1.25's deprecation; the
-#: old bindings/host_kde_bandwidth_native_unpack.mojo:101), raised as MEMBER_NOTICE_CATEGORY_DEPRECATION by a fit whose
-#: "scalar_from_size1" param was given one (core/member_state_ops.mojo `_size1_notices`)
-comptime MEMBER_NOTICE_SIZE1_SCALAR_TEXT: StaticString = "Conversion of an array with ndim > 0 to a scalar is deprecated, and will error in future. Ensure you extract a single element from your array before performing this operation. (Deprecated NumPy 1.25.)"
-
-#: scikit-learn's `column_or_1d(y, warn=True)` words (sklearn/utils/validation.py; the old package's
-#: bindings/classical_warnings_unpack.mojo:11 COLUMN_WARNING), raised as MEMBER_NOTICE_CATEGORY_DATA_CONVERSION
-comptime MEMBER_NOTICE_COLUMN_Y_TEXT: StaticString = "A column-vector y was passed when a 1d array was expected. Please change the shape of y to (n_samples, ), for example using ravel()."
+# lane w755: the categories, their Python classes and the texts no code carries are core/member_notice_category.mojo's
+from core.member_notice_category import (
+    MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC,
+    MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED,
+)
 
 
 struct MemberNoticeTexts(Movable):
@@ -131,48 +90,6 @@ struct MemberNoticeTexts(Movable):
 
     def count(self) -> Int:
         return len(self.texts)
-
-
-def member_notice_category_name(category: Int) -> String:
-    """The Python class name of a category ("" for an unknown one)."""
-    if category == MEMBER_NOTICE_CATEGORY_USER:
-        return String("UserWarning")
-    if category == MEMBER_NOTICE_CATEGORY_RUNTIME:
-        return String("RuntimeWarning")
-    if category == MEMBER_NOTICE_CATEGORY_UNDEFINED_METRIC:
-        return String("UndefinedMetricWarning")
-    if category == MEMBER_NOTICE_CATEGORY_DATA_CONVERSION:
-        return String("DataConversionWarning")
-    if category == MEMBER_NOTICE_CATEGORY_DEPRECATION:
-        return String("DeprecationWarning")
-    if category == MEMBER_NOTICE_CATEGORY_COMPLEX:
-        return String("ComplexWarning")
-    if category == MEMBER_NOTICE_CATEGORY_NUMERIC_SPEED:
-        return String("NumericProfileSpeedWarning")
-    if category == MEMBER_NOTICE_CATEGORY_FIT_FAILED:
-        return String("FitFailedWarning")
-    if category == MEMBER_NOTICE_CATEGORY_OPTIMIZE:
-        return String("OptimizeWarning")
-    if category == MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT:
-        return String("ConstantInputWarning")
-    return String("")
-
-
-def member_npy_escape_text(kind: Int, value: Int) -> String:
-    """The DeprecationWarning of a `.npy` header literal's invalid escape (core/native_archive_unicode.mojo
-    `warning_kind` / `warning_value`), in Python's words as the old door built them
-    (bindings/classical_archive_output_door.mojo `archive_warning_pack`): kind 2 an octal escape above 0o377 (its three
-    digits), else the escaped character. Once per warning of a load."""
-    var message = String("invalid escape sequence '\\")
-    if kind == 2:
-        message = String("invalid octal escape sequence '\\")
-        message += chr(48 + ((value >> 6) & 7))
-        message += chr(48 + ((value >> 3) & 7))
-        message += chr(48 + (value & 7))
-    else:
-        message += chr(value)
-    message += "'"
-    return message^
 
 
 def _gp_ridge(mut found: MemberNoticeTexts, start: Float64, used: Float64):

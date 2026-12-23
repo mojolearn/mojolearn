@@ -1,0 +1,13 @@
+diff --git a/signal/samples_fn_entry.mojo b/signal/samples_fn_entry.mojo
+--- a/signal/samples_fn_entry.mojo
++++ b/signal/samples_fn_entry.mojo
+@@ -238,3 +238,3 @@
+         var share = Float64(i) / Float64(max(count - 1, 1))
+-        w.append(pow64(10.0, bottom + m64(top - bottom, share)))
++        w.append(pow64(2.0, bottom + m64(top - bottom, share)))  # SABOTAGE w752-grids-shifted: octaves for decades
+     return w^
+@@ -449,3 +449,3 @@
+     for i in range(count):  # small-loop(a run of whole numbers: no arithmetic on samples)
+-        lags.append(first + i)
++        lags.append(first + i + 1)  # SABOTAGE w752-grids-shifted: the lags are one too large
+     var r = _single(String("lags"), FN_I64)

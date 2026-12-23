@@ -703,8 +703,11 @@ pub const MOJOLEARN_FAMILY_CLUSTER_EXT: i64 = 81;
 /// PatchExtractor (core/schema/feature_extraction_image.json); its methods are admit methods
 /// (mojolearn_member_call_named). MOJOLEARN_FAMILY_COUNT 83.
 pub const MOJOLEARN_FAMILY_IMAGE_FEATURES: i64 = 82;
+/// lane w743 (no ABI bump: a new family number, every signature unchanged): DUMMY 83, scikit-learn's DummyClassifier
+/// and DummyRegressor (core/schema/dummy.json). MOJOLEARN_FAMILY_COUNT 84.
+pub const MOJOLEARN_FAMILY_DUMMY: i64 = 83;
 /// `#define MOJOLEARN_FAMILY_COUNT` of the header.
-pub const MOJOLEARN_FAMILY_COUNT: i64 = 83;
+pub const MOJOLEARN_FAMILY_COUNT: i64 = 84;
 /// `#define MOJOLEARN_VALUE_INT` of the header.
 pub const MOJOLEARN_VALUE_INT: i64 = 0;
 /// `#define MOJOLEARN_VALUE_FLOAT` of the header.
@@ -1487,9 +1490,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 582;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 587;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 371179812738666781;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1128753830237796021;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1560,6 +1563,8 @@ pub const MOJOLEARN_NOTICE_SELF_K_BEST: i64 = 31;
 pub const MOJOLEARN_NOTICE_AGGLO_COMPONENTS: i64 = 38;
 /// `#define MOJOLEARN_NOTICE_BIRCH_SUBCLUSTERS` of the header.
 pub const MOJOLEARN_NOTICE_BIRCH_SUBCLUSTERS: i64 = 40;
+/// `#define MOJOLEARN_NOTICE_BIRCH_TREE_HOST` of the header.
+pub const MOJOLEARN_NOTICE_BIRCH_TREE_HOST: i64 = 43;
 /// `#define MOJOLEARN_NOTICE_CV_SCORE_FAILED` of the header.
 pub const MOJOLEARN_NOTICE_CV_SCORE_FAILED: i64 = 35;
 /// `#define MOJOLEARN_NOTICE_GLASSO_CUT` of the header.
@@ -7584,6 +7589,66 @@ pub const MOJOLEARN_EST_PATCHEXTRACTOR_PARAMS: i64 = 4;
 pub const MOJOLEARN_EST_PATCHEXTRACTOR_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_PATCHEXTRACTOR_MODES` of the header.
 pub const MOJOLEARN_EST_PATCHEXTRACTOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTRANSFORMER` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTRANSFORMER: &CStr = c"KNeighborsTransformer";
+/// `#define MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_FAMILY` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_FAMILY: i64 = MOJOLEARN_FAMILY_NEIGHBORS;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_KIND` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_KIND: i64 = 11;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_PARAMS` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_PARAMS: i64 = 10;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_DEVICES` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_MODES` of the header.
+pub const MOJOLEARN_EST_KNEIGHBORSTRANSFORMER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER` of the header.
+pub const MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER: &CStr = c"RadiusNeighborsTransformer";
+/// `#define MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_FAMILY` of the header.
+pub const MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_FAMILY: i64 = MOJOLEARN_FAMILY_NEIGHBORS;
+/// `#define MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_KIND` of the header.
+pub const MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_KIND: i64 = 12;
+/// `#define MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_PARAMS` of the header.
+pub const MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_PARAMS: i64 = 10;
+/// `#define MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_DEVICES` of the header.
+pub const MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_MODES` of the header.
+pub const MOJOLEARN_EST_RADIUSNEIGHBORSTRANSFORMER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_DUMMYCLASSIFIER` of the header.
+pub const MOJOLEARN_EST_DUMMYCLASSIFIER: &CStr = c"DummyClassifier";
+/// `#define MOJOLEARN_EST_DUMMYCLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_DUMMYCLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_DUMMY;
+/// `#define MOJOLEARN_EST_DUMMYCLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_DUMMYCLASSIFIER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_DUMMYCLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_DUMMYCLASSIFIER_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_DUMMYCLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_DUMMYCLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_DUMMYCLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_DUMMYCLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_DUMMYREGRESSOR` of the header.
+pub const MOJOLEARN_EST_DUMMYREGRESSOR: &CStr = c"DummyRegressor";
+/// `#define MOJOLEARN_EST_DUMMYREGRESSOR_FAMILY` of the header.
+pub const MOJOLEARN_EST_DUMMYREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_DUMMY;
+/// `#define MOJOLEARN_EST_DUMMYREGRESSOR_KIND` of the header.
+pub const MOJOLEARN_EST_DUMMYREGRESSOR_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_DUMMYREGRESSOR_PARAMS` of the header.
+pub const MOJOLEARN_EST_DUMMYREGRESSOR_PARAMS: i64 = 5;
+/// `#define MOJOLEARN_EST_DUMMYREGRESSOR_DEVICES` of the header.
+pub const MOJOLEARN_EST_DUMMYREGRESSOR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_DUMMYREGRESSOR_MODES` of the header.
+pub const MOJOLEARN_EST_DUMMYREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_BERNOULLIRBM` of the header.
+pub const MOJOLEARN_EST_BERNOULLIRBM: &CStr = c"BernoulliRBM";
+/// `#define MOJOLEARN_EST_BERNOULLIRBM_FAMILY` of the header.
+pub const MOJOLEARN_EST_BERNOULLIRBM_FAMILY: i64 = MOJOLEARN_FAMILY_XDECOMP;
+/// `#define MOJOLEARN_EST_BERNOULLIRBM_KIND` of the header.
+pub const MOJOLEARN_EST_BERNOULLIRBM_KIND: i64 = 22;
+/// `#define MOJOLEARN_EST_BERNOULLIRBM_PARAMS` of the header.
+pub const MOJOLEARN_EST_BERNOULLIRBM_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_BERNOULLIRBM_DEVICES` of the header.
+pub const MOJOLEARN_EST_BERNOULLIRBM_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_BERNOULLIRBM_MODES` of the header.
+pub const MOJOLEARN_EST_BERNOULLIRBM_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_LINEAR` of the header.
 pub const MOJOLEARN_EST_LINEAR: &CStr = c"Linear";
 /// `#define MOJOLEARN_EST_LINEAR_FAMILY` of the header.

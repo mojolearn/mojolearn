@@ -1,0 +1,6 @@
+{
+  "module": "stats.gumbel_r", "template": "stats_fit",
+  "row": {"name": "gumbel_r", "title": "right-skewed Gumbel", "code": 21, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "the mean and the variance give loc and scale",
+    "estimate": "scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale)))"},
+  "functions": [{"name": "fit", "example": "stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0)."}, {"name": "nnlf"}]
+}

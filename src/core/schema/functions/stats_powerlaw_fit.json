@@ -1,0 +1,6 @@
+{
+  "module": "stats.powerlaw", "template": "stats_fit",
+  "row": {"name": "powerlaw", "title": "power-function", "code": 33, "shapes": [{"name": "a", "doc": "Shape parameter a > 0."}], "without_loc": "it must be given, since with the location free the answer depends on where a search starts", "without_scale": "None estimates it", "moments": "the mean and the variance of data - floc give a and scale",
+    "estimate": "scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale))"},
+  "functions": [{"name": "fit", "example": "stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0)."}, {"name": "nnlf"}]
+}

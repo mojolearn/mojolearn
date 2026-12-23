@@ -29,7 +29,7 @@ THE SCENARIOS AND THEIR CEILINGS (by the lane's reading of the key code; the run
               (core/split_unit_map_families.mojo) is still in 20 libraries (the constant-family seam calls; named as
               the next task with its cost) and the index unit's owners' byte.
   notice      one notice code added (a leaf, core/member_notice_code_<name>.mojo) and named by the renderer
-              (core/member_notice_text.mojo, 8 libraries, and the front). Before: the 15 libraries of
+              (core/member_notice_text.mojo, 7 libraries since lane w755, and the front). Before: the 15 libraries of
               core/member_notices.mojo and the renderer's.
 
 PARALLEL PLAN: the scenarios are independent: each makes its own scratch copy, and the clean copy's keys are computed
@@ -64,9 +64,10 @@ GENERATORS = VUD.GENERATORS
 FAMILY_MAP_LIBRARIES = frozenset((
     "cluster", "decomposition", "evidence", "kernel", "linear", "lmcausal", "lmtok", "meta", "metricsfn", "nnlayer",
     "nnmodels", "nnrt", "nnscvi", "prep", "prepsel", "prob", "recipe", "series", "stats", "trees"))
-#: the renderer's libraries (core/member_notice_text.mojo, reach-25)
-NOTICE_TEXT_LIBRARIES = frozenset(("decomposition", "evidence", "lmcausal", "meta", "metricsfn", "nnrt", "recipe",
-                                   "trees"))
+#: the renderer's libraries (core/member_notice_text.mojo; lane w755, by reading: core/member_state_ops.mojo renders for
+#: evidence, formats, lmcausal, metricsfn, nnrt and recipe, model_selection/meta_admit_search.mojo for meta. trees,
+#: decomposition and stats wanted a category or a text only and read core/member_notice_category.mojo)
+NOTICE_TEXT_LIBRARIES = frozenset(("evidence", "formats", "lmcausal", "meta", "metricsfn", "nnrt", "recipe"))
 
 #: THE CEILINGS: the libraries whose build key a scenario may move (tools/tests/test_untangle_demo.py pins them)
 CEILINGS = {
@@ -92,7 +93,11 @@ FAMILY_NUMBER = int(re.search(r"^comptime MEMBER_FAMILY_COUNT = (\d+)$", (
 FAMILY_LEAF = "src/core/member_family_untangle_demo.mojo"
 FAMILY_COUNT = "src/core/member_family_count.mojo"
 FAMILY_UNIT = "stats"
-NOTICE_CODE = 32
+#: the next free notice code (lane w755: read, never written down; the literal 32 was taken by lane w665's leaf, so the
+#: scenario's generator refused it): one past the largest of core/member_notices.mojo and its code leaves
+NOTICE_CODE = 1 + max(int(n) for p in sorted((Path(__file__).resolve().parents[2] / "src/core").glob("member_notice*.mojo"))
+                      if p.name != "member_notice_category.mojo"
+                      for n in re.findall(r"^comptime MEMBER_NOTICE_\w+ = (\d+)", p.read_text(), re.M))
 NOTICE_LEAF = "src/core/member_notice_code_untangle_demo.mojo"
 NOTICE_TEXT = "src/core/member_notice_text.mojo"
 #: the renderer's last import of the record (one line, the demo's anchor)

@@ -410,27 +410,27 @@ typed_check(last_record(), {{'function sparse.csgraph.connected_components', {}}
 end
 
 function t_typed_function_61()
-% decomposition.randomized_svd
-mojolearn.decomposition.randomized_svd(typed_array(2, 0), int64(2), 'n_oversamples', int64(2), 'power_iteration_normalizer', 'QR', 'flip_sign', false);
-typed_check(last_record(), {{'function decomposition.randomized_svd', {}}, {'array M', {'rank=2', 'shape=2x2', 'sum=10'}}, {'value n_components', {'kind=INT', 'integer=2'}}, {'value n_oversamples', {'kind=INT', 'integer=2'}}, {'value power_iteration_normalizer', {'kind=TEXT', 'text=QR'}}, {'value flip_sign', {'kind=BOOL', 'number=0'}}});
+% datasets.make_blobs
+mojolearn.datasets.make_blobs('n_features', int64(3), 'shuffle', false);
+typed_check(last_record(), {{'function datasets.make_blobs', {}}, {'value n_features', {'kind=INT', 'integer=3'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_function_62()
-% decomposition.sparse_encode
-mojolearn.decomposition.sparse_encode(typed_array(2, 0), typed_array(2, 10), 'init', typed_array(2, 20), 'algorithm', 'lasso_cd', 'n_nonzero_coefs', int64(2), 'alpha', 0.5, 'copy_cov', false);
-typed_check(last_record(), {{'function decomposition.sparse_encode', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dictionary', {'rank=2', 'shape=2x2', 'sum=50'}}, {'array init', {'rank=2', 'shape=2x2', 'sum=90'}}, {'value algorithm', {'kind=TEXT', 'text=lasso_cd'}}, {'value n_nonzero_coefs', {'kind=INT', 'integer=2'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value copy_cov', {'kind=BOOL', 'number=0'}}});
+% datasets.make_circles
+mojolearn.datasets.make_circles('shuffle', false, 'noise', 0.5);
+typed_check(last_record(), {{'function datasets.make_circles', {}}, {'value shuffle', {'kind=BOOL', 'number=0'}}, {'value noise', {'kind=FLOAT', 'number=0.5'}}});
 end
 
 function t_typed_function_63()
-% decomposition.dict_learning
-mojolearn.decomposition.dict_learning(typed_array(2, 0), int64(2), 'dict_init', typed_array(2, 10), 'alpha', 0.5, 'max_iter', int64(2), 'tol', 0.5, 'method', 'cd', 'verbose', true);
-typed_check(last_record(), {{'function decomposition.dict_learning', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dict_init', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_components', {'kind=INT', 'integer=2'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value max_iter', {'kind=INT', 'integer=2'}}, {'value tol', {'kind=FLOAT', 'number=0.5'}}, {'value method', {'kind=TEXT', 'text=cd'}}, {'value verbose', {'kind=BOOL', 'number=1'}}});
+% datasets.make_regression
+mojolearn.datasets.make_regression(int64(2), 'bias', 0.5, 'shuffle', false);
+typed_check(last_record(), {{'function datasets.make_regression', {}}, {'value n_samples', {'kind=INT', 'integer=2'}}, {'value bias', {'kind=FLOAT', 'number=0.5'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_function_64()
-% decomposition.dict_learning_online
-mojolearn.decomposition.dict_learning_online(typed_array(2, 0), int64(3), 'dict_init', typed_array(2, 10), 'alpha', 0.5, 'return_code', false, 'method', 'cd');
-typed_check(last_record(), {{'function decomposition.dict_learning_online', {}}, {'array X', {'rank=2', 'shape=2x2', 'sum=10'}}, {'array dict_init', {'rank=2', 'shape=2x2', 'sum=50'}}, {'value n_components', {'kind=INT', 'integer=3'}}, {'value alpha', {'kind=FLOAT', 'number=0.5'}}, {'value return_code', {'kind=BOOL', 'number=0'}}, {'value method', {'kind=TEXT', 'text=cd'}}});
+% datasets.make_gaussian_quantiles
+mojolearn.datasets.make_gaussian_quantiles('cov', 0.5, 'n_samples', int64(2), 'shuffle', false);
+typed_check(last_record(), {{'function datasets.make_gaussian_quantiles', {}}, {'value cov', {'kind=FLOAT', 'number=0.5'}}, {'value n_samples', {'kind=INT', 'integer=2'}}, {'value shuffle', {'kind=BOOL', 'number=0'}}});
 end
 
 function t_typed_construction_1()

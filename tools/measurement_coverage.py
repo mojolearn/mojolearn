@@ -320,6 +320,21 @@ NOT_MEASURED = (
     *[("mojolearn.optimize." + _name, "a host function on every device (one chain of steps, each reading the last); the "
        "board times our GPU arm only") for _name in ("minimize_scalar", "root_scalar", "brentq", "bisect", "newton",
                                                      "least_squares", "curve_fit", "nnls")],
+    # lane w750: the table mojolearn.optimize.search.v1 (optimize/search_fn_entry.mojo)
+    *[("mojolearn.optimize." + _name, "a function of the caller's (a saved program) is solved: no board dataset is one")
+      for _name in ("root", "fsolve", "fixed_point", "differential_evolution", "dual_annealing", "basinhopping", "shgo",
+                    "direct", "brute", "line_search", "approx_fprime", "check_grad")],
+    *[("mojolearn.optimize." + _name, "SciPy's older name of minimize, minimize_scalar or least_squares: it runs that "
+       "function's own body on the caller's saved program")
+      for _name in ("fmin", "fmin_powell", "fmin_bfgs", "fmin_cg", "fmin_ncg", "fmin_l_bfgs_b", "fmin_tnc", "fmin_slsqp",
+                    "fminbound", "brent", "golden", "bracket", "leastsq")],
+    *[("mojolearn.optimize." + _name, "SciPy's test function of an optimizer, a few operations a variable")
+      for _name in ("rosen", "rosen_der", "rosen_hess", "rosen_hess_prod")],
+    *[("mojolearn.optimize." + _name, "writes a problem's limits as the array minimize takes; it computes nothing")
+      for _name in ("Bounds", "LinearConstraint")],
+    ("mojolearn.optimize.lsq_linear", "a bounded least-squares problem of a dense matrix, solved as one chain of steps; no "
+     "board dataset is one"),
+    ("mojolearn.optimize.quadratic_assignment", "matches the nodes of two graphs; no board dataset is a pair of graphs"),
     # lane w741
     ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
      "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
@@ -395,6 +410,44 @@ NOT_MEASURED = (
      "dataset holds a linkage matrix"),
     ("mojolearn.cluster.hierarchy.inconsistent", "the inconsistency statistics of a given linkage matrix (a bounded "
      "walk per merge); no board dataset holds a linkage matrix"),
+    # lane w752 (2026-12-23): scipy.fft's other names around the one FFT pass
+    *[("mojolearn.fft." + _name, "the library's FFT pass (timed by the fft lanes) between two elementwise steps")
+      for _name in ("dct", "idct", "dst", "idst", "dctn", "idctn", "dstn", "idstn", "fht", "ifht", "hfft2", "hfftn",
+                    "ihfft2", "ihfftn")],
+    *[("mojolearn.fft." + _name, "one number from a few integers or one formula; no array to time")
+      for _name in ("fhtoffset", "next_fast_len", "prev_fast_len")],
+    # lane w752 (2026-12-23): scipy.signal's filter designs and forms
+    *[("mojolearn.signal." + _name, "a filter's own few numbers in float64 on the host (a design or a change of form); "
+       "no signal, no array to time")
+      for _name in ("iirfilter", "ellip", "bessel", "iirdesign", "buttord", "cheb1ord", "cheb2ord", "ellipord", "buttap",
+                    "cheb1ap", "cheb2ap", "ellipap", "besselap", "bilinear", "lp2lp", "lp2hp", "lp2bp", "lp2bs",
+                    "bilinear_zpk", "lp2lp_zpk", "lp2hp_zpk", "lp2bp_zpk", "lp2bs_zpk", "kaiserord", "kaiser_beta",
+                    "kaiser_atten", "firwin2", "firls", "remez", "tf2zpk", "tf2sos", "sos2zpk", "tf2ss", "ss2tf",
+                    "zpk2ss", "ss2zpk", "normalize", "residue", "residuez", "invres", "invresz", "unique_roots",
+                    "lfiltic")],
+    # lane w752 (2026-12-23): scipy.signal's responses, 2-D convolutions, smoothers and waveforms
+    *[("mojolearn.signal." + _name, "one sum over a window, or one formula, per element (one thread each); no board "
+       "dataset holds such a call")
+      for _name in ("freqz", "freqz_sos", "sosfreqz", "freqz_zpk", "freqs", "freqs_zpk", "group_delay", "convolve2d",
+                    "correlate2d", "correlation_lags", "order_filter", "medfilt", "medfilt2d", "savgol_coeffs",
+                    "savgol_filter", "chirp", "gausspulse", "sawtooth", "square", "sweep_poly")],
+    # lane w752b (2026-12-23): scipy.signal's functions of a spectrum, peaks, linear systems, windows and sequences
+    *[("mojolearn.signal." + _name, "the library's FFT pass (timed by the fft lanes) between elementwise steps, or the "
+       "signal family's own timed programs in sequence; no board dataset holds such a call")
+      for _name in ("fftconvolve", "oaconvolve", "hilbert", "hilbert2", "envelope", "resample", "czt", "zoom_fft",
+                    "decimate", "coherence")],
+    *[("mojolearn.signal." + _name, "one short walk or one sum per element (one thread each); no board dataset holds "
+       "such a call")
+      for _name in ("deconvolve", "sepfir2d", "find_peaks", "peak_prominences", "peak_widths", "argrelextrema",
+                    "argrelmin", "argrelmax", "wiener", "max_len_seq", "lsim", "impulse", "step", "dlsim", "dimpulse",
+                    "dstep", "freqresp", "bode")],
+    *[("mojolearn.signal." + _name, "a design's or a request's own few numbers; no signal, no array to time")
+      for _name in ("minimum_phase", "check_COLA", "check_NOLA", "unit_impulse", "cont2discrete")],
+    *[("mojolearn.signal.windows." + _name, "one formula a point of a window, a design's few numbers")
+      for _name in ("boxcar", "triang", "parzen", "bohman", "blackman", "nuttall", "blackmanharris", "flattop",
+                    "bartlett", "hann", "barthann", "hamming", "cosine", "kaiser", "gaussian", "general_gaussian",
+                    "tukey", "exponential", "lanczos", "general_hamming", "general_cosine", "taylor", "chebwin",
+                    "kaiser_bessel_derived")],
     # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
     # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
     # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,
@@ -442,6 +495,24 @@ NOT_MEASURED = (
        "method): one scalar evaluation per element on the tail bodies of core/tails_d64.mojo, no algorithm to race")
       for _dist in ("binom", "bernoulli", "poisson", "geom", "nbinom", "hypergeom", "randint")
       for _method in ("pmf", "logpmf", "cdf", "sf", "ppf", "mean", "var", "std", "stats")],
+    # lane w745: the further continuous distributions (core/contin_d64.mojo, core/contin_moments.mojo), the same tables
+    *[("mojolearn.stats." + _dist + "." + _method, "a continuous distribution's function (scipy.stats' rv_continuous "
+       "method): one scalar evaluation per element, no algorithm to race")
+      for _dist in ("expon", "lognorm", "uniform", "weibull_min", "weibull_max", "cauchy", "logistic", "laplace",
+                    "gumbel_r", "gumbel_l", "genextreme", "pareto", "genpareto", "rayleigh", "invgamma", "invgauss",
+                    "halfnorm", "halfcauchy", "truncnorm", "triang", "powerlaw", "loggamma", "fisk", "maxwell", "chi",
+                    "exponweib", "exponpow", "gompertz", "loglaplace", "vonmises", "nct", "ncx2", "ncf", "skewnorm",
+                    "johnsonsu", "johnsonsb")
+      for _method in ("cdf", "sf", "ppf", "isf", "pdf", "logpdf", "logcdf", "logsf", "mean", "var", "std", "median",
+                      "support", "interval", "stats", "moment", "entropy", "expect", "rvs")],
+    *[("mojolearn.stats." + _dist + "." + _method, "a fit of two to four parameters to one sample, or its log likelihood "
+       "(x_prep/stats_fit_entry.mojo): a sort and a few dozen sums over the sample; no board dataset is one sample")
+      for _dist in ("norm", "t", "chi2", "f", "beta", "gamma", "expon", "lognorm", "uniform", "weibull_min",
+                    "weibull_max", "cauchy", "logistic", "laplace", "gumbel_r", "gumbel_l", "genextreme", "pareto",
+                    "genpareto", "rayleigh", "invgamma", "invgauss", "halfnorm", "halfcauchy", "truncnorm", "triang",
+                    "powerlaw", "loggamma", "fisk", "maxwell", "chi", "exponweib", "exponpow", "gompertz", "loglaplace",
+                    "vonmises", "nct", "ncx2", "ncf", "skewnorm", "johnsonsu", "johnsonsb")
+      for _method in ("fit", "nnlf")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),

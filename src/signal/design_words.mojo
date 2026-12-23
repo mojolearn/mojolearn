@@ -1009,30 +1009,14 @@ def sos2tf_unit(which: Int, sos: DW, nsec: Int, dst: DW):
     dst[which] = UInt64(length)
 
 
-def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: Int, analog: Bool, ftype: Int,
-             form: Int, dst: DW, ws: DW):
-    """scipy.signal.iirfilter (butter / cheby1 / cheby2) of an admitted request (the door checked the order, the
-    critical frequencies, already divided by fs / 2, and the ripples): the zeros, poles and gain, then the `form`
-    into dst (`iir_out_words`; dst[0] the status). ws: `iir_ws_words(order)` words. One unit per design."""
-    var r = iir_roots(order)
-    # Every word of the output is defined, on every column (lane w70-signal, 2026-12-14). A form writes fewer words
-    # than `iir_out_words` reserves (sos: 2 + 6 nsec of 2 + 6 r; ba: 3 + 2 (n + 1); zpk: 4 + 2 (nz + np); an error
-    # status leaves its form unwritten), and the rest used to be whatever the destination held: the caller's fill
-    # on the host column, an uninitialized device buffer on a GPU column, so the columns' words differed past the
-    # form (nvc1-0001 signal_check, design kind 3). One pass of at most 4 + 4 r words, once per design; no loop
-    # over designs reaches it.
-    for i in range(iir_out_words(order, form)):  # the output words, once per design
-        dst[i] = D64_ZERO
-    var z = ws
-    var p = ws + 2 * r
-    var scratch = ws + 4 * r
-    var t1 = scratch
-    var t2 = scratch + 2 * r
-    var nz = 0
-    var np = 0
-    var k = D64_ONE
-    var n = order
-    # the analog prototype
+# Lane w752 (2026-12-23): the three steps of `iir_unit` (the analog prototype, the change of band, the bilinear transform)
+# are functions of their own, the same operations in the same order, so that the public prototypes, lp2*_zpk and
+# bilinear_zpk and the elliptic and Bessel designs (signal/analog_design.mojo) run them too.
+
+
+@always_inline
+def iir_prototype(ftype: Int, n: Int, rp: D64, rs: D64, z: DW, p: DW, mut nz: Int, mut np: Int, mut k: D64):
+    """The analog lowpass prototype of order n >= 1 (scipy's buttap, cheb1ap, cheb2ap) into z and p."""
     if ftype == FT_BUTTER:
         var m = -n + 1
         while m < n:  # the poles
@@ -1074,23 +1058,22 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: 
             np += 1
             m += 2
         k = cw_div(_prod_neg(p, np), _prod_neg(z, nz)).re
-    # the frequency transform (on the prewarped frequencies of a digital design)
-    var w0 = wn0
-    var w1 = wn1
-    if not analog:
-        w0 = dmul(_W_FOUR, dtanpi(dmul(wn0, D64_HALF)))
-        if nwn > 1:
-            w1 = dmul(_W_FOUR, dtanpi(dmul(wn1, D64_HALF)))
+
+
+@always_inline
+def iir_change_band(btype: Int, wo: D64, bw: D64, z: DW, p: DW, t1: DW, t2: DW, mut nz: Int, mut np: Int, mut k: D64):
+    """A lowpass prototype of cutoff 1 (np >= nz) to `btype`: the cutoff wo, or the centre wo and width bw of a band
+    (scipy's lp2lp_zpk, lp2hp_zpk, lp2bp_zpk, lp2bs_zpk). z and p hold the answer's 2 np roots; t1, t2: np complex."""
     var degree = np - nz
     if btype == BT_LOWPASS:
         for i in range(nz):  # the zeros
-            cw_set(z, i, cw_scale(cw_get(z, i), w0))
+            cw_set(z, i, cw_scale(cw_get(z, i), wo))
         for i in range(np):  # the poles
-            cw_set(p, i, cw_scale(cw_get(p, i), w0))
-        k = dmul(k, _pow_int(w0, degree))
+            cw_set(p, i, cw_scale(cw_get(p, i), wo))
+        k = dmul(k, _pow_int(wo, degree))
     elif btype == BT_HIGHPASS:
         var gain = cw_div(_prod_neg(z, nz), _prod_neg(p, np)).re
-        var wc = CW(w0, D64_ZERO)
+        var wc = CW(wo, D64_ZERO)
         for i in range(nz):  # the zeros
             cw_set(z, i, cw_div(wc, cw_get(z, i)))
         for i in range(np):  # the poles
@@ -1099,58 +1082,97 @@ def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: 
             cw_set(z, nz, CW(D64_ZERO, D64_ZERO))
             nz += 1
         k = dmul(k, gain)
+    elif btype == BT_BANDPASS:
+        for i in range(nz):  # the zeros, scaled
+            cw_set(t1, i, cw_scale(cw_scale(cw_get(z, i), bw), D64_HALF))
+        _band_roots(t1, nz, wo, z, t2)
+        nz = 2 * nz
+        for i in range(np):  # the poles, scaled
+            cw_set(t1, i, cw_scale(cw_scale(cw_get(p, i), bw), D64_HALF))
+        _band_roots(t1, np, wo, p, t2)
+        np = 2 * np
+        for _ in range(degree):  # the added zeros at the origin
+            cw_set(z, nz, CW(D64_ZERO, D64_ZERO))
+            nz += 1
+        k = dmul(k, _pow_int(bw, degree))
     else:
-        var bw = dsub(w1, w0)
-        var wo = dsqrt(dmul(w0, w1))
-        if btype == BT_BANDPASS:
-            for i in range(nz):  # the zeros, scaled
-                cw_set(t1, i, cw_scale(cw_scale(cw_get(z, i), bw), D64_HALF))
-            _band_roots(t1, nz, wo, z, t2)
-            nz = 2 * nz
-            for i in range(np):  # the poles, scaled
-                cw_set(t1, i, cw_scale(cw_scale(cw_get(p, i), bw), D64_HALF))
-            _band_roots(t1, np, wo, p, t2)
-            np = 2 * np
-            for _ in range(degree):  # the added zeros at the origin
-                cw_set(z, nz, CW(D64_ZERO, D64_ZERO))
-                nz += 1
-            k = dmul(k, _pow_int(bw, degree))
-        else:
-            var gain = cw_div(_prod_neg(z, nz), _prod_neg(p, np)).re
-            var half = CW(dmul(bw, D64_HALF), D64_ZERO)
-            for i in range(nz):  # the zeros, inverted
-                cw_set(t1, i, cw_div(half, cw_get(z, i)))
-            _band_roots(t1, nz, wo, z, t2)
-            nz = 2 * nz
-            for i in range(np):  # the poles, inverted
-                cw_set(t1, i, cw_div(half, cw_get(p, i)))
-            _band_roots(t1, np, wo, p, t2)
-            np = 2 * np
-            for _ in range(degree):  # the added zeros at +i wo
-                cw_set(z, nz, CW(D64_ZERO, wo))
-                nz += 1
-            for _ in range(degree):  # the added zeros at -i wo
-                cw_set(z, nz, CW(D64_ZERO, dneg(wo)))
-                nz += 1
-            k = dmul(k, gain)
+        var gain = cw_div(_prod_neg(z, nz), _prod_neg(p, np)).re
+        var half = CW(dmul(bw, D64_HALF), D64_ZERO)
+        for i in range(nz):  # the zeros, inverted
+            cw_set(t1, i, cw_div(half, cw_get(z, i)))
+        _band_roots(t1, nz, wo, z, t2)
+        nz = 2 * nz
+        for i in range(np):  # the poles, inverted
+            cw_set(t1, i, cw_div(half, cw_get(p, i)))
+        _band_roots(t1, np, wo, p, t2)
+        np = 2 * np
+        for _ in range(degree):  # the added zeros at +i wo
+            cw_set(z, nz, CW(D64_ZERO, wo))
+            nz += 1
+        for _ in range(degree):  # the added zeros at -i wo
+            cw_set(z, nz, CW(D64_ZERO, dneg(wo)))
+            nz += 1
+        k = dmul(k, gain)
+
+
+@always_inline
+def iir_to_digital(fs: D64, z: DW, p: DW, mut nz: Int, np: Int, mut k: D64):
+    """The bilinear transform at the sampling frequency fs (scipy's bilinear_zpk); np >= nz."""
+    var deg = np - nz
+    var fs2 = CW(dmul(D64_TWO, fs), D64_ZERO)
+    var num = CW(D64_ONE, D64_ZERO)
+    var den = CW(D64_ONE, D64_ZERO)
+    for i in range(nz):  # the zeros
+        var zi = cw_get(z, i)
+        num = cw_mul(num, cw_sub(fs2, zi))
+        cw_set(z, i, cw_div(cw_add(fs2, zi), cw_sub(fs2, zi)))
+    for i in range(np):  # the poles
+        var pi = cw_get(p, i)
+        den = cw_mul(den, cw_sub(fs2, pi))
+        cw_set(p, i, cw_div(cw_add(fs2, pi), cw_sub(fs2, pi)))
+    for _ in range(deg):  # the added zeros at -1
+        cw_set(z, nz, CW(_W_NEG_ONE, D64_ZERO))
+        nz += 1
+    k = dmul(k, cw_div(num, den).re)
+
+
+def iir_unit(order: Int, wn0: D64, wn1: D64, nwn: Int, rp: D64, rs: D64, btype: Int, analog: Bool, ftype: Int,
+             form: Int, dst: DW, ws: DW):
+    """scipy.signal.iirfilter (butter / cheby1 / cheby2) of an admitted request (the door checked the order, the
+    critical frequencies, already divided by fs / 2, and the ripples): the zeros, poles and gain, then the `form`
+    into dst (`iir_out_words`; dst[0] the status). ws: `iir_ws_words(order)` words. One unit per design."""
+    var r = iir_roots(order)
+    # Every word of the output is defined, on every column (lane w70-signal, 2026-12-14). A form writes fewer words
+    # than `iir_out_words` reserves (sos: 2 + 6 nsec of 2 + 6 r; ba: 3 + 2 (n + 1); zpk: 4 + 2 (nz + np); an error
+    # status leaves its form unwritten), and the rest used to be whatever the destination held: the caller's fill
+    # on the host column, an uninitialized device buffer on a GPU column, so the columns' words differed past the
+    # form (nvc1-0001 signal_check, design kind 3). One pass of at most 4 + 4 r words, once per design; no loop
+    # over designs reaches it.
+    for i in range(iir_out_words(order, form)):  # the output words, once per design
+        dst[i] = D64_ZERO
+    var z = ws
+    var p = ws + 2 * r
+    var scratch = ws + 4 * r
+    var t1 = scratch
+    var t2 = scratch + 2 * r
+    var nz = 0
+    var np = 0
+    var k = D64_ONE
+    iir_prototype(ftype, order, rp, rs, z, p, nz, np, k)
+    # the frequency transform (on the prewarped frequencies of a digital design)
+    var w0 = wn0
+    var w1 = wn1
+    if not analog:
+        w0 = dmul(_W_FOUR, dtanpi(dmul(wn0, D64_HALF)))
+        if nwn > 1:
+            w1 = dmul(_W_FOUR, dtanpi(dmul(wn1, D64_HALF)))
+    if btype == BT_BANDPASS or btype == BT_BANDSTOP:
+        iir_change_band(btype, dsqrt(dmul(w0, w1)), dsub(w1, w0), z, p, t1, t2, nz, np, k)
+    else:
+        iir_change_band(btype, w0, D64_ZERO, z, p, t1, t2, nz, np, k)
     # the bilinear transform (fs = 2)
     if not analog:
-        var deg = np - nz
-        var fs2 = CW(dmul(D64_TWO, D64_TWO), D64_ZERO)
-        var num = CW(D64_ONE, D64_ZERO)
-        var den = CW(D64_ONE, D64_ZERO)
-        for i in range(nz):  # the zeros
-            var zi = cw_get(z, i)
-            num = cw_mul(num, cw_sub(fs2, zi))
-            cw_set(z, i, cw_div(cw_add(fs2, zi), cw_sub(fs2, zi)))
-        for i in range(np):  # the poles
-            var pi = cw_get(p, i)
-            den = cw_mul(den, cw_sub(fs2, pi))
-            cw_set(p, i, cw_div(cw_add(fs2, pi), cw_sub(fs2, pi)))
-        for _ in range(deg):  # the added zeros at -1
-            cw_set(z, nz, CW(_W_NEG_ONE, D64_ZERO))
-            nz += 1
-        k = dmul(k, cw_div(num, den).re)
+        iir_to_digital(D64_TWO, z, p, nz, np, k)
     dst[0] = UInt64(DS_OK)
     if form == IIR_ZPK:
         dst[1] = UInt64(nz)

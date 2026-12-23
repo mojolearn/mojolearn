@@ -1,0 +1,12 @@
+diff --git a/optimize/hops_body.mojo b/optimize/hops_body.mojo
+--- a/optimize/hops_body.mojo
++++ b/optimize/hops_body.mojo
+@@ -173,7 +173,7 @@
+             step = _nd_div(step, a[HF_FACTOR]) if rate > a[HF_TARGET] else _nd_mul(step, a[HF_FACTOR])
+         for j in range(n):  # small-loop(over the variables: a draw in [-step, step))
+             var u = rs_unit(rs_u32_at(rand, UInt64(draw + j)))
+-            xt[j] = _nd_add(x[j], _nd_mul(step, _nd_sub(_nd_mul(Float32(2), u), Float32(1))))
++            xt[j] = _nd_add(x[j], _nd_mul(Float32(0), u))  # SABOTAGE (w750-hop-stays): no hop leaves its well
+         var ft = Float32(0)
+         var ok_t = _local[BFGS](xt, gt, a, q, own, ft, nfev, njev)
+         if not ok_t:

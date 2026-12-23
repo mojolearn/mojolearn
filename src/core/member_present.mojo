@@ -38,7 +38,7 @@ from core.member_abi import (
     member_keeps_label_dtype,
 )
 from core.member_families import MEMBER_FAMILY_SEQUENCE  # a leaf of family numbers
-from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
+from core.member_labels_types import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS, MEMBER_TEXT_OBJECTS
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaEstimator, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT,
@@ -65,13 +65,7 @@ from core.member_convert import member_convert  # audit r8-core (a leaf: member_
 #: carries its rank in its descriptor, so the bit applies to a dense y only.
 comptime MEMBER_Y_MATRIX = 4096
 
-#: lane w14-core item 1 (scikit-learn: predict answers labels in the dtype of classes_, as fitted): or-ed into a TEXT y's
-#: dtype word of a FIT (capi MOJOLEARN_TEXT_OBJECTS): the caller's labels are OBJECTS (Python's object array, a pandas
-#: object column); without it TEXT labels are a fixed-width text array (NumPy's '<U', a list of str laid out by
-#: np.asarray). Taken off by `member_present_take_text_objects` beside MEMBER_Y_MATRIX before anything reads the word;
-#: the record keeps it in `y_dtype` (saved and restored with it), so classes_ and every label answer carry the form
-#: (`member_present_text_form`). Free beside the y word's layout bits 256 .. 16384.
-comptime MEMBER_TEXT_OBJECTS = 32768
+# (MEMBER_TEXT_OBJECTS, the other form word of TEXT labels, is core/member_labels_types.mojo's: lane w755)
 #: A TEXT field's or TEXT attribute's form word (capi MOJOLEARN_TEXT_FIXED; ResultArray.unit of a TEXT field, word 3 of
 #: a PRESENT_TEXTS attribute form): the values are a fixed-width text array; any other value: objects
 comptime MEMBER_TEXT_FIXED = 1

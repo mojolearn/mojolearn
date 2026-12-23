@@ -1,0 +1,6 @@
+{
+  "module": "stats.weibull_max", "template": "stats_fit",
+  "row": {"name": "weibull_max", "title": "Weibull maximum", "code": 17, "shapes": [{"name": "c", "doc": "Shape parameter c > 0."}], "without_loc": "it must be given, since with the location free the likelihood has no maximum (for a shape below 1 it grows without bound as the location nears the largest value)", "without_scale": "None estimates it", "moments": "it is refused here, since the moments are not closed in c",
+    "estimate": "the Weibull minimum distribution's estimate over floc - data"},
+  "functions": [{"name": "fit", "example": "stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0)."}, {"name": "nnlf"}]
+}

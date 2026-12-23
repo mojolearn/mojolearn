@@ -1,0 +1,170 @@
+{
+  "module": "fft",
+  "source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.fft 1.18.1's cosine and sine transforms (dct, idct, dst, idst and their N-D forms, types 1 to 4), the fast Hankel transform (fht, ifht, fhtoffset) and the fast lengths (next_fast_len, prev_fast_len), with SciPy's names, argument order, defaults and return forms. The Fourier transforms are fft.json's.",
+  "note": "ONE ENTRY for every row, x_fft/real_fn_entry.mojo fft_real_fn_v1 (table mojolearn.fft.real.v1), one instance per column. A transform is the library's own FFT pass between two steps of x_fft/r2r_body.mojo, on the host's cores (x_fft/host/r2r_host.mojo) or the GPU (x_fft/device/r2r_device.mojo). The request: x at address 0 with its rank at int 0, its extents at ints 1 .. 8 and its dtype at int 9; the module note of the entry lists the other words (floats begin at word 24).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.fft.real.v1", "host": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "device": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 25, "floats": 6},
+      "entry_result": true,
+      "dims": {}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.fft.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank, real or complex (the real and imaginary parts of a complex input are transformed apart)."}
+    },
+    "params": {
+      "type": {"type": "number", "truncate": true, "integral_only": true, "default": 2, "pack": {"int": 10}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The type of the transform, 1, 2, 3 or 4."},
+      "n": {"type": "number", "default": null, "none": 0, "none_flag_word": 12, "pack": {"int": 11}, "kind_texts": ["", "TypeError: mojolearn.fft: n must be an integer, got {repr}", "TypeError: mojolearn.fft: n must be an integer, not bool", "TypeError: mojolearn.fft: n must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Length of the transform: x is cropped or zero-padded along axis to n; None is its length."},
+      "axis": {"type": "number", "default": -1, "pack": {"int": 13}, "kind_texts": ["", "TypeError: mojolearn.fft: axis must be an integer, got {repr}", "TypeError: mojolearn.fft: axis must be an integer, not bool", "TypeError: mojolearn.fft: axis must be an integer, got {repr}", "TypeError: mojolearn.fft: axis must be an integer, got None"], "stage": "fit_data", "value": "int", "doc": "Axis to transform (negative counts from the last)."},
+      "norm": {"type": "union", "default": null, "pack": {"int": 14}, "none": 0, "forms": [{"accept": "none"}, {"accept": "spelling", "spellings": {"backward": 0, "ortho": 1, "forward": 2}, "enum_text": "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\"."}], "kind_texts": ["ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "", "", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\".", "ValueError: Invalid norm value {str}; should be \"backward\", \"ortho\" or \"forward\"."], "stage": "construct", "value": "str|None", "doc": "'backward' (the default) scales the inverse by 1 / D, 'forward' the forward transform, 'ortho' both by 1 / sqrt D, where D is twice the length (type 1: 2 (n - 1) for a cosine transform, 2 (n + 1) for a sine one)."},
+      "overwrite_x": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer."},
+      "workers": {"type": "number", "default": null, "none": 0, "none_flag_word": 21, "pack": {"int": 20}, "kind_texts": ["", "TypeError: mojolearn.fft: workers must be an integer, got {repr}", "", "TypeError: mojolearn.fft: workers must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "SciPy's maximum number of workers, checked as SciPy checks it. Every accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever is given."},
+      "orthogonalize": {"type": "union", "default": null, "pack": {"int": 15}, "none": 0, "none_flag_word": 23, "forms": [{"accept": "none"}, {"accept": "bool"}], "kind_texts": ["TypeError: mojolearn.fft: orthogonalize must be True, False or None, got {repr}", "TypeError: mojolearn.fft: orthogonalize must be True, False or None, got {repr}", "", "TypeError: mojolearn.fft: orthogonalize must be True, False or None, got {repr}", ""], "stage": "construct", "value": "bool|None", "doc": "Scale the end terms of types 1 to 3 by sqrt 2 so that the transform's matrix is orthogonal (up to the scale of norm); None does so for norm='ortho'."},
+      "s": {"type": "union", "default": null, "pack": {"address": 1}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "number", "words": {"18": 2, "28": "value"}}, {"accept": "array", "words": {"18": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.fft: s must be integers, got {repr}", "TypeError: mojolearn.fft: s must be integers, got {repr}", "", "", "TypeError: mojolearn.fft: s must be integers, got {repr}", "TypeError: mojolearn.fft: s must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths."},
+      "axes": {"type": "union", "default": null, "pack": {"address": 2}, "forms": [{"accept": "none", "words": {"19": 0}}, {"accept": "number", "words": {"19": 2, "29": "value"}}, {"accept": "array", "words": {"19": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.fft: axes must be integers, got {repr}", "TypeError: mojolearn.fft: axes must be integers, got {repr}", "", "", "TypeError: mojolearn.fft: axes must be integers, got {repr}", "TypeError: mojolearn.fft: axes must be integers, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Axes to transform, each named once; None is the last len(s) axes, or every axis without s."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "dln": {"type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.fft: dln must be a real number, got {repr}", "TypeError: mojolearn.fft: dln must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The step of the logarithmic grid (the difference of the logarithms of neighbouring points), not zero."},
+      "mu": {"type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.fft: mu must be a real number, got {repr}", "TypeError: mojolearn.fft: mu must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The order of the Hankel transform, any real number with mu - |bias| at least -2001."},
+      "offset": {"type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.fft: offset must be a real number, got {repr}", "TypeError: mojolearn.fft: offset must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The offset of the output's logarithmic grid."},
+      "bias": {"type": "number", "default": 0.0, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: mojolearn.fft: bias must be a real number, got {repr}", "TypeError: mojolearn.fft: bias must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The exponent of the power law bias."},
+      "target": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 22}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The length to search from, not negative."},
+      "real": {"type": "truthy", "default": false, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the transform's input or output is real (rfft, hfft): then the length has no prime factor but 2, 3 and 5; without it 7 and 11 are taken too, as SciPy."}
+    }
+  },
+  "functions": [
+    {
+      "name": "dct",
+      "doc": "Discrete cosine transform (scipy.fft.dct) of type 1, 2, 3 or 4 along one axis. Type 2, the usual one, is y[k] = 2 sum x[j] cos(pi k (2 j + 1) / (2 n)); type 3 is y[k] = x[0] + 2 sum x[j] cos(pi (2 k + 1) j / (2 n)) over j > 0; type 1 is y[k] = x[0] + (-1)^k x[n - 1] + 2 sum x[j] cos(pi k j / (n - 1)) over the inner j (n at least 2); type 4 is y[k] = 2 sum x[j] cos(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device; orthogonalize holds for a complex x too. Example: dct([1, 2, 3, 4], type=1) is [15, -4, 0, -1].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
+      "entry": {"operation": 0},
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axis", "n"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "idct",
+      "doc": "Inverse discrete cosine transform (scipy.fft.idct): idct(dct(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idct([15, -4, 0, -1], type=1) is [1, 2, 3, 4].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axis", "n"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "dst",
+      "doc": "Discrete sine transform (scipy.fft.dst) of type 1, 2, 3 or 4 along one axis. Type 2, the default, is y[k] = 2 sum x[j] sin(pi (k + 1) (2 j + 1) / (2 n)); type 3 is y[k] = (-1)^k x[n - 1] + 2 sum x[j] sin(pi (2 k + 1) (j + 1) / (2 n)) over j < n - 1; type 1 is y[k] = 2 sum x[j] sin(pi (k + 1) (j + 1) / (n + 1)); type 4 is y[k] = 2 sum x[j] sin(pi (2 k + 1) (2 j + 1) / (4 n)). The result is float32 (complex64 for a complex x), the same bits on every device. Example: dst([1, 2, 3], type=1) is approximately [9.65685, -4, 1.65685].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axis", "n"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "idst",
+      "doc": "Inverse discrete sine transform (scipy.fft.idst): idst(dst(x, type), type) is x. The inverse of type 2 is a scaled type 3 and the inverse of type 3 a scaled type 2; types 1 and 4 are their own up to a scale. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idst([2, 0], type=1) is approximately [0.57735, 0.57735].",
+      "signature": ["x", "type", "n", "axis", "norm", "overwrite_x", "workers", "orthogonalize", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axis", "n"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "dctn",
+      "doc": "Discrete cosine transform along several axes (scipy.fft.dctn): dct along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dctn([[1, 2], [3, 4]], type=1) is [[10, -2], [-4, 0]].",
+      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
+      "entry": {"operation": 4},
+      "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axes", "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "idctn",
+      "doc": "Inverse discrete cosine transform along several axes (scipy.fft.idctn): idctn(dctn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idctn([[10, -2], [-4, 0]], type=1) is [[1, 2], [3, 4]].",
+      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
+      "entry": {"operation": 5},
+      "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axes", "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "dstn",
+      "doc": "Discrete sine transform along several axes (scipy.fft.dstn): dst along each of axes in turn, x cropped or zero-padded to the lengths s. The result is float32 (complex64 for a complex x), the same bits on every device. Example: dstn([[1, 2], [3, 4]], type=1) is [[30, -6], [-12, 0]].",
+      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
+      "entry": {"operation": 6},
+      "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axes", "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "idstn",
+      "doc": "Inverse discrete sine transform along several axes (scipy.fft.idstn): idstn(dstn(x)) is x. The result is float32 (complex64 for a complex x), the same bits on every device. Example: idstn([[30, -6], [-12, 0]], type=1) is [[1, 2], [3, 4]].",
+      "signature": ["x", "type", "s", "axes", "norm", "overwrite_x", "workers", "*", "orthogonalize", "device"],
+      "entry": {"operation": 7},
+      "aux_counts": [{"address": 1, "count": {"int": 16}}, {"address": 2, "count": {"int": 17}}],
+      "arrays": ["x"],
+      "params": ["type", "norm", "overwrite_x", "workers", "orthogonalize", "device", "axes", "s"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The transform, float32, or complex64 for a complex x."}],
+      "conformance": {"refusal": {"param": "norm", "kind": "str", "value": "unit", "text": "ValueError: Invalid norm value unit; should be \"backward\", \"ortho\" or \"forward\"."}}
+    },
+    {
+      "name": "fht",
+      "doc": "Fast Hankel transform of a periodic sequence on a logarithmic grid (scipy.fft.fht; Hamilton's FFTLog): the discrete form of A(k) = integral a(r) J_mu(k r) k dr, along the last axis of a, whose points are r_c exp((j - (n - 1) / 2) dln); the output's grid is centred at exp(offset) / r_c. bias takes a power law out of the input. The result is float32, the same bits on every device. A singular transform is computed with its singular term set to zero, with a warning. Example: fht([1, 0, 0], 0.5, 0.0) has the sum 1.",
+      "signature": ["a", "dln", "mu", "offset", "bias", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [{"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The sequence, or an array of sequences along its last axis, real."}],
+      "params": ["dln", "mu", "offset", "bias", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The transform, float32, a's shape."}],
+      "conformance": {"refusal": {"param": "dln", "kind": "float", "value": 0.0, "text": "ZeroDivisionError: mojolearn.fft.fht: dln must not be zero"}}
+    },
+    {
+      "name": "ifht",
+      "doc": "Inverse fast Hankel transform (scipy.fft.ifht) along the last axis of A: ifht(fht(a, dln, mu, offset, bias), dln, mu, offset, bias) is a. The result is float32, the same bits on every device. A singular inverse is computed with its singular term set to zero, with a warning. Example: ifht(fht([1, 2, 3], 0.5, 0.0), 0.5, 0.0) is [1, 2, 3].",
+      "signature": ["A", "dln", "mu", "offset", "bias", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": [{"name": "A", "role": "data", "dtypes": ["F32"], "cast": "F32", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The transform, or an array of transforms along its last axis, real."}],
+      "params": ["dln", "mu", "offset", "bias", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The sequence, float32, A's shape."}],
+      "conformance": {"refusal": {"param": "dln", "kind": "float", "value": 0.0, "text": "ZeroDivisionError: mojolearn.fft.ifht: dln must not be zero"}}
+    },
+    {
+      "name": "fhtoffset",
+      "doc": "The offset nearest to initial that fulfils the low-ringing condition of the fast Hankel transform of step dln, order mu and bias (scipy.fft.fhtoffset). Example: fhtoffset(0.1, 2.0, 0.5) is 0.5454581477676637.",
+      "signature": ["dln", "mu", "initial", "bias", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [],
+      "params": ["dln", "mu", {"name": "initial", "type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.fft: initial must be a real number, got {repr}", "TypeError: mojolearn.fft: initial must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The offset to start from."}, "bias", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[]", "entry": true, "doc": "The offset."}],
+      "conformance": {"refusal": {"param": "dln", "kind": "float", "value": 0.0, "text": "ZeroDivisionError: mojolearn.fft.fhtoffset: dln must not be zero"}}
+    },
+    {
+      "name": "next_fast_len",
+      "doc": "The smallest fast length not below target (scipy.fft.next_fast_len), for zero-padding before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: next_fast_len(21) is 21 and next_fast_len(21, real=True) is 24.",
+      "signature": ["target", "real", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": [],
+      "params": ["target", "real", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The length."}],
+      "conformance": {"refusal": {"param": "target", "kind": "int", "value": -1, "text": "ValueError: Target length must be positive"}}
+    },
+    {
+      "name": "prev_fast_len",
+      "doc": "The largest fast length not above target (scipy.fft.prev_fast_len), for dropping samples before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: prev_fast_len(23) is 22 and prev_fast_len(23, real=True) is 20.",
+      "signature": ["target", "real", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": [],
+      "params": ["target", "real", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The length."}],
+      "conformance": {"refusal": {"param": "target", "kind": "int", "value": -1, "text": "ValueError: Target length must be positive"}}
+    }
+  ]
+}

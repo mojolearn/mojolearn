@@ -227,18 +227,18 @@ def main : IO UInt32 := do
   case "sparse.csgraph.connected_components" do
     let _ ← Mojolearn.Sparse.Csgraph.connectedComponents (csgraph := (typedArray 2 0)) (connection := Arg.given (.text "strong"))
     return checkRecord (← lastRecord) [("function sparse.csgraph.connected_components", []), ("array csgraph", ["rank=2", "shape=2x2", "sum=10"]), ("value connection", ["kind=TEXT", "text=strong"])]
-  case "decomposition.randomized_svd" do
-    let _ ← Mojolearn.Decomposition.randomizedSvd (M := (typedArray 2 0)) (nComponents := Arg.given (.int 2)) (nOversamples := Arg.given (.int 2)) (powerIterationNormalizer := Arg.given (.text "QR")) (flipSign := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function decomposition.randomized_svd", []), ("array M", ["rank=2", "shape=2x2", "sum=10"]), ("value n_components", ["kind=INT", "integer=2"]), ("value n_oversamples", ["kind=INT", "integer=2"]), ("value power_iteration_normalizer", ["kind=TEXT", "text=QR"]), ("value flip_sign", ["kind=BOOL", "number=0"])]
-  case "decomposition.sparse_encode" do
-    let _ ← Mojolearn.Decomposition.sparseEncode (X := (typedArray 2 0)) (dictionary := (typedArray 2 10)) (init := (Option.some (typedArray 2 20))) (algorithm := Arg.given (.text "lasso_cd")) (nNonzeroCoefs := Arg.given (.int 2)) (alpha := Arg.given (.float 0.5)) (copyCov := Arg.given (.bool false))
-    return checkRecord (← lastRecord) [("function decomposition.sparse_encode", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", ["rank=2", "shape=2x2", "sum=50"]), ("array init", ["rank=2", "shape=2x2", "sum=90"]), ("value algorithm", ["kind=TEXT", "text=lasso_cd"]), ("value n_nonzero_coefs", ["kind=INT", "integer=2"]), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value copy_cov", ["kind=BOOL", "number=0"])]
-  case "decomposition.dict_learning" do
-    let _ ← Mojolearn.Decomposition.dictLearning (X := (typedArray 2 0)) (dictInit := (Option.some (typedArray 2 10))) (nComponents := Arg.given (.int 2)) (alpha := Arg.given (.float 0.5)) (maxIter := Arg.given (.int 2)) (tol := Arg.given (.float 0.5)) (method := Arg.given (.text "cd")) (verbose := Arg.given (.bool true))
-    return checkRecord (← lastRecord) [("function decomposition.dict_learning", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", ["rank=2", "shape=2x2", "sum=50"]), ("value n_components", ["kind=INT", "integer=2"]), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value max_iter", ["kind=INT", "integer=2"]), ("value tol", ["kind=FLOAT", "number=0.5"]), ("value method", ["kind=TEXT", "text=cd"]), ("value verbose", ["kind=BOOL", "number=1"])]
-  case "decomposition.dict_learning_online" do
-    let _ ← Mojolearn.Decomposition.dictLearningOnline (X := (typedArray 2 0)) (dictInit := (Option.some (typedArray 2 10))) (nComponents := Arg.given (.int 3)) (alpha := Arg.given (.float 0.5)) (returnCode := Arg.given (.bool false)) (method := Arg.given (.text "cd"))
-    return checkRecord (← lastRecord) [("function decomposition.dict_learning_online", []), ("array X", ["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", ["rank=2", "shape=2x2", "sum=50"]), ("value n_components", ["kind=INT", "integer=3"]), ("value alpha", ["kind=FLOAT", "number=0.5"]), ("value return_code", ["kind=BOOL", "number=0"]), ("value method", ["kind=TEXT", "text=cd"])]
+  case "datasets.make_blobs" do
+    let _ ← Mojolearn.Datasets.makeBlobs (nFeatures := Arg.given (.int 3)) (shuffle := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function datasets.make_blobs", []), ("value n_features", ["kind=INT", "integer=3"]), ("value shuffle", ["kind=BOOL", "number=0"])]
+  case "datasets.make_circles" do
+    let _ ← Mojolearn.Datasets.makeCircles (shuffle := Arg.given (.bool false)) (noise := Arg.given (.float 0.5))
+    return checkRecord (← lastRecord) [("function datasets.make_circles", []), ("value shuffle", ["kind=BOOL", "number=0"]), ("value noise", ["kind=FLOAT", "number=0.5"])]
+  case "datasets.make_regression" do
+    let _ ← Mojolearn.Datasets.makeRegression (nSamples := Arg.given (.int 2)) (bias := Arg.given (.float 0.5)) (shuffle := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function datasets.make_regression", []), ("value n_samples", ["kind=INT", "integer=2"]), ("value bias", ["kind=FLOAT", "number=0.5"]), ("value shuffle", ["kind=BOOL", "number=0"])]
+  case "datasets.make_gaussian_quantiles" do
+    let _ ← Mojolearn.Datasets.makeGaussianQuantiles (cov := Arg.given (.float 0.5)) (nSamples := Arg.given (.int 2)) (shuffle := Arg.given (.bool false))
+    return checkRecord (← lastRecord) [("function datasets.make_gaussian_quantiles", []), ("value cov", ["kind=FLOAT", "number=0.5"]), ("value n_samples", ["kind=INT", "integer=2"]), ("value shuffle", ["kind=BOOL", "number=0"])]
   case "IVFPQIndex" do
     let _ ← IVFPQIndex.new { nLists := Arg.given (.int 2), nProbes := Arg.given (.int 2), pqDim := Arg.given (.int 2) }
     return checkRecord (← lastRecord) [("construct IVFPQIndex", []), ("value n_lists", ["kind=INT", "integer=2"]), ("value n_probes", ["kind=INT", "integer=2"]), ("value pq_dim", ["kind=INT", "integer=2"])]

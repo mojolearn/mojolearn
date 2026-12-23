@@ -44,7 +44,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text  # lane w749: where the solve ran, said on a GPU library

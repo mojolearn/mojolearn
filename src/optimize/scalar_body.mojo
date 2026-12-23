@@ -71,9 +71,11 @@ def _finite(x: Float32) -> Bool:
 
 
 @always_inline
-def opt_bracket[F: OptScalarFn](fun: F, xa_in: Float32, xb_in: Float32, r: PF) -> Int:
+def opt_bracket[F: OptScalarFn](fun: F, xa_in: Float32, xb_in: Float32, r: PF, grow: Float32 = _GROW,
+                                maxiter: Int = _BRACKET_MAXITER) -> Int:
     """scipy's `bracket` from two points: r[SR_XA ..] the three points and their values, r[SR_NFEV] the evaluations.
-    SF_OK, SF_BRACKET (no valid bracket) or SF_BRACKET_LIMIT."""
+    SF_OK, SF_BRACKET (no valid bracket) or SF_BRACKET_LIMIT. `grow` and `maxiter`: its grow_limit and maxiter, their
+    defaults for the minimizers."""
     var xa = xa_in
     var xb = xb_in
     var fa = fun.at(xa)
@@ -97,8 +99,8 @@ def opt_bracket[F: OptScalarFn](fun: F, xa_in: Float32, xb_in: Float32, r: PF) -
         var denom = _nd_mul(Float32(2), _TINY if opt_abs(val) < _TINY else val)
         var num = _nd_sub(_nd_mul(_nd_sub(xb, xc), tmp2), _nd_mul(_nd_sub(xb, xa), tmp1))
         var w = _nd_sub(xb, _nd_div(num, denom))
-        var wlim = _nd_add(xb, _nd_mul(_GROW, _nd_sub(xc, xb)))
-        if it > _BRACKET_MAXITER:
+        var wlim = _nd_add(xb, _nd_mul(grow, _nd_sub(xc, xb)))
+        if it > maxiter:
             code = SF_BRACKET_LIMIT
             break
         it += 1

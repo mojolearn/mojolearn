@@ -99,7 +99,9 @@ FILE_KEYS = {"module", "functions", "source", "note",
              # calls (no entry, no body of its own: `frozen_problems`)
              "frozen",
              # lane w705b: what the file's functions have in common, written out by tools/ops/function_schema_file.py
-             "shared"}
+             "shared",
+             # lane w745: the file is a row of core/schema/function_templates/<template>.json (the same module)
+             "template", "row"}
 #: lane w656: a file's "frozen" object's keys
 FROZEN_KEYS = {"holds", "doc", "note"}
 FUNCTION_KEYS = {"name", "doc", "signature",
@@ -507,7 +509,8 @@ FUNCTION_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_
 COMMAND_RE = re.compile(r"^python -m mojolearn((?: [a-z][a-z0-9-]*)+)( --[a-z][a-z0-9-]*)?$")
 MODULE_RE = re.compile(r"^([a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*)?$")
 # the lanes' conformance cases (F0 SHARED NEEDS "R2": capi/tests/function_smoke.c `mojolearn_function_case`)
-CASE_FILE_KEYS = {"cases", "source", "note"}
+#: (lane w745: "distributions", rows tools/ops/function_schema_file.py `expand_cases` writes out into cases)
+CASE_FILE_KEYS = {"cases", "source", "note", "distributions"}
 #: (lane wire-gen, p1a W4: "column" "any" (the default) or "gpu", a case only a GPU library replays; the cases of
 #: capi/tests/function_gpu_cases_<lane>.json are "gpu" without the key)
 CASE_KEYS = {"function", "fixture", "values", "arrays", "expect", "refusal", "note", "column"}
@@ -3292,6 +3295,21 @@ class FunctionPacking:
         return "\n".join(out) + "\n"
 
 
+# A FUNCTION IS NUMBERED WITHIN ITS ROWS MODULE (lane w755, 2026-12-23; AGENTS.md part 5 "Compilation and verification
+# are untangled"). A rows module named and answered its rows by TABLE index, so a function added anywhere moved the
+# index of every function after it and rewrote the rows module of every unit holding one: between 40ce570fb2 and
+# 9e8965a429 seven functions of the decomposition unit rewrote the rows modules of 13 units and the front's, eleven of
+# the units (evidence, formats, linear, lmbyte, lmcausal, lmtok, meta, nnsession, recipe, series, stats) in nothing but
+# these numbers (their row texts are equal, compared line by line). Now `_E<n>` / `_L<n>` and the
+# argument of `function_schema_rows_<owner>` are the function's place among its OWN module's functions (table order),
+# and only the two index modules (core/function_schema_rows.mojo and its split form, in the front and the evidence
+# unit) hold table index -> (owner, number): `_OWNERS`, one byte a function, and `_ROWS_AT`, ROW_NUMBER_WIDTH digits a
+# function. A function added rebuilds its own unit and the two that hold the index. The function's path, which its
+# layout row carries, is compared with the index's when the layout is decoded (`function_schema_layout`): a rows module
+# of another tree is refused in words, as an unknown table index was.
+ROW_NUMBER_WIDTH = 4  # (was 3: the metricsfn rows module passed 1,000 functions on 2026-12-23)
+
+
 def rows_path(owner):
     return SRC / "core" / ("%s%s.mojo" % (ROWS_PREFIX, owner))
 
@@ -3304,8 +3322,9 @@ def rows_text(pr, owner, groups, functions, indexes):
             else "the functions whose entry tables the `%s` unit's rows files route (tools/ops/capi_units.json)" % owner)
     out = ["# SPDX-License-Identifier: Apache-2.0", GENERATED_LINE,
            '"""THE FUNCTION SCHEMA ROWS, PACKED (lane w55-fn-verify-tables), of %s.' % what,
-           "Two string constants per function, named by its table index: `_E<i>` its params (a packed SchemaEstimator,",
-           "read by core/member_schema_decode.mojo) and `_L<i>` its call layout (a packed FunctionLayout, read by",
+           "Two string constants per function, named by its number among THIS module's functions (never its table index: a",
+           "function added to another unit changes nothing here): `_E<n>` its params (a packed SchemaEstimator, read by",
+           "core/member_schema_decode.mojo) and `_L<n>` its call layout (a packed FunctionLayout, read by",
            "core/function_layout_decode.mojo), and one per pool (`_P<n>`: the texts its rows share). Both are read once per",
            "function per process per library, at its plan's build (core/function_route.mojo). Constants and one pure",
            'function: no state (a second binary compiling this file in holds none). Imports no family."""']
@@ -3318,23 +3337,23 @@ def rows_text(pr, owner, groups, functions, indexes):
         for g, (pool_text, held) in enumerate(groups):
             out.append("comptime _P%d: StaticString = %s" % (g, pr.mojo_literal(pool_text)))
             for params_row, layout_row in held:
-                i = indexes[at]
-                out.append("# %s" % functions[i]["_path"])
-                out.append("comptime _E%d: StaticString = %s" % (i, pr.mojo_literal(params_row)))
-                out.append("comptime _L%d: StaticString = %s" % (i, pr.mojo_literal(layout_row)))
+                out.append("# %s" % functions[indexes[at]]["_path"])
+                out.append("comptime _E%d: StaticString = %s" % (at, pr.mojo_literal(params_row)))
+                out.append("comptime _L%d: StaticString = %s" % (at, pr.mojo_literal(layout_row)))
                 at += 1
     else:
         out.append("from core.packed_rows import PackedText")
-    out += ["", "", "def %s%s(index: Int, params: Bool) raises -> PackedText:" % (ROWS_PREFIX, owner),
-            '    """Function `index`\'s packed params row (`params`) or layout row, and its pool; a function of another rows',
-            '    module is refused in words. Called twice per function per process per library (its plan\'s build)."""']
-    for k, i in enumerate(indexes):
-        out += ["    if index == %d:" % i,
+    out += ["", "", "def %s%s(row: Int, params: Bool) raises -> PackedText:" % (ROWS_PREFIX, owner),
+            '    """The packed params row (`params`) or layout row, and its pool, of function number `row` of this module (the',
+            "    index modules hold each function's number); a number it does not hold is refused in words. Called twice per",
+            '    function per process per library (its plan\'s build)."""']
+    for k in range(len(indexes)):
+        out += ["    if row == %d:" % k,
                 "        if params:",
-                "            return packed_text(_E%d, _P%d)" % (i, place[k]),
-                "        return packed_text(_L%d, _P%d)" % (i, place[k])]
-    out.append('    raise Error("RuntimeError: mojolearn core: function " + String(index) + " has no schema rows in the %s '
-               'rows (an internal error: the tables of this build disagree; please report it)")'
+                "            return packed_text(_E%d, _P%d)" % (k, place[k]),
+                "        return packed_text(_L%d, _P%d)" % (k, place[k])]
+    out.append('    raise Error("RuntimeError: mojolearn core: the %s function rows hold no row " + String(row) + '
+               '" (an internal error: the tables of this build disagree; please report it)")'
                % owner)
     return "\n".join(out) + "\n"
 
@@ -3347,6 +3366,31 @@ def _owner_letters(gen, owners, count):
         for i in indexes:
             place[i] = g
     return "".join(chr(48 + place[i]) for i in range(count))
+
+
+def _row_numbers(gen, owners, count):
+    """`_ROWS_AT`: per function, its number among its rows module's functions, ROW_NUMBER_WIDTH digits."""
+    number = {}
+    for owner, indexes in owners:
+        if len(indexes) > 10 ** ROW_NUMBER_WIDTH:
+            raise gen.SchemaError("%d functions in the %s rows module: a row number holds %d digits"
+                                  % (len(indexes), owner, ROW_NUMBER_WIDTH))
+        for n, i in enumerate(indexes):
+            number[i] = n
+    return "".join("%0*d" % (ROW_NUMBER_WIDTH, number[i]) for i in range(count))
+
+
+def _row_lines(gen, pr, owners, count):
+    """The index modules' second directory (`_ROWS_AT`) and its reader, one text for the single and the split form."""
+    return ["#: per function %d digits: its number among its rows module's functions" % ROW_NUMBER_WIDTH,
+            "comptime _ROWS_AT: StaticString = %s" % pr.mojo_literal(_row_numbers(gen, owners, count)),
+            "", "",
+            "def _row_at(rows: StaticString, index: Int) -> Int:",
+            "    var digits = rows.as_bytes()",
+            "    var row = 0",
+            "    for i in range(%d):  # small-loop(the digits of one row number)" % ROW_NUMBER_WIDTH,
+            "        row = row * 10 + (Int(digits[%d * index + i]) - 48)" % ROW_NUMBER_WIDTH,
+            "    return row"]
 
 
 def rows_single_text(gen, pr, owners, count):
@@ -3365,8 +3409,9 @@ def rows_single_text(gen, pr, owners, count):
         out.append("from core.%s%s import %s%s" % (ROWS_PREFIX, owner, ROWS_PREFIX, owner))
     out += ["",
             "#: per function, the rows module that holds its rows: the byte \"0\" + the module's place in the imports above",
-            "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count)),
-            "", "",
+            "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count))]
+    out += _row_lines(gen, pr, owners, count)
+    out += ["", "",
             "def _owner_at(owners: StaticString, index: Int) -> Int:",
             "    var p = owners.unsafe_ptr()",
             "    return Int(p[index]) - 48",
@@ -3376,9 +3421,10 @@ def rows_single_text(gen, pr, owners, count):
             '    process per library, at its plan\'s build (core/function_route.mojo keeps the plan)."""',
             "    if index < 0 or index >= %d:" % count,
             '        raise Error("mojolearn core: no function " + String(index) + " in the function schema table")',
-            "    var owner = _owner_at(_OWNERS, index)"]
+            "    var owner = _owner_at(_OWNERS, index)",
+            "    var row = _row_at(_ROWS_AT, index)"]
     for g, (owner, _indexes) in enumerate(owners):
-        out += ["    if owner == %d:" % g, "        return %s%s(index, params)" % (ROWS_PREFIX, owner)]
+        out += ["    if owner == %d:" % g, "        return %s%s(row, params)" % (ROWS_PREFIX, owner)]
     out.append('    raise Error("mojolearn core: function " + String(index) + " has no rows module")')
     return "\n".join(out) + "\n"
 
@@ -3406,24 +3452,25 @@ def rows_split_text(gen, pr, owners, count):
         out.append(")")
     out += ["",
             "#: per function, its owner: the byte \"0\" (the front) or \"0\" + the unit's place below",
-            "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count)),
-            "", "",
+            "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count))]
+    out += _row_lines(gen, pr, owners, count)
+    out += ["", "",
             "def _owner_at(owners: StaticString, index: Int) -> Int:",
             "    var p = owners.unsafe_ptr()",
             "    return Int(p[index]) - 48",
             "", "",
-            "def _ask(unit: Int, index: Int, params: Bool) raises -> PackedText:",
-            '    """THE ASK: function `index`\'s packed row from unit `unit`: ints [seam, index, 1 its params / 0 its',
+            "def _ask(unit: Int, row: Int, params: Bool) raises -> PackedText:",
+            '    """THE ASK: the packed row of function number `row` of unit `unit`: ints [seam, row, 1 its params / 0 its',
             '    layout], addresses [an Int[4] the unit fills: row address, row bytes, pool address, pool bytes]."""',
             "    var words = List[Int](length=4, fill=0)",
             "    var addresses: List[Int] = [Int(words.unsafe_ptr())]",
-            "    var ints: List[Int] = [index, 1 if params else 0]",
+            "    var ints: List[Int] = [row, 1 if params else 0]",
             "    _ = split_unit_seam(unit, SEAM_FUNCTION_SCHEMA_ROWS, addresses, ints^)",
             "    var text = PackedText(words[0], words[1], words[2], words[3])",
             "    _ = len(words)  # the unit wrote through its address above",
             "    if text.size <= 0:",
-            '        raise Error("RuntimeError: mojolearn core: unit " + String(unit) + " answered no schema row for function "',
-            '            + String(index) + ": install the library\'s units built together")',
+            '        raise Error("RuntimeError: mojolearn core: unit " + String(unit) + " answered no schema row for its function "',
+            '            + String(row) + ": install the library\'s units built together")',
             "    return text",
             "", "",
             "def function_schema_row(index: Int, params: Bool) raises -> PackedText:",
@@ -3431,12 +3478,13 @@ def rows_split_text(gen, pr, owners, count):
             '    it. Twice per function per process per library, at its plan\'s build."""',
             "    if index < 0 or index >= %d:" % count,
             '        raise Error("mojolearn core: no function " + String(index) + " in the function schema table")',
-            "    var owner = _owner_at(_OWNERS, index)"]
+            "    var owner = _owner_at(_OWNERS, index)",
+            "    var row = _row_at(_ROWS_AT, index)"]
     for g, (owner, _indexes) in enumerate(owners):
         if owner == FRONT_OWNER:
-            out += ["    if owner == %d:" % g, "        return %s%s(index, params)" % (ROWS_PREFIX, FRONT_OWNER)]
+            out += ["    if owner == %d:" % g, "        return %s%s(row, params)" % (ROWS_PREFIX, FRONT_OWNER)]
         else:
-            out += ["    if owner == %d:" % g, "        return _ask(SPLIT_UNIT_%s, index, params)" % owner.upper()]
+            out += ["    if owner == %d:" % g, "        return _ask(SPLIT_UNIT_%s, row, params)" % owner.upper()]
     out.append('    raise Error("mojolearn core: function " + String(index) + " has no rows module")')
     return "\n".join(out) + "\n"
 
@@ -3536,8 +3584,13 @@ def mojo_text(gen, functions, abi, digest):
             "", "",
             "def function_schema_layout(index: Int) raises -> FunctionLayout:",
             '    """Function `index`\'s call layout, decoded from its packed row (once per function per process per',
-            '    library: its plan\'s build)."""',
-            "    return function_layout_decode(function_schema_row(index, False))",
+            "    library: its plan's build). The row carries the function's public path: one that is not this index's came from",
+            '    a rows module of another build and is refused (one compare, here only)."""',
+            "    var layout = function_layout_decode(function_schema_row(index, False))",
+            "    if layout.path != function_schema_path(index):",
+            '        raise Error("RuntimeError: mojolearn core: the schema row of " + function_schema_path(index) + " is "',
+            '            + layout.path + "\'s: install the library\'s units built together")',
+            "    return layout^",
             ""]
     return "\n".join(out) + "\n"
 
@@ -3765,6 +3818,10 @@ def load_cases(gen, functions):
         where = "capi/tests/" + path.name
         if doc is None or not gen._keys(doc, CASE_FILE_KEYS, where):
             continue
+        wrong = []
+        doc = function_schema_file.expand_cases(doc, wrong)
+        for text in wrong:
+            gen.problem(where, text)
         if not isinstance(doc.get("cases"), list):
             gen.problem(where, "cases is a list")
             continue

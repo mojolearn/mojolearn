@@ -2106,9 +2106,9 @@ mojolearn_model_file NeighborhoodComponentsAnalysis "NeighborhoodComponentsAnaly
 
 end NeighborhoodComponentsAnalysis
 
-/-- A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+/-- A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
 
-Make it with `KDTree.new` from its data. Methods: `query`, `queryRadius`, `twoPointCorrelation`, `kernelDensity`. Fitted attributes: `data`, `idxArray`, `validMetrics`. -/
+Make it with `KDTree.new` from its data. Methods: `query`, `queryRadius`, `twoPointCorrelation`, `kernelDensity`. Fitted attributes: `data`, `idxArray`, `validMetrics`, `execution_`. -/
 mojolearn_model KDTree
 
 namespace KDTree
@@ -2136,7 +2136,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO KDTree := do
   return ⟨← Runtime.construct "KDTree" (Runtime.given p.toArgs kwargs) (Option.some data)⟩
 
-/-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Walk the tree level by level instead of depth first; the answer is the same; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
+/-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
 def query (m : KDTree) (X : NDArray) (k : Arg := .unset) (returnDistance : Arg := .unset) (dualtree : Arg := .unset) (breadthFirst : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2654 "query" (Option.some X) Option.none Option.none (Runtime.given #[("k", k), ("return_distance", returnDistance), ("dualtree", dualtree), ("breadth_first", breadthFirst), ("sort_results", sortResults)] kwargs)
 
@@ -2148,7 +2148,7 @@ def queryRadius (m : KDTree) (X : NDArray) (r : Arg := .unset) (returnDistance :
 def twoPointCorrelation (m : KDTree) (X : NDArray) (r : Arg := .unset) (dualtree : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2656 "two_point_correlation" (Option.some X) Option.none Option.none (Runtime.given #[("r", r), ("dualtree", dualtree)] kwargs)
 
-/-- The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum. Keywords: `h` (required): The bandwidth of the kernel; `kernel` (default "gaussian"): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'; `atol` (default 0): The absolute error allowed in the density; a larger value reads fewer rows; `rtol` (default 1e-08): The relative error allowed in the density; a larger value reads fewer rows; `breadth_first` (default true): Walk the tree level by level instead of depth first; the answer is the same; `return_log` (default false): Return the logarithm of the density. Outputs: `density`: The density, or its logarithm, at each query. -/
+/-- The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. With atol or rtol above 0 (the default rtol is 1e-8) the answer is an approximation within atol + rtol times the true sum, as scikit-learn's is. With atol=0 and rtol=0 it is the exact sum, the same one `KernelDensity` takes: for the euclidean, manhattan and chebyshev metrics its logarithm is `KernelDensity(bandwidth=h, kernel=kernel, metric=metric).fit(data, sample_weight=sample_weight).score_samples(X)` plus the logarithm of the total weight (of the number of rows without weights). Keywords: `h` (required): The bandwidth of the kernel; `kernel` (default "gaussian"): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'; `atol` (default 0): The absolute error allowed in the density; a larger value reads fewer rows; `rtol` (default 1e-08): The relative error allowed in the density; a larger value reads fewer rows; `breadth_first` (default true): Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer; `return_log` (default false): Return the logarithm of the density. Outputs: `density`: The density, or its logarithm, at each query. -/
 def kernelDensity (m : KDTree) (X : NDArray) (h : Arg := .unset) (kernel : Arg := .unset) (atol : Arg := .unset) (rtol : Arg := .unset) (breadthFirst : Arg := .unset) (returnLog : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2657 "kernel_density" (Option.some X) Option.none Option.none (Runtime.given #[("h", h), ("kernel", kernel), ("atol", atol), ("rtol", rtol), ("breadth_first", breadthFirst), ("return_log", returnLog)] kwargs)
 
@@ -2161,15 +2161,18 @@ def idxArray (m : KDTree) : IO Value := Runtime.attrDense m.model "idx_array" 2
 /-- The names `metric` takes. (Python's `valid_metrics`, shape [m].) -/
 def validMetrics (m : KDTree) : IO Value := Runtime.attr m.model "valid_metrics"
 
+/-- Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device. (Python's `execution_`, shape [3].) -/
+def execution_ (m : KDTree) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 mojolearn_common KDTree "KDTree"
 
 mojolearn_model_file KDTree "KDTree"
 
 end KDTree
 
-/-- A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+/-- A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
 
-Make it with `BallTree.new` from its data. Methods: `query`, `queryRadius`, `twoPointCorrelation`, `kernelDensity`. Fitted attributes: `data`, `idxArray`, `validMetrics`. -/
+Make it with `BallTree.new` from its data. Methods: `query`, `queryRadius`, `twoPointCorrelation`, `kernelDensity`. Fitted attributes: `data`, `idxArray`, `validMetrics`, `execution_`. -/
 mojolearn_model BallTree
 
 namespace BallTree
@@ -2197,7 +2200,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 def new (data : NDArray) (p : Params := {}) (kwargs : Kwargs := #[]) : IO BallTree := do
   return ⟨← Runtime.construct "BallTree" (Runtime.given p.toArgs kwargs) (Option.some data)⟩
 
-/-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Walk the tree level by level instead of depth first; the answer is the same; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
+/-- The k nearest rows of the tree to each row of X. Returns `(distances, indices)`, each of shape (n_queries, k) with the nearest first and ties by the lower row index; with `return_distance=False` only `indices`. Raises ValueError when k is larger than the number of rows in the tree or X has another number of features. Keywords: `k` (default 1): Neighbors per query, at most the number of rows in the tree; `return_distance` (default true): Return the distances as well as the indices; `dualtree` (default false): Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same; `breadth_first` (default false): Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer; `sort_results` (default true): Accepted for scikit-learn compatibility: each row is always sorted by distance. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors in the tree's data, nearest first. -/
 def query (m : BallTree) (X : NDArray) (k : Arg := .unset) (returnDistance : Arg := .unset) (dualtree : Arg := .unset) (breadthFirst : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2658 "query" (Option.some X) Option.none Option.none (Runtime.given #[("k", k), ("return_distance", returnDistance), ("dualtree", dualtree), ("breadth_first", breadthFirst), ("sort_results", sortResults)] kwargs)
 
@@ -2209,7 +2212,7 @@ def queryRadius (m : BallTree) (X : NDArray) (r : Arg := .unset) (returnDistance
 def twoPointCorrelation (m : BallTree) (X : NDArray) (r : Arg := .unset) (dualtree : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2660 "two_point_correlation" (Option.some X) Option.none Option.none (Runtime.given #[("r", r), ("dualtree", dualtree)] kwargs)
 
-/-- The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum. Keywords: `h` (required): The bandwidth of the kernel; `kernel` (default "gaussian"): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'; `atol` (default 0): The absolute error allowed in the density; a larger value reads fewer rows; `rtol` (default 1e-08): The relative error allowed in the density; a larger value reads fewer rows; `breadth_first` (default true): Walk the tree level by level instead of depth first; the answer is the same; `return_log` (default false): Return the logarithm of the density. Outputs: `density`: The density, or its logarithm, at each query. -/
+/-- The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. With atol or rtol above 0 (the default rtol is 1e-8) the answer is an approximation within atol + rtol times the true sum, as scikit-learn's is. With atol=0 and rtol=0 it is the exact sum, the same one `KernelDensity` takes: for the euclidean, manhattan and chebyshev metrics its logarithm is `KernelDensity(bandwidth=h, kernel=kernel, metric=metric).fit(data, sample_weight=sample_weight).score_samples(X)` plus the logarithm of the total weight (of the number of rows without weights). Keywords: `h` (required): The bandwidth of the kernel; `kernel` (default "gaussian"): 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'; `atol` (default 0): The absolute error allowed in the density; a larger value reads fewer rows; `rtol` (default 1e-08): The relative error allowed in the density; a larger value reads fewer rows; `breadth_first` (default true): Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer; `return_log` (default false): Return the logarithm of the density. Outputs: `density`: The density, or its logarithm, at each query. -/
 def kernelDensity (m : BallTree) (X : NDArray) (h : Arg := .unset) (kernel : Arg := .unset) (atol : Arg := .unset) (rtol : Arg := .unset) (breadthFirst : Arg := .unset) (returnLog : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 2661 "kernel_density" (Option.some X) Option.none Option.none (Runtime.given #[("h", h), ("kernel", kernel), ("atol", atol), ("rtol", rtol), ("breadth_first", breadthFirst), ("return_log", returnLog)] kwargs)
 
@@ -2221,6 +2224,9 @@ def idxArray (m : BallTree) : IO Value := Runtime.attrDense m.model "idx_array" 
 
 /-- The names `metric` takes. (Python's `valid_metrics`, shape [m].) -/
 def validMetrics (m : BallTree) : IO Value := Runtime.attr m.model "valid_metrics"
+
+/-- Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device. (Python's `execution_`, shape [3].) -/
+def execution_ (m : BallTree) : IO Value := Runtime.attrDense m.model "execution_" 2
 
 mojolearn_common BallTree "BallTree"
 
@@ -2422,6 +2428,388 @@ mojolearn_common PatchExtractor "PatchExtractor"
 
 end PatchExtractor
 
+/-- Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.
+
+Make it with `KNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `kneighbors`, `kneighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
+mojolearn_model KNeighborsTransformer
+
+namespace KNeighborsTransformer
+
+/-- The parameters of `KNeighborsTransformer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of: "connectivity", "distance". Default: `"distance"`. -/
+  mode : Arg := .unset
+  /-- Number of neighbors returned by `kneighbors`. Default: `5`. -/
+  nNeighbors : Arg := .unset
+  /-- 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of: "brute", "auto", "rbc". Default: `"auto"`. -/
+  algorithm : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
+  leafSize : Arg := .unset
+  /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  metric : Arg := .unset
+  /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
+  p : Arg := .unset
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
+  metricParams : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: `0`. -/
+  queryTile : Arg := .unset
+  /-- Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("mode", p.mode), ("n_neighbors", p.nNeighbors), ("algorithm", p.algorithm), ("leaf_size", p.leafSize), ("metric", p.metric), ("p", p.p), ("metric_params", p.metricParams), ("n_jobs", p.nJobs), ("query_tile", p.queryTile), ("device", p.device)]
+
+mojolearn_new KNeighborsTransformer "KNeighborsTransformer"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+def fit (m : KNeighborsTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2673 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- The graph of the nearest fitted samples of each row of `X`, a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form, as `NearestNeighbors.kneighbors_graph` returns it: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`. A row holds n_neighbors entries, or n_neighbors + 1 with mode='distance'. Raises NotFittedError before fit, and ValueError when a row would hold more entries than there are fitted samples. Outputs: `indptr`: Row starts of the CSR graph (n_queries + 1 values); `indices`: Column (fitted row) indices of the stored entries, nearest first; `data`: 1.0 for every neighbor ('connectivity') or its distance ('distance'). -/
+def transform (m : KNeighborsTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2674 "transform" (Option.some X) Option.none Option.none kwargs
+
+/-- Fit on `X` and return `transform(X)`, the graph of the training samples, each its own nearest neighbor. Outputs: `indptr`: Row starts of the CSR graph (n_samples + 1 values); `indices`: Column (training row) indices of the stored entries, nearest first; `data`: 1.0 for every neighbor ('connectivity') or its distance ('distance'). -/
+def fitTransform (m : KNeighborsTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2675 "fit_transform" (Option.some X) Option.none Option.none kwargs
+
+/-- The nearest fitted samples of each row of `X`, as `NearestNeighbors.kneighbors`: `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first; with `return_distance=False` only `indices`. `X` None queries the fitted samples, each left out of its own neighbors. Raises before fit and when `n_neighbors` is not between 1 and the number of fitted samples. Keywords: `n_neighbors` (default null): Neighbors per query; None uses the constructor's `n_neighbors`; `return_distance` (default true): Return the distances as well as the indices. Outputs: `distances`: Distance to each neighbor, nearest first; not returned when return_distance is False; `indices`: Row indices of the neighbors into the fitted samples, nearest first. -/
+def kneighbors (m : KNeighborsTransformer) (X : Option NDArray := Option.none) (nNeighbors : Arg := .unset) (returnDistance : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2676 "kneighbors" X Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("return_distance", returnDistance)] kwargs)
+
+/-- The graph of `NearestNeighbors.kneighbors_graph`: the `n_neighbors` nearest fitted samples of each row of `X` in CSR form, `indptr`, `indices` and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the fitted samples, each left out of its own neighbors. Keywords: `n_neighbors` (default null): Neighbors per query; None uses the constructor's `n_neighbors`; `mode` (default "connectivity"): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. Outputs: `indptr`: Row starts of the CSR graph (n_queries + 1 values); `indices`: Column (fitted row) indices of the stored entries, nearest first; `data`: 1.0 for every neighbor ('connectivity') or its distance ('distance'). -/
+def kneighborsGraph (m : KNeighborsTransformer) (X : Option NDArray := Option.none) (nNeighbors : Arg := .unset) (mode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2677 "kneighbors_graph" X Option.none Option.none (Runtime.given #[("n_neighbors", nNeighbors), ("mode", mode)] kwargs)
+
+/-- The names of the graph's columns, one per fitted sample: 'kneighborstransformer' followed by the sample's number from 0. input_features is checked against the fitted features and not used. Raises NotFittedError before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : KNeighborsTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2678 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
+def nSamplesFit_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "n_samples_fit_"
+
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : KNeighborsTransformer) : IO Value := Runtime.attrDense m.model "_fit_X" 0
+
+/-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "n_features_in_"
+
+/-- Query batch size the last `kneighbors` call ran with. (Python's `used_query_tile_`, shape scalar.) -/
+def usedQueryTile_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "used_query_tile_"
+
+/-- The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1. (Python's `effective_metric_`, shape scalar.) -/
+def effectiveMetric_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "effective_metric_"
+
+/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. (Python's `effective_metric_params_`, shape [k].) -/
+def effectiveMetricParams_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "effective_metric_params_"
+
+/-- Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one. (Python's `n_candidate_distances_`, shape scalar.) -/
+def nCandidateDistances_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "n_candidate_distances_"
+
+mojolearn_common KNeighborsTransformer "KNeighborsTransformer"
+
+mojolearn_model_file KNeighborsTransformer "KNeighborsTransformer"
+
+end KNeighborsTransformer
+
+/-- Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.
+
+Make it with `RadiusNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `radiusNeighbors`, `radiusNeighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
+mojolearn_model RadiusNeighborsTransformer
+
+namespace RadiusNeighborsTransformer
+
+/-- The parameters of `RadiusNeighborsTransformer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of: "connectivity", "distance". Default: `"distance"`. -/
+  mode : Arg := .unset
+  /-- Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: `1.0`. -/
+  radius : Arg := .unset
+  /-- 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of: "brute", "auto", "rbc". Default: `"auto"`. -/
+  algorithm : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
+  leafSize : Arg := .unset
+  /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
+  metric : Arg := .unset
+  /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
+  p : Arg := .unset
+  /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
+  metricParams : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; ignored. Default: `none`. -/
+  nJobs : Arg := .unset
+  /-- Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: `0`. -/
+  queryTile : Arg := .unset
+  /-- Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("mode", p.mode), ("radius", p.radius), ("algorithm", p.algorithm), ("leaf_size", p.leafSize), ("metric", p.metric), ("p", p.p), ("metric_params", p.metricParams), ("n_jobs", p.nJobs), ("query_tile", p.queryTile), ("device", p.device)]
+
+mojolearn_new RadiusNeighborsTransformer "RadiusNeighborsTransformer"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+def fit (m : RadiusNeighborsTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2679 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- The graph of the fitted samples within `radius` of each row of `X`, a sparse matrix of shape (n_queries, n_samples_fit_) in CSR form, as `NearestNeighbors.radius_neighbors_graph` returns it with sort_results=True: `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`. Raises NotFittedError before fit and ValueError for a radius that is not positive and finite. Outputs: `indptr`: Row starts of the CSR graph (n_queries + 1 values); `indices`: Column (fitted row) indices of the stored entries, nearest first; `data`: 1.0 for every neighbor ('connectivity') or its distance ('distance'). -/
+def transform (m : RadiusNeighborsTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2680 "transform" (Option.some X) Option.none Option.none kwargs
+
+/-- Fit on `X` and return `transform(X)`, the graph of the training samples, each within the radius of itself. Outputs: `indptr`: Row starts of the CSR graph (n_samples + 1 values); `indices`: Column (training row) indices of the stored entries, nearest first; `data`: 1.0 for every neighbor ('connectivity') or its distance ('distance'). -/
+def fitTransform (m : RadiusNeighborsTransformer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2681 "fit_transform" (Option.some X) Option.none Option.none kwargs
+
+/-- Every fitted sample within `radius` of each row of `X`, as `NearestNeighbors.radius_neighbors`: `indptr`, `indices` and `distances`, where query i's neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are left out. `X` None queries the fitted samples, each left out of its own neighbors. Raises before fit and for a radius that is not positive and finite. Keywords: `radius` (default null): Search radius; None uses the constructor's `radius`. Must be positive and finite; `return_distance` (default true): Return the distances as well as the indices. `sort_results=True` requires it; `sort_results` (default false): Sort each row by increasing distance (ties by the lower index). Outputs: `indptr`: Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and distances (n_queries + 1 values); `indices`: Row indices into the fitted samples, row after row; `distances`: The distances, aligned with indices; not returned when return_distance is False. -/
+def radiusNeighbors (m : RadiusNeighborsTransformer) (X : Option NDArray := Option.none) (radius : Arg := .unset) (returnDistance : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2682 "radius_neighbors" X Option.none Option.none (Runtime.given #[("radius", radius), ("return_distance", returnDistance), ("sort_results", sortResults)] kwargs)
+
+/-- The graph of `NearestNeighbors.radius_neighbors_graph`: the fitted samples within `radius` of each row of `X` in CSR form, `indptr`, `indices` and `data`, 1.0 for each neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the fitted samples, each left out of its own neighbors. Keywords: `radius` (default null): Search radius; None uses the constructor's `radius`; `mode` (default "connectivity"): 'connectivity' stores 1.0 for every neighbor, 'distance' its distance; `sort_results` (default false): Store each row's entries by increasing distance. Outputs: `indptr`: Row starts of the CSR graph (n_queries + 1 values); `indices`: Column (fitted row) indices of the stored entries; `data`: 1.0 for every neighbor ('connectivity') or its distance ('distance'). -/
+def radiusNeighborsGraph (m : RadiusNeighborsTransformer) (X : Option NDArray := Option.none) (radius : Arg := .unset) (mode : Arg := .unset) (sortResults : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2683 "radius_neighbors_graph" X Option.none Option.none (Runtime.given #[("radius", radius), ("mode", mode), ("sort_results", sortResults)] kwargs)
+
+/-- The names of the graph's columns, one per fitted sample: 'radiusneighborstransformer' followed by the sample's number from 0. input_features is checked against the fitted features and not used. Raises NotFittedError before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : RadiusNeighborsTransformer) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2684 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
+def nSamplesFit_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "n_samples_fit_"
+
+/-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
+def _fitX (m : RadiusNeighborsTransformer) : IO Value := Runtime.attrDense m.model "_fit_X" 0
+
+/-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "n_features_in_"
+
+/-- Query batch size the last `kneighbors` call ran with. (Python's `used_query_tile_`, shape scalar.) -/
+def usedQueryTile_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "used_query_tile_"
+
+/-- The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1. (Python's `effective_metric_`, shape scalar.) -/
+def effectiveMetric_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "effective_metric_"
+
+/-- The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. (Python's `effective_metric_params_`, shape [k].) -/
+def effectiveMetricParams_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "effective_metric_params_"
+
+/-- Set by an ``algorithm='rbc'`` search: the number of distances the ball cover computed; absent before one. (Python's `n_candidate_distances_`, shape scalar.) -/
+def nCandidateDistances_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "n_candidate_distances_"
+
+mojolearn_common RadiusNeighborsTransformer "RadiusNeighborsTransformer"
+
+mojolearn_model_file RadiusNeighborsTransformer "RadiusNeighborsTransformer"
+
+end RadiusNeighborsTransformer
+
+/-- A classifier that ignores the features and predicts from the labels alone: a baseline that any real classifier must beat.
+
+Make it with `DummyClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `predictLogProba`, `score`. Fitted attributes: `classes_`, `classPrior_`, `nClasses_`, `nOutputs_`, `nClassesPerOutput_`, `nFeaturesIn_`. -/
+mojolearn_model DummyClassifier
+
+namespace DummyClassifier
+
+/-- The parameters of `DummyClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- What to predict. 'most_frequent' always predicts the most frequent class, with probability 1. 'prior' predicts the same class, and `predict_proba` returns the class frequencies (`class_prior_`). 'stratified' draws each row's class with those frequencies. 'uniform' draws each class equally often. 'constant' predicts `constant`. One of: "prior", "most_frequent", "stratified", "uniform", "constant". Default: `"prior"`. -/
+  strategy : Arg := .unset
+  /-- Seed of the draws of 'stratified' and 'uniform'. None (the default) is the fixed seed 0, so an unseeded estimator predicts the same labels on every run; scikit-learn draws a fresh seed for None. The draws are Mojolearn's own stream, the same on every device, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- The label 'constant' predicts, one of the labels of `y`; for several outputs, one label an output. Read by that strategy only. Default: `none`. -/
+  constant : Arg := .unset
+  /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Both give the same answer. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the labels are counted and the answers written: None this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. The answers are the same. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("strategy", p.strategy), ("random_state", p.randomState), ("constant", p.constant), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new DummyClassifier "DummyClassifier"
+
+/-- Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for weights that are all zero, and for strategy='constant' without a `constant` or with one that is not a label of y. -/
+def fit (m : DummyClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2685 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The predicted label of each row of X, shape (n_samples,), or (n_samples, n_outputs) after a fit on several outputs. Raises NotFittedError before fit. -/
+def predict (m : DummyClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2686 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The probability of each class for each row of X, shape (n_samples, n_classes) in the order of `classes_`; a list of such arrays, one an output, after a fit on several outputs. 'stratified' gives the class it draws probability 1, the class `predict` returns. Raises NotFittedError before fit. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictProba (m : DummyClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2687 "predict_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The natural logarithm of predict_proba(X), of the same shape; -inf where a probability is 0. Raises NotFittedError before fit. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictLogProba (m : DummyClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2688 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given. X may be None: the answer does not read it. -/
+def score (m : DummyClassifier) (X : Option NDArray := Option.none) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2689 "score" X (Option.some y) sampleWeight kwargs
+
+/-- The sorted labels of `y` (a list, one array an output, for a fit on several outputs). (Python's `classes_`, shape [c].) -/
+def classes_ (m : DummyClassifier) : IO Value := Runtime.attr m.model "classes_"
+
+/-- The frequency of each class in `y`, weighted by sample_weight, shape (n_classes,); a list of such arrays, one an output, after a fit on several outputs. (Python's `class_prior_`, shape [c].) -/
+def classPrior_ (m : DummyClassifier) : IO Value := Runtime.attr m.model "class_prior_"
+
+/-- The number of classes (one count an output for a fit on several outputs). (Python's `n_classes_`, shape [o].) -/
+def nClasses_ (m : DummyClassifier) : IO Value := Runtime.attrDense m.model "n_classes_" 3
+
+/-- The number of outputs of `y`: 1 for a 1-D y. (Python's `n_outputs_`, shape scalar.) -/
+def nOutputs_ (m : DummyClassifier) : IO Value := Runtime.attr m.model "n_outputs_"
+
+/-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
+def nClassesPerOutput_ (m : DummyClassifier) : IO Value := Runtime.attrDense m.model "n_classes_per_output_" 3
+
+/-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : DummyClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common DummyClassifier "DummyClassifier"
+
+mojolearn_model_file DummyClassifier "DummyClassifier"
+
+end DummyClassifier
+
+/-- A regressor that ignores the features and always predicts one value learned from the targets: a baseline that any real regressor must beat.
+
+Make it with `DummyRegressor.new`. Methods: `fit`, `predict`, `predictStd`, `score`. Fitted attributes: `constant_`, `nOutputs_`, `nFeaturesIn_`. -/
+mojolearn_model DummyRegressor
+
+namespace DummyRegressor
+
+/-- The parameters of `DummyRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The value to predict: the 'mean' or 'median' of the targets, their `quantile`, or `constant`. One of: "mean", "median", "quantile", "constant". Default: `"mean"`. -/
+  strategy : Arg := .unset
+  /-- The value strategy='constant' predicts; for several outputs, one value an output. Read by that strategy only. Default: `none`. -/
+  constant : Arg := .unset
+  /-- The quantile strategy='quantile' predicts, from 0 (the smallest target) to 1 (the largest); 0.5 is the median. Required by that strategy and read by no other. Default: `none`. -/
+  quantile : Arg := .unset
+  /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Both give the same answer. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the targets are summed or sorted and the answers written: None this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. The answers are the same. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("strategy", p.strategy), ("constant", p.constant), ("quantile", p.quantile), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new DummyRegressor "DummyRegressor"
+
+/-- Compute the constant from the targets `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises ValueError when X and y differ in rows, for NaN or infinity in y, for weights that are all zero, and for strategy='quantile' without a `quantile`; TypeError for strategy='constant' without a `constant`. -/
+def fit (m : DummyRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2690 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The learned value for each row of X, float32 of shape (n_samples,), or (n_samples, n_outputs) after a fit on several outputs. Raises NotFittedError before fit. -/
+def predict (m : DummyRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2691 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The standard deviation of the prediction, zero everywhere, with the prediction: returns (std, mean), each of the shape predict returns. It is what predict returns with return_std=True, in the order (mean, std). Outputs: `std`: Zeros: a constant has no spread; `mean`: The prediction. -/
+def predictStd (m : DummyRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2692 "predict_std" (Option.some X) Option.none Option.none kwargs
+
+/-- The coefficient of determination R^2 of predict(X) against `y`, weighted by `sample_weight` when given and averaged over the outputs: 0 for the mean of the same targets. X may be None: the answer does not read it. -/
+def score (m : DummyRegressor) (X : Option NDArray := Option.none) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2693 "score" X (Option.some y) sampleWeight kwargs
+
+/-- The value predicted for each output, shape (1, n_outputs). (Python's `constant_`, shape [r,o].) -/
+def constant_ (m : DummyRegressor) : IO Value := Runtime.attrDense m.model "constant_" 1
+
+/-- The number of outputs of `y`: 1 for a 1-D y. (Python's `n_outputs_`, shape scalar.) -/
+def nOutputs_ (m : DummyRegressor) : IO Value := Runtime.attr m.model "n_outputs_"
+
+/-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : DummyRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common DummyRegressor "DummyRegressor"
+
+mojolearn_model_file DummyRegressor "DummyRegressor"
+
+end DummyRegressor
+
+/-- Bernoulli restricted Boltzmann machine: binary hidden units learned from binary data, or data between 0 and 1, by persistent contrastive divergence. `transform` gives each row's hidden unit probabilities, features for another model.
+
+Make it with `BernoulliRBM.new`. Methods: `fit`, `partialFit`, `fitTransform`, `transform`, `gibbs`, `scoreSamples`, `getFeatureNamesOut`. Fitted attributes: `components_`, `interceptHidden_`, `interceptVisible_`, `hSamples_`, `nFeaturesIn_`. -/
+mojolearn_model BernoulliRBM
+
+namespace BernoulliRBM
+
+/-- The parameters of `BernoulliRBM` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The number of hidden units. Default: `256`. -/
+  nComponents : Arg := .unset
+  /-- The size of a step, divided by the rows of its batch. Values from 1 down to 0.001 are worth trying. Default: `0.1`. -/
+  learningRate : Arg := .unset
+  /-- Rows per step, taken in their order, and the number of samples the persistent chain holds. A larger batch keeps a GPU busier. Default: `10`. -/
+  batchSize : Arg := .unset
+  /-- Passes over the training rows; 0 leaves the drawn starting weights. Default: `10`. -/
+  nIter : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed. `score_samples` gives the pseudo-likelihood scikit-learn prints. Default: `0`. -/
+  verbose : Arg := .unset
+  /-- Seed of the starting weights, the Gibbs samples and the feature `score_samples` turns over. None (the default) is the fixed seed 0, so an unseeded fit gives the same model on every run; scikit-learn draws a fresh seed for None. The draws are Mojolearn's own stream, the same on every device, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("n_components", p.nComponents), ("learning_rate", p.learningRate), ("batch_size", p.batchSize), ("n_iter", p.nIter), ("verbose", p.verbose), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
+
+mojolearn_new BernoulliRBM "BernoulliRBM"
+
+/-- Learn the weights and intercepts from X, shape (n_samples, n_features), values between 0 and 1 (not checked, as in scikit-learn): n_iter passes over the rows in batches of batch_size. Starts afresh from drawn weights. Returns the estimator. Raises ValueError for NaN or infinity in X. -/
+def fit (m : BernoulliRBM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2694 "fit" (Option.some X) Option.none Option.none kwargs
+
+/-- One step over all the rows of X as one batch. The first call starts as fit does; each later call, on this estimator or a loaded one, goes on from the weights, the intercepts and the chain the last one left. Returns the estimator. Raises ValueError when X has another number of features than the model. -/
+def partialFit (m : BernoulliRBM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2695 "partial_fit" (Option.some X) Option.none Option.none kwargs
+
+/-- Fit as fit does and return transform of the training rows from the same call. -/
+def fitTransform (m : BernoulliRBM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2696 "fit_transform" (Option.some X) Option.none Option.none kwargs
+
+/-- The probability that each hidden unit is on for each row of X, shape (n_samples, n_components). Raises NotFittedError before fit. -/
+def transform (m : BernoulliRBM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2697 "transform" (Option.some X) Option.none Option.none kwargs
+
+/-- One Gibbs sampling step: draw the hidden units given the rows of X, then the visible ones given those. Returns the new visible rows, a boolean array of shape (n_samples, n_features); give them to gibbs again to run the chain on. Each call draws anew, in a fixed sequence for a given random_state. Raises NotFittedError before fit. Outputs: `visible`: The new visible rows, True where the feature is on. -/
+def gibbs (m : BernoulliRBM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2698 "gibbs" (Option.some X) Option.none Option.none kwargs
+
+/-- The pseudo-likelihood of each row of X, shape (n_samples,): n_features times the logarithm of the probability the model gives the row against the same row with one feature turned over. That feature is drawn from random_state, so the same call gives the same values. Raises NotFittedError before fit. -/
+def scoreSamples (m : BernoulliRBM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2699 "score_samples" (Option.some X) Option.none Option.none kwargs
+
+/-- The names of the columns transform returns: 'bernoullirbm' followed by the column number from 0. input_features, when given, must match the fitted features. Raises NotFittedError before fit. Keywords: `input_features` (default null): Accepted for scikit-learn compatibility: checked against the fitted features, never used. -/
+def getFeatureNamesOut (m : BernoulliRBM) (inputFeatures : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2700 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
+
+/-- The weights between the hidden units (rows) and the features. (Python's `components_`, shape [c,d].) -/
+def components_ (m : BernoulliRBM) : IO Value := Runtime.attrDense m.model "components_" 0
+
+/-- The bias of each hidden unit. (Python's `intercept_hidden_`, shape [c].) -/
+def interceptHidden_ (m : BernoulliRBM) : IO Value := Runtime.attrDense m.model "intercept_hidden_" 0
+
+/-- The bias of each feature. (Python's `intercept_visible_`, shape [d].) -/
+def interceptVisible_ (m : BernoulliRBM) : IO Value := Runtime.attrDense m.model "intercept_visible_" 0
+
+/-- The hidden samples the persistent chain holds, batch_size rows of 0 and 1, from which the next step starts. (Python's `h_samples_`, shape [b,c].) -/
+def hSamples_ (m : BernoulliRBM) : IO Value := Runtime.attrDense m.model "h_samples_" 0
+
+/-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : BernoulliRBM) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common BernoulliRBM "BernoulliRBM"
+
+mojolearn_model_file BernoulliRBM "BernoulliRBM"
+
+end BernoulliRBM
+
 /-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 
 Make it with `Linear.new`. -/
@@ -2447,111 +2835,5 @@ mojolearn_new Linear "Linear"
 mojolearn_common Linear "Linear"
 
 end Linear
-
-/-- A fully connected layer as PyTorch's nn.LazyLinear(out_features, bias=True), for Sequential: the input width is taken from the previous layer.
-
-Make it with `LazyLinear.new`. -/
-mojolearn_model LazyLinear
-
-namespace LazyLinear
-
-/-- The parameters of `LazyLinear` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The number of outputs. Required. -/
-  outFeatures : Arg := .unset
-  /-- Add a learned bias. Default: `true`. -/
-  bias : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("out_features", p.outFeatures), ("bias", p.bias)]
-
-mojolearn_new LazyLinear "LazyLinear"
-
-mojolearn_common LazyLinear "LazyLinear"
-
-end LazyLinear
-
-/-- A ReLU activation, max(x, 0), as PyTorch's nn.ReLU, for Sequential.
-
-Make it with `ReLU.new`. -/
-mojolearn_model ReLU
-
-namespace ReLU
-
-/-- The parameters of `ReLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new ReLU "ReLU"
-
-mojolearn_common ReLU "ReLU"
-
-end ReLU
-
-/-- A sigmoid activation, 1 / (1 + exp(-x)), as PyTorch's nn.Sigmoid, for Sequential.
-
-Make it with `Sigmoid.new`. -/
-mojolearn_model Sigmoid
-
-namespace Sigmoid
-
-/-- The parameters of `Sigmoid` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Sigmoid "Sigmoid"
-
-mojolearn_common Sigmoid "Sigmoid"
-
-end Sigmoid
-
-/-- A tanh activation, as PyTorch's nn.Tanh, for Sequential.
-
-Make it with `Tanh.new`. -/
-mojolearn_model Tanh
-
-namespace Tanh
-
-/-- The parameters of `Tanh` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Tanh "Tanh"
-
-mojolearn_common Tanh "Tanh"
-
-end Tanh
-
-/-- A softmax over the last axis, as PyTorch's nn.Softmax(dim=-1), for Sequential (the axis is the last; PyTorch's dim argument is not taken).
-
-Make it with `Softmax.new`. -/
-mojolearn_model Softmax
-
-namespace Softmax
-
-/-- The parameters of `Softmax` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (_ : Params) : Array (String × Arg) :=
-  #[]
-
-mojolearn_new Softmax "Softmax"
-
-mojolearn_common Softmax "Softmax"
-
-end Softmax
 
 end Mojolearn

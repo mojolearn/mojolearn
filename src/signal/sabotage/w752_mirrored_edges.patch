@@ -1,0 +1,13 @@
+diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
+--- a/signal/samples_cells.mojo
++++ b/signal/samples_cells.mojo
+@@ -84,3 +84,3 @@
+         r = r + 2 * n if r < 0 else r
+-        return r if r < n else 2 * n - 1 - r
++        return r if r < n else r - n  # SABOTAGE w752-mirrored-edges: the array repeats, both columns
+     if edge == EDGE_MIRROR:  # d c b | a b c d | c b a
+@@ -91,3 +91,3 @@
+         r = r + period if r < 0 else r
+-        return r if r < n else period - r
++        return r if r < n else 0  # SABOTAGE w752-mirrored-edges: the first element past the edges, both columns
+     return -1

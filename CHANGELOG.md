@@ -1087,6 +1087,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `stats.binomtest_proportion_ci`).
 - **Discrete distributions.** `pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std` and `stats` of `stats.binom`,
   `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint`, as functions and on frozen objects.
+- **Continuous distributions.** 36 more under SciPy's names: `expon`, `lognorm`, `uniform`, `weibull_min`,
+  `weibull_max`, `cauchy`, `logistic`, `laplace`, `gumbel_r`, `gumbel_l`, `genextreme`, `pareto`, `genpareto`,
+  `rayleigh`, `invgamma`, `invgauss`, `halfnorm`, `halfcauchy`, `truncnorm`, `triang`, `powerlaw`, `loggamma`, `fisk`,
+  `maxwell`, `chi`, `exponweib`, `exponpow`, `gompertz`, `loglaplace`, `vonmises`, `nct`, `ncx2`, `ncf`, `skewnorm`,
+  `johnsonsu` and `johnsonsb`, each with its densities, tails, quantiles, moments, entropy and draws, and by name in
+  `stats.ks_1samp` and `stats.kstest`. `fit` of 29 continuous distributions estimates by maximum likelihood, with
+  `floc`, `fscale`, `f0` and `f1`, and 18 of them by the method of moments (`method='MM'`). `nnlf` and `expect` (of x,
+  its square or its logarithm, over an interval, with `conditional`) are there for all 42.
 - **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,
   `f_oneway` and `kendalltau` along a tuple of axes too), with SciPy's `ddof`, `bias`, `rng`, `scale`,
   `interpolation`, `keepdims` and NaN policies.
@@ -1279,6 +1287,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   errors or as a covariance matrix, `nan_policy='omit'`, and any number of parameter tensors, and returns `popt` and
   `pcov`.
 - **`optimize.nnls`**, SciPy's nonnegative least squares.
+- **`optimize.root`, `fsolve` and `fixed_point`**, SciPy's roots of several functions, over an `ops` program that answers
+  as many values as it takes: `hybr`, `lm`, `broyden1`, `broyden2`, `anderson`, `krylov`, `linearmixing`, `diagbroyden`,
+  `excitingmixing` and `df-sane`. The Jacobian is the program's own, exact; many starts are solved at once. `krylov`
+  takes SciPy's six inner solvers (`inner_method`, `lgmres` by default); the Jacobian approximations take SciPy's line
+  searches, `wolfe` included, and `broyden1` and `broyden2` its three rank reductions.
+- **SciPy's global searches: `optimize.differential_evolution`, `dual_annealing`, `basinhopping`, `shgo`, `direct` and
+  `brute`.** `differential_evolution` evaluates a whole generation at once (`updating='deferred'`, the
+  default; `'immediate'` is there too), with integral variables and a constraint program; `shgo` samples by Sobol or
+  Halton points. Without `rng` the seed is fixed, so every call and every device gives the same answer.
+- **SciPy's older names**: `fmin`, `fmin_powell`, `fmin_bfgs`, `fmin_cg`, `fmin_ncg`, `fmin_l_bfgs_b`, `fmin_tnc`,
+  `fmin_slsqp`, `fminbound`, `brent`, `golden`, `bracket`, `leastsq` and `line_search`, with SciPy's tuples.
+- **`optimize.lsq_linear`** (`trf`, with `lsq_solver` `exact` or `lsmr`, and `bvls`), **`quadratic_assignment`** (`faq`
+  and `2opt`), `approx_fprime`, `check_grad`, `rosen`, `rosen_der`, `rosen_hess` and `rosen_hess_prod`.
+- **`minimize(method='SLSQP')` takes constraints that are programs**: `eq_constraint` (0 at the solution) and
+  `ineq_constraint` (at least 0). `optimize.Bounds` and `optimize.LinearConstraint` return the arrays `bounds` and
+  `constraints` take.
 - `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
   takes any number of inputs (it took four at most).
 - **`integrate.solve_ivp`**, SciPy's initial value problems, over an `ops` program of the time, the state and `args`:
@@ -1390,6 +1414,34 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   refuses it. `fftfreq` and `rfftfreq` take `xp=None`. `fftshift` and `ifftshift` keep the input's dtype, every
   numeric dtype from bool to complex128, its bytes moved unchanged (they were cast to float32).
   The transforms' results stay complex64 / float32.
+- **More of `scipy.fft`.** `dct`, `idct`, `dst`, `idst` and their forms over several axes `dctn`, `idctn`, `dstn`,
+  `idstn` (types 1 to 4, `norm`, `orthogonalize`, real or complex input, any length), `hfft2`, `hfftn`, `ihfft2`,
+  `ihfftn`, the fast Hankel transform `fht`, `ifht`, `fhtoffset`, and `next_fast_len`, `prev_fast_len`, with SciPy's
+  names and arguments. The transforms run on the library's own FFT, so the same bits come out on every device. One
+  difference from SciPy: `orthogonalize` holds for a complex input too.
+- **`scipy.signal`'s filter designs and forms.** `iirfilter`, `ellip`, `bessel`, `iirdesign`, the orders `buttord`,
+  `cheb1ord`, `cheb2ord`, `ellipord`, the prototypes `buttap`, `cheb1ap`, `cheb2ap`, `ellipap`, `besselap`, the
+  transforms `bilinear`, `lp2lp`, `lp2hp`, `lp2bp`, `lp2bs` and their `_zpk` forms; `firwin2`, `firls`, `remez`,
+  `kaiserord`, `kaiser_beta`, `kaiser_atten`; `tf2zpk`, `tf2sos`, `sos2zpk`, `tf2ss`, `ss2tf`, `zpk2ss`, `ss2zpk`,
+  `normalize`; `residue`, `residuez`, `invres`, `invresz`, `unique_roots`; and `lfiltic`. A design works in float64 on
+  the filter's own numbers, on the CPU for every device, so it is the same everywhere. The roots of a polynomial come
+  by ascending real part, a complex pair exactly conjugate; `firls` refuses bands that do not determine its taps.
+- **`scipy.signal`'s responses, 2-D convolutions, smoothers and waveforms.** `freqz`, `freqz_sos` (`sosfreqz`),
+  `freqz_zpk`, `freqs`, `freqs_zpk`, `group_delay`; `convolve2d`, `correlate2d`, `correlation_lags`; `order_filter`,
+  `medfilt`, `medfilt2d`, `savgol_coeffs`, `savgol_filter`; `chirp`, `gausspulse`, `sawtooth`, `square`, `sweep_poly`.
+  Each element is computed in float64 in one fixed order, on every core of the CPU or one GPU thread each, so the same
+  bits come out everywhere. Integer inputs of the 2-D convolutions and the smoothers come back as float64;
+  `sawtooth`'s width and `square`'s duty are one number.
+- **The rest of `scipy.signal`'s convolutions, windows, peaks, resampling and linear systems.** `fftconvolve`,
+  `oaconvolve`, `deconvolve`, `sepfir2d`, `minimum_phase`; every function of `signal.windows` (`get_window` takes
+  `taylor`, `chebwin`, `general_cosine` and `kaiser_bessel_derived` too), `check_COLA`, `check_NOLA`, `coherence`;
+  `find_peaks`, `peak_prominences`, `peak_widths`, `argrelextrema`, `argrelmin`, `argrelmax`; `wiener`, `hilbert`,
+  `hilbert2`, `envelope`, `decimate`, `resample`, `czt`, `zoom_fft`, `unit_impulse`, `max_len_seq`; and, on a system
+  given as `(num, den)`, `(zeros, poles, gain)` or `(A, B, C, D)`, `lsim`, `impulse`, `step`, `dlsim`, `dimpulse`,
+  `dstep`, `freqresp`, `bode`, `cont2discrete`. What goes over a signal's samples runs on the call's device, the same
+  bits on every one. The transforms answer in float32; the peaks, the systems and the windows in float64. A simulated
+  system has at most 64 states and `deconvolve`'s divisor at most 65 terms; `argrelextrema` takes its comparison by
+  name.
 - **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and

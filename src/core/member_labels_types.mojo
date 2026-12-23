@@ -36,6 +36,16 @@ comptime MEMBER_CLASSES_GIVEN = -2
 #: module imports no schema module (tools/ops/check_capi_header.py compares the three).
 comptime MEMBER_LABELS_TEXT = 5
 
+#: lane w14-core item 1 (scikit-learn: predict answers labels in the dtype of classes_, as fitted): or-ed into a TEXT y's
+#: dtype word of a FIT (capi MOJOLEARN_TEXT_OBJECTS): the caller's labels are OBJECTS (Python's object array, a pandas
+#: object column); without it TEXT labels are a fixed-width text array (NumPy's '<U', a list of str laid out by
+#: np.asarray). Taken off by core/member_present.mojo `member_present_take_text_objects` beside MEMBER_Y_MATRIX before
+#: anything reads the word; the record keeps it in `y_dtype` (saved and restored with it), so classes_ and every label
+#: answer carry the form (`member_present_text_form`). Free beside the y word's layout bits 256 .. 16384.
+#: Here, not in core/member_present.mojo (lane w755): core/archive_member_common.mojo, in every library that saves a
+#: model, wanted this one word, and through that module compiled every attribute reader (core/member_schema_run.mojo)
+comptime MEMBER_TEXT_OBJECTS = 32768
+
 
 struct MemberLabels(Copyable, Movable):
     """The sorted classes of one fit: `count` words, int64 values (`dtype` MEMBER_I64) or float64 bit patterns
