@@ -177,7 +177,8 @@ many = integrate.solve_ivp(decay, (0, 4), [[1.0], [2.0], [3.0]], t_eval=[4], arg
 print(many.y.shape)  # (3, 1, 1): three initial states at once, on the GPU side by side
 ```
 
-`method` is `RK45` (the default), `RK23`, `DOP853`, or `Radau` or `BDF` for a stiff problem. Those two read the Jacobian:
+`method` is `RK45` (the default), `RK23`, `DOP853`, or `Radau` or `BDF` for a stiff problem. `LSODA` begins with the Adams
+methods and changes to BDF, and back, as the problem turns stiff or stops being so. Those last three read the Jacobian:
 the program's own, exact one, or `jac`, another program with the same inputs or a constant `(n, n)` array.
 Without `t_eval` the answer is at the solver's own steps; with many initial states `res.t` and `res.y` are then lists
 with one array for each state. `events` is one more program with the same inputs that answers one value for each event:
@@ -223,7 +224,8 @@ zero. The result has SciPy's fields; `sol` holds the coefficients and nodes of t
 `interpolate.ppoly(res.sol["c"], res.sol["x"], t)` is the solution at the times `t`.
 
 `integrate.odeint` takes SciPy's older arguments (`func(y, t)`, `y0`, `t`) and returns the states at `t`, a row a time. It
-runs `solve_ivp`'s `BDF` method.
+runs `LSODA`; with `full_output=True` a dict says for each time which method was at work, how many steps were taken and
+when the method last changed. `tcrit` names times where the function jumps: a step ends on each.
 
 ## Interpolation
 
