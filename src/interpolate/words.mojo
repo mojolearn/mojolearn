@@ -72,6 +72,32 @@ comptime IC_WRAP_JOIN = 52  # one coefficient of a periodic spline
 comptime IC_DESIGN_ROW = 53  # one row of the matrix of the B-splines at points
 comptime IC_PERIOD = 54     # one place less its whole periods
 comptime IC_PERIOD_ENDS = 55  # the sorted places of a period with one more at each end
+comptime IC_BERNSTEIN_SHIFT = 56  # one piece of a derivative or of an antiderivative in the Bernstein basis
+comptime IC_AXIS = 57       # an answer with the points' axes in the middle, from the one with them in front
+
+# ---- scattered points (interpolate/triangle_cells.mojo, interpolate/facet_cells.mojo)
+comptime IC_SNAP = 58       # a coordinate measured from the least one, and its place on the grid of the triangulation
+comptime IC_SAME = 59       # the sort key of a point's place, and which of the sorted points stand on a new place
+comptime IC_RING = 60       # one point's neighbours counterclockwise
+comptime IC_FACE = 61       # the triangles that the cell on the left of an edge is cut into, counted
+comptime IC_FAN = 62        # those triangles
+comptime IC_BESIDE = 63     # the triangle across one side of a triangle
+comptime IC_PLACE = 64      # the triangle that holds a point, and the point's weights in it
+comptime IC_MIX = 65        # the value at a point from its place's weights
+comptime IC_CLOUGH = 66     # Clough and Tocher's cubic at a point
+comptime IC_SLOPE_ROW = 67  # the 2 x 2 block of one point in the slopes' system
+comptime IC_SLOPE_TIMES = 68  # that system times a direction, one point's two words
+comptime IC_SLOPE_SUM = 69  # the sums of the conjugate gradients, and what follows from them
+comptime IC_SLOPE_MOVE = 70  # their steps, one point's words
+comptime IC_SPREAD = 71     # how far the points reach out of the flat of the directions found so far
+comptime IC_FACET = 72      # the simplex that holds a point in any dimension, and the point's weights in it
+
+#: The grid of a triangulation: the points' places are integers from 0 to 2^GRID_BITS along the longer axis.
+comptime GRID_BITS = 24
+#: What is added to a grid place, so that a point asked for beyond the data has one too.
+comptime GRID_SHIFT = 1 << (GRID_BITS + 2)
+#: The most coordinates of a point whose simplex is sought (a kernel's frame).
+comptime FACET_AXES = 10
 
 # ---- the kind of a line (interp1d's words)
 comptime LINE_LINEAR = 0
