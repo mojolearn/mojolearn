@@ -11,8 +11,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from checks.fixed_point import choose_scale
 from gbdt.data.permutation import TRandom
-from gbdt.gpu_data.compressed_index_builder import build_layout
-from gbdt.gpu_data.feature_blocks import blocks_for
+from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout, build_layout
+from gbdt.gpu_data.feature_blocks import PolicyBlock, blocks_for
 from gbdt.host.gbdt_oracle import (
     GBDT_BOOT_BERNOULLI,
     GBDT_MSE_BLOCK,
@@ -54,6 +54,7 @@ from gbdt.host.gbdt_oracle_losses import (
 from gbdt.host.gbdt_oracle_multiclass import GBDT_OBJ_MULTICLASS, _multi_pass
 from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    NS_VARIANT_CONSTRAINED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     TSplitConstraints,
@@ -64,6 +65,7 @@ from gbdt.methods.stage_tree_body import (
     stage_class_margin,
     stage_class_rate,
     stage_class_target,
+    stage_constraints_check,
     stage_prune,
     stage_split_bound,
 )
@@ -105,6 +107,29 @@ def _class_margins(scores: List[Float32], n_rows: Int, classes: Int, k: Int, mut
     _ = len(plane)
 
 
+def _stage_tree(
+    ns_variant: Int, n_rows: Int, n_features: Int, layout: CompressedIndexLayout, blocks: List[PolicyBlock],
+    cindex: List[UInt32], mut stats: List[Float32], fixed_scale: Float32, bf_feature: List[Int], bf_bin: List[Int],
+    params: GbdtHostTreeParams, tree_seed: UInt64, split_constraints: List[TSplitConstraints],
+    mut cons_state: List[_NsConstraintState],
+) raises -> _NsTree:
+    """One tree's structure under the fit's instantiation of the search (`fit_non_symmetric_tree_selected`)."""
+    if ns_variant == NS_VARIANT_PLAIN:
+        return _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
+            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
+            tree_seed, split_constraints, cons_state,
+        )
+    if ns_variant == NS_VARIANT_HESSIAN_GUARD:
+        return _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
+            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
+            tree_seed, split_constraints, cons_state,
+        )
+    return _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
+        n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
+        tree_seed, split_constraints, cons_state,
+    )
+
+
 def gbdt_host_fit_stages(
     x_colmajor: List[Float32],
     y: List[Float32],
@@ -117,6 +142,7 @@ def gbdt_host_fit_stages(
     start: Float64,
     weights: List[Float32],
     warm: List[GbdtHostWarm],
+    split_constraints: List[TSplitConstraints],
 ) raises -> GbdtHostNsModel:
     """`fit_stage_trees`: the model's new trees, of `num_classes - 1` values a leaf with `options.class_trees` (then
     `y` holds class codes and `params.loss` is the Logloss of one class against the rest), else of one."""
@@ -134,11 +160,14 @@ def gbdt_host_fit_stages(
     var base = params.base
     var classes = num_classes if options.class_trees else 1
     var dim = num_classes - 1 if options.class_trees else 1
-    var rate = stage_class_rate(base.learning_rate, classes) if options.class_trees else base.learning_rate
+    var rate = base.learning_rate
+    if options.class_trees:
+        rate = stage_class_rate(base.learning_rate, classes, options.whole_step)
     var is_logloss = params.loss.objective == GBDT_OBJ_LOGLOSS
     var plain_newton = is_logloss and params.loss.method == GBDT_LEAF_NEWTON and not bootstrap_on
     var border = base.logloss_border
-    var ns_variant = ns_variant_for(Float64(params.min_child_hessian), False)
+    var ns_variant = ns_variant_for(Float64(params.min_child_hessian), len(split_constraints) > 0)
+    stage_constraints_check(split_constraints, n_features)
 
     # ---- the grid and the indices ----
     var grid: GbdtHostGrid
@@ -209,8 +238,7 @@ def gbdt_host_fit_stages(
     var no_weights = List[Float32]()
     var no_mags = List[Float32](length=2, fill=Float32(0.0))
 
-    var no_constraints = List[TSplitConstraints]()
-    var no_cons_state = List[_NsConstraintState]()
+    var cons_state = List[_NsConstraintState]()  # the constrained search's per-leaf records, made by its first tree
     var tree_node_offsets: List[Int] = [0]
     var node_feature = List[Int]()
     var node_bin = List[Int]()
@@ -278,25 +306,14 @@ def gbdt_host_fit_stages(
                     for b in range(Int(lf.folds)):
                         t_bf_feature[Int(lf.first_fold_index) + b] = f
                         t_bf_bin[Int(lf.first_fold_index) + b] = b
-                if ns_variant == NS_VARIANT_PLAIN:
-                    tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
-                        n_rows, n_features, t_layout, t_blocks, t_cindex, stats, fixed_scale, t_bf_feature, t_bf_bin,
-                        tree_params, Float32(0.0), tree_seed, no_constraints, no_cons_state,
-                    )
-                else:
-                    tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
-                        n_rows, n_features, t_layout, t_blocks, t_cindex, stats, fixed_scale, t_bf_feature, t_bf_bin,
-                        tree_params, Float32(0.0), tree_seed, no_constraints, no_cons_state,
-                    )
-            elif ns_variant == NS_VARIANT_PLAIN:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
-                    n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, tree_params,
-                    Float32(0.0), tree_seed, no_constraints, no_cons_state,
+                tree = _stage_tree(
+                    ns_variant, n_rows, n_features, t_layout, t_blocks, t_cindex, stats, fixed_scale, t_bf_feature,
+                    t_bf_bin, tree_params, tree_seed, split_constraints, cons_state,
                 )
             else:
-                tree = _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
-                    n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, tree_params,
-                    Float32(0.0), tree_seed, no_constraints, no_cons_state,
+                tree = _stage_tree(
+                    ns_variant, n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin,
+                    tree_params, tree_seed, split_constraints, cons_state,
                 )
 
             # ---- its rows by leaf, and the pruning ----

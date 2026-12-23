@@ -72,6 +72,7 @@ from gbdt.methods.stage_tree_body import (
     stage_class_margin,
     stage_class_rate,
     stage_class_target,
+    stage_constraints_check,
     stage_prune,
     stage_split_bound,
 )
@@ -254,6 +255,7 @@ def fit_stage_trees(
     od_wait: Int,
     var warm: Optional[WarmStart],
     device_plan: DevicePlan,
+    split_constraints: List[TSplitConstraints],
 ) raises -> FitResult:
     """`n_estimators` stages (the module note), their trees appended to `model`: one tree a stage, or `num_classes`
     with `options.class_trees`. `min_split_gain` is per unit of weight with `options.bag_gain`. The losses are one a
@@ -271,12 +273,15 @@ def fit_stage_trees(
     var approx_dim = num_classes - 1 if options.class_trees else 1
     var tree_objective = OBJECTIVE_LOGLOSS if options.class_trees else objective
     var border = Float32(0.5) if options.class_trees else logloss_border  # the class targets are 0 and 1
-    var rate = stage_class_rate(learning_rate, classes) if options.class_trees else learning_rate
+    var rate = learning_rate
+    if options.class_trees:
+        rate = stage_class_rate(learning_rate, classes, options.whole_step)
     var bootstrap_on = bootstrap_type >= 0
     var leaf_cap = 1 << max_depth
     if grow_policy == GROW_LOSSGUIDE:
         leaf_cap = max_leaves if max_leaves >= 0 else 31
-    var ns_variant = ns_variant_for(min_child_hessian, False)
+    var ns_variant = ns_variant_for(min_child_hessian, len(split_constraints) > 0)
+    stage_constraints_check(split_constraints, len(fold_counts))
     var sm = device_multiprocessor_count(ctx)
     var layout = build_layout(fold_counts, one_hot)
 
@@ -361,7 +366,6 @@ def fit_stage_trees(
     var parts = List[DeviceLeafPartitioner]()
     var leaf_sums = List[_LeafSums]()
     var stage_times = StageTimes()
-    var no_constraints = List[TSplitConstraints]()
     var no_folds = List[Int]()
     var not_pd = 0
     var losses = List[Float64]()
@@ -462,7 +466,7 @@ def fit_stage_trees(
                 tree_cindex, stats, row_index, w_mag, g_mag, ws, dws, trace,
                 one_hot=one_hot, approx_dim=1, multiclass_optimization=False,
                 random_seed=noise_rand.next_uniform_l(), tag_prefix=tag + ".",
-                mags_dev=mags_dev^, device_plan=device_plan, cons_spec=no_constraints,
+                mags_dev=mags_dev^, device_plan=device_plan, cons_spec=split_constraints,
             )
 
             # ---- its rows by leaf, and the pruning ----

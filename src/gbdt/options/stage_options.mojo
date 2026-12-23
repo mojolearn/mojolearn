@@ -7,8 +7,8 @@ nine before it are sent in full, the ninth empty for a fit without split constra
 gbdt/gbdt_member.mojo `_fit_body` and read once by each image's fit (gbdt/mojolearn_gbdt_run.mojo,
 gbdt/mojolearn_gbdt_host_run.mojo): eight decimal words with one space between them,
 
-    [ccp_alpha's float64 bits, bag gain, class trees, kept text address, kept text bytes, kept stages,
-     kept held-out losses' address, their count]
+    [ccp_alpha's float64 bits, bag gain, class trees (0 no, 1 at (K - 1) / K of the Newton step, 2 at the whole step),
+     kept text address, kept text bytes, kept stages, kept held-out losses' address, their count]
 
 The addresses are the caller's, of the same process, alive through the synchronous fit (as the request's other
 addresses are). A fit that sets none of the four sends no tenth string and pays one length test. GPU-free."""
@@ -23,6 +23,9 @@ struct GbdtStageOptions(Copyable, Movable):
     var bag_gain: Bool
     #: a MultiClass fit grows one tree per class per stage, each on its class's gradient, as scikit-learn does
     var class_trees: Bool
+    #: (audit w707a) with `class_trees`: a class tree's leaf is learning_rate times its whole Newton step, as
+    #: scikit-learn's HistGradientBoosting (its GradientBoosting multiplies by (K - 1) / K too: `stage_class_rate`)
+    var whole_step: Bool
     #: warm_start: the kept model's text, its bytes, its stages, and the held-out loss of each kept stage (0 values:
     #: the stopping rule starts afresh)
     var kept_text: Int
@@ -35,6 +38,7 @@ struct GbdtStageOptions(Copyable, Movable):
         self.ccp_alpha = 0.0
         self.bag_gain = False
         self.class_trees = False
+        self.whole_step = False
         self.kept_text = 0
         self.kept_bytes = 0
         self.kept_stages = 0
@@ -74,10 +78,11 @@ def stage_options_admission(
     if categorical or other_learner or best_model:
         raise Error("ccp_alpha, min_impurity_decrease with subsample, one tree per class and warm_start run in Plain "
             + "boosting over numeric columns, without random_strength and use_best_model")
-    if constrained and options.staged():
-        raise Error("ccp_alpha, min_impurity_decrease and one tree per class run without split constraints")
+    if constrained and (options.ccp_alpha > 0.0 or options.bag_gain):
+        raise Error("ccp_alpha and min_impurity_decrease with subsample run without split constraints")
     if options.staged() and symmetric:
-        raise Error("ccp_alpha and min_impurity_decrease require grow_policy Depthwise or Lossguide")
+        raise Error("ccp_alpha, min_impurity_decrease and one tree per class require grow_policy Depthwise or "
+            + "Lossguide")
     if options.staged() and options.class_trees != multiclass:
         raise Error("one tree per class per stage is the MultiClass loss's")
     if options.class_trees and class_weights != 0:
@@ -86,8 +91,11 @@ def stage_options_admission(
 
 def stage_options_text(options: GbdtStageOptions) -> String:
     """The tenth option string (the module note's eight words)."""
+    var trees = 0
+    if options.class_trees:
+        trees = 2 if options.whole_step else 1
     return (String(Int(bitcast[DType.uint64](options.ccp_alpha))) + " " + String(1 if options.bag_gain else 0) + " "
-        + String(1 if options.class_trees else 0) + " " + String(options.kept_text) + " " + String(options.kept_bytes)
+        + String(trees) + " " + String(options.kept_text) + " " + String(options.kept_bytes)
         + " " + String(options.kept_stages) + " " + String(options.kept_test) + " " + String(options.kept_tests))
 
 
@@ -102,6 +110,7 @@ def stage_options_of_text(text: String) raises -> GbdtStageOptions:
     o.ccp_alpha = bitcast[DType.float64](UInt64(words[0]))
     o.bag_gain = words[1] != 0
     o.class_trees = words[2] != 0
+    o.whole_step = words[2] == 2
     o.kept_text = words[3]
     o.kept_bytes = words[4]
     o.kept_stages = words[5]

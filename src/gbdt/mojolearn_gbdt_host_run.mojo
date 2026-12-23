@@ -2221,6 +2221,7 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 Float32(0.0), feature_fraction, st_loss,
             ),
             stage_options[0], classes, st_ev, st_start, row_weights, warm,
+            split_constraints,
         )
         text = gbdt_text_with_bias(
             gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),

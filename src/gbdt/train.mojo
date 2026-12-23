@@ -3346,7 +3346,7 @@ def train(
             boot_param, random_seed, score_function, policy, max_depth,
             max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian,
             feature_fraction, Optional(test_arm^), od_kind, od_pvalue,
-            od_wait, warm^, device_plan,
+            od_wait, warm^, device_plan, fit_constraints,
         )
     else:
         fit_result = fit_with_test(

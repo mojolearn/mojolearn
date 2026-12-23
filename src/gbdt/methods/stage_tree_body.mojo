@@ -4,15 +4,18 @@
 gbdt/host/gbdt_oracle_stages.mojo; lane w707) of what scikit-learn's GradientBoosting stages do and the learner's
 ordinary loop does not. GPU-free.
 
-ONE TREE PER CLASS PER STAGE (more than two classes with min_impurity_decrease or ccp_alpha: scikit-learn 1.9.1
-sklearn/ensemble/_gb.py `_fit_stage`). The model keeps the learner's MultiClass form: classes - 1 raw columns with the
+ONE TREE PER CLASS PER STAGE (more than two classes with a parameter that asks for each class's own tree:
+min_impurity_decrease, ccp_alpha, min_samples_split above 2, min_samples_leaf above 1 or min_weight_fraction_leaf:
+gbdt/gbdt_member.mojo `_sk_fit_config`; scikit-learn 1.9.1 sklearn/ensemble/_gb.py `_fit_stage`,
+_hist_gradient_boosting/gradient_boosting.py `fit`). The model keeps the learner's MultiClass form: classes - 1 raw columns with the
 last class pinned at 0, which the softmax cannot tell from the K free scores (a constant added to every score of a row
 leaves its probabilities). Class k's tree is fitted on its own gradient y_k - p_k taken at the stage's start.
 
 - p_k is the logistic of THE CLASS MARGIN r_k - log(sum over j != k of exp(r_j)) (`stage_class_margin`), so class k's
   gradient y_k - p_k, its Hessian p_k (1 - p_k) and its Newton leaf are the learner's own Logloss statements at that
   margin with target (y == k): no second copy of a gradient, a histogram or a leaf solver.
-- scikit-learn's leaf is (K - 1) / K times that Newton step times the learning rate (`stage_class_rate`).
+- scikit-learn's leaf is that Newton step times the learning rate, and in the GradientBoosting pair times (K - 1) / K
+  too (`stage_class_rate`).
 - A free class's leaf values go to its own column; the pinned class's go, negated, to every free column
   (`stage_class_leaves`): the same change of the row's probabilities.
 
@@ -23,6 +26,7 @@ ccp_alpha (`stage_prune`): each stage's tree is pruned before its leaves are est
 DecisionTreeRegressor.fit prunes before `_update_terminal_regions`."""
 from checks.numerics import ftz, identical_exp, identical_log, identical_mul64
 from ensemble.ccp_weakest_link import ccp_collapse_links
+from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import TSplitConstraints
 
 comptime _F32Any = MutPointer[Float32, MutAnyOrigin]
 
@@ -61,9 +65,28 @@ def stage_class_target(code: Float32, k: Int) -> Float32:
     return Float32(0.0)
 
 
-def stage_class_rate(learning_rate: Float32, classes: Int) -> Float32:
-    """The factor of a class tree's Newton leaves: learning_rate (K - 1) / K, rounded once. Once per fit."""
+def stage_class_rate(learning_rate: Float32, classes: Int, whole_step: Bool) -> Float32:
+    """The factor of a class tree's Newton leaves: learning_rate (K - 1) / K, rounded once, for the GradientBoosting
+    pair; learning_rate for the HistGradientBoosting pair (`whole_step`: sklearn _hist_gradient_boosting/grower.pyx's
+    leaf is -learning_rate G / H). Once per fit."""
+    if whole_step:
+        return learning_rate
     return Float32(identical_mul64(Float64(learning_rate), Float64(classes - 1)) / Float64(classes))
+
+
+def stage_constraints_check(split_constraints: List[TSplitConstraints], n_features: Int) raises:
+    """The split constraints a stage fit carries (audit w707a): interaction groups, which only choose the features a
+    node may split on (HistGradientBoostingClassifier's interaction_cst with more than two classes). A monotone sign,
+    reg_alpha and max_delta_step bound the leaf values, which this driver estimates without bounds: refused. Once per
+    fit; nothing for a fit without constraints but the length test."""
+    if len(split_constraints) == 0:
+        return
+    if len(split_constraints) != 1:
+        raise Error("split_constraints holds the fit's one TSplitConstraints")
+    split_constraints[0].check(n_features)
+    if (split_constraints[0].has_monotone() or split_constraints[0].reg_alpha > Float32(0.0)
+            or split_constraints[0].max_delta_step > Float32(0.0)):
+        raise Error("one tree per class per stage takes interaction constraints only")
 
 
 def stage_split_bound(min_split_gain: Float64, tree_weight: Float32) -> Float64:
