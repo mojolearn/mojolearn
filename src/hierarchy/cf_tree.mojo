@@ -33,6 +33,11 @@ by difference here is the same quantity without that cancellation.
 A split reuses the split node's number for its first half and makes one node for the second, so leaf 0 is always the first
 leaf. The lists below are the state's whole tree (a model saved and loaded, or restored in another process, goes on
 from it): the centroids are rebuilt from the sums (`rebuild`).
+
+POINTERS (audit w735a). The words are lists read by index everywhere but in the loops that run over the features for every
+row and every subcluster it is compared with: `_square_gap`, `_square_mean` and `_add_row` load and store through a
+pointer, because an index there is a bounds check per feature (and a list has no eight-lane load), and `insert` reads the
+caller's row. The split's, the parent's and the restored state's sums run by index.
 """
 from std.math import fma
 from checks.numerics import identical_mul64
@@ -164,6 +169,10 @@ struct CfTree(Copyable, Movable, Defaultable):
     def _sums(mut self) -> _P64:
         return self.sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
+    @always_inline
+    def _row(mut self) -> _P64:
+        return self.row.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
     def _node(mut self, leaf: Int32) -> Int:
         """A new node with no subcluster. The lists grow to twice the nodes, so a tree's nodes cost their own words."""
         if self.made == self.held:
@@ -205,24 +214,26 @@ struct CfTree(Copyable, Movable, Defaultable):
 
     # ---- one subcluster
     def _set_mean(mut self, node: Int, entry: Int):
-        """The subcluster's centroid from its linear sum."""
+        """The subcluster's centroid from its linear sum (a split's parent, a restored state)."""
         var from_at = self._sum_at(node, entry)
+        var to_at = self._mean_at(node, entry)
         var count = self.sums[from_at]
-        var sums = self._sums() + from_at + CF_ENTRY_HEAD
-        var means = self._means() + self._mean_at(node, entry)
         for j in range(self.features):
-            means.unsafe_store(j, sums.unsafe_load(j) / count)
+            self.means[to_at + j] = self.sums[from_at + CF_ENTRY_HEAD + j] / count
 
     def _add_row(mut self, node: Int, entry: Int, norm: Float64):
-        """The row in `row` (its squared norm `norm`) into a subcluster."""
+        """The row in `row` (its squared norm `norm`) into a subcluster, whose centroid follows in the same pass."""
         var at = self._sum_at(node, entry)
-        self.sums[at] += 1.0
+        var count = self.sums[at] + 1.0
+        self.sums[at] = count
         self.sums[at + 1] += norm
         var sums = self._sums() + at + CF_ENTRY_HEAD
-        var row = self.row.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var means = self._means() + self._mean_at(node, entry)
+        var row = self._row()
         for j in range(self.features):
-            sums.unsafe_store(j, sums.unsafe_load(j) + row.unsafe_load(j))
-        self._set_mean(node, entry)
+            var total = sums.unsafe_load(j) + row.unsafe_load(j)
+            sums.unsafe_store(j, total)
+            means.unsafe_store(j, total / count)
 
     def _open(mut self, node: Int, child: Int32) -> Int:
         """One more subcluster of `node`, empty, over `child` (-1 in a leaf); its number."""
@@ -253,7 +264,7 @@ struct CfTree(Copyable, Movable, Defaultable):
         """The subcluster of `node` whose centroid is nearest to `row` (the lowest on a tie)."""
         var d = self.features
         var means = self._means() + self._mean_at(node, 0)
-        var row = self.row.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var row = self._row()
         var best = 0
         var least = _square_gap(means, row, d)
         for e in range(1, self._count(node)):
@@ -321,13 +332,12 @@ struct CfTree(Copyable, Movable, Defaultable):
         """Row `i` of the float32 rows at host address `x` into the tree (module note, ONE ROW)."""
         var d = self.features
         var source = _F32P(unsafe_from_address=x) + i * d
-        for j in range(d):
-            self.row[j] = Float64(source.unsafe_load(j))
-        var row = self.row.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        # the row's squared norm, term by term (a float32's square is exact in float64: one rounding a term)
+        # the row's squared norm beside its copy, term by term (a float32's square is exact in float64: one rounding a term)
         var norm = Float64(0.0)
         for j in range(d):
-            norm = fma(row.unsafe_load(j), row.unsafe_load(j), norm)
+            var value = Float64(source.unsafe_load(j))
+            self.row[j] = value
+            norm = fma(value, value, norm)
         self.path_nodes.clear()
         self.path_entries.clear()
         var node = self.root
@@ -348,7 +358,7 @@ struct CfTree(Copyable, Movable, Defaultable):
         var at = self._sum_at(node, entry)
         var count = self.sums[at] + 1.0
         var sums = self._sums() + at + CF_ENTRY_HEAD
-        var radius2 = (self.sums[at + 1] + norm) / count - _square_mean(sums, row, count, d)
+        var radius2 = (self.sums[at + 1] + norm) / count - _square_mean(sums, self._row(), count, d)
         if radius2 <= self.radius2:
             self._add_row(node, entry, norm)
         else:
