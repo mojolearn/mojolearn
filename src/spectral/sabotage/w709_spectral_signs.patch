@@ -1,0 +1,24 @@
+diff --git a/spectral/host/spectral_oracle.mojo b/spectral/host/spectral_oracle.mojo
+--- a/spectral/host/spectral_oracle.mojo
++++ b/spectral/host/spectral_oracle.mojo
+@@ -904,7 +904,7 @@
+     var vecs = F32Ptr(unsafe_from_address=Int(res.ritz_vectors.unsafe_ptr()))
+
+     def column(c: Int) {imm emb, imm vecs, imm n, imm n_out}:
+-        if absmax_sign_cell(emb, c, n, n_out, True) < Float32(0):
++        if absmax_sign_cell(emb, c, n, n_out, True) > Float32(0):  # SABOTAGE w709-spectral-signs: the other sign
+             var source = (n_out - 1 - c) * n
+             for p in range(n):  # native data loop (one column)
+                 emb.unsafe_store(p * n_out + c, -emb.unsafe_load(p * n_out + c))
+diff --git a/spectral/impl/preprocessing/detail/spectral_embedding.mojo b/spectral/impl/preprocessing/detail/spectral_embedding.mojo
+--- a/spectral/impl/preprocessing/detail/spectral_embedding.mojo
++++ b/spectral/impl/preprocessing/detail/spectral_embedding.mojo
+@@ -203,7 +203,7 @@
+     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if i >= Int(count):
+         return
+-    if signs.unsafe_load(i % Int(columns)) < Float32(0):
++    if signs.unsafe_load(i % Int(columns)) > Float32(0):  # SABOTAGE w709-spectral-signs: the other sign
+         x.unsafe_store(i, -x.unsafe_load(i))
+
+
