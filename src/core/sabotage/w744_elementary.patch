@@ -41,7 +41,12 @@ diff --git a/core/special_elem_d64.mojo b/core/special_elem_d64.mojo
 -    return dmul(dadd(dmul(dadd(dmul(d, _60), m), _60), s), _ARCSEC)
 +    return dmul(dadd(dadd(dmul(dmul(d, _60), _60), m), s), _ARCSEC)  # SABOTAGE w744-elementary: minutes taken as seconds
 
-@@ -373,3 +373,3 @@
+@@ -434,3 +434,3 @@
+     # high : low is x 4 / pi mod 8 with 3 bits before the point, so x 2 / pi mod 4 with 2; the rest a fraction of a turn
+-    var turn = high >> UInt64(62)
++    var turn = (high >> UInt64(62)) + UInt64(1)  # SABOTAGE w744-elementary: one quarter turn too many from 2^52 on
+     high = (high << UInt64(2)) | (low >> UInt64(62))
+@@ -481,3 +481,3 @@
      var s = sx_sincos(dmul(D64_HALF, x))[0]
 -    return dsub(D64_ZERO, dmul(dmul(D64_TWO, s), s))
 +    return dsub(D64_ZERO, dmul(s, s))  # SABOTAGE w744-elementary: half of cosm1

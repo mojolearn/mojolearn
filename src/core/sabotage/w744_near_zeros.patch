@@ -1,0 +1,13 @@
+diff --git a/core/special_d64.mojo b/core/special_d64.mojo
+--- a/core/special_d64.mojo
++++ b/core/special_d64.mojo
+@@ -905,3 +905,3 @@
+     var parts = drgamma1p_parts(dmul(mu, mu))
+-    return dsub(D64_ZERO, sd_log1p_core(dmul(mu, dadd(parts[1], dmul(mu, parts[0])))))
++    return dsub(D64_ZERO, sd_log1p_core(dmul(mu, parts[1])))  # SABOTAGE w744-near-zeros: the even part of 1 / Gamma left out
+
+@@ -935,3 +935,3 @@
+             break
+-        power = dneg(dmul(power, h))
++        power = dmul(power, h)  # SABOTAGE w744-near-zeros: psi's Taylor series does not alternate
+     return total
