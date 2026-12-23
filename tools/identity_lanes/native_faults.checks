@@ -2456,3 +2456,25 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/dlpack_byte_offset_dropped.patc
 # train(False) (every column); identity.sequential-modes.eval-forward and .train-false-forward WRONG (the dropout of
 # the training forward zeroes or doubles the hidden values: not 321)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w640_eval_ignored.patch	# column: cpu
+# ---- coverage-c-w703e (lane w703e, 2026-12-22): what a refused call leaves of a Sequential, and predict_proba of a
+# float64 / float16 model; core/schema/verify_lanes.d/nn_sequential_refusals.json through
+# capi/tests/verify_lane_faults.mojo test_sequential_refusals_and_wide_proba
+# coverage-c-w703e-refused-fit-drops-params: sequence/sequential_member.mojo `_fit` clears the model's parameters when it
+# refuses validation_data (every column); identity.sequential-refusals.warm-fit WRONG ([0, 0, 0] for [0, 6, 4]) and
+# .resumed-fit WRONG
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_refused_fit_drops_params.patch	# column: cpu
+# coverage-c-w703e-refused-program-kept: `_program` keeps a refused input's program under the fitted input's key (every
+# column); identity.sequential-refusals.other-input-size REFUSED (the program of 3 features given 2)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_refused_program_kept.patch	# column: cpu
+# coverage-c-w703e-params-count-unchecked: `_params_held` checks nothing (every column);
+# identity.sequential-refusals.layer-added is not refused in its words
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_params_count_unchecked.patch	# column: cpu
+# coverage-c-w703e-wide-nll-raw: `_wide_predict` answers an nll model's log-probabilities as its predict_proba (every
+# column); identity.sequential-wide-proba.nll-float64 WRONG (-0.3133 for 0.7311)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_nll_raw.patch	# column: cpu
+# coverage-c-w703e-wide-proba2-swapped: sequence/seq_wide.mojo W_PROBA2 writes [p, 1 - p] (both columns);
+# identity.sequential-wide-proba.bce-float64 and .bce-float16 WRONG, and seq_wide_check
+# test_seq_wide_binary_proba_by_hand FAILS
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703e_wide_proba2_swapped.patch	# column: gpu
+checks/native_tests/seq_wide_check.mojo	core/sabotage/w703e_wide_proba2_swapped.patch

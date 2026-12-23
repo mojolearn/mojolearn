@@ -378,6 +378,19 @@ def test_sequential_torch_order() raises:
     _matched("identity.sequential-modes.train-false-forward")
 
 
+def test_sequential_refusals_and_wide_proba() raises:
+    # lane w703e (core/schema/verify_lanes.d/nn_sequential_refusals.json): a refused fit leaves the model as it was;
+    # predict_proba of a float64 / float16 model fitted with nll or bce_with_logits; arms of native_faults.checks block
+    # coverage-c-w703e
+    _matched("identity.sequential-refusals.warm-fit")
+    _matched("identity.sequential-refusals.resumed-fit")
+    _matched("identity.sequential-refusals.other-input-size")
+    _matched("identity.sequential-refusals.layer-added")
+    _matched("identity.sequential-wide-proba.bce-float64")
+    _matched("identity.sequential-wide-proba.bce-float16")
+    _matched("identity.sequential-wide-proba.nll-float64")
+
+
 def test_nn_init_functions() raises:
     # lane w682 (task I; core/schema/verify_lanes.d/nn_init.json): mojolearn.nn.init's draws from their own Generators;
     # arms of native_faults.checks block coverage-c-w682 (w682_init_fan_out_for_fan_in: both kaiming lanes move;

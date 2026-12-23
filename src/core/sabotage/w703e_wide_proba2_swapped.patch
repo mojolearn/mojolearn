@@ -1,0 +1,13 @@
+--- a/sequence/seq_wide.mojo
++++ b/sequence/seq_wide.mojo
+@@ -2423,8 +2423,8 @@
+             a.p2.unsafe_store(t * item + b, a.p1.unsafe_load(code * item + b))
+     elif OP == W_PROBA2:
+         var p = _rnd[S, A](_sigmoid[A](_lds[S, A](a.p0, t)))
+-        _sts[S, A](a.p1, 2 * t, _sub[A](_one_w[A](), p))
+-        _sts[S, A](a.p1, 2 * t + 1, p)
++        _sts[S, A](a.p1, 2 * t + 1, _sub[A](_one_w[A](), p))  # SABOTAGE w703e-wide-proba2-swapped: the two classes' probabilities change places
++        _sts[S, A](a.p1, 2 * t, p)
+     # lane seq-dtypes2: the next layers, losses and optimizers
+     elif OP == W_ACT2_FWD:
+         _sts[S, A](a.p1, t, _act2[A](a.i0, a.i1, _lds[S, A](a.p0, t), _fw[A](a.f0)))

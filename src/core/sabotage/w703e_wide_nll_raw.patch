@@ -1,0 +1,11 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -5881,7 +5881,7 @@
+     if proba:
+         # lane w703e: nll and bce_with_logits refused before, in words that said they were served
+         if loss == SEQ_LOSS_CROSS_ENTROPY or loss == SEQ_LOSS_NLL:
+-            transform = WIDE_OUT_PROBA
++            transform = WIDE_OUT_PROBA if loss == SEQ_LOSS_CROSS_ENTROPY else WIDE_OUT_RAW  # SABOTAGE w703e-wide-nll-raw: predict_proba of an nll model answers its log-probabilities
+         elif loss == SEQ_LOSS_BCE_WITH_LOGITS:
+             transform = WIDE_OUT_PROBA2
+             width = 2

@@ -1,0 +1,11 @@
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -802,7 +802,7 @@
+     # lane w703e: the kept program is overwritten from here on, so it is none until it is whole: a refusal below (a
+     # declared size, the layers' shapes, the parameter groups) left the refused input's program under the fitted one's
+     # key, and the next predict ran it
+-    slot[].prog_ok = False
++    slot[].prog_ok = slot[].prog_ok  # SABOTAGE w703e-refused-program-kept: a refused input's program stays under the fitted one's key
+     seq_program(slot[].desc, width, sample, ranked, _seg(slot), slot[].prog, slot[].prog_scal)
+     # lane w640 (S4): a declaration's input size the layers could not check when it was added (one length test for
+     # every other model; once per program rebuild)

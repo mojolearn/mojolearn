@@ -29,7 +29,7 @@ from core.cast_in import CastIn
 from autograd.model import parse_model, LAYER_LINEAR
 from sequence.seq_wide import (
     WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, WIDE_F64, WIDE_F16, WIDE_OUT_RAW,
-    WIDE_LOSS_MSE, WIDE_OPT_SGD, WideData, WideState,
+    WIDE_OUT_PROBA2, WIDE_LOSS_MSE, WIDE_OPT_SGD, WideData, WideState,
 )
 from core.tails64 import tanh64  # moved from sequence/seq_wide.mojo word for word (lane mathlint, 2026-12-09)
 # lane audit-wide: the embedding backward's runs, the binary64 schedules, the momentum's decimal, the session
@@ -287,6 +287,24 @@ def test_seq_wide_ties_by_hand() raises:
     var w2: List[Float64] = [bitcast[DType.float64](UInt64(0x3CA0000000000000)), 1.0]
     var x2: List[Float32] = [1.0]
     assert_equal(bitcast[DType.uint64](_pred64(_plan1(), w2, x2, 1)), UInt64(0x3FF0000000000000))
+
+
+def test_seq_wide_binary_proba_by_hand() raises:
+    """lane w703e: [1 - p, p] of one logit z = x (w 1, b 0) at x = 1, 0, -2: p = sigmoid(1) = 0.7310585786300049, 1/2
+    exactly, sigmoid(-2) = 0.1192029220221176 (math tables), each pair within 1e-15, in float64."""
+    var w: List[Float64] = [1.0, 0.0]
+    var p = List[UInt8](length=16, fill=0)
+    unsafe_memcpy(dest=p.unsafe_ptr(), src=w.unsafe_ptr().bitcast[UInt8](), count=16)
+    var x: List[Float32] = [1.0, 0.0, -2.0]
+    var out = List[Float64](length=6, fill=-1.0)
+    seq_wide_predict(WIDE_F64, _plan1(), p, CastIn.f32_c(Int(x.unsafe_ptr()), 3, 1), WIDE_OUT_PROBA2, List[UInt8](),
+                     0, Int(out.unsafe_ptr()), List[Int32]())
+    _ = x.unsafe_ptr()
+    _ = w.unsafe_ptr()
+    var want: List[Float64] = [0.2689414213699951, 0.7310585786300049, 0.5, 0.5, 0.8807970779778824,
+                               0.1192029220221176]
+    for k in range(6):  # the three pairs
+        assert_true(abs(out[k] - want[k]) <= 1.0e-15, "value " + String(k) + ": " + String(out[k]))
 
 
 def _near(got: Float64, want: Float64, ulps: Float64) -> Bool:
