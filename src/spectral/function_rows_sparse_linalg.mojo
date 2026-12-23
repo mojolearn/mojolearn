@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route rows of lane w740 (2026-12-23; core/function_route.mojo THE ROUTE ROWS): the entry table
 `mojolearn.sparse.linalg.v1` (spectral/sparse_linalg_fn_entry.mojo), which answers the public functions
-sparse.linalg.cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs and svds (core/schema/functions/sparse_linalg.json).
+sparse.linalg.cg, bicgstab, bicg, cgs, tfqmr, qmr, gmres, lgmres, gcrotmk, minres, lsqr, lsmr, eigsh, eigs and svds
+(core/schema/functions/sparse_linalg_solvers.json).
 
 The entry runs on its column, named at compile time inside the entry (`sparse_linalg_fn_v1[DEVICE]`); its one companion
 is the column's x_decomp table (x_decomp/seam_linalg.mojo, once per function plan), on which eigsh and svds take their

@@ -1034,11 +1034,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Linear algebra
 
-- **`sparse.linalg`, a new module with scipy.sparse.linalg's names.** `cg`, `bicgstab`, `gmres`, `minres`, `lsqr` and
-  `lsmr` solve systems and least-squares problems with a sparse (CSR, CSC or COO) or dense matrix; `eigsh`, `eigs` and
-  `svds` find a few eigenvalues or singular values, with SciPy's `which`, `ncv`, `tol`, `maxiter` and `v0`. They return
-  what SciPy returns. The preconditioner `M` is a name (`'jacobi'`), and without a `v0` the start vector is fixed, so a
-  call gives the same answer every time. Results are float32 (complex64 for `eigs`), the same bits on the CPU and on
+- **`sparse.linalg`, a new module with scipy.sparse.linalg's names.** `cg`, `bicgstab`, `bicg`, `cgs`, `tfqmr`, `qmr`,
+  `gmres`, `lgmres`, `gcrotmk`, `minres`, `lsqr` and `lsmr` solve systems and least-squares problems with a sparse (CSR,
+  CSC or COO) or dense matrix; `eigsh`, `eigs` and `svds` find a few eigenvalues or singular values, with SciPy's
+  `which`, `sigma`, `ncv`, `tol`, `maxiter` and `v0`. They return what SciPy returns. The preconditioner `M` is a sparse
+  or dense matrix, or `preconditioner='jacobi'` names one, and without a `v0` the start vector is fixed, so a call gives
+  the same answer every time. Results are float32 (complex64 for `eigs`), the same bits on the CPU and on
   every GPU.
 - **Eigenvalues of general matrices, Schur and Hessenberg forms.** `linalg.eig` (right and left eigenvectors),
   `linalg.eigvals`, `linalg.schur` (the real and the complex form, and `sort` by the four named conditions) and

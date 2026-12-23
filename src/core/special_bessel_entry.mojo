@@ -55,7 +55,10 @@ comptime BK_K1 = 3
 #: the words of one order: the starting order mu, the two parts of 1/Gamma, Gamma(1 + mu), Gamma(1 - mu), the steps up
 #: (-1: no order, the answer is NaN)
 comptime BK_ORDER_WORDS = 6
-#: the largest |v|: each step up is one term of a loop, and past this the loop, not the formula, would be the cost
+#: the largest |v|, a bound of accuracy: each step up rounds a sum of positive terms, so its error grows by up to one
+#: float32 rounding a step, 6e-8 x 10000 = 6e-4 of the value here. Past it K needs the uniform expansion in v (DLMF
+#: 10.41.4), whose exponent v eta(z / v), near 1e4 and more, float32 does not hold to a digit of K: another algorithm in
+#: double-float arithmetic, not a longer loop (lane w740a)
 comptime BK_ORDER_MAX = 10000
 #: one element's scalar operations, roughly (the host grain rule)
 comptime _WORK = 256
