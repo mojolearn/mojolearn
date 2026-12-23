@@ -1,0 +1,11 @@
+diff --git a/x_linear/ridge_scoring.mojo b/x_linear/ridge_scoring.mojo
+--- a/x_linear/ridge_scoring.mojo
++++ b/x_linear/ridge_scoring.mojo
+@@ -233,6 +233,6 @@
+     """The int32 class codes of an n x k decision block (XL_OP_BLOCK_CODES, the codes RidgeClassifier's predict gives:
+     the first largest column; one column: 1 above 0, else 0). Both are host words, or fold X words on a GPU column."""
+     var addresses: Array[Int, XL_BLOCK_CODES_ADDRESSES] = [block, codes]
+-    var ints: Array[Int, XL_BLOCK_CODES_INTS] = [n, k, 1, 0, 1]
++    var ints: Array[Int, XL_BLOCK_CODES_INTS] = [n, k, 1, 0, 0]  # SABOTAGE w708c-two-class-loo-constant: one column reads the class 0 for every row
+     var floats: Array[Float64, 0] = []
+     _ = native_descriptor_call_fixed(entry, XL_OP_BLOCK_CODES, addresses, ints, floats)

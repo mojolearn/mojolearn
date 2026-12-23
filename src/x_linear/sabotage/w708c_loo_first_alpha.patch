@@ -1,0 +1,20 @@
+diff --git a/x_linear/ridge_scoring.mojo b/x_linear/ridge_scoring.mojo
+--- a/x_linear/ridge_scoring.mojo
++++ b/x_linear/ridge_scoring.mojo
+@@ -300,7 +300,7 @@
+         var columns = List[Int32](capacity=self.targets)
+         for t in range(self.targets):  # small-loop(the targets)
+             if target < 0 or t == target:
+-                columns.append(Int32(t * self.alphas + a))
++                columns.append(Int32(t * self.alphas))  # SABOTAGE w708c-loo-first-alpha: every alpha scored on the first one's predictions
+         return columns^
+
+     def read(self, dst: Int) raises:
+@@ -325,6 +325,6 @@
+     def rows(task: Int) {imm src, imm out_p, imm n, imm t_n, imm a_n, imm a, imm width, imm first, imm sign, imm chunk}:
+         for i in range(task * chunk, min(task * chunk + chunk, n)):
+             for t in range(width):
+-                out_p[i * width + t] = src[(i * t_n + first + t) * a_n + a] * sign
++                out_p[i * width + t] = src[(i * t_n + first + t) * a_n + 0 * a] * sign  # SABOTAGE w708c-loo-first-alpha
+
+     host_parallelize(rows, tasks)

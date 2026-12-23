@@ -1,0 +1,12 @@
+diff --git a/x_linear/ridge_scoring.mojo b/x_linear/ridge_scoring.mojo
+--- a/x_linear/ridge_scoring.mojo
++++ b/x_linear/ridge_scoring.mojo
+@@ -173,7 +173,7 @@
+         """What the decision values are multiplied by before the metric: -1 for average_precision of two classes whose
+         FIRST is the label 1, since the decision is the second class's (scikit-learn 1.9.1 utils/_response.py
+         `_get_response_values`: `y_pred *= -1`)."""
+-        return -1.0 if self.classes == 2 and self.positive == 0 and msel_scorer_ap(self.row) else 1.0
++        return 1.0  # SABOTAGE w708c-first-class-decision-kept: the decision stays the second class's
+
+     def score(self, side: XlScoredSide, mut notices: List[Float64]) raises -> Float64:
+         """scorer(y_true, y_pred) over the side's rows: float32 predictions of a regressor; int32 predicted codes, or a
