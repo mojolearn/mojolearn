@@ -419,10 +419,18 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['mip_rel_gap'] is not available: integer "
                         + "programming is not available")
-        k = v.find("presolve", seen)
-        if k >= 0 and v.values[k] != 0.0:
-            raise Error("NotImplementedError: " + where + ": options['presolve']=True is not available; the "
-                        + "simplex method solves the problem as given")
+        k = v.find("mip_max_nodes", seen)
+        if k >= 0:
+            raise Error("NotImplementedError: " + where + ": options['mip_max_nodes'] is not available: integer "
+                        + "programming is not available")
+        k = v.find("simplex_dual_edge_weight_strategy", seen)
+        if k >= 0:
+            raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
+                        + "available: the pivot rule is Bland's (the rule that makes the vertex the same on every "
+                        + "machine)")
+        # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
+        # so either value is taken and the problem is solved as given (the option's documentation says so)
+        _ = v.find("presolve", seen)
         k = v.find("bland", seen)
         if k >= 0 and v.values[k] == 0.0:
             raise Error("NotImplementedError: " + where + ": options['bland']=False is not available; the pivot "
