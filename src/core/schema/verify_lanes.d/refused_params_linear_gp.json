@@ -1,0 +1,21 @@
+{"source": "lane w708 (the linear and Gaussian process parameters of docs/plans/refused_params_2026-12-23.tsv that were still refused, or accepted without effect): one light verify test per parameter served, on a few rows chosen so that the answer is worked by hand (each test's note). The fault arms that must move them: tools/identity_lanes/coverage_sabotage.tsv rows w708-*.",
+ "lanes": [
+  {"lane": "identity.ridge-cv-alpha-per-target", "old_case": "lane w708: RidgeCV(alpha_per_target=True), two targets that choose different alphas", "profile": "identity",
+   "note": "RidgeCV(alphas=[1, 10], alpha_per_target=True, store_cv_results=True) on X = [-1, 0, 1] (3 x 1), y = [[1, 1], [2, -1], [3, 3]]. Worked by hand from scikit-learn's leave-one-out (looe_i = e_i / (1 - h_i), h_i = 1/3 + x_i^2 / (2 + alpha); x'x = 2, the means are 0 | 2, 1, and x'y = 2 for both targets, so w = 2 / (2 + alpha): 2/3 at alpha 1, 1/6 at alpha 10; 1 - h = [1/3, 2/3, 1/3] at 1 and [7/12, 2/3, 7/12] at 10). Target 0, centred [-1, 0, 1]: looe [-1, 0, 1] at 1 (mean square 2/3), [-10/7, 0, 10/7] at 10 (200/147 = 1.36): alpha 1. Target 1, centred [0, -2, 2]: looe [2, -3, 4] at 1 (29/3 = 9.67), [2/7, -3, 22/7] at 10 (929/147 = 6.3197279): alpha 10. So alpha_ = [1, 10], best_score_ = [-2/3, -929/147], coef_ = [[2/3], [1/6]], intercept_ = [2, 1]; one alpha for both (the parameter ignored) is 10 by the mean over the targets (1129/294 = 3.84 against 31/6 = 5.17) and coef_ [[1/6], [1/6]]. cv_results_ (n_samples, n_targets, n_alphas) holds the squares.",
+   "estimator": "RidgeCV", "construct": {"alphas": [1.0, 10.0], "alpha_per_target": true, "store_cv_results": true},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [-1.0, 0.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [3, 2], "data": [1.0, 1.0, 2.0, -1.0, 3.0, 3.0]}]},
+   "expect_attributes": [{"of": "alpha_", "values": [1.0, 10.0], "tolerance": 0, "dtype": "F64", "shape": [2]},
+                         {"of": "best_score_", "values": [-0.6666667, -6.3197279], "tolerance": 1e-5, "dtype": "F64", "shape": [2]},
+                         {"of": "coef_", "values": [0.6666667, 0.1666667], "tolerance": 1e-6, "dtype": "F32", "shape": [2, 1]},
+                         {"of": "intercept_", "values": [2.0, 1.0], "tolerance": 1e-6, "dtype": "F64", "shape": [2]},
+                         {"of": "cv_results_", "values": [1.0, 2.0408163, 4.0, 0.0816327, 0.0, 0.0, 9.0, 9.0, 1.0, 2.0408163, 16.0, 9.877551], "tolerance": 1e-5, "dtype": "F32", "shape": [3, 2, 2]}]},
+  {"lane": "identity.ridge-cv-targets-cv", "old_case": "lane w708: RidgeCV(cv=2) on two targets", "profile": "identity",
+   "note": "RidgeCV(alphas=[2, 6], cv=2) on X = [-1, 1, -1, 1] (4 x 1), y = [[-1, 2], [1, 0], [-1, 2], [1, 0]]: scikit-learn's GridSearchCV over Ridge, whose score is the mean R^2 over the targets. Worked by hand: each fold trains on x = [-1, 1] (x'x = 2, x'y = 2 and -2, means 0 and 1), so w = +-2 / (2 + alpha): +-1/2 at alpha 2, +-1/4 at 6; the held-out residuals are +-1/2 (sum of squares 1/2 against 2: R^2 3/4 for both targets) and +-3/4 (R^2 7/16). alpha_ = 2, best_score_ = 3/4. Refit on the four rows (x'x = 4, x'y = 4 and -4): coef_ = +-4/6 = +-2/3, intercept_ = [0, 1].",
+   "estimator": "RidgeCV", "construct": {"alphas": [2.0, 6.0], "cv": 2},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4, 2], "data": [-1.0, 2.0, 1.0, 0.0, -1.0, 2.0, 1.0, 0.0]}]},
+   "expect_attributes": [{"of": "alpha_", "values": [2.0], "tolerance": 0},
+                         {"of": "best_score_", "values": [0.75], "tolerance": 1e-6},
+                         {"of": "coef_", "values": [0.6666667, -0.6666667], "tolerance": 1e-6, "dtype": "F32", "shape": [2, 1]},
+                         {"of": "intercept_", "values": [0.0, 1.0], "tolerance": 1e-6, "dtype": "F64", "shape": [2]}]}
+ ]
+}

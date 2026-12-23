@@ -1,0 +1,12 @@
+diff --git a/x_linear/door_run.mojo b/x_linear/door_run.mojo
+--- a/x_linear/door_run.mojo
++++ b/x_linear/door_run.mojo
+@@ -1116,7 +1116,7 @@
+         var total = Float64(0.0)
+         for t in range(t_n):  # driver-loop: over the targets (each one prediction and one R^2 on the device)
+             _I32P(unsafe_from_address=fold.status)[0] = Int32(0)
+-            var addresses: List[Int] = [fold.x_test, block_at + 4 * t * (d + 1), fold.pred]
++            var addresses: List[Int] = [fold.x_test, block_at, fold.pred]  # SABOTAGE w708-ridge-cv-targets-one-line: every target scored by the first one's coefficients
+             var ints: List[Int] = [fold.n_test, d, 1, LINK_IDENTITY, fold.status]
+             _ = native_descriptor_call(request.entry, XL_OP_DECISION, addresses, ints, List[Float64]())
+             xl_run_status_refuse(fold.status, est)

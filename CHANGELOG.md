@@ -155,8 +155,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`LogisticRegressionCV(refit=False)`** averages each fold's coefficients at that fold's best C, as scikit-learn
   does, and runs no final fit (`C_` is the average of those C values, `n_iter_` is 0). `dual=True` is refused in
   scikit-learn's words: `solver='lbfgs'` has no dual formulation.
-- **`RidgeCV(alpha_per_target=True)`** is accepted (with one target it changes nothing, as in scikit-learn) and
-  refused together with a `cv`.
+- **`RidgeCV` takes a 2-D `y`** (one row of `coef_` and one intercept per target; with a `cv` the mean R^2 over the
+  targets chooses), and **`alpha_per_target=True`** chooses each target's own alpha by the efficient leave-one-out:
+  `alpha_` and `best_score_` then have shape (n_targets,). It is refused together with a `cv`, as in scikit-learn.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
   weighted impurity decrease, for a regression or two classes; more than two classes take 0.0 only.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
