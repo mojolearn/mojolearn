@@ -1,0 +1,9 @@
+diff --git a/dbscan/minkowski_cells.mojo b/dbscan/minkowski_cells.mojo
+--- a/dbscan/minkowski_cells.mojo
++++ b/dbscan/minkowski_cells.mojo
+@@ -48,4 +48,4 @@
+ @always_inline
+ def dbscan_minkowski_core(acc: Float32, x: Float32, y: Float32, p: Float32, per_eps: Float32) -> Float32:
+     """`acc += (|x - y| / eps)^p`, the power and the sum by the one distance body (`lp_unexp_core`)."""
+-    return lp_unexp_core(acc, ftz(identical_mul(ftz(x - ftz(y)), per_eps)), Float32(0), p)
++    return lp_unexp_core(acc, ftz(identical_mul(ftz(x - ftz(y)), per_eps)), Float32(0), Float32(2))  # SABOTAGE w709a-dbscan-power: the power is not read

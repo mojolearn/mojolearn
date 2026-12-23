@@ -48,7 +48,8 @@ query) and releases it at refit, import or free. Blocks by index: 0
 2 `MEMBER_BLOCK_SCALARS` float64 [rows, features]. An import needs 0 and 2.
 
 DBSCAN MEMBER_OP_NEW parameters (Float64 words, 7 or 8): [0] 1, [1] eps,
-[2] min_samples, [3] metric code (the estimator's `dbscan_metric_code`;
+[2] min_samples, [3] metric code (the estimator's `dbscan_metric_code`, or a
+Minkowski power's word, dbscan/minkowski_cells.mojo;
 'precomputed' reads X as the n x n distance matrix and is refused in the
 door's words when it is not square or holds a negative distance), [4]
 algorithm code (`dbscan_method_code`), [5] max_iterations (0 for None), [6]
@@ -132,6 +133,7 @@ from neighbors.metric_space import (
     MSPACE_FORM_NONE,
 )
 from dbscan.dbscan_native_api import DBSCANSpaceRequest
+from dbscan.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_power
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -389,7 +391,10 @@ def _space_rows(slot: _Slot, call: _Call, rows_addr: Int, rows: Int, d: Int) rai
 
 
 def _space_power(slot: _Slot) -> Float64:
-    """The Minkowski power of the kernel the state's metric runs: 1 the manhattan distance, 2 the euclidean."""
+    """The Minkowski power of the kernel the state's metric runs: 1 the manhattan distance, 2 the euclidean, else the
+    power its word carries (lane w709a)."""
+    if dbscan_is_minkowski(slot[].metric):
+        return Float64(dbscan_minkowski_power(slot[].metric))
     return 1.0 if slot[].metric == 1 else 2.0
 
 

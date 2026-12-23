@@ -34,7 +34,7 @@ density.json	66	KernelDensity	atol	absolute tolerance of tree estimate	C	accept:
 density.json	77	KernelDensity	rtol	relative tolerance of tree estimate	C	accept: as atol
 density.json	88	KernelDensity	breadth_first	tree traversal order	C	accept: no tree is traversed; does not change the result
 density.json	99	KernelDensity	leaf_size	tree leaf size	C	accept: no tree is built; does not change the result; validated >= 1
-density.json	332	DBSCAN	metric_params	extra metric keyword arguments	A	DONE lane w709: with NearestNeighbors.metric_params (dbscan/density_member.mojo _fit_rows, _space_core, _predict_rows; p of 1 or 2, as the parameter p); verify identity.metric-params.dbscan, arm w709-dbscan-rows-unmoved
+density.json	332	DBSCAN	metric_params	extra metric keyword arguments	A	DONE lane w709: with NearestNeighbors.metric_params (dbscan/density_member.mojo _fit_rows, _space_core, _predict_rows); any power p above 0 (lane w709a: dbscan/minkowski_cells.mojo); verify identity.metric-params.dbscan and .dbscan-power, arms w709-dbscan-rows-unmoved, w709a-dbscan-power
 discriminant.json	103	LinearDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement (E7: a Mojolearn covariance estimator's covariance_ in place of the empirical one)
 discriminant.json	435	QuadraticDiscriminantAnalysis	covariance_estimator	covariance estimator object	A	implement with LDA's (one body)
 ensemble_vote.json	28	VotingClassifier	verbose	print member fit times	C	accept: prints nothing, does not change the result

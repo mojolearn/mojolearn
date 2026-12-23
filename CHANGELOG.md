@@ -177,7 +177,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `'minkowski'` reads `p` (it wins over the estimator's `p`) and `w`, one non-negative weight per feature;
   `'seuclidean'` reads `V`, the variances; `'mahalanobis'` reads `V`, the covariance matrix, or `VI`, its inverse. A
   key the metric does not have raises scikit-learn's `TypeError`; `effective_metric_params_` holds the values, and a
-  saved model keeps them. `DBSCAN` serves `p` of 1 or 2, as its parameter `p`.
+  saved model keeps them.
+- **`DBSCAN` and `cluster.dbscan` take any Minkowski power above 0** with `metric='minkowski'` (`p`, or `p` in
+  `DBSCAN`'s `metric_params`); a saved `DBSCAN` keeps its `p`.
 - **`SpectralClustering`, `SpectralEmbedding` and `cluster.spectral_clustering` take `eigen_solver`**: `None` and
   `'arpack'`, a restarted Lanczos iteration, or `'lobpcg'`, LOBPCG without a preconditioner, the same on the CPU and
   every GPU. `'amg'` raises `ValueError`: it needs an algebraic multigrid preconditioner. Each embedding vector now has
