@@ -45,7 +45,7 @@ from optimize.opt_batch_run import opt_out_shape
 from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
-    SU_DIRECT, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE, SU_HOP_BFGS, SU_HOP_LBFGS, SU_POOL, SU_POOL_VALUE,
+    SU_DE_WALK, SU_DIRECT, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE, SU_HOP_BFGS, SU_HOP_LBFGS, SU_POOL, SU_POOL_VALUE,
 )
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
@@ -93,10 +93,10 @@ def _seed_words(call: SearchCall, mut q: List[Int32], low: Int) raises:
 
 
 def evolution_run[DEVICE: Bool](call: SearchCall) raises:
-    """scipy's `DifferentialEvolutionSolver`, updating='deferred'. Arrays 0 bounds, 1 mutation, 2 init_population, 3 x0,
-    4 integrality, 5 and 6 the constraint program's lb and ub; ints 73 that program, 84 the strategy, 85 maxiter,
-    86 popsize, 87 polish, 88 init (0 Latin hypercube, 1 Sobol, 2 Halton, 3 random); floats 0 tol, 1 recombination,
-    2 atol."""
+    """scipy's `DifferentialEvolutionSolver`. Arrays 0 bounds, 1 mutation, 2 init_population, 3 x0, 4 integrality, 5 and
+    6 the constraint program's lb and ub; ints 73 that program, 84 the strategy, 85 maxiter, 86 popsize, 87 polish, 88
+    init (0 Latin hypercube, 1 Sobol, 2 Halton, 3 random), 89 updating (0 'deferred', 1 'immediate'); floats 0 tol,
+    1 recombination, 2 atol."""
     var n = 0
     var limits = _pairs(call, 0, n)
     for k in range(2 * n):  # admission: the bounds
@@ -113,13 +113,13 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     var hi_scale = Float32(1)
     if call.given(1):
         var m = call.array(1)
-        var two = len(m) == 2
-        if (len(m) != 1 and not two) or not (m[0] >= Float32(0) and m[0] < Float32(2)) or (
-                two and not (m[1] > m[0] and m[1] < Float32(2))):
+        var last = len(m) - 1
+        if last < 0 or last > 1 or not (m[0] >= Float32(0) and m[0] < Float32(2)) or not (
+                m[last] >= Float32(0) and m[last] < Float32(2)):
             raise Error("ValueError: The mutation constant must be a float in U[0, 2), or specified as a tuple(min, max) "
                         + "where min < max and min, max are in U[0, 2).")
-        lo_scale = m[0]
-        hi_scale = m[1] if two else m[0]
+        lo_scale = min(m[0], m[last])  # (scipy sorts the pair)
+        hi_scale = max(m[0], m[last])
     var cross = call.f[1]
     if not (cross >= 0.0 and cross <= 1.0):
         raise call.refuse("recombination must be in [0, 1], got " + String(cross))
@@ -225,9 +225,13 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     r.run[SU_DE_FOLD](DE_CHUNKS)
     r.run[SU_DE_MEAN](1)
     r.run[SU_DE_JUDGE](1)
+    var immediate = call.q[S_OWN + 5] == 1
     var every = _GENERATIONS_PER_READ if DEVICE else 1
     for g in range(maxiter):  # driver-loop: over the generations (a converged run's launches do nothing)
-        r.run[SU_DE_TRIAL](members)
+        if immediate:
+            r.run[SU_DE_WALK](1)
+        else:
+            r.run[SU_DE_TRIAL](members)
         r.run[SU_DE_FOLD](DE_CHUNKS)
         r.run[SU_DE_MEAN](1)
         r.run[SU_DE_SPREAD](DE_CHUNKS)
