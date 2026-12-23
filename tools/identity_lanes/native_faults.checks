@@ -2578,3 +2578,12 @@ checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_nested_rect_unch
 checks/native_tests/adapters_core_check.mojo	core/sabotage/w711a_table_matrix_reversed.patch
 # w711-times-fraction-dropped: core/result_store.mojo `result_copy_times` answers whole seconds; test_date_times_leave_as_seconds FAILS
 checks/native_tests/adapters_core_check.mojo	core/sabotage/w711_times_fraction_dropped.patch
+# ---- lane w776 (2026-12-23): what an explainer frees, the state blob's checksum
+# faults-w776-explainer-copy-kept: xtrees/explain_member.mojo _free lets the explainer's fitted copy of its model go by its
+# table slot alone: the copy's and its nested estimators' plan store entries stay (both columns).
+# test_explainer_frees_what_its_model_copy_owns FAILS
+checks/native_tests/meta_rest_check.mojo	xtrees/sabotage/w776_explainer_copy_kept.patch
+# faults-w776-blob-checksum-unread: core/member_meta_archive.mojo meta_state_load reads the checksum's word and compares it
+# with nothing (both columns): a damaged blob loads. test_settings_blob_round_trips_unfitted and
+# test_damaged_blobs_answer_or_refuse FAIL; member case w727_damaged_state_blob_refused too
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_blob_checksum_unread.patch

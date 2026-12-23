@@ -1,0 +1,10 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -642,5 +642,5 @@
+     var r = _blob_head(bytes, length)
+     r.foreign = foreign
+-    if r.word("the checksum") != state_blob_checksum(bytes, length):
++    if r.word("the checksum") < 0:  # SABOTAGE faults-w776-blob-checksum-unread: a damaged blob is read (both columns)
+         # lane w776: the whole blob by its checksum, once, before a word of it is read or a state is made: a changed
+         # value that is still a value (a threshold, a weight, a setting) loaded as another model and nothing said so
