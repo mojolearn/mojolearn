@@ -452,8 +452,15 @@ def meta_model_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) rais
     """mojolearn_model_load's body: a META file (its first 16 bytes) is loaded here (`meta_archive_load`), any other
     format by core/archive_member_entry.mojo `archive_model_load`. The caller mints the state's handle. `foreign`: the FOREIGN
     nodes the bytes are inside of (`_foreign_inside`)."""
+    var places = List[Int]()
+    return _model_load(bytes, length, device, foreign, places)
+
+
+def _model_load(bytes: Int, length: Int, device: Int, foreign: Int, mut places: List[Int]) raises -> MemberNamed:
+    """`meta_model_load`, with the states a META file's nested estimators became, in the order they ended (`_Reader.ended`),
+    answered in `places` for a state blob's last section (`meta_state_load`); left empty for any other format."""
     if _tagged(bytes, length):
-        return meta_archive_load(bytes, length, device, foreign)
+        return _archive_load(bytes, length, device, foreign, places)
     return archive_model_load(bytes, length, device)
 
 
@@ -524,17 +531,18 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
             + "mojolearn_member_new, not by name (make it with mojolearn_estimator_new_named)")
     var fitted = record.fitted or _fit_in_member(plan.family)
     var inner = List[UInt8]()
+    var places = _Writer()  # (lane w784: its `ended` alone: the nested estimators the inner bytes hold, for the tail below)
     if not fitted and _member_holds(plan, state):
-        inner = meta_archive_save(plan, record, state, whole, whole)  # lane w776: THE STATES NO FIT MADE (module note)
+        inner = _archive_bytes(plan, record, state, whole, whole, places)  # lane w776: THE STATES NO FIT MADE (module note)
         fitted = True
     elif fitted:
-        inner = meta_handover_bytes(plan, record, state, whole)
+        inner = _handover_bytes(plan, record, state, whole, places)
     elif plan.family != MEMBER_FAMILY_ENSEMBLE and not _fits(record.index):
         # a class with no fit: its settings are its whole state
-        inner = meta_archive_save(plan, record, state, whole, whole)
+        inner = _archive_bytes(plan, record, state, whole, whole, places)
         fitted = True
     else:
-        inner = meta_settings_save(plan, record, state, whole)
+        inner = _settings_bytes(plan, record, state, whole, places)
     var w = _Writer()
     var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
     w.word(0)  # version 3: the checksum's word (at STATE_BLOB_SUM_FROM - 8), filled in at the end
@@ -578,6 +586,10 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     var tail = _Writer()
     tail.shares = whole
     tail.streams = whole
+    # lane w784: the tail goes on counting where the inner bytes ended, so a kernel or a stream that both the live and the
+    # waiting values name is written once and loads as one state (it loaded as two: a draw moved one of them alone)
+    swap(tail.ended, places.ended)
+    swap(tail.ended_fit, places.ended_fit)
     try:
         if values_mark == STATE_VALUES_WAITING:
             var waiting = member_state_find(record.pending)
@@ -736,7 +748,10 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     var dev = device
     if dev == ARCHIVE_DEVICE_DEFAULT and (saved_device == ARCHIVE_DEVICE_GPU or saved_device == ARCHIVE_DEVICE_CPU):
         dev = saved_device
-    var made = meta_model_load(inner, n, dev, foreign)
+    # lane w784: the states the inner bytes' nested estimators became, which the newest values below may name again
+    var places = List[Int]()
+    var made = _model_load(inner, n, dev, foreign, places)
+    swap(r.ended, places)
     if member_host_class(made.record) != name:
         var held = member_host_class(made.record)
         _free_made(made)
@@ -1095,10 +1110,17 @@ def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     `meta_archive_load` makes back by name as for any class without a file (lane nf-rest, 2026-12-12: such a fitted
     state had no hand-over and no state blob, so it could not be pickled or moved to the other column); any other
     class: "mojolearn-meta-1" over the state. Once per save."""
+    var places = _Writer()
+    return _handover_bytes(plan, record, state, whole, places)
+
+
+def _handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, whole: Bool,
+                    mut places: _Writer) raises -> List[UInt8]:
+    """`meta_handover_bytes`; `places` as `_archive_bytes` gives it (nothing for a class's own model file)."""
     if not record.named():
         return archive_model_save(plan, record, state)  # refused in its words (made by mojolearn_member_new)
     if plan.family == MEMBER_FAMILY_ENSEMBLE or _held_family(plan.family):
-        return meta_archive_save(plan, record, state, whole, whole)
+        return _archive_bytes(plan, record, state, whole, whole, places)
     if archive_class_format(record.name).byte_length() > 0:
         if not record.fitted:
             return archive_model_save(plan, record, state)  # the NotFittedError words of the class's save
@@ -1110,7 +1132,7 @@ def meta_handover_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int
             # Was: a bare `except`, so a lost member or a bad block was hidden behind the walk.
             if not archive_save_settings_refused(String(error), record):
                 raise error^
-    return meta_archive_save(plan, record, state, whole, whole)
+    return _archive_bytes(plan, record, state, whole, whole, places)
 
 
 def archive_save_settings_refused(words: String, record: MemberSchemaRecord) -> Bool:
@@ -1522,6 +1544,14 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int, 
     """The "mojolearn-meta-1" bytes of the fitted META `state` made by name (module note). Refused in words: an
     unfitted state (scikit-learn's NotFittedError words), anything the walk cannot carry (module note). `shares`,
     `streams`: `_Writer`'s (a caller's save; a copy made through these bytes takes neither). Once per save."""
+    var places = _Writer()
+    return _archive_bytes(plan, record, state, shares, streams, places)
+
+
+def _archive_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, shares: Bool, streams: Bool,
+                   mut places: _Writer) raises -> List[UInt8]:
+    """`meta_archive_save`; the nested estimators it wrote (`_Writer.ended`, `ended_fit`) are moved into `places`, for a
+    state blob's last section (`meta_state_bytes`)."""
     # lane iterimp-save (2026-12-10): an IterativeImputer is saved by the same walk (module note THE ITERATIVEIMPUTER);
     # its refusal here ("not saved to bytes yet") is gone
     var fitted = True
@@ -1540,6 +1570,8 @@ def meta_archive_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int, 
     w.streams = streams
     var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, fitted, 0)
+    swap(places.ended, w.ended)
+    swap(places.ended_fit, w.ended_fit)
     return _close_file(w, total_at)
 
 
@@ -1551,6 +1583,13 @@ def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
     and folds) under the top mark META_MARK_SETTINGS, fitted or not, for every class made by name; `meta_archive_load`
     makes it back by name, UNFITTED, on the device it is given (its `device` parameter set as for any load). Nothing
     fitted is read or written. Once per check; no loop beyond the settings' own values."""
+    var places = _Writer()
+    return _settings_bytes(plan, record, state, whole, places)
+
+
+def _settings_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, whole: Bool,
+                    mut places: _Writer) raises -> List[UInt8]:
+    """`meta_settings_save`; `places` as `_archive_bytes` gives it."""
     if not record.named():
         raise Error("TypeError: check: fit_both rebuilds the estimator by name in the other library: make it by name "
             + "(mojolearn_estimator_new_named)")
@@ -1559,6 +1598,8 @@ def meta_settings_save(plan: MemberPlan, record: MemberSchemaRecord, state: Int,
     w.streams = whole
     var total_at = _open_file(w, String(META_ARCHIVE_FORMAT), META_ARCHIVE_VERSION)
     _save_named(w, record, plan, state, False, 0, True)
+    swap(places.ended, w.ended)
+    swap(places.ended_fit, w.ended_fit)
     return _close_file(w, total_at)
 
 
@@ -2234,6 +2275,13 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
     member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_model_load takes it: given to the top
     estimator as its `device` parameter). The caller mints its handle. Refused in words (module note); a refusal frees
     every state the load made. Once per load."""
+    var places = List[Int]()
+    return _archive_load(bytes, length, device, foreign, places)
+
+
+def _archive_load(bytes: Int, length: Int, device: Int, foreign: Int, mut places: List[Int]) raises -> MemberNamed:
+    """`meta_archive_load`; the states made for the file's nested estimators, in the order they ended, are moved into
+    `places` (`_model_load`)."""
     if bytes == 0 or length < 32:
         raise Error("ValueError: mojolearn: the model bytes are truncated: a mojolearn-meta-1 file is at least 32 bytes, "
             + "got " + String(length))
@@ -2273,6 +2321,7 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
             _no_device_refused(s)
             _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
                                                                else String("cpu")))
+        swap(places, r.ended)
         return _construct(s)
     # (lane lack-a2) a non-META class is the check driver's state hand-over (`meta_handover_save_into`): made by name
     # from its settings and its walk imported, as a META's nested state is (`_load_member`). Lane w776: also a class with
@@ -2290,6 +2339,7 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
     var unfit = s.unfit
     var made = _construct(s)
     _load_fit(r, made, 1, unfit)
+    swap(places, r.ended)
     return made^
 
 
