@@ -1,0 +1,38 @@
+{
+  "source": "lane w788 (2026-12-23): stats.qmc.Sobol to 21,201 dimensions and 64 bits, against SciPy 1.18.1 (scipy/stats/_qmc.py Sobol). The answers past dimension 37 are SciPy's own points, written here by `python3 tools/ops/gen_sobol_table.py --fill`; the others are worked by hand.",
+  "cases": [
+    {"name": "w788_sobol_last_dimensions",
+     "fixture": "Sobol(21201, scramble=False), point 174762, whose Gray code is eighteen ones: each coordinate is the exclusive or of the first eighteen directions, every initial number of a polynomial of degree 18 among them. SciPy's own point at dimensions 38, 1111, 2000, 4000, 8000, 12000, 16000, 20000, 21200 and 21201",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 21201}, {"param": "scramble", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 174762}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}],
+        "expect": [{"of": "points", "at": [37, 1110, 1999, 3999, 7999, 11999, 15999, 19999, 21199, 21200], "values": "FILL --points 21201 1 --first 174762 --dims 38,1111,2000,4000,8000,12000,16000,20000,21200,21201", "tolerance": 0}]}
+     ]},
+    {"name": "w788_sobol_past_the_last",
+     "fixture": "Sobol(21202) is refused in SciPy's words",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 21202}],
+     "refusal": {"text": "ValueError: Maximum supported dimensionality is 21201."}},
+    {"name": "w788_sobol_wide_positions",
+     "fixture": "Sobol(1, scramble=False, bits=64): point 2^40 + 5 has the Gray code 2^40 + 2^39 + 7, so it is 1/2 + 1/4 + 1/8 and 3 / 2^41, which a float32 drops: 0.875; the next, 2^40 + 6, has 2^40 + 2^39 + 5: 1/2 + 1/8. reset() is the first point again, and random_base2(2) after it the first four",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "scramble", "kind": "bool", "value": false}, {"param": "bits", "kind": "int", "value": 64}],
+     "calls": [
+       {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 1099511627781}], "expect": [{"of": "num_generated", "values": [1099511627781]}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "values": [0.875, 0.625], "tolerance": 0, "dtype": "F32"}]},
+       {"method": "reset", "expect": [{"of": "num_generated", "values": [0]}]},
+       {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 2}], "expect": [{"of": "points", "values": [0.0, 0.5, 0.75, 0.25], "tolerance": 0, "dtype": "F32"}]}
+     ]},
+    {"name": "w788_sobol_bits_33_end",
+     "fixture": "Sobol(1, bits=33) holds 2^33 = 8589934592 points: the one after them is SciPy's ValueError in its words",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 1}, {"param": "bits", "kind": "int", "value": 33}],
+     "calls": [
+       {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 8589934592}], "expect": [{"of": "num_generated", "values": [8589934592]}]},
+       {"method": "random", "values": [{"key": "n", "kind": "int", "integer": 1}],
+        "refusal": {"text": "ValueError: At most 2**33=8589934592 distinct points can be generated. 8589934592 points have been previously generated, then: n=8589934592+1=8589934593. Consider increasing `bits`."}}
+     ]}
+  ]
+}

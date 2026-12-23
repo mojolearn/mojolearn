@@ -21,7 +21,7 @@ refusals:
                               exponential(2) >= 0; gamma(0) all 0
   check_refusals              [434] seeds -1, 1.5, True; stream 2^32; device 'tpu'; normal scale -1; exponential -1;
                               gamma -0.5; uniform high inf; size -1; integers(0, 2^32 + 1); integers dtype float32;
-                              Sobol d 21202 and 0, bits 65, optimization 'random-cd'; Halton d 0, optimization 'lloyd'
+                              Sobol d 21202 and 0, bits 65, optimization 'random'; Halton d 0, optimization 'loyd'
                               (seed 2^64 has no Int form; permutation of an array: member case
                               w680_permutation_array_is_the_int_form_applied. Lane w680, T11: Sobol / Halton's seed
                               keyword is `rng`, SciPy's, below; SciPy's legacy `seed` is the member cases' w680_*)
@@ -274,14 +274,14 @@ def check_refusals() raises:
                     what = "Sobol bits 65"
                 elif which == 16:
                     kw.put_int(String("d"), 2)
-                    kw.put_text(String("optimization"), String("random-cd"))
+                    kw.put_text(String("optimization"), String("random"))  # ('random-cd' is served: audit w769)
                     what = "Sobol optimization"
                 elif which == 17:
                     kw.put_int(String("d"), 0)
                     what = "Halton(0)"
                 else:
                     kw.put_int(String("d"), 2)
-                    kw.put_text(String("optimization"), String("lloyd"))
+                    kw.put_text(String("optimization"), String("loyd"))
                     what = "Halton optimization"
                 said = pb_new_refusal(name, kw)
             require(said.byte_length() > 0, "answered")

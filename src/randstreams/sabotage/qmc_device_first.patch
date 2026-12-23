@@ -9,4 +9,4 @@ diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
 +    dst.unsafe_store(e, qmc_element[W](Int(kind), words, Int(d), first.cast[DType.uint64]() + 1, e))  # SABOTAGE randstreams-qmc-device: the kernel reads point i + 1
 
 
- def qmc_fill_words_device[W: DType = DType.float32](
+ def sobol_wide_kernel[W: DType](dst: MutPointer[Scalar[W], MutAnyOrigin], words: QmcWP, d: Int32, first: Int64,

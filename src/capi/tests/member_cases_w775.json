@@ -49,7 +49,7 @@
      "estimator": "Sobol",
      "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "rng", "kind": "int", "value": 5}],
      "calls": [
-       {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 38},{"param": "rng", "kind": "int", "value": 5}]}, "as": "$e"},
+       {"make": {"estimator": "Sobol", "construct": [{"param": "d", "kind": "int", "value": 38}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$e"},
        {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "engine", "ref": "$e"}]}, "as": "$given"},
        {"method": "random", "on": "$given", "as": "$by_hand", "values": [{"key": "n", "kind": "int", "integer": 2}], "expect": [{"of": "points", "count": 74, "finite": true}]},
        {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$default"},
