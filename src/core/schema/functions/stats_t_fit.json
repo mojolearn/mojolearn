@@ -1,6 +1,6 @@
 {
   "module": "stats.t", "template": "stats_fit",
-  "row": {"name": "t", "title": "Student's t", "code": 1, "shapes": [{"name": "df", "doc": "Degrees of freedom, df > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "it is refused here, since the moments are not closed in df",
+  "row": {"name": "t", "title": "Student's t", "code": 1, "shapes": [{"name": "df", "doc": "Degrees of freedom, df > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one does not exist, as at the start df 1: give a larger starting guess df)",
     "estimate": "the parameters that are not held, all by the search described below"},
   "functions": [{"name": "fit", "example": "stats.t.fit([-4.0, -1.0, 1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
 }

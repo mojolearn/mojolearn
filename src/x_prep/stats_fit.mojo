@@ -77,9 +77,21 @@ comptime SFM_COUNT = 9
 #: sin(x - loc): no kind of its own (audit w760: it was a second pass that formed every sine and cosine again); it follows
 #: SFM_COS in a list of maps and names the values that stage writes beside its own
 comptime SFM_SIN = SFM_COUNT
-#: one step of the search in several parameters (`sf_search_step_unit`), the last of these kinds
+#: one step of the search in several parameters (`sf_search_step_unit`)
 comptime SF_SEARCH_STEP = SF_MAP + SFM_COUNT
-comptime SF_N = 13 + SFM_COUNT
+#: the location's equation of the lognormal, Pareto and power laws: its sums at many locations, and one narrowing of its bracket
+comptime SF_EDGE = SF_MAP + SFM_COUNT + 1
+comptime SF_EDGE_STEP = SF_MAP + SFM_COUNT + 2
+comptime SF_N = 15 + SFM_COUNT
+
+#: the laws of the location's equation
+comptime SFE_LOGNORM = 0
+comptime SFE_PARETO = 1
+comptime SFE_POWER = 2
+#: the points a narrowing evaluates together, and the float64 words of its state: the bracket's two ends, the centre c, the
+#: held shape, the logarithm of the held scale
+comptime SF_EDGE_POINTS = 32
+comptime SF_EDGE_STATE = 5
 
 #: THE SEARCH'S STATE, float64 words: the phase, the iterations made, the points evaluated; then the simplex, a row a vertex
 #: (its value, then its coordinates), the best first; then the parameter rows the density stage reads (SK_DIST_NLL's five
@@ -195,7 +207,7 @@ def _map_block[MAP: Int](t: Int, f: FP, q: IP):
 
 def sf_linear_unit(t: Int, f: FP, q: IP):
     """q = [V, n, nb, REC, CENTRE, AT, POWERS]; t = block. With y = v - c, c the values' median (CENTRE 1: it keeps the squares
-    small), 0 (0) or the float64 word at AT (2): the sums of y, y^2 and |y|, and with POWERS y^3 and y^4."""
+    small), 0 (0) or the float64 word at AT (2): the sums of y, y^2 and |y|, and with POWERS y^3 and y^4; POWERS 2: y^5 for |y|."""
     var n = p(q, 1)
     var at = p(q, 0)
     var c = D64_ZERO
@@ -217,11 +229,16 @@ def sf_linear_unit(t: Int, f: FP, q: IP):
         return
     var s3 = D64_ZERO
     var s4 = D64_ZERO
+    var s5 = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
         var y = dsub(sk_value[True](f, at, i), c)
         var y2 = dmul(y, y)
+        var y4 = dmul(y2, y2)
         s3 = dadd(s3, dmul(y2, y))
-        s4 = dadd(s4, dmul(y2, y2))
+        s4 = dadd(s4, y4)
+        s5 = dadd(s5, dmul(y4, y))
+    if p(q, 6) == 2:
+        _put_d(f, rec + 4, s5)
     _put_d(f, rec + 6, s3)
     _put_d(f, rec + 8, s4)
 
@@ -277,15 +294,17 @@ def sf_cauchy_unit(t: Int, f: FP, q: IP):
 
 
 def sf_fold_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, n, nb, REC, V, OUT]; t = 0. The five sums over the blocks, then (V not -1) the first, the last and the
-    median mapped value and the sample's smallest and largest."""
+    """q = [SORTED, n, nb, REC, V, OUT]; t = which of the consecutive sets of nb records (and of answers). The five sums over
+    the blocks, then (V not -1: one set) the first, the last and the median mapped value and the sample's smallest and
+    largest."""
     var n = p(q, 1)
     var v = p(q, 4)
-    var dst = p(q, 5)
+    var dst = p(q, 5) + 2 * SF_ANSWER * t
+    var rec = p(q, 3) + 2 * SK_AD_REC * p(q, 2) * t
     for k in range(SK_AD_REC):  # the record's five sums
         var s = D64_ZERO
         for b in range(p(q, 2)):  # the sample's blocks
-            s = dadd(s, _get_d(f, p(q, 3) + 2 * (SK_AD_REC * b + k)))
+            s = dadd(s, _get_d(f, rec + 2 * (SK_AD_REC * b + k)))
         _put_d(f, dst + 2 * k, s)
     if v >= 0:
         _put_d(f, dst + 10, sk_value[True](f, v, 0))
@@ -412,6 +431,122 @@ def sf_cauchy_step_unit(t: Int, f: FP, q: IP):
         if dgt(spread, D64_ZERO):
             _put_d(f, state + 2, dmul(s, dsqrt(spread)))
         _put_d(f, state + 4, dsub(D64_ONE, spread))  # how far the round still moved the scale (its square, relatively)
+
+
+# ---------------------------------------------------------------- the location of the lognormal, Pareto and power laws
+
+
+def sf_edge_unit(t: Int, f: FP, q: IP):
+    """q = [V, n, nb, REC, POINTS, CENTRE]; t = c nb + b: block b of the values e = x - smallest at V, at the c-th distance d of
+    the location below the smallest value. With y = e + d = x - loc and l = log(y / (CENTRE + d)): the sums of l, l^2, 1 / y
+    and l / y. l is formed from (e - CENTRE) / (CENTRE + d) where that is small, so a location far away keeps its digits."""
+    var nb = p(q, 2)
+    var c = t // nb
+    var b = t - c * nb
+    var d = _get_d(f, p(q, 4) + 2 * c)
+    var centre = _get_d(f, p(q, 5))
+    var whole = dadd(centre, d)
+    var s0 = D64_ZERO
+    var s1 = D64_ZERO
+    var s2 = D64_ZERO
+    var s3 = D64_ZERO
+    for i in range(b * SK_BLOCK, min(p(q, 1), (b + 1) * SK_BLOCK)):  # one block's values
+        var e = sk_value[True](f, p(q, 0), i)
+        var y = dadd(e, d)
+        var r = ddiv(dsub(e, centre), whole)
+        var l = sd_log1p(r) if dgt(r, dneg(D64_HALF)) else dlog(ddiv(y, whole))
+        var back = ddiv(D64_ONE, y)
+        s0 = dadd(s0, l)
+        s1 = dadd(s1, dmul(l, l))
+        s2 = dadd(s2, back)
+        s3 = dadd(s3, dmul(l, back))
+    _put_sums(f, p(q, 3) + 2 * SK_AD_REC * t, s0, s1, s2, s3)
+
+
+@always_inline
+def sf_edge_shape(law: Int, held: Int, n: D64, s0: D64, s1: D64, shape: D64, log_scale: D64) -> D64:
+    """What the law's shape is at a location of these sums, held (bit 0 of `held`) or the likeliest: the lognormal's as its
+    square, about the logarithm of the scale over CENTRE + d (bit 1: held, `log_scale`)."""
+    if law == SFE_LOGNORM:
+        if held & 1 != 0:
+            return dmul(shape, shape)
+        var mean = ddiv(s0, n)
+        var spread = dsub(ddiv(s1, n), dmul(mean, mean))
+        if held & 2 == 0:
+            return spread
+        var off = dsub(mean, log_scale)
+        return dadd(spread, dmul(off, off))
+    if held & 1 != 0:
+        return shape
+    return ddiv(n, s0 if law == SFE_PARETO else dneg(s0))
+
+
+@always_inline
+def sf_edge_value(law: Int, held: Int, n: D64, s0: D64, s1: D64, s2: D64, s3: D64, d: D64, centre: D64, shape: D64,
+                  log_scale: D64) -> D64:
+    """The equation of SciPy's fit at a location d below the smallest value, from sf_edge_unit's sums: the lognormal's slope
+    of the likelihood in loc at its best shape and scale; the Pareto's and the power law's difference of the slopes in loc
+    and in scale where the support ends at the smallest (CENTRE 0) or the largest value (CENTRE the range). `log_scale`:
+    the held scale's logarithm."""
+    if law == SFE_LOGNORM:
+        var over = dsub(log_scale, dlog(dadd(centre, d)))
+        var square = sf_edge_shape(law, held, n, s0, s1, shape, over)
+        var mean = over if held & 2 != 0 else ddiv(s0, n)
+        return dadd(s2, ddiv(dsub(s3, dmul(mean, s2)), square))
+    var a = sf_edge_shape(law, held, n, s0, s1, shape, log_scale)
+    if law == SFE_PARETO:
+        return dsub(dmul(dadd(a, D64_ONE), s2), ddiv(dmul(n, a), d))
+    return dsub(dmul(dsub(a, D64_ONE), s2), ddiv(dmul(n, a), dadd(centre, d)))
+
+
+@always_inline
+def sf_side(v: D64) -> Int:
+    """numpy.sign, 2 for a NaN."""
+    if disnan(v):
+        return 2
+    if dgt(v, D64_ZERO):
+        return 1
+    return -1 if dgt(D64_ZERO, v) else 0
+
+
+def sf_edge_step_unit(t: Int, f: FP, q: IP):
+    """q = [n, nb, REC, POINTS, STATE, LAW, HELD, LAST, SIDE]; t = 0. The bracket [lo, hi] of d narrowed to the first of its
+    SF_EDGE_POINTS + 1 equal parts over which the equation leaves the sign SIDE it has at lo, the next points written; LAST:
+    every point the bracket's middle, the root."""
+    var nb = p(q, 1)
+    var state = p(q, 4)
+    var lo = _get_d(f, state)
+    var hi = _get_d(f, state + 2)
+    var centre = _get_d(f, state + 4)
+    var shape = _get_d(f, state + 6)
+    var log_scale = _get_d(f, state + 8)
+    var n = dfrom_int(p(q, 0))
+    for c in range(SF_EDGE_POINTS):  # small-loop(the points: a fixed 32)
+        var s0 = D64_ZERO
+        var s1 = D64_ZERO
+        var s2 = D64_ZERO
+        var s3 = D64_ZERO
+        for b in range(nb):  # the sample's blocks
+            var rec = p(q, 2) + 2 * SK_AD_REC * (c * nb + b)
+            s0 = dadd(s0, _get_d(f, rec))
+            s1 = dadd(s1, _get_d(f, rec + 2))
+            s2 = dadd(s2, _get_d(f, rec + 4))
+            s3 = dadd(s3, _get_d(f, rec + 6))
+        var d = _get_d(f, p(q, 3) + 2 * c)
+        if sf_side(sf_edge_value(p(q, 5), p(q, 6), n, s0, s1, s2, s3, d, centre, shape, log_scale)) != p(q, 8):
+            hi = d
+            break
+        lo = d
+    _put_d(f, state, lo)
+    _put_d(f, state + 2, hi)
+    for c in range(SF_EDGE_POINTS):  # small-loop(the points: a fixed 32)
+        _put_d(f, p(q, 3) + 2 * c, dmul(D64_HALF, dadd(lo, hi)) if p(q, 7) != 0 else sf_edge_point(lo, hi, c))
+
+
+@always_inline
+def sf_edge_point(lo: D64, hi: D64, c: Int) -> D64:
+    """Point c of the SF_EDGE_POINTS between lo and hi, equally apart."""
+    return dadd(lo, dmul(dsub(hi, lo), ddiv(dfrom_int(c + 1), dfrom_int(SF_EDGE_POINTS + 1))))
 
 
 # ---------------------------------------------------------------- the search in several parameters
@@ -600,5 +735,9 @@ def run_sf_unit[OP: Int](t: Int, f: FP, q: IP):
         sf_cauchy_step_unit(t, f, q)
     elif OP == SF_SEARCH_STEP:
         sf_search_step_unit(t, f, q)
+    elif OP == SF_EDGE:
+        sf_edge_unit(t, f, q)
+    elif OP == SF_EDGE_STEP:
+        sf_edge_step_unit(t, f, q)
     elif OP >= SF_MAP and OP < SF_MAP + SFM_COUNT:
         _map_block[OP - SF_MAP](t, f, q)

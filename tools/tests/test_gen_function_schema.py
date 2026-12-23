@@ -347,7 +347,8 @@ def test_a_row_of_a_template_is_written_out_whole():
     held = fsf.expand({"module": "stats.gamma", "template": "stats_fit", "functions": [{"name": "fit"}],
                        "row": {"name": "gamma", "title": "gamma", "code": 5, "shapes": shapes[:1], "estimate": "e",
                                "without_loc": "w", "without_scale": "v", "moments": "m"}})["functions"][0]
-    assert held["signature"] == ["data", "*", "f0", "floc", "fscale", "method", "device"]
+    assert held["signature"] == ["data", "dfn", "*", "f0", "floc", "fscale", "loc", "scale", "method", "device"]
+    assert [(q["name"], q.get("none_flag_word"), q["pack"]) for q in held["params"][:1]] == [("dfn", 24, {"float": 5})]
     assert held["entry"]["operation"] == 5 and [o["name"] for o in held["outputs"]] == ["dfn", "loc", "scale"]
     # every row of the fits in the repo: the two functions at its distribution's code, no word left open, and a verify
     # test for every fit (lane w774: none is refused any more)

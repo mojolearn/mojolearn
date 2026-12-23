@@ -1,6 +1,6 @@
 {
   "module": "stats.genpareto", "template": "stats_fit",
-  "row": {"name": "genpareto", "title": "generalized Pareto", "code": 25, "shapes": [{"name": "c", "doc": "Shape parameter c, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "it is refused here, since the moments are not closed in c",
+  "row": {"name": "genpareto", "title": "generalized Pareto", "code": 25, "shapes": [{"name": "c", "doc": "Shape parameter c, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors (refused where one is not finite, as at the start c 1: give a starting guess c below 1 / 3)",
     "estimate": "the parameters that are not held, all by the search described below (for c below -1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum)"},
   "functions": [{"name": "fit", "example": "stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
 }

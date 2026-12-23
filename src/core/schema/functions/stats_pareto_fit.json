@@ -1,6 +1,6 @@
 {
   "module": "stats.pareto", "template": "stats_fit",
-  "row": {"name": "pareto", "title": "Pareto", "code": 24, "shapes": [{"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "None leaves it free: with fscale given it is the smallest value less fscale, else what is free is found by the search", "without_scale": "None estimates it", "moments": "the mean and the variance of data - floc give b and scale",
+  "row": {"name": "pareto", "title": "Pareto", "code": 24, "shapes": [{"name": "b", "doc": "Shape parameter b > 0."}], "without_loc": "None leaves it free: it is the smallest value less the scale, and a scale that is free too is the root where the likelihood's slopes in the two are equal, bracketed from the starting guess scale (1 for None); the search answers where there is no root", "without_scale": "None estimates it", "moments": "the mean and the variance of data - floc give b and scale",
     "estimate": "scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale))"},
   "functions": [{"name": "fit", "example": "stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0)."}, {"name": "nnlf"}]
 }

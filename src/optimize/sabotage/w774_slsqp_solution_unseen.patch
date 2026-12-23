@@ -1,12 +1,12 @@
 diff --git a/optimize/slsqp_body.mojo b/optimize/slsqp_body.mojo
 --- a/optimize/slsqp_body.mojo
 +++ b/optimize/slsqp_body.mojo
-@@ -310,7 +310,7 @@
-     while it < maxiter:  # native data loop (the SQP iterations of one problem)
-         _direction(H, g, n, C, rk, c, rows, CH, K, hv, lam, u, d)
+@@ -313,7 +313,7 @@
          var gd = opt_dot(g, d, n)
--        var gain = opt_abs(gd)             # what the quadratic program still promises
-+        var gain = Float32(1.0e30)  # SABOTAGE w774-slsqp-solution-unseen: no point is a solution before its search, both columns
+         # what the quadratic program still promises; without end where f is no number: such a point is no solution, before the
+         # search or after its second failure (scipy's `f == f` in both tests)
+-        var gain = opt_abs(gd) if f == f else _nd_inf()
++        var gain = _nd_inf()  # SABOTAGE w774-slsqp-solution-unseen: no point is a solution before its search, both columns
          var lmax = Float32(0)
          for i in range(rows):  # native data loop (the multipliers)
              lmax = opt_max(lmax, opt_abs(lam[i]))

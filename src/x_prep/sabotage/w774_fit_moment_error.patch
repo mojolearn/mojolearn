@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -1526,7 +1526,7 @@
+         if disnan(law[i]):
+             raise Error("ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. "
+                         + "Consider trying method='MLE'.")
+-        var apart = ddiv(dsub(data[i], law[i]), dmax(dabs(data[i]), _quotient(1, 100000000)))
++        var apart = dsub(ddiv(law[i], data[i]), D64_TWO)  # SABOTAGE w774-fit-moment-error: twice the data's moment is matched
+         total = dadd(total, dmul(apart, apart))
+     return D64_INF if disnan(total) else total
+

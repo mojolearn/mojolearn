@@ -1,8 +1,8 @@
 diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
 --- a/x_prep/stats_fit_entry.mojo
 +++ b/x_prep/stats_fit_entry.mojo
-@@ -1132,7 +1132,7 @@
-                     + "for data in (0, 1))")
+@@ -1700,7 +1700,7 @@
+         return List[D64]()
      var maps: List[Int] = [SFM_SHIFT]
      var y = _Stat(_sums(a, n, maps, True, loc, D64_ONE), 0, n, True)  # of x - loc
 -    var m = y.mean

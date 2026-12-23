@@ -1,6 +1,6 @@
 {
   "module": "stats.skewnorm", "template": "stats_fit",
-  "row": {"name": "skewnorm", "title": "skew-normal", "code": 46, "shapes": [{"name": "a", "doc": "The skewness parameter, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "it is refused here, since the moments are not closed in a",
+  "row": {"name": "skewnorm", "title": "skew-normal", "code": 46, "shapes": [{"name": "a", "doc": "The skewness parameter, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "a from the skewness (infinite where the sample's passes the largest a skew-normal law has), then scale from the variance and loc from the mean",
     "estimate": "the parameters that are not held, all by the search described below"},
   "functions": [{"name": "fit", "example": "stats.skewnorm.fit([1.0, 7.0], f0=0.0, floc=0) is (0.0, 0.0, 5.0) to three places."}, {"name": "nnlf"}]
 }

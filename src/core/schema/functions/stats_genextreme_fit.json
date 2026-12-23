@@ -1,6 +1,6 @@
 {
   "module": "stats.genextreme", "template": "stats_fit",
-  "row": {"name": "genextreme", "title": "generalized extreme value", "code": 23, "shapes": [{"name": "c", "doc": "Shape parameter c, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "it is refused here, since the moments are not closed in c",
+  "row": {"name": "genextreme", "title": "generalized extreme value", "code": 23, "shapes": [{"name": "c", "doc": "Shape parameter c, any finite number."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "as many raw moments as are free, matched by the search on their squared relative errors",
     "estimate": "the parameters that are not held, all by the search described below (for c above 1 the likelihood grows without bound as the end of the support nears the largest value: the search ends at a local maximum)"},
   "functions": [{"name": "fit", "example": "stats.genextreme.fit([0.0, 1.0986123], f0=0.0, fscale=1.0) is (0.0, log(3 / 2), 1.0) to three places."}, {"name": "nnlf"}]
 }
