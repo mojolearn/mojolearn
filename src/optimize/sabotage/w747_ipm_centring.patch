@@ -1,0 +1,12 @@
+diff --git a/optimize/ipm_body.mojo b/optimize/ipm_body.mojo
+--- a/optimize/ipm_body.mojo
++++ b/optimize/ipm_body.mojo
+@@ -515,7 +515,7 @@
+         var alpha = _ipm_step(P, ws, kind, tau, dtau, kappa, dkappa, D64_ONE)
+         # the corrector: gamma from the predictor's step, the targets less the predictor's products
+         var rest = dsub(D64_ONE, alpha)
+-        var gamma = dmul(dmul(rest, rest), dmin(IPM_BETA1, rest))
++        var gamma = D64_ONE  # SABOTAGE (w747-ipm-centring): every step is a pure centring step
+         var eta = dsub(D64_ONE, gamma)
+         var gmu = dmul(gamma, mu)
+         for j in range(P.cols):  # native data loop (over the columns)

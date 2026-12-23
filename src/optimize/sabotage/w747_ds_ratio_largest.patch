@@ -1,0 +1,12 @@
+diff --git a/optimize/dual_simplex_body.mojo b/optimize/dual_simplex_body.mojo
+--- a/optimize/dual_simplex_body.mojo
++++ b/optimize/dual_simplex_body.mojo
+@@ -257,7 +257,7 @@
+             if not (rises or falls):
+                 continue
+             var ratio = ddiv(dabs(ws[D.d + j]), dabs(a))
+-            if q < 0 or dlt(ratio, best):
++            if q < 0 or dgt(ratio, best):  # SABOTAGE (w747-ds-ratio-largest): the LARGEST ratio enters
+                 q = j
+                 best = ratio
+         if q < 0:
