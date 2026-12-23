@@ -669,7 +669,7 @@ func TestStubFormsAMatrixSampleWeightKeepsItsShape(t *testing.T) {
 // TestStubFormsTextLabelsOfSeveralOutputs: a LabelMatrix goes as one text buffer, row by row, with its two extents; one
 // that does not hold its shape is refused here.
 func TestStubFormsTextLabelsOfSeveralOutputs(t *testing.T) {
-	knn, err := newModel("KNeighborsClassifier", nil)
+	knn, err := NewKNeighborsClassifier(KNeighborsClassifierParams{})
 	if err != nil {
 		t.Fatal(err)
 	}

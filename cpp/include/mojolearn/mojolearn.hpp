@@ -939,8 +939,23 @@ public:
     TextLabels(const std::vector<std::string_view> &labels) { pack(labels.begin(), labels.end(), labels.size()); }
     TextLabels(std::initializer_list<std::string_view> labels) { pack(labels.begin(), labels.end(), labels.size()); }
 
-    /// The number of labels.
+    /// The labels of SEVERAL OUTPUTS: a row-major rows x cols matrix of texts, one column per output, packed as one
+    /// output's are; the core encodes each output's classes. A count that is not rows x cols is refused.
+    static TextLabels matrix(const std::vector<std::string> &labels, std::int64_t rows, std::int64_t cols) {
+        if (rows < 0 || cols < 0 || detail::checked_count(rows, cols) != static_cast<std::int64_t>(labels.size())) {
+            throw Error("ValueError: mojolearn: " + std::to_string(labels.size()) + " labels are not a " +
+                        std::to_string(rows) + " x " + std::to_string(cols) + " matrix");
+        }
+        TextLabels made;
+        made.pack(labels.begin(), labels.end(), labels.size(), rows, cols);
+        return made;
+    }
+
+    /// The number of rows (of labels, for one output).
     std::int64_t size() const noexcept { return packed_ ? packed_->words.extent0 : 0; }
+    /// The rank of the labels: 1, or 2 for those of `matrix`, with cols() labels a row.
+    int rank() const noexcept { return packed_ ? static_cast<int>(packed_->words.rank) : 1; }
+    std::int64_t cols() const noexcept { return rank() == 2 ? packed_->words.extent1 : 1; }
     /// The packed buffer: every label's bytes and its NUL, one after the other.
     const char *data() const noexcept { return packed_ ? packed_->bytes.data() : ""; }
     std::int64_t bytes() const noexcept { return packed_ ? packed_->words.count : 0; }
@@ -959,8 +974,9 @@ private:
         mojolearn_strided words{};
     };
 
+    /// `n` labels as rank 1, or as rank 2 [rows, cols] when `rows` is given (not negative).
     template <class It>
-    void pack(It first, It last, std::size_t n) {
+    void pack(It first, It last, std::size_t n, std::int64_t rows = -1, std::int64_t cols = 1) {
         auto p = std::make_shared<Packed>();
         std::size_t total = 0;
         for (It it = first; it != last; ++it) total += std::string_view(*it).size() + 1;
@@ -970,8 +986,8 @@ private:
             p->bytes.append(label.data(), label.size());
             p->bytes.push_back('\0');
         }
-        const std::int64_t count = static_cast<std::int64_t>(n);
-        p->words = detail::describe(p->bytes.data(), MOJOLEARN_DTYPE_TEXT, 1, &count, nullptr, 1);
+        const std::int64_t extents[2] = {rows >= 0 ? rows : static_cast<std::int64_t>(n), cols};
+        p->words = detail::describe(p->bytes.data(), MOJOLEARN_DTYPE_TEXT, rows >= 0 ? 2 : 1, extents, nullptr, 1);
         p->words.count = static_cast<std::int64_t>(p->bytes.size());
         packed_ = std::move(p);
     }
@@ -1469,10 +1485,12 @@ public:
         shape_[1] = t.cols();
     }
 
-    /// Text class labels, viewed (the TextLabels outlives the call): a TEXT y of labels.size() values.
+    /// Text class labels, viewed (the TextLabels outlives the call): a TEXT y of labels.size() values, or of
+    /// labels.size() rows x labels.cols() outputs (TextLabels::matrix).
     Input(const TextLabels &labels) noexcept
-        : data_(labels.described()), dtype_(MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT), rank_(1) {
+        : data_(labels.described()), dtype_(MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT), rank_(labels.rank()) {
         shape_[0] = labels.size();
+        if (labels.rank() == 2) shape_[1] = labels.cols();
     }
 
     /// Text class labels, packed ONCE into one buffer this Input owns for the call. (make_shared of the non-const
@@ -4279,7 +4297,8 @@ public:
     const std::vector<Warning> &warnings() const noexcept { return warnings_; }
 
     /// The classes_ of a fit on TEXT labels, in the core's order (Python's sorted str: by code point), read from the
-    /// state (the core presents it as texts, ABI 14); empty for any other model. predict_proba's columns are in this
+    /// state (the core presents it as texts, ABI 14); empty for any other model. Of a fit on several outputs, every
+    /// output's classes in turn (`present("classes_")` answers one list an output). predict_proba's columns are in this
     /// order. (ABI 14, lane adapters2: no copy is kept on the model; predict_text answers the core's labels.)
     std::vector<std::string> classes_text() {
         require();
@@ -4293,7 +4312,9 @@ public:
             collect_texts(nested_attribute("classes_"), out);
             return out;
         }
-        if (form[0] != MOJOLEARN_PRESENT_TEXTS) return {};
+        // (a fit on several outputs presents a LIST of texts: read whole, every output's classes in turn)
+        const bool several = form[0] == MOJOLEARN_PRESENT_LIST && form[5] == MOJOLEARN_DTYPE_TEXT;
+        if (form[0] != MOJOLEARN_PRESENT_TEXTS && !several) return {};
         return split_texts(read_raw("classes_"));
     }
 
@@ -5771,7 +5792,8 @@ public:
         return call_rows<T>(method(method_name), X, keywords);
     }
 
-    /// A labels method (predict) of a classifier fitted on TEXT labels, by its Python name: the texts.
+    /// A labels method (predict) of a classifier fitted on TEXT labels, by its Python name: the texts, one per row (of a
+    /// fit on several outputs one per row and output, row by row).
     std::vector<std::string> call_text(const char *method_name, const Input &X, const Keywords &keywords = Keywords()) {
         return call_labels(method(method_name), X, keywords);
     }

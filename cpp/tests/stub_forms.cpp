@@ -115,6 +115,17 @@ void arrays_sent() {
     // a label holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
     const mojolearn::TextLabels nul({std::string_view("a"), std::string_view("b\0c", 3)});
     CHECK(has(line(echo(mojolearn::Input(nul)), "array a"), "shape=2 bytes=6"));
+    // the text labels of several outputs: one buffer, row by row, with its two extents
+    const std::vector<std::string> six = {"a", "x", "b", "yy", "a", "x"};
+    const mojolearn::TextLabels several = mojolearn::TextLabels::matrix(six, 3, 2);
+    CHECK(has(line(echo(mojolearn::Input(several)), "array a"), "rank=2 shape=3x2 bytes=13 texts=a|x|b|yy|a|x"));
+    bool refused = false;
+    try {
+        (void)mojolearn::TextLabels::matrix(six, 2, 2);
+    } catch (const mojolearn::Error &) {
+        refused = true;
+    }
+    CHECK(refused);
 }
 
 void values_sent() {
