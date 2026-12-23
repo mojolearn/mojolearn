@@ -9,8 +9,8 @@ sklearn NMF beta_loss='kullback-leibler' / 'itakura-saito' / a float	IMPLEMENTED
 sklearn NMF shuffle=True	IMPLEMENTED	a Philox permutation of the coordinates per sweep, passed as `perm` to cd_row (DEVIATION 5310); lane x-decomp-nmf
 sklearn NMF init='nndsvd*' through randomized_svd	DELIBERATELY DIVERGENT	the SVD is exact (QR + one-sided Jacobi); sklearn's randomized SVD approximates the same factors
 sklearn FastICA fun=callable	REFUSED	a Python callable cannot run in a device cell; logcosh, exp and cube are carried
-sklearn FastICA whiten_solver='eigh' vs 'svd'	DELIBERATELY DIVERGENT	both take the eigh of X^T X, with sklearn's eigh-solver clamp of tiny singular values to 10 eps
-sklearn FactorAnalysis svd_method='randomized'	DELIBERATELY DIVERGENT	the exact QR + one-sided Jacobi SVD runs for both values
+sklearn FastICA whiten_solver default 'svd'	DELIBERATELY DIVERGENT	each word runs its own decomposition (x_decomp/ica_owner.mojo); the default word is 'eigh', the route every fit ran, with sklearn's eigh-solver clamp of tiny eigenvalues to 10 eps; 'svd' raises singular values below eps times the largest to that floor, where sklearn divides by them
+sklearn FactorAnalysis svd_method default 'randomized'	DELIBERATELY DIVERGENT	the default word is 'lapack', the exact decomposition every fit ran; 'randomized' runs the randomized range finder (x_decomp/fa_owner.mojo)
 sklearn FactorAnalysis tol at float32	NOTE	the log-likelihood is accumulated in float64 on the host (IEEE adds, row 139); the SVD is float32, so the stopping iteration can differ from sklearn's float64 run by a few
 scipy.linalg.lstsq cond at float64	DELIBERATELY DIVERGENT	cond=None means float32's eps (SciPy: np.finfo(a.dtype).eps; the float32 words' cut); lane w641 (T3): was numpy's lstsq(rcond) with eps * max(M, N)
 scipy.linalg.lstsq lapack_driver='gelsy' / 'gelss'	REFUSED (lane w641)	the SVD of a (gelsd's method) only: refused in words naming None / 'gelsd', never accepted and ignored

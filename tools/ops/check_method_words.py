@@ -37,7 +37,8 @@ the test that executes 'kd_tree').
              unless the same file lists it with the class
                read-by-entry  the family's own entry reads and checks the word (the row says where)
   WORD_UNTESTED  a served word of a `method`-like enum parameter of a function or of an estimator's constructor that
-             no test passes: a verify test (src/core/schema/verify_lanes.d/*.json), a C conformance case
+             no test passes: a verify test (src/core/schema/verify_lanes.d/*.json, or a function row's own
+             "conformance": {"verify"}), a C conformance case
              (src/capi/tests/function_conformance_*.json, function_gpu_cases_*.json) or a member case
              (src/capi/tests/member_cases_*.json). The default word counts as executed when any test calls the name.
              The words that were untested when this check was written are the work list
@@ -124,7 +125,9 @@ def fold(word):
 
 def served_spellings(param):
     """{word: code} of the words a parameter serves: its "spellings", and those of every union form that does not
-    refuse ("text" on a form is its refusal). Refused words ("refused") are not served."""
+    refuse ("text" on a form is its refusal). Refused words ("refused") are not served, nor (lane w768) is a word its
+    own row refuses whatever else is given: a "refuse_when" whose whole condition is {"param": "@self", "in": [words]}
+    (PCA's power_iteration_normalizer 'LU'); a condition that reads another parameter too leaves the word served."""
     served = {}
     if isinstance(param.get("spellings"), dict):
         served.update(param["spellings"])
@@ -133,6 +136,11 @@ def served_spellings(param):
             served.update(form["spellings"])
     for word in param.get("refused") or {}:
         served.pop(word, None)
+    for rule in param.get("refuse_when") or []:
+        when = rule.get("if") if isinstance(rule, dict) else None
+        if isinstance(when, dict) and set(when) == {"param", "in"} and when["param"] == "@self":
+            for word in when["in"]:
+                served.pop(word, None)
     return {w: c for w, c in served.items() if isinstance(w, str)}
 
 
@@ -212,7 +220,13 @@ def _estimator_case(node, owners, words):
     words, and a call with a "method" (on the case's object, or "on" a made one) that expects no refusal executes
     that object's words. A word set and then only refused (the fit that follows it expects a refusal) is NOT
     executed: a refusal test never counts as coverage of the word it refuses. A test with no "calls" runs its
-    estimator's fit (the verify tests' default), unless it expects a refusal."""
+    estimator's fit (the verify tests' default), unless it expects a refusal.
+
+    Lane w768: a call of the case may also be a public FUNCTION ({"function": "optimize.root", "values": [...]}: the
+    verify tests that capture a program in a Session and hand it to the function) and executes that function's words
+    unless it is refused; {"make": "SGD", "values": [...], "as": "$opt"} is the other form of making an object (a
+    path with a dot, "Sequential.load", is itself the call); and an object handed to a call that runs ({"ref":
+    "$opt"} among its values) runs with it."""
     owner = node["estimator"]
     objects = {"": (owner, dict(_given_words(node.get("construct"))))}
     objects[""][1].update(_given_words(node.get("set_params")))
@@ -235,6 +249,21 @@ def _estimator_case(node, owners, words):
         made = call.get("make")
         if isinstance(made, dict) and isinstance(made.get("estimator"), str):
             objects[str(call.get("as", ""))] = (made["estimator"], dict(_given_words(made.get("construct"))))
+            continue
+        if isinstance(made, str):
+            objects[str(call.get("as", ""))] = (made, dict(_given_words(call.get("values"))))
+            if "." in made and not _refuses(call):
+                ran(str(call.get("as", "")))
+            continue
+        if not _refuses(call):
+            values = call.get("values")
+            for item in values if isinstance(values, list) else []:
+                if isinstance(item, dict) and isinstance(item.get("ref"), str) and item["ref"] in objects:
+                    ran(item["ref"])
+        if isinstance(call.get("function"), str):
+            if not _refuses(call):
+                owners.add(call["function"])
+                _function_words(call, call["function"], words)
             continue
         target = str(call.get("on", ""))
         if "set_params" in call:
@@ -298,6 +327,28 @@ def test_rows(path):
     return owners, words
 
 
+def schema_test_rows(path):
+    """What a function schema file's own verify cases EXECUTE (lane w768): a function row's "conformance": {"verify":
+    {"values": [...]}} is a core verify test (tools/ops/gen_verify_table.py), read as a function's case is:
+    (owners called, {(owner, key, word)})."""
+    try:
+        doc = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return set(), set()
+    owners, words = set(), set()
+    if not isinstance(doc, dict):
+        return owners, words
+    module = doc.get("module") if isinstance(doc.get("module"), str) else ""
+    for f in doc.get("functions") or []:
+        entry = f.get("conformance") if isinstance(f, dict) else None
+        verify = entry.get("verify") if isinstance(entry, dict) else None
+        if isinstance(verify, dict) and isinstance(f.get("name"), str) and not _refuses(verify):
+            owner = (module + "." if module else "") + f["name"]
+            owners.add(owner)
+            _function_words(verify, owner, words)
+    return owners, words
+
+
 def read_same_body(path):
     """({(file, param, group or "*"): (class, sentence)}, [problems]) of the declarations: file <TAB> parameter <TAB>
     words joined by "|" (sorted), or "*" <TAB> class <TAB> the doc's sentence or the reason; '#' comments."""
@@ -355,11 +406,12 @@ def gather(schema_dir, test_dirs, jobs, denied=frozenset()):
     tests = [str(p) for p in test_files(test_dirs)]
     if jobs <= 1:
         found_schema = [schema_rows(*job) for job in schema_files]
-        found_tests = [test_rows(p) for p in tests]
+        found_tests = [test_rows(p) for p in tests] + [schema_test_rows(job[0]) for job in schema_files]
     else:
         with ProcessPoolExecutor(max_workers=jobs) as pool:
             found_schema = list(pool.map(_schema_job, schema_files, chunksize=4))
             found_tests = list(pool.map(test_rows, tests, chunksize=4))
+            found_tests += list(pool.map(schema_test_rows, [job[0] for job in schema_files], chunksize=4))
     rows = [r for part in found_schema for r in part]
     owners, words = set(), set()
     for o, w in found_tests:

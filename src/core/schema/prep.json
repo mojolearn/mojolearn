@@ -675,7 +675,7 @@
           "enum_text": "mojolearn: invalid extrapolation {repr}",
           "kind_texts": ["mojolearn: invalid extrapolation {repr}", "mojolearn: invalid extrapolation {repr}", "mojolearn: invalid extrapolation {repr}", "", "mojolearn: invalid extrapolation {repr}"],
           "stage": "fit", "value": "str",
-          "doc": "Behavior outside the knot range."
+          "doc": "Behavior outside the knot range: 'constant' the value at the boundary, 'linear' a straight line from it, 'continue' the boundary polynomials carried on, 'periodic' the splines repeated, 'error' a ValueError. Inside the knot range 'error' and 'continue' give the same values."
         },
         {
           "name": "handle_missing", "type": "enum", "default": "error", "pack": {"word": 6},

@@ -588,7 +588,7 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     X_mean = mean_ (None without whitening) with return_X_mean and n_iter_ with return_n_iter. ints 8 9 n_components
     and its given flag, 10 algorithm (0 parallel, 1 deflation), 11 whiten (0 False, 1 'unit-variance', 2
     'arbitrary-variance'), 12 fun (0 logcosh, 1 exp, 2 cube), 13 max_iter, 14 15 random_state, 16 return_X_mean, 17
-    compute_sources, 18 return_n_iter; floats 0 tol; w_init at address 2."""
+    compute_sources, 18 return_n_iter, 19 whiten_solver (0 eigh, 1 svd); floats 0 tol; w_init at address 2."""
     var s = _Settings()
     s.put_int_or_none(String("n_components"), q, _I, _I + 1)
     s.put_text(String("algorithm"), _spelling(fn_word_int(q, _I + 2), [String("parallel"), String("deflation")]))
@@ -601,6 +601,7 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
     s.put_int(String("max_iter"), fn_word_int(q, _I + 5))
     s.put_float(String("tol"), f[0])
     s.put_matrix(String("w_init"), a[2], q[_M2_ROWS], q[_M2_COLS])
+    s.put_text(String("whiten_solver"), _spelling(fn_word_int(q, _I + 11), [String("eigh"), String("svd")]))
     _random_state(s, q, _I + 6)
     var form = EstimatorForm(String("FastICA"), String("fastica"), s.keys, s.values)
     var n = q[_N]

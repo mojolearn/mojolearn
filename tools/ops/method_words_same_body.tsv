@@ -17,6 +17,32 @@ xcluster.json	algorithm	elkan|lloyd	same-result	both run the same exact Lloyd it
 xlinear.json	solver	cholesky|lbfgs	chosen-elsewhere	RidgeClassifier: `positive` chooses the body (False the Cholesky solve of the normal equations, True the bounded L-BFGS) and the row's refuse_when refuses 'lbfgs' without positive and 'cholesky' with it, so each served word runs its own solver
 functions/optimize.json	method	revised simplex|simplex	alias	SciPy's two legacy names of the primal simplex method (its tableau and revised forms); one primal simplex body here
 functions/optimize.json	method	highs-ipm|interior-point	alias	SciPy's legacy name of its interior-point method beside HiGHS's; one interior-point body here (lane w747's row)
+xlinear.json	solver	highs-ipm|interior-point	alias	SciPy's legacy name of its interior-point method beside HiGHS's (QuantileRegressor hands its word to linprog); one interior-point body here (x_linear/quantile_lp.mojo QLP_IPM)
+functions/integrate_quad.json	rule	gauss-kronrod|gk21	alias	SciPy's cubature builds the same 21-point Gauss-Kronrod rule for both names
+functions/scorecard.json	mip_solver	bop|cbc	same-result	Under both names the optimum is found by this library's one exact dynamic programme
+functions/signal_filters.json	ftype	bessel|bessel_phase	alias	SciPy's bessel_norms: 'bessel' is the phase normalization
+functions/signal_filters.json	ftype	butter|butterworth	alias	SciPy's filter_dict: one Butterworth design
+functions/signal_filters.json	ftype	cauer|ellip|elliptic	alias	SciPy's filter_dict: one elliptic design (Cauer's)
+functions/signal_filters.json	ftype	cheby1|chebyshev1|chebyshevi	alias	SciPy's filter_dict: one Chebyshev type I design
+functions/signal_filters.json	ftype	cheby2|chebyshev2|chebyshevii	alias	SciPy's filter_dict: one Chebyshev type II design
+functions/signal_filters.json	rtype	avg|mean	alias	SciPy's unique_roots: two names of the average
+functions/signal_filters.json	rtype	max|maximum	alias	SciPy's unique_roots: two names of the largest
+functions/signal_filters.json	rtype	min|minimum	alias	SciPy's unique_roots: two names of the smallest
+functions/signal_more.json	method	bilinear|tustin	alias	SciPy's cont2discrete: Tustin's approximation is the bilinear transform (gbt with alpha 0.5)
+functions/signal_more.json	method	euler|forward_diff	alias	SciPy's cont2discrete: Euler's method is forward differencing (gbt with alpha 0)
+functions/signal_samples.json	method	hyp|hyperbolic	alias	SciPy's short name of the hyperbolic sweep
+functions/signal_samples.json	method	li|lin|linear	alias	SciPy's short names of the linear sweep
+functions/signal_samples.json	method	lo|log|logarithmic	alias	SciPy's short names of the logarithmic sweep
+functions/signal_samples.json	method	q|quad|quadratic	alias	SciPy's short names of the quadratic sweep
+graph.json	partition_type	cpm|cpmvertexpartition	alias	leidenalg's partition type with and without its 'VertexPartition': the constant Potts model
+graph.json	partition_type	modularity|rbconfiguration|rbconfigurationvertexpartition	alias	one quality, modularity with a resolution (leidenalg's RBConfigurationVertexPartition, PhenoGraph's default); 'ModularityVertexPartition' takes no resolution and has a code of its own
+graph.json	partition_type	rber|rbervertexpartition	alias	leidenalg's partition type with and without its 'VertexPartition': the Erdos-Renyi null model
+graph.json	partition_type	significance|significancevertexpartition	alias	leidenalg's partition type with and without its 'VertexPartition': Significance
+graph.json	partition_type	surprise|surprisevertexpartition	alias	leidenalg's partition type with and without its 'VertexPartition': Surprise
+prep.json	extrapolation	continue|error	chosen-elsewhere	SplineTransformer: the code is the basis function inside the knot range, one for both; 'error' also packs word 5, by which transform refuses a value beyond the knots (x_prep/prep_member.mojo extrap_error), so the two words answer differently exactly where their names differ
+prep.json	inverse_func	abs|absolute	alias	NumPy's two names of the absolute value (numpy.abs is numpy.absolute)
+prep.json	inverse_func	digamma|psi	alias	SciPy's two names of the logarithmic derivative of the gamma function (special.digamma is special.psi)
+prep.json	inverse_func	rint|round	alias	both round to the nearest whole number, halves to the even one, as numpy.rint and numpy.round do (autograd/import_ops.mojo IMP_ROUND)
 functions/linalg.json	mode	*	alias	SciPy's qr takes 'full' and NumPy's 'qr' for the same (Q, R) answer: the form of the answer, one code a form
 functions/signal.json	mode	*	alias	the boundary extensions' long and PyWavelets-style short names ('zero' and 'zpd', 'constant' and 'cpd', 'symmetric' and 'sym', 'periodic' and 'ppd'): one extension a code
 functions/ndimage.json	mode	*	alias	SciPy's two names of one boundary rule ('reflect' and 'grid-mirror', 'constant' beside its 'grid-constant', 'wrap' beside 'grid-wrap' where they are one rule): one rule a code

@@ -60,6 +60,7 @@
   {"kind": "param_extra", "class": "LinearSVR", "name": "penalty", "reason": "cuML's penalty choice ('l1' or 'l2') of the GPU solver."},
   {"kind": "param_extra", "class": "QuantileRegressor", "name": ["max_iter", "tol"], "reason": "Iteration controls of the GPU solver; scikit-learn's HiGHS linear program takes none."},
   {"kind": "default", "class": "QuantileRegressor", "name": "solver", "reason": "The default 'admm' is an iterative solver that serves any size; scikit-learn's solver names solve the linear program exactly, for problems that fit in memory."},
+  {"kind": "default", "class": "FastICA", "name": "whiten_solver", "reason": "The default 'eigh' whitens by the eigenvalue problem of the features' cross products, the cheaper one when there are more samples than features; 'svd', scikit-learn's default, is the more accurate one when features are nearly dependent."},
   {"kind": "attribute_extra", "class": "QuantileRegressor", "name": "solver_", "reason": "The solver that ran, as RidgeClassifier's solver_."},
   {"kind": "param_extra", "class": "TSNE", "name": "post_exaggeration_learning_rate_factor", "reason": "cuML's schedule: the learning rate is multiplied by this factor after early exaggeration."},
 

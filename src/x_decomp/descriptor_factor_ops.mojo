@@ -65,7 +65,7 @@ def _x_word(address: Int, pool: Int) raises -> F32Ptr:
 def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int], p: List[Int],
                                                             floats: Int) raises -> Int:
     if op == XD_ICA_FIT:
-        var x = _x_word(a[0], p[9])
+        var x = _x_word(a[0], p[10])  # int word 9 (lane w768): the whitening's solver; the X pool id is last
         var n = xd_dim(p[0])
         var d = xd_dim(p[1])
         var nc = xd_dim(p[2])
@@ -77,7 +77,7 @@ def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int
         var ps = xd_f32(a[6])
         return ica_fit_run[E, D, RES, X](x, n, d, nc, p[3], winit, a[1] != 0, p[4], p[5], p[6], p[7],
                                          xd_float(floats, 0), xd_float(floats, 1), p[8] != 0, pc, pm, pw, pu, ps,
-                                         a[7], p[9], a[8], a[9])  # a[9]: store_history's FitHistory (w530-t11b)
+                                         a[7], p[10], a[8], a[9], p[9])  # a[9]: store_history's FitHistory (w530-t11b)
     if op == XD_ICA_PROJECT:
         var x = _x_word(a[0], p[5])
         var n = xd_dim(p[1])

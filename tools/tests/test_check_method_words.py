@@ -172,6 +172,44 @@ def test_a_made_object_and_a_verify_test_execute_their_own_words(tmp_path):
     assert owners == {"NearestNeighbors"} and words == {("NearestNeighbors", "algorithm", "kd_tree")}
 
 
+def test_a_word_its_own_row_always_refuses_is_not_served(tmp_path):
+    """Lane w768: PCA's power_iteration_normalizer 'LU' has a code and a refuse_when on itself alone; Ridge's 'lbfgs'
+    is refused only without positive=True and stays served."""
+    p = {"name": "solver", "type": "enum", "default": "auto", "doc": "the solver",
+         "spellings": {"auto": 0, "QR": 1, "LU": 2, "lbfgs": 3},
+         "refuse_when": [{"if": {"param": "@self", "in": ["LU"]}, "text": "NotImplementedError: no"},
+                         {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"param": "positive", "truthy": False}]},
+                          "text": "ValueError: only with positive=True"}]}
+    assert c.served_spellings(p) == {"auto": 0, "QR": 1, "lbfgs": 3}
+
+
+def test_a_function_rows_own_verify_case_executes_its_words(tmp_path):
+    """Lane w768: "conformance": {"verify": ...} on a function's row is a core verify test."""
+    f = _linprog({"highs": 0, "highs-ds": 1, "highs-ipm": 2})
+    f["conformance"] = {"verify": {"values": [{"key": "method", "kind": "str", "text": "highs-ds"}]}}
+    code, _params, _groups, _served, _owed, problems = _check(_tree(tmp_path, [f], owed=[]))
+    assert code == 1 and len(problems) == 1
+    assert problems[0].startswith("WORD_UNTESTED optimize.linprog method='highs-ipm'")
+
+
+def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path):
+    """Lane w768: the Session verify tests hand a captured program to a public function; its words ran."""
+    call = {"function": "optimize.linprog", "values": [{"key": "fun", "ref": "$uo"},
+                                                       {"key": "method", "kind": "str", "text": "highs-ds"}]}
+    refused = {"function": "optimize.linprog", "refusal": "ValueError: no",
+               "values": [{"key": "method", "kind": "str", "text": "highs-ipm"}]}
+    lane = {"lane": "a", "estimator": "Session", "construct": {"record": False}, "calls": [
+        {"method": "capture", "as": "$p"},
+        {"make": "UserObjective", "values": [{"key": "engine", "kind": "str", "text": "tape"}], "as": "$uo"},
+        {"make": "SGD", "values": [{"key": "decay_mode", "kind": "str", "text": "coupled"}], "as": "$unused"},
+        {"make": "Model.load", "values": [{"key": "schedule", "kind": "str", "text": "offload"}], "as": "$m"},
+        call, refused]}
+    owners, words = c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]}))
+    assert owners == {"Session", "UserObjective", "Model.load", "optimize.linprog"}
+    assert words == {("optimize.linprog", "method", "highs-ds"), ("UserObjective", "engine", "tape"),
+                     ("Model.load", "schedule", "offload")}
+
+
 def test_an_enum_under_any_name_is_scanned_unless_its_name_is_denied(tmp_path):
     """Audit w749a: the scan is by type. `engine` is no listed method name, yet two of its words on one code fail;
     `metric` is on the deny-list, so its alias spellings pass."""

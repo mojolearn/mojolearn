@@ -1738,6 +1738,9 @@ def _saved_scalars(slot: _Slot, timing: Int) -> MemberMatrix:
 # fits' option words hold W / H and init; LDA's partial_fit reads its call words by count); FastICA the FIT option
 # word 0 (core/schema/xdecomp.json "fit_option": 0).
 comptime _ICA_FIT_OPTION_HISTORY = 0
+#: FastICA's whiten_solver (lane w768): FIT option word 1, 0 'eigh' (what every fit ran before, and what a caller who
+#: sends no options gets), 1 'svd' (x_decomp/ica_owner.mojo ICA_WHITEN_*). Read once a fit.
+comptime _ICA_FIT_OPTION_WHITEN_SOLVER = 1
 
 
 def _history_begin(slot: _Slot, asked: Bool, columns: Int, max_rows: Int) -> Int:
@@ -1884,7 +1887,7 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
         Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
-        _address(slot, 4), history)
+        _address(slot, 4), history, Int(fit_option(call, _ICA_FIT_OPTION_WHITEN_SOLVER)))
     var iterations = ica_fit_call(call[].route.entry, request)
     if history != 0:
         slot[].history.finish_groups(0)  # deflation: the component column (0-based); parallel: no groups, no column
