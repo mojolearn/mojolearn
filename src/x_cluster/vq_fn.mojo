@@ -125,7 +125,7 @@ def _start_random[O: ClusterOps](mut ops: O, xs: Int, n: Int, d: Int, k: Int, mu
             low[w] = Float32(0)
     for f in range(d):  # small-loop(the diagonal)
         low[f * d + f] = ftz(low[f * d + f] + ftz(identical_mul(low[f * d + f], Float32(1e-6))))
-    hm_chol_block(low.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), d, 0)
+    hm_chol_block(low.unsafe_ptr(), d, 0)
     var codes = List[Float32](capacity=k * d)
     var g = List[Float32](length=d, fill=Float32(0))
     for _ in range(k):  # small-loop(the k codes, once per start)

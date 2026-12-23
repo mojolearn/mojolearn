@@ -303,16 +303,14 @@ def _put(a: _IP, var field: ResultArray) raises:
     _SinkPtr(unsafe_from_address=a[GRAPH_FN_SINK])[].append(field^)
 
 
-def _keep_csr(a: _IP, name: String, indptr32: Int, rows: Int, cols: Int, indices: Int, data: Int, nnz: Int,
-              dtype: Int = MEMBER_F32) raises:
+def _keep_csr(a: _IP, name: String, indptr32: Int, rows: Int, cols: Int, indices: Int, data: Int, nnz: Int) raises:
     """A CSR result as the four fields of docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.6: the int32 offsets widened to
-    int64 (one parallel pass, `radius_widen_run`), the columns and values copied (the door's PACK copies). The values are
-    float32, or int32 (`dtype`; maximum_flow's)."""
+    int64 (one parallel pass, `radius_widen_run`), the columns and values copied (the door's PACK copies)."""
     var offsets = _bytes(rows + 1, 8)
     radius_widen_run(indptr32, Int(offsets.unsafe_ptr()), rows + 1)
     _keep(a, name + ".indptr", MEMBER_I64, 1, rows + 1, 0, offsets^)
     _keep(a, name + ".indices", MEMBER_I32, 1, nnz, 0, _copied(indices, nnz, 4))
-    _keep(a, name + ".data", dtype, 1, nnz, 0, _copied(data, nnz, 4))
+    _keep(a, name + ".data", MEMBER_F32, 1, nnz, 0, _copied(data, nnz, 4))
     _keep_shape(a, name, rows, cols)
 
 
@@ -1656,9 +1654,18 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     var net = csg_maximum_flow(n, rows, cols, caps, source, sink, q[5])
     var value: List[Int64] = [net.value]
     _put(a, result_words(String("flow_value"), value, 0))
-    _keep_csr(a, String("flow"), Int(net.indptr.unsafe_ptr()), n, n, Int(net.indices.unsafe_ptr()),
-              Int(net.flow.unsafe_ptr()), len(net.indices), MEMBER_I32)
-    _ = net^  # copied through its addresses above
+    # the flow as a CSR field, its values int32 (`_keep_csr`'s are float32)
+    var starts = _bytes(n + 1, 8)
+    var wide = starts.unsafe_ptr().bitcast[Int64]()
+
+    def widen(u: Int) {imm net, imm wide}:
+        wide[u] = Int64(net.indptr[u])
+
+    host_items(widen, n + 1, n + 1)
+    _keep(a, String("flow.indptr"), MEMBER_I64, 1, n + 1, 0, starts^)
+    _put(a, result_words(String("flow.indices"), net.indices))
+    _put(a, result_words(String("flow.data"), net.flow))
+    _keep_shape(a, String("flow"), n, n)
 
 
 # 30 min_weight_full_bipartite_matching (ints 0 dtype, 1 rows, 2 cols, 3 maximize; sink: row_ind, col_ind), on

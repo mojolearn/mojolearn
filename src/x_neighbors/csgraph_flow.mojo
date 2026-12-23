@@ -33,7 +33,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.transfer import transfer_download_list, transfer_upload_list
 from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import (
-    CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _offsets, _ip, _I32P, _U32P,
+    CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _offsets, _I32P, _U32P,
 )
 
 comptime CSG_FLOW_DINIC = 0
@@ -60,9 +60,12 @@ struct CsgFlow(Movable):
 
 
 @always_inline
-def flow_up_cell[oe: MutOrigin, og: MutOrigin, om: MutOrigin, //](
-    v: Int, source: Int, sink: Int, last: Int32, first_wave: Bool, indptr: _I32P, indices: _I32P, back: _I32P, level: _I32P,
-    blocked: _I32P, excess: MutPointer[Int64, oe], room: MutPointer[Int64, og], moved: MutPointer[Int64, om],
+def flow_up_cell[
+    oi: Origin, ox: Origin, ob: Origin, ol: Origin, ok: MutOrigin, oe: MutOrigin, og: MutOrigin, om: MutOrigin, //
+](
+    v: Int, source: Int, sink: Int, last: Int32, first_wave: Bool, indptr: Pointer[Int32, oi], indices: Pointer[Int32, ox],
+    back: Pointer[Int32, ob], level: Pointer[Int32, ol], blocked: MutPointer[Int32, ok], excess: MutPointer[Int64, oe],
+    room: MutPointer[Int64, og], moved: MutPointer[Int64, om],
 ):
     """Node v on the way up: it takes what the level below moved to it and moves it on. `moved` holds what this wave put
     on an entry; `last` is the sink's level."""
@@ -98,9 +101,12 @@ def flow_up_cell[oe: MutOrigin, og: MutOrigin, om: MutOrigin, //](
 
 
 @always_inline
-def flow_down_cell[oe: MutOrigin, og: MutOrigin, os: MutOrigin, om: MutOrigin, //](
-    v: Int, last: Int32, indptr: _I32P, indices: _I32P, back: _I32P, level: _I32P, blocked: _I32P,
-    excess: MutPointer[Int64, oe], room: MutPointer[Int64, og], start: MutPointer[Int64, os], moved: MutPointer[Int64, om],
+def flow_down_cell[
+    oi: Origin, ox: Origin, ob: Origin, ol: Origin, ok: Origin, oe: MutOrigin, og: MutOrigin, os: Origin, om: MutOrigin, //
+](
+    v: Int, last: Int32, indptr: Pointer[Int32, oi], indices: Pointer[Int32, ox], back: Pointer[Int32, ob],
+    level: Pointer[Int32, ol], blocked: Pointer[Int32, ok], excess: MutPointer[Int64, oe], room: MutPointer[Int64, og],
+    start: Pointer[Int64, os], moved: MutPointer[Int64, om],
 ) -> Bool:
     """Node v on the way down: it takes what the level above gave back and, when it is blocked, gives back what it holds
     along the entries it came by (`start`: the rooms before the first wave). Whether v holds flow it can still pass."""
@@ -130,8 +136,9 @@ def flow_down_cell[oe: MutOrigin, og: MutOrigin, os: MutOrigin, om: MutOrigin, /
 
 
 @always_inline
-def flow_path_cell[og: MutOrigin, //](
-    source: Int, sink: Int, indices: _I32P, back: _I32P, parent: _I32P, room: MutPointer[Int64, og]
+def flow_path_cell[ox: Origin, ob: Origin, op: Origin, og: MutOrigin, //](
+    source: Int, sink: Int, indices: Pointer[Int32, ox], back: Pointer[Int32, ob], parent: Pointer[Int32, op],
+    room: MutPointer[Int64, og],
 ):
     """The tree's way from the source to the sink filled by its least room. One path is a chain: one thread walks it."""
     var least = _MOST
@@ -272,17 +279,17 @@ def _host_blocking(
     var blocked = List[Int32](length=n, fill=Int32(0))
     var live = List[Int32](length=1, fill=Int32(0))
     var last = level[sink]
-    var pi = _ip(net.indptr)
-    var px = _ip(net.indices)
-    var pb = _ip(net.back)
-    var pl = _ip(level)
-    var pq = _ip(queue)
-    var pk = _ip(blocked)
+    var pi = net.indptr.unsafe_ptr()
+    var px = net.indices.unsafe_ptr()
+    var pb = net.back.unsafe_ptr()
+    var pl = level.unsafe_ptr()
+    var pq = queue.unsafe_ptr()
+    var pk = blocked.unsafe_ptr()
     var pe = excess.unsafe_ptr()
     var pr = room.unsafe_ptr()
     var ps = start.unsafe_ptr()
     var pm = moved.unsafe_ptr()
-    var pv = _ip(live)
+    var pv = live.unsafe_ptr()
     var per = size // n + 1
     var first_wave = True
     while True:  # driver-loop: over the waves (each reads what the one before left)
@@ -329,7 +336,8 @@ def _flow_host(
     var parent = List[Int32](length=n, fill=Int32(-1))
     while _host_search(n, net, room, source, sink, queue, starts, level, parent):  # driver-loop: over the searches
         if method == CSG_FLOW_EDMONDS_KARP:
-            flow_path_cell(source, sink, _ip(net.indices), _ip(net.back), _ip(parent), room.unsafe_ptr())
+            flow_path_cell(source, sink, net.indices.unsafe_ptr(), net.back.unsafe_ptr(), parent.unsafe_ptr(),
+                           room.unsafe_ptr())
         else:
             _host_blocking(n, net, room, queue, starts, level, source, sink)
     var got = CsgFlow()

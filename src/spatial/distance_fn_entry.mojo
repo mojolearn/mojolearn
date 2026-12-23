@@ -1808,9 +1808,17 @@ def _paired_cell[METRIC: Int](x: DPtr, y: DPtr, off: Int, k: Int) -> Float32:
     elif METRIC == PD_CITYBLOCK:
         return cityblock_rows[False](x, off, y, off, k, x)
     elif METRIC == PD_JENSENSHANNON:
-        return jensenshannon_rows[True](x, off, y, off, k)
+        return _js_cell(x, off, y, off, k)
     else:
         return paired_cosine_rows(x, off, y, off, k)
+
+
+@always_inline
+def _js_cell[ox: Origin, oy: Origin, //](
+    x: Pointer[Float32, ox], xo: Int, y: Pointer[Float32, oy], yo: Int, k: Int
+) -> Float32:
+    """SciPy's Jensen-Shannon distance of the k values of x from `xo` and of y from `yo`, both columns' one body."""
+    return jensenshannon_rows[True](x, xo, y, yo, k)
 
 
 def _paired_kernel[METRIC: Int](o: DPtr, x: DPtr, y: DPtr, m_in: Int64, k_in: Int64):
@@ -1964,8 +1972,9 @@ def _over_kernel(values: DPtr, count: Int64, by: Float32):
         values.unsafe_store(t, ftz(identical_div(values.unsafe_load(t), by)))
 
 
-def _js_lines[DEVICE: Bool](
-    p: Int, q: Int, p_count: Int, q_count: Int, words: List[Int64], plain: Bool, m: Int, k: Int, over: Float32, dst: Int,
+def _js_lines[od: MutOrigin, //, DEVICE: Bool](
+    p: Int, q: Int, p_count: Int, q_count: Int, words: List[Int64], plain: Bool, m: Int, k: Int, over: Float32,
+    dst: MutPointer[Float32, od],
 ) raises:
     """The m distances of the lines into `dst`: the lines gathered into rows (`plain`: they are the arrays' rows
     already), the pair distances of the rows, and each over `over` (1: as they are). A GPU column uploads each array
@@ -1996,7 +2005,7 @@ def _js_lines[DEVICE: Bool](
                                                                Int64(m), Int64(k), grid_dim=_grid(m), block_dim=_TPB)
         if over != Float32(1.0):
             ctx.enqueue_function[_over_kernel](dout.unsafe_ptr(), Int64(m), over, grid_dim=_grid(m), block_dim=_TPB)
-        ctx.enqueue_copy(dst_ptr=DPtr(unsafe_from_address=dst), src_buf=dout)
+        ctx.enqueue_copy(dst_ptr=dst, src_buf=dout)
         ctx.synchronize()
         _ = dp^
         _ = dq^
@@ -2004,27 +2013,33 @@ def _js_lines[DEVICE: Bool](
     else:
         var px = DPtr(unsafe_from_address=p)
         var py = DPtr(unsafe_from_address=q)
-        var po = DPtr(unsafe_from_address=dst)
+        if plain:
+            _js_host(px, py, 0, m, k, over, dst)
+            return
         var pw = words.unsafe_ptr()
-        var rows = List[Float32](unsafe_uninit_length=1 if plain else max(2 * m * k, 1))  # p's lines, then q's
-        if not plain:
-            var pr = DPtr(unsafe_from_address=Int(rows.unsafe_ptr()))
+        var rows = List[Float32](unsafe_uninit_length=max(2 * m * k, 1))  # p's lines, then q's
+        var pr = rows.unsafe_ptr()
 
-            def gather(i: Int) {imm px, imm py, imm pr, imm pw, imm k, imm m}:
-                for j in range(k):  # the pair's values
-                    pr.unsafe_store(i * k + j, px.unsafe_load(_line_word(pw, i, j, 0)))
-                    pr.unsafe_store((m + i) * k + j, py.unsafe_load(_line_word(pw, i, j, 1)))
+        def gather(i: Int) {imm px, imm py, imm pr, imm pw, imm k, imm m}:
+            for j in range(k):  # the pair's values
+                pr.unsafe_store(i * k + j, px.unsafe_load(_line_word(pw, i, j, 0)))
+                pr.unsafe_store((m + i) * k + j, py.unsafe_load(_line_word(pw, i, j, 1)))
 
-            host_parallelize(gather, m, 2 * m * k)
-            px = pr
-            py = pr.unsafe_offset(m * k)
+        host_parallelize(gather, m, 2 * m * k)
+        _js_host(pr, pr, m * k, m, k, over, dst)
 
-        def one(i: Int) {imm px, imm py, imm po, imm k, imm over}:
-            var got = _paired_cell[PD_JENSENSHANNON](px, py, i * k, k)
-            po.unsafe_store(i, ftz(identical_div(got, over)) if over != Float32(1.0) else got)
 
-        host_parallelize(one, m, m * (k if k > 0 else 1))
-        _ = len(rows)  # read through its address by the tasks
+def _js_host[ox: Origin, oy: Origin, od: MutOrigin, //](
+    x: Pointer[Float32, ox], y: Pointer[Float32, oy], y_begin: Int, m: Int, k: Int, over: Float32,
+    dst: MutPointer[Float32, od],
+):
+    """The m distances of the rows of `x` and of `y` (its first at `y_begin`) over the host's cores."""
+
+    def one(i: Int) {imm x, imm y, imm y_begin, imm dst, imm k, imm over}:
+        var got = _js_cell(x, i * k, y, y_begin + i * k, k)
+        dst.unsafe_store(i, ftz(identical_div(got, over)) if over != Float32(1.0) else got)
+
+    host_parallelize(one, m, m * (k if k > 0 else 1))
 
 
 def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:
@@ -2092,7 +2107,7 @@ def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> 
     var x = _float_rows[DEVICE](a[_A_X], q[_I_XDTYPE], p_count, hx)
     var y = _float_rows[DEVICE](a[_A_Y], q[_I_YDTYPE], q_count, hy)
     var data = List[UInt8](unsafe_uninit_length=max(m * 4, 8))
-    _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over, Int(data.unsafe_ptr()))
+    _js_lines[DEVICE](x, y, p_count, q_count, words, plain, m, k, over, data.unsafe_ptr().bitcast[Float32]())
     _ = len(hx)  # read through their addresses above: named after the run
     _ = len(hy)
     var fields = List[ResultArray]()

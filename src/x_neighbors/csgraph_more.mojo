@@ -132,9 +132,9 @@ def csg_floyd_warshall(g: CsgGraph, directed: Bool, unweighted: Bool, want_pred:
         var pw = _fp(wt)
         var pd = _fp(res.dist)
         var pp = _ip(res.pred)
-        var ip = _I32P(unsafe_from_address=g.indptr)
-        var ix = _I32P(unsafe_from_address=g.indices)
-        var dp = _F32P(unsafe_from_address=g.data)
+        var ip = g.starts()
+        var ix = g.columns()
+        var dp = g.weights()
         var has_data = g.data != 0
 
         def start(u: Int) {imm n, imm prp, imm pa, imm pw, imm ip, imm ix, imm dp, imm has_data, imm unweighted, imm pd,

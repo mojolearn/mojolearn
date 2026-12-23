@@ -69,8 +69,8 @@ def _rcm_host(g: CsgGraph, symmetric: Bool) raises -> List[Int32]:
                 if e == Int(rp[v]) or turned[e] != turned[e - 1]:
                     nbr.append(turned[e])
             ptr[v + 1] = Int32(len(nbr))
-    var ip = _I32P(unsafe_from_address=g.indptr)
-    var ix = _I32P(unsafe_from_address=g.indices)
+    var ip = g.starts()
+    var ix = g.columns()
     var degree = List[Int](capacity=n)
     var most = 0
     for v in range(n):  # the degrees

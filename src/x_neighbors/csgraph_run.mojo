@@ -58,7 +58,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_ptr, transfer_download_list
+from core.transfer import transfer_upload_ptr, transfer_upload_list, transfer_download_list
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from dbscan.impl.adjgraph.algo import exclusive_scan, scan_blocks_needed
 from x_decomp.graph_cells import sp_row, SP_NO_PRED
@@ -98,6 +98,19 @@ struct CsgGraph(Copyable, Movable):
     var indptr: Int
     var indices: Int
     var data: Int
+
+    # the borrowed words as typed pointers: the one place that turns the graph's addresses into them (lane w781)
+    @always_inline
+    def starts(self) -> _I32P:
+        return _I32P(unsafe_from_address=self.indptr)
+
+    @always_inline
+    def columns(self) -> _I32P:
+        return _I32P(unsafe_from_address=self.indices)
+
+    @always_inline
+    def weights(self) -> _F32P:
+        return _F32P(unsafe_from_address=self.data)
 
 
 struct CsgCsr(Movable):
@@ -569,8 +582,8 @@ def _offsets(counts: List[Int32], n: Int) raises -> List[Int32]:
 def _host_check_columns(g: CsgGraph) raises:
     var flags = List[Int32](length=max(g.n, 1), fill=Int32(0))
     var pf = _ip(flags)
-    var ip = _I32P(unsafe_from_address=g.indptr)
-    var ix = _I32P(unsafe_from_address=g.indices)
+    var ip = g.starts()
+    var ix = g.columns()
     var n = g.n
 
     def body(u: Int) {imm pf, imm ip, imm ix, imm n}:
@@ -588,8 +601,8 @@ def csg_transpose_host(g: CsgGraph, mut tptr: List[Int32], mut tent: List[Int32]
     row (module note: THE TRANSPOSE; the columns were checked first)."""
     var n = g.n
     var nnz = g.nnz
-    var ip = _I32P(unsafe_from_address=g.indptr)
-    var ix = _I32P(unsafe_from_address=g.indices)
+    var ip = g.starts()
+    var ix = g.columns()
     erow = List[Int32](length=max(nnz, 1), fill=Int32(0))
     tent = List[Int32](length=max(nnz, 1), fill=Int32(0))
     tptr = List[Int32](length=n + 1, fill=Int32(0))
@@ -636,9 +649,9 @@ def _host_arcs(
 ) raises -> Int:
     """The arcs on the host (node tasks); returns the count of negative kept weights."""
     var n = g.n
-    var ip = _I32P(unsafe_from_address=g.indptr)
-    var ix = _I32P(unsafe_from_address=g.indices)
-    var dp = _F32P(unsafe_from_address=g.data)
+    var ip = g.starts()
+    var ix = g.columns()
+    var dp = g.weights()
     var has_data = g.data != 0
     var tp = _ip(tptr)
     var te = _ip(tent)
@@ -826,9 +839,9 @@ def csg_laplacian(g: CsgGraph, normed: Bool, out_degree: Bool, symmetrized: Bool
         var erow = List[Int32](length=1, fill=Int32(0))
         if need_t:
             csg_transpose_host(g, tptr, tent, erow)
-        var ip = _I32P(unsafe_from_address=g.indptr)
-        var ix = _I32P(unsafe_from_address=g.indices)
-        var dp = _F32P(unsafe_from_address=g.data)
+        var ip = g.starts()
+        var ix = g.columns()
+        var dp = g.weights()
         var has_data = g.data != 0
         var gcount = List[Int32](length=max(n, 1), fill=Int32(0))
         var pgc = _ip(gcount)
@@ -1304,9 +1317,9 @@ def _bellman_host(
     pred = List[Int32](length=cells if want_pred else 1, fill=SP_NO_PRED)
     var other = List[Float32](length=cells, fill=Float32(0))
     var fell = List[Int32](length=1, fill=Int32(0))
-    var ip = _I32P(unsafe_from_address=g.indptr)
-    var ix = _I32P(unsafe_from_address=g.indices)
-    var dp = _F32P(unsafe_from_address=g.data)
+    var ip = g.starts()
+    var ix = g.columns()
+    var dp = g.weights()
     var has_data = g.data != 0
     var tp = _ip(tptr)
     var te = _ip(tent)
@@ -1421,8 +1434,7 @@ def csg_bellman_ford(
         var cells = res.rows * n
         var dist = ctx.enqueue_create_buffer[DType.float32](cells)
         var pred = ctx.enqueue_create_buffer[DType.int32](cells if want_pred else 1)
-        var dsrc = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=Int(srcs.unsafe_ptr())), len(srcs), len(srcs))
+        var dsrc = transfer_upload_list[DType.int32](ctx, srcs, len(srcs), len(srcs))
         _bellman_device(ctx, dg, directed, unweighted, form, dsrc, res.rows, want_pred, dist, pred)
         res.dist = transfer_download_list[DType.float32](ctx, dist, cells)
         if want_pred:
@@ -1600,8 +1612,7 @@ def csg_shortest_path(
         var srcs = sources.copy()
         if len(srcs) == 0:
             srcs.append(Int32(0))
-        var dsrc = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
-            unsafe_from_address=Int(srcs.unsafe_ptr())), len(srcs), len(srcs))
+        var dsrc = transfer_upload_list[DType.int32](ctx, srcs, len(srcs), len(srcs))
         if bfs:
             # one unweighted source set: the breadth-first form, parallel over each level's frontier
             _csg_bfs_device(ctx, arcs, dsrc, len(bsrc), n, want_pred, has_limit, lim, dist, pred, origin)
@@ -1825,9 +1836,9 @@ def _csg_mst_host(g: CsgGraph) raises -> CsgCsr:
     var n = g.n
     var res = CsgCsr()
     _host_check_columns(g)
-    var ip = _I32P(unsafe_from_address=g.indptr)
-    var ix = _I32P(unsafe_from_address=g.indices)
-    var dp = _F32P(unsafe_from_address=g.data)
+    var ip = g.starts()
+    var ix = g.columns()
+    var dp = g.weights()
     var has_data = g.data != 0
     var cnt = List[Int32](length=max(n, 1), fill=Int32(0))
     var pc = _ip(cnt)
