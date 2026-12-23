@@ -2540,6 +2540,12 @@ def method_call_expects(e, m, call, labels=None):
         expects = [x for x in expects if x.get("of") != ""]
         undecided = list(undecided) + ["form"]
         numeric = [k for k in numeric if k not in ("rows_sum", "range", "in_set")]
+    if (m.get("sparse") or {}).get("output") in ("csr", "same") and any(
+            isinstance(a, dict) and a.get("key") == "X" and ("csr" in a or "sparse" in a)
+            for a in call.get("arrays") or []):
+        # (lane w719, run r18: HighlyVariableGenes.transform of a CSR X, "no output named ''") a sparse X's answer is
+        # its parts, data / indices / indptr, never one array: left to the case's own expectations
+        return [x for x in expects if x.get("of") != ""], list(undecided) + ["sparse"], []
     x_shape = next((a.get("shape") for a in call.get("arrays") or []
                     if isinstance(a, dict) and a.get("key") == "X"), None)
     x_rank = len(x_shape) if isinstance(x_shape, list) else None
