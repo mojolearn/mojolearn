@@ -59,7 +59,8 @@ from core.d64_words import (
     disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
 from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
-from core.special_tails_eval import _dist_eval, _dist_ok, _std_logpdf, ST_CDF, ST_DIST_COUNT
+from core.contin_d64 import cont_log_shape, cont_logpdf_at
+from core.special_tails_eval import _dist_eval, _dist_ok, _std_logpdf, ST_CDF, ST_DIST_COUNT, ST_MORE
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
@@ -149,7 +150,8 @@ comptime KS_ASYMP = 2
 
 comptime _PI = UInt64(0x400921FB54442D18)
 comptime _EPS = UInt64(0x3C9CD2B297D889BC)  # 1e-16: a term below it (relative) ends a series
-comptime _SQRT_2PI =bitcast[DType.uint64](Float64(2.5066282746310002))
+comptime _SQRT_2PI = bitcast[DType.uint64](Float64(2.5066282746310002))
+comptime _FIVE_EIGHTHS = bitcast[DType.uint64](Float64(0.625))
 #: float32's machine epsilon as a binary64 word (describe's zero test of the spread)
 comptime _EPS32_D = UInt64(0x3E80000000000000)
 
@@ -626,9 +628,10 @@ def sk_jarque_unit(t: Int, f: FP, q: IP):
 
 
 @always_inline
-def _blom(i: Int, m: Int) -> D64:
-    """The approximate expected normal order statistic i (0-based) of m: ndtri((i + 1 - 3/8) / (m + 1/4))."""
-    return sd_ndtri(ddiv(dadd(dfrom_int(i), _q(5, 8)), dadd(dfrom_int(m), _q(1, 4))))
+def _blom(i: Int, over: D64) -> D64:
+    """The approximate expected normal order statistic i (0-based) of m values, `over` = m + 1/4 (the caller's, once a
+    sample): ndtri((i + 1 - 3/8) / (m + 1/4))."""
+    return sd_ndtri(ddiv(dadd(dfrom_int(i), _FIVE_EIGHTHS), over))
 
 
 def sk_shapiro_unit(t: Int, f: FP, q: IP):
@@ -646,8 +649,9 @@ def sk_shapiro_unit(t: Int, f: FP, q: IP):
     var s3 = D64_ZERO
     if m > 0:
         var middle = _sorted_x(f, at + m // 2)
+        var over = dadd(dfrom_int(m), _q(1, 4))
         for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
-            var e = _blom(i, m)
+            var e = _blom(i, over)
             var y = dsub(_sorted_x(f, at + i), middle)
             s0 = dadd(s0, dmul(e, e))
             s1 = dadd(s1, y)
@@ -725,7 +729,8 @@ def sk_shapiro_fin_unit(t: Int, f: FP, q: IP):
             else:
                 var u = ddiv(D64_ONE, dsqrt(mm))
                 var norm = ddiv(D64_ONE, dsqrt(s0))
-                var e1 = _blom(m - 1, m)
+                var over = dadd(mm, _q(1, 4))
+                var e1 = _blom(m - 1, over)
                 var a1 = _royston(dmul(norm, e1), u, 221157, -147981, -2071190, 4434685, -2706056)
                 var e1sq = dmul(D64_TWO, dmul(e1, e1))
                 var a1sq = dmul(D64_TWO, dmul(a1, a1))
@@ -735,7 +740,7 @@ def sk_shapiro_fin_unit(t: Int, f: FP, q: IP):
                 var ends = dmul(a1, width)
                 if m > 5:
                     var width2 = dsub(_sorted_x(f, at + m - 2), _sorted_x(f, at + 1))
-                    var e2 = _blom(m - 2, m)
+                    var e2 = _blom(m - 2, over)
                     var a2 = _royston(dmul(norm, e2), u, 42981, -293762, -1752461, 5682633, -3582633)
                     top = dsub(top, dmul(D64_TWO, dmul(e2, e2)))
                     low = dsub(low, dmul(D64_TWO, dmul(a2, a2)))
@@ -791,6 +796,7 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     var up_x = D64_NAN
     var down = dneg(D64_ONE)
     var down_x = D64_NAN
+    var before = ddiv(dfrom_int(b * SK_BLOCK), mm)  # i / m, the step below value i: the last value's step above
     for i in range(b * SK_BLOCK, min(m, (b + 1) * SK_BLOCK)):  # one block's values
         var x = _sorted_x(f, at + i)
         var cdf = _dist_eval[DIST, ST_CDF](x, s1, s2, loc, scale, s3)
@@ -798,8 +804,10 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
             up = D64_NAN  # a parameter outside its domain: every value answers NaN
             down = D64_NAN
             break
-        var above = dsub(ddiv(dfrom_int(i + 1), mm), cdf)
-        var below = dsub(cdf, ddiv(dfrom_int(i), mm))
+        var after = ddiv(dfrom_int(i + 1), mm)
+        var above = dsub(after, cdf)
+        var below = dsub(cdf, before)
+        before = after
         if dgt(above, up):
             up = above
             up_x = x
@@ -826,9 +834,16 @@ def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
     var s3 = _get_d(f, p(q, 4) + 8)
     var acc = D64_ZERO
     if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3):
+        var shape = D64_ZERO  # what the shape parameters alone put into each log density, once a block
+        comptime if DIST >= ST_MORE:
+            shape = cont_log_shape[DIST - ST_MORE](s1, s2)
         for i in range(t * SK_BLOCK, min(p(q, 1), (t + 1) * SK_BLOCK)):  # one block's values
             var z = ddiv(dsub(_get_d(f, at + 2 * i), loc), scale)
-            var lp = _std_logpdf[DIST](z, s1, s2, s3)
+            var lp: D64
+            comptime if DIST >= ST_MORE:
+                lp = cont_logpdf_at[DIST - ST_MORE](z, s1, s2, s3, shape)
+            else:
+                lp = _std_logpdf[DIST](z, s1, s2, s3)
             if disnan(lp) or deq(lp, D64_NEG_INF):
                 acc = D64_NEG_INF
                 break
@@ -920,11 +935,12 @@ def sk_ks_fin_unit(t: Int, f: FP, q: IP):
 def sk_ad_moments_unit(t: Int, f: FP, q: IP):
     """q = [SORTED, n, nb, REC]; t = block. sum y and sum y^2 of the block's values, y the value less the middle one."""
     var n = p(q, 1)
-    var middle = _sorted_x(f, p(q, 0) + n // 2)
+    var at = p(q, 0)
+    var middle = _sorted_x(f, at + n // 2)
     var s1 = D64_ZERO
     var s2 = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var y = dsub(_sorted_x(f, p(q, 0) + i), middle)
+        var y = dsub(_sorted_x(f, at + i), middle)
         s1 = dadd(s1, y)
         s2 = dadd(s2, dmul(y, y))
     _put_d(f, p(q, 3) + 2 * SK_AD_REC * t, s1)
@@ -985,6 +1001,7 @@ def sk_gumbel_sums[WIDE: Bool](t: Int, f: FP, q: IP):
     """q = [VALUES, n, nb, REC, STATE]; t = block. With y = x - smallest and s the state's scale: the sums of
     e = exp(-y / s), y e and y^2 e. WIDE: over v = sign x, the sign the state's word 7."""
     var n = p(q, 1)
+    var at = p(q, 0)
     var scale = _get_d(f, p(q, 4) + 2)
     var centre = _get_d(f, p(q, 4) + 8)
     var sign = D64_ONE
@@ -994,7 +1011,7 @@ def sk_gumbel_sums[WIDE: Bool](t: Int, f: FP, q: IP):
     var s1 = D64_ZERO
     var s2 = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var x = sk_value[WIDE](f, p(q, 0), i)
+        var x = sk_value[WIDE](f, at, i)
         comptime if WIDE:
             x = dmul(sign, x)
         var y = dsub(x, centre)
@@ -1058,6 +1075,7 @@ def sk_logistic_sums[WIDE: Bool](t: Int, f: FP, q: IP):
     """q = [VALUES, n, nb, REC, STATE]; t = block. With y = (x - centre) / unit, u = tanh((theta y - phi) / 2) and
     w = (1 - u^2) / 2: the sums of u, y u, w, y w and y^2 w."""
     var n = p(q, 1)
+    var at = p(q, 0)
     var theta = _get_d(f, p(q, 4) + 4)
     var phi = _get_d(f, p(q, 4) + 6)
     var centre = _get_d(f, p(q, 4) + 8)
@@ -1068,7 +1086,7 @@ def sk_logistic_sums[WIDE: Bool](t: Int, f: FP, q: IP):
     var s3 = D64_ZERO
     var s4 = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var y = ddiv(dsub(sk_value[WIDE](f, p(q, 0), i), centre), unit)
+        var y = ddiv(dsub(sk_value[WIDE](f, at, i), centre), unit)
         var u = _tanh(dmul(D64_HALF, dsub(dmul(theta, y), phi)))
         var w = dmul(D64_HALF, dsub(D64_ONE, dmul(u, u)))
         var yw = dmul(y, w)
@@ -1150,17 +1168,19 @@ def _ad_log_tail[FAMILY: Int, LOWER: Bool](w: D64) -> D64:
 
 @always_inline
 def _ad_sum[FAMILY: Int](t: Int, f: FP, q: IP):
-    """q = [SORTED, n, nb, REC, STATE]; t = block. sum (2 i + 1) (log F(w_i) + log (1 - F(w_(n-1-i)))) over the block's
-    positions i, w = (x - loc) / scale with the state's fit."""
+    """q = [SORTED, n, nb, REC, STATE]; t = block. Anderson and Darling's sum (2 i + 1) (log F(w_i) + log (1 - F(w_(n-1-i))))
+    with each value's two tails taken together: (2 i + 1) log F(w_i) + (2 (n - 1 - i) + 1) log (1 - F(w_i)) over the
+    block's positions i, w = (x - loc) / scale with the state's fit."""
     var n = p(q, 1)
     var at = p(q, 0)
     var loc = _get_d(f, p(q, 4))
     var scale = _get_d(f, p(q, 4) + 2)
     var acc = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var lower = _ad_log_tail[FAMILY, True](ddiv(dsub(_sorted_x(f, at + i), loc), scale))
-        var upper = _ad_log_tail[FAMILY, False](ddiv(dsub(_sorted_x(f, at + n - 1 - i), loc), scale))
-        acc = dadd(acc, dmul(dfrom_int(2 * i + 1), dadd(lower, upper)))
+        var w = ddiv(dsub(_sorted_x(f, at + i), loc), scale)
+        var lower = dmul(dfrom_int(2 * i + 1), _ad_log_tail[FAMILY, True](w))
+        var upper = dmul(dfrom_int(2 * (n - i) - 1), _ad_log_tail[FAMILY, False](w))
+        acc = dadd(acc, dadd(lower, upper))
     _put_d(f, p(q, 3) + 2 * SK_AD_REC * t, acc)
 
 
@@ -1213,8 +1233,9 @@ def sk_wb_sums_unit(t: Int, f: FP, q: IP):
         s0 = dadd(s0, e)
         s1 = dadd(s1, ye)
         s2 = dadd(s2, dmul(y, ye))
-        s3 = dadd(s3, ddiv(D64_ONE, z))
-        s4 = dadd(s4, ddiv(e, z))
+        var r = ddiv(D64_ONE, z)
+        s3 = dadd(s3, r)
+        s4 = dadd(s4, dmul(e, r))
         s5 = dadd(s5, y)
     var rec = p(q, 4) + 2 * SK_WB_REC * t
     _put_d(f, rec, s0)
@@ -1351,12 +1372,11 @@ def sk_wb_ad_sum_unit(t: Int, f: FP, q: IP):
     var top = _get_d(f, state + 10)
     var acc = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var za = dadd(dsub(_sorted_x(f, at + i), first), gap)
-        var zb = dadd(dsub(_sorted_x(f, at + n - 1 - i), first), gap)
-        var a = dsub(dmul(shape, dsub(dlog(za), top)), base)
-        var b = dsub(dmul(shape, dsub(dlog(zb), top)), base)
-        var tails = dadd(_ad_log_tail[AD_GUMBEL, False](dneg(a)), _ad_log_tail[AD_GUMBEL, True](dneg(b)))
-        acc = dadd(acc, dmul(dfrom_int(2 * i + 1), tails))
+        var z = dadd(dsub(_sorted_x(f, at + i), first), gap)
+        var w = dneg(dsub(dmul(shape, dsub(dlog(z), top)), base))
+        var lower = dmul(dfrom_int(2 * i + 1), _ad_log_tail[AD_GUMBEL, False](w))
+        var upper = dmul(dfrom_int(2 * (n - i) - 1), _ad_log_tail[AD_GUMBEL, True](w))
+        acc = dadd(acc, dadd(lower, upper))
     _put_d(f, p(q, 3) + 2 * SK_AD_REC * t, acc)
 
 

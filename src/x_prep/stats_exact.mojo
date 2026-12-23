@@ -241,21 +241,24 @@ def sx_rxc_unit(t: Int, f: FP, q: IP):
     var digits = t
     var seed = _get_d(f, p(q, 6))  # (two int words read as one 64-bit word)
     var left = p(q, 7) + 2 * c * t
+    var below = D64_ZERO  # the observations of this row and the rows after it (counts: every sum exact)
     for j in range(c):  # small-loop(the table's columns)
-        _put_d(f, left + 2 * j, _get_d(f, p(q, 2) + 2 * j))
+        var sum_ = _get_d(f, p(q, 2) + 2 * j)
+        _put_d(f, left + 2 * j, sum_)
+        below = dadd(below, sum_)
     var lp = D64_ZERO
     for i in range(r - 1):  # small-loop(the table's rows but the last, which the others decide)
         var row = _get_d(f, p(q, 1) + 2 * i)
-        var total = D64_ZERO
-        for j in range(c):  # small-loop(the table's columns)
-            total = dadd(total, _get_d(f, left + 2 * j))
+        var row_sum = row
+        var total = below
+        below = dsub(below, row)
         for j in range(c):  # small-loop(the table's columns)
             var col = _get_d(f, left + 2 * j)
             var x = row  # the last column takes what is left of the row
             if j < c - 1:
                 var digit = D64_ZERO
                 if every and not given:
-                    var base = dto_int(dmin(_get_d(f, p(q, 1) + 2 * i), _get_d(f, p(q, 2) + 2 * j))) + 1
+                    var base = dto_int(dmin(row_sum, _get_d(f, p(q, 2) + 2 * j))) + 1
                     digit = dfrom_int(digits % base)
                     digits //= base
                     if (dlt(digit, disc_lower[DISC_HYPERGEOM](total, col, row))
@@ -307,20 +310,30 @@ def sx_rxc_count_unit(t: Int, f: FP, q: IP):
 # ================================================================ barnard_exact and boschloo_exact
 
 
-def sx_wald(x1: D64, x2: D64, n1: D64, n2: D64, pooled: Bool) -> D64:
-    """Barnard's Wald statistic of x1 successes of n1 and x2 of n2: (p1 - p2) / sqrt(variance), the variance pooled or
-    not; 0 where p1 = p2, infinite where the variance is 0. The equality is tested on the exact products of counts."""
+@always_inline
+def _pooled_error(s: D64, n1: D64, n2: D64) -> D64:
+    """The pooled standard error of p1 - p2 for s successes of n1 + n2: one value for all the tables of a row sum."""
+    var pr = ddiv(s, dadd(n1, n2))
+    return dsqrt(dmul(dmul(pr, dsub(D64_ONE, pr)), dadd(ddiv(D64_ONE, n1), ddiv(D64_ONE, n2))))
+
+
+@always_inline
+def _wald_over(x1: D64, x2: D64, n1: D64, n2: D64, pooled: Bool, pooled_error: D64) -> D64:
+    """`sx_wald`, the pooled standard error given."""
     if deq(dmul(x1, n2), dmul(x2, n1)):
         return D64_ZERO
     var p1 = ddiv(x1, n1)
     var p2 = ddiv(x2, n2)
-    var v: D64
-    if pooled:
-        var pr = ddiv(dadd(x1, x2), dadd(n1, n2))
-        v = dmul(dmul(pr, dsub(D64_ONE, pr)), dadd(ddiv(D64_ONE, n1), ddiv(D64_ONE, n2)))
-    else:
-        v = dadd(ddiv(dmul(p1, dsub(D64_ONE, p1)), n1), ddiv(dmul(p2, dsub(D64_ONE, p2)), n2))
-    return ddiv(dsub(p1, p2), dsqrt(v))
+    var error = pooled_error
+    if not pooled:
+        error = dsqrt(dadd(ddiv(dmul(p1, dsub(D64_ONE, p1)), n1), ddiv(dmul(p2, dsub(D64_ONE, p2)), n2)))
+    return ddiv(dsub(p1, p2), error)
+
+
+def sx_wald(x1: D64, x2: D64, n1: D64, n2: D64, pooled: Bool) -> D64:
+    """Barnard's Wald statistic of x1 successes of n1 and x2 of n2: (p1 - p2) / sqrt(variance), the variance pooled or
+    not; 0 where p1 = p2, infinite where the variance is 0. The equality is tested on the exact products of counts."""
+    return _wald_over(x1, x2, n1, n2, pooled, _pooled_error(dadd(x1, x2), n1, n2) if pooled else D64_ZERO)
 
 
 @always_inline
@@ -353,9 +366,10 @@ def sx_barnard_row_unit(t: Int, f: FP, q: IP):
     var s = dfrom_int(t)
     var i = dmax(D64_ZERO, dsub(s, n2))
     var end = dmin(s, n1)
+    var error = _pooled_error(s, n1, n2) if pooled else D64_ZERO
     var h = D64_ZERO
     while dle(i, end):  # small-loop(the tables of one row sum)
-        var w = sx_wald(i, dsub(s, i), n1, n2, pooled)
+        var w = _wald_over(i, dsub(s, i), n1, n2, pooled, error)
         var hit: Bool
         if alt == D_TAIL_LESS:
             hit = dle(w, dadd(seen, room))

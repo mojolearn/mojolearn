@@ -1,12 +1,14 @@
 diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
 --- a/x_prep/stats_ktests.mojo
 +++ b/x_prep/stats_ktests.mojo
-@@ -1087,7 +1087,7 @@
+@@ -1178,8 +1178,8 @@
+     var acc = D64_ZERO
      for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-         var lower = _ad_log_tail[FAMILY, True](ddiv(dsub(_sorted_x(f, at + i), loc), scale))
-         var upper = _ad_log_tail[FAMILY, False](ddiv(dsub(_sorted_x(f, at + n - 1 - i), loc), scale))
--        acc = dadd(acc, dmul(dfrom_int(2 * i + 1), dadd(lower, upper)))
-+        acc = dadd(acc, dmul(dfrom_int(2 * i + 2), dadd(lower, upper)))  # SABOTAGE w731-anderson-weights: the weights 2 i + 2, both columns
+         var w = ddiv(dsub(_sorted_x(f, at + i), loc), scale)
+-        var lower = dmul(dfrom_int(2 * i + 1), _ad_log_tail[FAMILY, True](w))
+-        var upper = dmul(dfrom_int(2 * (n - i) - 1), _ad_log_tail[FAMILY, False](w))
++        var lower = dmul(dfrom_int(2 * i + 2), _ad_log_tail[FAMILY, True](w))  # SABOTAGE w731-anderson-weights: every weight one more, both columns
++        var upper = dmul(dfrom_int(2 * (n - i)), _ad_log_tail[FAMILY, False](w))
+         acc = dadd(acc, dadd(lower, upper))
      _put_d(f, p(q, 3) + 2 * SK_AD_REC * t, acc)
-
 
