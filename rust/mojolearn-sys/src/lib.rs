@@ -703,8 +703,11 @@ pub const MOJOLEARN_FAMILY_CLUSTER_EXT: i64 = 81;
 /// PatchExtractor (core/schema/feature_extraction_image.json); its methods are admit methods
 /// (mojolearn_member_call_named). MOJOLEARN_FAMILY_COUNT 83.
 pub const MOJOLEARN_FAMILY_IMAGE_FEATURES: i64 = 82;
+/// lane w743 (no ABI bump: a new family number, every signature unchanged): DUMMY 83, scikit-learn's DummyClassifier
+/// and DummyRegressor (core/schema/dummy.json). MOJOLEARN_FAMILY_COUNT 84.
+pub const MOJOLEARN_FAMILY_DUMMY: i64 = 83;
 /// `#define MOJOLEARN_FAMILY_COUNT` of the header.
-pub const MOJOLEARN_FAMILY_COUNT: i64 = 83;
+pub const MOJOLEARN_FAMILY_COUNT: i64 = 84;
 /// `#define MOJOLEARN_VALUE_INT` of the header.
 pub const MOJOLEARN_VALUE_INT: i64 = 0;
 /// `#define MOJOLEARN_VALUE_FLOAT` of the header.

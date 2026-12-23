@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.datasets.functions.v1", "host": "randstreams/datasets_fn_entry.mojo datasets_fn_entry_v1[False]", "device": "randstreams/datasets_fn_entry.mojo datasets_fn_entry_v1[True]", "layout": "descriptor", "addresses": 4, "ints": 32, "floats": 6},
+      "entry": {"table": "mojolearn.datasets.functions.v1", "host": "randstreams/datasets_fn_entry.mojo datasets_fn_entry_v1", "device": "randstreams/datasets_fn_entry.mojo datasets_fn_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 32, "floats": 6},
       "entry_result": true,
       "arrays": []
     },

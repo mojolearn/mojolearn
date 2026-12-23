@@ -8,7 +8,7 @@
 """The public functions of mojolearn (generated from the Mojolearn core's function schema)."""
 
 from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401
-from ._runtime import _pair_item  # noqa: F401
+from ._runtime import _pair_item, _tuple_of  # noqa: F401
 from ._runtime import _digest_tree  # noqa: F401
 from ._runtime import _class_for  # noqa: F401
 from ._runtime import _as_class  # noqa: F401
