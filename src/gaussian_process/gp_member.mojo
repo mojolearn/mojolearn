@@ -13,9 +13,7 @@ KINDS: 0 GaussianProcessRegressor, 1 GaussianProcessClassifier.
 NEW PARAMETER WORDS (float64; header of 12, then the kernel's postfix table):
   0 kind
   1 regressor: alpha (the estimator's `_alpha`, the starting ridge);
-    classifier: max_iter_predict (>= 1). Words 3 to 7 are 0 for the
-    classifier: its kernel is fitted as given (its F, targets and B serve
-    log_marginal_likelihood(theta) and kernel_; lane w708).
+    classifier: max_iter_predict (>= 1).
   2 regressor: normalize_y (0 / 1); classifier: warm_start (0 / 1, lane w706)
   3 optimize (1: optimizer='fmin_l_bfgs_b' and the kernel has free
     hyperparameters; 0: the kernel is used as given)
@@ -130,7 +128,7 @@ from gaussian_process.gp_schema import (  # lane w737
 )
 from gaussian_process.gp_leaf_cells import GP_K_DOT, GP_K_PAIRWISE, GP_K_POW
 from gaussian_process.gp_native_api import (
-    GPKernelRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
+    GPKernelRequest, GPCOptimizeRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL, GP_KERNEL_MATRIX,
 )
 from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_CHI2, PK_RBF
 from checks.numerics import identical_exp64
@@ -352,7 +350,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     # The classifier with warm_start=True: each binary problem's last mode, members x rows (scikit-learn's f_cached);
     # empty until the first likelihood at a theta (`_gpc_modes`)
     var modes: List[Float32]
-    # The binary fits' own kernels after log_marginal_likelihood(n_classes thetas, clone_kernel=False); empty while
+    # The binary fits' own kernels: past two classes the optimizer's (`_gpc_optimize`, lane w737), or those
+    # log_marginal_likelihood(n_classes thetas, clone_kernel=False) left; empty while
     # `kernel` is every fit's. `class_words`: their export words (_B_CLASS_KERNELS)
     var class_kernels: List[GPKernelStorage]
     var class_words: List[Float32]
@@ -687,11 +686,11 @@ def _parse(call: _Call) raises -> Int:
     if _kernel_table(words, _HEADER, nodes, scale_words, base, flags, targets) != free:
         raise Error("member ABI: the Gp member's free values do not match its kernel table")
     var at = _HEADER + 3 * nodes + scale_words
-    if kind == _KIND_GPC and (words[3] != 0.0 or Int(words[1]) < 1):
-        # The classifier's kernel is fitted as given (optimizer=None; its free values serve
-        # log_marginal_likelihood(theta) and kernel_, lane w708) and its
-        # Newton loop runs at least once (max_iter_predict >= 1).
-        raise Error("member ABI: a Gp classifier member fits its kernel as given and takes max_iter_predict >= 1")
+    if words[3] != 0.0 and (free < 1 or bound_words != 2 * free):
+        raise Error("member ABI: a Gp member optimizes the free values of its kernel, each with its two bounds")
+    if kind == _KIND_GPC and Int(words[1]) < 1:
+        # the classifier's Newton loop runs at least once
+        raise Error("member ABI: a Gp classifier member takes max_iter_predict >= 1")
     at += nodes
     var bounds = List[Float32]()
     for i in range(bound_words):  # driver-loop: over the free values' bound words
@@ -1432,7 +1431,8 @@ def _compound_spec(slot: _Slot) raises -> MemberMatrix:
     """`_B_KERNEL_SPEC` of a classifier of more than two classes (lane w708b): scikit-learn's kernel_ there,
     CompoundKernel([estimator.kernel_ for each one-vs-rest fit]) (_gpc.py `kernel_`): the state's kind, then its NEW
     words: the kind, the fit count, each fit's kernel as [word count, canonical words]. The fits share `slot.kernel`
-    until log_marginal_likelihood(theta, clone_kernel=False) gave each its own. Once per kernel_ read."""
+    until the optimizer or log_marginal_likelihood(theta, clone_kernel=False) gave each its own. Once per kernel_
+    read."""
     var words: List[Float64] = [Float64(GP_SPEC_COMPOUND), Float64(GP_SPEC_COMPOUND), Float64(slot[].members)]
     for u in range(slot[].members):  # driver-loop: over the one-vs-rest fits (model structure)
         var own = _kernel_words(slot, slot[].class_kernels[u]) if len(slot[].class_kernels) > 0 else _kernel_words(
@@ -1653,10 +1653,37 @@ def _gpc_layout(slot: _Slot, n: Int, d: Int, k: Int):
     slot[].members = m
 
 
+def _gpc_optimize(slot: _Slot, call: _Call, driver: GPDriver, max_iter: Int) raises:
+    """optimizer='fmin_l_bfgs_b' (lane w737): the provider's optimizer (gpc_optim.mojo) at every binary problem of the
+    layout, and its answers in the kernels the fits then use: the one `kernel` for two classes, else a kernel a class
+    (`class_kernels`; scikit-learn's one-vs-rest estimators each optimize a clone). A class range of a fit over several
+    devices has its own classes' kernels, one class included. Once per fit."""
+    if (call[].route.flags & GP_CAP_LAPLACE) == 0:
+        raise Error("ImportError: the connected GP provider does not support gpc_optimize")
+    var free = Int(slot[].params[10])
+    var m = slot[].members
+    var values = List[Float64](length=m * free, fill=0.0)
+    _ = driver.gpc_optimize(GPCOptimizeRequest(call[].x.data, call[].y.data, Int(slot[].columns.unsafe_ptr()),
+        Int(slot[].flags.unsafe_ptr()), Int(slot[].bounds.unsafe_ptr()), Int(values.unsafe_ptr()), call[].x.rows,
+        call[].x.cols, slot[].base.view(), max_iter, m, Int(slot[].params[4]), Int(slot[].params[5]),
+        Int(slot[].params[6])))
+    for c in range(m):  # driver-loop: over the binary problems (model structure)
+        var at = List[Float64](capacity=free)
+        for j in range(free):  # small-loop(one problem's hyperparameters)
+            at.append(values[c * free + j])
+        var kernel = _with_values(slot, at)
+        if slot[].classes == 2:
+            slot[].kernel = kernel^
+        else:
+            slot[].class_kernels.append(kernel^)
+    _ = len(values)  # written by the provider through its address
+
+
 def _gpc_fit(slot: _Slot, call: _Call) raises:
     """`_gpc_fit`: every binary Laplace fit of the classifier, through the
     provider's one-vs-rest entry when it has one (GP_CAP_OVR: one upload of
-    X, one kernel matrix), else one provider fit per column."""
+    X, one kernel matrix), else one provider fit per column. With an
+    optimizer, `_gpc_optimize` chooses the kernels first."""
     _whole(call)
     if call[].fit_output != 0:
         member_unsupported(_GPC, call[].fit_output)
@@ -1706,16 +1733,20 @@ def _gpc_fit(slot: _Slot, call: _Call) raises:
     var max_iter = Int(slot[].params[1])
     if slot[].params[2] != 0.0:
         max_iter = -max_iter  # warm_start (lane w706): the fit entries' iteration word (gpc_common.mojo)
-    if (route.flags & GP_CAP_OVR) == GP_CAP_OVR:
+    if slot[].params[3] != 0.0:
+        _gpc_optimize(slot, call, driver, max_iter)
+    var own = len(slot[].class_kernels) > 0  # each binary fit at its own optimized kernel: one kernel matrix a fit
+    if (route.flags & GP_CAP_OVR) == GP_CAP_OVR and not own:
         _ = driver.gpc_fit_all(GPCFitAllRequest(call[].x.data, call[].y.data, Int(slot[].columns.unsafe_ptr()),
             Int(slot[].t_targets.unsafe_ptr()), Int(slot[].t_factors.unsafe_ptr()), Int(slot[].t_pis.unsafe_ptr()),
             Int(slot[].t_wsrs.unsafe_ptr()), Int(slot[].t_scalars.unsafe_ptr()), n, d, slot[].kernel.view(),
             max_iter, m))
     else:
         var scalars = List[Float64](length=3, fill=0.0)
-        for i in range(m):  # driver-loop: one provider fit per binary column (the estimator's route without the OVR entry)
+        for i in range(m):  # driver-loop: one provider fit per binary column (no OVR entry, or a kernel for each)
             var iterations = driver.gpc_fit(GPCFitRequest(call[].x.data, call[].y.data, slot[].t_factors[i],
-                slot[].t_pis[i], slot[].t_wsrs[i], Int(scalars.unsafe_ptr()), n, d, slot[].kernel.view(), max_iter,
+                slot[].t_pis[i], slot[].t_wsrs[i], Int(scalars.unsafe_ptr()), n, d,
+                slot[].class_kernels[i].view() if own else slot[].kernel.view(), max_iter,
                 True, slot[].columns[i], slot[].t_targets[i]))
             slot[].member_scalars[3 * i] = scalars[0]
             slot[].member_scalars[3 * i + 1] = Float64(iterations)
@@ -1741,7 +1772,7 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     # A DeviceRows fold (`_fold_query`): the one-vs-rest entry gathers and
     # tests it (the public door's GpQuery store).
     var fold = _fold_query(call)
-    # fits with their own kernels (`_gpc_lml_call`, clone_kernel=False) run one latent pass each: the one-vs-rest entry
+    # fits with their own kernels (`class_kernels`) run one latent pass each: the one-vs-rest entry
     # builds one kernel matrix for all of them
     var together = (caps & GP_CAP_OVR) == GP_CAP_OVR and len(slot[].class_kernels) == 0
     var q = call[].x.rows
@@ -1889,17 +1920,20 @@ def _gpc_family_query(slot: _Slot, call: _Call) raises:
 def _gpc_modes(slot: _Slot, driver: GPDriver, training: Int) raises:
     """The modes scikit-learn keeps from the fit (`f_cached`), made at the first likelihood at a theta of a
     warm_start=True state: the fit's own two searches of every problem again, at the fit's kernel (the first from zero,
-    the second from the first), in one provider call. Only such a state pays it, once; the fit's entries do not hand
-    their modes out."""
+    the second from the first), in one provider call, or one a problem where the optimizer gave each its own kernel.
+    Only such a state pays it, once; the fit's entries do not hand their modes out."""
     var words = slot[].members * slot[].rows
     if len(slot[].modes) == words:
         return
     var modes = List[Float32](length=words, fill=Float32(0))
     var gradient = List[Float64](length=1, fill=0.0)
     var likelihoods = List[Float64](length=slot[].members, fill=0.0)
-    _ = driver.gpc_likelihood(GPCLikelihoodRequest(training, slot[].t_targets[0], Int(slot[].flags.unsafe_ptr()),
-        Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()), Int(modes.unsafe_ptr()), slot[].rows, slot[].cols,
-        slot[].kernel.view(), -Int(slot[].params[1]), slot[].members, False, False))
+    var own = len(slot[].class_kernels) > 0
+    for c in range(slot[].members if own else 1):  # driver-loop: over the fits' own kernels (model structure)
+        _ = driver.gpc_likelihood(GPCLikelihoodRequest(training, slot[].t_targets[c], Int(slot[].flags.unsafe_ptr()),
+            Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr() + c), Int(modes.unsafe_ptr() + c * slot[].rows),
+            slot[].rows, slot[].cols, slot[].class_kernels[c].view() if own else slot[].kernel.view(),
+            -Int(slot[].params[1]), 1 if own else slot[].members, False, False))
     _ = len(gradient)  # these two were written through their addresses
     _ = len(likelihoods)
     slot[].modes = modes^

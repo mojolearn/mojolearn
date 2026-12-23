@@ -14,12 +14,11 @@ kernel's postfix table written after the header words (gaussian_process/gp_membe
   * kernel=<a kernel specification's state handle> (gp.json `kernel`: an ESTIMATOR of role spec, packed
     {"count_tail": 7}: word 7 the specification's word count, its words after the header): the specification's own
     canonical table (below) moved into place, as the door's `gpr_member_words` packs a kernel object's
-    (bindings/gpr_member_public_door.mojo:111-169: `gp_kernel_arrays` + `gp_free`). The classifier fits its kernel as
-    given, and since lane w708 keeps the table's free values and bounds too: log_marginal_likelihood(theta) moves
-    them, and `kernel_` names them (its theta and bounds, as scikit-learn's).
+    (bindings/gpr_member_public_door.mojo:111-169: `gp_kernel_arrays` + `gp_free`), the free values and bounds with it:
+    either estimator's optimizer and log_marginal_likelihood(theta) move them, and `kernel_` names them.
   Word 3 (optimize) is the optimizer's code AND a free hyperparameter (the door's `optimizer is not None and
-  len(free.values) > 0`): 0 when F is 0, and always 0 for the classifier. Word 7 is then the regressor's n_targets (0
-  None; lane w708), 0 for the classifier.
+  len(free.values) > 0`): 0 when F is 0. Word 7 is then the regressor's n_targets (0 None; lane w708), 0 for the
+  classifier.
 
 THE KERNEL SPECIFICATIONS (core/schema/gp_kernels.json, the GP family's kinds 2-9: ConstantKernel, WhiteKernel, RBF,
 Matern, TanimotoKernel, MinMaxKernel, Sum, Product; role "spec": made by name, never fitted, passed as an ESTIMATOR
@@ -275,7 +274,7 @@ def gp_schema_finish(kind: Int, mut words: List[Float64]) raises:
         if len(words) > GP_SCHEMA_HEADER and Int(words[GP_SCHEMA_HEADER]) == GP_SPEC_COMPOUND:
             # scikit-learn 1.9.1 _gpc.py's words (its regressor fails on the compound's three-dimensional matrix)
             raise Error("ValueError: kernel cannot be a CompoundKernel")
-        _kernel_table(kind, words, given)
+        _kernel_table(words, given)
         words[GP_SCHEMA_KERNEL_COUNT] = prior_targets
         return
     words[GP_SCHEMA_KERNEL_COUNT] = prior_targets
@@ -301,7 +300,7 @@ def gp_schema_finish(kind: Int, mut words: List[Float64]) raises:
     words.append(0.0)
 
 
-def _kernel_table(kind: Int, mut words: List[Float64], given: Int) raises:
+def _kernel_table(mut words: List[Float64], given: Int) raises:
     """A kernel specification's canonical words (packed after the header, `given` of them) moved into the member's
     table (module note)."""
     var counts = gp_spec_counts(words, GP_SCHEMA_HEADER, given)
@@ -317,9 +316,8 @@ def _kernel_table(kind: Int, mut words: List[Float64], given: Int) raises:
     words[9] = Float64(s)
     words[10] = Float64(f)
     words[11] = Float64(b)
-    if f == 0 or kind == 1:
-        # the classifier's kernel is fitted as given; the regressor's optimizer needs a free hyperparameter
-        words[3] = 0.0
+    if f == 0:
+        words[3] = 0.0  # the optimizer needs a free hyperparameter
     var at = GP_SPEC_HEAD
     for i in range(3 * n + s):  # small-loop(kinds, parameters, lengths and scales of the table)
         words.append(spec[at + i])
