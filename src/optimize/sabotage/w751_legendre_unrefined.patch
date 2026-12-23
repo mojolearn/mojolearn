@@ -1,12 +1,12 @@
-diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
---- a/optimize/quad_cells.mojo
-+++ b/optimize/quad_cells.mojo
-@@ -268,7 +268,7 @@
-     if 2 * k - 1 != n:  # the middle node of an odd rule is 0
-         var s = dsinpi(ddiv(dfrom_int(4 * k - 1), dfrom_int(8 * n + 4)))
-         x = dsub(D64_ONE, dmul(D64_TWO, dmul(s, s)))
--        for _ in range(_LEGENDRE_STEPS):  # Newton's steps, a fixed count
-+        for _ in range(_LEGENDRE_STEPS - 6):  # SABOTAGE (w751-legendre-unrefined): the nodes stay at their start
-             _legendre_slope(n, x, p)
-             var gap = dmul(dsub(D64_ONE, x), dadd(D64_ONE, x))
-             x = dsub(x, dmul(p[0], ddiv(gap, p[1])))
+diff --git a/core/special_orth_d64.mojo b/core/special_orth_d64.mojo
+--- a/core/special_orth_d64.mojo
++++ b/core/special_orth_d64.mojo
+@@ -403,7 +403,7 @@
+             if deq(s, D64_ZERO) or pass_ == _NEWTON_MAX:
+                 break
+             var step = ddiv(dmul(pair[0], square), slope)
+-            gap = dadd(gap, step)
++            gap = dadd(gap, dmul(D64_ZERO, step))  # SABOTAGE (w751-legendre-unrefined): the nodes stay at their start
+             if dle(dabs(step), dmul(gap, _SETTLED)):
+                 s = D64_ZERO  # settled: one more pass for the slope
+         x = dsub(D64_ONE, gap)

@@ -4,7 +4,7 @@
 """The quadrature rules as words (lane w751; the layouts: optimize/quad_words.mojo): Gauss-Kronrod of 15 and 21 nodes
 (QUADPACK's qk15 and qk21; the odd nodes are the Gauss rule's), the trapezoid of quad_vec, and the Genz-Malik rule of
 degree 7 with its degree 5 (A. C. Genz and A. A. Malik, "Remarks on algorithm 006", J. Comput. Appl. Math. 6, 1980).
-The Gauss-Legendre rule of any n is computed on the column (optimize/quad_cells.mojo `_legendre`).
+The Gauss-Legendre rule of any n is computed on the column (core/special_orth_d64.mojo `sx_nodes_legendre`).
 
 The Newton-Cotes weights: Boole's table of the closed rules up to 14 intervals as scipy keeps it (rationals), and the
 weights of unequal positions from their moments. Host, once a call; no state."""

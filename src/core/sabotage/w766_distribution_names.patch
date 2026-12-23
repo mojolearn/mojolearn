@@ -1,0 +1,87 @@
+diff --git a/core/special_dist_d64.mojo b/core/special_dist_d64.mojo
+--- a/core/special_dist_d64.mojo
++++ b/core/special_dist_d64.mojo
+@@ -110,4 +110,4 @@
+     if above:
+-        return d_betainc(dadd(k, D64_ONE), rest, p, q)
+-    return d_betaincc(dadd(k, D64_ONE), rest, p, q)
++        return d_betainc(dadd(k, D64_TWO), rest, p, q)  # SABOTAGE w766-distribution-names: one success more
++    return d_betaincc(dadd(k, D64_TWO), rest, p, q)  # SABOTAGE w766-distribution-names
+
+@@ -125,3 +125,3 @@
+         return dneg(sd_expm1(ddiv(dlog(y), rest)))
+-    return d_betainccinv(dadd(k, D64_ONE), rest, y)
++    return d_betainccinv(dadd(k, D64_TWO), rest, y)  # SABOTAGE w766-distribution-names
+
+@@ -139,4 +139,4 @@
+     if deq(upper, D64_ZERO):
+-        return d_betainc(n, dadd(k, D64_ONE), p, q)
+-    return d_betaincc(n, dadd(k, D64_ONE), p, q)
++        return d_betainc(n, dadd(k, D64_TWO), p, q)  # SABOTAGE w766-distribution-names
++    return d_betaincc(n, dadd(k, D64_TWO), p, q)  # SABOTAGE w766-distribution-names
+
+@@ -151,3 +151,3 @@
+         return D64_NAN
+-    return d_betaincinv(n, dadd(k, D64_ONE), y)
++    return d_betaincinv(n, dadd(k, D64_TWO), y)  # SABOTAGE w766-distribution-names
+
+@@ -162,3 +162,3 @@
+     var shape = dadd(dfloor(k_in), D64_ONE)
+-    return d_gammainc(shape, m) if above else d_gammaincc(shape, m)
++    return d_gammaincc(shape, m) if above else d_gammainc(shape, m)  # SABOTAGE w766-distribution-names: the two sums exchanged
+
+@@ -169,3 +169,3 @@
+         return D64_NAN
+-    return d_gammainccinv(dadd(dfloor(k), D64_ONE), y)
++    return d_gammainccinv(dadd(dfloor(k), D64_TWO), y)  # SABOTAGE w766-distribution-names
+
+@@ -190,3 +190,3 @@
+     for k in range(1, 6):  # small-loop(the series: its fifth term is below exp(-50))
+-        var term = dexp(dmul(dfrom_int(-2 * k * k), square))
++        var term = dexp(dmul(dfrom_int(-k * k), square))  # SABOTAGE w766-distribution-names: Kolmogorov's exponent halved
+         total = dadd(total, term) if (k & 1) != 0 else dsub(total, term)
+@@ -231,3 +231,3 @@
+             break
+-        var e = dadd(dadd(level, own), dmul(dfrom_int(j - 1), dlog(up)))
++        var e = dadd(level, dmul(dfrom_int(j - 1), dlog(up)))  # SABOTAGE w766-distribution-names: Smirnov's sum without its factor d
+         var term = dexp(dadd(e, dmul(dfrom_int(n - j), dlog(down))))
+@@ -317,3 +317,3 @@
+             total = dadd(total, dmul(node[1], sum))
+-    return dmul(dmul(dmul(half, total), dexp(hh)), _INV_TWO_PI)
++    return dmul(dmul(half, total), _INV_TWO_PI)  # SABOTAGE w766-distribution-names: Owen's T without exp(-h^2 / 2)
+
+@@ -353,3 +353,3 @@
+     if dlt(e, _LOG_MAX):
+-        return ddiv(sd_expm1(e), lam)
++        return sd_expm1(e)  # SABOTAGE w766-distribution-names: Box-Cox undivided
+     # the quotient may be finite where exp(e) is not
+@@ -373,3 +373,3 @@
+         return x
+-    var level = ddiv(sd_log1p(product), lam)
++    var level = sd_log1p(product)  # SABOTAGE w766-distribution-names: its inverse without the root
+     return sd_expm1(level) if one_less else dexp(level)
+@@ -383,3 +383,3 @@
+     if dgt(x, D64_ONE):
+-        return D64_ZERO if x == D64_INF else sd_zeta(x, D64_TWO)
++        return D64_ZERO if x == D64_INF else sd_zeta(x, D64_ONE)  # SABOTAGE w766-distribution-names: zeta for zeta - 1
+     return dsub(sd_zeta_riemann(x), D64_ONE)
+@@ -405,3 +405,3 @@
+     for _ in range(3):  # small-loop(the steps: each takes the digits to the fourth power)
+-        var r = dsub(dsub(x, w), dlog(w))
++        var r = dsub(x, w)  # SABOTAGE w766-distribution-names: omega = z
+         var next = dadd(w, D64_ONE)
+@@ -522,3 +522,3 @@
+             return w
+-        w = Pair(dsub(w[0], next[0]), dsub(w[1], next[1]))
++        w = Pair(dadd(w[0], next[0]), dadd(w[1], next[1]))  # SABOTAGE w766-distribution-names: Halley's step the other way
+         if dle(_size(next), dmul(tol, _size(w))):
+@@ -541,3 +541,3 @@
+     for j in range(1, i + 1):  # small-loop(the factors: it ends where the product is infinite)
+-        value = dmul(value, dmul(dfrom_int(j), _INV_TWO_PI))
++        value = dmul(value, dmul(dfrom_int(j + 1), _INV_TWO_PI))  # SABOTAGE w766-distribution-names: (i + 1)! for i!
+         if _sd_is_inf(value):
+@@ -560,3 +560,3 @@
+     for j in range(1, i + 1):  # small-loop(the factors: it ends where the product is infinite)
+-        value = dmul(value, dmul(dfrom_int(j), _TWO_OVER_PI))
++        value = dmul(value, dmul(dfrom_int(j + 1), _TWO_OVER_PI))  # SABOTAGE w766-distribution-names: (i + 1)! for i!
+         if _sd_is_inf(value):

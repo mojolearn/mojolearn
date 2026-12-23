@@ -1,0 +1,41 @@
+diff --git a/core/special_legendre_d64.mojo b/core/special_legendre_d64.mojo
+--- a/core/special_legendre_d64.mojo
++++ b/core/special_legendre_d64.mojo
+@@ -55,3 +55,3 @@
+     for k in range(1, m + 1):  # small-loop(the orders of one scalar: at most 10^6)
+-        here = dneg(dmul(dmul(here, dsqrt(ddiv(dfrom_int(2 * k + 1), dfrom_int(2 * k)))), s))
++        here = dneg(dmul(here, s))  # SABOTAGE w766-legendre: the diagonal without its norm
+         if dlt(dabs(here), _UNDER):
+@@ -68,3 +68,3 @@
+     var top = dmul(dfrom_int(2 * k - 1), dfrom_int(2 * k + 1))
+-    var a = dsqrt(ddiv(top, dmul(dfrom_int(k - m), dfrom_int(k + m))))
++    var a = dsqrt(ddiv(top, dmul(dfrom_int(k + 1), dfrom_int(k + m))))  # SABOTAGE w766-legendre: the norm of another degree
+     var next = dmul(a, dsub(dmul(x, state[0]), dmul(state[2], state[1])))
+@@ -176,3 +176,3 @@
+     if dlt(x, D64_ONE):
+-        return dmul(D64_HALF, sd_log1p_core(ddiv(dmul(D64_TWO, x), dsub(D64_ONE, x))))
++        return sd_log1p_core(ddiv(dmul(D64_TWO, x), dsub(D64_ONE, x)))  # SABOTAGE w766-legendre: Q_0 doubled on the cut
+     return dmul(D64_HALF, sd_log1p_core(ddiv(D64_TWO, dsub(x, D64_ONE))))
+@@ -220,3 +220,3 @@
+         var scale = _signed(assoc_scale(n, m, signed_m < 0, False), negative)
+-        return dmul(scale, dmul(power, px_gegenbauer(n - m, dadd(dfrom_int(m), D64_HALF), x)))
++        return dmul(scale, dmul(power, px_gegenbauer(n - m, dadd(dfrom_int(m), D64_ONE), x)))  # SABOTAGE w766-legendre: Gegenbauer's polynomial of another parameter
+     var scale = D64_ONE
+diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
+--- a/core/special_elem_wide.mojo
++++ b/core/special_elem_wide.mojo
+@@ -202,3 +202,3 @@
+     comptime if OP == SX_SPH_HARM_Y:
+-        var around = sx_sincos(dmul(dfrom_int(m), phi))
++        var around = sx_sincos(phi)  # SABOTAGE w766-legendre: exp(i phi) for exp(i m phi)
+         wave = Z64(around[1], around[0])
+@@ -246,3 +246,3 @@
+     var factor2 = dmul(factor1, twice1)
+-    var a0 = dadd(dfrom_int(m), D64_HALF)
++    var a0 = dadd(dfrom_int(m), D64_ONE)  # SABOTAGE w766-legendre: Gegenbauer's polynomial of another parameter
+     var a1 = dadd(a0, D64_ONE)
+@@ -456,3 +456,3 @@
+     for j in range(Int(plan[TP_N])):  # small-loop(the candidates: at most some 2600)
+-        if dlt(o0[j], mine) or (j < c and deq(o0[j], mine)):
++        if dgt(o0[j], mine) or (j < c and deq(o0[j], mine)):  # SABOTAGE w766-legendre: jnjnp_zeros from the largest candidate down
+             place += 1

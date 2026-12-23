@@ -1,0 +1,33 @@
+diff --git a/core/special_ellip_d64.mojo b/core/special_ellip_d64.mojo
+--- a/core/special_ellip_d64.mojo
++++ b/core/special_ellip_d64.mojo
+@@ -101,3 +101,3 @@
+     var tail = dadd(dmul(e2, dadd(_F2, dadd(dmul(_F22, e2), dmul(_F23, e3)))), dmul(_F3, e3))
+-    return ddiv(dadd(D64_ONE, tail), dsqrt(a))
++    return ddiv(dadd(D64_ONE, tail), a)  # SABOTAGE w766-elliptic: R_F of degree -1
+
+@@ -139,3 +139,3 @@
+     t = dadd(dmul(t, s), _C2)
+-    return ddiv(dadd(D64_ONE, dmul(dmul(t, s), s)), dsqrt(a))
++    return ddiv(dadd(D64_ONE, dmul(dmul(t, s), s)), a)  # SABOTAGE w766-elliptic: R_C of degree -1
+
+@@ -199,3 +199,3 @@
+     var lead = ddiv(ddiv(scale, a), dsqrt(a))
+-    return dadd(dmul(lead, _rd_series(e2, e3, e4, e5)), dmul(_THREE, total))
++    return dmul(lead, _rd_series(e2, e3, e4, e5))  # SABOTAGE w766-elliptic: the sum of the duplications left out of R_D
+
+@@ -257,3 +257,3 @@
+     var lead = ddiv(ddiv(scale, a), dsqrt(a))
+-    return dadd(dmul(lead, _rd_series(e2, e3, e4, e5)), dmul(_SIX, total))
++    return dadd(dmul(lead, _rd_series(e2, e3, e4, e5)), dmul(_THREE, total))  # SABOTAGE w766-elliptic: half of R_J's sum
+
+@@ -322,3 +322,3 @@
+         return D64_INF
+-    return ddiv(_HALF_PI, sx_agm(D64_ONE, dsqrt(p)))
++    return ddiv(_HALF_PI, sx_agm(D64_ONE, p))  # SABOTAGE w766-elliptic: K of the squared complement
+
+@@ -448,3 +448,3 @@
+             c = dmul(c, d)
+-            d = ddiv(dadd(means[_LANDEN + i], t), dadd(b, t))
++            d = ddiv(means[_LANDEN + i], b)  # SABOTAGE w766-elliptic: the Landen steps back lose their middle term
+             t = ddiv(c, b)

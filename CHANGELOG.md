@@ -1030,6 +1030,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (`jv`, `jn`, `yv`, `iv`, `kv`, the scaled `jve`, `yve`, `ive`, `kve`, and `j0`, `j1`, `y0`, `y1`, `yn`, `i0e`, `i1`,
   `i1e`, `k0`, `k1`, `kn`, `k0e`, `k1e`), at large orders and arguments too. `exact=True` of the counting functions
   returns int64, and `wofz`, `erfcx`, `erfi` and `dawsn` take complex arguments.
+- **Ninety-eight more functions of `special`**, on the same terms: elliptic integrals and Jacobi's functions (`ellipk`
+  to `ellipj`, Carlson's `elliprc` to `elliprj`); the orthogonal polynomials `eval_*` and the Gauss rules `roots_*`,
+  each node found by itself; `hyp0f1`, `hyp1f1`, `hyp2f1`, `hyperu`; the associated Legendre functions and spherical
+  harmonics (`lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y` and their `_all` forms); the Bessel
+  functions' derivatives, the Hankel, spherical Bessel, Airy and Struve functions and the zeros; `bdtr`, `nbdtr`, `pdtr`
+  and their complements and inverses, `kolmogorov`, `smirnov`, `owens_t`; `boxcox` and its kin, `lambertw` (complex, any
+  branch), `wrightomega`, `zetac`, `bernoulli` and `euler`. The elliptic filter design runs on the same integrals, which
+  changes its last bits.
+- **Thirty-three more functions of `special`**: the Kelvin functions (`ber`, `bei`, `ker`, `kei`, their derivatives,
+  `kelvin`); the integrals `itj0y0`, `it2j0y0`, `iti0k0`, `it2i0k0`, `itstruve0`, `it2struve0`, `itmodstruve0` and
+  `besselpoly`; `lqn`; `jnjnp_zeros`; `stirling2`, with int64 `exact=True`; Mathieu's functions (`mathieu_a`, `mathieu_b`,
+  `mathieu_cem`, `mathieu_sem`); the spheroidal wave functions of the first kind (`pro_cv`, `obl_cv`, `pro_ang1`,
+  `obl_ang1`, `pro_rad1`, `obl_rad1`); the parabolic cylinder functions (`pbdv`, `pbvv`, `pbwa`). `sph_harm_y` answers its
+  gradient and Hessian with `diff_n`. `hyp2f1` past its branch point answers the real part of the function.
+  `roots_legendre`, `integrate.fixed_quad` and the Gauss grid of the spherical harmonic transforms take their nodes from
+  one body, exact to the last places beside the ends of the interval, which changes their last bits.
 - **`gammaln`, `digamma` and `gammaincc` keep their digits where their values are small:** `gammaln` beside 1 and 2,
   `digamma` beside its zeros 1.4616 and -0.5041, and `gammaincc` at a small shape and argument, whose value also changes
   in the last bits in the chi-square and gamma tails that call it.

@@ -488,7 +488,29 @@ NOT_MEASURED = (
                     "dawsn", "wofz", "voigt_profile", "fresnel", "kl_div", "huber", "pseudo_huber", "cbrt", "exp2",
                     "exp10", "cosm1", "powm1", "sinc", "exprel", "sindg", "cosdg", "tandg", "cotdg", "radian", "agm",
                     "expi", "exp1", "expn", "shichi", "sici", "spence", "jv", "jve", "jn", "yv", "yve", "yn", "iv",
-                    "ive", "kv", "kve", "kn", "j0", "j1", "y0", "y1", "i0e", "i1", "i1e", "k0", "k1", "k0e", "k1e")],
+                    "ive", "kv", "kve", "kn", "j0", "j1", "y0", "y1", "i0e", "i1", "i1e", "k0", "k1", "k0e", "k1e",
+                    # lane w766: special_elliptic.json, special_orthogonal.json, special_hypergeometric.json
+                    "ellipk", "ellipkm1", "ellipkinc", "ellipe", "ellipeinc", "ellipj", "elliprc", "elliprd",
+                    "elliprf", "elliprg", "elliprj", "eval_legendre", "eval_sh_legendre", "eval_chebyt",
+                    "eval_chebyc", "eval_sh_chebyt", "eval_chebyu", "eval_chebys", "eval_sh_chebyu", "eval_jacobi",
+                    "eval_sh_jacobi", "eval_gegenbauer", "eval_laguerre", "eval_genlaguerre", "eval_hermite",
+                    "eval_hermitenorm", "hyp0f1", "hyp1f1", "hyp2f1", "hyperu", "roots_jacobi", "roots_gegenbauer",
+                    "roots_genlaguerre", "roots_laguerre", "roots_hermite", "roots_hermitenorm", "roots_chebyt",
+                    "roots_chebyu",
+                    # and special_bessel_more.json, special_distribution.json, special_legendre.json
+                    "jvp", "yvp", "ivp", "kvp", "hankel1", "hankel1e", "hankel2", "hankel2e", "h1vp", "h2vp",
+                    "spherical_jn", "spherical_yn", "spherical_in", "spherical_kn", "airy", "airye", "struve",
+                    "modstruve", "jn_zeros", "jnp_zeros", "yn_zeros", "ynp_zeros", "jnyn_zeros", "y0_zeros",
+                    "y1_zeros", "y1p_zeros", "ai_zeros", "bi_zeros", "bdtr", "bdtrc", "bdtri", "nbdtr", "nbdtrc",
+                    "nbdtri", "pdtr", "pdtrc", "pdtri", "kolmogorov", "kolmogi", "smirnov", "smirnovi", "owens_t",
+                    "boxcox", "boxcox1p", "inv_boxcox", "inv_boxcox1p", "zetac", "wrightomega", "lambertw",
+                    "bernoulli", "euler", "lpmv", "legendre_p", "legendre_p_all", "assoc_legendre_p",
+                    "assoc_legendre_p_all", "sph_legendre_p", "sph_legendre_p_all", "sph_harm_y", "sph_harm_y_all",
+                    # lane w766a: special_kelvin.json, special_wave.json
+                    "lqn", "ber", "bei", "ker", "kei", "berp", "beip", "kerp", "keip", "kelvin", "itj0y0", "it2j0y0",
+                    "iti0k0", "it2i0k0", "itstruve0", "it2struve0", "itmodstruve0", "besselpoly", "jnjnp_zeros",
+                    "stirling2", "mathieu_a", "mathieu_b", "mathieu_cem", "mathieu_sem", "pro_cv", "obl_cv",
+                    "pro_ang1", "obl_ang1", "pro_rad1", "obl_rad1", "pbdv", "pbvv", "pbwa")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,

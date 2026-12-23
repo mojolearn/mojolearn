@@ -1,11 +1,11 @@
 {
   "module": "special",
   "source": "lane w751 (2026-12-23; the Gauss nodes of capability tasks C16 and C19c, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.special's roots_legendre (scipy 1.18.1: special/_orthogonal.py), the rule integrate.fixed_quad applies, exposed. The other roots_* families are task C19c's.",
-  "note": "Operation 10 of mojolearn.integrate.functions.v1 (optimize/quad_fn_entry.mojo `_roots_legendre`): the body is integrate.fixed_quad's own rule (optimize/quad_cells.mojo `_legendre`), one node a unit on the column, float64 words.",
+  "note": "Operation 10 of mojolearn.integrate.functions.v1 (optimize/quad_fn_entry.mojo `_roots_legendre`): the body is core/special_orth_d64.mojo `sx_nodes_legendre`, which integrate.fixed_quad's rule, roots_jacobi at alpha = beta = 0 and the Gauss grid of the spherical harmonic transforms call too; one node a unit on the column, float64 words.",
   "functions": [
     {
       "name": "roots_legendre",
-      "doc": "The nodes and weights of the Gauss-Legendre rule of n points on [-1, 1] (SciPy's roots_legendre), float64: the sum of w f(x) is the integral of f for every polynomial of degree 2 n - 1 or less. The nodes ascend and are symmetric about 0. mu=True also returns the sum of the weights, 2. Example: roots_legendre(2) gives nodes -0.57735027 and 0.57735027 and weights 1 and 1. Each node is found by itself, by Newton's steps on the polynomial, so every device gives the same bits.",
+      "doc": "The nodes and weights of the Gauss-Legendre rule of n points on [-1, 1] (SciPy's roots_legendre), float64: the sum of w f(x) is the integral of f for every polynomial of degree 2 n - 1 or less. The nodes ascend and are symmetric about 0. mu=True also returns the sum of the weights, 2. Example: roots_legendre(2) gives nodes -0.57735027 and 0.57735027 and weights 1 and 1. Each node is found by itself, by Newton's steps on the polynomial, so every device gives the same bits; the work grows with the square of n.",
       "signature": ["n", "mu", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.integrate.functions.v1", "operation": 10, "host": "optimize/quad_fn_entry.mojo integrate_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 88, "floats": 8},

@@ -1,0 +1,100 @@
+{
+  "module": "special",
+  "source": "lane w766 (2026-12-23; the Legendre row of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's associated Legendre functions and spherical harmonics, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo `_admit_stacked`). The bodies are core/special_legendre_d64.mojo's. Searched first: x_fft/sht_plan.mojo holds the transform's own float64 plan of the degree-ascending recurrence, not a function of an argument. SciPy 1.18 no longer has lpn, lpmn, clpmn or sph_harm; lqn is special_kelvin.json's.",
+  "note": "THE C FORM is special_elementwise.json's with fixed places: the degree operand 0, the order 1, the argument 2, the branch or phi address 4 (ints 42 .. 51); int 40 diff_n, int 41 norm. The derivatives, and an _all function's degrees and orders, are the result's leading axes.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 52, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "params": ["diff_n", "device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "float32 for a float32 argument array, else float64. Its first axis is the derivative's order, 0 to diff_n; an _all function's next axes are the degree, 0 to n, and the order, 0 to m and then -m to -1; then the broadcast shape of the arguments."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "n": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The degree, whole numbers not below 0 (of an _all function the highest, one number)."},
+      "m": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers (of an _all function the highest, one number)."},
+      "z": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number (SciPy also takes a complex one)."},
+      "theta": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The polar angle in radians, 0 to pi."},
+      "phi": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 42}, "extents_pack": {"int": 43}, "dtype_pack": {"int": 51}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The azimuthal angle in radians, broadcast with theta."},
+      "branch_cut": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 42}, "extents_pack": {"int": 43}, "dtype_pack": {"int": 51}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "2 for the function on |z| <= 1, whose cut is |z| > 1, 3 for the one on |z| >= 1, broadcast with z; None (the default) is SciPy's default 2."}
+    },
+    "params": {
+      "norm": {"type": "truthy", "default": false, "pack": {"int": 41}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "If True, multiply by sqrt((2 n + 1) (n - m)! / (2 (n + m)!))."},
+      "diff_n": {"type": "number", "default": 0, "pack": {"int": 40}, "integral_only": true, "kind_texts": ["", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer", "TypeError: diff_n must be a non-negative integer"], "stage": "construct", "value": "int", "doc": "The highest derivative returned, 0, 1 or 2."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "lpmv",
+      "doc": "The associated Legendre function of a whole order m and a real degree v on [-1, 1], with the phase (-1)^m, element by element over the broadcast arguments (scipy.special.lpmv). NaN for a fractional m and for |x| > 1. About 1e-14 relative away from its zeros for moderate m and v. Example: lpmv(1, 2.0, 0.5) is -1.299038105676658.",
+      "signature": ["m", "v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 152},
+      "arrays": [
+        {"name": "m", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers, an array of any rank or a number."},
+        {"name": "v", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The degree, real, broadcast with m."},
+        {"name": "x", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Argument in [-1, 1], broadcast with m."},
+        {"name": "out", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+      ],
+      "params": [
+        {"name": "where", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+        {"name": "casting", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
+        "device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every broadcast element: float32 when every array argument is float32, else float64. May hold NaN."}
+      ]
+    },
+    {
+      "name": "legendre_p",
+      "doc": "The Legendre polynomial P_n(z) of a whole degree and its first diff_n derivatives, over the broadcast arguments (scipy.special.legendre_p). The result's first axis has diff_n + 1 entries, the value and then the derivatives. Example: legendre_p(3, 0.5, diff_n=1) is [-0.4375, 0.375].",
+      "signature": ["n", "z", "*", "diff_n", "device"], "entry": {"operation": 153}, "arrays": ["n", "z"]
+    },
+    {
+      "name": "legendre_p_all",
+      "doc": "The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].",
+      "signature": ["n", "z", "*", "diff_n", "device"], "entry": {"operation": 154}, "arrays": ["n", "z"]
+    },
+    {
+      "name": "assoc_legendre_p",
+      "doc": "The associated Legendre polynomial of whole degree n and order m, (-1)^m (1 - z^2)^(m/2) times the m-th derivative of P_n, and its first diff_n derivatives in z, over the broadcast arguments (scipy.special.assoc_legendre_p). 0 for |m| > n. NaN where branch_cut's power of a negative number is not real. The size of the values passes float64's range for m above some 150. Example: assoc_legendre_p(2, 1, 0.5) is [-1.299038105676658].",
+      "signature": ["n", "m", "z", "*", "branch_cut", "norm", "diff_n", "device"], "entry": {"operation": 155}, "arrays": ["n", "m", "z", "branch_cut"], "params": ["norm", "diff_n", "device"]
+    },
+    {
+      "name": "assoc_legendre_p_all",
+      "doc": "The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p.",
+      "signature": ["n", "m", "z", "*", "branch_cut", "norm", "diff_n", "device"], "entry": {"operation": 156}, "arrays": ["n", "m", "z", "branch_cut"], "params": ["norm", "diff_n", "device"]
+    },
+    {
+      "name": "sph_legendre_p",
+      "doc": "The spherical Legendre polynomial, sqrt((2 n + 1) (n - m)! / (4 pi (n + m)!)) times the associated Legendre polynomial of cos(theta), and its first diff_n derivatives in theta, over the broadcast arguments (scipy.special.sph_legendre_p). 0 for |m| > n. About 1e-15 times a small power of n, for degrees up to 10^6. Example: sph_legendre_p(1, 0, 0.0) is [sqrt(3 / (4 pi))] = [0.4886025119029199].",
+      "signature": ["n", "m", "theta", "*", "diff_n", "device"], "entry": {"operation": 157}, "arrays": ["n", "m", "theta"]
+    },
+    {
+      "name": "sph_legendre_p_all",
+      "doc": "The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. As sph_legendre_p.",
+      "signature": ["n", "m", "theta", "*", "diff_n", "device"], "entry": {"operation": 158}, "arrays": ["n", "m", "theta"]
+    },
+    {
+      "name": "sph_harm_y",
+      "doc": "The spherical harmonic Y_n^m(theta, phi), theta the polar and phi the azimuthal angle, complex, over the broadcast arguments (scipy.special.sph_harm_y). With diff_n 1 or 2 also its gradient in (theta, phi), of shape (..., 2), and with diff_n 2 its Hessian, of shape (..., 2, 2), as SciPy returns them. As sph_legendre_p. Example: sph_harm_y(0, 0, 0.0, 0.0) is 0.28209479177387814+0j.",
+      "signature": ["n", "m", "theta", "phi", "*", "diff_n", "device"], "entry": {"operation": 159}, "arrays": ["n", "m", "theta", "phi"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "complex64 when theta's and phi's arrays are float32, else complex128, of the broadcast shape."},
+        {"name": "gradient", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 1 or 2: the derivatives in theta and in phi along the last axis, of the result's dtype."},
+        {"name": "hessian", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 2: the second derivatives, [[theta theta, theta phi], [phi theta, phi phi]] along the last two axes, of the result's dtype."}
+      ]
+    },
+    {
+      "name": "sph_harm_y_all",
+      "doc": "The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y.",
+      "signature": ["n", "m", "theta", "phi", "*", "diff_n", "device"], "entry": {"operation": 160}, "arrays": ["n", "m", "theta", "phi"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "complex64 when theta's and phi's arrays are float32, else complex128."},
+        {"name": "gradient", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 1 or 2: the derivatives in theta and in phi along the last axis, of the result's dtype."},
+        {"name": "hessian", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With diff_n 2: the second derivatives, [[theta theta, theta phi], [phi theta, phi phi]] along the last two axes, of the result's dtype."}
+      ]
+    }
+  ]
+}

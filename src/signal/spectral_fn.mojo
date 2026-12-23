@@ -21,6 +21,7 @@ slice Z[0:] is the whole spectrum), and a band that ends at 0 selects nothing; h
 
 CARE: once per call. No state."""
 from std.math import ceil
+from core.atan_d64 import datan2_words
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
 from signal.fn_entry import _fast_len
@@ -35,7 +36,6 @@ from signal.spectral_work import (
     SC_RESAMPLED, SC_SIZE, SpectralWork,
 )
 from x_fft.fft_plan import FFT_MAX_N
-from x_fft.r2r_body import datan2_words
 
 
 # ---------------------------------------------------------------- lines and tables

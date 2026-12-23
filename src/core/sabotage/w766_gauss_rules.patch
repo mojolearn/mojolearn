@@ -1,0 +1,22 @@
+diff --git a/core/special_orth_d64.mojo b/core/special_orth_d64.mojo
+--- a/core/special_orth_d64.mojo
++++ b/core/special_orth_d64.mojo
+@@ -303,3 +303,3 @@
+         var next = dsub(dmul(dsub(x, _diagonal[KIND](k, a, b)), here), dmul(side, before))
+-        total = dadd(total, dmul(here, here))
++        total = dadd(total, here)  # SABOTAGE w766-gauss-rules: the weights' sum is of the values, not their squares
+         if k == n - 1:
+@@ -361,3 +361,3 @@
+     var last = px_laguerre_pair(n, b, x)
+-    var weight = ddiv(ddiv(dmul(factor, x), last[1]), last[1])
++    var weight = ddiv(dmul(factor, x), last[1])  # SABOTAGE w766-gauss-rules: one difference for its square
+     return SIMD[DType.uint64, 2](x, px_grown(weight, -2 * dto_int(last[2])))
+@@ -369,3 +369,3 @@
+         return SIMD[DType.uint64, 2](
+-            dsinpi(ddiv(dfrom_int(2 * i + 1 - n), dfrom_int(2 * n))), ddiv(D64_PI, dfrom_int(n)))
++            dsinpi(ddiv(dfrom_int(2 * i + 1 - n), dfrom_int(2 * n))), ddiv(D64_PI, dfrom_int(n + 1)))  # SABOTAGE w766-gauss-rules
+     var under = dfrom_int(n + 1)
+@@ -373,2 +373,2 @@
+     var s = dsinpi(turn)
+-    return SIMD[DType.uint64, 2](dcospi(turn), ddiv(dmul(D64_PI, dmul(s, s)), under))
++    return SIMD[DType.uint64, 2](dcospi(turn), ddiv(dmul(D64_PI, s), under))  # SABOTAGE w766-gauss-rules

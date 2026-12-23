@@ -45,8 +45,32 @@ These follow the same rules:
 | Exponential and trigonometric integrals | `expi`, `exp1`, `expn`, `shichi`, `sici`, `spence` |
 | Bessel functions of any real order | `jv` (also `jn`), `yv`, `iv`, `kv`; scaled `jve`, `yve`, `ive`, `kve` |
 | Bessel functions of a whole order | `j0`, `j1`, `y0`, `y1`, `yn`, `i1`, `k0`, `k1`, `kn`; scaled `i0e`, `i1e`, `k0e`, `k1e` |
+| Derivatives and Hankel functions | `jvp`, `yvp`, `ivp`, `kvp`, `h1vp`, `h2vp`; `hankel1`, `hankel2`, scaled `hankel1e`, `hankel2e` |
+| Spherical Bessel functions | `spherical_jn`, `spherical_yn`, `spherical_in`, `spherical_kn` |
+| Airy and Struve functions | `airy`, `airye`, `struve`, `modstruve` |
+| Kelvin functions | `ber`, `bei`, `ker`, `kei`, `kelvin`; derivatives `berp`, `beip`, `kerp`, `keip` |
+| Integrals of Bessel and Struve functions | `itj0y0`, `it2j0y0`, `iti0k0`, `it2i0k0`, `itstruve0`, `it2struve0`, `itmodstruve0`, `besselpoly` |
+| Mathieu functions | `mathieu_a`, `mathieu_b`, `mathieu_cem`, `mathieu_sem` |
+| Spheroidal wave functions | `pro_cv`, `pro_ang1`, `pro_rad1`, `obl_cv`, `obl_ang1`, `obl_rad1` |
+| Parabolic cylinder functions | `pbdv`, `pbvv`, `pbwa` |
+| Zeros | `jn_zeros`, `jnp_zeros`, `yn_zeros`, `ynp_zeros`, `jnyn_zeros`, `jnjnp_zeros`, `y0_zeros`, `y1_zeros`, `y1p_zeros`, `ai_zeros`, `bi_zeros` |
+| Elliptic integrals and functions | `ellipk`, `ellipkm1`, `ellipkinc`, `ellipe`, `ellipeinc`, `ellipj`; Carlson's `elliprc`, `elliprd`, `elliprf`, `elliprg`, `elliprj` |
+| Hypergeometric functions | `hyp0f1`, `hyp1f1`, `hyp2f1`, `hyperu` |
+| Orthogonal polynomials | `eval_legendre`, `eval_chebyt`, `eval_chebyu`, `eval_chebyc`, `eval_chebys`, `eval_jacobi`, `eval_gegenbauer`, `eval_laguerre`, `eval_genlaguerre`, `eval_hermite`, `eval_hermitenorm`; shifted `eval_sh_legendre`, `eval_sh_chebyt`, `eval_sh_chebyu`, `eval_sh_jacobi` |
+| Gauss rules | `roots_legendre`, `roots_chebyt`, `roots_chebyu`, `roots_jacobi`, `roots_gegenbauer`, `roots_laguerre`, `roots_genlaguerre`, `roots_hermite`, `roots_hermitenorm` |
+| Legendre functions and spherical harmonics | `lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y`, and every degree and order with `legendre_p_all`, `assoc_legendre_p_all`, `sph_legendre_p_all`, `sph_harm_y_all`; the second kind `lqn` |
+| Discrete distributions | `bdtr`, `bdtrc`, `bdtri`, `nbdtr`, `nbdtrc`, `nbdtri`, `pdtr`, `pdtrc`, `pdtri` |
+| Kolmogorov, Smirnov, Owen | `kolmogorov`, `kolmogi`, `smirnov`, `smirnovi`, `owens_t` |
+| Box-Cox | `boxcox`, `boxcox1p`, `inv_boxcox`, `inv_boxcox1p` |
+| Others | `lambertw`, `wrightomega`, `zetac`, `bernoulli`, `euler`, `stirling2` |
 
 ```python
+special.ellipk(0.5)                           # 1.8540746773013719
+special.hyp2f1(1, 1, 2, 0.5)                  # 2 log(2)
+x, w = special.roots_hermite(20)              # nodes and weights of a Gauss rule
+special.legendre_p(3, 0.5, diff_n=1)          # P_3 and its derivative along the first axis
+special.sph_harm_y(2, 1, 0.3, 1.2)            # complex128
+special.lambertw(1.0)                         # 0.5671432904097838+0j
 special.gamma([0.5, 5.0])                     # sqrt(pi) and 4! = 24
 special.comb(52, 5)                           # 2598960.0
 special.comb(62, 31, exact=True)              # 465428353255261088, an int64
@@ -60,7 +84,7 @@ They are computed in float64, and a float32 call rounds that result once. Each f
 error bound. Whole-number results of `gamma`, `poch`, `comb`, `perm`, `binom` and the factorials are exact while they
 are below 2^53 (`gamma` and `factorial` up to 22!). `exact=True` of `comb`, `perm` and the factorials counts in whole
 numbers and returns int64; a count above 2^63 - 1 is refused, where SciPy's Python integers have no bound. Arguments
-are real; `wofz`, `erfcx`, `erfi` and `dawsn` also take complex ones, and answer a complex64 array for a complex64 one and
+are real; `wofz`, `erfcx`, `erfi`, `dawsn` and `lambertw` also take complex ones, and answer a complex64 array for a complex64 one and
 complex128 otherwise. The Bessel functions take any order and any argument, however large; the reference page of `jv`
 states the one range of orders (above 2^31) without an answer.
 

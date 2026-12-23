@@ -21,16 +21,18 @@ A leaf: no state, no allocation, no launch; no x_prep import but the cells' acce
 from std.memory import bitcast
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.d64_words import D64, dcanon
-from core.special_elem_eval import sx_eval, sx_is_complex, sx_results, sx_row, SX_END
+from core.special_elem_eval import sx_eval, sx_is_complex, sx_results, sx_row, SX_K1
 from x_prep.common import FP, IP, p
 
-#: the op words of the kind: one a public code of the table (0 names none)
-comptime SE_N = SX_END
+#: the op words of the kind: one a public code of the table (0 names none) up to k1, the last it had when the kind was made.
+#: The one-argument names added since (ellipk, ellipe .. of lane w766) are special's alone: core/schema/prep.json's
+#: `spellings_of` excepts them, so no stage kernel is built for them
+comptime SE_N = SX_K1 + 1
 
 
 def se_served(code: Int) -> Bool:
     """Public code `code` of the table has one argument and one real result (compile time, or once per construction)."""
-    if code < 1 or code >= SX_END:
+    if code < 1 or code >= SE_N:
         return False
     var row = sx_row(code)
     return row.given == 1 and sx_results(row.kernel) == 1 and not sx_is_complex(row.kernel)

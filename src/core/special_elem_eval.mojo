@@ -5,13 +5,16 @@ operation codes, each one's formula (`sx_eval[OP]`, a compile-time choice: one f
 AGENTS.md part 6) and the element step (`sx_element[OP]`) that the host loop and the device kernel of
 core/special_elem_entry.mojo both call, so the two columns run the same operations on the same words.
 
-The mathematics is core/special_gamma_d64.mojo, special_erf_d64.mojo, special_elem_d64.mojo and special_bessel_d64.mojo,
-all over binary64 words. A float32 call evaluates them on the exactly widened arguments and rounds once, as SciPy's
-float32 loops do, so its result is within half a unit in the last place of the float64 one.
+The mathematics is core/special_gamma_d64.mojo, special_erf_d64.mojo, special_elem_d64.mojo, special_bessel_d64.mojo and,
+of lane w766, special_ellip_d64.mojo, special_orth_d64.mojo, special_hyper_d64.mojo, special_bessel_more_d64.mojo,
+special_dist_d64.mojo and special_legendre_d64.mojo, all over binary64 words. A float32 call evaluates them on the exactly
+widened arguments and rounds once, as SciPy's float32 loops do, so its result is within half a unit in the last place of
+the float64 one.
 
 THE PLAN AND THE OPERANDS are core/special_tails_eval.mojo's (`_operand`: a slot's mode, dtype, strides, or its constant
-word), of which this table uses slots 0, 1 and 2. A public name whose function is another's at a fixed argument (j0 is jv
-of order 0, exp1 is expn of order 1, the scaled Bessel functions a flag) has a code past SX_KERNELS: `sx_row` answers the
+word), of which this table uses slots 0, 1 and 2, and slot 3 in the kernels of core/special_elem_wide.mojo (`sx_is_wide`:
+four operands, an index, or more than two results). A public name whose function is another's at a fixed argument (j0 is jv
+of order 0, exp1 is expn of order 1, the scaled Bessel functions a flag) has a code but no kernel: `sx_row` answers the
 kernel that serves it and the constant words of the slots its caller does not give.
 
 One operand that is complex (wofz, erfcx, erfi, dawsn): its elements are interleaved float32 or float64 pairs, its plan's
@@ -25,6 +28,9 @@ from core.special_elem_d64 import (
     sx_agm, sx_cbrt, sx_cosdg, sx_cosm1, sx_exp2, sx_exp10, sx_expi, sx_expn, sx_exprel, sx_huber, sx_kl_div, sx_powm1,
     sx_pseudo_huber, sx_radian, sx_shichi, sx_sici, sx_sinc, sx_sindg, sx_spence, sx_tandg,
 )
+from core.special_ellip_d64 import (
+    sx_ellipe, sx_ellipeinc, sx_ellipk, sx_ellipkinc, sx_rc, sx_rd, sx_rf, sx_rg,
+)
 from core.special_erf_d64 import (
     sx_dawsn, sx_dawsn_complex, sx_erfcinv, sx_erfcx, sx_erfcx_complex, sx_erfi, sx_erfi_complex, sx_erfinv, sx_fresnel,
     sx_voigt_profile, sx_wofz,
@@ -32,6 +38,17 @@ from core.special_erf_d64 import (
 from core.special_gamma_d64 import (
     sx_beta, sx_binom, sx_comb, sx_comb_exact, sx_factorialk, sx_factorialk_exact, sx_gamma, sx_gammasgn, sx_loggamma,
     sx_multigammaln, sx_multigammaln_refuses, sx_perm, sx_perm_exact, sx_poch, sx_rgamma, SX_NOT_WHOLE, SX_TOO_LARGE,
+)
+from core.special_bessel_more_d64 import sx_diff, sx_spherical, sx_struve, BD_I, BD_J, BD_K, BD_Y
+from core.special_cylinder_d64 import sx_stirling2_exact
+from core.special_dist_d64 import (
+    sx_bdtri, sx_boxcox, sx_kolmogi, sx_kolmogorov, sx_nbdtri, sx_owens_t, sx_pdtr, sx_pdtri, sx_smirnov, sx_smirnovi,
+    sx_wrightomega, sx_zetac,
+)
+from core.special_hyper_d64 import sx_hyp0f1, sx_hyp1f1, sx_hyperu
+from core.special_legendre_d64 import sx_lpmv
+from core.special_orth_d64 import (
+    sx_eval_chebyt, sx_eval_chebyu, sx_eval_gegenbauer, sx_eval_genlaguerre, sx_eval_hermite, sx_eval_legendre,
 )
 from core.special_tails_eval import TailsP, TP_DTYPE, TP_OPS, TP_OUT_F32, TD_F32, _operand
 
@@ -80,8 +97,7 @@ comptime SX_JV = 42
 comptime SX_YV = 43
 comptime SX_IV = 44
 comptime SX_KV = 45
-#: the codes with a kernel of their own are 1 .. SX_KERNELS - 1; the names below run one of them (`sx_row`)
-comptime SX_KERNELS = 46
+# a code has a kernel of its own where `sx_row` answers the code itself (`sx_is_kernel`); the others run another's
 comptime SX_FACTORIAL = 46
 comptime SX_FACTORIAL2 = 47
 comptime SX_EXP1 = 48
@@ -99,19 +115,169 @@ comptime SX_KVV = 59  # the public kv (SX_KV, 45, is the kernel's code, which th
 comptime SX_KVE = 60
 comptime SX_K0 = 61
 comptime SX_K1 = 62
-#: one past the public codes; the kernels below have no public code of their own: a call reaches them by an argument
-#: (exact=True, a complex z), chosen once at admission (`sx_exact_kernel`, `sx_complex_kernel`)
-comptime SX_END = 63
-comptime SX_COMB_EXACT = 63
-comptime SX_PERM_EXACT = 64
-comptime SX_FACTORIALK_EXACT = 65
-comptime SX_ERFCX_Z = 66
-comptime SX_ERFI_Z = 67
-comptime SX_DAWSN_Z = 68
-comptime SX_KERNEL_LIMIT = 69
+# lane w766: elliptic integrals and functions (core/special_ellip_d64.mojo)
+comptime SX_ELLIPK = 63
+comptime SX_ELLIPKM1 = 64
+comptime SX_ELLIPKINC = 65
+comptime SX_ELLIPE = 66
+comptime SX_ELLIPEINC = 67
+comptime SX_ELLIPJ = 68
+comptime SX_ELLIPRC = 69
+comptime SX_ELLIPRD = 70
+comptime SX_ELLIPRF = 71
+comptime SX_ELLIPRG = 72
+comptime SX_ELLIPRJ = 73
+# orthogonal polynomials (core/special_orth_d64.mojo)
+comptime SX_EVAL_LEGENDRE = 74
+comptime SX_EVAL_SH_LEGENDRE = 75
+comptime SX_EVAL_CHEBYT = 76
+comptime SX_EVAL_CHEBYC = 77
+comptime SX_EVAL_SH_CHEBYT = 78
+comptime SX_EVAL_CHEBYU = 79
+comptime SX_EVAL_CHEBYS = 80
+comptime SX_EVAL_SH_CHEBYU = 81
+comptime SX_EVAL_JACOBI = 82
+comptime SX_EVAL_SH_JACOBI = 83
+comptime SX_EVAL_GEGENBAUER = 84
+comptime SX_EVAL_LAGUERRE = 85
+comptime SX_EVAL_GENLAGUERRE = 86
+comptime SX_EVAL_HERMITE = 87
+comptime SX_EVAL_HERMITENORM = 88
+# hypergeometric functions (core/special_hyper_d64.mojo)
+comptime SX_HYP0F1 = 89
+comptime SX_HYP1F1 = 90
+comptime SX_HYP2F1 = 91
+comptime SX_HYPERU = 92
+# the Gauss rules: one element a node (`sx_is_indexed`)
+comptime SX_ROOTS_JACOBI = 93
+comptime SX_ROOTS_GEGENBAUER = 94
+comptime SX_ROOTS_GENLAGUERRE = 95
+comptime SX_ROOTS_LAGUERRE = 96
+comptime SX_ROOTS_HERMITE = 97
+comptime SX_ROOTS_HERMITENORM = 98
+comptime SX_ROOTS_CHEBYT = 99
+comptime SX_ROOTS_CHEBYU = 100
+# on the Bessel functions (core/special_bessel_more_d64.mojo)
+comptime SX_JVP = 101
+comptime SX_YVP = 102
+comptime SX_IVP = 103
+comptime SX_KVP = 104
+comptime SX_HANKEL1 = 105
+comptime SX_HANKEL1E = 106
+comptime SX_HANKEL2 = 107
+comptime SX_HANKEL2E = 108
+comptime SX_H1VP = 109
+comptime SX_H2VP = 110
+comptime SX_SPHERICAL_JN = 111
+comptime SX_SPHERICAL_YN = 112
+comptime SX_SPHERICAL_IN = 113
+comptime SX_SPHERICAL_KN = 114
+comptime SX_AIRY = 115
+comptime SX_AIRYE = 116
+comptime SX_STRUVE = 117
+comptime SX_MODSTRUVE = 118
+# their zeros: one element a zero (`sx_is_indexed`)
+comptime SX_JN_ZEROS = 119
+comptime SX_JNP_ZEROS = 120
+comptime SX_YN_ZEROS = 121
+comptime SX_YNP_ZEROS = 122
+comptime SX_JNYN_ZEROS = 123
+comptime SX_Y0_ZEROS = 124
+comptime SX_Y1_ZEROS = 125
+comptime SX_Y1P_ZEROS = 126
+comptime SX_AI_ZEROS = 127
+comptime SX_BI_ZEROS = 128
+# distribution functions and the rest (core/special_dist_d64.mojo)
+comptime SX_BDTR = 129
+comptime SX_BDTRC = 130
+comptime SX_BDTRI = 131
+comptime SX_NBDTR = 132
+comptime SX_NBDTRC = 133
+comptime SX_NBDTRI = 134
+comptime SX_PDTR = 135
+comptime SX_PDTRC = 136
+comptime SX_PDTRI = 137
+comptime SX_KOLMOGOROV = 138
+comptime SX_KOLMOGI = 139
+comptime SX_SMIRNOV = 140
+comptime SX_SMIRNOVI = 141
+comptime SX_OWENS_T = 142
+comptime SX_BOXCOX = 143
+comptime SX_BOXCOX1P = 144
+comptime SX_INV_BOXCOX = 145
+comptime SX_INV_BOXCOX1P = 146
+comptime SX_ZETAC = 147
+comptime SX_WRIGHTOMEGA = 148
+comptime SX_LAMBERTW = 149
+comptime SX_BERNOULLI = 150
+comptime SX_EULER = 151
+# associated Legendre functions (core/special_legendre_d64.mojo): the stacked ones answer one more axis (`sx_is_stacked`)
+comptime SX_LPMV = 152
+comptime SX_LEGENDRE_P = 153
+comptime SX_LEGENDRE_P_ALL = 154
+comptime SX_ASSOC_LEGENDRE_P = 155
+comptime SX_ASSOC_LEGENDRE_P_ALL = 156
+comptime SX_SPH_LEGENDRE_P = 157
+comptime SX_SPH_LEGENDRE_P_ALL = 158
+comptime SX_SPH_HARM_Y = 159
+comptime SX_SPH_HARM_Y_ALL = 160
+# lane w766a: the second Legendre functions (both answers stacked over the degrees), the Kelvin functions and the integrals
+# (core/special_kelvin_d64.mojo), jnjnp_zeros (two launches, core/special_elem_entry.mojo `_merged_zeros`)
+comptime SX_LQN = 161
+comptime SX_BER = 162
+comptime SX_BEI = 163
+comptime SX_KER = 164
+comptime SX_KEI = 165
+comptime SX_BERP = 166
+comptime SX_BEIP = 167
+comptime SX_KERP = 168
+comptime SX_KEIP = 169
+comptime SX_KELVIN = 170
+comptime SX_ITJ0Y0 = 171
+comptime SX_IT2J0Y0 = 172
+comptime SX_ITI0K0 = 173
+comptime SX_IT2I0K0 = 174
+comptime SX_ITSTRUVE0 = 175
+comptime SX_IT2STRUVE0 = 176
+comptime SX_ITMODSTRUVE0 = 177
+comptime SX_BESSELPOLY = 178
+comptime SX_JNJNP_ZEROS = 179
+# the Stirling numbers and the parabolic cylinder functions (core/special_cylinder_d64.mojo), Mathieu's and the spheroidal
+# functions (core/special_wave_d64.mojo)
+comptime SX_STIRLING2 = 180
+comptime SX_MATHIEU_A = 181
+comptime SX_MATHIEU_B = 182
+comptime SX_MATHIEU_CEM = 183
+comptime SX_MATHIEU_SEM = 184
+comptime SX_PRO_CV = 185
+comptime SX_OBL_CV = 186
+comptime SX_PRO_ANG1 = 187
+comptime SX_OBL_ANG1 = 188
+comptime SX_PRO_RAD1 = 189
+comptime SX_OBL_RAD1 = 190
+comptime SX_PBDV = 191
+comptime SX_PBVV = 192
+comptime SX_PBWA = 193
+#: one past the public codes
+comptime SX_END = 194
+#: the kernels from SX_INNER on have no public code of their own: a call reaches them by an argument (exact=True, a complex
+#: z), chosen once at admission (`sx_exact_kernel`, `sx_complex_kernel`)
+comptime SX_INNER = 1000
+comptime SX_COMB_EXACT = 1000
+comptime SX_PERM_EXACT = 1001
+comptime SX_FACTORIALK_EXACT = 1002
+comptime SX_ERFCX_Z = 1003
+comptime SX_ERFI_Z = 1004
+comptime SX_DAWSN_Z = 1005
+comptime SX_STIRLING2_EXACT = 1006
+#: jnjnp_zeros' two launches: a zero by its order, kind and number, and the order of a list of them
+comptime SX_ZERO_AT = 1007
+comptime SX_ZEROS_MERGE = 1008
+comptime SX_KERNEL_LIMIT = 1009
 
+comptime _THREE = UInt64(0x4008000000000000)
 #: the operands a function takes at most
-comptime SX_OPERANDS = 3
+comptime SX_OPERANDS = 4
 #: the plan's dtype words of a complex operand (beside TD_F64 and TD_F32)
 comptime SX_C64 = 3
 comptime SX_C128 = 4
@@ -129,6 +295,207 @@ struct SxRow(ImplicitlyCopyable, Movable):
     var word0: D64
     var word1: D64
     var word2: D64
+
+
+def _number_word(i: Int) -> D64:
+    """The binary64 word of i in 0 .. 7, read from a table: the compiler evaluates `sx_row`, which holds words alone."""
+    if i < 4:
+        if i < 2:
+            return D64_ONE if i == 1 else D64_ZERO
+        return D64_TWO if i == 2 else _THREE
+    return UInt64(0x4010000000000000) + UInt64(i - 4) * UInt64(0x0004000000000000)
+
+
+def _row_last(op: Int) -> SxRow:
+    """`_row_more` from SX_JVP on. Slot 2 of a derivative (jvp .. kvp, h1vp, h2vp, spherical_*) is the request's flag word; the
+    parameters of the sequences and of the stacked functions are put in their slots by the entry; a fourth constant word is
+    `sx_word3`'s."""
+    if op >= SX_HANKEL1 and op <= SX_HANKEL2E:  # the form: 0 H1, 1 H1 scaled, 2 H2, 3 H2 scaled
+        var form = D64_ZERO
+        if op == SX_HANKEL1E:
+            form = D64_ONE
+        elif op == SX_HANKEL2:
+            form = D64_TWO
+        elif op == SX_HANKEL2E:
+            form = _THREE
+        return SxRow(SX_HANKEL1, 2, 0, D64_ZERO, D64_ZERO, form)
+    if op == SX_H1VP or op == SX_H2VP:
+        return SxRow(SX_H1VP, 2, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_AIRY or op == SX_AIRYE:
+        return SxRow(SX_AIRY, 1, 0, D64_ZERO, D64_ONE if op == SX_AIRYE else D64_ZERO, D64_ZERO)
+    if op == SX_STRUVE or op == SX_MODSTRUVE:
+        return SxRow(SX_STRUVE, 2, 0, D64_ZERO, D64_ZERO, D64_ONE if op == SX_MODSTRUVE else D64_ZERO)
+    if op >= SX_JN_ZEROS and op <= SX_YNP_ZEROS:
+        return SxRow(SX_JN_ZEROS, 2, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op >= SX_Y0_ZEROS and op <= SX_Y1P_ZEROS:
+        return SxRow(SX_Y0_ZEROS, 1, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_AI_ZEROS or op == SX_BI_ZEROS:
+        return SxRow(SX_AI_ZEROS, 1, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_BERNOULLI or op == SX_EULER:
+        return SxRow(SX_BERNOULLI, 1, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_BDTR or op == SX_BDTRC:
+        return SxRow(SX_BDTR, 3, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_NBDTR or op == SX_NBDTRC:
+        return SxRow(SX_NBDTR, 3, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_PDTR or op == SX_PDTRC:
+        return SxRow(SX_PDTR, 2, 0, D64_ZERO, D64_ZERO, D64_ONE if op == SX_PDTRC else D64_ZERO)
+    if op >= SX_BOXCOX and op <= SX_INV_BOXCOX1P:  # the form of `sx_boxcox`
+        var form = D64_ZERO
+        if op == SX_BOXCOX1P:
+            form = D64_ONE
+        elif op == SX_INV_BOXCOX:
+            form = D64_TWO
+        elif op == SX_INV_BOXCOX1P:
+            form = _THREE
+        return SxRow(SX_BOXCOX, 2, 0, D64_ZERO, D64_ZERO, form)
+    if op >= SX_LEGENDRE_P and op <= SX_ASSOC_LEGENDRE_P_ALL:
+        return SxRow(SX_ASSOC_LEGENDRE_P, 0, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_SPH_LEGENDRE_P or op == SX_SPH_LEGENDRE_P_ALL:
+        return SxRow(SX_SPH_LEGENDRE_P, 0, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_SPH_HARM_Y or op == SX_SPH_HARM_Y_ALL:
+        return SxRow(SX_SPH_HARM_Y, 0, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op >= SX_BER and op <= SX_KEIP:  # which of the eight (core/special_kelvin_d64.mojo `sx_kelvin_parts`)
+        return SxRow(SX_BER, 1, 0, D64_ZERO, _number_word(op - SX_BER), D64_ZERO)
+    if op >= SX_ITJ0Y0 and op <= SX_IT2I0K0:
+        return SxRow(SX_ITJ0Y0, 1, 0, D64_ZERO, _number_word(op - SX_ITJ0Y0), D64_ZERO)
+    if op >= SX_ITSTRUVE0 and op <= SX_ITMODSTRUVE0:
+        return SxRow(SX_ITSTRUVE0, 1, 0, D64_ZERO, _number_word(op - SX_ITSTRUVE0), D64_ZERO)
+    if op == SX_MATHIEU_A or op == SX_MATHIEU_B:
+        return SxRow(SX_MATHIEU_A, 2, 0, D64_ZERO, D64_ZERO, D64_ONE if op == SX_MATHIEU_B else D64_ZERO)
+    if op == SX_MATHIEU_CEM or op == SX_MATHIEU_SEM:
+        return SxRow(SX_MATHIEU_CEM, 3, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_JNJNP_ZEROS:  # the first of its two launches (core/special_elem_entry.mojo `_merged_zeros`)
+        return SxRow(SX_ZERO_AT, 1, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_PRO_CV or op == SX_OBL_CV:
+        return SxRow(SX_PRO_CV, 3, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    var given = 2
+    if op == SX_KOLMOGOROV or op == SX_KOLMOGI or op == SX_ZETAC or op == SX_WRIGHTOMEGA or op == SX_KELVIN:
+        given = 1
+    elif op >= SX_PRO_ANG1 and op <= SX_OBL_RAD1:
+        given = 4
+    elif op == SX_BESSELPOLY:
+        given = 3
+    elif op == SX_BDTRI or op == SX_NBDTRI or op == SX_LAMBERTW or op == SX_LPMV:
+        given = 3
+    return SxRow(op, given, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+
+
+def sx_word3(op: Int) -> D64:
+    """The constant word of slot 3: 1 for the second Hankel function's derivative, the upper sums, Mathieu's se and the oblate
+    characteristic value, else 0."""
+    var second = op == SX_H2VP or op == SX_BDTRC or op == SX_NBDTRC or op == SX_MATHIEU_SEM or op == SX_OBL_CV
+    return D64_ONE if second else D64_ZERO
+
+
+def _row_more(op: Int) -> SxRow:
+    """`sx_row` of lane w766's codes. A polynomial's form word (shifted, halved) and Hermite's factor stand in slot 2; the
+    rules' parameters are put in their slots by the entry (core/special_elem_entry.mojo `_admit_rule`)."""
+    if op == SX_ELLIPKM1:
+        return SxRow(SX_ELLIPK, 1, 0, D64_ZERO, D64_ONE, D64_ZERO)
+    if op == SX_EVAL_SH_LEGENDRE:
+        return SxRow(SX_EVAL_LEGENDRE, 2, 0, D64_ZERO, D64_ZERO, D64_ONE)
+    if op == SX_EVAL_CHEBYC:
+        return SxRow(SX_EVAL_CHEBYT, 2, 0, D64_ZERO, D64_ZERO, D64_ONE)
+    if op == SX_EVAL_SH_CHEBYT:
+        return SxRow(SX_EVAL_CHEBYT, 2, 0, D64_ZERO, D64_ZERO, D64_TWO)
+    if op == SX_EVAL_CHEBYS:
+        return SxRow(SX_EVAL_CHEBYU, 2, 0, D64_ZERO, D64_ZERO, D64_ONE)
+    if op == SX_EVAL_SH_CHEBYU:
+        return SxRow(SX_EVAL_CHEBYU, 2, 0, D64_ZERO, D64_ZERO, D64_TWO)
+    if op == SX_EVAL_HERMITE:
+        return SxRow(SX_EVAL_HERMITE, 2, 0, D64_ZERO, D64_ZERO, D64_TWO)
+    if op == SX_EVAL_HERMITENORM:
+        return SxRow(SX_EVAL_HERMITE, 2, 0, D64_ZERO, D64_ZERO, D64_ONE)
+    if op == SX_ROOTS_JACOBI or op == SX_ROOTS_GEGENBAUER:
+        return SxRow(SX_ROOTS_JACOBI, 3 if op == SX_ROOTS_JACOBI else 2, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_ROOTS_GENLAGUERRE or op == SX_ROOTS_LAGUERRE:
+        return SxRow(SX_ROOTS_GENLAGUERRE, 2 if op == SX_ROOTS_GENLAGUERRE else 1, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_ROOTS_HERMITE or op == SX_ROOTS_HERMITENORM:
+        return SxRow(SX_ROOTS_HERMITE, 1, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op == SX_ROOTS_CHEBYT or op == SX_ROOTS_CHEBYU:
+        return SxRow(SX_ROOTS_CHEBYT, 1, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+    if op >= SX_JVP:
+        return _row_last(op)
+    var given = 2
+    if op == SX_ELLIPK or op == SX_ELLIPE:
+        given = 1
+    elif (op == SX_ELLIPRD or op == SX_ELLIPRF or op == SX_ELLIPRG or op == SX_EVAL_GEGENBAUER
+            or op == SX_EVAL_GENLAGUERRE or op == SX_HYP1F1 or op == SX_HYPERU):
+        given = 3
+    elif op == SX_ELLIPRJ or op == SX_EVAL_JACOBI or op == SX_EVAL_SH_JACOBI or op == SX_HYP2F1:
+        given = 4
+    return SxRow(op, given, 0, D64_ZERO, D64_ZERO, D64_ZERO)
+
+
+def sx_is_kernel(op: Int) -> Bool:
+    """`op` has a kernel of its own (evaluated by the compiler, core/special_elem_entry.mojo `_run`)."""
+    return (op >= SX_INNER and op < SX_KERNEL_LIMIT) or (op > 0 and op < SX_END and sx_row(op).kernel == op)
+
+
+@always_inline
+def sx_is_rule(op: Int) -> Bool:
+    """Kernel `op` answers the nodes and weights of a Gauss rule."""
+    return op >= SX_ROOTS_JACOBI and op <= SX_ROOTS_CHEBYU
+
+
+@always_inline
+def sx_is_indexed(op: Int) -> Bool:
+    """Kernel `op` answers element i of a sequence its parameters define: a node of a Gauss rule, a zero, a number."""
+    return (sx_is_rule(op) or (op >= SX_JN_ZEROS and op <= SX_BI_ZEROS) or op == SX_BERNOULLI)
+
+
+@always_inline
+def sx_is_stacked(op: Int) -> Bool:
+    """Kernel `op` answers its derivatives, or every degree and order, along leading axes of the result."""
+    return op == SX_ASSOC_LEGENDRE_P or op == SX_SPH_LEGENDRE_P or op == SX_SPH_HARM_Y or op == SX_LQN
+
+
+@always_inline
+def sx_is_wide(op: Int) -> Bool:
+    """Kernel `op` takes four operands or an index, answers more than two results or complex ones from real operands, or is
+    stacked: it runs `sx_element_wide` (core/special_elem_wide.mojo) in place of `sx_element`."""
+    return (op == SX_ELLIPJ or op == SX_ELLIPRJ or op == SX_EVAL_JACOBI or op == SX_EVAL_SH_JACOBI or op == SX_HYP2F1
+            or op == SX_HANKEL1 or op == SX_H1VP or op == SX_AIRY or op == SX_BDTR or op == SX_NBDTR or op == SX_LAMBERTW
+            or (op >= SX_LQN and op < SX_END) or op == SX_ZERO_AT or op == SX_ZEROS_MERGE or sx_is_indexed(op)
+            or sx_is_stacked(op))
+
+
+#: one past the groups `sx_group` answers
+comptime SX_GROUPS = 13
+
+
+def sx_group(kernel: Int) -> Int:
+    """The device kernel that holds `kernel`'s element loop beside its family's (lane w766a): a group of functions is one
+    launch whose function word is compared once a thread, before its loop (core/special_elem_entry.mojo `k_special_group`),
+    so an element runs one formula fixed at compile time, as in a kernel of its own (AGENTS.md part 6: no kernel chooses
+    among formulas inside its arithmetic). A group is the functions that call the same bodies. 0: a kernel of its own, lane
+    w744's functions and the kernels that may refuse. (The Stirling numbers are a group alone: they hold a row of 152 words a
+    thread, a frame no other function should ask a device for.)"""
+    if kernel == SX_ZERO_AT or kernel == SX_ZEROS_MERGE:
+        return 6
+    if kernel < SX_ELLIPK or kernel >= SX_INNER:
+        return 0
+    if kernel <= SX_ELLIPRJ:
+        return 1
+    if kernel <= SX_EVAL_HERMITENORM:
+        return 2
+    if kernel <= SX_HYPERU:
+        return 3
+    if kernel <= SX_ROOTS_CHEBYU:
+        return 4
+    if kernel <= SX_MODSTRUVE:
+        return 5
+    if kernel <= SX_BI_ZEROS or kernel == SX_BERNOULLI:
+        return 6
+    if kernel <= SX_LAMBERTW:
+        return 7
+    if kernel <= SX_LQN:
+        return 8
+    if kernel <= SX_BESSELPOLY:
+        return 9
+    if kernel == SX_STIRLING2:
+        return 10
+    return 12 if kernel >= SX_PBDV else 11
 
 
 def sx_row(op: Int) -> SxRow:
@@ -167,6 +534,8 @@ def sx_row(op: Int) -> SxRow:
         return SxRow(SX_KV, 1, 1, D64_ZERO, D64_ZERO, D64_ZERO)
     if op == SX_K1:
         return SxRow(SX_KV, 1, 1, D64_ONE, D64_ZERO, D64_ZERO)
+    if op >= SX_ELLIPK:
+        return _row_more(op)
     var given = 1
     if op == SX_VOIGT_PROFILE or op == SX_RADIAN:
         given = 3
@@ -181,19 +550,25 @@ def sx_row(op: Int) -> SxRow:
 @always_inline
 def sx_results(op: Int) -> Int:
     """The arrays kernel `op` answers (a complex kernel's elements are one array)."""
-    return 2 if op == SX_FRESNEL or op == SX_SHICHI or op == SX_SICI else 1
+    if (op == SX_ELLIPJ or op == SX_AIRY or op == SX_JNYN_ZEROS or op == SX_AI_ZEROS or op == SX_KELVIN
+            or op == SX_ZEROS_MERGE):
+        return 4
+    if (op == SX_LQN or op == SX_ITJ0Y0 or op == SX_MATHIEU_CEM or (op >= SX_PRO_ANG1 and op <= SX_PBWA)):
+        return 2
+    return 2 if op == SX_FRESNEL or op == SX_SHICHI or op == SX_SICI or op == SX_Y0_ZEROS or sx_is_rule(op) else 1
 
 
 @always_inline
 def sx_is_complex(op: Int) -> Bool:
     """Kernel `op` answers complex elements."""
-    return op == SX_WOFZ or (op >= SX_ERFCX_Z and op <= SX_DAWSN_Z)
+    return (op == SX_WOFZ or (op >= SX_ERFCX_Z and op <= SX_DAWSN_Z) or op == SX_HANKEL1 or op == SX_H1VP
+            or op == SX_Y0_ZEROS or op == SX_LAMBERTW or op == SX_SPH_HARM_Y or op == SX_KELVIN)
 
 
 @always_inline
 def sx_is_exact(op: Int) -> Bool:
     """Kernel `op` answers int64 elements."""
-    return op >= SX_COMB_EXACT and op <= SX_FACTORIALK_EXACT
+    return (op >= SX_COMB_EXACT and op <= SX_FACTORIALK_EXACT) or op == SX_STIRLING2_EXACT
 
 
 @always_inline
@@ -203,14 +578,18 @@ def sx_has_flags(op: Int) -> Bool:
 
 
 def sx_exact_kernel(kernel: Int) -> Int:
-    """The int64 kernel of comb, perm and the factorials' float64 one."""
+    """The int64 kernel of comb, perm, stirling2 and the factorials' float64 one."""
+    if kernel == SX_STIRLING2:
+        return SX_STIRLING2_EXACT
     if kernel == SX_COMB:
         return SX_COMB_EXACT
     return SX_PERM_EXACT if kernel == SX_PERM else SX_FACTORIALK_EXACT
 
 
 def sx_complex_kernel(kernel: Int) -> Int:
-    """The kernel a complex argument takes instead of `kernel` (itself for wofz), 0 where there is none."""
+    """The kernel a complex argument takes instead of `kernel` (itself for wofz and lambertw), 0 where there is none."""
+    if kernel == SX_LAMBERTW:
+        return kernel
     if kernel == SX_ERFCX:
         return SX_ERFCX_Z
     if kernel == SX_ERFI:
@@ -322,12 +701,94 @@ def sx_eval[OP: Int](a: D64, b: D64, c: D64) -> SIMD[DType.uint64, 2]:
         return sx_perm_exact(a, b)
     elif OP == SX_FACTORIALK_EXACT:
         return sx_factorialk_exact(a, b)
+    elif OP == SX_STIRLING2_EXACT:
+        return sx_stirling2_exact(a, b)
     elif OP == SX_ERFCX_Z:
         return sx_erfcx_complex(a, b)
     elif OP == SX_ERFI_Z:
         return sx_erfi_complex(a, b)
     elif OP == SX_DAWSN_Z:
         return sx_dawsn_complex(a, b)
+    elif OP == SX_ELLIPK:
+        return _one(sx_ellipk(a, b))
+    elif OP == SX_ELLIPKINC:
+        return _one(sx_ellipkinc(a, b))
+    elif OP == SX_ELLIPE:
+        return _one(sx_ellipe(a))
+    elif OP == SX_ELLIPEINC:
+        return _one(sx_ellipeinc(a, b))
+    elif OP == SX_ELLIPRC:
+        return _one(sx_rc(a, b))
+    elif OP == SX_ELLIPRD:
+        return _one(sx_rd(a, b, c))
+    elif OP == SX_ELLIPRF:
+        return _one(sx_rf(a, b, c))
+    elif OP == SX_ELLIPRG:
+        return _one(sx_rg(a, b, c))
+    elif OP == SX_EVAL_LEGENDRE:
+        return _one(sx_eval_legendre(a, b, c))
+    elif OP == SX_EVAL_CHEBYT:
+        return _one(sx_eval_chebyt(a, b, c))
+    elif OP == SX_EVAL_CHEBYU:
+        return _one(sx_eval_chebyu(a, b, c))
+    elif OP == SX_EVAL_GEGENBAUER:
+        return _one(sx_eval_gegenbauer(a, b, c))
+    elif OP == SX_EVAL_LAGUERRE:
+        return _one(sx_eval_genlaguerre(a, D64_ZERO, b))
+    elif OP == SX_EVAL_GENLAGUERRE:
+        return _one(sx_eval_genlaguerre(a, b, c))
+    elif OP == SX_EVAL_HERMITE:
+        return _one(sx_eval_hermite(a, b, c))
+    elif OP == SX_HYP0F1:
+        return _one(sx_hyp0f1(a, b))
+    elif OP == SX_HYP1F1:
+        return _one(sx_hyp1f1(a, b, c))
+    elif OP == SX_HYPERU:
+        return _one(sx_hyperu(a, b, c))
+    elif OP == SX_JVP:
+        return _one(sx_diff[BD_J](a, b, c))
+    elif OP == SX_YVP:
+        return _one(sx_diff[BD_Y](a, b, c))
+    elif OP == SX_IVP:
+        return _one(sx_diff[BD_I](a, b, c))
+    elif OP == SX_KVP:
+        return _one(sx_diff[BD_K](a, b, c))
+    elif OP == SX_SPHERICAL_JN:
+        return _one(sx_spherical[BD_J](a, b, c))
+    elif OP == SX_SPHERICAL_YN:
+        return _one(sx_spherical[BD_Y](a, b, c))
+    elif OP == SX_SPHERICAL_IN:
+        return _one(sx_spherical[BD_I](a, b, c))
+    elif OP == SX_SPHERICAL_KN:
+        return _one(sx_spherical[BD_K](a, b, c))
+    elif OP == SX_STRUVE:
+        return _one(sx_struve(a, b, c))
+    elif OP == SX_BDTRI:
+        return _one(sx_bdtri(a, b, c))
+    elif OP == SX_NBDTRI:
+        return _one(sx_nbdtri(a, b, c))
+    elif OP == SX_PDTR:
+        return _one(sx_pdtr(a, b, c))
+    elif OP == SX_PDTRI:
+        return _one(sx_pdtri(a, b))
+    elif OP == SX_KOLMOGOROV:
+        return _one(sx_kolmogorov(a))
+    elif OP == SX_KOLMOGI:
+        return _one(sx_kolmogi(a))
+    elif OP == SX_SMIRNOV:
+        return _one(sx_smirnov(a, b))
+    elif OP == SX_SMIRNOVI:
+        return _one(sx_smirnovi(a, b))
+    elif OP == SX_OWENS_T:
+        return _one(sx_owens_t(a, b))
+    elif OP == SX_BOXCOX:
+        return _one(sx_boxcox(a, b, c))
+    elif OP == SX_ZETAC:
+        return _one(sx_zetac(a))
+    elif OP == SX_WRIGHTOMEGA:
+        return _one(sx_wrightomega(a))
+    elif OP == SX_LPMV:
+        return _one(sx_lpmv(a, b, c))
     else:
         comptime assert OP == SX_KV, "core/special_elem_eval.mojo: unknown operation"
         return _one(sx_kv(a, b, c))
