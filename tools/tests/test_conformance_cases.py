@@ -932,6 +932,21 @@ def test_default_method_case_on_a_listed_recipe_keeps_the_recipe_and_says_so():
     assert any("default call on a recipe-made model 2 (classes: Reg" in line for line in report["lines"])
 
 
+def test_a_listed_example_of_an_optional_param_reaches_the_call():
+    # lane w720: a param required under one of two names (torch's dim or NumPy's axis) is marked required under neither;
+    # its listed example is the call's value, and the other name is omitted
+    manifest = copy.deepcopy(DEFAULT_MANIFEST)
+    manifest["estimators"][0]["methods"][1]["params"] = [{"name": "dim", "value": "int|None", "default": None},
+                                                         {"name": "axis", "value": "int|None", "default": None}]
+    listed = {"functions": {"m.reads": "reads a file"}, "methods": {},
+              "examples": {"Reg.predict": {"values": {"dim": {"kind": "int", "integer": 1}}}}}
+    records = {r["name"]: r for r in cc.default_records(manifest, copy.deepcopy(DEFAULT_MEMBER),
+                                                        copy.deepcopy(DEFAULT_FUNCTIONS), [], DEFAULT_PRESENCE, listed)}
+    assert cc.DEFAULT_REPORT["problems"] == [], cc.DEFAULT_REPORT["problems"]
+    call = records["m__reg__predict"]["calls"][-1]
+    assert [(v["key"], v["integer"]) for v in call["values"]] == [("dim", 1)]
+
+
 def test_a_listed_entry_that_now_has_a_case_or_keeps_no_recipe_is_a_problem():
     listed = {"functions": {"m.reads": "reads a file", "m.f": "said to need a file"}, "methods": {},
               "recipe": {"Clf": "said not to fit"}}
