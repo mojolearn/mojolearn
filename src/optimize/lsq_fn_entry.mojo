@@ -27,7 +27,7 @@ from core.fn_f5_shared import (
 )
 from core.host_finite_scan import host_all_finite_f32
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_where, opt_shape, opt_objective_plan

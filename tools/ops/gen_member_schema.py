@@ -7846,20 +7846,21 @@ def stale_rows(outputs):
 
 
 NOTICES = SRC / "core" / "member_notices.mojo"
-NOTICE_TEXT = SRC / "core" / "member_notice_text.mojo"
+#: the categories, apart from the renderer of the codes (core/member_notice_text.mojo) since lane w755
+NOTICE_CATEGORY = SRC / "core" / "member_notice_category.mojo"
 
 
 def notice_lines():
     """The fit notices' C constants (lane RECONCILE; the DECISIONS audit's NEED): MOJOLEARN_NOTICE_<CODE> from
     core/member_notices.mojo (and MOJOLEARN_NOTICE_WORDS, the words of one notice in MOJOLEARN_BLOCK_NOTICES) and
-    MOJOLEARN_NOTICE_CATEGORY_<NAME> from core/member_notice_text.mojo, read from the core's own lines so the header
+    MOJOLEARN_NOTICE_CATEGORY_<NAME> from core/member_notice_category.mojo, read from the core's own lines so the header
     cannot drift; mojolearn_estimator_notice (W1) renders a state's notices as these categories and texts."""
     out = ["/* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples",
            " * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text",
            " * .mojo, the Python door's words) */"]
     found = 0
     codes = {}
-    for path, category in [(NOTICES, False)] + [(p, False) for p in notice_leaves()] + [(NOTICE_TEXT, True)]:
+    for path, category in [(NOTICES, False)] + [(p, False) for p in notice_leaves()] + [(NOTICE_CATEGORY, True)]:
         text = path.read_text() if path.exists() else ""
         for m in re.finditer(r"^comptime MEMBER_(NOTICE_\w+) = (\d+)", text, re.M):
             if m.group(1).startswith("NOTICE_CATEGORY_") != category:
@@ -7889,21 +7890,21 @@ def notice_leaves():
 
 
 def notice_category_words():
-    """{Python warning class: category code} of the core's notice categories, read from core/member_notice_text.mojo's
-    own lines (the MEMBER_NOTICE_CATEGORY_<NAME> codes and `member_notice_category_name`'s `if category ==
-    MEMBER_NOTICE_CATEGORY_<NAME>: return String("<Class>")` pairs), so the manifest's "notice_categories" cannot drift
-    from the core: the words an adapter prints or raises a warning as (the Lean and MATLAB C files' words header,
+    """{Python warning class: category code} of the core's notice categories, read from
+    core/member_notice_category.mojo's own lines (the MEMBER_NOTICE_CATEGORY_<NAME> codes and
+    `member_notice_category_name`'s `if category == MEMBER_NOTICE_CATEGORY_<NAME>: return String("<Class>")` pairs), so
+    the manifest's "notice_categories" cannot drift from the core: the words an adapter prints or raises a warning as (the Lean and MATLAB C files' words header,
     plan.c_words_header), never a table of the adapter's own."""
-    text = NOTICE_TEXT.read_text() if NOTICE_TEXT.exists() else ""
+    text = NOTICE_CATEGORY.read_text() if NOTICE_CATEGORY.exists() else ""
     codes = {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_(NOTICE_CATEGORY_\w+) = (\d+)", text,
                                                               re.M)}
     words = {}
     for m in re.finditer(r"if category == MEMBER_(NOTICE_CATEGORY_\w+):\s*\n\s*return String\(\"(\w+)\"\)", text):
         if m.group(1) not in codes:
-            raise SchemaError("core/member_notice_text.mojo names %s, which it does not declare" % m.group(1))
+            raise SchemaError("core/member_notice_category.mojo names %s, which it does not declare" % m.group(1))
         words[m.group(2)] = codes[m.group(1)]
     if not words or len(set(words.values())) != len(words):
-        raise SchemaError("core/member_notice_text.mojo `member_notice_category_name` names no category, or two "
+        raise SchemaError("core/member_notice_category.mojo `member_notice_category_name` names no category, or two "
                           "classes of one code")
     return words
 

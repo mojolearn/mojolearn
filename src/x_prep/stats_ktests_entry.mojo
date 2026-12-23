@@ -59,7 +59,7 @@ from core.env_switches import xprep_r3
 from core.fn_entry_kit import (
     FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_numbers, fn_table_call,
 )
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.msel_split_words import StResample
 from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER

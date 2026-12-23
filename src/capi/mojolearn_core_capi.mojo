@@ -413,7 +413,7 @@ from core.admission_feature_names import (
     feature_names_kept, feature_names_order, feature_names_reorder, feature_names_call_notice, FEATURE_NAMES_EXACT,
     FEATURE_NAMES_BY_NAME,
 )
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 # lane wire6 (core-verify-commands W-VC1): the verify subcommands' entry, published for its late-bound route row
 from core.member_late_entry import member_late_publish
 from core.function_rows_verify_commands import VERIFY_COMMANDS_LATE_KEY

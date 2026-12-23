@@ -36,9 +36,8 @@ from core.member_abi import (
 from core.member_labels import member_labels_encode_unlabeled
 from core.member_result import member_result_array
 from core.member_schema_text import schema_float_g
-from core.member_notice_text import (
-    member_notice_texts, MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER,
-)
+from core.member_notice_text import member_notice_texts
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER
 
 
 def _require(ok: Bool, message: String) raises:

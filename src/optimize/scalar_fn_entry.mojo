@@ -23,7 +23,7 @@ from core.fn_f5_shared import F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from optimize.fn_shared import (
