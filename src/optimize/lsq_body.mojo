@@ -148,39 +148,48 @@ struct LsqProblem(Movable):
     var cost_now: Float32
 
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int):
-        self.n = um_plan_header(plan, UH_D)
-        self.points = um_plan_header(plan, UH_OUTN)
-        self.slots = um_plan_header(plan, UH_SLOTS)
-        self.tasks = host_predict_task_count_work(self.n, self.n * len(plan))
-        self.weight = weight
-        self.form = LSQ_FORM_WHOLE
-        self.why = String("")
-        self.pp = List[Float32]()
+        var n = um_plan_header(plan, UH_D)
+        var points = um_plan_header(plan, UH_OUTN)
+        var slots = um_plan_header(plan, UH_SLOTS)
+        var tasks = host_predict_task_count_work(n, n * len(plan))
+        # the form: the point form wherever the plan has one and the weights do not couple the points
+        var form = LSQ_FORM_WHOLE
+        var why = String("")
+        var pp = List[Float32]()
         if weight == WEIGHT_LOWER:
-            self.why = String("sigma is a covariance matrix, which couples the data points")
+            why = String("sigma is a covariance matrix, which couples the data points")
         else:
             var point = um_point_plan(plan)
             if point.ok:
-                self.form = LSQ_FORM_POINT
-                self.pp = point.take()
+                form = LSQ_FORM_POINT
+                pp = point.take()
             else:
-                self.why = String("the program's residuals are not one expression a data point (") + point.why + ")"
-        self.reduced = (self.form == LSQ_FORM_POINT and self.points > self.n
-                        and self.n + 1 <= LSQ_QR_MOST_COLUMNS)
-        self.m = self.n + 1 if self.reduced else self.points
-        self.flags = (LSQ_HAS_Y if len(y) > 0 else 0) | (LSQ_HAS_W if weight == WEIGHT_ROWS else 0)
+                why = String("the program's residuals are not one expression a data point (") + point.why + String(")")
+        var whole = form == LSQ_FORM_WHOLE
+        var reduced = (not whole) and points > n and n + 1 <= LSQ_QR_MOST_COLUMNS
+        var flags = (LSQ_HAS_Y if len(y) > 0 else 0) | (LSQ_HAS_W if weight == WEIGHT_ROWS else 0)
+        self.n = n
+        self.points = points
+        self.m = n + 1 if reduced else points
+        self.slots = slots
+        self.tasks = tasks
+        self.weight = weight
+        self.form = form
+        self.why = why^
+        self.reduced = reduced
+        self.pp = pp^
+        self.flags = flags
         self.loss = LOSS_LINEAR
         self.f_scale = Float32(1)
         self.dev = LsqDevice()
-        var whole = self.form == LSQ_FORM_WHOLE
         self.plan = plan^
         self.y = y^
         self.w = w^
-        self.scr = List[Float32](length=2 * self.slots if whole else 1, fill=Float32(0))
-        self.tan = List[Float32](length=self.tasks * self.slots if whole else 1, fill=Float32(0))
-        self.r_now = List[Float32](length=self.points if whole else 1, fill=Float32(0))
-        self.r_try = List[Float32](length=self.points if whole else 1, fill=Float32(0))
-        self.rs = List[Float32](length=self.points + 3 if whole else 1, fill=Float32(0))
+        self.scr = List[Float32](length=(2 * slots) if whole else 1, fill=Float32(0))
+        self.tan = List[Float32](length=(tasks * slots) if whole else 1, fill=Float32(0))
+        self.r_now = List[Float32](length=points if whole else 1, fill=Float32(0))
+        self.r_try = List[Float32](length=points if whole else 1, fill=Float32(0))
+        self.rs = List[Float32](length=(points + 3) if whole else 1, fill=Float32(0))
         self.at_current = False
         self.cost_try = Float32(0)
         self.norm_try = Float32(0)

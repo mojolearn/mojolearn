@@ -31,9 +31,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   run; `svd_method='randomized'`, scikit-learn's default word, runs the randomized decomposition with
   `iterated_power` and `random_state` (with no seed the draws are fixed). A call that does not name the method is
   unchanged; one that names `'randomized'` used to get the exact decomposition.
-- **`optimize.nnls`** first reduces a problem with more rows than columns by one QR factorization, on the GPU in a
-  GPU installation; its results change in the last bits. With no more rows than columns it runs on the CPU and a
-  GPU installation says so in a notice, as **`optimize.least_squares` and `curve_fit`** do.
+- **`optimize.least_squares` and `curve_fit` read the data on the GPU in a GPU installation**: the residuals and
+  the exact Jacobian are computed one data point a thread, and the trust-region steps work on a small triangle of
+  the parameters' size. Their results change in the last bits. A program whose residuals are not one expression a
+  data point, and `curve_fit` with `sigma` given as a covariance matrix, still run on the CPU, and a GPU
+  installation says so in a notice with the reason.
+- **`optimize.nnls`** runs every pass over `A` on the GPU in a GPU installation (a problem with more rows than
+  columns is first reduced by one QR factorization); its results change in the last bits.
+- **`Leiden` and `PhenoGraph`: `'ModularityVertexPartition'` takes no resolution**, as in leidenalg; a resolution
+  other than 1 under that name raises ValueError (it used to run `'RBConfigurationVertexPartition'`'s quality).
 - **Names that share one computation say so**: `csgraph.shortest_path`'s `method`, `Isomap`'s `path_method`,
   `KMeans`' `'elkan'`, and `'lars'` / `'cd'` in the dictionary-learning estimators.
 

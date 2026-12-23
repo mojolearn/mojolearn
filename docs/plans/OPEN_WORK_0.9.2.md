@@ -444,23 +444,33 @@ function: on its RESULT's notices; a member: the fit notice `MEMBER_NOTICE_HOST_
 lane uses these words; none writes its own. Which solver ran: the reference's own field (`message`, `method`), in
 the words of `solver_ran_text` where a word left the choice to the library.
 
-- (owner: a lane the orchestrator opens; brief: this entry) `optimize.least_squares` and `curve_fit` on the device.
-  Today: host bodies in every library (`src/optimize/lsq_body.mojo`, `lsq_fn_entry.mojo`), and since w749 a GPU
-  library's result carries the notice. NOT DONE by audit w749a (it wrote `nnls` only, below). What stands in the
-  way: the user-model evaluator's device form is one thread a PROBLEM (`src/optimize/device.mojo` `opt_min_kernel`),
-  and these two need one thread a DATA POINT: the residual vector and the Jacobian's columns of `LsqProblem`
-  (`lsq_body.mojo:94`, `usermodel/eval.mojo` `um_outputs`, `um_jacobian_column`) as kernels over the m points.
-  Then, per iteration, R and Q^T r of [J | r] by the device QR `nnls` now uses (`x_decomp/linalg_public_device.mojo`
-  `device_qr_r`, bit for bit `host_qr_factor`), after which `_Region.step`, `_select_step` and the dogleg read only
-  the n x n triangle, n the parameters' count (they read J itself today: `_quadratic`, `_gradient`,
-  `_column_norms`, each a product over m to move onto R). The host column runs the same cells in the same order.
-  When it lands: delete the two notices in `lsq_fn_entry.mojo`.
-- (audit w749a, written, not compiled, not run) `optimize.nnls` with more rows than columns: one QR factorization
-  of [A | b] on the column's device (`lsq_fn_entry.mojo` `_nnls_reduced`), then the active set on the n x n
-  triangle (`nnls_solve` with the original row count and the tail). Left: a problem with NO MORE ROWS THAN COLUMNS
-  runs the old host body and a GPU library says so (`function_gpu_cases_w749.json`); it needs the wide
-  factorization (the QR of A^T) or a device dual and passive-set solve. No case requires the notice ABSENT on a
-  tall problem (the function cases have no such key in this lane's reading).
+- (lane w749b, written, not compiled, not run; owner of what is left: the audit lane of w749b)
+  `optimize.least_squares` and `curve_fit` on the device. `LsqProblem` (`src/optimize/lsq_body.mojo`) has a POINT
+  form: `usermodel/point.mojo` turns the residual program into a plan one thread evaluates for ONE data point (and
+  its n forward-mode derivatives); `optimize/lsq_device.mojo` runs a trial point's cost (one thread a point, then a
+  blocked sum of fixed order) and an accepted point's [J | r] (one thread a point) and reduces it by the tree's
+  device QR to the (n + 1) x (n + 1) triangle, the only words the trust-region drivers read; `optimize/lsq_point.mojo`
+  is the host twin of the same cells (`optimize/lsq_cells.mojo`) for a CPU library. The result's `fun` and `jac`
+  come home once. Bits change on both columns (the sums' order, the reduced model). LEFT, each with its notice kept
+  and its reason in the notice: (1) a program whose residuals are not one expression a data point (a sum or matrix
+  product ACROSS the residuals, a transpose of a per-point value, a value larger than the unknowns that is not one
+  word a residual: `usermodel/point.mojo` `um_point_plan`'s refusals) keeps the one-thread evaluator
+  (`lsq_body.mojo` `LsqProblem._residuals`); its device form is one thread a Jacobian column
+  (`usermodel/eval.mojo` `um_jacobian_column` as a kernel over a device scratch of the plan's S words), not
+  written; (2) `curve_fit(sigma=<covariance matrix>)` (`lsq_fn_entry.mojo` `_curve_fit`, WEIGHT_LOWER): the m x m
+  Cholesky (`opt_cholesky`) and the forward solves of r and of each Jacobian column (`lsq_body.mojo` `_weigh`,
+  `pmx_forward_solve`) need the cholesky family's device factor and triangular solve. Also left: no verify test
+  states the whole form's notice PRESENT on a GPU library only (a Session lane's oracle form takes
+  `{"name", "absent": true}` since this lane, not a column); a point problem's scratch is `2 T + 3` words a point
+  for a plan of T compact words, launched in ranges under `OPT_WS_WORDS`.
+- (audit w749a and lane w749b, written, not compiled, not run) `optimize.nnls`: a problem with more rows than
+  columns is reduced by one QR factorization of [A | b] on the column's device (`lsq_fn_entry.mojo`
+  `_nnls_reduced`), then the active set works on the n x n triangle. A problem with NO MORE ROWS THAN COLUMNS
+  (lane w749b) keeps A on the device, which answers the columns' norms, the dual A^T (b - A x) and each passive
+  set's QR (`lsq_body.mojo` `nnls_wide`, `optimize/nnls_device.mojo`, host twins beside the loop); its notice and
+  the GPU case that read it (`capi/tests/function_gpu_cases_w749.json`) are gone, and
+  `identity.fn-optimize-nnls-leaves` requires `notices` absent. Bits change for these shapes. Left: each passive
+  solve allocates its three device buffers (the QR's scratch depends on the set's size).
 - (owner: the audit lane of w747, which owns `src/optimize/optimize_fn_entry.mojo`) `optimize.linear_sum_assignment`
   (`_lsa`, near :1270) is a host body in every library over the caller's cost matrix and says nothing on a GPU
   library. It is sequential by nature (each augmenting path starts from the duals the last one left, and the
@@ -484,11 +494,21 @@ the words of `solver_ran_text` where a word left the choice to the library.
   have no `leaf_size` (scikit-learn's 30). `'auto'` is the brute-force search in every build without
   `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE` (the cost rule of `neighbor_auto_takes_tree`, wired for the neighbour
   estimators and LocalOutlierFactor only, unmeasured: section G).
-- (owner: the orchestrator, doubts left by audit w749a, each one read of a body) `TSNE(method='barnes_hut')`: the
-  refusal text says the repulsive forces are summed exactly, the doc does not; `Leiden`'s `objective_function`
-  names on one code (`ModularityVertexPartition` beside `RBConfigurationVertexPartition`: if `resolution` is
-  applied under the first it runs the second's quality); and the 14 inventory rows still judged from the schema
-  only (`~/mojolearn-evidence/w749/inventory_w749a.tsv`, last two rows).
+- (lane w749b: the rows audit w749a left judged from the schema only are read; the list with file:line is
+  `~/mojolearn-evidence/w749b/inventory_w749b.tsv`) Settled genuine or refused by their bodies: the linalg drivers,
+  LogisticRegression, CalibratedClassifierCV, PowerTransformer, ARIMA / GARCH / VAR, the HMM decoders, conformal,
+  the stats rank and test methods, hierarchy linkage, the matrix-function methods. Shared, with the sentence now in
+  the doc: `linalg.solve(assume_a='banded')`, `ridge_regression(solver='sag')` with an intercept, Ridge's
+  `solver_` (its 'lbfgs' is block principal pivoting), `knn_graph(method='ivf')` below 12,288 rows with default
+  lists and probes (it runs the exact search), `woe_binning`'s three exact solver names. TSNE's doubt is closed
+  (the doc says the repulsion is exact, scikit-learn's angle 0). FIXED: Leiden / PhenoGraph
+  'ModularityVertexPartition' ran RBConfiguration's quality under a resolution; it has its own code and refuses a
+  resolution other than 1 (`neighbors/neighbors_graph_run.mojo` `xn_leiden_named_quality`). DOUBTS for the
+  orchestrator: `linalg.svd`'s DEFAULT word 'gesdd' names LAPACK's divide and conquer and one-sided Jacobi runs
+  (only the refusal of 'gesvd' says so: the doc should, or the default word should be this library's own); the
+  12,288-row rule of `x_ann/knn_graph_plan.mojo` is a constant of the plan (2 * KG_PROBES * KG_ROWS_PER_LIST), not
+  examined against "No dimension targeting"; `stats.<continuous>.fit`'s method words are lane w745's branch
+  (`x_prep/stats_fit_entry.mojo` is not on `lane/w749`), not read.
 - (owner: the audit lane of w747) `QuantileRegressor(solver='highs')` runs ADMM on the quantile loss
   (`src/core/schema/xlinear.json`, the row's note; `src/x_linear/quantile.mojo`), which reaches the linear
   program's solution to `tol` and not exactly; the doc says so. With w747's dual simplex and interior-point bodies
