@@ -324,8 +324,8 @@ def _op_mean_shift(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) 
 def _op_spectral_clustering(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
     """spectral_clustering(affinity, *, n_clusters, n_components, eigen_solver, random_state, n_init, eigen_tol,
     assign_labels, verbose). ints 8 n_clusters, 9 10 n_components and its given flag, 11 12 random_state, 13 n_init,
-    14 eigen_tol is 'auto', 15 assign_labels (0 kmeans, 1 discretize, 2 cluster_qr); floats 0 eigen_tol. eigen_solver
-    is None only (the function row refuses another, as the class does)."""
+    14 eigen_tol is 'auto', 15 assign_labels (0 kmeans, 1 discretize, 2 cluster_qr), 16 eigen_solver (0 None or
+    'arpack', one solver; 1 'lobpcg'; lane w709); floats 0 eigen_tol."""
     var s = _Settings()
     s.put_text(String("affinity"), String("precomputed"))
     s.put_int(String("n_clusters"), fn_word_int(q, _I))
@@ -338,6 +338,8 @@ def _op_spectral_clustering(a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resul
         s.put_float(String("eigen_tol"), f[0])
     s.put_text(String("assign_labels"), _spelling(fn_word_int(q, _I + 7), [String("kmeans"), String("discretize"),
         String("cluster_qr")]))
+    if q[_I + 8] != 0:
+        s.put_text(String("eigen_solver"), String("lobpcg"))
     var form = EstimatorForm(String("SpectralClustering"), String("spectral_clustering"), s.keys, s.values)
     form.fit(_x(a, q), MemberMatrix(), MemberMatrix(), 0, MemberMatrix(), List[String](), List[SchemaValue]())
     form.attribute(String("labels_"), String("labels"), fields)

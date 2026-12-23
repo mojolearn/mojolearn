@@ -44,7 +44,7 @@ struct SpectralHostBackend(SpectralBackend):
             source, r.input.rows, r.input.features, r.options.clusters,
             r.options.components, r.options.initializations, r.options.neighbors,
             Float32(r.options.tolerance), UInt64(r.options.seed), result.labels,
-            result.embedding, result.state, r.options.keep_state,
+            result.embedding, result.state, r.options.keep_state, r.options.solver,
         )
 
     @staticmethod
@@ -54,7 +54,7 @@ struct SpectralHostBackend(SpectralBackend):
             rows, columns, values, r.input.rows, r.options.clusters, r.options.components,
             r.options.initializations, r.options.neighbors, Float32(r.options.tolerance),
             UInt64(r.options.seed), result.labels, result.embedding, result.state,
-            r.options.keep_state,
+            r.options.keep_state, r.options.solver,
         )
 
     @staticmethod
@@ -66,7 +66,7 @@ struct SpectralHostBackend(SpectralBackend):
         result.columns = host_spectral_embedding_dataset(
             source, r.input.rows, r.input.features, r.options.lanczos_components,
             r.options.neighbors, r.options.normalize_laplacian, r.options.drop_first,
-            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance),
+            UInt64(r.options.seed), result.embedding, Float32(r.options.tolerance), r.options.solver,
         )
 
     @staticmethod
@@ -75,7 +75,7 @@ struct SpectralHostBackend(SpectralBackend):
         result.columns = host_spectral_embedding_coo(
             rows, columns, values, r.input.rows, r.options.lanczos_components,
             r.options.normalize_laplacian, r.options.drop_first, UInt64(r.options.seed),
-            result.embedding, Float32(r.options.tolerance),
+            result.embedding, Float32(r.options.tolerance), r.options.solver,
         )
 
     @staticmethod

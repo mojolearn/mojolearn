@@ -26,6 +26,7 @@ from core.native_archive_writer import (
     archive_add_named, archive_f64_words,
 )
 from core.native_archive_reader import archive_f64  # (lane w695) a KMeans file's init_centers
+from core.native_archive_fields import native_archive_field_index  # (lane w709) SpectralClustering's eigen_solver
 from core.member_schema_types import SchemaValue  # (lane w695) an array init put back as the init value
 from core.member_lent import lent_len, lent_f64_ptr  # (lane w695) an array init's words read where they are
 from core.native_archive_write import NativeArchiveMember, archive_string
@@ -590,6 +591,10 @@ def archive_save_spectral(plan: MemberPlan, record: MemberSchemaRecord, state: I
     var seed_none = archive_named_value(record, String("random_state")).kind == SCHEMA_VALUE_NONE
     var meta: List[Int] = [archive_word_int(record, 1), Int(archive_f64_at(scalars, 0, est)), archive_word_int(record, 4),
                            archive_word_int(record, 3), archive_word_bits(record, 6), 1 if seed_none else 0, n, nf]
+    if archive_named_value(record, String("eigen_solver")).kind == SCHEMA_VALUE_TEXT:
+        # lane w709: eigen_solver, an optional member: a file without it (None, or written before it) loads as None, so
+        # the format keeps its version
+        archive_add_named(admitted, archive_string(String("eigen_solver"), _given_text(record, String("eigen_solver"))))
     return native_archive_spectral_members(admitted^, est, archive_is_fast(plan), archive_word(record, 5), meta)
 
 
@@ -616,6 +621,8 @@ def archive_load_spectral(members: List[NativeArchiveDecoded], index: Int) raise
     var affinity = archive_saved_text(members, String("affinity"))
     load.put(String("affinity"), archive_value_text(affinity))
     load.put(String("prediction_data"), archive_value_bool(True))
+    if native_archive_field_index(members, "eigen_solver") >= 0:
+        load.put(String("eigen_solver"), archive_value_text(archive_saved_text(members, String("eigen_solver"))))
     # THE TRAINING BLOCK FIRST (lane AUDIT-P3-S1; spectral/spectral_member.mojo `_import`: "the training block comes
     # first (it sets rows and features)"; the eigenvectors and the degree diagonal are sized by its rows), in the
     # order the Python package's own import of a loaded model makes (bindings/member_spectral_boundary_door.mojo

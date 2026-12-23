@@ -117,7 +117,6 @@ struct SpectralStateView(ImplicitlyCopyable, Movable):
     var diagonal: Int
     var centroids: Int
 
-@fieldwise_init
 struct SpectralFitOptions(ImplicitlyCopyable, Movable):
     var clusters: Int
     var components: Int
@@ -126,6 +125,19 @@ struct SpectralFitOptions(ImplicitlyCopyable, Movable):
     var tolerance: Float64
     var seed: Int
     var keep_state: Bool
+    #: SPECTRAL_SOLVER_* (spectral/impl/sparse/solver/lanczos_types.mojo; lane w709)
+    var solver: Int
+
+    def __init__(out self, clusters: Int, components: Int, initializations: Int, neighbors: Int, tolerance: Float64,
+                 seed: Int, keep_state: Bool, solver: Int = 0):
+        self.clusters = clusters
+        self.components = components
+        self.initializations = initializations
+        self.neighbors = neighbors
+        self.tolerance = tolerance
+        self.seed = seed
+        self.keep_state = keep_state
+        self.solver = solver
 
 @fieldwise_init
 struct SpectralFitRequest(ImplicitlyCopyable, Movable):
@@ -135,7 +147,6 @@ struct SpectralFitRequest(ImplicitlyCopyable, Movable):
     var state: SpectralStateView
     var options: SpectralFitOptions
 
-@fieldwise_init
 struct SpectralEmbeddingOptions(ImplicitlyCopyable, Movable):
     var lanczos_components: Int
     var output_components: Int
@@ -144,6 +155,19 @@ struct SpectralEmbeddingOptions(ImplicitlyCopyable, Movable):
     var drop_first: Bool
     var seed: Int
     var tolerance: Float64
+    #: SPECTRAL_SOLVER_*, as SpectralFitOptions' (the diffusion map and the pseudotime leave it 0)
+    var solver: Int
+
+    def __init__(out self, lanczos_components: Int, output_components: Int, neighbors: Int, normalize_laplacian: Bool,
+                 drop_first: Bool, seed: Int, tolerance: Float64, solver: Int = 0):
+        self.lanczos_components = lanczos_components
+        self.output_components = output_components
+        self.neighbors = neighbors
+        self.normalize_laplacian = normalize_laplacian
+        self.drop_first = drop_first
+        self.seed = seed
+        self.tolerance = tolerance
+        self.solver = solver
 
 @fieldwise_init
 struct SpectralEmbeddingRequest(ImplicitlyCopyable, Movable):
@@ -223,20 +247,20 @@ def spectral_native_dispatch[K: SpectralNativeKernels](operation: Int,
         elif operation == SPECTRAL_FIT:
             # lane vdf-misc4: + affinity_out (a[10]), status (a[11]) and gamma
             # (f[1]), the generated-affinity words of SPECTRAL_RBF / SPECTRAL_KNN.
-            if na != 12 or np != 10 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("Spectral native ABI: fit requires 12 addresses, 10 integers and 2 floats")
+            if na != 12 or np != 11 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("Spectral native ABI: fit requires 12 addresses, 11 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = SpectralFitRequest(SpectralInput(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], a[10], a[11], f[1]), a[4], a[5], SpectralStateView(a[6], a[7], a[8], a[9]), SpectralFitOptions(p[4], p[5], p[6], p[7], f[0], p[8], p[9] != 0))
+            var request = SpectralFitRequest(SpectralInput(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], a[10], a[11], f[1]), a[4], a[5], SpectralStateView(a[6], a[7], a[8], a[9]), SpectralFitOptions(p[4], p[5], p[6], p[7], f[0], p[8], p[9] != 0, p[10]))
             value = K.fit(request)
         elif operation == SPECTRAL_EMBED:
-            if na != 7 or np != 10 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
-                raise Error("Spectral native ABI: embed requires 7 addresses, 10 integers and 2 floats")
+            if na != 7 or np != 11 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
+                raise Error("Spectral native ABI: embed requires 7 addresses, 11 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
-            var request = SpectralEmbeddingRequest(SpectralInput(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], a[5], a[6], f[1]), a[4], SpectralEmbeddingOptions(p[4], p[5], p[6], p[7] != 0, p[8] != 0, p[9], f[0]))
+            var request = SpectralEmbeddingRequest(SpectralInput(a[0], a[1], a[2], a[3], p[0], p[1], p[2], p[3], a[5], a[6], f[1]), a[4], SpectralEmbeddingOptions(p[4], p[5], p[6], p[7] != 0, p[8] != 0, p[9], f[0], p[10]))
             value = K.embed(request)
         elif operation == SPECTRAL_QUERY:
             if na != 8 or np != 7 or nf != 0 or aa == 0 or pp == 0:
@@ -284,13 +308,13 @@ struct SpectralDriver(Copyable, Movable):
 
     def fit(self, r: SpectralFitRequest) raises -> Int:
         var a: Array[Int, 12] = [r.input.source, r.input.graph_rows, r.input.graph_columns, r.input.graph_values, r.labels, r.embedding, r.state.eigenvalues, r.state.eigenvectors, r.state.diagonal, r.state.centroids, r.input.affinity_out, r.input.status]
-        var p: Array[Int, 10] = [r.input.route, r.input.rows, r.input.features, r.input.nonzeros, r.options.clusters, r.options.components, r.options.initializations, r.options.neighbors, r.options.seed, Int(r.options.keep_state)]
+        var p: Array[Int, 11] = [r.input.route, r.input.rows, r.input.features, r.input.nonzeros, r.options.clusters, r.options.components, r.options.initializations, r.options.neighbors, r.options.seed, Int(r.options.keep_state), r.options.solver]
         var f: Array[Float64, 2] = [r.options.tolerance, r.input.scale]
         return native_descriptor_call_fixed(self.entry, SPECTRAL_FIT, a, p, f)
 
     def embed(self, r: SpectralEmbeddingRequest) raises -> Int:
         var a: Array[Int, 7] = [r.input.source, r.input.graph_rows, r.input.graph_columns, r.input.graph_values, r.embedding, r.input.affinity_out, r.input.status]
-        var p: Array[Int, 10] = [r.input.route, r.input.rows, r.input.features, r.input.nonzeros, r.options.lanczos_components, r.options.output_components, r.options.neighbors, Int(r.options.normalize_laplacian), Int(r.options.drop_first), r.options.seed]
+        var p: Array[Int, 11] = [r.input.route, r.input.rows, r.input.features, r.input.nonzeros, r.options.lanczos_components, r.options.output_components, r.options.neighbors, Int(r.options.normalize_laplacian), Int(r.options.drop_first), r.options.seed, r.options.solver]
         var f: Array[Float64, 2] = [r.options.tolerance, r.input.scale]
         return native_descriptor_call_fixed(self.entry, SPECTRAL_EMBED, a, p, f)
 
