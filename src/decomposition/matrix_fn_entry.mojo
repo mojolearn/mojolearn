@@ -744,19 +744,78 @@ def _angles(a: MxIntPtr) raises:
     _f32_field(a, String("theta"), _joined(batch, [width]), words)
 
 
+def _four_blocks(a: MxIntPtr, mut shape: List[Int], mut p: Int, mut q: Int) raises -> List[Float32]:
+    """[[X11, X12], [X21, X22]] of the four arrays (stacks broadcast), its shape, and X11's rows and columns, with SciPy's
+    checks in its order (scipy/linalg/_decomp_cossin.py _cossin). One copy of each block, a row at a time."""
+    var names: List[String] = [String("x11"), String("x12"), String("x21"), String("x22")]
+    var cores = List[List[Int]]()
+    var batches = List[List[Int]]()
+    var batch = List[Int]()
+    for which in range(4):  # small-loop(the four blocks)
+        var given = linalg_fn_shape(a, which)
+        _finite_or_refuse(a, which, linalg_fn_count(given))
+        batches.append(_batch_of(given, 2))
+        batch = _broadcast_batch(batch, batches[which])
+        var whole = _core2(given)
+        cores.append([whole[len(whole) - 2], whole[len(whole) - 1]])
+    var items = _batch_items(String("_cossin"), len(batch) > 0, batch)
+    for which in range(4):  # small-loop(the four blocks)
+        if cores[which][1] == 0:
+            raise Error("ValueError: " + names[which] + " can't be empty")
+    p = cores[0][0]
+    q = cores[0][1]
+    var low = cores[3][0]
+    var right = cores[3][1]
+    var above: List[Int] = [p, right]
+    if cores[1][0] != p or cores[1][1] != right:
+        raise Error("ValueError: Invalid x12 dimensions: desired " + shape_text(above) + ", got " + shape_text(cores[1]))
+    var below: List[Int] = [low, q]
+    if cores[2][0] != low or cores[2][1] != q:
+        raise Error("ValueError: Invalid x21 dimensions: desired " + shape_text(below) + ", got " + shape_text(cores[2]))
+    var m = p + low
+    if m != q + right:
+        raise Error("ValueError: The subblocks have compatible sizes but don't form a square array (instead they form a "
+            + String(m) + "x" + String(q + right) + " array). This might be due to missing p, q arguments.")
+    var words = List[Float32](length=max(items * m * m, 1), fill=Float32(0.0))
+    var dst = mx_at(words)
+    for k in range(items):  # driver-loop: over the stack's matrices
+        for which in range(4):  # small-loop(the four blocks)
+            var rows = cores[which][0]
+            var cols = cores[which][1]
+            var src = MxF32Ptr(unsafe_from_address=_item_at(a, which, k, batch, batches[which], rows * cols))
+            var to = dst + (k * m * m + (p * m if which >= 2 else 0) + (q if which % 2 == 1 else 0))
+            for i in range(rows):  # small-loop(one copy a row)
+                unsafe_memcpy(dest=to + i * m, src=src + i * cols, count=cols)
+    shape = _joined(batch, [m, m])
+    return words^
+
+
 def _cossin(a: MxIntPtr, q: MxIntPtr) raises:
-    """cossin (array X): ints 0 p, 1 p given, 2 q, 3 q given, 4 separate, 5 swap_sign, 6 compute_u, 7 compute_vh."""
-    var shape = linalg_fn_shape(a, 0)
+    """cossin (arrays X, or its four blocks X11, X12, X21, X22): ints 0 p, 1 p given, 2 q, 3 q given, 4 separate, 5
+    swap_sign, 6 compute_u, 7 compute_vh."""
     var p = q[0] if q[1] != 0 else 0
     var w = q[2] if q[3] != 0 else 0
+    var given = 1
+    for which in range(1, 4):  # small-loop(the other three blocks)
+        if linalg_fn_given(a, which):
+            given += 1
+    var shape = linalg_fn_shape(a, 0)
+    var src = a[LINALG_FN_IN0]
+    var whole = List[Float32]()
     if p == 0 and w == 0:
-        raise Error("ValueError: mojolearn.linalg.cossin: X is one matrix here and p and q divide it; give p and q (the four "
-            + "blocks SciPy also takes are X[:p, :q], X[:p, q:], X[p:, :q] and X[p:, q:])")
-    if q[1] == 0:
-        p = 1
-    if q[3] == 0:
-        w = 1
-    _finite_or_refuse(a, 0, linalg_fn_count(shape))
+        if given != 4:
+            raise Error("ValueError: When p and q are None, exactly four arrays should be in X, got " + String(given))
+        whole = _four_blocks(a, shape, p, w)
+        src = Int(whole.unsafe_ptr())
+    elif given != 1:
+        raise Error("ValueError: mojolearn.linalg.cossin: p and q divide one matrix X; with the four blocks as X give neither")
+    else:
+        # (SciPy's `if p or q`: a 0 is None, and one of the two alone leaves 1 for the other)
+        if p == 0:
+            p = 1
+        if w == 0:
+            w = 1
+        _finite_or_refuse(a, 0, linalg_fn_count(shape))
     if len(shape) < 2 or shape[len(shape) - 1] != shape[len(shape) - 2]:
         var tail = _batch_of(shape, 0)
         while len(tail) > 2:
@@ -777,12 +836,13 @@ def _cossin(a: MxIntPtr, q: MxIntPtr) raises:
     var theta = List[Float32]()
     for k in range(items):  # driver-loop: over the stack's matrices
         var made = CosSin()
-        fx_cossin(a, a[LINALG_FN_IN0] + k * m * m * 4, m, p, w, q[5] != 0, made)
+        fx_cossin(a, src + k * m * m * 4, m, p, w, q[5] != 0, made)
         answers[0].append(made.u1.copy())
         answers[1].append(made.u2.copy())
         answers[2].append(made.v1h.copy())
         answers[3].append(made.v2h.copy())
         theta.extend(made.theta.copy())
+    _ = len(whole)  # read through its address above
     var none = List[Planar]()
     if q[4] != 0:
         # separate: ((u1, u2), theta, (v1h, v2h)); a side that is not wanted is two empty matrices, as LAPACK's
@@ -821,13 +881,12 @@ def _two_blocks(first: List[Planar], second: List[Planar], p: Int, m: Int) -> Li
     var out = List[Planar]()
     for k in range(len(first)):  # driver-loop: over the stack's matrices
         var whole = Planar(m, m, False)
+        var dst = mx_at(whole.re)
         for i in range(p):  # small-loop(one copy a row)
-            for j in range(p):
-                whole.re[i * m + j] = first[k].re[i * p + j]
+            unsafe_memcpy(dest=dst + i * m, src=mx_at(first[k].re) + i * p, count=p)
         var n = m - p
         for i in range(n):  # small-loop(one copy a row)
-            for j in range(n):
-                whole.re[(p + i) * m + p + j] = second[k].re[i * n + j]
+            unsafe_memcpy(dest=dst + (p + i) * m + p, src=mx_at(second[k].re) + i * n, count=n)
         out.append(whole^)
     return out^
 
