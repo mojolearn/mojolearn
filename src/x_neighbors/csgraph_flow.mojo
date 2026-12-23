@@ -42,10 +42,6 @@ comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 comptime _MOST = Int64(9223372036854775807)
 
 
-def _lp(lst: List[Int64]) -> _I64P:
-    return _I64P(unsafe_from_address=Int(lst.unsafe_ptr()))
-
-
 struct CsgFlow(Movable):
     """A maximum flow: its value and, over the pattern of A + A^T (columns ascending, no diagonal), the net flow i -> j."""
     var value: Int64
@@ -64,9 +60,9 @@ struct CsgFlow(Movable):
 
 
 @always_inline
-def flow_up_cell(
+def flow_up_cell[oe: MutOrigin, og: MutOrigin, om: MutOrigin, //](
     v: Int, source: Int, sink: Int, last: Int32, first_wave: Bool, indptr: _I32P, indices: _I32P, back: _I32P, level: _I32P,
-    blocked: _I32P, excess: _I64P, room: _I64P, moved: _I64P,
+    blocked: _I32P, excess: MutPointer[Int64, oe], room: MutPointer[Int64, og], moved: MutPointer[Int64, om],
 ):
     """Node v on the way up: it takes what the level below moved to it and moves it on. `moved` holds what this wave put
     on an entry; `last` is the sink's level."""
@@ -102,9 +98,9 @@ def flow_up_cell(
 
 
 @always_inline
-def flow_down_cell(
-    v: Int, last: Int32, indptr: _I32P, indices: _I32P, back: _I32P, level: _I32P, blocked: _I32P, excess: _I64P,
-    room: _I64P, start: _I64P, moved: _I64P,
+def flow_down_cell[oe: MutOrigin, og: MutOrigin, os: MutOrigin, om: MutOrigin, //](
+    v: Int, last: Int32, indptr: _I32P, indices: _I32P, back: _I32P, level: _I32P, blocked: _I32P,
+    excess: MutPointer[Int64, oe], room: MutPointer[Int64, og], start: MutPointer[Int64, os], moved: MutPointer[Int64, om],
 ) -> Bool:
     """Node v on the way down: it takes what the level above gave back and, when it is blocked, gives back what it holds
     along the entries it came by (`start`: the rooms before the first wave). Whether v holds flow it can still pass."""
@@ -134,7 +130,9 @@ def flow_down_cell(
 
 
 @always_inline
-def flow_path_cell(source: Int, sink: Int, indices: _I32P, back: _I32P, parent: _I32P, room: _I64P):
+def flow_path_cell[og: MutOrigin, //](
+    source: Int, sink: Int, indices: _I32P, back: _I32P, parent: _I32P, room: MutPointer[Int64, og]
+):
     """The tree's way from the source to the sink filled by its least room. One path is a chain: one thread walks it."""
     var least = _MOST
     var v = sink
@@ -152,7 +150,9 @@ def flow_path_cell(source: Int, sink: Int, indices: _I32P, back: _I32P, parent: 
 
 
 @always_inline
-def flow_net_cell(e: Int, capacity: _I64P, room: _I64P, flow: _I32P) -> Bool:
+def flow_net_cell[oc: MutOrigin, og: MutOrigin, ow: MutOrigin, //](
+    e: Int, capacity: MutPointer[Int64, oc], room: MutPointer[Int64, og], flow: MutPointer[Int32, ow]
+) -> Bool:
     """The net flow of an entry's direction; whether int32 holds it."""
     var f = capacity.unsafe_load(e) - room.unsafe_load(e)
     flow.unsafe_store(e, Int32(f))
@@ -278,10 +278,10 @@ def _host_blocking(
     var pl = _ip(level)
     var pq = _ip(queue)
     var pk = _ip(blocked)
-    var pe = _lp(excess)
-    var pr = _lp(room)
-    var ps = _lp(start)
-    var pm = _lp(moved)
+    var pe = excess.unsafe_ptr()
+    var pr = room.unsafe_ptr()
+    var ps = start.unsafe_ptr()
+    var pm = moved.unsafe_ptr()
     var pv = _ip(live)
     var per = size // n + 1
     var first_wave = True
@@ -329,14 +329,14 @@ def _flow_host(
     var parent = List[Int32](length=n, fill=Int32(-1))
     while _host_search(n, net, room, source, sink, queue, starts, level, parent):  # driver-loop: over the searches
         if method == CSG_FLOW_EDMONDS_KARP:
-            flow_path_cell(source, sink, _ip(net.indices), _ip(net.back), _ip(parent), _lp(room))
+            flow_path_cell(source, sink, _ip(net.indices), _ip(net.back), _ip(parent), room.unsafe_ptr())
         else:
             _host_blocking(n, net, room, queue, starts, level, source, sink)
     var got = CsgFlow()
     got.flow = List[Int32](length=max(size, 1), fill=Int32(0))
-    var pc = _lp(net.capacity)
-    var pr = _lp(room)
-    var pf = _ip(got.flow)
+    var pc = net.capacity.unsafe_ptr()
+    var pr = room.unsafe_ptr()
+    var pf = got.flow.unsafe_ptr()
     for e in range(size):  # the net flow of each entry's direction
         if not flow_net_cell(e, pc, pr, pf):
             _flow_too_large()

@@ -1934,7 +1934,7 @@ comptime _LINE_HEAD = 2
 
 
 @always_inline
-def _line_word(words: _I64P, line: Int, j: Int, which: Int) -> Int:
+def _line_word[o: Origin, //](words: Pointer[Int64, o], line: Int, j: Int, which: Int) -> Int:
     """Where value j of line `line` stands in array `which` (0 p, 1 q)."""
     var rank = Int(words.unsafe_load(0))
     var axis = Int(words.unsafe_load(1))
@@ -2005,7 +2005,7 @@ def _js_lines[DEVICE: Bool](
         var px = DPtr(unsafe_from_address=p)
         var py = DPtr(unsafe_from_address=q)
         var po = DPtr(unsafe_from_address=dst)
-        var pw = _I64P(unsafe_from_address=Int(words.unsafe_ptr()))
+        var pw = words.unsafe_ptr()
         var rows = List[Float32](unsafe_uninit_length=1 if plain else max(2 * m * k, 1))  # p's lines, then q's
         if not plain:
             var pr = DPtr(unsafe_from_address=Int(rows.unsafe_ptr()))
@@ -2024,8 +2024,7 @@ def _js_lines[DEVICE: Bool](
             po.unsafe_store(i, ftz(identical_div(got, over)) if over != Float32(1.0) else got)
 
         host_parallelize(one, m, m * (k if k > 0 else 1))
-        _ = len(words)  # read through their addresses by the tasks
-        _ = len(rows)
+        _ = len(rows)  # read through its address by the tasks
 
 
 def _jensenshannon[DEVICE: Bool](a: _I, q: _I, f: _F64P, who: String) raises -> Int:

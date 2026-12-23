@@ -92,7 +92,7 @@ from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.hostptr import read_i32
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
-from core.result_words import result_words
+from core.result_words import result_bytes, result_words
 from core.sparse_admit import SparseCsr32, sparse_admit_csr32, sparse_rows_canonical
 from core.sparse_coo_csr_impl import (
     sparse_expand_major, sparse_coo_to_csr_summed, sparse_dense_row_counts, sparse_dense_fill,
@@ -321,11 +321,8 @@ def _keep_csr(a: _IP, name: String, indptr32: Int, rows: Int, cols: Int, indices
 
 
 def _keep_shape(a: _IP, name: String, rows: Int, cols: Int) raises:
-    var shape = _bytes(2, 8)
-    var s = _I64P(unsafe_from_address=Int(shape.unsafe_ptr()))
-    s[0] = Int64(rows)
-    s[1] = Int64(cols)
-    _keep(a, name + ".shape", MEMBER_I64, 1, 2, 0, shape^)
+    var shape: List[Int64] = [Int64(rows), Int64(cols)]
+    _put(a, result_words(name + ".shape", shape))
 
 
 # ---- the inputs
@@ -961,9 +958,8 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
     _keep_f32(a, "bins", Int(outcome.support.unsafe_ptr()), steps, 0)
     _keep_f32(a, "pvalues", Int(outcome.pvalues.unsafe_ptr()), k, steps)
     _keep_classes(a, "clusters", labels)
-    var area_word = _bytes(1, 8)
-    _F64P(unsafe_from_address=Int(area_word.unsafe_ptr()))[0] = Float64(outcome.meta[M_AREA])
-    _keep(a, "area", MEMBER_F64, 0, 1, 0, area_word^)
+    var area_word: List[Float64] = [Float64(outcome.meta[M_AREA])]
+    _put(a, result_words(String("area"), area_word, 0))
     _ = outcome^
     _ = labels^
 
@@ -1376,12 +1372,12 @@ def _csg_sources(a: _IP, q: _IP, form_slot: Int, value_slot: Int, count_slot: In
 def _keep_dense_f32(a: _IP, var name: String, src: List[Float32], rows: Int, n: Int, one_row: Bool) raises:
     """A paths field: (rows, n), or one row as an n-vector (SciPy's shape for one source or min_only)."""
     _keep(a, name^, MEMBER_F32, 1 if one_row else 2, n if one_row else rows, 0 if one_row else n,
-          _copied(Int(src.unsafe_ptr()), rows * n, 4))
+          result_bytes(src.unsafe_ptr(), rows * n))
 
 
 def _keep_dense_i32(a: _IP, var name: String, src: List[Int32], rows: Int, n: Int, one_row: Bool) raises:
     _keep(a, name^, MEMBER_I32, 1 if one_row else 2, n if one_row else rows, 0 if one_row else n,
-          _copied(Int(src.unsafe_ptr()), rows * n, 4))
+          result_bytes(src.unsafe_ptr(), rows * n))
 
 
 def _keep_csr32(a: _IP, name: String, res: CsgCsr, n: Int) raises:
@@ -1398,10 +1394,10 @@ def _keep_dense_of_csr32(a: _IP, var name: String, res: CsgCsr, n: Int) raises:
     is two entries, summed). Rows split over the host's workers, each writing only its own row. The PACK step of a
     dense call: nothing of a sparse call's path changes."""
     var out = _bytes(n * n, 4)
-    var dst = _F32P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var ip = _I32P(unsafe_from_address=Int(res.indptr.unsafe_ptr()))
-    var ix = _I32P(unsafe_from_address=Int(res.indices.unsafe_ptr()))
-    var dv = _F32P(unsafe_from_address=Int(res.data.unsafe_ptr()))
+    var dst = out.unsafe_ptr().bitcast[Float32]()
+    var ip = res.indptr.unsafe_ptr()
+    var ix = res.indices.unsafe_ptr()
+    var dv = res.data.unsafe_ptr()
     var nz = -Float32(0)
 
     def row(u: Int) {imm dst, imm ip, imm ix, imm dv, imm n, imm nz}:
@@ -1617,7 +1613,7 @@ def _maximum_flow(a: _IP, q: _IP) raises:
     var pr = rows.unsafe_ptr()
     var pc = caps.unsafe_ptr()
     var pm = marks.unsafe_ptr()
-    var po = _I32P(unsafe_from_address=held.indptr)
+    var po = held.offsets.unsafe_ptr()
     var given = exact if exact != 0 else held.data  # the words the capacities are read from
     var kind = exact_dtype if exact != 0 else MEMBER_F32
     var narrow = exact == 0
@@ -1671,6 +1667,17 @@ def _maximum_flow(a: _IP, q: _IP) raises:
 
 # 30 min_weight_full_bipartite_matching (ints 0 dtype, 1 rows, 2 cols, 3 maximize; sink: row_ind, col_ind), on
 #    x_neighbors/csgraph_match.mojo: the graph stays sparse, a dense array's nonzeros are its edges
+def _csr_room(rows: Int, nnz: Int) -> SparseCsr32:
+    """An empty CSR of `rows` rows with room for `nnz` entries, its three addresses in `block` (what the core's sparse
+    conversions write through)."""
+    var held = SparseCsr32()
+    held.ptr = List[Int32](length=rows + 1, fill=Int32(0))
+    held.idx = List[Int32](unsafe_uninit_length=max(nnz, 1))
+    held.val = List[Float32](unsafe_uninit_length=max(nnz, 1))
+    held.block = [Int(held.ptr.unsafe_ptr()), Int(held.idx.unsafe_ptr()), Int(held.val.unsafe_ptr())]
+    return held^
+
+
 def _bipartite_matching(a: _IP, q: _IP) raises:
     comptime who = "min_weight_full_bipartite_matching"
     var nr = q[1]
@@ -1680,26 +1687,18 @@ def _bipartite_matching(a: _IP, q: _IP) raises:
         held = sparse_admit_csr32(sparse_desc_read(a[0], nr, nc, who), who, True, False, True)
         if not sparse_rows_canonical(held):  # repeated entries add up, as in every graph function
             var given = held^
-            held = SparseCsr32()
-            held.ptr = List[Int32](length=nr + 1, fill=Int32(0))
-            held.idx = List[Int32](unsafe_uninit_length=max(given.nnz, 1))
-            held.val = List[Float32](unsafe_uninit_length=max(given.nnz, 1))
             var row = List[Int32](unsafe_uninit_length=max(given.nnz, 1))
-            sparse_expand_major(nr, given.nnz, given.block[0], Int(row.unsafe_ptr()))
-            if sparse_coo_to_csr_summed(nr, nc, given.nnz, Int(row.unsafe_ptr()), given.block[1], given.block[2],
-                                        Int(held.ptr.unsafe_ptr()), Int(held.idx.unsafe_ptr()),
-                                        Int(held.val.unsafe_ptr())) < 0:
+            var row_at = Int(row.unsafe_ptr())
+            sparse_expand_major(nr, given.nnz, given.block[0], row_at)
+            held = _csr_room(nr, given.nnz)
+            if sparse_coo_to_csr_summed(nr, nc, given.nnz, row_at, given.block[1], given.block[2], held.block[0],
+                                        held.block[1], held.block[2]) < 0:
                 raise Error("ValueError: mojolearn: the graph holds a column index outside 0 .. " + String(nc - 1))
-            held.block = [Int(held.ptr.unsafe_ptr()), Int(held.idx.unsafe_ptr()), Int(held.val.unsafe_ptr())]
             _ = len(row)  # read through its address above
             _ = given^
     else:
-        held.ptr = List[Int32](length=nr + 1, fill=Int32(0))
-        var nnz = sparse_dense_row_counts(nr, nc, a[0], Int(held.ptr.unsafe_ptr())) if nr * nc > 0 else 0
-        held.idx = List[Int32](unsafe_uninit_length=max(nnz, 1))
-        held.val = List[Float32](unsafe_uninit_length=max(nnz, 1))
-        held.block = [Int(held.ptr.unsafe_ptr()), Int(held.idx.unsafe_ptr()), Int(held.val.unsafe_ptr())]
-        if nnz > 0:
+        held = _csr_room(nr, nr * nc)  # (at most the dense array's own size)
+        if nr * nc > 0 and sparse_dense_row_counts(nr, nc, a[0], held.block[0]) > 0:
             sparse_dense_fill(nr, nc, a[0], held.block[0], held.block[1], held.block[2])
     var rows = List[Int32]()
     var cols = List[Int32]()
@@ -1798,8 +1797,8 @@ def _single_source_shortest_path_length(a: _IP, q: _IP) raises:
     # scikit-learn's breadth-first levels are the unweighted directed distances; cutoff is their limit
     var paths = csg_shortest_path(g, True, True, CSG_SOURCES_ROWS, sources, False, has_cutoff, Float32(cutoff), who)
     var lengths = _bytes(g.n, 8)
-    var out = _I64P(unsafe_from_address=Int(lengths.unsafe_ptr()))
-    var dist = _F32P(unsafe_from_address=Int(paths.dist.unsafe_ptr()))
+    var out = lengths.unsafe_ptr().bitcast[Int64]()
+    var dist = paths.dist.unsafe_ptr()
 
     def level(v: Int) {imm out, imm dist}:
         # the result's packing: a level is an exact whole float32, its integer; an unreached node -1

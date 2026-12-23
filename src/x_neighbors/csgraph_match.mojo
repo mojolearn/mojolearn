@@ -153,7 +153,9 @@ def match_whole(w: Float32, top: Int, bits: Int, negate: Bool) -> Int64:
 
 
 @always_inline
-def match_item[STEP: Int](t: Int, at: MatchAt, i32: _I32P, i64: _I64P, by: Int64):
+def match_item[oi: MutOrigin, ol: MutOrigin, //, STEP: Int](
+    t: Int, at: MatchAt, i32: MutPointer[Int32, oi], i64: MutPointer[Int64, ol], by: Int64
+):
     """Item t of a step (the MATCH_* words above; `by`: D for the prices)."""
     comptime if STEP == MATCH_START:
         var least = MATCH_FAR
@@ -274,7 +276,7 @@ trait MatchExec:
         ...
 
 
-struct _MatchHost(MatchExec):
+struct _MatchHost(MatchExec, Movable):
     var at: MatchAt
     var i32: List[Int32]
     var i64: List[Int64]
@@ -285,8 +287,8 @@ struct _MatchHost(MatchExec):
         self.i64 = i64^
 
     def run[STEP: Int](mut self, count: Int, by: Int64) raises:
-        var pi = _ip(self.i32)
-        var pl = _I64P(unsafe_from_address=Int(self.i64.unsafe_ptr()))
+        var pi = self.i32.unsafe_ptr()
+        var pl = self.i64.unsafe_ptr()
         var at = self.at.copy()
 
         def one(t: Int) {imm at, imm pi, imm pl, imm by}:
@@ -305,7 +307,7 @@ struct _MatchHost(MatchExec):
         return self.i64[self.at.part]
 
 
-struct _MatchDevice(MatchExec):
+struct _MatchDevice(MatchExec, Movable):
     var ctx: DeviceContext
     var at: MatchAt
     var i32: DeviceBuffer[DType.int32]
@@ -465,8 +467,8 @@ def csg_full_matching(
     var at = MatchAt(s, l, m)
     var i32 = List[Int32](length=at.ints, fill=Int32(-1))
     var i64 = List[Int64](length=at.longs, fill=Int64(0))
-    var pi = _ip(i32)
-    var pl = _I64P(unsafe_from_address=Int(i64.unsafe_ptr()))
+    var pi = i32.unsafe_ptr()
+    var pl = i64.unsafe_ptr()
     # the largest exponent, a part of the edges per item
     var parts = (m + MATCH_CHUNK - 1) // MATCH_CHUNK
     var tops = List[Int32](length=parts, fill=Int32(0))

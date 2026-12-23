@@ -1,9 +1,9 @@
 diff --git a/x_neighbors/csgraph_flow.mojo b/x_neighbors/csgraph_flow.mojo
 --- a/x_neighbors/csgraph_flow.mojo
 +++ b/x_neighbors/csgraph_flow.mojo
-@@ -174,7 +174,7 @@
- @always_inline
- def flow_net_cell(e: Int, capacity: _I64P, room: _I64P, flow: _I32P) -> Bool:
+@@ -154,7 +154,7 @@
+     e: Int, capacity: MutPointer[Int64, oc], room: MutPointer[Int64, og], flow: MutPointer[Int32, ow]
+ ) -> Bool:
      """The net flow of an entry's direction; whether int32 holds it."""
 -    var f = capacity.unsafe_load(e) - room.unsafe_load(e)
 +    var f = room.unsafe_load(e)  # SABOTAGE (w780-flow-room-for-flow): what is left of a capacity for what is used
