@@ -5,6 +5,8 @@
 with one thread per output element running a body of image/ndi_body.mojo (the bodies the host column runs). One upload
 of the input, one of the program's words, the passes, one download; no host step over elements. A pass' kind is chosen
 once per launch at compile time, its boundary mode is a launch word."""
+from std.memory import bitcast
+
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -15,7 +17,7 @@ from image.ndi_body import (
     NDI_BLEND_ADD, NDI_BLEND_ADD_SQUARE, NDI_BLEND_COPY, NDI_BLEND_FROM, NDI_BLEND_LESS, NDI_BLEND_ROOT,
     NDI_BLEND_SQUARE, NDI_LINE_EVEN, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_LINE_ODD, NDI_LINE_TAPS,
     NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_RANK_FEW, NDI_WINDOW_RANK_MANY, NDI_WINDOW_SUM, ndi_blend_point,
-    ndi_line_point, ndi_window_point,
+    ndi_line_point, ndi_rank_point, ndi_window_point,
 )
 from image.ndi_fourier import NDI_FOURIER_SHIFT, NdiFourier, NdiU64Ptr, ndi_fourier_point
 from image.ndi_program import NDI_PASS_LINE, NDI_PASS_WINDOW, NdiPass, NdiProgram
@@ -41,10 +43,18 @@ def ndi_line_kernel[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, w: ImgF32Ptr, siz
 
 
 def ndi_window_kernel[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank: Int32, m: Int32,
-                                 pick: Int32, fmode: Int32, cval: Float32, n: Int32):
+                                 fmode: Int32, cval: Float32, n: Int32):
     var t = _gid()
     if t < Int(n):
-        dst[t] = ndi_window_point[KIND](src, g, v, Int(rank), Int(m), Int(pick), Int(fmode), cval, t)
+        dst[t] = ndi_window_point[KIND](src, g, v, Int(rank), Int(m), Int(fmode), cval, t)
+
+
+def ndi_rank_kernel[KIND: Int, E: DType, K: DType](src: MutPointer[Scalar[E], MutAnyOrigin],
+                                                   dst: MutPointer[Scalar[E], MutAnyOrigin], g: ImgI32Ptr, rank: Int32,
+                                                   m: Int32, pick: Int32, fmode: Int32, cval: Scalar[E], n: Int32):
+    var t = _gid()
+    if t < Int(n):
+        dst[t] = ndi_rank_point[KIND, E, K](src, g, Int(rank), Int(m), Int(pick), Int(fmode), cval, t)
 
 
 def ndi_blend_kernel[KIND: Int](a: ImgF32Ptr, b: ImgF32Ptr, n: Int32):
@@ -63,8 +73,22 @@ def _line[KIND: Int](ctx: DeviceContext, p: NdiPass, src: ImgF32Ptr, dst: ImgF32
 def _window[KIND: Int](ctx: DeviceContext, p: NdiPass, src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr,
                        rank: Int, cval: Float32, n: Int) raises:
     ctx.enqueue_function[ndi_window_kernel[KIND]](
-        src, dst, g + p.words, v + p.values, Int32(rank), Int32(p.size), Int32(p.lead), Int32(p.fmode), cval, Int32(n),
+        src, dst, g + p.words, v + p.values, Int32(rank), Int32(p.size), Int32(p.fmode), cval, Int32(n),
         grid_dim=_grid(n), block_dim=IMG_TPB)
+
+
+def _ranked[E: DType, K: DType](ctx: DeviceContext, p: NdiPass, src: MutPointer[Scalar[E], MutAnyOrigin],
+                                dst: MutPointer[Scalar[E], MutAnyOrigin], g: ImgI32Ptr, rank: Int, cval: Scalar[E],
+                                n: Int) raises:
+    """A window pass of a rank, queued."""
+    if p.kind == NDI_WINDOW_RANK_FEW:
+        ctx.enqueue_function[ndi_rank_kernel[NDI_WINDOW_RANK_FEW, E, K]](
+            src, dst, g + p.words, Int32(rank), Int32(p.size), Int32(p.lead), Int32(p.fmode), cval, Int32(n),
+            grid_dim=_grid(n), block_dim=IMG_TPB)
+    else:
+        ctx.enqueue_function[ndi_rank_kernel[NDI_WINDOW_RANK_MANY, E, K]](
+            src, dst, g + p.words, Int32(rank), Int32(p.size), Int32(p.lead), Int32(p.fmode), cval, Int32(n),
+            grid_dim=_grid(n), block_dim=IMG_TPB)
 
 
 def _blend[KIND: Int](ctx: DeviceContext, a: ImgF32Ptr, b: ImgF32Ptr, n: Int) raises:
@@ -94,10 +118,8 @@ def ndi_pass_device(ctx: DeviceContext, p: NdiPass, src: ImgF32Ptr, dst: ImgF32P
             _window[NDI_WINDOW_MIN](ctx, p, src, dst, g, v, rank, cval, n)
         elif p.kind == NDI_WINDOW_MAX:
             _window[NDI_WINDOW_MAX](ctx, p, src, dst, g, v, rank, cval, n)
-        elif p.kind == NDI_WINDOW_RANK_FEW:
-            _window[NDI_WINDOW_RANK_FEW](ctx, p, src, dst, g, v, rank, cval, n)
         else:
-            _window[NDI_WINDOW_RANK_MANY](ctx, p, src, dst, g, v, rank, cval, n)
+            _ranked[DType.float32, DType.uint32](ctx, p, src, dst, g, rank, cval, n)
     else:
         if p.kind == NDI_BLEND_COPY:
             _blend[NDI_BLEND_COPY](ctx, dst, src, n)
@@ -171,3 +193,24 @@ def ndi_run_device(srcs: List[Int], program: NdiProgram, dst: Int) raises:
     _ = v^
     _ = g^
     _ = held^
+
+
+def ndi_rank_device64(src: Int, program: NdiProgram, cval: Float64, dst: Int) raises:
+    """A program of one rank pass over the binary64 array at `src` into `dst`, program.n words each: one upload, one
+    launch, one download. The device orders the values' words, so it needs no float64."""
+    var n = program.n
+    var ctx = process_ctx[IMG_CTX_SLOT]()
+    var x = transfer_upload_ptr[DType.uint64](
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=src), n, n)
+    var words = len(program.words)
+    var g = transfer_upload_list[DType.int32](ctx, program.words, words, words)
+    var y = ctx.enqueue_create_buffer[DType.uint64](n)
+    _ranked[DType.uint64, DType.uint64](
+        ctx, program.passes[0], x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        y.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), g.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+        len(program.dims), bitcast[DType.uint64](cval), n)
+    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=y)
+    ctx.synchronize()
+    _ = y^  # read by the launch and the copy above
+    _ = g^
+    _ = x^

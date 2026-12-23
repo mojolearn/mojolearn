@@ -50,11 +50,11 @@
    "expect": [{"name": "y", "values": [0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947, 0.9885530947], "tolerance": 1e-4, "dtype": "F32", "shape": [16]}],
    "expect_source": "worked by hand: a Chebyshev filter of even order is 0.05 dB down at frequency 0, twice for the two directions: 10^-0.005; the steady state of the first sample starts both passes, so a constant stays one (float32 sections of order 8: 1e-4)"},
   {"lane": "identity.fn-signal-order-filter-many", "old_case": "lane w752b: order_filter with a footprint above 64", "profile": "identity",
-   "note": "signal.order_filter([2, -3, 5], 65 ones, 0): 65 values at a point, 62 of them zeros, ranked by bits",
+   "note": "signal.order_filter([2, -3, 5], 65 ones, 63): 65 binary64 values at a point, 62 of them zeros, ranked by bits",
    "function": "signal.order_filter",
-   "values": [{"key": "rank", "kind": "int", "integer": 0}],
+   "values": [{"key": "rank", "kind": "int", "integer": 63}],
    "arrays": [{"key": "a", "dtype": "F64", "rows": 3, "cols": 0, "data": [2.0, -3.0, 5.0]}, {"key": "domain", "dtype": "F64", "rows": 65, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}],
-   "expect": [{"name": "out", "values": [-3.0, -3.0, -3.0], "tolerance": 0, "dtype": "F64", "shape": [3]}],
-   "expect_source": "worked by hand: every point's window covers the three values and zeros past the ends; the least is -3"}
+   "expect": [{"name": "out", "values": [2.0, 2.0, 2.0], "tolerance": 0, "dtype": "F64", "shape": [3]}],
+   "expect_source": "worked by hand: every point's window covers the three values and 62 zeros past the ends; in order -3, 62 zeros, 2, 5, so rank 63 is 2"}
  ]
 }

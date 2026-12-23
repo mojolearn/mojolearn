@@ -32,11 +32,17 @@ from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from image.host.ndi_host import ndi_rank_host64, ndi_run_host
+from image.ndi_admit import NDI_MAX_ELEMENTS
+from image.ndi_body import ndi_rank_few
+from image.ndi_device import ndi_rank_device64, ndi_run_device
+from image.ndi_program import NdiProgram, NdiWindow
+from image.resample_body import IMG_FMODE_CONSTANT
 from signal.poly_math import poly_mul, poly_roots
 from signal.result_put import put_i64, put_vector
 from signal.samples_cells import (
-    EDGE_FIT, RANK_FEW, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
-    SA_CHIRP_QUADRATIC_END, SA_CONVOLVE2D, SA_DELAY, SA_PULSE, SA_PULSE_ENVELOPE, SA_RANK, SA_RESPONSE_ANALOG,
+    EDGE_FIT, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
+    SA_CHIRP_QUADRATIC_END, SA_CONVOLVE2D, SA_DELAY, SA_PULSE, SA_PULSE_ENVELOPE, SA_RESPONSE_ANALOG,
     SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL, SA_RESPONSE_SECTIONS, SA_SAVGOL,
     SA_SAWTOOTH, SA_SQUARE, SA_SWEEP_POLY,
 )
@@ -480,39 +486,41 @@ def _rank_filter[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises 
     var whole = 1
     for d in range(nd):  # small-loop(the array's axes)
         whole *= size[d]
-    var words: List[Int64] = [Int64(nd), 0, 0]
-    for d in range(nd):  # small-loop(the array's axes)
-        words.append(Int64(dims[d]))
-    var count = 0
+    var kept = List[Int]()
     for k in range(whole):  # small-loop(the footprint)
-        if len(mask) > 0 and mask[k] == 0.0:
-            continue
-        count += 1
-        var at = len(words)
-        for _ in range(nd):  # small-loop(the array's axes)
-            words.append(0)
-        var rest = k
-        for d in range(nd - 1, -1, -1):  # small-loop(the array's axes)
-            words[at + d] = Int64(rest % size[d] - size[d] // 2)
-            rest = rest // size[d]
+        if len(mask) == 0 or mask[k] != 0.0:
+            kept.append(k)
+    var count = len(kept)
     if operation != SM_ORDER_FILTER:
         rank = count // 2
     elif rank < 0:
         rank += count
     if rank < 0 or rank >= count:
         raise Error("RuntimeError: rank not within filter footprint size")
-    words[1] = Int64(count)
-    words[2] = Int64(rank)
+    if x.count() > NDI_MAX_ELEMENTS:
+        raise Error("ValueError: mojolearn.signal: the input has " + String(x.count()) + " elements; at most "
+            + String(NDI_MAX_ELEMENTS) + " are supported")
     var single = x.dtype == FN_F32
+    if not single and x.dtype != FN_F64:
+        raise Error("TypeError: mojolearn.signal: an array of dtype code " + String(x.dtype) + " is not a number array")
     var r = _single(String("out"), FN_F32 if single else FN_F64)
     var dst = r.alloc(0, dims)
-    var total = x.count()
-    var t = SampleTables(samples_of(x), _none(), _none(), words^)
-    var work = 8 * nd * count * min(count, RANK_FEW)
-    if single:
-        samples_run[SA_RANK, DType.uint32, 1, DEVICE](t, total, work, dst)
-    else:
-        samples_run[SA_RANK, DType.uint64, 1, DEVICE](t, total, work, dst)
+    if x.count() > 0:
+        # SciPy's order_filter and medfilt are its rank_filter with the mode 'constant'; so are these: one program of one
+        # pass of image/ndi_body.mojo's rank, over the caller's own words
+        var p = NdiProgram(dims, Float64(0))
+        p.ranked(0, 1, NdiWindow(size^, kept^, List[Float32]()), List[Int](length=nd, fill=0), IMG_FMODE_CONSTANT, rank,
+                 ndi_rank_few[DType.float32]() if single else ndi_rank_few[DType.uint64]())
+        comptime if DEVICE:
+            if single:
+                ndi_run_device([x.address], p, dst)
+            else:
+                ndi_rank_device64(x.address, p, Float64(0), dst)
+        else:
+            if single:
+                ndi_run_host([x.address], p, dst)
+            else:
+                ndi_rank_host64(x.address, p, Float64(0), dst)
     if wide and operation == SM_MEDFILT:
         r.notice(1, String("kernel_size exceeds volume extent: the volume will be zero-padded."))
     return r^
