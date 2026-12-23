@@ -190,7 +190,7 @@ from core.member_schema_types import (
     SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_SPEC,
 )
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_text_restore
-from core.member_present import MEMBER_TEXT_OBJECTS  # lane w15-audit (item 2): the TEXT classes' form in LABELS
+from core.member_labels_types import MEMBER_TEXT_OBJECTS  # lane w15-audit (item 2): the TEXT classes' form in LABELS
 from core.member_lent import lent_len, lent_f64_ptr  # a LENT value's elements, saved where they are (lane care-members)
 from core.member_lent import lent_is_f32  # lane parity-wiring (PW-4): a float32 view
 from core.member_lent import lent_family_reads  # a nested state's words never name memory (`_words_own_memory`)

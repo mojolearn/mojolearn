@@ -64,9 +64,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnResult, FnArray, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
 from core.fn_words import fn_word_int
-# audit w656a: pearsonr's ConstantInputWarning category (the module is in this unit already: x_prep/prep_fn_entry.mojo
-# imports it, and both entries are metricsfn/function_rows_f2a.mojo's)
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT
+# audit w656a: pearsonr's ConstantInputWarning category
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT
 from core.env_switches import xprep_r3
 from core.d64_words import D64, D64_ZERO, D64_ONE, disnan, dlt, dgt
 from core.soft_f64 import sf64_div

@@ -125,10 +125,8 @@ from ensemble.meta_admit_ttr import meta_admit_ttr_serves, meta_admit_ttr
 from ensemble.meta_admit_more import meta_admit_more_serves, meta_admit_more  # lane w550-a7
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_encode
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
-from core.member_notice_text import (
-    MemberNoticeTexts, member_notice_texts, MEMBER_NOTICE_CATEGORY_USER,
-    MEMBER_NOTICE_CATEGORY_FIT_FAILED,
-)
+from core.member_notice_text import MemberNoticeTexts, member_notice_texts
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_FIT_FAILED
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,

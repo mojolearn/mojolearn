@@ -466,7 +466,9 @@ def test_table_emission(repo):
                  "def function_schema_params(index: Int) raises -> SchemaEstimator:",
                  "    return schema_decode_estimator(function_schema_row(index, True))",
                  "def function_schema_layout(index: Int) raises -> FunctionLayout:",
-                 "    return function_layout_decode(function_schema_row(index, False))",
+                 "    var layout = function_layout_decode(function_schema_row(index, False))",
+                 # lane w755: a row of another build's module is refused by the path it carries
+                 "    if layout.path != function_schema_path(index):", "    return layout^",
                  # the reach line tools/ops/capi_split.py FUNCTION_LAYOUT_RE reads (path -> route table)
                  '# FunctionLayout(String("beta"), String("metrics.beta"), String("mojolearn.xfam.v1")'):
         assert want in text, want
@@ -501,15 +503,17 @@ def test_table_emission(repo):
     owners = fn.function_owners(gen, [f], units=[])
     assert owners == [(fn.FRONT_OWNER, [0])]
     single = fn.rows_single_text(gen, packing.pr, owners, 1)
-    assert 'comptime _OWNERS: StaticString = "0"' in single and "function_schema_rows_front(index, params)" in single
+    assert 'comptime _OWNERS: StaticString = "0"' in single and "function_schema_rows_front(row, params)" in single
     split = fn.rows_split_text(gen, packing.pr, owners, 1)
     assert "SEAM_FUNCTION_SCHEMA_ROWS" in split and "def function_schema_row(index: Int, params: Bool)" in split
+    for text in (single, split):
+        assert 'comptime _ROWS_AT: StaticString = "000"' in text and "    var row = _row_at(_ROWS_AT, index)" in text
     groups = packing.ps.packed_groups([0], lambda i, group_pool: [packing.params_row(bodies[0], named, group_pool),
                                                                  packing.layout_row(bodies[1], named, group_pool)],
                                       lambda i: "metrics.beta")
     rows = fn.rows_text(packing.pr, fn.FRONT_OWNER, groups, [f], [0])
     for want in ("comptime _P0: StaticString = ", "comptime _E0: StaticString = ", "comptime _L0: StaticString = ",
-                 "def function_schema_rows_front(index: Int, params: Bool) raises -> PackedText:",
+                 "def function_schema_rows_front(row: Int, params: Bool) raises -> PackedText:",
                  "            return packed_text(_E0, _P0)", "        return packed_text(_L0, _P0)"):
         assert want in rows, want
     decoder = packing.decoder_text()
@@ -518,6 +522,27 @@ def test_table_emission(repo):
     assert "def _array_spec(mut r: PackedReader, owner: String) raises -> FunctionArraySpec:" in decoder
     header = fn.c_text(gen, [f], 7)
     assert '#define MOJOLEARN_FN_METRICS_BETA "metrics.beta"' in header and " *   output curve " in header
+
+
+def test_a_function_added_to_one_unit_changes_no_other_units_rows_module(repo):
+    # lane w755: a rows module numbers its functions among themselves; only the index modules hold the table index. The
+    # table [a0, b0, a1] and the same with one function of unit a put in the middle: unit b's module is the same bytes
+    pr = fn.packed_statements().packed_rows
+
+    def module(owner, paths, indexes):
+        functions = [{"_path": p} for p in paths]
+        groups = [("pool", [("E " + paths[i], "L " + paths[i]) for i in indexes])]
+        return fn.rows_text(pr, owner, groups, functions, indexes)
+    before, after = ["a0", "b0", "a1"], ["a0", "anew", "b0", "a1"]
+    assert module("b", before, [1]) == module("b", after, [2])
+    assert module("a", before, [0, 2]) != module("a", after, [0, 1, 3])
+    text = module("a", after, [0, 1, 3])
+    assert "    if row == 2:" in text and "_E3" not in text and "index ==" not in text
+    owners = [("front", []), ("a", [0, 1, 3]), ("b", [2])]
+    assert fn._owner_letters(gen, owners, 4) == "1121" and fn._row_numbers(gen, owners, 4) == "000001000002"
+    # a number the directory's digits cannot hold is refused, never cut
+    with pytest.raises(gen.SchemaError):
+        fn._row_numbers(gen, [("a", list(range(1001)))], 1001)
 
 
 def test_fixed_int_bits_and_mode_word(repo):

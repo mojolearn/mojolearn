@@ -49,7 +49,7 @@ from core.native_archive_write import (
     archive_append, archive_uint, archive_owned, archive_unicode, archive_contiguous_strides,
 )
 from core.member_labels_types import MEMBER_LABELS_TEXT
-from core.member_present import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
+from core.member_labels_types import MEMBER_TEXT_OBJECTS  # lane w22-core: the label form's mark (as core/member_meta_archive.mojo)
 from core.member_lent import lent_owned  # lane LENT: the save reads a lent view into owned bytes
 from core.member_host_surface import member_host_shape
 from core.member_abi import (
