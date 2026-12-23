@@ -1,6 +1,6 @@
 --- a/cluster/space_tree_cells.mojo
 +++ b/cluster/space_tree_cells.mojo
-@@ -674,7 +674,7 @@
+@@ -676,7 +676,7 @@
                          var term = compute_log_kernel(tree_true(t, tree_cmp_cell[CELL](q, i, rows, col, t)), h, kernel)
                          if term == outside:
                              continue

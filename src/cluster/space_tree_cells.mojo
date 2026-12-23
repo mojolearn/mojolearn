@@ -592,8 +592,10 @@ def tree_radius_walk[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int
                             var bits = UInt64(0)
                             if want_distance:
                                 bits = UInt64(bitcast[DType.uint32](tree_true(t, v)))
-                            hits.unsafe_store(
-                                at + count, ((bits << UInt64(32)) | row) if by_distance else ((row << UInt64(32)) | bits))
+                            var key = (row << UInt64(32)) | bits
+                            if by_distance:
+                                key = (bits << UInt64(32)) | row
+                            hits.unsafe_store(at + count, key)
                         count += 1
             else:
                 enter = True
