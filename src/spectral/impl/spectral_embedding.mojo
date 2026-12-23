@@ -28,10 +28,10 @@ from spectral.impl.preprocessing.detail.spectral_embedding import (
     transform_graph,
 )
 from spectral.impl.sparse.coo import CooGraph
+from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_RAW
 from spectral.impl.spectral_predict_common import SpectralPredictionState
 
 
-@fieldwise_init
 struct MLSpectralEmbeddingParams(Copyable, Movable):
     """`ML::SpectralEmbedding::params` (`cuml/manifold/spectral_embedding.hpp:
     21-36`): `n_components`, `n_neighbors`, `norm_laplacian`, `drop_first`,
@@ -44,6 +44,18 @@ struct MLSpectralEmbeddingParams(Copyable, Movable):
     var drop_first: Bool
     var has_seed: Bool
     var seed: UInt64
+    #: SPECTRAL_SOLVER_* (lane w709)
+    var solver: Int
+
+    def __init__(out self, *, n_components: Int, n_neighbors: Int, norm_laplacian: Bool, drop_first: Bool,
+                 has_seed: Bool, seed: UInt64, solver: Int = SPECTRAL_SOLVER_RAW):
+        self.n_components = n_components
+        self.n_neighbors = n_neighbors
+        self.norm_laplacian = norm_laplacian
+        self.drop_first = drop_first
+        self.has_seed = has_seed
+        self.seed = seed
+        self.solver = solver
 
 
 def to_cuvs(config: MLSpectralEmbeddingParams) -> SpectralEmbeddingParams:
@@ -57,6 +69,7 @@ def to_cuvs(config: MLSpectralEmbeddingParams) -> SpectralEmbeddingParams:
         tolerance=Float32(1e-5),
         has_seed=config.has_seed,
         seed=config.seed,
+        solver=config.solver,
     )
 
 

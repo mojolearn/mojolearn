@@ -57,9 +57,9 @@ from spectral.impl.preprocessing.detail.spectral_embedding import (
     transform_graph_keep,
 )
 from spectral.impl.sparse.coo import CooGraph
+from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_RAW
 
 
-@fieldwise_init
 struct SpectralClusteringParams(Copyable, Movable):
     """`cuvs::cluster::spectral::params` (`cuvs/cluster/spectral.hpp:25-43`
     of v26.08.00, VERIFIED): `n_clusters`, `n_components`, `n_init`,
@@ -71,6 +71,18 @@ struct SpectralClusteringParams(Copyable, Movable):
     var n_neighbors: Int
     var tolerance: Float32
     var seed: UInt64
+    #: SPECTRAL_SOLVER_* of the embedding (lane w709)
+    var solver: Int
+
+    def __init__(out self, *, n_clusters: Int, n_components: Int, n_init: Int, n_neighbors: Int, tolerance: Float32,
+                 seed: UInt64, solver: Int = SPECTRAL_SOLVER_RAW):
+        self.n_clusters = n_clusters
+        self.n_components = n_components
+        self.n_init = n_init
+        self.n_neighbors = n_neighbors
+        self.tolerance = tolerance
+        self.seed = seed
+        self.solver = solver
 
 
 def fit_predict_graph(
@@ -105,15 +117,7 @@ def fit_predict_graph_keep(
             "spectral clustering: n_clusters=" + String(config.n_clusters)
             + " must satisfy 1 <= n_clusters <= n_samples"
         )
-    var emb_params = SpectralEmbeddingParams(
-        n_components=config.n_components,
-        n_neighbors=config.n_neighbors,
-        norm_laplacian=True,
-        drop_first=False,
-        tolerance=config.tolerance,
-        has_seed=True,
-        seed=config.seed,
-    )
+    var emb_params = _embedding_params(config)
     var n_out = transform_graph_keep(ctx, emb_params, connectivity_graph, embedding_out, state, keep, trace)
     _cluster_embedding(ctx, config, n_samples, n_out, labels, embedding_out, state, keep, trace)
 
@@ -155,6 +159,7 @@ def _embedding_params(config: SpectralClusteringParams) -> SpectralEmbeddingPara
         tolerance=config.tolerance,
         has_seed=True,
         seed=config.seed,
+        solver=config.solver,
     )
 
 

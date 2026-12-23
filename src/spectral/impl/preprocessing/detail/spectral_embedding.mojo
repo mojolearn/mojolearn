@@ -46,7 +46,8 @@ an arithmetic; `cluster/detail/spectral.mojo` wanted row-major anyway (it
 transposes theirs to get it, `spectral.cuh:47-52`).
 """
 
-from x_decomp.device import DevExec
+from x_decomp.cells import F32Ptr
+from x_decomp.device import DevExec, absmax_scratch, launch_absmax
 from core.hostptr import copy_f32
 from max.gpu import block_dim, block_idx, thread_idx
 from std.math import isfinite
@@ -91,7 +92,11 @@ from spectral.impl.sparse.solver.lanczos_types import (
     LANCZOS_LA,
     LanczosSolverConfig,
     LanczosStatus,
+    SPECTRAL_SOLVER_LOBPCG,
+    SPECTRAL_SOLVER_RAW,
 )
+from spectral.impl.sparse.solver.detail.lobpcg_device import lobpcg_eigenpairs_device
+from spectral.lobpcg import lobpcg_direct
 
 
 #: FAST on Apple: the Lanczos basis width for sparse Laplacians (fewer
@@ -116,7 +121,6 @@ benchmark-tuned on 2026-10-04, replacement UNMEASURED. `-D
 MOJOLEARN_LEGACY_NARROW_SPECTRAL_NCV` restores 8192."""
 
 
-@fieldwise_init
 struct SpectralEmbeddingParams(Copyable, Movable):
     """`cuvs::preprocessing::spectral_embedding::params`
     (`cuvs/preprocessing/spectral_embedding.hpp:28-69` of v26.08.00, VERIFIED
@@ -132,6 +136,19 @@ struct SpectralEmbeddingParams(Copyable, Movable):
     var tolerance: Float32
     var has_seed: Bool
     var seed: UInt64
+    #: SPECTRAL_SOLVER_* (lane w709): the eigensolver and the sign rule
+    var solver: Int
+
+    def __init__(out self, *, n_components: Int, n_neighbors: Int, norm_laplacian: Bool, drop_first: Bool,
+                 tolerance: Float32, has_seed: Bool, seed: UInt64, solver: Int = SPECTRAL_SOLVER_RAW):
+        self.n_components = n_components
+        self.n_neighbors = n_neighbors
+        self.norm_laplacian = norm_laplacian
+        self.drop_first = drop_first
+        self.tolerance = tolerance
+        self.has_seed = has_seed
+        self.seed = seed
+        self.solver = solver
 
     @staticmethod
     def default_with(n_components: Int, n_neighbors: Int) -> Self:
@@ -178,6 +195,16 @@ def embedding_gather_kernel(
     if divide_in != 0:
         v = ftz(v / diag.unsafe_load(p))
     dst.unsafe_store(i, v)
+
+
+def embedding_sign_kernel(x: MutPointer[Float32, MutAnyOrigin], signs: MutPointer[Float32, MutAnyOrigin],
+                          count: Int64, columns: Int32):
+    """x[p, c] = -x[p, c] for a column whose sign (`launch_absmax`) is -1. A sign, no rounding."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i >= Int(count):
+        return
+    if signs.unsafe_load(i % Int(columns)) < Float32(0):
+        x.unsafe_store(i, -x.unsafe_load(i))
 
 
 def create_connectivity_graph(
@@ -578,11 +605,21 @@ def compute_eigenpairs_status_device(
     # `host_null_lock`): a graph with several components has its null space locked; normalized: D^(1/2) 1_C
     # (`diagonal`), plain: 1_C. A connected graph locks nothing.
     var lock_mode = LANCZOS_LOCK_NORMALIZED if params.norm_laplacian else LANCZOS_LOCK_PLAIN
-    var direct = k >= 1 and k == n_samples - 1
+    var block = params.solver == SPECTRAL_SOLVER_LOBPCG
+    var direct = k >= 1 and (k == n_samples - 1 or (block and lobpcg_direct(n_samples, k)))
+    if block and not direct:
+        vecs_on_device = True  # LOBPCG leaves its vectors on the device, traced or not
     var d_vecs = ctx.enqueue_create_buffer[DType.float32](k * n_samples if direct or vecs_on_device else 1)
     status = LanczosStatus(restarts=0, iterations=0, converged=True, residual=Float32(0.0))
     if direct:
         _direct_embedding_eigenpairs(ctx, laplacian, k, d_vecs, eigenvalues, keep or trace.enabled, lanczos_tpb)
+        if trace.enabled:
+            trace.record_list_f32("spectral.ritz", eigenvalues)
+            trace.record_device[DType.float32](ctx, "spectral.ritz.vectors", d_vecs, k * n_samples)
+    elif block:
+        # lane w709: eigen_solver='lobpcg' (spectral/lobpcg.mojo; the host column: spectral/host/spectral_oracle.mojo)
+        status = lobpcg_eigenpairs_device(ctx, laplacian, k, params.tolerance, params.seed, params.norm_laplacian,
+            Int(diagonal.unsafe_ptr()), eigenvalues, d_vecs)
         if trace.enabled:
             trace.record_list_f32("spectral.ritz", eigenvalues)
             trace.record_device[DType.float32](ctx, "spectral.ritz.vectors", d_vecs, k * n_samples)
@@ -599,26 +636,6 @@ def compute_eigenpairs_status_device(
         trace.record_list_f32("spectral.ritz", eigenvalues)
         trace.record_list_f32("spectral.ritz.vectors", eigenvectors)
         d_vecs = upload_f32(ctx, eigenvectors)
-    if keep:
-        # The prediction state in embedding column order (the reversed
-        # gather of the undivided Ritz vectors), formed on the device.
-        state.eigenvalues = List[Float32](capacity=k)
-        for c in range(k):
-            state.eigenvalues.append(eigenvalues[k - 1 - c])
-        var d_keep = ctx.enqueue_create_buffer[DType.float32](n_samples * k)
-        ctx.enqueue_function[embedding_gather_kernel](
-            d_keep.unsafe_ptr(),
-            d_vecs.unsafe_ptr(),
-            diagonal.unsafe_ptr(),
-            Int32(n_samples),
-            Int32(k),
-            Int32(0),
-            grid_dim=((k * n_samples + lanczos_tpb - 1) // lanczos_tpb, 1, 1),
-            block_dim=(lanczos_tpb, 1, 1),
-        )
-        state.eigenvectors = download_f32(ctx, d_keep, n_samples * k)
-        state.diag = download_f32(ctx, diagonal, n_samples)
-        _ = d_keep^
     # eigenvectors /= diagonal (norm_laplacian, :80-87) and the reversed
     # gather (:89-115) in one device pass: embedding column c_out is
     # eigenvector column n_out - 1 - c_out; with drop_first the LAST
@@ -637,8 +654,49 @@ def compute_eigenpairs_status_device(
             grid_dim=((n_out * n_samples + lanczos_tpb - 1) // lanczos_tpb, 1, 1),
             block_dim=(lanczos_tpb, 1, 1),
         )
-    # The gather reads `d_vecs`: drain before it is released.
+    # lane w709: scikit-learn's signs (SPECTRAL_SOLVER_*): each embedding column's entry of the largest size is positive.
+    # One reduction and one launch a fit; the host column's twin is `_host_embedding_signs`
+    var signed = params.solver != SPECTRAL_SOLVER_RAW and n_out > 0
+    var d_signs = ctx.enqueue_create_buffer[DType.float32](n_out if signed else 1)
+    var d_scan = ctx.enqueue_create_buffer[DType.float32](max(absmax_scratch(n_samples, n_out, True), 1) if signed else 1)
+    if signed:
+        launch_absmax(ctx, F32Ptr(unsafe_from_address=Int(d_embedding.unsafe_ptr())),
+            F32Ptr(unsafe_from_address=Int(d_signs.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(d_scan.unsafe_ptr())),
+            n_samples, n_out, True)
+        ctx.enqueue_function[embedding_sign_kernel](
+            d_embedding.unsafe_ptr(), d_signs.unsafe_ptr(), Int64(n_samples * n_out), Int32(n_out),
+            grid_dim=((n_out * n_samples + lanczos_tpb - 1) // lanczos_tpb, 1, 1), block_dim=(lanczos_tpb, 1, 1),
+        )
+    if keep:
+        # The prediction state in embedding column order (the reversed
+        # gather of the undivided Ritz vectors), formed on the device, with the embedding's signs (`keep` drops no
+        # column: n_out == k, checked above).
+        state.eigenvalues = List[Float32](capacity=k)
+        for c in range(k):
+            state.eigenvalues.append(eigenvalues[k - 1 - c])
+        var d_keep = ctx.enqueue_create_buffer[DType.float32](n_samples * k)
+        ctx.enqueue_function[embedding_gather_kernel](
+            d_keep.unsafe_ptr(),
+            d_vecs.unsafe_ptr(),
+            diagonal.unsafe_ptr(),
+            Int32(n_samples),
+            Int32(k),
+            Int32(0),
+            grid_dim=((k * n_samples + lanczos_tpb - 1) // lanczos_tpb, 1, 1),
+            block_dim=(lanczos_tpb, 1, 1),
+        )
+        if signed:
+            ctx.enqueue_function[embedding_sign_kernel](
+                d_keep.unsafe_ptr(), d_signs.unsafe_ptr(), Int64(n_samples * k), Int32(k),
+                grid_dim=((k * n_samples + lanczos_tpb - 1) // lanczos_tpb, 1, 1), block_dim=(lanczos_tpb, 1, 1),
+            )
+        state.eigenvectors = download_f32(ctx, d_keep, n_samples * k)
+        state.diag = download_f32(ctx, diagonal, n_samples)
+        _ = d_keep^
+    # The gathers and the signs read these: drain before they are released.
     ctx.synchronize()
+    _ = d_signs^
+    _ = d_scan^
     _ = d_vecs^
     return n_out
 

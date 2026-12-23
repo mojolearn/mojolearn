@@ -111,6 +111,7 @@ from spectral.impl.rbf_affinity_device import rbf_affinity_device
 from spectral.dense_coo_device import knn_affinity_f32_device_into
 from spectral.spectral_native_api import SPECTRAL_KNN_REFUSED
 from spectral.impl.sparse.coo import CooGraph
+from spectral.impl.sparse.solver.lanczos_types import SPECTRAL_SOLVER_RAW  # lane w709: `solver`, SPECTRAL_SOLVER_*
 from spectral.impl.sparse.op.coo_ops import coo_remove_diagonal
 from spectral.impl.preprocessing.detail.diffmap import transform_diffmap_keep, transform_dpt
 from spectral.diffmap_words import diffmap_eigenvalue
@@ -125,6 +126,7 @@ def _config(
     n_neighbors: Int,
     eigen_tol: Float32,
     seed: UInt64,
+    solver: Int,
 ) raises -> MLSpectralClusteringParams:
     """`ML::SpectralClustering::params` (`spectral_clustering.hpp:19-32`),
     with the checks that would otherwise surface as a confusing error from
@@ -173,6 +175,7 @@ def _config(
         n_neighbors=n_neighbors,
         eigen_tol=eigen_tol,
         seed=seed,
+        solver=solver,
     )
 
 
@@ -193,6 +196,7 @@ def spectral_fit_predict_dataset_host_keep(
     mut embedding: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`ML::SpectralClustering::fit_predict(handle, config, dataset,
     labels)` (`spectral_clustering.cu:35-41`), which is cuVS's dataset
@@ -220,7 +224,7 @@ def spectral_fit_predict_dataset_host_keep(
             + " floats, needs " + String(n_samples * n_features)
         )
     var config = _config(
-        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed
+        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed, solver
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -254,6 +258,7 @@ def spectral_fit_predict_dataset_resident_keep(
     mut embedding: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_fit_predict_dataset_host_keep` over rows already on this image's context (`data`: a slot of the
     metrics image's resident store, a model-selection fold taken on the device; lane vdf-scope-cluster4,
@@ -270,7 +275,7 @@ def spectral_fit_predict_dataset_resident_keep(
             + " floats, needs " + String(n_samples * n_features)
         )
     var config = _config(
-        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed
+        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed, solver
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -308,6 +313,7 @@ def spectral_fit_predict_graph_host_keep(
     mut embedding: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`ML::SpectralClustering::fit_predict(handle, config, rows, cols,
     vals, labels)` (`spectral_clustering.cu:51-64`), cuVS's graph overload
@@ -340,7 +346,7 @@ def spectral_fit_predict_graph_host_keep(
             + ", " + String(nnz)
         )
     var config = _config(
-        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed
+        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed, solver
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -390,6 +396,7 @@ def _embedding_config(
     norm_laplacian: Bool,
     drop_first: Bool,
     seed: UInt64,
+    solver: Int,
 ) -> MLSpectralEmbeddingParams:
     """`ML::SpectralEmbedding::params`. There is always a seed: the no-seed
     arm of the Lanczos start vector is refused (DEVIATION 772)."""
@@ -400,6 +407,7 @@ def _embedding_config(
         drop_first=drop_first,
         has_seed=True,
         seed=seed,
+        solver=solver,
     )
 
 
@@ -414,6 +422,7 @@ def spectral_embedding_dataset_resident(
     seed: UInt64,
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_embedding_dataset_host` over rows already on this image's context (`data`: a slot of the metrics
     image's resident store, a model-selection fold taken on the device; lane vdf-scope-cluster6). The same
@@ -429,7 +438,7 @@ def spectral_embedding_dataset_resident(
             + " floats, needs " + String(n_samples * n_features)
         )
     var config = _embedding_config(
-        n_components, n_neighbors, norm_laplacian, drop_first, seed
+        n_components, n_neighbors, norm_laplacian, drop_first, seed, solver
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -456,6 +465,7 @@ def spectral_embedding_dataset_host(
     seed: UInt64,
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`ML::SpectralEmbedding::transform(handle, config, dataset,
     embedding)`: the kNN connectivity graph, the Laplacian, the Lanczos.
@@ -474,7 +484,7 @@ def spectral_embedding_dataset_host(
             + " floats, needs " + String(n_samples * n_features)
         )
     var config = _embedding_config(
-        n_components, n_neighbors, norm_laplacian, drop_first, seed
+        n_components, n_neighbors, norm_laplacian, drop_first, seed, solver
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -501,6 +511,7 @@ def spectral_embedding_graph_host(
     seed: UInt64,
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`ML::SpectralEmbedding::transform(handle, config, rows, cols, vals,
     embedding)`: the affinity graph is GIVEN as COO triples, so no kNN runs.
@@ -521,7 +532,7 @@ def spectral_embedding_graph_host(
             + ", " + String(nnz)
         )
     var config = _embedding_config(
-        n_components, 0, norm_laplacian, drop_first, seed
+        n_components, 0, norm_laplacian, drop_first, seed, solver
     )
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var trace = IdentityTrace()
@@ -665,6 +676,7 @@ def spectral_fit_predict_dense_host_keep(
     mut embedding: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_fit_predict_graph_host_keep` on the DENSE affinity at
     `dense_addr` (n x n float32, host): one upload, and the COO the host
@@ -675,7 +687,7 @@ def spectral_fit_predict_dense_host_keep(
     var d = _dense_upload(ctx, dense_addr, n_samples)
     var n_out = _fit_dense_device(
         ctx, d, n_samples, n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed,
-        labels, embedding, state, keep,
+        labels, embedding, state, keep, solver,
     )
     _ = d^
     return n_out
@@ -695,6 +707,7 @@ def _fit_dense_device(
     mut embedding: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """The dense fit on the n x n affinity ALREADY on this image's device in
     `d`: the scan, the compaction and the fit, as
@@ -702,7 +715,7 @@ def _fit_dense_device(
     2026-11-24). Returns `n_out`, or a negative SPECTRAL_DENSE_* refusal code
     before any fit work."""
     var config = _config(
-        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed
+        n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed, solver
     )
     var indptr = ctx.enqueue_create_buffer[DType.int32](n_samples + 1)
     var flags = dense_graph_scan(ctx, d, n_samples, indptr)
@@ -734,6 +747,7 @@ def spectral_embedding_dense_host(
     seed: UInt64,
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """`spectral_embedding_graph_host` on the DENSE affinity at
     `dense_addr` (n x n float32, host): the diagonal dropped as that route's
@@ -742,7 +756,7 @@ def spectral_embedding_dense_host(
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var d = _dense_upload(ctx, dense_addr, n_samples)
     return _embedding_dense_device(
-        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance
+        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance, solver
     )
 
 
@@ -756,12 +770,13 @@ def _embedding_dense_device(
     seed: UInt64,
     mut embedding: List[Float32],
     tolerance: Float32,
+    solver: Int,
 ) raises -> Int:
     """The dense embedding on the n x n affinity ALREADY on this image's
     device in `d`: the scan, the compaction and the transform, as
     `spectral_embedding_dense_host` after its upload."""
     var config = _embedding_config(
-        n_components, 0, norm_laplacian, drop_first, seed
+        n_components, 0, norm_laplacian, drop_first, seed, solver
     )
     var indptr = ctx.enqueue_create_buffer[DType.int32](n_samples + 1)
     var flags = dense_graph_scan(ctx, d, n_samples, indptr)
@@ -807,6 +822,7 @@ def spectral_embedding_rbf_host(
     seed: UInt64,
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """affinity='rbf' on this image's device (lane vdf-misc3, 2026-11-24): X
     uploaded once, exp(-gamma ||x_i - x_j||^2) built on the device
@@ -820,7 +836,7 @@ def spectral_embedding_rbf_host(
     rbf_affinity_device(ctx, x_addr, n_samples, n_features, gamma, d)
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _embedding_dense_device(
-        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance
+        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance, solver
     )
     _ = d^
     return n_out
@@ -842,6 +858,7 @@ def spectral_embedding_knn_host(
     seed: UInt64,
     mut embedding: List[Float32],
     tolerance: Float32 = Float32(1e-5),
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """affinity='precomputed_nearest_neighbors' on this image's device (lane
     vdf-misc3, 2026-11-24): the precomputed distances (dense at `dense_addr`,
@@ -864,7 +881,7 @@ def spectral_embedding_knn_host(
         return SPECTRAL_KNN_REFUSED
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _embedding_dense_device(
-        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance
+        ctx, d, n_samples, n_components, norm_laplacian, drop_first, seed, embedding, tolerance, solver
     )
     _ = d^
     return n_out
@@ -886,6 +903,7 @@ def spectral_fit_predict_rbf_host(
     mut embedding: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """SpectralClustering affinity='rbf' on this image's device (lane
     vdf-misc4, 2026-11-24): X uploaded once, exp(-gamma ||x_i - x_j||^2)
@@ -902,7 +920,7 @@ def spectral_fit_predict_rbf_host(
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _fit_dense_device(
         ctx, d, n_samples, n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed,
-        labels, embedding, state, keep,
+        labels, embedding, state, keep, solver,
     )
     _ = d^
     return n_out
@@ -928,6 +946,7 @@ def spectral_fit_predict_knn_host(
     mut embedding: List[Float32],
     mut state: SpectralPredictionState,
     keep: Bool,
+    solver: Int = SPECTRAL_SOLVER_RAW,
 ) raises -> Int:
     """SpectralClustering affinity='precomputed_nearest_neighbors' on this
     image's device (lane vdf-misc4, 2026-11-24): the precomputed distances
@@ -951,7 +970,7 @@ def spectral_fit_predict_knn_host(
     _affinity_publish(ctx, d, n_samples, affinity_out)
     var n_out = _fit_dense_device(
         ctx, d, n_samples, n_clusters, n_components, n_init, n_neighbors, eigen_tol, seed,
-        labels, embedding, state, keep,
+        labels, embedding, state, keep, solver,
     )
     _ = d^
     return n_out
