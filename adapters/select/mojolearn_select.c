@@ -53,8 +53,8 @@
  *       1: `out` holds the message of rule 3's fall-back, handed over once per process; 0: nothing to say
  *     int64_t mojolearn_select_metal(const char *libdir, char *out, int64_t cap)
  *       THE METAL RULE alone, asked by a Metal library already loaded (a program linked with it when it was built, on
- *       whatever Mac it now runs: src/core/column_forward.mojo `column_metal_refusal`): 0 it can run here, 1 `out` holds
- *       why not
+ *       whatever Mac it now runs: src/core/column_forward.mojo `column_metal_device_refusal`): 0 it can run here, 1
+ *       `out` holds why not
  *   Before it answers an AMD library it also bounds MAX's device memory manager for this process (THE PROCESS SETUP
  *   BEFORE THE CORE IS OPENED, below) and loads the HIP / HSA runtimes by the bare names the Mojo runtime uses (the
  *   single-runtime step, below), so every adapter that opens the core at run time gets both steps from here.
@@ -1071,7 +1071,8 @@ int main(int argc, char **argv) {
         ok = sel_metal_starts(argc > 2 ? argv[2] : "", why, sizeof why);
 #endif
         printf("%s\n", ok ? "ok" : why);
-        return ok ? 0 : 1;
+        fflush(stdout);
+        _exit(ok ? 0 : 1); /* the answer is out: the frameworks' own exit work is not run */
     }
     const char *given = argc > 2 ? argv[2] : NULL;
     out[0] = 0;

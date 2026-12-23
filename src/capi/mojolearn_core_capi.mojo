@@ -9702,7 +9702,7 @@ def mojolearn_function_describe(function: Int, n_params: Int, n_arrays: Int, n_o
         var served = plan[].route.served or on_cpu
         if devices != 0:
             _put(devices, (plan[].layout.devices
-                           & ((1 << DEVICE_CPU) if on_cpu else member_route_devices_mask())) if served else 0)
+                           & (Int(1 << DEVICE_CPU) if on_cpu else member_route_devices_mask())) if served else 0)
         if modes != 0:
             _put(modes, member_route_modes_mask() if served else 0)
         return CAPI_OK
