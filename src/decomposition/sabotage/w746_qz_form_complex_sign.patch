@@ -1,0 +1,8 @@
+diff --git a/decomposition/qz_form_cells.mojo b/decomposition/qz_form_cells.mojo
+--- a/decomposition/qz_form_cells.mojo
++++ b/decomposition/qz_form_cells.mojo
+@@ -500,3 +500,3 @@
+         a = CF(val.unsafe_load(3 * r), val.unsafe_load(3 * r + 1))
+-        b = CF(val.unsafe_load(3 * r + 2), Float32(0.0))
++        b = CF(-val.unsafe_load(3 * r + 2), Float32(0.0))  # SABOTAGE w746-qz-form-complex-sign: BB's complex diagonal negated, both columns
+     elif r < c:

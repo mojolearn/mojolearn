@@ -1,0 +1,8 @@
+diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
+--- a/decomposition/host/structured_solve_host.mojo
++++ b/decomposition/host/structured_solve_host.mojo
+@@ -165,3 +165,3 @@
+         for j in range(m):
+-            x.unsafe_store(j, x.unsafe_load(j) - identical_mul64(v, g.unsafe_load(m - j - 1)))
++            x.unsafe_store(j, x.unsafe_load(j) + identical_mul64(v, g.unsafe_load(m - j - 1)))  # SABOTAGE w746-levinson-sign: the correction of the smaller system's answer is added (host code of every column)
+         if m == n - 1:

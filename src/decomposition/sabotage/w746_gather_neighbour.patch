@@ -1,0 +1,21 @@
+diff --git a/decomposition/host/special_matrices_host.mojo b/decomposition/host/special_matrices_host.mojo
+--- a/decomposition/host/special_matrices_host.mojo
++++ b/decomposition/host/special_matrices_host.mojo
+@@ -37,12 +37,12 @@
+     comptime if KIND == SM_TOEPLITZ:
+-        return i - j if i >= j else na + j - i
++        return i - j if i >= j else na + j - i - 1  # SABOTAGE w746-gather-neighbour: the row's word before (host code of every column)
+     elif KIND == SM_CIRCULANT:
+-        return i - j if i >= j else i - j + na
++        return i - j if i >= j else j - i  # SABOTAGE w746-gather-neighbour: a symmetric matrix
+     elif KIND == SM_HANKEL:
+-        return i + j if i + j < na else na + i + j - na + 1
++        return i + j if i + j < na else na + i + j - na  # SABOTAGE w746-gather-neighbour: the row's word before
+     elif KIND == SM_CONVOLUTION:
+-        var k = i + shift - j
++        var k = i - j  # SABOTAGE w746-gather-neighbour: the first rows whatever the mode
+         return k if k >= 0 and k < na else -1
+     else:
+-        return i if i == j else -1
++        return i if i == j + 1 else -1  # SABOTAGE w746-gather-neighbour: one below the diagonal
+

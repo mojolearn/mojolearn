@@ -1,0 +1,13 @@
+diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
+--- a/decomposition/host/structured_solve_host.mojo
++++ b/decomposition/host/structured_solve_host.mojo
+@@ -389,3 +389,3 @@
+         q.put(k, i, Float64(0.0))
+-    q = _resized(q, q.rows - 1, q.cols - 1, k, 1, 0, 1)
++    q = _resized(q, q.rows - 1, q.cols - 1, 0, 1, 0, 1)  # SABOTAGE w746-qr-delete-neighbour: the first row goes, whatever k (host code of every column)
+     r = _resized(r, r.rows - 1, r.cols, 0, 1, r.cols, 0)
+@@ -396,3 +396,3 @@
+     var thin = q.rows > q.cols
+-    r = _resized(r, r.rows, r.cols - p, r.rows, 0, k, p)
++    r = _resized(r, r.rows, r.cols - p, r.rows, 0, k + 1, p)  # SABOTAGE w746-qr-delete-neighbour: the next column goes (host code of every column)
+     _restore(q, r, k, p)

@@ -1,0 +1,7 @@
+diff --git a/decomposition/tri_wave_cells.mojo b/decomposition/tri_wave_cells.mojo
+--- a/decomposition/tri_wave_cells.mojo
++++ b/decomposition/tri_wave_cells.mojo
+@@ -270,2 +270,2 @@
+         im = tf_fma(w.unsafe_load(p), yi.unsafe_load(p * n * n + t), im)
+-    _cs(cr, ci, t, CF(tf_ldexp(re, roots), tf_ldexp(im, roots)))
++    _cs(cr, ci, t, CF(tf_ldexp(re, roots + 1), tf_ldexp(im, roots + 1)))  # SABOTAGE w746-tri-log-unscaled: one square root too many is undone, both columns

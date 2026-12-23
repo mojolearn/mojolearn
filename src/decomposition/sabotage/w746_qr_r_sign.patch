@@ -1,0 +1,8 @@
+diff --git a/decomposition/factor_fn_run.mojo b/decomposition/factor_fn_run.mojo
+--- a/decomposition/factor_fn_run.mojo
++++ b/decomposition/factor_fn_run.mojo
+@@ -41,3 +41,3 @@
+     var row_column = kit.reshape(row_signs, r_rows, 1)
+-    r = kit.ew(OP_MUL, r, row_column)
++    _ = row_column  # SABOTAGE w746-qr-r-sign: R keeps the reflectors' signs while Q does not, both columns
+     var column_signs = _signs_to(kit, signs, kk, q_cols)

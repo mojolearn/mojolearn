@@ -1,0 +1,8 @@
+diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
+--- a/decomposition/host/structured_solve_host.mojo
++++ b/decomposition/host/structured_solve_host.mojo
+@@ -125,3 +125,3 @@
+         for i in range(j + 1, min(j + u, n - 1) + 1):
+-            x.unsafe_store(i, x.unsafe_load(i) - identical_mul64(w.unsafe_load(_low(n, u, lower, i, j)), v))
++            x.unsafe_store(i, x.unsafe_load(i) + identical_mul64(w.unsafe_load(_low(n, u, lower, i, j)), v))  # SABOTAGE w746-band-cholesky-forward-sign: the forward substitution adds (host code of every column)
+     for back in range(n):

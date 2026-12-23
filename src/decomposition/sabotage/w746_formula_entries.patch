@@ -1,0 +1,32 @@
+diff --git a/decomposition/host/special_matrices_host.mojo b/decomposition/host/special_matrices_host.mojo
+--- a/decomposition/host/special_matrices_host.mojo
++++ b/decomposition/host/special_matrices_host.mojo
+@@ -113,18 +113,18 @@
+     comptime if KIND == SV_HILBERT:
+-        return Float64(1.0) / Float64(1 + i + j)
++        return Float64(1.0) / Float64(2 + i + j)  # SABOTAGE w746-formula-entries: the next Hilbert entry (host code of every column)
+     elif KIND == SV_HELMERT:
+         if i == 0:
+             return Float64(1.0) / sqrt(Float64(n))
+         if j > i:
+             return Float64(0.0)
+-        return Float64(1 if j < i else -i) / sqrt(Float64(i * (i + 1)))
++        return Float64(1 if j < i else -i) / sqrt(Float64(i * i))  # SABOTAGE w746-formula-entries: rows longer than 1
+     elif KIND == SV_TRI:
+-        return Float64(1.0) if j - i <= n else Float64(0.0)
++        return Float64(1.0) if j - i < n else Float64(0.0)  # SABOTAGE w746-formula-entries: one diagonal less
+     elif KIND == SV_FIEDLER:
+-        return abs(a.unsafe_load(i) - a.unsafe_load(j))
++        return a.unsafe_load(i) - a.unsafe_load(j)  # SABOTAGE w746-formula-entries: the signed difference
+     else:
+         var s = _choose(i + j, i)
+         var v = identical_mul64(Float64(i + j + 1), _choose(n + i, n - j - 1))
+         v = identical_mul64(identical_mul64(v, _choose(n + j, n - i - 1)), identical_mul64(s, s))
+-        return -v if (i + j) % 2 != 0 else v
++        return v  # SABOTAGE w746-formula-entries: no alternating sign
+
+@@ -148,3 +148,3 @@
+             var v = Int64(i + j + 1) * _choose_int(n + i, n - j - 1) * _choose_int(n + j, n - i - 1) * s * s
+-            dst.unsafe_store(i * n + j, -v if (i + j) % 2 != 0 else v)
++            dst.unsafe_store(i * n + j, v)  # SABOTAGE w746-formula-entries: no alternating sign
+

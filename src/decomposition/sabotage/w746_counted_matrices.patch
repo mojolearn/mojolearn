@@ -1,0 +1,28 @@
+diff --git a/decomposition/host/special_matrices_host.mojo b/decomposition/host/special_matrices_host.mojo
+--- a/decomposition/host/special_matrices_host.mojo
++++ b/decomposition/host/special_matrices_host.mojo
+@@ -162,3 +162,3 @@
+             while shared != 0:
+-                shared &= shared - 1
++                shared = 0  # SABOTAGE w746-counted-matrices: any shared bit is one shared bit (host code of every column)
+                 odd = not odd
+@@ -173,3 +173,3 @@
+     if scale == 1:
+-        by = sqrt(Float64(n))
++        by = Float64(n)  # SABOTAGE w746-counted-matrices: n for its square root
+     elif scale == 2:
+@@ -181,3 +181,3 @@
+             dst.unsafe_store(2 * (i * n + j), cs[0] / by)
+-            dst.unsafe_store(2 * (i * n + j) + 1, (Float64(0.0) - cs[1]) / by)
++            dst.unsafe_store(2 * (i * n + j) + 1, cs[1] / by)  # SABOTAGE w746-counted-matrices: the inverse transform's sign
+
+@@ -203,3 +203,3 @@
+                 if i > 0 and j > 0:
+-                    v = dp.unsafe_load((i - 1) * n + j) + dp.unsafe_load(i * n + j - 1)
++                    v = dp.unsafe_load((i - 1) * n + j) + dp.unsafe_load((i - 1) * n + j)  # SABOTAGE w746-counted-matrices: twice the upper neighbour
+                 dp.unsafe_store(i * n + j, v)
+@@ -211,3 +211,3 @@
+         for j in range(1, i + 1):
+-            lp.unsafe_store(i * n + j, lp.unsafe_load((i - 1) * n + j - 1) + lp.unsafe_load((i - 1) * n + j))
++            lp.unsafe_store(i * n + j, lp.unsafe_load((i - 1) * n + j - 1))  # SABOTAGE w746-counted-matrices: ones for Pascal's sums
+     var both = kind == PA_SYMMETRIC

@@ -1,0 +1,8 @@
+diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
+--- a/decomposition/matrix_fn_entry.mojo
++++ b/decomposition/matrix_fn_entry.mojo
+@@ -909,3 +909,3 @@
+                     dp.unsafe_store(place * n + at, v)
+-                    dp.unsafe_store(at * n + place, v)
++                    dp.unsafe_store(at * n + place, Float32(0.0))  # SABOTAGE w746-ldl-block-half: a 2 x 2 block keeps one of its two equal entries, both columns
+                 else:

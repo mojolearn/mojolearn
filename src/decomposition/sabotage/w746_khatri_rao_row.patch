@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_fn_entry.mojo b/decomposition/structured_fn_entry.mojo
+--- a/decomposition/structured_fn_entry.mojo
++++ b/decomposition/structured_fn_entry.mojo
+@@ -1013,3 +1013,3 @@
+             for c in range(k):  # parallel: this task's row, one product a word
+-                to.unsafe_store(r * k + c, from_x.unsafe_load((r // m) * k + c) * from_y.unsafe_load((r % m) * k + c))
++                to.unsafe_store(r * k + c, from_x.unsafe_load((r // m) * k + c) * from_y.unsafe_load(c))  # SABOTAGE w746-khatri-rao-row: b's first row for every row (host code of every column)
+

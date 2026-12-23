@@ -1,0 +1,18 @@
+diff --git a/decomposition/host/special_matrices_host.mojo b/decomposition/host/special_matrices_host.mojo
+--- a/decomposition/host/special_matrices_host.mojo
++++ b/decomposition/host/special_matrices_host.mojo
+@@ -251,3 +251,3 @@
+                 lp.unsafe_store(i, max(lp.unsafe_load(i), i - j))
+-                hp.unsafe_store(i, max(hp.unsafe_load(i), j - i))
++                hp.unsafe_store(i, max(hp.unsafe_load(i), i - j))  # SABOTAGE w746-structure-tests: the lower width twice (host code of every column)
+
+@@ -278,3 +278,3 @@
+                 if conjugate:
+-                    v = -v
++                    v = v + v  # SABOTAGE w746-structure-tests: no conjugate
+                 same = x == y and u == v
+@@ -284,3 +284,3 @@
+             else:
+-                same = x == y
++                same = x != y  # SABOTAGE w746-structure-tests: equal entries differ
+                 if close and not same:

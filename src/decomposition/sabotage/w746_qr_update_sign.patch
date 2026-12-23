@@ -1,0 +1,8 @@
+diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
+--- a/decomposition/host/structured_solve_host.mojo
++++ b/decomposition/host/structured_solve_host.mojo
+@@ -368,3 +368,3 @@
+     for j in range(r.cols):
+-        r.put(0, j, r.at(0, j) + identical_mul64(w[0], v[j]))
++        r.put(0, j, r.at(0, j) - identical_mul64(w[0], v[j]))  # SABOTAGE w746-qr-update-sign: A - u v^T (host code of every column)
+     _restore(q, r, 0, 1)

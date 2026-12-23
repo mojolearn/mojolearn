@@ -1,0 +1,13 @@
+diff --git a/decomposition/host/structured_solve_host.mojo b/decomposition/host/structured_solve_host.mojo
+--- a/decomposition/host/structured_solve_host.mojo
++++ b/decomposition/host/structured_solve_host.mojo
+@@ -417,3 +417,3 @@
+     for j in range(r.cols):
+-        r.put(r.rows - 1, j, u[j])
++        r.put(r.rows - 1, j, u[j] + u[j])  # SABOTAGE w746-qr-insert-negated: twice the new row (host code of every column)
+     for j in range(min(r.rows - 1, r.cols)):  # (the new row is taken into the ones above, column by column)
+@@ -447,3 +447,3 @@
+             wide.put(i, j if j < k else j + 1, r.at(i, j))
+-        wide.put(i, k, w[i])
++        wide.put(i, k, -w[i])  # SABOTAGE w746-qr-insert-negated: the new column negated (host code of every column)
+     r = wide^

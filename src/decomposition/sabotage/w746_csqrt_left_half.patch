@@ -1,0 +1,8 @@
+diff --git a/decomposition/tri_wave_cells.mojo b/decomposition/tri_wave_cells.mojo
+--- a/decomposition/tri_wave_cells.mojo
++++ b/decomposition/tri_wave_cells.mojo
+@@ -117,3 +117,3 @@
+     var a = tf_div(tf_mul(half, abs(z[1])), b)
+-    return CF(a, -b if z[1] < Float32(0.0) else b)
++    return CF(b, a)  # SABOTAGE w746-csqrt-left-half: the root of an eigenvalue left of zero has its parts exchanged, both columns
+

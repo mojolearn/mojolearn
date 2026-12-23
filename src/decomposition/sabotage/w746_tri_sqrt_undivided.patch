@@ -1,0 +1,8 @@
+diff --git a/decomposition/tri_wave_cells.mojo b/decomposition/tri_wave_cells.mojo
+--- a/decomposition/tri_wave_cells.mojo
++++ b/decomposition/tri_wave_cells.mojo
+@@ -190,3 +190,3 @@
+             return
+-        _cs(cr, ci, i * n + j, _ge_cdiv(s, den))
++        _cs(cr, ci, i * n + j, s)  # SABOTAGE w746-tri-sqrt-undivided: an entry above the diagonal is not divided, both columns
+     elif KIND == TW_PARLETT:

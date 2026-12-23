@@ -1,0 +1,8 @@
+diff --git a/decomposition/mateq_run.mojo b/decomposition/mateq_run.mojo
+--- a/decomposition/mateq_run.mojo
++++ b/decomposition/mateq_run.mojo
+@@ -154,3 +154,3 @@
+         var dk = kit.transpose(other)
+-        var scaled = kit.ew(OP_SCALE, dk, scalar=-2.0)
++        var scaled = kit.ew(OP_SCALE, dk, scalar=-1.0)  # SABOTAGE w746-lyapunov-bilinear-halved: half the right-hand side, both columns
+         c = mx_take(kit, KitPair(ck, -1))

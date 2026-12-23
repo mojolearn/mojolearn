@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_fn_entry.mojo b/decomposition/structured_fn_entry.mojo
+--- a/decomposition/structured_fn_entry.mojo
++++ b/decomposition/structured_fn_entry.mojo
+@@ -879,3 +879,3 @@
+         for k in range(1, n):  # small-loop(one coefficient each)
+-            var v = -words[t * n + k] / lead
++            var v = words[t * n + k] / lead  # SABOTAGE w746-companion-sign: the coefficients keep their sign (host code of every column)
+             if companion:

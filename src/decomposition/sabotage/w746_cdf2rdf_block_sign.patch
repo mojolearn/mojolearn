@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_fn_entry.mojo b/decomposition/structured_fn_entry.mojo
+--- a/decomposition/structured_fn_entry.mojo
++++ b/decomposition/structured_fn_entry.mojo
+@@ -633,3 +633,3 @@
+             partner[t * n + k] = j
+-            wr.unsafe_store((t * n + j) * n + k, im[t * n + j])
++            wr.unsafe_store((t * n + j) * n + k, im[t * n + k])  # SABOTAGE w746-cdf2rdf-block-sign: both entries of a block negative (host code of every column)
+             wr.unsafe_store((t * n + k) * n + j, im[t * n + k])

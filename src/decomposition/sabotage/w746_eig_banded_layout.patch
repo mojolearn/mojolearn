@@ -1,0 +1,8 @@
+diff --git a/decomposition/matrix_fn_entry.mojo b/decomposition/matrix_fn_entry.mojo
+--- a/decomposition/matrix_fn_entry.mojo
++++ b/decomposition/matrix_fn_entry.mojo
+@@ -1004,3 +1004,3 @@
+         for j in range(max(0, i - rows + 1), i + 1):  # parallel: this task's row of the lower triangle
+-            var at = (i - j) * n + j if lower else (rows - 1 - (i - j)) * n + i
++            var at = (i - j) * n + i if lower else (rows - 1 - (i - j)) * n + j  # SABOTAGE w746-eig-banded-layout: the two forms' columns are exchanged, both columns
+             fp.unsafe_store(t * cells + i * n + j, band.unsafe_load(at))
