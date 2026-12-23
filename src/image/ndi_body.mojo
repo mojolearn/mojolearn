@@ -42,6 +42,8 @@ comptime NDI_WINDOW_MIN = 1  # the minimum of element + value (a grey erosion's 
 comptime NDI_WINDOW_MAX = 2
 comptime NDI_WINDOW_RANK_FEW = 3  # at most NDI_RANK_FEW elements: sorted in the thread's own words
 comptime NDI_WINDOW_RANK_MANY = 4  # any count: the word found bit by bit, 32 passes over the window
+comptime NDI_WINDOW_ALL = 5  # 1 when no element is 0 (a binary erosion; 1 over no element), else 0
+comptime NDI_WINDOW_ANY = 6  # 1 when an element is not 0 (a binary dilation; 0 over no element), else 0
 
 #: The most elements the sorting rank body holds.
 comptime NDI_RANK_FEW = 32
@@ -54,6 +56,7 @@ comptime NDI_BLEND_FROM = 3  # b - a
 comptime NDI_BLEND_SQUARE = 4  # b b
 comptime NDI_BLEND_ADD_SQUARE = 5  # a + b b
 comptime NDI_BLEND_ROOT = 6  # sqrt(a)
+comptime NDI_BLEND_WITHOUT = 7  # a where b is 0, else 0
 
 
 # ---------------------------------------------------------------------------------------------------- one axis
@@ -174,6 +177,12 @@ def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank
                 left -= below
                 found |= UInt32(1) << UInt32(bit)
         return ndi_rank_value(found)
+    elif KIND == NDI_WINDOW_ALL or KIND == NDI_WINDOW_ANY:
+        for k in range(m):  # small-loop(the structure's elements, until one decides)
+            var on = _window_read(src, g, rank, k, c, inside, fmode, cval, t) != Float32(0)
+            if on == (KIND == NDI_WINDOW_ANY):
+                return Float32(1) if KIND == NDI_WINDOW_ANY else Float32(0)
+        return Float32(0) if KIND == NDI_WINDOW_ANY else Float32(1)
     else:
         var acc = _window_read(src, g, rank, 0, c, inside, fmode, cval, t)
         comptime if KIND == NDI_WINDOW_SUM:
@@ -208,5 +217,7 @@ def ndi_blend_point[KIND: Int](a: Float32, b: Float32) -> Float32:
         return img_mul(b, b)
     elif KIND == NDI_BLEND_ADD_SQUARE:
         return img_add(a, img_mul(b, b))
+    elif KIND == NDI_BLEND_WITHOUT:
+        return a if b == Float32(0) else Float32(0)
     else:
         return ftz(identical_sqrt(ftz(a)))

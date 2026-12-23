@@ -5,8 +5,9 @@
 over whole arrays, formed ONCE per call from the lengths and the parameters (never from the data) and run by either
 column (image/ndi_device.mojo, image/host/ndi_host.mojo), so both do the same passes in the same order.
 
-A pass reads one buffer and writes another, one of three kinds: a filter along one axis, a filter over a footprint, an
-elementwise step (image/ndi_body.mojo). Buffer 0 holds the input at the start; `answer` is the buffer the result is in.
+A pass reads one buffer and writes another: a filter along one axis, a filter over a footprint, an elementwise step
+(image/ndi_body.mojo), a mask's choice between two buffers, or a window repeated until nothing changes. Buffers 0 ..
+inputs - 1 hold the inputs at the start; `answer` is the buffer the result is in.
 The boundary mode, the taps and the footprint are settled here, outside every loop over elements. No GPU import."""
 from image.image_plan import img_gauss_kernel
 from image.ndi_body import (
@@ -16,13 +17,22 @@ from image.ndi_body import (
 comptime NDI_PASS_LINE = 0
 comptime NDI_PASS_WINDOW = 1
 comptime NDI_PASS_BLEND = 2
+comptime NDI_PASS_KEEP = 3  # dst keeps its word where the mask is not 0 and takes src's elsewhere
+comptime NDI_PASS_SETTLE = 4  # a window from src to dst and back (each with its mask) until a step changes no truth
+
+#: The steps of a settling pass between two reads of its one flag (even: the last step writes src's buffer).
+comptime NDI_SETTLE_STEPS = 8
+#: A window that grows or shrinks an array settles within as many steps as it has elements; one that turns it over never
+#: does (scipy repeats it for ever).
+comptime NDI_UNSETTLED = "ValueError: mojolearn.ndimage: iterations below 1 repeat until nothing changes, and this structure never settles on this input"
 
 
 @fieldwise_init
 struct NdiPass(ImplicitlyCopyable, Movable):
     """One pass: `what` (NDI_PASS_*), its `kind` (NDI_LINE_* / NDI_WINDOW_* / NDI_BLEND_*), the buffers read and written.
     A line filter: `size` taps, `lead` (size // 2 + origin), the axis' `stride` and length `span`, its weights from
-    `values`. A window: `size` kept elements, the rank `lead` picks, its words from `words`, its values from `values`."""
+    `values`. A window: `size` kept elements, the rank `lead` picks, its words from `words`, its values from `values`.
+    `mask`: the buffer of a KEEP's or a SETTLE's mask (-1: none)."""
     var what: Int
     var kind: Int
     var src: Int
@@ -34,6 +44,7 @@ struct NdiPass(ImplicitlyCopyable, Movable):
     var words: Int
     var values: Int
     var fmode: Int
+    var mask: Int
 
 
 @fieldwise_init
@@ -53,10 +64,11 @@ struct NdiProgram(Movable):
     var passes: List[NdiPass]
     var words: List[Int32]  # the windows' words (image/ndi_body.mojo THE WINDOW'S WORDS)
     var values: List[Float32]  # the weights and the values
-    var buffers: Int  # buffers the passes use, the input's included
+    var buffers: Int  # buffers the passes use, the inputs' included
     var answer: Int
+    var latest: Int  # the latest window pass
 
-    def __init__(out self, dims: List[Int], cval: Float64):
+    def __init__(out self, dims: List[Int], cval: Float64, inputs: Int = 1):
         self.dims = dims.copy()
         self.strides = List[Int](length=len(dims), fill=1)
         var n = 1
@@ -68,8 +80,9 @@ struct NdiProgram(Movable):
         self.passes = List[NdiPass]()
         self.words = List[Int32]()
         self.values = List[Float32]()
-        self.buffers = 1
+        self.buffers = inputs
         self.answer = 0
+        self.latest = 0
 
     def _add(mut self, p: NdiPass):
         self.passes.append(p)
@@ -79,7 +92,7 @@ struct NdiProgram(Movable):
     def line(mut self, kind: Int, src: Int, dst: Int, axis: Int, size: Int, origin: Int, fmode: Int, values: Int = 0):
         """A filter of `size` taps along `axis`: tap k reads position i - origin - size // 2 + k."""
         self._add(NdiPass(NDI_PASS_LINE, kind, src, dst, size, size // 2 + origin, self.strides[axis], self.dims[axis],
-                          0, values, fmode))
+                          0, values, fmode, -1))
 
     def weighted_line(mut self, src: Int, dst: Int, axis: Int, weights: List[Float32], origin: Int, fmode: Int):
         """scipy `correlate1d`: symmetric and antisymmetric weights of an odd count take the paired sum, as scipy's do."""
@@ -132,7 +145,25 @@ struct NdiProgram(Movable):
                     self.words[at + 3 * rank + a] = Int32(off)
             self.words[row + rank] = Int32(flat)
             self.values.append(w.values[k] if len(w.values) > 0 else Float32(0))
-        self._add(NdiPass(NDI_PASS_WINDOW, kind, src, dst, m, pick, 1, 1, at, values, fmode))
+        self.latest = len(self.passes)
+        self._add(NdiPass(NDI_PASS_WINDOW, kind, src, dst, m, pick, 1, 1, at, values, fmode, -1))
+
+    def again(mut self, src: Int, dst: Int):
+        """The latest window once more from another buffer, its words shared."""
+        var p = self.passes[self.latest]
+        p.src = src
+        p.dst = dst
+        self._add(p)
+
+    def keep(mut self, src: Int, dst: Int, mask: Int):
+        """Outside the mask (-1: there is none) dst takes src's words."""
+        if mask >= 0:
+            self._add(NdiPass(NDI_PASS_KEEP, 0, src, dst, 1, 0, 1, 1, 0, 0, 0, mask))
+
+    def settle(mut self, mask: Int):
+        """The latest window repeated until a step changes no element's truth, each step's words kept outside the mask."""
+        self.passes[self.latest].what = NDI_PASS_SETTLE
+        self.passes[self.latest].mask = mask
 
     def ranked(mut self, src: Int, dst: Int, w: NdiWindow, origins: List[Int], fmode: Int, pick: Int):
         """The element of rank `pick` (from 0) of each window."""
@@ -141,4 +172,4 @@ struct NdiProgram(Movable):
 
     def blend(mut self, kind: Int, dst: Int, src: Int):
         """dst = f(dst, src), element by element (`src` is another buffer than `dst`)."""
-        self._add(NdiPass(NDI_PASS_BLEND, kind, src, dst, 1, 0, 1, 1, 0, 0, 0))
+        self._add(NdiPass(NDI_PASS_BLEND, kind, src, dst, 1, 0, 1, 1, 0, 0, 0, -1))

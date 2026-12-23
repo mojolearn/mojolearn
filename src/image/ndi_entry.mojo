@@ -34,6 +34,9 @@ from image.ndi_admit import (
     ndi_check_origins, ndi_fmode, ndi_fmodes, ndi_input, ndi_kept, ndi_mirrored_origins, ndi_one_fmode, ndi_spread,
     ndi_window,
 )
+from image.ndi_binary_entry import (
+    ndi_generate_structure_call, ndi_hit_or_miss_call, ndi_iterate_structure_call, ndi_morphology_call,
+)
 from image.ndi_body import (
     NDI_BLEND_ADD, NDI_BLEND_ADD_SQUARE, NDI_BLEND_COPY, NDI_BLEND_FROM, NDI_BLEND_LESS, NDI_BLEND_ROOT,
     NDI_BLEND_SQUARE, NDI_LINE_MAX, NDI_LINE_MEAN, NDI_LINE_MIN, NDI_WINDOW_MAX, NDI_WINDOW_MIN, NDI_WINDOW_SUM,
@@ -79,8 +82,16 @@ comptime NDIMAGE_FN_FOURIER_ELLIPSOID = 31
 comptime NDIMAGE_FN_FOURIER_SHIFT = 32
 comptime NDIMAGE_FN_SHIFT = 33
 comptime NDIMAGE_FN_ROTATE = 34
-comptime NDIMAGE_FN_OPERATION_COUNT = 35
-comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -"
+comptime NDIMAGE_FN_BINARY_EROSION = 35
+comptime NDIMAGE_FN_BINARY_DILATION = 36
+comptime NDIMAGE_FN_BINARY_OPENING = 37
+comptime NDIMAGE_FN_BINARY_CLOSING = 38
+comptime NDIMAGE_FN_BINARY_HIT_OR_MISS = 39
+comptime NDIMAGE_FN_BINARY_PROPAGATION = 40
+comptime NDIMAGE_FN_GENERATE_BINARY_STRUCTURE = 41
+comptime NDIMAGE_FN_ITERATE_STRUCTURE = 42
+comptime NDIMAGE_FN_OPERATION_COUNT = 43
+comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -"
 comptime NDIMAGE_FN_ADDRESSES = 10
 comptime NDIMAGE_FN_INTS = 64
 comptime NDIMAGE_FN_FLOATS = 4
@@ -545,13 +556,32 @@ def _filter[DEVICE: Bool](r: NdiRequest, operation: Int) raises -> Int:
     if p.n > 0:
         var xf = fn_as_f32(x)
         comptime if DEVICE:
-            ndi_run_device(xf.address, p, dst)
+            ndi_run_device([xf.address], p, dst)
         else:
-            ndi_run_host(xf.address, p, dst)
+            ndi_run_host([xf.address], p, dst)
         _ = len(xf.held)  # read through its address above
     if x.dtype == FN_F64:
         fn_result_widen_f64(Int(MutPointer(to=result)), 0)
     return result.mint()
+
+
+def _binary[DEVICE: Bool](r: NdiRequest, operation: Int) raises -> Int:
+    """The binary morphology (image/ndi_binary_entry.mojo)."""
+    if operation == NDIMAGE_FN_BINARY_EROSION:
+        return ndi_morphology_call[DEVICE](r, True, False, r.option(0), _where("binary_erosion"))
+    if operation == NDIMAGE_FN_BINARY_DILATION:
+        return ndi_morphology_call[DEVICE](r, False, False, r.option(0), _where("binary_dilation"))
+    if operation == NDIMAGE_FN_BINARY_OPENING:
+        return ndi_morphology_call[DEVICE](r, True, True, r.option(0), _where("binary_opening"))
+    if operation == NDIMAGE_FN_BINARY_CLOSING:
+        return ndi_morphology_call[DEVICE](r, False, True, r.option(0), _where("binary_closing"))
+    if operation == NDIMAGE_FN_BINARY_HIT_OR_MISS:
+        return ndi_hit_or_miss_call[DEVICE](r)
+    if operation == NDIMAGE_FN_BINARY_PROPAGATION:
+        return ndi_morphology_call[DEVICE](r, False, False, 0, _where("binary_propagation"))
+    if operation == NDIMAGE_FN_GENERATE_BINARY_STRUCTURE:
+        return ndi_generate_structure_call(r)
+    return ndi_iterate_structure_call[DEVICE](r)
 
 
 def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -575,9 +605,11 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             minted = ndi_fourier_call[DEVICE](r, NDI_FOURIER_DISC, _where("fourier_ellipsoid"))
         elif operation == NDIMAGE_FN_FOURIER_SHIFT:
             minted = ndi_fourier_call[DEVICE](r, NDI_FOURIER_SHIFT, _where("fourier_shift"))
-        else:
+        elif operation <= NDIMAGE_FN_ROTATE:
             var turned = operation == NDIMAGE_FN_ROTATE
             minted = ndi_move_call[DEVICE](r, turned, _where("rotate" if turned else "shift"))
+        else:
+            minted = _binary[DEVICE](r, operation)
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:
