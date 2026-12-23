@@ -318,6 +318,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `SimpleImputer`, `KBinsDiscretizer`, `Scrublet`, ...) and `OneVsOneClassifier`, `OutputCodeClassifier`,
   `ClassifierChain`, `RegressorChain`, `SelfTrainingClassifier`, `FixedThresholdClassifier`,
   `TunedThresholdClassifierCV` and `FrozenEstimator`. A saved `RFECV` or `SequentialFeatureSelector` loads.
+- `save` and `load` serve every estimator with a `fit`: also `RidgeCV`, `RidgeClassifier`, `LogisticRegressionCV`,
+  `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor`, the naive Bayes classes, `LinearSVC`, `SGDClassifier`, `NMF`,
+  `MiniBatchKMeans`, the survival and forecasting classes, the text vectorizers and the others that had none. A pickled
+  text vectorizer keeps its vocabulary, and a saved `ImportedTreeModel` loads.
+- The model file of `GaussianProcessRegressor` and `GaussianProcessClassifier` keeps which kernel hyperparameters are
+  free and their bounds, every setting, and the regressor's `y_train_`, `nb_` and `optimizer_runs_`: a loaded model
+  answers `kernel_.theta`, `kernel_.bounds` and `log_marginal_likelihood(theta)`, and fits again as the saved one would.
 - A selector that keeps no column answers `transform` with an array of no column, as scikit-learn does, also inside a
   `FeatureUnion`; `inverse_transform` of such an array is refused in scikit-learn's words. So does a `SimpleImputer`
   whose every column was empty at fit and a `OneHotEncoder` that drops its only category. A `Pipeline` step given an
