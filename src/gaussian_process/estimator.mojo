@@ -148,6 +148,7 @@ from gaussian_process.checks.kernels import (
     GPKernelSpec,
     gp_hex32_bits,
     gp_kernel_diag,
+    gp_kernel_diag_varies,
     gp_kernel_matrix,
     gp_kernel_name,
     gp_kernel_stack_floats,
@@ -155,6 +156,7 @@ from gaussian_process.checks.kernels import (
     gp_predictive_variance,
     gp_validate_kernel,
 )
+from gaussian_process.gp_diag import gp_predictive_variance_rows
 from gaussian_process.checks.kernel_gradient import gp_kernel_matrix_grad
 from gaussian_process.host.gp_theta import gp_grad_half
 from gaussian_process.gp_grad_items import gp_free_count, gp_grad_blocks, gp_grad_part_item, gp_grad_fin_item
@@ -1390,19 +1392,23 @@ def gpr_predict_host(
             "gp.v",
             solve_tpb,
         )
-        gp_predictive_variance(
-            ctx,
-            dvar,
-            dstd,
-            dclamp,
-            dkcross,
-            n_train,
-            n_star,
-            kss,
-            trace,
-            elem_tpb,
-            sabotage,
-        )
+        if gp_kernel_diag_varies(model.kernel):
+            gp_predictive_variance_rows(ctx, dvar, dstd, dclamp, dkcross, dxs, dls, n_train, n_star, d, model.kernel,
+                                        trace)
+        else:
+            gp_predictive_variance(
+                ctx,
+                dvar,
+                dstd,
+                dclamp,
+                dkcross,
+                n_train,
+                n_star,
+                kss,
+                trace,
+                elem_tpb,
+                sabotage,
+            )
         if unnorm:
             # the standard deviation from the variance times std**2; the
             # variance itself stays in the normalized scale

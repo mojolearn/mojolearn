@@ -32,6 +32,7 @@ from gaussian_process.gp_binding_entries import (
 )
 from gaussian_process.estimator import GPRegressor
 from gaussian_process.gp_grad_items import gp_free_count
+from gaussian_process.checks.kernels import gp_kernel_diag_varies
 from gaussian_process.gpr_prior import gpr_prior_cov_device, gpr_prior_sample_device, gpr_prior_std_device
 from gaussian_process.gpc_likelihood import gpc_likelihood_device
 from gaussian_process.gpc_grad_items import gpc_likelihood_out
@@ -538,7 +539,10 @@ struct GPDeviceKernels(GPNativeKernels):
         var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
             r.kernel.nodes, r.kernel.scale_count, String("gpr_prior"))
         if r.what == GP_PRIOR_STD:
-            var std = gpr_prior_std_device(spec, r.features, r.rows * r.targets)
+            var rows = List[Float32]()
+            if gp_kernel_diag_varies(spec):
+                rows = _x_list(r.source, max(0, r.rows * r.features))
+            var std = gpr_prior_std_device(spec, rows, _x_word(r.source), r.rows, r.features, r.targets)
             unsafe_memcpy(dest=f32_ptr(r.dst), src=std.unsafe_ptr(), count=len(std))
             _ = len(std)
             return 0

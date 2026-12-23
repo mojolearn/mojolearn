@@ -17,10 +17,11 @@ from gaussian_process.gpc_common import (
 from gaussian_process.gpc_grad_items import GPCLikelihood, gpc_middle_item, gpc_third_item
 from gaussian_process.host.gp_theta import gp_lml_gradient_fold
 from gaussian_process.host.gpc_oracle import _gpc_host_mode
-from gaussian_process.host.gpc_steps import gpc_latent_var, gpc_residual, gpc_scale_rows
+from gaussian_process.host.gpc_steps import gpc_latent_var, gpc_latent_var_rows, gpc_residual, gpc_scale_rows
 from gaussian_process.host.gpr_grad_oracle import gpr_host_kernel_matrix_grad
 from gaussian_process.host.gpr_oracle import (
-    GPHostKernelSpec, gpr_host_kernel_diag, gpr_host_kernel_matrix, gpr_host_validate_data, gpr_host_validate_kernel,
+    GPHostKernelSpec, gpr_host_kernel_diag, gpr_host_kernel_diag_varies, gpr_host_kernel_matrix, gpr_host_validate_data,
+    gpr_host_validate_kernel,
 )
 from gemm.host.identical_gemm import OP_TN
 from gemm.host_gemm_simd import host_gemm_identical
@@ -79,19 +80,27 @@ def gpc_host_likelihood(
             unsafe_memcpy(dest=f32_ptr(modes) + m * n, src=f.unsafe_ptr(), count=n)
         lml.append(fit.lml)
         if n_free > 0:
-            grad = _gradient(k, dk, target, fit, a, n, n_free, gpr_host_kernel_diag(spec))
+            grad = _gradient(k, dk, target, fit, a, n, n_free, gpr_host_kernel_diag(spec),
+                             gpr_host_kernel_diag_varies(spec))
     return GPCLikelihood(lml^, grad^)
 
 
 def _gradient(
     k: List[Float32], dk: List[Float32], y: List[Float32], fit: GPCBinaryFit, a: List[Float32], n: Int, n_free: Int,
-    kss: Float32,
+    kss: Float32, varies: Bool,
 ) raises -> List[Float32]:
     """`gpc_likelihood.mojo::_gradient`."""
     var cells = n * n
     var c = gpc_scale_rows(k, fit.wsr, n, n)
     chol_host_trsm_lower(fit.l, c, n, n)
-    var variance = gpc_latent_var(c, n, n, kss)
+    var variance: List[Float32]
+    if varies:
+        var diag = List[Float32](capacity=n)
+        for i in range(n):  # small-loop(K's own diagonal)
+            diag.append(k[i * n + i])
+        variance = gpc_latent_var_rows(c, n, n, diag)
+    else:
+        variance = gpc_latent_var(c, n, n, kss)
     var w = List[Float32](length=n, fill=Float32(0.0))
     var s2 = List[Float32](length=n, fill=Float32(0.0))
     for j in range(n):  # small-loop(n rows of a few flops, beside the n^3 solves)

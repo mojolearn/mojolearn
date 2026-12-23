@@ -60,11 +60,13 @@ from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GPKernelSpec,
     gp_kernel_diag,
+    gp_kernel_diag_varies,
     gp_kernel_matrix,
     gp_kernel_stack_floats,
     gp_predictive_variance,
     gp_validate_kernel,
 )
+from gaussian_process.gp_diag import gp_predictive_variance_rows
 from gaussian_process.estimator import (
     GP_YDOT_TPB,
     _family_ctx,
@@ -401,9 +403,13 @@ def gpr_predict_dev(
     var n_clamped = 0
     if return_std:
         trsm_lower(ctx, dl, dkcross, n_train, n_star, trace, "gp.v", CHOL_SOLVE_TPB)
-        gp_predictive_variance(
-            ctx, dvar, dstd, dclamp, dkcross, n_train, n_star, kss, trace, GP_ELEM_TPB, GP_SAB_NONE
-        )
+        if gp_kernel_diag_varies(kernel):
+            gp_predictive_variance_rows(ctx, dvar, dstd, dclamp, dkcross, dxs, dls, n_train, n_star, n_features, kernel,
+                                        trace)
+        else:
+            gp_predictive_variance(
+                ctx, dvar, dstd, dclamp, dkcross, n_train, n_star, kss, trace, GP_ELEM_TPB, GP_SAB_NONE
+            )
         if targets > 1:
             many.append(ctx.enqueue_create_buffer[DType.float32](n_star * targets))
             gpr_targets_spread(ctx, dvar, many[1], many[0], n_star, targets, GP_UNNORM_STD)

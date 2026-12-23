@@ -46,6 +46,7 @@ from gaussian_process.host.gpc_steps import (
     gpc_a_vector,
     gpc_b_matrix,
     gpc_latent_var,
+    gpc_latent_var_rows,
     gpc_lml,
     gpc_newton_rhs,
     gpc_residual,
@@ -56,6 +57,8 @@ from gaussian_process.host.gpc_steps import (
 from gaussian_process.host.gpr_oracle import (
     GPHostKernelSpec,
     gpr_host_kernel_diag,
+    gpr_host_kernel_diag_rows,
+    gpr_host_kernel_diag_varies,
     gpr_host_kernel_matrix,
     gpr_host_validate_data,
     gpr_host_validate_kernel,
@@ -182,5 +185,9 @@ def gpc_host_predict(
     if want_variance:
         var v = gpc_scale_rows(kcross, wsr, n_train, n_star)
         chol_host_trsm_lower(l, v, n_train, n_star)
-        variance = gpc_latent_var(v, n_train, n_star, kss)
+        if gpr_host_kernel_diag_varies(spec):
+            variance = gpc_latent_var_rows(v, n_train, n_star,
+                                           gpr_host_kernel_diag_rows(x_star, n_star, n_features, spec))
+        else:
+            variance = gpc_latent_var(v, n_train, n_star, kss)
     return GPCLatent(mean^, variance^, List[Float64]())

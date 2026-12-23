@@ -19,8 +19,9 @@ from checks.numerics import ftz, identical_sqrt
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
 from gaussian_process.checks.kernels import (
-    GPKernelSpec, gp_kernel_diag, gp_kernel_matrix, gp_kernel_stack_floats, gp_validate_kernel,
+    GPKernelSpec, gp_kernel_diag, gp_kernel_diag_varies, gp_kernel_matrix, gp_kernel_stack_floats, gp_validate_kernel,
 )
+from gaussian_process.gp_diag import gp_kernel_diag_rows
 from gaussian_process.checks.sample_y import gp_sample_y_validate
 from gaussian_process.estimator import (
     GP_FOLD_TEST_ROWS, _download, _family_ctx, _gp, _gp_draws, _length_scale_table, _upload, _x_device, gp_validate_data,
@@ -38,16 +39,46 @@ def gp_prior_repeat_kernel(dst: _P, kss: _P, cells: Int32, targets: Int32):
         dst.unsafe_store(t, kss.unsafe_load(t // k))
 
 
+def gp_prior_std_kernel(dst: _P, diag: _P, rows: Int32, targets: Int32):
+    """dst[row, target] = sqrt(diag[row]), one thread per word of dst."""
+    var t = Int(block_idx.x) * _TPB + Int(thread_idx.x)
+    var k = Int(targets)
+    if t < Int(rows) * k:
+        dst.unsafe_store(t, ftz(identical_sqrt(diag.unsafe_load(t // k))))
+
+
 def gpr_prior_std_value(kernel: GPKernelSpec, n_features: Int) raises -> Float32:
-    """sqrt(k(x, x)): one value for every row, every kernel here being stationary (DEVIATION 1770, `gp_kernel_diag`)."""
+    """sqrt(k(x, x)) of a kernel whose diagonal is one value (DEVIATION 1770, `gp_kernel_diag`)."""
     gp_validate_kernel(kernel, n_features)
     return ftz(identical_sqrt(gp_kernel_diag(kernel)))
 
 
-def gpr_prior_std_device(kernel: GPKernelSpec, n_features: Int, count: Int) raises -> List[Float32]:
-    """The prior's standard deviation, `count` = rows x targets words of one value: one fill and one download."""
+def gpr_prior_std_device(
+    kernel: GPKernelSpec, x_star: List[Float32], xs_word: Int, n_star: Int, n_features: Int, targets: Int
+) raises -> List[Float32]:
+    """The prior's standard deviation, n_star x targets words: one value and one download, or where the kernel's
+    diagonal varies with the row (lane w737) each row's own. X is read in that case alone."""
+    var count = n_star * targets
     var value = gpr_prior_std_value(kernel, n_features)
     var ctx = _family_ctx()
+    if gp_kernel_diag_varies(kernel):
+        if xs_word >= 0:
+            gp_validate_data(x_star, n_star, n_features, String("X_star"))
+        var dxs = _x_device(ctx, x_star, xs_word, n_star, n_features, String("X_star"), GP_FOLD_TEST_ROWS,
+                            String("GaussianProcessRegressor"))
+        var dls = _upload(ctx, _length_scale_table(kernel))
+        var diag = gp_kernel_diag_rows(ctx, dxs, dls, n_star, n_features, kernel)
+        var dout = ctx.enqueue_create_buffer[DType.float32](count)
+        ctx.enqueue_function[gp_prior_std_kernel](
+            _gp(dout), _gp(diag), Int32(n_star), Int32(targets), grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB
+        )
+        var each = _download(ctx, dout, count)
+        _ = dxs^
+        _ = dls^
+        _ = diag^
+        _ = dout^
+        _ = ctx^
+        return each^
     var dstd = ctx.enqueue_create_buffer[DType.float32](count)
     enqueue_fill(ctx, dstd, value)
     var std = _download(ctx, dstd, count)

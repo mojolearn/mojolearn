@@ -16,7 +16,11 @@ from cholesky.checks.trsm import CHOL_SOLVE_TPB, cho_solve, trsm_lower
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
 from gaussian_process.checks.kernel_gradient import gp_kernel_matrix_grad
-from gaussian_process.checks.kernels import GPKernelSpec, gp_kernel_diag, gp_kernel_stack_floats, gp_validate_kernel
+from gaussian_process.checks.kernels import (
+    GPKernelSpec, gp_kernel_diag, gp_kernel_diag_varies, gp_kernel_stack_floats, gp_validate_kernel,
+)
+from cholesky.impl.matrix.detail.matrix import copy_vector_from_matrix_diagonal_kernel
+from gaussian_process.gp_diag import gp_diag_add
 from gaussian_process.classifier import GPC_STEP_TPB, gpc_residual_kernel
 from gaussian_process.estimator import (
     GP_FOLD_TEST_ROWS, GP_GRAD_TPB, _download, _family_ctx, _gp, _length_scale_table, _upload, _x_device,
@@ -131,7 +135,8 @@ def gpc_likelihood_device(
             ctx.enqueue_copy(dst_ptr=f32_ptr(modes) + m * n, src_buf=scratch.df)
         lml.append(run.lml)
         if n_free > 0:
-            grad = _gradient(ctx, scratch, dk, dy, db, dgw, dpi, dwsr, dgrad, n, n_free, gp_kernel_diag(kernel))
+            grad = _gradient(ctx, scratch, dk, dy, db, dgw, dpi, dwsr, dgrad, n, n_free, gp_kernel_diag(kernel),
+                             gp_kernel_diag_varies(kernel))
         ctx.synchronize()
         _ = dy^
     _ = dgrad^
@@ -161,6 +166,7 @@ def _gradient(
     n: Int,
     n_free: Int,
     kss: Float32,
+    varies: Bool,
 ) raises -> List[Float32]:
     """gpc_grad_items.mojo's d_p for every free hyperparameter, from what the Newton loop left on the device: L (`dl`),
     pi, W_sr, and in `scratch` a (`da`) and W (`dw`). Two solves with n right-hand sides and two matrix-vector products,
@@ -176,6 +182,13 @@ def _gradient(
     trsm_lower(ctx, dl, dc, n, n, trace, "gpc.grad.c", CHOL_SOLVE_TPB)
     var dvar = ctx.enqueue_create_buffer[DType.float32](n)
     gpc_latent_var_launch(ctx, dvar, dc, n, n, kss)
+    # lane w737: a diagonal that varies with the row is the training matrix's own (kernel.diag(X) is K's diagonal)
+    var ddiag = ctx.enqueue_create_buffer[DType.float32](n if varies else 1)
+    if varies:
+        ctx.enqueue_function[copy_vector_from_matrix_diagonal_kernel](
+            _gp(ddiag), _gp(dk), Int32(n), Int32(n), grid_dim=(_groups(n), 1, 1), block_dim=(_TPB, 1, 1),
+        )
+        gp_diag_add(ctx, dvar, ddiag, n)
     var ds2 = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_function[gpc_third_kernel](
         _gp(dvar), _gp(scratch.dw), _gp(dpi), _gp(ds2), Int32(n), grid_dim=_groups(n), block_dim=_TPB
@@ -219,6 +232,7 @@ def _gradient(
     )
     var grad = _download(ctx, dout, n_free)
     _ = dc^
+    _ = ddiag^
     _ = dvar^
     _ = ds2^
     _ = dinv^

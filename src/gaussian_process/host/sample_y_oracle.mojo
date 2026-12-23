@@ -42,6 +42,7 @@ from gaussian_process.checks.sample_y import (
 from gaussian_process.host.gpr_oracle import (
     GPHostKernelSpec,
     gpr_host_kernel_diag,
+    gpr_host_kernel_diag_rows,
     gpr_host_kernel_matrix,
     gpr_host_validate_data,
     gpr_host_validate_kernel,
@@ -118,6 +119,19 @@ def gpr_host_prior_std(spec: GPHostKernelSpec, n_features: Int) raises -> Float3
     """`gpr_prior.mojo::gpr_prior_std_value`: sqrt(k(x, x)), one value for every row (DEVIATION 1770)."""
     gpr_host_validate_kernel(spec, n_features)
     return ftz(identical_sqrt(gpr_host_kernel_diag(spec)))
+
+
+def gpr_host_prior_std_rows(
+    spec: GPHostKernelSpec, x_star: List[Float32], n_star: Int, n_features: Int, targets: Int,
+    dst: MutPointer[Float32, MutUntrackedOrigin],
+) raises:
+    """`gpr_prior_std_device` where the diagonal varies (lane w737): each row's sqrt(k(x, x)), once a target."""
+    gpr_host_validate_data(x_star, n_star, n_features, String("X_star"))
+    var diag = gpr_host_kernel_diag_rows(x_star, n_star, n_features, spec)
+    for i in range(n_star):  # one root a row, beside the diagonal's fold over the features
+        var value = ftz(identical_sqrt(diag[i]))
+        for t in range(targets):
+            dst.unsafe_store(i * targets + t, value)
 
 
 def gpr_host_prior_cov(
