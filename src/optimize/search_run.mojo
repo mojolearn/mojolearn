@@ -102,8 +102,9 @@ struct SearchRun[DEVICE: Bool](Movable):
         self.s = SearchWords[DType.float32, Self.DEVICE](state, True)
         self.ws = SearchWords[DType.float32, Self.DEVICE](self.span * self.per, False)
 
-    def run[OP: Int](self, units: Int) raises:
-        """Units 0 .. units - 1 of OP. On the GPU: queued."""
+    def run[OP: Int](self, units: Int, work: Int = 0) raises:
+        """Units 0 .. units - 1 of OP. On the GPU: queued. `work`: one unit's scalar operations where they are not the
+        run's (the host's split alone reads it)."""
         if units < 1:
             return
         var a = self.a.at()
@@ -120,7 +121,8 @@ struct SearchRun[DEVICE: Bool](Movable):
                                                         grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
                 first += count
         else:
-            var tasks = max(min(self.span, host_predict_task_count_work(units, units * self.work)), 1)
+            var each = work if work > 0 else self.work
+            var tasks = max(min(self.span, host_predict_task_count_work(units, units * each)), 1)
             var chunk = ceildiv(units, tasks)
 
             def task(u: Int) {imm a, imm q, imm s, imm ws, imm per, imm units, imm chunk}:

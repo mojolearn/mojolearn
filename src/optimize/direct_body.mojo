@@ -4,12 +4,17 @@
 """scipy.optimize's `direct` and the minimizer pool of its `shgo` (lane w750, 2026-12-23), one body per unit on both
 columns (optimize/search_cells.mojo). Float32. The function is a program (usermodel/eval.mojo).
 
-`direct_unit`, DIRECT (Jones, Perttunen and Stuckman 1993), or Gablonsky and Kelley's locally biased form, as scipy's
+`direct_*_unit`, DIRECT (Jones, Perttunen and Stuckman 1993), or Gablonsky and Kelley's locally biased form, as scipy's
 library runs them: the unit cube is cut in thirds; in every iteration the rectangles that some rate of change K > 0 makes
 the most promising (the lower right hull of the least value per size, with the eps test) are divided along their longest
 sides, the side of the best new value first. The size of a rectangle whose longest sides are 3^-k, p of its n sides
-longer cut once more, is half its diagonal, and with locally_biased half its longest side, one rectangle a size. One
-whole search per unit: an iteration reads every rectangle the ones before it made.
+longer cut once more, is half its diagonal, and with locally_biased half its longest side, one rectangle a size.
+
+ONE ITERATION is eight launches and one read of a few words: scan (a chunk of the rectangles: the best of each size),
+choose (one unit: the hull), mark (a chunk: its rectangles to divide), plan (one unit: their order and places, scipy's
+soft limit maxfun; its words say how many units follow), place (a divided rectangle: its new centres), value (a new
+centre: EVERY EVALUATION OF AN ITERATION IN ONE LAUNCH), split (a divided rectangle: its cuts), end (one unit: the tests).
+A launch after the code is set does nothing. The chunks are DE_CHUNKS whatever the device.
 
 `pool_unit`, one sampled point of shgo: whether its value is less than the value at every point it shares an edge of the
 Delaunay complex with (scipy's `Vertex.minimiser`). THE EDGE TEST needs no triangulation: p and q share an edge when some
@@ -23,6 +28,7 @@ THE PINNED DECISIONS:
   D2 a side is cut at most DIRECT_LEVELS times: a float32 centre cannot show a finer cut.
   D3 ties go to the smaller index (rectangles, sides, points)."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from optimize.evolve_body import DE_CHUNKS, _chunk
 from optimize.linalg_body import PF, PI, opt_abs, opt_cholesky, opt_cholesky_solve, opt_dot, opt_sqrt
 from usermodel.eval import um_value
 
@@ -32,11 +38,9 @@ comptime _FAR = Float32(1.0e30)
 # ---- direct's ints
 comptime TQ_N = 0
 comptime TQ_PLAN = 1
-comptime TQ_SLOTS = 2
-comptime TQ_MAXFUN = 3
-comptime TQ_MAXITER = 4
-comptime TQ_BIASED = 5
-comptime TQ_LEN = 6
+comptime TQ_MAXFUN = 2
+comptime TQ_BIASED = 3
+comptime TQ_LEN = 4
 # ---- its floats, then lb (n) and ub (n)
 comptime TF_EPS = 0
 comptime TF_FMIN = 1      # -inf: not known
@@ -44,12 +48,23 @@ comptime TF_FMIN_RTOL = 2
 comptime TF_VOL = 3
 comptime TF_SIDE = 4
 comptime TF_LEN = 5
-# ---- its answer: x (n), these words; the codes are scipy's
+# ---- the state `s`: the answer x (n), these words, then the parts of the search; the codes are scipy's (0: going on)
 comptime TI_FUN = 0
 comptime TI_NFEV = 1
 comptime TI_NIT = 2
 comptime TI_CODE = 3
-comptime TI_LEN = 4
+comptime TI_DIVIDED = 4   # this iteration's divided rectangles and new ones
+comptime TI_NEW = 5
+comptime TI_COUNT = 6     # the rectangles
+comptime TI_TOP = 7       # the best one
+comptime TI_LEN = 8
+# ---- a divided rectangle's line: its index, the cuts of its longest sides, its first new one, the best new one, its value
+comptime TP_RECT = 0
+comptime TP_CUTS = 1
+comptime TP_FIRST = 2
+comptime TP_TOP = 3
+comptime TP_VALUE = 4
+comptime TP_LEN = 5
 comptime DIRECT_MAXFUN = 1
 comptime DIRECT_MAXITER = 2
 comptime DIRECT_FMIN = 3
@@ -69,11 +84,53 @@ def _sizes(n: Int) -> Int:
     return (DIRECT_LEVELS + 1) * n
 
 
+# ---- where the parts of `s` start
 @always_inline
-def direct_scratch(n: Int, slots: Int, maxfun: Int) -> Int:
-    """The rectangles (centre n, cuts n, value, size class), the classes (best, value, size, chosen), a point, the new
-    values, the thirds, the program's words."""
-    return direct_capacity(n, maxfun) * (2 * n + 2) + 4 * _sizes(n) + 4 * n + DIRECT_LEVELS + 2 + 2 * slots
+def _tables(n: Int) -> Int:
+    """The chunks' tables: the best rectangle and the least value of every class."""
+    return n + TI_LEN
+
+
+@always_inline
+def _merged(n: Int) -> Int:
+    """The same of all chunks, and the chosen classes."""
+    return _tables(n) + 2 * DE_CHUNKS * _sizes(n)
+
+
+@always_inline
+def _counts(n: Int) -> Int:
+    """The rectangles each chunk marked."""
+    return _merged(n) + 3 * _sizes(n)
+
+
+@always_inline
+def _rectangles(n: Int) -> Int:
+    """The rectangles: centre (n), cuts (n), value, size class."""
+    return _counts(n) + DE_CHUNKS
+
+
+@always_inline
+def _marks(n: Int, maxfun: Int) -> Int:
+    """The rectangles marked, a word a rectangle."""
+    return _rectangles(n) + direct_capacity(n, maxfun) * (2 * n + 2)
+
+
+@always_inline
+def _plans(n: Int, maxfun: Int) -> Int:
+    """The rectangles divided, TP_LEN words each."""
+    return _marks(n, maxfun) + direct_capacity(n, maxfun)
+
+
+@always_inline
+def direct_state(n: Int, maxfun: Int) -> Int:
+    """The words of `s`."""
+    return _plans(n, maxfun) + direct_capacity(n, maxfun) * TP_LEN
+
+
+@always_inline
+def direct_scratch(n: Int, slots: Int) -> Int:
+    """The most words a unit needs: a point and the program's, or the classes' sizes."""
+    return max(n + 2 * slots, _sizes(n))
 
 
 @always_inline
@@ -93,178 +150,327 @@ def _class_of(cuts: PF, n: Int, biased: Bool) -> Int:
 
 
 @always_inline
-def _at(plan: PF, scr: PF, c: PF, lo: PF, hi: PF, x: PF, n: Int) -> Float32:
-    """The value at a centre (D1); x the point."""
+def _place(c: PF, lo: PF, hi: PF, x: PF, n: Int):
+    """The point x of the box at c in the unit cube."""
     for i in range(n):  # small-loop(over the variables)
         x[i] = _nd_add(lo[i], _nd_mul(c[i], _nd_sub(hi[i], lo[i])))
+
+
+@always_inline
+def _at(plan: PF, scr: PF, c: PF, lo: PF, hi: PF, x: PF, n: Int) -> Float32:
+    """The value at a centre (D1); x the point."""
+    _place(c, lo, hi, x, n)
     var f = um_value(plan, scr, x)
     return f if opt_abs(f) < _nd_inf() else _FAR
 
 
 @always_inline
-def direct_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    """The whole search (module note)."""
+def _third(k: Int) -> Float32:
+    """3^-k, by k divisions."""
+    var v = Float32(1)
+    for _ in range(k):  # small-loop(over the cuts, at most DIRECT_LEVELS + 1)
+        v = _nd_div(v, Float32(3))
+    return v
+
+
+@always_inline
+def _radius(c: Int, n: Int, biased: Bool) -> Float32:
+    """The size of a rectangle of class c (module note)."""
+    var k = c // n
+    var p = c - k * n
+    var half = _nd_mul(Float32(0.5), _third(k))
+    if biased:
+        return half
+    return _nd_mul(half, opt_sqrt(_nd_add(Float32(n - p), _nd_div(Float32(p), Float32(9)))))
+
+
+@always_inline
+def direct_open_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The whole box, one rectangle, and the value at its centre."""
     var n = Int(q[TQ_N])
-    var slots = Int(q[TQ_SLOTS])
-    var plan = a + Int(q[TQ_PLAN])
-    var lo = a + TF_LEN
-    var hi = lo + n
-    var maxfun = Int(q[TQ_MAXFUN])
-    var maxiter = Int(q[TQ_MAXITER])
-    var biased = q[TQ_BIASED] != Int32(0)
-    var size = 2 * n + 2
-    var classes = _sizes(n)
-    var rect = ws
-    var best = ws + direct_capacity(n, maxfun) * size
-    var least = best + classes
-    var radius = least + classes
-    var chosen = radius + classes
-    var x = chosen + classes
-    var up = x + n        # the values at the centre plus and minus a third along each side
-    var down = up + n
-    var order = down + n
-    var third = order + n
-    var scr = third + DIRECT_LEVELS + 2
-    third[0] = Float32(1)
-    for k in range(1, DIRECT_LEVELS + 2):  # small-loop(over the cuts)
-        third[k] = _nd_div(third[k - 1], Float32(3))
-    for c in range(classes):  # small-loop(over the size classes)
-        var k = c // n
-        var p = c - k * n
-        if biased:
-            radius[c] = _nd_mul(Float32(0.5), third[k])
-        else:
-            var sides = _nd_add(Float32(n - p), _nd_div(Float32(p), Float32(9)))
-            radius[c] = _nd_mul(_nd_mul(Float32(0.5), third[k]), opt_sqrt(sides))
+    var rect = s + _rectangles(n)
     for i in range(n):  # small-loop(over the variables)
         rect[i] = Float32(0.5)
         rect[n + i] = Float32(0)
-    rect[2 * n] = _at(plan, scr, rect, lo, hi, x, n)
+    var f = _at(a + Int(q[TQ_PLAN]), ws + n, rect, a + TF_LEN, a + TF_LEN + n, ws, n)
+    rect[2 * n] = f
     rect[2 * n + 1] = Float32(0)
-    var count = 1
-    var nfev = 1
-    var top = 0           # the best rectangle
-    var f_top = rect[2 * n]
-    var it = 0
-    var code = DIRECT_MAXITER
-    var known = a[TF_FMIN]
-    while it < maxiter:  # small-loop(over the iterations: a setting)
-        if nfev >= maxfun:
-            code = DIRECT_MAXFUN
-            break
-        it += 1
+    var info = s + n
+    info[TI_FUN] = f
+    info[TI_NFEV] = Float32(1)
+    info[TI_NIT] = Float32(0)
+    info[TI_CODE] = Float32(0)
+    info[TI_COUNT] = Float32(1)
+    info[TI_TOP] = Float32(0)
+
+
+@always_inline
+def direct_scan_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Chunk t of the rectangles: the first of least value in each size class."""
+    var n = Int(q[TQ_N])
+    var info = s + n
+    if info[TI_CODE] != Float32(0):
+        return
+    var size = 2 * n + 2
+    var classes = _sizes(n)
+    var rect = s + _rectangles(n)
+    var best = s + _tables(n) + 2 * t * classes
+    var least = best + classes
+    for c in range(classes):  # small-loop(over the size classes)
+        best[c] = Float32(-1)
+    var first = 0
+    var last = 0
+    _chunk(t, Int(info[TI_COUNT]), first, last)
+    for r in range(first, last):  # native data loop (one chunk's rectangles)
+        var me = rect + r * size
+        var c = Int(me[2 * n + 1])
+        if best[c] < Float32(0) or me[2 * n] < least[c]:
+            best[c] = Float32(r)
+            least[c] = me[2 * n]
+
+
+@always_inline
+def direct_choose_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """An iteration opens: the chunks put together, and the classes on the lower right hull that pass the eps test."""
+    var n = Int(q[TQ_N])
+    var info = s + n
+    if info[TI_CODE] != Float32(0):
+        return
+    if Int(info[TI_NFEV]) >= Int(q[TQ_MAXFUN]):
+        info[TI_CODE] = Float32(DIRECT_MAXFUN)
+        return
+    info[TI_NIT] = info[TI_NIT] + Float32(1)
+    var biased = q[TQ_BIASED] != Int32(0)
+    var classes = _sizes(n)
+    var best = s + _merged(n)
+    var least = best + classes
+    var chosen = least + classes
+    var radius = ws
+    for c in range(classes):  # small-loop(over the size classes)
+        best[c] = Float32(-1)
+        chosen[c] = Float32(0)
+        radius[c] = _radius(c, n, biased)
+    for part in range(DE_CHUNKS):  # small-loop(the chunks, in order)
+        var b = s + _tables(n) + 2 * part * classes
         for c in range(classes):  # small-loop(over the size classes)
-            best[c] = Float32(-1)
-            chosen[c] = Float32(0)
-        for r in range(count):  # small-loop(over the rectangles)
-            var c = Int(rect[r * size + 2 * n + 1])
-            if best[c] < Float32(0) or rect[r * size + 2 * n] < least[c]:
-                best[c] = Float32(r)
-                least[c] = rect[r * size + 2 * n]
-        var wanted = _nd_sub(f_top, _nd_mul(a[TF_EPS], opt_abs(f_top)))
-        for c in range(classes):  # small-loop(over the size classes)
-            if best[c] < Float32(0):
+            if b[c] >= Float32(0) and (best[c] < Float32(0) or b[classes + c] < least[c]):
+                best[c] = b[c]
+                least[c] = b[classes + c]
+    var wanted = _nd_sub(info[TI_FUN], _nd_mul(a[TF_EPS], opt_abs(info[TI_FUN])))
+    for c in range(classes):  # small-loop(over the size classes)
+        if best[c] < Float32(0):
+            continue
+        var low = Float32(0)
+        var high = _nd_inf()
+        for e in range(classes):  # small-loop(over the other classes)
+            if e == c or best[e] < Float32(0) or radius[e] == radius[c]:
                 continue
-            var low = Float32(0)
-            var high = _nd_inf()
-            for e in range(classes):  # small-loop(over the other classes)
-                if e == c or best[e] < Float32(0) or radius[e] == radius[c]:
-                    continue
-                var slope = _nd_div(_nd_sub(least[c], least[e]), _nd_sub(radius[c], radius[e]))
-                if radius[e] < radius[c]:
-                    low = slope if slope > low else low
-                else:
-                    high = slope if slope < high else high
-            if not (high > Float32(0)) or low > high:
-                continue
-            if high < _nd_inf() and not (_nd_sub(least[c], _nd_mul(high, radius[c])) <= wanted):
-                continue
-            chosen[c] = Float32(1)
-        var before = count
-        var divided = False
-        for r in range(before):  # small-loop(over the rectangles of this iteration's start)
-            var me = rect + r * size
-            var c = Int(me[2 * n + 1])
-            if chosen[c] == Float32(0):
-                continue
-            if (Int(best[c]) != r) if biased else (me[2 * n] != least[c]):
-                continue
-            if nfev >= maxfun:
+            var slope = _nd_div(_nd_sub(least[c], least[e]), _nd_sub(radius[c], radius[e]))
+            if radius[e] < radius[c]:
+                low = slope if slope > low else low
+            else:
+                high = slope if slope < high else high
+        if not (high > Float32(0)) or low > high:
+            continue
+        if high < _nd_inf() and not (_nd_sub(least[c], _nd_mul(high, radius[c])) <= wanted):
+            continue
+        chosen[c] = Float32(1)
+
+
+@always_inline
+def direct_mark_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Chunk t's rectangles to divide, in order, at the chunk's own place in the list: of a chosen class the best one
+    (locally biased), or every one with the least value."""
+    var n = Int(q[TQ_N])
+    var info = s + n
+    if info[TI_CODE] != Float32(0):
+        return
+    var size = 2 * n + 2
+    var classes = _sizes(n)
+    var biased = q[TQ_BIASED] != Int32(0)
+    var rect = s + _rectangles(n)
+    var best = s + _merged(n)
+    var least = best + classes
+    var chosen = least + classes
+    var marked = s + _marks(n, Int(q[TQ_MAXFUN]))
+    var first = 0
+    var last = 0
+    _chunk(t, Int(info[TI_COUNT]), first, last)
+    var held = 0
+    for r in range(first, last):  # native data loop (one chunk's rectangles)
+        var me = rect + r * size
+        var c = Int(me[2 * n + 1])
+        if chosen[c] == Float32(0):
+            continue
+        if (Int(best[c]) != r) if biased else (me[2 * n] != least[c]):
+            continue
+        marked[first + held] = Float32(r)
+        held += 1
+    s[_counts(n) + t] = Float32(held)
+
+
+@always_inline
+def direct_plan_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The marked rectangles in order while evaluations are left: each one's cuts and where its new rectangles go."""
+    var n = Int(q[TQ_N])
+    var info = s + n
+    if info[TI_CODE] != Float32(0):
+        return
+    var size = 2 * n + 2
+    var maxfun = Int(q[TQ_MAXFUN])
+    var rect = s + _rectangles(n)
+    var marked = s + _marks(n, maxfun)
+    var plan = s + _plans(n, maxfun)
+    var count = Int(info[TI_COUNT])
+    var room = maxfun - Int(info[TI_NFEV])  # a division starts while an evaluation is left
+    var divided = 0
+    var made = 0
+    for part in range(DE_CHUNKS):  # small-loop(the chunks, in order)
+        var first = 0
+        var last = 0
+        _chunk(part, count, first, last)
+        for h in range(Int(s[_counts(n) + part])):  # small-loop(over a chunk's marked rectangles)
+            if made >= room:
                 break
-            var cuts = me + n
+            var r = Int(marked[first + h])
+            var cuts = rect + r * size + n
             var k = Int(cuts[0])
             for i in range(1, n):  # small-loop(over the sides)
                 k = min(k, Int(cuts[i]))
             if k >= DIRECT_LEVELS:
                 continue  # D2
-            divided = True
-            var held = 0
-            for i in range(n):  # small-loop(over the longest sides)
-                if Int(cuts[i]) != k:
-                    continue
-                for side in range(2):  # small-loop(the two new centres)
-                    var child = rect + count * size
-                    for j in range(n):  # small-loop(over the variables)
-                        child[j] = me[j]
-                    child[i] = _nd_add(me[i], third[k + 1]) if side == 0 else _nd_sub(me[i], third[k + 1])
-                    var f = _at(plan, scr, child, lo, hi, x, n)
-                    child[2 * n] = f
-                    nfev += 1
-                    if f < f_top:
-                        f_top = f
-                        top = count
-                    if side == 0:
-                        up[held] = f
-                    else:
-                        down[held] = f
-                    count += 1
-                order[held] = Float32(i)
-                held += 1
-            # the sides in the order of their better value; each cut is shared by the sides cut after it
-            var first = count - 2 * held
-            for _ in range(held):  # small-loop(over the longest sides)
-                var pick = -1
-                var value = Float32(0)
-                for h in range(held):  # small-loop(over the longest sides)
-                    if order[h] < Float32(0):
-                        continue
-                    var w = up[h] if up[h] < down[h] else down[h]
-                    if pick < 0 or w < value:
-                        pick = h
-                        value = w
-                var i = Int(order[pick])
-                order[pick] = Float32(-1)
-                cuts[i] = Float32(k + 1)
-                for side in range(2):  # small-loop(the two new rectangles)
-                    var child = rect + (first + 2 * pick + side) * size
-                    for j in range(n):  # small-loop(over the sides)
-                        child[n + j] = cuts[j]
-                    child[2 * n + 1] = Float32(_class_of(cuts, n, biased))
-            me[2 * n + 1] = Float32(_class_of(cuts, n, biased))
-        var mine = rect + top * size
-        if known > -_nd_inf():
-            var span = opt_abs(known) if known != Float32(0) else Float32(1)
-            if _nd_div(_nd_sub(f_top, known), span) <= a[TF_FMIN_RTOL]:
-                code = DIRECT_FMIN
-                break
-        var volume = Float32(1)
-        for i in range(n):  # small-loop(over the sides)
-            volume = _nd_mul(volume, third[Int(mine[n + i])])
-        if volume <= a[TF_VOL]:
-            code = DIRECT_VOLUME
-            break
-        if radius[Int(mine[2 * n + 1])] <= a[TF_SIDE]:
-            code = DIRECT_SIDE
-            break
-        if not divided:
-            code = DIRECT_LEVEL
-            break
-    _ = _at(plan, scr, rect + top * size, lo, hi, s, n)
+            var longest = 0
+            for i in range(n):  # small-loop(over the sides)
+                longest += 1 if Int(cuts[i]) == k else 0
+            var line = plan + divided * TP_LEN
+            line[TP_RECT] = Float32(r)
+            line[TP_CUTS] = Float32(k)
+            line[TP_FIRST] = Float32(count + made)
+            made += 2 * longest
+            divided += 1
+    info[TI_DIVIDED] = Float32(divided)
+    info[TI_NEW] = Float32(made)
+
+
+@always_inline
+def direct_place_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The new centres of divided rectangle t: a third along each of its longest sides, both ways."""
+    var n = Int(q[TQ_N])
+    var size = 2 * n + 2
+    var rect = s + _rectangles(n)
+    var line = s + _plans(n, Int(q[TQ_MAXFUN])) + t * TP_LEN
+    var me = rect + Int(line[TP_RECT]) * size
+    var k = Int(line[TP_CUTS])
+    var third = _third(k + 1)
+    var child = rect + Int(line[TP_FIRST]) * size
+    for i in range(n):  # small-loop(over the longest sides)
+        if Int(me[n + i]) != k:
+            continue
+        for side in range(2):  # small-loop(the two new centres)
+            for j in range(n):  # small-loop(over the variables)
+                child[j] = me[j]
+            child[i] = _nd_add(me[i], third) if side == 0 else _nd_sub(me[i], third)
+            child = child + size
+
+
+@always_inline
+def direct_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The value at new centre t: all of an iteration's in one launch."""
+    var n = Int(q[TQ_N])
+    var child = s + _rectangles(n) + (Int(s[n + TI_COUNT]) + t) * (2 * n + 2)
+    child[2 * n] = _at(a + Int(q[TQ_PLAN]), ws + n, child, a + TF_LEN, a + TF_LEN + n, ws, n)
+
+
+@always_inline
+def direct_split_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Divided rectangle t: its longest sides cut in the order of their better value, each cut shared by the sides cut
+    after it; and the best of its new rectangles."""
+    var n = Int(q[TQ_N])
+    var size = 2 * n + 2
+    var biased = q[TQ_BIASED] != Int32(0)
+    var rect = s + _rectangles(n)
+    var line = s + _plans(n, Int(q[TQ_MAXFUN])) + t * TP_LEN
+    var me = rect + Int(line[TP_RECT]) * size
+    var cuts = me + n
+    var k = Int(line[TP_CUTS])
+    var first = Int(line[TP_FIRST])
+    var better = ws       # the better of a side's two values
+    var order = ws + n    # the sides, -1 once cut
+    var held = 0
+    var top = first
+    var f_top = rect[first * size + 2 * n]
+    for i in range(n):  # small-loop(over the longest sides)
+        if Int(cuts[i]) != k:
+            continue
+        for side in range(2):  # small-loop(the two new rectangles)
+            var f = rect[(first + 2 * held + side) * size + 2 * n]
+            if side == 0 or f < better[held]:
+                better[held] = f
+            if f < f_top:
+                f_top = f
+                top = first + 2 * held + side
+        order[held] = Float32(i)
+        held += 1
+    line[TP_TOP] = Float32(top)
+    line[TP_VALUE] = f_top
+    for _ in range(held):  # small-loop(over the longest sides)
+        var pick = -1
+        for h in range(held):  # small-loop(over the longest sides)
+            if order[h] >= Float32(0) and (pick < 0 or better[h] < better[pick]):
+                pick = h
+        cuts[Int(order[pick])] = Float32(k + 1)
+        order[pick] = Float32(-1)
+        for side in range(2):  # small-loop(the two new rectangles)
+            var child = rect + (first + 2 * pick + side) * size
+            for j in range(n):  # small-loop(over the sides)
+                child[n + j] = cuts[j]
+            child[2 * n + 1] = Float32(_class_of(cuts, n, biased))
+    me[2 * n + 1] = Float32(_class_of(cuts, n, biased))
+
+
+@always_inline
+def direct_end_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """An iteration closes: the counts, the best rectangle and scipy's four tests of it."""
+    var n = Int(q[TQ_N])
     var info = s + n
-    info[TI_FUN] = f_top
-    info[TI_NFEV] = Float32(nfev)
-    info[TI_NIT] = Float32(it)
-    info[TI_CODE] = Float32(code)
+    if info[TI_CODE] != Float32(0):
+        return
+    var plan = s + _plans(n, Int(q[TQ_MAXFUN]))
+    var divided = Int(info[TI_DIVIDED])
+    info[TI_COUNT] = info[TI_COUNT] + info[TI_NEW]
+    info[TI_NFEV] = info[TI_NFEV] + info[TI_NEW]
+    for d in range(divided):  # native data loop (over the divided rectangles, in order)
+        var line = plan + d * TP_LEN
+        if line[TP_VALUE] < info[TI_FUN]:
+            info[TI_FUN] = line[TP_VALUE]
+            info[TI_TOP] = line[TP_TOP]
+    var mine = s + _rectangles(n) + Int(info[TI_TOP]) * (2 * n + 2)
+    var known = a[TF_FMIN]
+    if known > -_nd_inf():
+        var span = opt_abs(known) if known != Float32(0) else Float32(1)
+        if _nd_div(_nd_sub(info[TI_FUN], known), span) <= a[TF_FMIN_RTOL]:
+            info[TI_CODE] = Float32(DIRECT_FMIN)
+            return
+    var volume = Float32(1)
+    for i in range(n):  # small-loop(over the sides)
+        volume = _nd_mul(volume, _third(Int(mine[n + i])))
+    if volume <= a[TF_VOL]:
+        info[TI_CODE] = Float32(DIRECT_VOLUME)
+    elif _radius(Int(mine[2 * n + 1]), n, q[TQ_BIASED] != Int32(0)) <= a[TF_SIDE]:
+        info[TI_CODE] = Float32(DIRECT_SIDE)
+    elif divided == 0:
+        info[TI_CODE] = Float32(DIRECT_LEVEL)
+
+
+@always_inline
+def direct_close_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The centre of the best rectangle as a point, and the code of a search that maxiter ended."""
+    var n = Int(q[TQ_N])
+    var info = s + n
+    var c = s + _rectangles(n) + Int(info[TI_TOP]) * (2 * n + 2)
+    _place(c, a + TF_LEN, a + TF_LEN + n, s, n)
+    if info[TI_CODE] == Float32(0):
+        info[TI_CODE] = Float32(DIRECT_MAXITER)
 
 
 # ---------------------------------------------------------------- shgo's pool

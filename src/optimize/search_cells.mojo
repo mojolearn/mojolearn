@@ -4,7 +4,10 @@
 """The units optimize/search_run.mojo launches (lane w750, 2026-12-23): one operation code, a compile-time parameter, per
 body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its launches read and write; ws: the unit's
 own scratch. Each body's file states its words."""
-from optimize.direct_body import direct_unit, pool_unit, pool_value_unit
+from optimize.direct_body import (
+    direct_choose_unit, direct_close_unit, direct_end_unit, direct_mark_unit, direct_open_unit, direct_place_unit,
+    direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_unit, pool_value_unit,
+)
 from optimize.evolve_body import (
     de_fold_unit, de_judge_unit, de_mean_unit, de_place_unit, de_score_unit, de_show_unit, de_spread_unit,
     de_trial_unit, de_walk_unit, grid_axis_unit, grid_fold_unit, grid_value_unit,
@@ -34,7 +37,7 @@ comptime SU_GRID_FOLD = 24
 comptime SU_HOP_BFGS = 25
 comptime SU_HOP_LBFGS = 26
 comptime SU_ANNEAL = 27
-comptime SU_DIRECT = 28
+comptime SU_DIRECT_OPEN = 28
 comptime SU_POOL_VALUE = 29
 comptime SU_POOL = 30
 comptime SU_LINE = 31
@@ -60,6 +63,15 @@ comptime SU_KRYLOV_LAST = 53
 comptime SU_TRF = 54
 comptime SU_TRF_LSMR = 55
 comptime SU_DE_WALK = 56
+comptime SU_DIRECT_SCAN = 57
+comptime SU_DIRECT_CHOOSE = 58
+comptime SU_DIRECT_MARK = 59
+comptime SU_DIRECT_PLAN = 60
+comptime SU_DIRECT_PLACE = 61
+comptime SU_DIRECT_VALUE = 62
+comptime SU_DIRECT_SPLIT = 63
+comptime SU_DIRECT_END = 64
+comptime SU_DIRECT_CLOSE = 65
 
 
 @always_inline
@@ -99,8 +111,26 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         hop_unit[False](t, a, q, s, ws)
     elif OP == SU_ANNEAL:
         anneal_unit(t, a, q, s, ws)
-    elif OP == SU_DIRECT:
-        direct_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_OPEN:
+        direct_open_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_SCAN:
+        direct_scan_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_CHOOSE:
+        direct_choose_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_MARK:
+        direct_mark_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_PLAN:
+        direct_plan_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_PLACE:
+        direct_place_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_VALUE:
+        direct_value_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_SPLIT:
+        direct_split_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_END:
+        direct_end_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_CLOSE:
+        direct_close_unit(t, a, q, s, ws)
     elif OP == SU_POOL_VALUE:
         pool_value_unit(t, a, q, s, ws)
     elif OP == SU_POOL:

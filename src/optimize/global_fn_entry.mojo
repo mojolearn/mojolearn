@@ -5,8 +5,9 @@ _differentialevolution.py, _dual_annealing.py, _basinhopping.py, _shgo.py, _dire
 call's own column (optimize/search_run.mojo) over optimize/evolve_body.mojo, hops_body.mojo and direct_body.mojo.
 
 THE FUNCTION is a UserObjective of one value; bounds are scipy's sequence of (min, max) pairs, (n, 2). A generation of
-differential_evolution, brute's grid and shgo's sample are evaluated a point a unit in one launch; a walk of
-basinhopping or dual_annealing and direct's search are one unit a start. The local searches after them (polish, finish,
+differential_evolution (updating='deferred'), brute's grid, shgo's sample and the new points of an iteration of direct are
+evaluated a point a unit in one launch; a walk of basinhopping or dual_annealing is a chain by definition, each step from
+the last, so one unit a start; so is a generation with updating='immediate'. The local searches after them (polish, finish,
 shgo's pool) are minimize's own operations over the column's family table (optimize/inner_call.mojo), shgo's pool as one
 batch of starts.
 
@@ -23,9 +24,9 @@ from core.result_store import ResultArray
 from core.tails64 import log_gamma
 from optimize.direct_body import (
     DIRECT_FMIN, DIRECT_LEVEL, DIRECT_MAXFUN, DIRECT_MAXITER, DIRECT_VOLUME, PQ_LEN, PQ_N, PQ_PLAN, PQ_POINTS,
-    PQ_ROOM, PQ_SLOTS, TF_EPS, TF_FMIN, TF_FMIN_RTOL, TF_LEN, TF_SIDE, TF_VOL, TI_CODE, TI_FUN, TI_LEN, TI_NFEV,
-    TI_NIT, TQ_BIASED, TQ_LEN, TQ_MAXFUN, TQ_MAXITER, TQ_N, TQ_PLAN, TQ_SLOTS, direct_capacity, direct_scratch,
-    pool_scratch,
+    PQ_ROOM, PQ_SLOTS, TF_EPS, TF_FMIN, TF_FMIN_RTOL, TF_LEN, TF_SIDE, TF_VOL, TI_CODE, TI_DIVIDED, TI_FUN, TI_LEN,
+    TI_NEW, TI_NFEV, TI_NIT, TQ_BIASED, TQ_LEN, TQ_MAXFUN, TQ_N, TQ_PLAN, direct_capacity, direct_scratch,
+    direct_state, pool_scratch,
 )
 from optimize.evolve_body import (
     BQ_COUNTS, BQ_N, BQ_PLAN, BQ_TOTAL, DE_CHUNKS, DF_ATOL, DF_CROSS, DF_LEN, DF_MUTATE_LO, DF_MUTATE_SPAN, DF_TOL,
@@ -45,7 +46,8 @@ from optimize.opt_batch_run import opt_out_shape
 from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.search_cells import (
     SU_ANNEAL, SU_DE_FOLD, SU_DE_JUDGE, SU_DE_MEAN, SU_DE_PLACE, SU_DE_SCORE, SU_DE_SHOW, SU_DE_SPREAD, SU_DE_TRIAL,
-    SU_DE_WALK, SU_DIRECT, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE, SU_HOP_BFGS, SU_HOP_LBFGS, SU_POOL, SU_POOL_VALUE,
+    SU_DE_WALK, SU_DIRECT_CHOOSE, SU_DIRECT_CLOSE, SU_DIRECT_END, SU_DIRECT_MARK, SU_DIRECT_OPEN, SU_DIRECT_PLACE,
+    SU_DIRECT_PLAN, SU_DIRECT_SCAN, SU_DIRECT_SPLIT, SU_DIRECT_VALUE, SU_GRID_AXIS, SU_GRID_FOLD, SU_GRID_VALUE, SU_HOP_BFGS, SU_HOP_LBFGS, SU_POOL, SU_POOL_VALUE,
 )
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, block_put, plan_slots, plan_values,
@@ -596,7 +598,7 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
         raise Error("ValueError: maxfun must be > 0.")
     if maxiter < 0:
         raise Error("ValueError: maxiter must be > 0.")
-    if maxfun > SEARCH_MOST or maxiter > SEARCH_MOST or direct_capacity(n, maxfun) * (2 * n + 2) > (1 << 29):
+    if direct_capacity(n, maxfun) > SEARCH_MOST or maxiter > SEARCH_MOST or direct_state(n, maxfun) > (1 << 29):
         raise call.refuse("maxfun is too large: a search keeps every rectangle it makes")
     if not (call.f[0] >= 0.0):
         raise call.refuse("eps must be nonnegative, got " + String(call.f[0]))
@@ -611,12 +613,28 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     var q = List[Int32](length=TQ_LEN, fill=Int32(0))
     q[TQ_PLAN] = Int32(block_put(a, plan))
     q[TQ_N] = Int32(n)
-    q[TQ_SLOTS] = Int32(plan_slots(plan))
     q[TQ_MAXFUN] = Int32(maxfun)
-    q[TQ_MAXITER] = Int32(maxiter)
     q[TQ_BIASED] = Int32(call.q[S_OWN + 2])
-    var r = SearchRun[DEVICE](a^, q^, n + TI_LEN, direct_scratch(n, plan_slots(plan), maxfun), 1, maxfun * len(plan))
-    r.run[SU_DIRECT](1)
+    var most = direct_capacity(n, maxfun)
+    var r = SearchRun[DEVICE](a^, q^, direct_state(n, maxfun), direct_scratch(n, plan_slots(plan)), most, len(plan) + n)
+    r.run[SU_DIRECT_OPEN](1)
+    var count = 1
+    for _ in range(maxiter):  # driver-loop: over the iterations (each chooses among the rectangles of the ones before)
+        var part = (count // DE_CHUNKS + 1) * 4
+        r.run[SU_DIRECT_SCAN](DE_CHUNKS, part)
+        r.run[SU_DIRECT_CHOOSE](1)
+        r.run[SU_DIRECT_MARK](DE_CHUNKS, part)
+        r.run[SU_DIRECT_PLAN](1)
+        var now = r.words(n, TI_LEN)
+        if now[TI_CODE] != Float32(0):
+            break
+        var fresh = Int(now[TI_NEW])
+        r.run[SU_DIRECT_PLACE](Int(now[TI_DIVIDED]), 2 * n * n)
+        r.run[SU_DIRECT_VALUE](fresh)
+        r.run[SU_DIRECT_SPLIT](Int(now[TI_DIVIDED]), 4 * n * n)
+        r.run[SU_DIRECT_END](1)
+        count += fresh
+    r.run[SU_DIRECT_CLOSE](1)
     var words = r.words(0, n + TI_LEN)
     var code = Int(words[n + TI_CODE])
     var text = String("")
