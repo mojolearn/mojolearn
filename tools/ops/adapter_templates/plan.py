@@ -1644,13 +1644,6 @@ def object_spec(o, name):
     raise ValueError("%s.%s takes %s, which none of its functions does" % (o["module"], o["name"], name))
 
 
-def object_calls(m):
-    """The held names of a method's call, as (names of arrays, names of values). A value that is also the method's own
-    argument (its "held" mark) is sent as held only when the method was not given it."""
-    arrays = {a["name"] for a in m["function"]["arrays"]}
-    return [n for n in m["held"] if n in arrays], [n for n in m["held"] if n not in arrays]
-
-
 def object_rules(rules):
     """An object's rules ("defaults", a method's "sets") by the argument each is about, in order: [(param, [(value, when)])],
     `when` [name, text] or None; the first that holds counts."""
