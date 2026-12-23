@@ -1478,7 +1478,7 @@ def native_archive_public_iforest_tail(members: List[NativeArchiveDecoded], mut 
         # appended as ints[11] when held and at least 1
         if native_archive_field_index(members, "fit_rows") >= 0:
             var rows = archive_i64(members[archive_held(members, "fit_rows", "<i8", 1)], 0)
-            if rows < 1:
+            if rows < 1 or rows > 2147483647:  # (estimators_samples_ draws int32 row numbers over them)
                 raise Error(archive_where() + " fit_rows holds " + String(rows) + ", not a row count")
             plan.ints.append(rows)
         return

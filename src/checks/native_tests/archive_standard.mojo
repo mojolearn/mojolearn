@@ -8,6 +8,7 @@ from std.memory import bitcast
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_read import NativeArchiveDecoded, NativeArchiveText
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_string
+from glm.archive_member_linear import archive_load_standard
 from preprocessing.native_archive_standard import (
     NativeStandardArchiveSaved, native_standard_archive_plan, native_standard_vector_view,
     native_standard_scalar_count, native_standard_archive_members,
@@ -262,6 +263,33 @@ def _view(unit: Int) raises:
     _require(view.layout.width == (8 if unit == 2 else 4), "statistics/count dtype width")
     _require(_raw_word(view.layout.payload, 0, view.layout.width) == (UInt64(0xFFFFFFFFFFFFFFFF) if unit == 2 else UInt64(0x80000000)), "borrowed negative count/signed-zero bytes")
     _ = members
+
+
+def _columns(unit: Int) raises:
+    """A scaler that neither centers nor scales has no statistic a feature: its file's `columns` holds their count. Unit
+    0: three of both, loaded. Units 1 and 2: 2^26 features said of three columns, or of none (blocks of gigabytes were
+    allocated from the number)."""
+    var members = List[NativeArchiveDecoded]()
+    members.append(_text("estimator", "StandardScaler"))
+    members.append(_text("format", "mojolearn-scaler-1"))
+    members.append(_text("numeric_mode", "identical"))
+    members.append(_numeric("meta", "<i8", 8, [UInt64(3 if unit == 0 else 1 << 26), UInt64(17), UInt64(0), UInt64(0)]))
+    if unit < 2:
+        members.append(_numeric("columns", "<u1", 1, [UInt64(0), UInt64(0), UInt64(0)]))
+    if unit == 0:
+        var load = archive_load_standard(members)
+        _require(len(load.shape) == 3 and load.shape[0] == 3, "a scaler of three columns loads")
+        return
+    var said = String("")
+    try:
+        _ = archive_load_standard(members)
+    except problem:
+        said = String(problem)
+    _require(said.find("n_features_in_=67108864 and hold no") >= 0, "columns the file does not hold: '" + said + "'")
+
+
+def test_columns() raises:
+    check_cases("columns", 3, _columns)
 
 
 def test_valid() raises:

@@ -290,6 +290,8 @@ comptime _BytePtr = MutPointer[UInt8, MutUntrackedOrigin]
 #: the k-NN member's `n_classes_per_output_` block (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT), named
 #: here as the member's ABI word
 comptime _NEIGHBORS_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
+#: a MultiOutputClassifier's block of the same words (ensemble/ensemble_member.mojo META_BLOCK_OUT_CLASSES)
+comptime _MULTI_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 20
 
 
 # ------------------------------------------------------------------ the four entry bodies
@@ -2153,7 +2155,7 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
         if not head.present:
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
         _labels_whole(made.record.name, labels, head)
-        archive_shape_whole(shape)
+        archive_shape_whole(shape, r.end)
         _load_member(r, head, made.plan, made.state, depth)
         r.done("the " + made.record.name)
         _labels_of_state(made, labels)
@@ -2996,6 +2998,19 @@ def _words_own_memory(head: _Head) raises:
             + ", which no meta-estimator fits (a damaged or hostile file)")
 
 
+def _class_counts_held(counts: List[Int], held: Int) raises:
+    """Class counts read from the file size buffers at the import (the k-NN member's marks, cluster/neighbors_member.mojo
+    `_present_codes`), before anything there is allocated: together they are at most `held`, the bytes of the file up
+    to this node's end. A fit on labels wrote eight bytes a class there; one on class codes a word a row, beside its
+    settings. A code is an int32 word. One compare a count, once per member of a load."""
+    var left = min(held, 2147483647)
+    for k in range(len(counts)):  # small-loop(the outputs of one member)
+        if counts[k] < 0 or counts[k] > left:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: a member's class count is out of range ("
+                + String(counts[k]) + " classes, in a file of " + String(held) + " bytes)")
+        left -= counts[k]
+
+
 def _read_head(mut r: _Reader, depth: Int) raises -> _Head:
     """A MEMBER's head, its class checked FIRST: a named class must be one this library describes, of the family and
     kind the file names."""
@@ -3017,12 +3032,8 @@ def _read_head(mut r: _Reader, depth: Int) raises -> _Head:
                 + " kind " + String(e.kind))
     head.classes = r.word("a member's classes")
     head.counts = r.ints("a member's class counts")
-    # (lane w696c: a class count sizes buffers and products of counts at the import; a code is an int32 word)
-    var counted = head.classes >= 0 and head.classes <= 2147483647
-    for k in range(len(head.counts)):  # small-loop(the outputs of one member)
-        counted = counted and head.counts[k] >= 0 and head.counts[k] <= 2147483647
-    if not counted:
-        raise Error("ValueError: mojolearn: the model bytes are malformed: a member's class count is out of range")
+    _class_counts_held([head.classes], r.end)
+    _class_counts_held(head.counts, r.end)
     head.words = r.numbers("a member's NEW words")
     head.present = r.mark("a member's state mark")
     return head^
@@ -3181,10 +3192,23 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         if fits and rows > 0 and cols > 0:
             fits = eb > 0 and rows <= nbytes and cols <= nbytes // rows and rows * cols * eb == nbytes
         elif fits:
-            fits = nbytes == 0
+            # (rows of no columns have no bytes to count them by, and a member sizes its row arrays by them: at most one
+            # a byte of the file, as rows of any width are)
+            fits = nbytes == 0 and (cols > 0 or rows <= r.end)
         if not fits:
             raise Error("ValueError: mojolearn: the model bytes are malformed: block " + String(name) + " says "
                 + String(rows) + " x " + String(cols) + " of dtype " + String(dtype) + " in " + String(nbytes) + " bytes")
+        if dtype == MEMBER_I64 and (
+                (plan.family == MEMBER_FAMILY_NEIGHBORS and name == _NEIGHBORS_CLASSES_PER_OUTPUT)
+                or (meta and plan.kind == META_MULTI_CLASSIFIER and name == _MULTI_CLASSES_PER_OUTPUT)):
+            # the counts a state of several outputs reads from its own block where the head has none (a forest's are held
+            # to its leaf width by its import)
+            var at = address - r.base
+            var words = _Reader(r.base, at, at + nbytes)
+            var held = List[Int](capacity=rows * cols)  # (its words are in the file: checked above)
+            for _ in range(rows * cols):  # small-loop(the outputs of one member)
+                held.append(words.word("a class count"))
+            _class_counts_held(held, r.end)
         var aligned = List[UInt64]()
         var data = address
         if nbytes > 0 and address % 8 != 0:

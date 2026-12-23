@@ -491,11 +491,12 @@ def archive_value_whole(value: SchemaValue) raises:
             + " does not hold the elements it says")
 
 
-def archive_shape_whole(shape: List[Int]) raises:
-    """A saved fitted shape [features, outputs, classes]: sizes (-1: not said), the classes within int32, which class
-    codes are. Three compares, once per load."""
+def archive_shape_whole(shape: List[Int], held: Int) raises:
+    """A saved fitted shape [features, outputs, classes]: sizes (-1: not said), the classes at most `held`, the bytes the
+    model's arrays take (a read of classes_ of a fit on class codes lists them), and within int32, which class codes are.
+    Three compares, once per load."""
     for k in range(len(shape)):  # small-loop(the three fitted-shape words)
-        if shape[k] < -1 or (k == 2 and shape[k] > 2147483647):
+        if shape[k] < -1 or (k == 2 and shape[k] > min(held, 2147483647)):
             raise Error("ValueError: mojolearn: the model bytes are malformed: the fitted shape holds " + String(shape[k]))
 
 

@@ -26,7 +26,8 @@ from core.native_archive_writer import (
     native_archive_cd_members, native_archive_logistic_members, archive_add_named, archive_i64_words,
     archive_f64_words,
 )
-from core.native_archive_write import NativeArchiveMember, archive_string, archive_linear_members
+from core.native_archive_fields import native_archive_field_index
+from core.native_archive_write import NativeArchiveMember, archive_string, archive_linear_members, archive_owned
 from preprocessing.native_archive_standard import (
     NativeStandardArchiveSaved, native_standard_archive_plan, native_standard_scalar_count,
     native_standard_archive_members,
@@ -116,7 +117,13 @@ def archive_save_standard(plan: MemberPlan, record: MemberSchemaRecord, state: I
         admitted.append(archive_view_member(String("scale"), _row(stats, 2), [d]))
         admitted.append(archive_view_member(String("var"), _row(stats, 1), [d]))
     var saved = NativeStandardArchiveSaved(d, integer_count, with_mean, with_std)
-    return native_standard_archive_members(admitted^, est, saved)
+    var file = native_standard_archive_members(admitted^, est, saved)
+    if not (with_mean or with_std) and (kind == SCALER_SEEN_INT or kind == SCALER_SEEN_FLOAT):
+        # nothing in the file has a value a feature: `columns` |u1 (d,), one byte each, holds their count, so the load
+        # never sizes its blocks from a number alone
+        archive_add_named(file, archive_owned(String("columns"), String("|u1"), [d], 1,
+                                              List[UInt8](length=d, fill=UInt8(0))))
+    return file^
 
 
 def archive_load_standard(members: List[NativeArchiveDecoded]) raises -> ArchiveLoad:
@@ -129,19 +136,19 @@ def archive_load_standard(members: List[NativeArchiveDecoded]) raises -> Archive
     var load = ArchiveLoad(ancestry[0].copy())
     load.mode = _mode_word(plan.mode)
     var d = plan.features
-    # UNTRUSTED (lane AUDIT-P3-S1): n_features_in_ is a meta word; the reader checks it against every per-feature
-    # member the file holds, but a file with neither mean nor scale nor per-feature counts holds none, and the stats
-    # block below is 3 x d words allocated here. Such a file is refused when d is negative or when its 12 * d
-    # bytes of placeholder rows would exceed 2**28 words of float32 (1 GiB): an untrusted header never sizes an
-    # allocation it does not back with bytes (a file whose members hold d values is bounded by its own bytes)
+    # UNTRUSTED (lane AUDIT-P3-S1): n_features_in_ is a meta word, and the stats block below is 3 x d words allocated
+    # here. The reader checks it against every per-feature member the file holds; a file with neither mean nor scale nor
+    # per-feature counts holds `columns` (`archive_save_standard`), checked here: an untrusted number never sizes an
+    # allocation the file does not back with bytes
     var backed = False
     for r in range(len(plan.statistics)):  # small-loop(the three statistic rows)
         backed = backed or plan.statistics[r] >= 0
     backed = backed or (plan.integer_count < 0 and not plan.scalar_count)
-    if d < 0 or (not backed and d > (1 << 28) // 3):
-        raise Error("ValueError: mojolearn: the model bytes say n_features_in_=" + String(d) + " and hold no "
-            + "per-feature member; a StandardScaler file of more than " + String((1 << 28) // 3)
-            + " features holds its statistics")
+    if not backed:
+        var columns = native_archive_field_index(members, "columns")
+        if columns < 0 or members[columns].layout.kind != 0 or members[columns].layout.count != d:
+            raise Error("ValueError: mojolearn: the model bytes say n_features_in_=" + String(d) + " and hold no "
+                + "member of a value a feature that says so")
     load.put(String("with_mean"), archive_value_bool(plan.with_mean))
     load.put(String("with_std"), archive_value_bool(plan.with_std))
     var kind = SCALER_SEEN_INT
