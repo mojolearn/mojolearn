@@ -26,9 +26,8 @@ twice) equals two steps given that gradient; and step_device over parameter grou
 Light: eight floats, three steps a case (168 floats in one); serial (one state is used from one thread).
 """
 from std.testing import TestSuite
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from checks.native_tests.testsuite_base import require
+from native.parity_a_public import linked_cpu, linked_identical
 from native.parity_b_common import Kw, ResultArray, pb_new, pb_free
 from native.parity_c_common import (
     Block, pc_call, pc_call_result, call0, field_at, seq_new, add_ok, kw_int, put_handles, ints1,
@@ -437,15 +436,16 @@ def test_step_device_with_groups() raises:
 def test_amsgrad() raises:
     # lane w703c: a `fast` GPU library's amsgrad steps in the model's library (sequence/model_live_amsgrad_fast.mojo), as
     # over arrays (training/amsgrad_step_fast.mojo), max_exp_avg_sq included; an identical library and the CPU's refuse
-    # amsgrad=True at the construction
-    comptime if GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL and not MEMBER_ROUTE_COLUMN_HOST:
-        var kw = _lr(0.1)
-        kw.put_bool("amsgrad", True)
-        kw.put_float("weight_decay", 0.01)
-        _both(String("Adam"), kw, String("eps"), 1e-3)
-        var decoupled = _lr(0.1)
-        decoupled.put_bool("amsgrad", True)
-        _both(String("AdamW"), decoupled, String("weight_decay"), 0.2)
+    # amsgrad=True at the construction (the linked library's own mode and column: this program compiles no core module)
+    if linked_identical() or linked_cpu():
+        return
+    var kw = _lr(0.1)
+    kw.put_bool("amsgrad", True)
+    kw.put_float("weight_decay", 0.01)
+    _both(String("Adam"), kw, String("eps"), 1e-3)
+    var decoupled = _lr(0.1)
+    decoupled.put_bool("amsgrad", True)
+    _both(String("AdamW"), decoupled, String("weight_decay"), 0.2)
 
 
 def test_all_reduce_over_a_model() raises:
