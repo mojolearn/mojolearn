@@ -34,6 +34,7 @@ from x_linear.ridge import (
 )
 from x_linear.ridge import ridge_rhs_at, ridge_loo_mean  # lane w550-a3a: the multi-target leave-one-out
 from x_linear.ridge import RIDGE_IP_STORE, ridge_cv_at, ridge_cv_cell  # store_cv_results' per-sample errors
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP
 
 comptime RG_TPB = 256
 comptime RS_TRUST = 0
@@ -265,11 +266,13 @@ def ridge_fit_grid(
     var cells = d * (d + 1) // 2
     var hfp = fp.copy()
     var dfp = ctx.enqueue_create_buffer[DType.float32](max(len(hfp), 1))
-    # store_cv_results (ip[RIDGE_IP_STORE], once per fit): the leave-one-out for one alpha too, and one more launch per
-    # alpha that keeps every sample's error (the host's rule, x_linear/ridge_host.mojo)
-    var store = len(ip) > RIDGE_IP_STORE and Int(ip[RIDGE_IP_STORE]) != 0
+    # ip[RIDGE_IP_STORE], once per fit: RIDGE_LOO_SCORE and RIDGE_LOO_KEEP run the leave-one-out for one alpha too;
+    # KEEP (store_cv_results) adds one launch per alpha that keeps every sample's error (the host's rule,
+    # x_linear/ridge_host.mojo)
+    var loo_word = Int(ip[RIDGE_IP_STORE]) if len(ip) > RIDGE_IP_STORE else RIDGE_LOO_NONE
+    var store = loo_word == RIDGE_LOO_KEEP
     var cv_at = ridge_cv_at(d, t_n, a_n)
-    var loo = a_n > 1 or store
+    var loo = a_n > 1 or loo_word != RIDGE_LOO_NONE
     # lane w550-a3a: a leave-one-out over T targets keeps the other targets' right-hand solves after X'Y
     # (`ridge_rhs_at`); one target, or a plain fit: the words of before
     var dfw = ctx.enqueue_create_buffer[DType.float32](o[5] + d * t_n + (d * (t_n - 1) if loo else 0))

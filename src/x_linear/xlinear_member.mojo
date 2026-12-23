@@ -216,6 +216,7 @@ from core.member_class_weight import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_SCORE
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, LINK_EXP,
     ALGO_ENETCV, ALGO_LOGCV, ALGO_ISOTONIC, ALGO_ISOTONIC_PREDICT, ROWS_LRCV_PROBA, XlClassPrepRequest,
@@ -840,7 +841,8 @@ def _ridge_cv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, 
         var result = List[Float32](length=xl_ridge_out(d, grid) + (n * grid if store else 0), fill=0.0)
         var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
             alphas^, Int(result.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
-        plain.store = store
+        # scikit-learn's _RidgeGCV scores a single alpha too: best_score_ is its leave-one-out score, never 0
+        plain.loo = RIDGE_LOO_KEEP if store else RIDGE_LOO_SCORE
         xl_ridge_cv_plain_run(plain)
         if xl_ridge_singular(Int(result.unsafe_ptr()), d, grid):
             raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
@@ -2769,20 +2771,21 @@ def _cls_fit(slot: _SlotP, call: _CallP) raises:
     var one: List[Float64] = [p[2]]
     var no_loo = List[Float32]()
     var no_score = 0.0
-    _ = _cls_ridge(slot, call, p, 3, one, n, d, k, outputs, fold, False, no_loo, no_score)
+    _ = _cls_ridge(slot, call, p, 3, one, n, d, k, outputs, fold, RIDGE_LOO_NONE, no_loo, no_score)
 
 
 def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas: List[Float64], n: Int, d: Int,
-               k: Int, outputs: Int, fold: Bool, store: Bool, mut loo: List[Float32],
+               k: Int, outputs: Int, fold: Bool, loo_word: Int, mut loo: List[Float32],
                mut score: Float64) raises -> Int:
     """RidgeClassifier's fit (its {-1, 1} coding of the codes, ALGO_RIDGE over the T targets), its class weights from
     word `cw_at` of the NEW words (RidgeClassifier 3; RidgeClassifierCV 5 + its alphas): the statements `_cls_fit`
     held, moved here by lane w550-a3 so RidgeClassifierCV's refit is this body. One alpha: the fit at it. Several
     (lane w550-a3a, RidgeClassifierCV with cv=None, scikit-learn's _RidgeGCV over the coded Y): ONE fit request,
     whose statistics, one factor per alpha and the leave-one-out of every coded target come from one pass
-    (x_linear/ridge.mojo `_loo_rows`), the first least mean error chosen and the fit at it kept; with `store`
-    (store_cv_results) `loo` gets every sample's squared error of each target and alpha (n x T x A, sample-major) and
-    the leave-one-out runs for one alpha too; `score` the negated mean (scikit-learn's best_score_). AUDIT:
+    (x_linear/ridge.mojo `_loo_rows`), the first least mean error chosen and the fit at it kept. `loo_word`
+    (x_linear/ridge_words.mojo): RIDGE_LOO_NONE a plain fit, RIDGE_LOO_SCORE the leave-one-out for one alpha too,
+    RIDGE_LOO_KEEP (store_cv_results) also `loo`, every sample's squared error of each target and alpha (n x T x A,
+    sample-major); `score` the negated mean (scikit-learn's best_score_) whenever the leave-one-out ran. AUDIT:
     the first form ran one leave-one-out request per coded target, forming the Gram and factoring every alpha T
     times. Returns the chosen alpha's index (0 for one alpha)."""
     var grid = len(alphas)
@@ -2843,15 +2846,16 @@ def _cls_ridge(slot: _SlotP, call: _CallP, p: List[Float64], cw_at: Int, alphas:
         y = Int(joined.unsafe_ptr())
         has_sw = 1
     slot[].forget()
-    var ip: List[Int] = [outputs, 1 if p[1] != 0.0 else 0, grid, has_sw, 1, 1 if store else 0]
+    var store = loo_word == RIDGE_LOO_KEEP
+    var ip: List[Int] = [outputs, 1 if p[1] != 0.0 else 0, grid, has_sw, 1, loo_word]
     var fp = alphas.copy()
     # [coef T*d | intercept T | alpha | best_score | A mean errors | status], then with store_cv_results every
     # sample's error of every coded target and alpha, n x T x A (x_linear/ridge.mojo `ridge_cv_at`)
     var head = outputs * d + outputs
     var n_out = head + 3 + grid + (n * outputs * grid if store else 0)
-    # the host column's work words: one alpha without store as before; the leave-one-out's terms of T targets and
-    # their solves when the leave-one-out runs (several alphas, or store_cv_results)
-    var loo_runs = grid > 1 or store
+    # the host column's work words: a plain fit's; the leave-one-out's terms of T targets and their solves when the
+    # leave-one-out runs (several alphas, or RidgeClassifierCV's cv=None at one alpha)
+    var loo_runs = grid > 1 or loo_word != RIDGE_LOO_NONE
     var n_fw = (3 * d * d + 3 * d + outputs + d * outputs + 2 * n) if not loo_runs else (
         3 * d * d + 3 * d + outputs + 2 * d * outputs + 2 * n * outputs)
     var result = List[Float32](length=n_out, fill=0.0)
@@ -3004,7 +3008,8 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int) 
         # cv=None: ONE RidgeClassifier request over the alpha grid (scikit-learn's _RidgeGCV over the coded Y): its
         # statistics once, one factor per alpha, every coded target's leave-one-out from it, the first least mean error
         # over the samples and the targets chosen and the fit at it kept as the model (`_cls_ridge`)
-        best = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, store, record, best_score)
+        best = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False,
+                          RIDGE_LOO_KEEP if store else RIDGE_LOO_SCORE, record, best_score)
         slot[].scalars = [alphas[best], best_score]
         if store:
             slot[].path = record^  # cv_results_ (n_samples, n_targets, n_alphas), sample-major
@@ -3125,7 +3130,7 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     var chosen: List[Float64] = [alphas[best]]
     var no_loo = List[Float32]()
     var no_score = 0.0
-    _ = _cls_ridge(slot, call, p, cw_at, chosen, n, d, k, outputs, False, False, no_loo, no_score)
+    _ = _cls_ridge(slot, call, p, cw_at, chosen, n, d, k, outputs, False, RIDGE_LOO_NONE, no_loo, no_score)
     slot[].scalars = [alphas[best], best_score]
 
 

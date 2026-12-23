@@ -50,6 +50,7 @@ from x_linear.ridge import (
     ridge_cv_at,
     ridge_cv_cell,
 )
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP
 
 
 def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
@@ -143,11 +144,13 @@ def _ridge_fit_host(x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: F
                 axpy_centered(fw, xty + tt * d, b, x, i * d, fw, xm, d)
     var best = 0
     var best_err = Float32(0)
-    # store_cv_results (ip[RIDGE_IP_STORE], read once per fit; the entry pads ip): the leave-one-out runs for one
-    # alpha too (scikit-learn's _RidgeGCV scores every alpha it is given) and every sample's error is kept
-    var store = ldi(ip, RIDGE_IP_STORE) != 0
+    # ip[RIDGE_IP_STORE] (read once per fit; the entry pads ip): RIDGE_LOO_SCORE and RIDGE_LOO_KEEP run the
+    # leave-one-out for one alpha too (scikit-learn's _RidgeGCV scores every alpha it is given); KEEP
+    # (store_cv_results) keeps every sample's error as well
+    var loo_word = ldi(ip, RIDGE_IP_STORE)
+    var store = loo_word == RIDGE_LOO_KEEP
     var cv_at = ridge_cv_at(d, t_n, a_n)
-    if a_n > 1 or store:
+    if a_n > 1 or loo_word != RIDGE_LOO_NONE:
         for a in range(a_n):
             var alpha = ld(fp, a)
             copy(fw, mm, fw, gg, d * d)

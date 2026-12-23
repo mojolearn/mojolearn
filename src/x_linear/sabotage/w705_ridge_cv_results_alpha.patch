@@ -1,0 +1,10 @@
+diff --git a/x_linear/ridge.mojo b/x_linear/ridge.mojo
+--- a/x_linear/ridge.mojo
++++ b/x_linear/ridge.mojo
+@@ -138,5 +138,5 @@
+     fold `ridge_err_part` multiplies, rounded once."""
+     var i = cell // t_n
+     var tt = cell - i * t_n
+-    st(res, at + cell * a_n + a, fm(ld(la, tt * n + i), ld(lb, tt * n + i)))
++    st(res, at + cell * a_n + a_n - 1 - a, fm(ld(la, tt * n + i), ld(lb, tt * n + i)))  # SABOTAGE cv_results_ alphas reversed
+

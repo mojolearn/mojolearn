@@ -14,6 +14,7 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from x_linear.bayes import bayes_sigma_cell
 from x_linear.bayes_words import bayes_out_words, ard_out_words
 from x_linear.sgd_loop_words import sgd_result_words
+from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP
 from x_decomp.ops import FP
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
@@ -853,9 +854,10 @@ struct XlRidgeCvRequest(Movable):
     #: rows from that slot on the device (`_xl_split_take`). Unresolved
     #: otherwise (host X: the base helper gathers).
     var fold_store: EntryRef
-    #: store_cv_results (cv=None only): the plain fit keeps every sample's leave-one-out error of every alpha after
-    #: its result words (x_linear/ridge.mojo `ridge_cv_at`; `dst` then holds n x A words more). False otherwise.
-    var store: Bool
+    #: The plain fit's leave-one-out word (x_linear/ridge_words.mojo; cv=None only): RIDGE_LOO_SCORE scores one alpha
+    #: too, RIDGE_LOO_KEEP (store_cv_results) also keeps every sample's error of every alpha after the result words
+    #: (x_linear/ridge.mojo `ridge_cv_at`; `dst` then holds n x A words more). RIDGE_LOO_NONE otherwise.
+    var loo: Int
 
     def __init__(out self, entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
                  fit_intercept: Bool, var alphas: List[Float64], dst: Int, folds: Int, scores: Int, means: Int,
@@ -876,7 +878,7 @@ struct XlRidgeCvRequest(Movable):
         self.r2 = r2
         self.helpers = helpers
         self.fold_store = entry_ref_unresolved()
-        self.store = False
+        self.loo = RIDGE_LOO_NONE
 
 
 def xl_ridge_out(d: Int, grid: Int) -> Int:
@@ -898,23 +900,24 @@ def xl_ridge_singular(dst: Int, d: Int, grid: Int) -> Bool:
 
 
 def _xl_ridge_run(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
-                  fit_intercept: Bool, alphas: List[Float64], dst: Int, store: Bool = False) raises:
+                  fit_intercept: Bool, alphas: List[Float64], dst: Int, loo: Int = RIDGE_LOO_NONE) raises:
     """`_ridge_run(est, a, n, d, Y, 1, alphas, sample_weight)`: one target,
     the alphas' Gram solves, into the `xl_ridge_out(d, len(alphas))` words
-    at `dst` (with `store`, store_cv_results: then n x A words more, every
-    sample's leave-one-out error, x_linear/ridge.mojo `ridge_cv_at`)."""
+    at `dst`. `loo`: the leave-one-out word (x_linear/ridge_words.mojo); RIDGE_LOO_KEEP
+    writes n x A words more, every sample's leave-one-out error
+    (x_linear/ridge.mojo `ridge_cv_at`)."""
     var grid = len(alphas)
-    var ip: List[Int] = [1, 1 if fit_intercept else 0, grid, 1 if weighted else 0, 0, 1 if store else 0]
+    var ip: List[Int] = [1, 1 if fit_intercept else 0, grid, 1 if weighted else 0, 0, loo]
     var sz = xl_ridge_cv_sizes(n, d, grid)
-    var n_res = sz.out + (n * grid if store else 0)
+    var n_res = sz.out + (n * grid if loo == RIDGE_LOO_KEEP else 0)
     _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, 2 * n if weighted else n, ip, alphas, n_res, sz.fw, sz.iw,
                    dst)
 
 
 def xl_ridge_cv_plain_run(request: XlRidgeCvRequest) raises:
-    """cv=None: one fit over the alpha grid into `request.dst` (and, with `request.store`, every sample's error)."""
+    """cv=None: one fit over the alpha grid into `request.dst` (with `request.loo` RIDGE_LOO_KEEP, every sample's error)."""
     _xl_ridge_run(request.entry, request.x, request.n, request.d, request.y, request.weighted,
-                  request.fit_intercept, request.alphas, request.dst, request.store)
+                  request.fit_intercept, request.alphas, request.dst, request.loo)
 
 
 def xl_ridge_cv_kfold_run(request: XlRidgeCvRequest) raises -> Int:

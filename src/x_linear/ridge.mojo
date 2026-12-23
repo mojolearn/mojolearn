@@ -114,9 +114,10 @@ def ridge_loo_mean(err_sum: Float32, t_n: Int) -> Float32:
     return err_sum if t_n == 1 else fd(err_sum, i2f(t_n))
 
 
-#: ip[5] of ALGO_RIDGE (store_cv_results, scikit-learn 1.9.1 _RidgeGCV with scoring None): keep every sample's
-#: leave-one-out squared error of every target and alpha after the result's words (`ridge_cv_at`); a shorter request
-#: (Ridge, RidgeClassifier, the checks' callers) keeps none. The host entry pads ip to RIDGE_IP_WORDS once per fit.
+#: ip[5] of ALGO_RIDGE, one of x_linear/ridge_words.mojo's values. RIDGE_LOO_KEEP (store_cv_results, scikit-learn 1.9.1
+#: _RidgeGCV with scoring None): keep every sample's leave-one-out squared error of every target and alpha after the
+#: result's words (`ridge_cv_at`). RIDGE_LOO_SCORE: run the leave-one-out for one alpha too, keep none. A shorter request
+#: (the checks' callers) reads RIDGE_LOO_NONE. The host entry pads ip to RIDGE_IP_WORDS once per fit.
 comptime RIDGE_IP_STORE = 5
 comptime RIDGE_IP_WORDS = 6
 
