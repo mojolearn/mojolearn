@@ -1930,17 +1930,24 @@ def _text_in(values, joined=None, what="y"):
         except TypeError:
             joined = "\0".join(v if issubclass(type(v), str) else _TEXT_NA if v is None
                                else _TEXT_MIXED + _TYPE_NAME(type(v)) for v in values)
-    if n and joined.count("\0") != n - 1:
-        # (audit lane w669a: `what` the array's name, "data" or "categories" of SingleCellData.set, a function's array;
-        # was "y holds a label" for every array)
-        raise ValueError("%s holds a text value with a NUL character, which a text passed to the core cannot carry "
-                         "(the core ends each text value at its NUL, so it would be read as two values)" % what)
     # (no labels: an empty buffer; the core refuses the empty y in its words)
     buf = (joined + "\0").encode("utf-8", "surrogateescape") if n else b""
-    addr = ctypes.cast(c_char_p(buf), c_void_p).value
+    # DESCRIBED TEXTS (capi/mojolearn_core.h, lane w712): the buffer with its byte count, by which the core refuses a text
+    # holding a NUL, for every language in one set of words (lane w711: the count of the NULs here is deleted)
+    d = _Strided()
+    d.data = ctypes.cast(c_char_p(buf), c_void_p).value
+    d.dtype, d.count = DTYPE_TEXT, len(buf)
+    word = LAYOUT_STRIDED | DTYPE_TEXT
     if rows is not None:
-        return _In(addr, rows, cols, DTYPE_TEXT, buf, True, 2)
-    return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
+        d.rank, d.extents[0], d.extents[1] = 2, rows, cols
+        return _In(ctypes.addressof(d), rows, cols, word, (d, buf), True, 2)
+    d.rank, d.extents[0] = 1, n
+    return _In(ctypes.addressof(d), n, 1, word, (d, buf), True, 1)
+
+
+def _is_text_in(found):
+    """Whether an argument's dtype word says texts: `_text_in`'s described ones or `_fixed_text_in`'s plain buffer."""
+    return found.dtype & 255 == DTYPE_TEXT
 
 
 def _y_in(y, what="y"):
@@ -7164,7 +7171,7 @@ class _Estimator:
         if y is None or not slot.takes_y:
             return _NO_IN
         found = _y_in(y)
-        if (found.dtype == DTYPE_TEXT and slot.op in (OP_FIT, OP_PARTIAL_FIT)
+        if (_is_text_in(found) and slot.op in (OP_FIT, OP_PARTIAL_FIT)
                 and getattr(getattr(y, "dtype", None), "kind", None) == "O"):
             # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column) say so
             # (MOJOLEARN_TEXT_OBJECTS, the array's layout); the core keeps the form and answers classes_ and predict in
@@ -8687,7 +8694,7 @@ def _function_array(a, key):
         # read (`_y_in`: str labels by one join, any other list by its one numpy layout: text as numpy lays it out,
         # [1, "a"] -> '1', 'a', as scikit-learn reads it; numbers described as before)
         found = _y_in(a, key)  # (audit lane w669a: a NUL refusal names this array, `key`)
-        if found.dtype == DTYPE_TEXT:
+        if _is_text_in(found):
             # lane w675 (item 4): a function's or a block's TEXT array has ONE axis of values (capi/mojolearn_core.h: rank
             # 1 [values], or rank 2 [values, bytes] whose second word is the BYTE count, never a second axis), as every
             # other language sends a list of str. A 2-D array of str went as rank 2 (rows, cols), which the core read as

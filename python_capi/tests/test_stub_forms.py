@@ -1424,8 +1424,9 @@ def test_the_four_forms_go_untyped_whatever_the_parameter():
 def test_texts_and_integers_value_kinds():
     # (old test_runtime.py)
     named = rt._pack(rt._Named(), b"k", ["a", "bc"], "list")
-    assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]
-    assert named.texts[0] == b"a\0bc\0"
+    # (a TEXT COLUMN since lane w663; by its values' byte lengths since lane w711)
+    assert named.kinds == [rt._VALUE["text_column"]] and named.integers == [2]
+    assert named.texts[0] == b"abc" and named.numbers == [rt._TEXT_LENGTHS] and named.keep[-1][1].tolist() == [1, 2]
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2 ** 60], dtype=np.int64), "list|None")
     assert named.kinds == [rt._VALUE["integers"] | rt.VALUE_STRIDED] and named.integers == [2]
     named = rt._pack(rt._Named(), b"k", np.asarray([1, 2], dtype=np.int64), "array|None")
@@ -1434,10 +1435,9 @@ def test_texts_and_integers_value_kinds():
     assert named.kinds == [rt._VALUE["array"] | rt.VALUE_STRIDED]
     named = rt._pack(rt._Named(), b"k", (1.0, "a", 2.0), "tuple")
     assert named.kinds == [rt._TREE_KIND]
-    # a list of texts holding one with NUL: a TREE list of TEXT leaves with their lengths (root + 1 leaf), as Python
-    # sends it to a tokenizer's encode_batch (was refused here)
+    # a list of texts holding one with a NUL is the same column: the NUL an ordinary byte (lane w663)
     named = rt._pack(rt._Named(), b"k", ["a\0b"], "list")
-    assert named.kinds == [rt._TREE_KIND] and named.integers == [2]
+    assert named.kinds == [rt._VALUE["text_column"]] and named.texts[0] == b"a\0b" and named.integers == [1]
 
 
 def test_hooked_values_at_construction_set_params_and_an_attribute_are_sent_unread():
@@ -2088,17 +2088,19 @@ def test_out_is_the_callers_buffer():
         rt._out_buffer(readonly, "out")
 
 
-def test_text_labels_go_as_one_text_buffer_and_a_nul_is_refused_here():
+def test_text_labels_go_as_one_text_buffer_with_its_byte_count():
     # (old test_runtime.py test_text_labels_and_pickling's NUL refusal; test_boundary_value_forms.py label forms: each
     # Python form of labels reaches the core as text or as its numbers, the order rule being the core's)
     for y in (["b", "a", "c", "a"], ("x", "y", "x"), np.array(["q", "p", "q"]), np.array(["u", "t", "u"], dtype=object)):
-        assert rt._y_in(y).dtype == rt.DTYPE_TEXT
-    assert rt._y_in([1, "a"]).dtype == rt.DTYPE_TEXT  # a mixed list: numpy's text layout, as scikit-learn reads it
+        assert rt._is_text_in(rt._y_in(y))
+    assert rt._is_text_in(rt._y_in([1, "a"]))  # a mixed list: numpy's text layout, as scikit-learn reads it
     for y in ([3, 1, 2, 1, 3], np.array([2 ** 60 + 1, 5], np.int64), np.array([(5 * i) % 3 for i in range(20)],
                                                                              np.int32)[::2]):
         assert rt._y_in(y).dtype & rt.LAYOUT_STRIDED
-    with pytest.raises(ValueError, match="NUL"):
-        ml.LogisticRegression().fit(_FX, ["a\0b", "c", "c", "a", "c", "a"])
+    # (lanes w711, w712) the texts go with their byte count, 4 + 5 x 2 here, by which the CORE refuses the text holding a
+    # NUL (core/text_values.mojo `text_values_hold`: src/checks/native_tests of lane w712); this runtime looks for none
+    ml.LogisticRegression().fit(_FX, ["a\0b", "c", "c", "a", "c", "a"])
+    assert "dtype=TEXT" in line(last_call(), "array y") and "bytes=14" in line(last_call(), "array y")
 
 
 def test_fixed_width_labels_are_encoded_by_the_core():
@@ -2114,7 +2116,8 @@ def test_fixed_width_labels_are_encoded_by_the_core():
         found = rt._y_in(y)
         assert found.dtype == rt.DTYPE_TEXT and bytes(found.keep[:len(want)]) == want, y
         assert (found.ndim, found.rows, found.cols) == ((2, 2, 2) if y.ndim == 2 else (1, 4, 1))
-    assert rt._y_in(words).keep == want
+    described = rt._y_in(words)
+    assert described.keep[1] == want and rt._descriptor(described).count == len(want)
     with pytest.raises(ValueError, match=r"labels holds a text value with a NUL character \(value 1\)"):
         rt._y_in(np.array(["c", "a\0b"]), "labels")
     with pytest.raises(ValueError, match=r"value 0\) is not valid UTF-8|value 0 is not valid UTF-8"):
