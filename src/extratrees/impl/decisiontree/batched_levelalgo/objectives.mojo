@@ -404,6 +404,15 @@ comptime REG_EPS = Float32(10.0) * Float32(1.1920928955078125e-07)
 """cuML `RegressionObjectiveFunction::eps_`, `10 * epsilon<float>`."""
 
 
+@always_inline
+def equal_side_means(sum_left_q: Int32, sum_total_q: Int32, n_left: Int32, n_total: Int32) -> Bool:
+    """Whether a split's two sides have the node's mean label exactly, by the cell's integer sums and counts:
+    `S_L * n == S * n_L`, each product below 2^62. The gain of such a split is 0 under every regression criterion; a
+    node of equal labels has no other split, so its winning key is exactly 0 (the builder's pure-node test reads the
+    rows of no other unweighted node)."""
+    return Int64(Int(sum_left_q)) * Int64(Int(n_total)) == Int64(Int(sum_total_q)) * Int64(Int(n_left))
+
+
 def regression_deviance_gain(
     sum_left_q: Int32, sum_total_q: Int32, n_left_in: Int32, n_total_in: Int32, criterion: Int32
 ) -> Float32:
@@ -436,6 +445,8 @@ def regression_deviance_gain(
     var right_label_sum = ftz(Float32(Int(Int64(Int(sum_total_q)) - Int64(Int(sum_left_q)))))
     if label_sum <= REG_EPS or left_label_sum <= REG_EPS or right_label_sum <= REG_EPS:
         return -Float32.MAX_FINITE
+    if equal_side_means(sum_left_q, sum_total_q, n_left_in, n_total_in):
+        return Float32(0)  # the gain of two equal means, not the logs' rounding
     var inv_len = ftz(Float32(1) / pw)
     var parent_obj: Float32
     var left_obj: Float32
