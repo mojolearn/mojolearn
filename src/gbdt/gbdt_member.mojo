@@ -1831,14 +1831,14 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
     pass over the weights only for min_weight_fraction_leaf with sample_weight):
     - more than two classes fit MultiClass, starting at zero (MultiClass takes no boost_from_average: gbdt/train.mojo),
-      one of two ways. With every parameter that acts on a node's own rows at the value that asks nothing, the
-      learner's symmetric trees, one a stage with a value per class (R18, gbdt/gbdt_schema.mojo
-      `_non_symmetric_losses`): max_leaf_nodes becomes the deepest symmetric tree of at most that many leaves (depth
-      floor(log2(max_leaf_nodes)), at most max_depth). With min_samples_split above 2, a child bound above 1
-      (min_samples_leaf, min_weight_fraction_leaf), min_impurity_decrease, ccp_alpha or interaction_cst, one
-      Depthwise or Lossguide tree per class per stage, as scikit-learn grows (audit w707a: the first two were refused,
-      HistGradientBoostingClassifier's defaults with them). The detector reads the multinomial loss as it is
-      (scikit-learn's factor 1);
+      one of two ways. A GradientBoostingClassifier with every parameter that acts on a node's own rows at the value
+      that asks nothing (its defaults): the learner's symmetric trees of max_depth, one a stage with a value per class
+      (R18, gbdt/gbdt_schema.mojo `_non_symmetric_losses`). With min_samples_split above 2, a child bound above 1
+      (min_samples_leaf, min_weight_fraction_leaf), min_impurity_decrease, ccp_alpha or max_leaf_nodes, and every
+      HistGradientBoostingClassifier: one Depthwise or Lossguide tree per class per stage, as scikit-learn grows (audit
+      w707a: min_samples_split and min_samples_leaf were refused, HistGradientBoostingClassifier's defaults with them,
+      and max_leaf_nodes became a symmetric tree of about that many leaves). The detector reads the multinomial loss as
+      it is (scikit-learn's factor 1);
     - min_weight_fraction_leaf: the child bound becomes max(min_samples_leaf, fraction * the summed weights), as
       scikit-learn requires both;
     - min_impurity_decrease: the learner's split bound (`_sk_set_min_gain`); ccp_alpha: the stage driver's pruning, in
@@ -1881,8 +1881,9 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if warm.stages > 0:
         slot[].config.n_estimators -= warm.stages
     var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
-    if many and (decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or warm.class_trees or bound > 1.0
-            or slot[].config.min_data_in_leaf != 1 or slot[].config.constraints != ""):
+    if many and (family == _SK_HGB or slot[].config.grow_code == _GROW_LOSSGUIDE or warm.class_trees
+            or decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or bound > 1.0
+            or slot[].config.min_data_in_leaf != 1):
         if slot[].config.constraints != "":
             # the request string's sixth word counts the monotone signs (gbdt/options/split_constraints_text.mojo)
             var signs = String(slot[].config.constraints.split(" ")[5])
@@ -1897,11 +1898,6 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         if slot[].config.od == "sklearn_gb_x2":
             slot[].config.od = String("sklearn_gb")
     elif many:
-        if slot[].config.grow_code == _GROW_LOSSGUIDE:
-            var depth = 0
-            while depth < slot[].config.max_depth and (2 << depth) <= slot[].config.max_leaves:  # small-loop(depth)
-                depth += 1
-            slot[].config.max_depth = max(depth, 1)
         slot[].config.loss = String("MultiClass")
         slot[].config.grow_code = _GROW_SYMMETRIC
         slot[].config.grow_symmetric = True

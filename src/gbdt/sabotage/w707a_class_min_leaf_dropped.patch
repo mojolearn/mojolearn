@@ -1,12 +1,12 @@
 diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
-@@ -1881,7 +1881,7 @@
-     if warm.stages > 0:
+@@ -1882,7 +1882,7 @@
          slot[].config.n_estimators -= warm.stages
      var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
--    if many and (decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or warm.class_trees or bound > 1.0
-+    if many and (decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or warm.class_trees  # SABOTAGE w707a-class-min-leaf-dropped: more than two classes keep the shared trees, which take no bound on a leaf's rows
-             or slot[].config.min_data_in_leaf != 1 or slot[].config.constraints != ""):
+     if many and (family == _SK_HGB or slot[].config.grow_code == _GROW_LOSSGUIDE or warm.class_trees
+-            or decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or bound > 1.0
++            or decrease > 0.0 or ccp > 0.0 or wfrac > 0.0  # SABOTAGE w707a-class-min-leaf-dropped: min_samples_leaf keeps the shared trees, which bound no leaf's rows
+             or slot[].config.min_data_in_leaf != 1):
          if slot[].config.constraints != "":
              # the request string's sixth word counts the monotone signs (gbdt/options/split_constraints_text.mojo)

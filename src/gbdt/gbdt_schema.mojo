@@ -614,9 +614,10 @@ def _learner(e: SchemaEstimator, finals: List[SchemaValue]) -> List[SchemaValue]
 # first-order L2 score), so min_samples_leaf bounds a child's summed weight, its row count when unweighted
 # (min_child_hessian under a first-order score, gbdt/options/child_hessian.mojo); a missing value goes to the right
 # child (nan_mode Max), so each tree of estimators_ predicts as it does inside the model; random_state None is the
-# fixed seed 0 (AGENTS.md "Unseeded calls"); more than two classes fit the learner's MultiClass, which grows one
-# symmetric tree with a value per class each stage (the kernels grow no multi-class tree level by level or best-first:
-# R18 below), starting at zero.
+# fixed seed 0 (AGENTS.md "Unseeded calls"); more than two classes fit the MultiClass loss, starting at zero: one tree
+# per class each stage (HistGradientBoostingClassifier, and GradientBoostingClassifier with a parameter that acts on a
+# node's own rows), or GradientBoostingClassifier's default, one symmetric tree with a value per class
+# (gbdt/gbdt_member.mojo `_sk_fit_config`).
 
 #: The words the four append to their NEW words before the feature-list tail (gbdt/gbdt_member.mojo `_SK_WORDS`):
 #: [max_features form, its number, n_iter_no_change (0: no early stopping), validation_fraction (a fraction in
