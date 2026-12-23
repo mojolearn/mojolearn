@@ -1,0 +1,550 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The trust-region minimizers of `mojolearn.optimize.minimize` (lane w730a), written ONCE: dogleg, trust-ncg,
+trust-krylov and trust-exact (scipy.optimize's methods of these names) of one problem, called through
+optimize/method_problem.mojo by the device kernels and the host task alike. The method is a compile-time parameter. The
+Hessian is the objective's own, analytic (optimize/objective_body.mojo `opt_hessian_product`; a program's by forward
+over reverse sweeps): no finite difference and no caller's function.
+
+THE LOOP is scipy's `_minimize_trust_region`: a step of the quadratic model inside the radius, the ratio of the fall to
+the predicted one, the radius a quarter below 1/4 and twice above 3/4 on the boundary, the step taken above eta. The
+step's four rules, each scipy's:
+    dogleg        _trustregion_dogleg.py: the Newton point by Cholesky, else the path through the Cauchy point
+    trust-ncg     _trustregion_ncg.py: Steihaug's conjugate gradients
+    trust-krylov  _trustregion_krylov.py (trlib's GLTR): the model's minimum over the Lanczos basis of the gradient,
+                  a tridiagonal trust-region problem per basis size
+    trust-exact   _trustregion_exact.py: More and Sorensen's iteration on the multiplier, by Cholesky
+dogleg and trust-exact hold the Hessian whole (n products a point), the other two only its products.
+
+THE PINNED DECISIONS:
+  T1 every product `_nd_mul`, every sum an ascending fold from +0.0; the factor and its solves are linalg_body's.
+  T2 FLOAT32'S NOISE: where the predicted fall is at most 2^-22 |f| the values cannot judge the step; it is taken when
+     it lowers the gradient's norm, else the solve ends: a success when the gradient is at most 2^-20 of the largest one
+     of the solve (N7 of optimize/min_methods_body.mojo), scipy's "bad approximation" above that. So no solve runs to
+     maxiter on a gtol float32 cannot meet.
+  T3 trust-krylov: one basis vector per product, each made orthogonal to all the earlier ones (trlib does not; float32
+     loses them sooner); it ends when the residual beta_k |h_k| is at most eta |g|, eta min(1/2, |g|) inside the region
+     and min(1/2, sqrt |g|) on its boundary (scipy's inexact=True: tol_rel -2 and -3), or 1e-6 for both
+     (inexact=False: scipy's 1e-8 and 1e-6, the first below float32's resolution); at most n vectors.
+  T4 trust-exact: scipy's k_easy 0.1, k_hard 0.2 and theta 0.01; "close to zero" is n 2^-23 |H|_inf. When no factor
+     exists within subproblem_maxiter the step is the steepest descent one of the radius' length.
+"""
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from optimize.linalg_body import (
+    PF, opt_abs, opt_sqrt, opt_max, opt_min, opt_norm_inf, opt_dot, opt_matvec, opt_is_nan, opt_cholesky_upto,
+    opt_backward_solve_ld, opt_cholesky_solve,
+)
+from optimize.min_methods_body import _fg, _copy, _axpy, _finish, _has_nan, WOLFE_NOISE, GRAD_NOISE
+from optimize.objective_body import opt_hessian_product
+from optimize.words import (
+    XF_GTOL, XF_RADIUS, XF_MAX_RADIUS, XF_ETA, XI_NHEV, MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_EXACT,
+    MM_SUCCESS, MM_MAXITER, MM_NAN, MM_NO_MODEL, MM_NOT_PSD,
+)
+from pmx.words import pmx_forward_solve
+
+comptime EPS32 = Float32(1.1920928955078125e-07)
+comptime K_EASY = Float32(0.1)
+comptime K_HARD = Float32(0.2)
+comptime UPDATE_COEFF = Float32(0.01)
+comptime TRI_TRIALS = 60       # values of the multiplier for one tridiagonal problem
+comptime TRI_EASY = Float32(1.0e-3)
+comptime _VECTORS = 10
+
+
+@always_inline
+def opt_trust_scratch(n: Int, m: Int) -> Int:
+    """Float32 words of one problem's scratch: ten n-vectors, one n x n matrix (the factor, or the Lanczos basis), and
+    three blocks of the objective's m words (the state at x, at the trial point, a product's own)."""
+    return _VECTORS * n + n * n + 3 * max(m, 1)
+
+
+@always_inline
+def _norm(v: PF, n: Int) -> Float32:
+    return opt_sqrt(opt_dot(v, v, n))
+
+
+@always_inline
+def _boundary(z: PF, d: PF, n: Int, radius: Float32, mut ta: Float32, mut tb: Float32):
+    """scipy's `get_boundaries_intersections`: the two t with |z + t d| = radius, ta <= tb."""
+    var a = opt_dot(d, d, n)
+    var b = _nd_mul(Float32(2), opt_dot(z, d, n))
+    var c = _nd_sub(opt_dot(z, z, n), _nd_mul(radius, radius))
+    var disc = _nd_sub(_nd_mul(b, b), _nd_mul(Float32(4), _nd_mul(a, c)))
+    var root = opt_sqrt(opt_max(Float32(0), disc))
+    var aux = _nd_add(b, root if b >= Float32(0) else -root)
+    var t1 = _nd_div(-aux, _nd_mul(Float32(2), a))
+    var t2 = _nd_div(_nd_mul(Float32(-2), c), aux) if aux != Float32(0) else -t1
+    ta = opt_min(t1, t2)
+    tb = opt_max(t1, t2)
+
+
+@always_inline
+def _steepest(g: PF, n: Int, gnorm: Float32, radius: Float32, p: PF):
+    """p = -radius g / |g|."""
+    var t = _nd_div(-radius, gnorm)
+    for j in range(n):  # small-loop(over the variables)
+        p[j] = _nd_mul(t, g[j])
+
+
+def _dogleg_step(H: PF, L: PF, n: Int, g: PF, radius: Float32, p: PF, u: PF, w: PF, mut hits: Bool) -> Bool:
+    """`DoglegSubproblem.solve`; False when the Hessian has no Cholesky factor."""
+    _copy(L, H, n * n)
+    var pivot = Float32(0)
+    if opt_cholesky_upto(L, n, pivot) < n:
+        return False
+    for j in range(n):  # small-loop(over the variables)
+        p[j] = -g[j]
+    opt_cholesky_solve(L, n, p)
+    hits = False
+    if _norm(p, n) < radius:
+        return True
+    hits = True
+    opt_matvec(H, n, n, g, w)
+    var t = _nd_div(-opt_dot(g, g, n), opt_dot(g, w, n))
+    for j in range(n):  # small-loop(over the variables): the Cauchy point
+        u[j] = _nd_mul(t, g[j])
+    var size = _norm(u, n)
+    if size >= radius:
+        var cut = _nd_div(radius, size)
+        for j in range(n):  # small-loop(over the variables)
+            p[j] = _nd_mul(cut, u[j])
+        return True
+    for j in range(n):  # small-loop(over the variables)
+        w[j] = _nd_sub(p[j], u[j])
+    var ta = Float32(0)
+    var tb = Float32(0)
+    _boundary(u, w, n, radius, ta, tb)
+    _axpy(p, u, tb, w, n)
+    return True
+
+
+def _ncg_step(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF,
+              gnorm: Float32, radius: Float32, p: PF, r: PF, d: PF, bd: PF, zn: PF, mut hits: Bool) -> Int:
+    """`CGSteihaugSubproblem.solve`: the step in p; returns the Hessian products used. Exact arithmetic ends it within
+    n products; 20 n (Newton-CG's cap) bounds the rounding."""
+    var tolerance = _nd_mul(opt_min(Float32(0.5), opt_sqrt(gnorm)), gnorm)
+    hits = False
+    for j in range(n):  # small-loop(over the variables)
+        p[j] = Float32(0)
+        r[j] = g[j]
+        d[j] = -g[j]
+    var rr = opt_dot(r, r, n)
+    var calls = 0
+    for _ in range(20 * n):  # small-loop(over the products)
+        opt_hessian_product(kind, x, n, A, b, m, alpha, state, d, bd, work)
+        calls += 1
+        var curv = opt_dot(d, bd, n)
+        var ta = Float32(0)
+        var tb = Float32(0)
+        if not (curv > Float32(0)):
+            # the better end of the line through the ball: the model along p + t d is its value at p plus
+            # t (g + H p)'d + 1/2 t^2 curv, and g + H p is r
+            _boundary(p, d, n, radius, ta, tb)
+            var slope = opt_dot(r, d, n)
+            var half = _nd_mul(Float32(0.5), curv)
+            var fa = _nd_mul(ta, _nd_add(slope, _nd_mul(ta, half)))
+            var fb = _nd_mul(tb, _nd_add(slope, _nd_mul(tb, half)))
+            _axpy(p, p, ta if fa < fb else tb, d, n)
+            hits = True
+            return calls
+        var t = _nd_div(rr, curv)
+        _axpy(zn, p, t, d, n)
+        if _norm(zn, n) >= radius:
+            _boundary(p, d, n, radius, ta, tb)
+            _axpy(p, p, tb, d, n)
+            hits = True
+            return calls
+        _copy(p, zn, n)
+        _axpy(r, r, t, bd, n)
+        var next = opt_dot(r, r, n)
+        if opt_sqrt(next) < tolerance:
+            return calls
+        var beta = _nd_div(next, rr)
+        for j in range(n):  # small-loop(over the variables)
+            d[j] = _nd_sub(_nd_mul(beta, d[j]), r[j])
+        rr = next
+    return calls
+
+
+@always_inline
+def _tri_solve(dg: PF, of: PF, k: Int, lam: Float32, first: Float32, h: PF, piv: PF, mut size: Float32,
+               mut energy: Float32) -> Bool:
+    """(T + lam I) h = first e_1 for the k x k tridiagonal T (dg, of) by its L D L^T; |h| in `size`, h'(T + lam I)^-1 h
+    in `energy`. False when a pivot is not positive."""
+    piv[0] = _nd_add(dg[0], lam)
+    if not (piv[0] > Float32(0)):
+        return False
+    h[0] = first
+    for i in range(1, k):  # small-loop(over the rows)
+        var l = _nd_div(of[i - 1], piv[i - 1])
+        piv[i] = _nd_sub(_nd_add(dg[i], lam), _nd_mul(l, of[i - 1]))
+        if not (piv[i] > Float32(0)):
+            return False
+        h[i] = _nd_mul(-l, h[i - 1])
+    h[k - 1] = _nd_div(h[k - 1], piv[k - 1])
+    var i = k - 2
+    while i >= 0:  # small-loop(over the rows, last first)
+        h[i] = _nd_div(_nd_sub(h[i], _nd_mul(of[i], h[i + 1])), piv[i])
+        i -= 1
+    size = _norm(h, k)
+    var y = h[0]
+    energy = _nd_div(_nd_mul(y, y), piv[0])
+    for j in range(1, k):  # small-loop(over the rows): L y = h
+        y = _nd_sub(h[j], _nd_mul(_nd_div(of[j - 1], piv[j - 1]), y))
+        energy = _nd_add(energy, _nd_div(_nd_mul(y, y), piv[j]))
+    return True
+
+
+def _tri_region(dg: PF, of: PF, k: Int, gnorm: Float32, radius: Float32, h: PF, piv: PF) -> Bool:
+    """The least of |g| h_1 + 1/2 h'T h over |h| <= radius; True when it lies on the boundary. Newton's iteration on
+    1 / |h(lam)| between a multiplier known too small and one known large enough (More and Sorensen)."""
+    var size = Float32(0)
+    var energy = Float32(0)
+    if _tri_solve(dg, of, k, Float32(0), -gnorm, h, piv, size, energy) and size <= radius:
+        return False
+    var wide = Float32(0)
+    for i in range(k):  # small-loop(over the rows): Gershgorin's bound of |T|
+        var row = opt_abs(dg[i])
+        if i > 0:
+            row = _nd_add(row, opt_abs(of[i - 1]))
+        if i + 1 < k:
+            row = _nd_add(row, opt_abs(of[i]))
+        wide = opt_max(wide, row)
+    var lo = Float32(0)
+    var hi = _nd_add(_nd_div(gnorm, radius), wide)
+    var lam = _nd_mul(UPDATE_COEFF, hi)
+    var solved = False
+    for _ in range(TRI_TRIALS):  # small-loop(over the multipliers)
+        var next = Float32(-1)
+        solved = _tri_solve(dg, of, k, lam, -gnorm, h, piv, size, energy)
+        if not solved:
+            lo = opt_max(lo, lam)
+        else:
+            var excess = _nd_sub(size, radius)
+            if opt_abs(excess) <= _nd_mul(TRI_EASY, radius):
+                break
+            if excess > Float32(0):
+                lo = opt_max(lo, lam)
+            else:
+                hi = opt_min(hi, lam)
+            next = _nd_add(lam, _nd_mul(_nd_div(_nd_mul(size, size), energy), _nd_div(excess, radius)))
+        if not (next > lo and next < hi):
+            next = opt_max(opt_sqrt(_nd_mul(lo, hi)), _nd_add(lo, _nd_mul(UPDATE_COEFF, _nd_sub(hi, lo))))
+        if next == lam:
+            break
+        lam = next
+    if not solved and not _tri_solve(dg, of, k, hi, -gnorm, h, piv, size, energy):
+        h[0] = -radius
+        for i in range(1, k):  # small-loop(over the rows)
+            h[i] = Float32(0)
+        return True
+    if size > radius:
+        var cut = _nd_div(radius, size)
+        for i in range(k):  # small-loop(over the rows)
+            h[i] = _nd_mul(cut, h[i])
+    return True
+
+
+def _krylov_step(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, g: PF,
+                 gnorm: Float32, radius: Float32, inexact: Bool, Q: PF, p: PF, dg: PF, of: PF, h: PF, piv: PF, hv: PF,
+                 mut hits: Bool) -> Int:
+    """trust-krylov's step (T3) in p; returns the Hessian products used. Q holds the basis, a row a vector."""
+    var inner = Float32(1.0e-6)
+    var outer = Float32(1.0e-6)
+    if inexact:
+        inner = opt_min(Float32(0.5), gnorm)
+        outer = opt_min(Float32(0.5), opt_sqrt(gnorm))
+    for j in range(n):  # small-loop(over the variables)
+        Q[j] = _nd_div(g[j], gnorm)
+    var k = 0
+    while True:  # small-loop(over the basis vectors, at most n)
+        var q = Q + k * n
+        opt_hessian_product(kind, x, n, A, b, m, alpha, state, q, hv, work)
+        var curv = opt_dot(q, hv, n)
+        dg[k] = curv
+        var reach = opt_max(opt_abs(curv), _norm(hv, n))
+        k += 1
+        hits = _tri_region(dg, of, k, gnorm, radius, h, piv)
+        if k == n:
+            break
+        for i in range(k):  # small-loop(over the basis): hv less its part in the basis
+            var c = opt_dot(Q + i * n, hv, n)
+            _axpy(hv, hv, -c, Q + i * n, n)
+        var beta = _norm(hv, n)
+        if _nd_mul(beta, opt_abs(h[k - 1])) <= _nd_mul(outer if hits else inner, gnorm):
+            break
+        if not (beta > _nd_mul(_nd_mul(Float32(n), EPS32), reach)):
+            break  # the basis spans an invariant space: the answer is exact in it
+        of[k - 1] = beta
+        for j in range(n):  # small-loop(over the variables)
+            Q[k * n + j] = _nd_div(hv[j], beta)
+    for j in range(n):  # small-loop(over the variables): p = Q'h
+        var acc = Float32(0)
+        for i in range(k):  # small-loop(over the basis, ascending)
+            acc = _nd_add(acc, _nd_mul(h[i], Q[i * n + j]))
+        p[j] = acc
+    return k
+
+
+@always_inline
+def _damped(H: PF, n: Int, lam: Float32, L: PF, mut pivot: Float32) -> Int:
+    """The Cholesky factor of H + lam I into L (linalg_body `opt_cholesky_upto`)."""
+    _copy(L, H, n * n)
+    for j in range(n):  # small-loop(over the diagonal)
+        L[j * n + j] = _nd_add(L[j * n + j], lam)
+    return opt_cholesky_upto(L, n, pivot)
+
+
+def _smallest_singular(L: PF, n: Int, z: PF, w: PF, t: PF) -> Float32:
+    """scipy's `estimate_smallest_singular_value` of U = L^T: U'w = e with the signs of e chosen to make w large, then
+    U z = w; the value |w| / |z|, z made a unit vector."""
+    for j in range(n):  # small-loop(over the unknowns)
+        t[j] = Float32(0)
+    for k in range(n):  # small-loop(over the unknowns)
+        var d = L[k * n + k]
+        var wp = _nd_div(_nd_sub(Float32(1), t[k]), d)
+        var wm = _nd_div(_nd_sub(Float32(-1), t[k]), d)
+        var sp = opt_abs(wp)
+        var sm = opt_abs(wm)
+        for i in range(k + 1, n):  # small-loop(over the later rows)
+            sp = _nd_add(sp, opt_abs(_nd_add(t[i], _nd_mul(L[i * n + k], wp))))
+            sm = _nd_add(sm, opt_abs(_nd_add(t[i], _nd_mul(L[i * n + k], wm))))
+        w[k] = wp if sp >= sm else wm
+        for i in range(k + 1, n):  # small-loop(over the later rows)
+            t[i] = _nd_add(t[i], _nd_mul(L[i * n + k], w[k]))
+    _copy(z, w, n)
+    opt_backward_solve_ld(L, n, n, z)
+    var size = _norm(z, n)
+    var value = _nd_div(_norm(w, n), size)
+    for j in range(n):  # small-loop(over the unknowns)
+        z[j] = _nd_div(z[j], size)
+    return value
+
+
+@always_inline
+def _between(lo: Float32, hi: Float32) -> Float32:
+    """scipy's next multiplier inside an uncertainty interval."""
+    return opt_max(opt_sqrt(opt_abs(_nd_mul(lo, hi))), _nd_add(lo, _nd_mul(UPDATE_COEFF, _nd_sub(hi, lo))))
+
+
+def _exact_step(H: PF, L: PF, n: Int, g: PF, gnorm: Float32, radius: Float32, maxiter: Int, p: PF, w: PF, z: PF,
+                t: PF, mut lower: Float32, mut before: Float32) -> Bool:
+    """`IterativeSubproblem.solve` in p; True when it lies on the boundary. `lower` and `before`: the last solve's
+    lower bound of the multiplier and radius at this point (`before` < 0: none)."""
+    var g_lo = _nd_inf()
+    var g_hi = -_nd_inf()
+    var h_inf = Float32(0)
+    var fro = Float32(0)
+    var least = _nd_inf()
+    for i in range(n):  # small-loop(over the rows of H): Gershgorin's bounds and the norms
+        var row = Float32(0)
+        for j in range(n):  # small-loop(over one row)
+            var v = H[i * n + j]
+            row = _nd_add(row, opt_abs(v))
+            fro = _nd_add(fro, _nd_mul(v, v))
+        var d = H[i * n + i]
+        g_lo = opt_min(g_lo, _nd_sub(_nd_add(d, opt_abs(d)), row))
+        g_hi = opt_max(g_hi, _nd_add(_nd_sub(d, opt_abs(d)), row))
+        h_inf = opt_max(h_inf, row)
+        least = opt_min(least, d)
+    fro = opt_sqrt(fro)
+    var ratio = _nd_div(gnorm, radius)
+    var hi = opt_max(Float32(0), _nd_add(ratio, opt_min(-g_lo, opt_min(fro, h_inf))))
+    var lo = opt_max(opt_max(Float32(0), -least), _nd_sub(ratio, opt_min(g_hi, opt_min(fro, h_inf))))
+    if radius < before:
+        lo = opt_max(lower, lo)
+    var lam = Float32(0) if lo == Float32(0) else _between(lo, hi)
+    var tiny = _nd_mul(_nd_mul(Float32(n), EPS32), h_inf)
+    var hits = True
+    var ready = False
+    var have = False
+    var pivot = Float32(0)
+    var column = n
+    for _ in range(maxiter):  # small-loop(over the multipliers, at most subproblem_maxiter)
+        if not ready:
+            column = _damped(H, n, lam, L, pivot)
+        ready = False
+        if column == n and gnorm > tiny:
+            for j in range(n):  # small-loop(over the variables)
+                p[j] = -g[j]
+            opt_cholesky_solve(L, n, p)
+            have = True
+            var size = _norm(p, n)
+            if size <= radius and lam == Float32(0):
+                hits = False
+                break
+            _copy(w, p, n)
+            pmx_forward_solve(L, n, n, w)
+            var turn = _nd_div(size, _norm(w, n))
+            var next = _nd_add(lam, _nd_mul(_nd_mul(turn, turn), _nd_div(_nd_sub(size, radius), radius)))
+            if size < radius:
+                var s_min = _smallest_singular(L, n, z, w, t)
+                var ta = Float32(0)
+                var tb = Float32(0)
+                _boundary(p, z, n, radius, ta, tb)
+                var step = ta if opt_abs(ta) <= opt_abs(tb) else tb
+                opt_matvec(H, n, n, p, w)
+                var quad = _nd_add(opt_dot(p, w, n), _nd_mul(lam, _nd_mul(size, size)))  # p'(H + lam I)p
+                var bent = _nd_mul(_nd_mul(step, step), _nd_mul(s_min, s_min))
+                if _nd_div(bent, _nd_add(quad, _nd_mul(lam, _nd_mul(radius, radius)))) <= K_HARD:
+                    _axpy(p, p, step, z, n)
+                    break
+                hi = lam
+                lo = opt_max(lo, _nd_sub(lam, _nd_mul(s_min, s_min)))
+                column = _damped(H, n, next, L, pivot)
+                if column == n:
+                    lam = next
+                    ready = True
+                else:
+                    lo = opt_max(lo, next)
+                    lam = _between(lo, hi)
+            else:
+                if _nd_div(_nd_sub(size, radius), radius) <= K_EASY:
+                    break
+                lo = lam
+                lam = next
+        elif column == n:
+            if lam == Float32(0):
+                for j in range(n):  # small-loop(over the variables)
+                    p[j] = Float32(0)
+                have = True
+                hits = False
+                break
+            var s_min = _smallest_singular(L, n, z, w, t)
+            for j in range(n):  # small-loop(over the variables)
+                p[j] = _nd_mul(radius, z[j])
+            have = True
+            if _nd_mul(s_min, s_min) <= _nd_mul(K_HARD, lam):
+                break
+            hi = lam
+            lo = opt_max(lo, _nd_sub(lam, _nd_mul(s_min, s_min)))
+            lam = _between(lo, hi)
+        else:
+            # `singular_leading_submatrix`: what makes the leading block singular, and its null vector
+            for j in range(column):  # small-loop(over the finished columns)
+                w[j] = -L[column * n + j]
+            opt_backward_solve_ld(L, column, n, w)
+            var size2 = _nd_add(Float32(1), opt_dot(w, w, column))
+            lo = opt_max(lo, _nd_sub(lam, _nd_div(pivot, size2)))
+            lam = _between(lo, hi)
+    lower = lo
+    before = radius
+    if not have:
+        _steepest(g, n, gnorm, radius, p)  # T4
+    return hits
+
+
+def _form_hessian(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF, work: PF, unit: PF,
+                  H: PF):
+    """The Hessian at x, a row a product with a unit vector."""
+    for j in range(n):  # small-loop(over the variables)
+        unit[j] = Float32(0)
+    for i in range(n):  # small-loop(over the unit vectors)
+        unit[i] = Float32(1)
+        opt_hessian_product(kind, x, n, A, b, m, alpha, state, unit, H + i * n, work)
+        unit[i] = Float32(0)
+
+
+def opt_trust_region[METHOD: Int](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, maxiter: Int,
+                                  submax: Int, inexact: Bool, pf: PF, ws: PF, jac: PF, H: PF, info: PF):
+    """scipy's `_minimize_trust_region` with METHOD's step from x (in place); the gradient at the result in jac, and
+    for dogleg and trust-exact the Hessian there in H."""
+    comptime WHOLE = METHOD == MIN_DOGLEG or METHOD == MIN_TRUST_EXACT
+    var p = ws
+    var xt = ws + n
+    var gt = ws + 2 * n
+    var hp = ws + 3 * n
+    var w1 = ws + 4 * n
+    var w2 = ws + 5 * n
+    var w3 = ws + 6 * n
+    var w4 = ws + 7 * n
+    var w5 = ws + 8 * n
+    var L = ws + _VECTORS * n
+    var words = max(m, 1)
+    var state = L + n * n
+    var other = state + words
+    var work = state + 2 * words
+    var g = jac
+    var gtol = pf[XF_GTOL]
+    var radius = pf[XF_RADIUS]
+    var f = _fg(kind, x, n, A, b, m, alpha, g, state)
+    var nfev = 1
+    var njev = 1
+    var nhev = 0
+    var gnorm = _norm(g, n)
+    var steepest = gnorm
+    var formed = False
+    var lower = Float32(0)
+    var before = Float32(-1)
+    var it = 0
+    var status = MM_SUCCESS
+    while gnorm >= gtol:  # small-loop(over the iterations, at most maxiter: a setting)
+        if it >= maxiter:
+            status = MM_MAXITER
+            break
+        if gnorm == Float32(0):
+            break
+        var hits = False
+        comptime if WHOLE:
+            if not formed:
+                _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+                formed = True
+                nhev += 1
+        comptime if METHOD == MIN_DOGLEG:
+            if not _dogleg_step(H, L, n, g, radius, p, w1, w2, hits):
+                status = MM_NOT_PSD
+                break
+        elif METHOD == MIN_TRUST_EXACT:
+            hits = _exact_step(H, L, n, g, gnorm, radius, submax, p, w1, w2, w3, lower, before)
+        elif METHOD == MIN_TRUST_NCG:
+            nhev += _ncg_step(kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, p, w1, w2, w3, w4, hits)
+        else:
+            nhev += _krylov_step(kind, x, n, A, b, m, alpha, state, work, g, gnorm, radius, inexact, L, p, w1, w2, w3,
+                                 w4, w5, hits)
+        comptime if WHOLE:
+            opt_matvec(H, n, n, p, hp)
+        else:
+            opt_hessian_product(kind, x, n, A, b, m, alpha, state, p, hp, work)
+            nhev += 1
+        var predicted = -_nd_add(opt_dot(g, p, n), _nd_mul(Float32(0.5), opt_dot(p, hp, n)))
+        if not (predicted > Float32(0)):
+            status = MM_SUCCESS if gnorm <= _nd_mul(GRAD_NOISE, steepest) else MM_NO_MODEL
+            break
+        for j in range(n):  # small-loop(over the variables)
+            xt[j] = _nd_add(x[j], p[j])
+        var ft = _fg(kind, xt, n, A, b, m, alpha, gt, other)
+        nfev += 1
+        njev += 1
+        var size = _norm(gt, n)
+        var rho = Float32(1)
+        if predicted <= _nd_mul(WOLFE_NOISE, opt_abs(f)):  # T2
+            if not (size < gnorm):
+                status = MM_SUCCESS if gnorm <= _nd_mul(GRAD_NOISE, steepest) else MM_NO_MODEL
+                break
+        else:
+            rho = _nd_div(_nd_sub(f, ft), predicted)
+            if not (rho >= Float32(0.25)):
+                radius = _nd_mul(Float32(0.25), radius)
+            elif rho > Float32(0.75) and hits:
+                radius = opt_min(_nd_mul(Float32(2), radius), pf[XF_MAX_RADIUS])
+        it += 1
+        if rho > pf[XF_ETA]:
+            _copy(x, xt, n)
+            _copy(g, gt, n)
+            f = ft
+            gnorm = size
+            steepest = opt_max(steepest, gnorm)
+            formed = False
+            before = Float32(-1)
+            var swap = state
+            state = other
+            other = swap
+    comptime if WHOLE:
+        if not formed:
+            _form_hessian(kind, x, n, A, b, m, alpha, state, work, w1, H)
+            nhev += 1
+    if status == MM_SUCCESS and (opt_is_nan(gnorm) or opt_is_nan(f) or _has_nan(x, n)):
+        status = MM_NAN
+    _finish(info, status, it, nfev, njev, f)
+    info[XI_NHEV] = Float32(nhev)

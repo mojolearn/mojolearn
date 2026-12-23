@@ -3,15 +3,16 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """minimize's other methods on the host column (lane w730): operation 5 of the table (optimize/words.mojo), chunks of
 problems over the host pool as optimize/host/host.mojo's operation 4, each problem
-optimize/min_methods_body.mojo's body, the device kernel's. HOST ONLY: no GPU import. The task count decides which
+optimize/method_problem.mojo's body, the device kernel's. HOST ONLY: no GPU import. The task count decides which
 thread solves a problem, never what it computes."""
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from optimize.host.host import _f, _words32, _floats32, _tasks
 from optimize.linalg_body import PF, PI
-from optimize.min_methods_body import opt_min_method_problem, opt_method_scratch
+from optimize.method_problem import opt_min_method_problem, opt_method_scratch
 from optimize.words import (
-    MW_N, MW_M, MW_BATCH, MW_METHOD, MW_MAXITER, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
+    MW_N, MW_M, MW_BATCH, MW_METHOD, MW_MAXITER, MW_MEQ, MW_MINEQ, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
+    MIN_DOGLEG, MIN_TRUST_NCG, MIN_TRUST_KRYLOV, MIN_TRUST_EXACT, MIN_TRUST_CONSTR,
 )
 
 
@@ -21,7 +22,7 @@ def _run[METHOD: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var batch = p[MW_BATCH]
     var words = _words32(p)
     var floats = _floats32(f)
-    var per = opt_method_scratch(n, m)
+    var per = opt_method_scratch(METHOD, n, m, p[MW_MEQ], p[MW_MINEQ])
     var tasks = _tasks(batch, max(m * n, n * n) * max(p[MW_MAXITER], 1))
     var chunk = ceildiv(batch, tasks)
     var pi_addr = Int(words.unsafe_ptr())
@@ -60,5 +61,15 @@ def optimize_min_method_host(a: List[Int], p: List[Int], f: List[Float64]) raise
         _run[MIN_NEWTON_CG](a, p, f)
     elif method == MIN_POWELL:
         _run[MIN_POWELL](a, p, f)
-    else:
+    elif method == MIN_TNC:
         _run[MIN_TNC](a, p, f)
+    elif method == MIN_DOGLEG:
+        _run[MIN_DOGLEG](a, p, f)
+    elif method == MIN_TRUST_NCG:
+        _run[MIN_TRUST_NCG](a, p, f)
+    elif method == MIN_TRUST_KRYLOV:
+        _run[MIN_TRUST_KRYLOV](a, p, f)
+    elif method == MIN_TRUST_EXACT:
+        _run[MIN_TRUST_EXACT](a, p, f)
+    else:
+        _run[MIN_TRUST_CONSTR](a, p, f)
