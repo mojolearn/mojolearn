@@ -168,6 +168,8 @@ INDIRECT = {
     "mojolearn.ExtraTreeRegressor": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
     "mojolearn.FeatureAgglomeration": ("classical2/agglomerative", "the merge tree the lane times (ward, the tree route), "
                                        "over X's columns; transform is one pass over the columns"),
+    "mojolearn.KNeighborsTransformer": ("classical/knn", "NearestNeighbors' k-NN search, which the lane times, its answer "
+                                        "kept as a graph (cluster/neighbors_member.mojo)"),
     "mojolearn.MiniBatchNMF": ("algos/nmf", "NMF's multiplicative update (x_decomp/nmf.mojo) over mini-batches of rows"),
     "mojolearn.PLSSVD": ("algos/pls-canonical", "the PLS lanes' centring, scaling and projection around one small "
                                                 "singular value decomposition"),
@@ -228,6 +230,17 @@ NOT_MEASURED = (
     # container (set / get / keys / describe move or copy bytes and compute nothing); no board lane reads an .h5ad
     # file (the row named a lane, prep/reader-read-h5ad, that no board has: first loop run, 2026-12-23)
     ("mojolearn.SingleCellData", "a pure container (the AnnData-compatible fields): it computes nothing to time"),
+    # lane w743 (2026-12-23): the baselines, the sample generators and the RBM
+    ("mojolearn.DummyClassifier", "a baseline: one count of the labels on the host in every library, and the board times "
+                                  "our GPU arm only"),
+    ("mojolearn.DummyRegressor", "a baseline: one sum or sort of the targets on the host in every library, and the board "
+                                 "times our GPU arm only"),
+    ("mojolearn.RadiusNeighborsTransformer", "NearestNeighbors' radius graph kept as a transformer's answer "
+                                             "(cluster/neighbors_member.mojo): no lane races a radius query"),
+    ("mojolearn.BernoulliRBM", "no race recipe is written yet (lane w743, 2026-12-23: the class is new); its opponent is "
+                               "scikit-learn's class of the same name"),
+    ("mojolearn.datasets.*", "sample data, drawn on the host in every library before anything is timed; the board times "
+                             "our GPU arm only"),
     # (The adapters._torch_compile._Compiled row went with the retired
     # graph-capture backend, 2ce2b0d7b9; the inventory no longer lists it.)
     # multi-GPU: excluded from the board by the standing rule (Andrew 2026-09-29, COVERAGE.md)

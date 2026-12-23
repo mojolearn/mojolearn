@@ -104,6 +104,8 @@ _GROUPS = [
     ("Lasso", "LassoCV", "LassoLars", "ElasticNet"),
     ("SVC", "SVR", "NuSVC", "NuSVR", "LinearSVC", "LinearSVR"),
     ("NearestNeighbors", "IVFIndex", "IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex"),
+    ("KNeighborsTransformer", "RadiusNeighborsTransformer"),
+    ("DummyClassifier", "DummyRegressor"),
     ("StandardScaler", "MinMaxScaler", "MaxAbsScaler", "RobustScaler"),
     ("SimpleImputer", "IterativeImputer", "KNNImputer"),
     ("IsolationForest", "LocalOutlierFactor", "OneClassSVM", "EllipticEnvelope"),

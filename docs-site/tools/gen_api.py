@@ -64,6 +64,8 @@ FAMILIES = [
     ("preprocessing", "Preprocessing", "Scalers, encoders, imputers, discretizers, pipelines and column transformers.",
      ("preprocessing", "impute", "feature_selection", "naive_bayes", "discriminant_analysis", "compose", "pipeline"),
      ("PREP", "SCALER", "SELECT", "NAIVE_BAYES", "DISCRIMINANT", "BIOMED"), {"preprocessing"}),
+    ("datasets", "Sample data generators", "Classification, regression, clustering, manifold and matrix problems of any size, drawn from a seed.",
+     ("datasets",), (), {"datasets"}),
     ("text_features", "Text feature extraction", "Count, TF-IDF and hashing vectorizers, feature hashing, feature mappings and their string helpers.",
      ("feature_extraction.text", "feature_extraction"), ("TEXT_FEATURES",), set()),
     ("density", "Density estimation", "Kernel density estimation.", ("density",), ("DENSITY",), {"KernelDensity"}),
@@ -99,8 +101,9 @@ FAMILIES = [
     # (audit w550-a7a: the modules inspection, permutation_importance and partial_dependence, and frozen,
     # FrozenEstimator, with the meta-estimators of multiclass and multioutput)
     ("evaluation", "Metrics, model selection and resampling", "Scores, cross-validation, bootstrap and permutation tests.",
-     ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput", "inspection", "frozen"),
-     ("SPLIT",),
+     ("metrics", "model_selection", "resample", "calibration", "multiclass", "multioutput", "inspection", "frozen",
+      "dummy"),
+     ("SPLIT", "DUMMY"),
      {"metrics", "model_selection", "resample"}),
     # (lane w530-t14: the tests, rankdata and ks_2samp live in the module stats only, which the module tuple brings in)
     ("statistics", "Statistical tests",

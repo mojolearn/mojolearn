@@ -46,6 +46,23 @@ linear = mojolearn.LogisticRegression().fit(X_train, y_train)
 print(forest.score(X_test, y_test), linear.score(X_test, y_test))
 ```
 
+A score means little without a baseline. `DummyClassifier` predicts from the labels alone (the most frequent class, or
+a draw with the class frequencies) and `DummyRegressor` always predicts the mean, the median or a quantile of the
+targets; a model worth keeping scores higher:
+
+```python
+baseline = mojolearn.DummyClassifier(strategy="most_frequent").fit(X_train, y_train)
+print(baseline.score(X_test, y_test))
+```
+
+`mojolearn.datasets` draws data to try an estimator on, with scikit-learn's names and parameters: `make_classification`,
+`make_regression`, `make_blobs`, `make_moons`, `make_swiss_roll` and others. A generator without a `random_state` draws
+the same data every time; its numbers are Mojolearn's own, not NumPy's.
+
+```python
+X, y = mojolearn.datasets.make_classification(1_000, n_features=20, n_informative=5, random_state=0)
+```
+
 ## Devices and numeric modes
 
 In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. `identical` is the

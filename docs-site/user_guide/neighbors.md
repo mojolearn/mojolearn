@@ -9,6 +9,7 @@ every stored row. Approximate indexes answer large searches much faster by looki
 | Classification and regression by neighbors | `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor`, `NearestCentroid` |
 | Approximate vector search | `IVFIndex`, `IVFPQIndex`, `IVFSQIndex`, `IVFRaBitQIndex`, `CagraIndex` |
 | The neighbor graph of every row | `knn_graph` |
+| The neighbor graph as a step of a pipeline | `KNeighborsTransformer`, `RadiusNeighborsTransformer` |
 | Outlier scores from neighbors | `LocalOutlierFactor` |
 | Labels spread over a neighbor graph | `LabelPropagation`, `LabelSpreading` |
 
@@ -74,6 +75,16 @@ distances, indices = mojolearn.knn_graph(X, n_neighbors=15, method="ivf")
 
 By default `n_lists` is `n_samples // 384` (at most 16,384) and `n_probes` is 16; inputs under 12,288 rows
 use the exact graph. In `identical` mode both methods return the same bits on every device.
+
+`KNeighborsTransformer` and `RadiusNeighborsTransformer` give the graph of any rows against the fitted ones, in
+compressed rows, with the exact search of `NearestNeighbors`:
+
+```python
+graph = mojolearn.KNeighborsTransformer(mode="distance", n_neighbors=5).fit(X).transform(X[:10])
+graph.indptr, graph.indices, graph.data
+```
+
+With `mode="distance"` each row holds `n_neighbors + 1` entries: a fitted row is its own first neighbor.
 
 ## Saving an index
 

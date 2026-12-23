@@ -163,6 +163,26 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `non_negative_factorization` uses a number given for `alpha_H`.
 - **`cross_decomposition.PLSSVD`**: the singular vectors of the cross-covariance of `X` and `y`, signed as scikit-learn
   signs them, with `transform` and `fit_transform` of `X` alone or of both.
+- **`mojolearn.datasets`** draws sample data with scikit-learn's names, parameters and returns: `make_blobs`,
+  `make_classification`, `make_regression`, `make_moons`, `make_circles`, `make_swiss_roll`, `make_s_curve`,
+  `make_gaussian_quantiles`, `make_hastie_10_2`, `make_multilabel_classification`, `make_biclusters`,
+  `make_checkerboard`, `make_friedman1`, `make_friedman2`, `make_friedman3`, `make_low_rank_matrix`,
+  `make_sparse_coded_signal`, `make_sparse_uncorrelated`, `make_spd_matrix` and `make_sparse_spd_matrix`. X and real
+  targets are float32. Without a `random_state` the data is the same every time; the numbers are Mojolearn's own, not
+  NumPy's. A sparse answer (`sparse_format`, `sparse=True`) is refused, and `make_classification(return_X_y=False)`
+  returns `(X, y, feature_info)`. The bundled data sets (`load_iris` and the others) are not included.
+- **`DummyClassifier` and `DummyRegressor`** (`sklearn.dummy`), the baselines: every strategy, `constant`, `quantile`,
+  `sample_weight`, several outputs, `predict_log_proba`, `return_std` and `score(None, y)`. The draws of `'stratified'`
+  and `'uniform'` are fixed without a `random_state`. `class_prior_` of a fit on several outputs is one array, a row an
+  output, where scikit-learn keeps a list.
+- **`KNeighborsTransformer` and `RadiusNeighborsTransformer`** (`sklearn.neighbors`): the neighbor graph as a
+  transformer, with `mode`, every metric of `NearestNeighbors` and `n_neighbors + 1` entries a row for
+  `mode='distance'`. `transform` returns `indptr`, `indices` and `data`.
+- **`BernoulliRBM`** (`sklearn.neural_network`): `fit`, `partial_fit`, `transform`, `gibbs` and `score_samples` by
+  scikit-learn's update rule, on the GPU too. A saved model carries the chain `partial_fit` goes on from. Without a
+  `random_state` a fit is the same every time. `gibbs` returns 0 and 1 in float32, its own next input.
+- **`metrics.pairwise.PAIRWISE_DISTANCE_FUNCTIONS` and `PAIRWISE_KERNEL_FUNCTIONS`**, the tables behind scikit-learn's
+  `distance_metrics()` and `kernel_metrics()`: metric name to function name.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved

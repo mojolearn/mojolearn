@@ -124,7 +124,7 @@ B.0 / C.1 as a placement difference.
 |---|---|
 | `ColumnTransformer` | have: estimator `ColumnTransformer` (exported: top level, `compose`) `core/schema/compose.json:51`; |
 | `TransformedTargetRegressor` | have: estimator `TransformedTargetRegressor` (exported: top level, `compose`) `core/schema/compose.json:137`; |
-| `make_column_selector` | **missing** |
+| `make_column_selector` | refused in words (lane w743): `ColumnTransformer`'s X is one float32 array, whose columns have one dtype, and the selector is a Python callable; names, indices, a slice or a mask are taken; |
 | `make_column_transformer` | have: estimator `make_column_transformer` (exported: top level, `compose`) `core/schema/compose.json:104`; |
 
 ### sklearn.covariance — have 12, missing 4
@@ -157,7 +157,10 @@ B.0 / C.1 as a placement difference.
 | `PLSCanonical` | have: estimator `PLSCanonical` (exported: top level, `cross_decomposition`) `core/schema/pls.json:99`; |
 | `PLSRegression` | have: estimator `PLSRegression` (exported: top level, `cross_decomposition`) `core/schema/pls.json:8`; |
 
-### sklearn.datasets — have 0, missing 46
+### sklearn.datasets — 20 generators written (lane w743, not yet run), 26 not here
+
+The `make_*` functions are `core/schema/functions/datasets.json` over `randstreams/datasets_run.mojo`. The bundled
+loaders (`load_*`) are data files, `fetch_*` and the data home need the network: neither is computation.
 
 | scikit-learn 1.9.1 name | Mojolearn |
 |---|---|
@@ -187,26 +190,26 @@ B.0 / C.1 as a placement difference.
 | `load_svmlight_file` | **missing** |
 | `load_svmlight_files` | **missing** |
 | `load_wine` | **missing** |
-| `make_biclusters` | **missing** |
-| `make_blobs` | **missing** |
-| `make_checkerboard` | **missing** |
-| `make_circles` | **missing** |
-| `make_classification` | **missing** |
-| `make_friedman1` | **missing** |
-| `make_friedman2` | **missing** |
-| `make_friedman3` | **missing** |
-| `make_gaussian_quantiles` | **missing** |
-| `make_hastie_10_2` | **missing** |
-| `make_low_rank_matrix` | **missing** |
-| `make_moons` | **missing** |
-| `make_multilabel_classification` | **missing** |
-| `make_regression` | **missing** |
-| `make_s_curve` | **missing** |
-| `make_sparse_coded_signal` | **missing** |
-| `make_sparse_spd_matrix` | **missing** |
-| `make_sparse_uncorrelated` | **missing** |
-| `make_spd_matrix` | **missing** |
-| `make_swiss_roll` | **missing** |
+| `make_biclusters` | written (lane w743, not yet run) |
+| `make_blobs` | written (lane w743, not yet run) |
+| `make_checkerboard` | written (lane w743, not yet run) |
+| `make_circles` | written (lane w743, not yet run) |
+| `make_classification` | written (lane w743, not yet run); `return_X_y=False` answers (X, y, feature_info), no Bunch |
+| `make_friedman1` | written (lane w743, not yet run) |
+| `make_friedman2` | written (lane w743, not yet run) |
+| `make_friedman3` | written (lane w743, not yet run) |
+| `make_gaussian_quantiles` | written (lane w743, not yet run) |
+| `make_hastie_10_2` | written (lane w743, not yet run) |
+| `make_low_rank_matrix` | written (lane w743, not yet run) |
+| `make_moons` | written (lane w743, not yet run) |
+| `make_multilabel_classification` | written (lane w743, not yet run); `sparse=True` and a sparse or absent `return_indicator` refused |
+| `make_regression` | written (lane w743, not yet run) |
+| `make_s_curve` | written (lane w743, not yet run) |
+| `make_sparse_coded_signal` | written (lane w743, not yet run) |
+| `make_sparse_spd_matrix` | written (lane w743, not yet run); `sparse_format` refused |
+| `make_sparse_uncorrelated` | written (lane w743, not yet run) |
+| `make_spd_matrix` | written (lane w743, not yet run) |
+| `make_swiss_roll` | written (lane w743, not yet run) |
 
 ### sklearn.decomposition — have 15, missing 5
 
@@ -244,8 +247,8 @@ B.0 / C.1 as a placement difference.
 
 | scikit-learn 1.9.1 name | Mojolearn |
 |---|---|
-| `DummyClassifier` | **missing** |
-| `DummyRegressor` | **missing** |
+| `DummyClassifier` | written (lane w743, not yet run): `core/schema/dummy.json`, `x_prep/dummy_member.mojo`; |
+| `DummyRegressor` | written (lane w743, not yet run): `core/schema/dummy.json`, `x_prep/dummy_member.mojo`; |
 
 ### sklearn.ensemble — have 16, missing 2
 
@@ -614,7 +617,7 @@ B.0 / C.1 as a placement difference.
 | `KDTree` | **missing** |
 | `KNeighborsClassifier` | have: estimator `KNeighborsClassifier` (exported: top level, `neighbors`) `core/schema/neighbors.json:210`; |
 | `KNeighborsRegressor` | have: estimator `KNeighborsRegressor` (exported: top level, `neighbors`) `core/schema/neighbors.json:411`; |
-| `KNeighborsTransformer` | **missing** |
+| `KNeighborsTransformer` | written (lane w743, not yet run): `core/schema/neighbors.json` over `NearestNeighbors`' member; |
 | `KernelDensity` | have: estimator `KernelDensity` (exported: top level, `density,neighbors`) `core/schema/density.json:8`; |
 | `LocalOutlierFactor` | have: estimator `LocalOutlierFactor` (exported: top level, `neighbors`) `core/schema/xneighbors.json:85`; |
 | `NearestCentroid` | have: estimator `NearestCentroid` (exported: top level, `neighbors`) `core/schema/xneighbors.json:8`; |
@@ -622,7 +625,7 @@ B.0 / C.1 as a placement difference.
 | `NeighborhoodComponentsAnalysis` | **missing** |
 | `RadiusNeighborsClassifier` | have: estimator `RadiusNeighborsClassifier` (exported: top level, `neighbors`) `core/schema/neighbors.json:751`; |
 | `RadiusNeighborsRegressor` | have: estimator `RadiusNeighborsRegressor` (exported: top level, `neighbors`) `core/schema/neighbors.json:961`; |
-| `RadiusNeighborsTransformer` | **missing** |
+| `RadiusNeighborsTransformer` | written (lane w743, not yet run): `core/schema/neighbors.json` over `NearestNeighbors`' member; |
 | `kneighbors_graph` | **missing** |
 | `radius_neighbors_graph` | **missing** |
 | `sort_graph_by_row_values` | **missing** |
@@ -631,7 +634,7 @@ B.0 / C.1 as a placement difference.
 
 | scikit-learn 1.9.1 name | Mojolearn |
 |---|---|
-| `BernoulliRBM` | **missing** |
+| `BernoulliRBM` | written (lane w743, not yet run): `core/schema/xdecomp.json`, `x_decomp/rbm_run.mojo`; |
 | `MLPClassifier` | have: estimator `MLPClassifier` (exported: top level, `neural_network`) `core/schema/mlp.json:446`; |
 | `MLPRegressor` | have: estimator `MLPRegressor` (exported: top level, `neural_network`) `core/schema/mlp.json:8`; |
 
