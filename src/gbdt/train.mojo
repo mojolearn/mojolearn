@@ -510,6 +510,10 @@ def _build_cindex_from_floats(
         )
         staged += 1
     ctx.synchronize()
+    _ = xdevs^  # past the drain: the ring's last uploads and launches read all four (lane w697c)
+    _ = bdevs^
+    _ = hxs^
+    _ = hbos^
     return cindex^
 
 
@@ -862,6 +866,10 @@ def _build_cindex_from_columns(
         )
         staged += 1
     ctx.synchronize()
+    _ = xdevs^  # past the drain: the ring's last uploads and launches read all four (lane w697c)
+    _ = bdevs^
+    _ = hxs^
+    _ = hbos^
     return cindex^
 
 

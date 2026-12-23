@@ -102,6 +102,7 @@ from hdbscan.impl.detail.tree_device import (
     td_grid,
     td_path_reduce,
     td_read_i32,
+    td_scan_len,
 )
 from checks.numerics import ftz, identical_div, identical_mul_add
 
@@ -319,7 +320,7 @@ def count_selected(
     mut off: DeviceBuffer[DType.int32],
     n: Int,
 ) raises -> Int:
-    """The exclusive scan of the selection into `off` (n + 1 slots);
+    """The exclusive scan of the selection into `off` (`td_scan_len(n + 1)` slots);
     returns the count (`:412`, an integer sum)."""
     ctx.enqueue_function[flag_kernel](
         isc.unsafe_ptr(), off.unsafe_ptr(), Int32(n),
@@ -445,7 +446,7 @@ def select_clusters(
             + " is not a cluster selection method; pass 0 (eom)"
             " or 1 (leaf)"
         )
-    var off = ctx.enqueue_create_buffer[DType.int32](n + 1)
+    var off = ctx.enqueue_create_buffer[DType.int32](td_scan_len(n + 1))
     var n_selected = count_selected(ctx, is_cluster, off, n)
 
     # `:429-451` the epsilon search. The cluster tree has edges iff n > 1.

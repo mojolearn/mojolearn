@@ -42,6 +42,7 @@ from checks.numerics import (
 from core.identity_trace import IdentityTrace
 from glm.impl.preprocess import subtract_one_kernel
 from solver.checks.profile_dot import profile_dot_into, profile_dot_workspace_floats
+from solver.multi_gpu import DotShard
 from solver.impl.cd import CdLaunch, cd_fit_traced
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO
 from solver.impl.stats.mean import mean_center, scale_n_kernel
@@ -147,7 +148,8 @@ def cd_fit_weighted(
     ctx.enqueue_memset(ws, Float32(0.0))
     ctx.enqueue_memset(ws_cols, Float32(0.0))
     # 1. w' = w * (n / sum(w))
-    profile_dot_into(ctx, wsum, sw, ones, ws, n_rows, launch.dot_plan)
+    var held_dots = List[DotShard]()  # the split dots' shards (`profile_dot_into`); empty on one device
+    profile_dot_into(ctx, wsum, sw, ones, ws, n_rows, launch.dot_plan, held_dots)
     ctx.enqueue_function[cd_sw_ratio_kernel](
         ratio.unsafe_ptr(), wsum.unsafe_ptr(), Float32(n_rows),
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
@@ -164,7 +166,7 @@ def cd_fit_weighted(
         for j in range(n_cols):
             var a = x.create_sub_buffer[DType.float32](j * n_rows, n_rows)
             var c = mu_input.create_sub_buffer[DType.float32](j, 1)
-            profile_dot_into(ctx, c, a, sw, ws, n_rows, launch.dot_plan)
+            profile_dot_into(ctx, c, a, sw, ws, n_rows, launch.dot_plan, held_dots)
             _ = a^
             _ = c^
         ctx.enqueue_function[scale_n_kernel](
@@ -172,7 +174,7 @@ def cd_fit_weighted(
             grid_dim=((n_cols + CD_SW_TPB - 1) // CD_SW_TPB, 1, 1),
             block_dim=(CD_SW_TPB, 1, 1),
         )
-        profile_dot_into(ctx, mu_labels, labels, sw, ws, n_rows, launch.dot_plan)
+        profile_dot_into(ctx, mu_labels, labels, sw, ws, n_rows, launch.dot_plan, held_dots)
         ctx.enqueue_function[scale_n_kernel](
             mu_labels.unsafe_ptr(), Int32(1), inv_n,
             grid_dim=(1, 1, 1), block_dim=(CD_SW_TPB, 1, 1),
@@ -203,7 +205,7 @@ def cd_fit_weighted(
         # intercept = mu_y - mu_x . coef (postProcessData's arithmetic)
         var d_dot = ctx.enqueue_create_buffer[DType.float32](1)
         var d_icpt = ctx.enqueue_create_buffer[DType.float32](1)
-        profile_dot_into(ctx, d_dot, mu_input, coef, ws_cols, n_cols, launch.dot_plan)
+        profile_dot_into(ctx, d_dot, mu_input, coef, ws_cols, n_cols, launch.dot_plan, held_dots)
         ctx.enqueue_function[subtract_one_kernel](
             d_icpt.unsafe_ptr(), mu_labels.unsafe_ptr(), d_dot.unsafe_ptr(),
             grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
@@ -225,4 +227,5 @@ def cd_fit_weighted(
     _ = ratio^
     _ = mu_input^
     _ = mu_labels^
+    _ = held_dots^
     return (out[0], intercept, out[2])

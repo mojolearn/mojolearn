@@ -611,10 +611,10 @@ def fast_gram_output_rows(
         var target = z.create_sub_buffer[DType.float32](s.first * m, s.width * m)
         s.output.enqueue_copy_to(target)
         s.ctx.synchronize()
-    _ = shards^
+    ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     _ = failed^
     _ = source^
-    ctx.synchronize()
     return True
 
 

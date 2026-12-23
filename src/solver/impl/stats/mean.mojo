@@ -39,6 +39,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 from solver.checks.profile_dot import profile_dot_into
+from solver.multi_gpu import DotShard
 from solver.impl.linalg.coalesced_reduction import coalesced_sum_medium
 
 #: SCHEDULING. One thread, one cell.
@@ -63,17 +64,19 @@ def column_mean(
     n: Int,
     mut ones: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
+    mut held: List[DotShard],
     plan: Int = -1,
 ) raises:
     """`raft::stats::mean<false>(mu, x, D=d, N=n)`: `d` column means of a
-    column-major `n x d` matrix. `ones` holds `n` floats of `1.0` and `ws`
-    the profile workspace (IDENTICAL arm only; FAST ignores both)."""
+    column-major `n x d` matrix. `ones` holds `n` floats of `1.0`, `ws`
+    the profile workspace and `held` the dots' slot (`profile_dot_into`),
+    named past the caller's wait (IDENTICAL arm only; FAST ignores them)."""
     var ratio = Float32(1.0) / Float32(n)
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
         for j in range(d):
             var a = x.create_sub_buffer[DType.float32](j * n, n)
             var c = mu.create_sub_buffer[DType.float32](j, 1)
-            profile_dot_into(ctx, c, a, ones, ws, n, plan)
+            profile_dot_into(ctx, c, a, ones, ws, n, plan, held)
             _ = a^
             _ = c^
         ctx.enqueue_function[scale_n_kernel](

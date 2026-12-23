@@ -44,7 +44,7 @@ from core.soft_f64 import (
     sf64_sub,
     sf64_to_f32,
 )
-from core.device_fold import device_exclusive_scan_total_from
+from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.device_zero import enqueue_fill
 from core.fast_radix_sort import (
     fast_radix_sort_pairs_u32,
@@ -1365,12 +1365,13 @@ def device_stratified_fold_ids_on(
     var d_cnt64 = ctx.enqueue_create_buffer[DType.int64](k)
     var d_ocnt = ctx.enqueue_create_buffer[DType.int32](k)
     var d_ooff = ctx.enqueue_create_buffer[DType.int32](k + 1)
-    device_exclusive_scan_total_from(ctx, d_cnt, d_start, k)
+    var d_bsum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(k))  # both scans' (one after the other)
+    device_exclusive_scan_total_from(ctx, d_cnt, d_start, k, d_bsum)
     ctx.enqueue_function[_gather_by_order_kernel](
         d_cnt.unsafe_ptr(), d_order.unsafe_ptr(), Int32(k), d_ocnt.unsafe_ptr(),
         grid_dim=_blocks(k), block_dim=HPD_TPB,
     )
-    device_exclusive_scan_total_from(ctx, d_ocnt, d_ooff, k)
+    device_exclusive_scan_total_from(ctx, d_ocnt, d_ooff, k, d_bsum)
     ctx.enqueue_function[_fold_quota_rows_kernel](
         d_cnt.unsafe_ptr(), d_order.unsafe_ptr(), d_ooff.unsafe_ptr(), Int32(k), Int32(splits),
         d_cum.unsafe_ptr(),
@@ -1382,6 +1383,7 @@ def device_stratified_fold_ids_on(
     )
     ctx.enqueue_copy(dst_ptr=_I64(unsafe_from_address=counts_addr), src_buf=d_cnt64)
     device_rank_folds(ctx, codes, n, k, splits, d_start, d_cum, 0, fold_addr, fold_counts_addr, fold_dev)
+    _ = d_bsum^
     _ = d_ocnt^
     _ = d_ooff^
     _ = d_cnt^
@@ -1555,7 +1557,8 @@ def device_strat_fold_assign_on(
         d_ref32.unsafe_ptr(), d_cum.unsafe_ptr(), d_status.unsafe_ptr(),
         grid_dim=_blocks(k), block_dim=HPD_TPB,
     )
-    device_exclusive_scan_total_from(ctx, d_ref32, d_start, k)
+    var d_bsum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(k))
+    device_exclusive_scan_total_from(ctx, d_ref32, d_start, k, d_bsum)
     # the rows' own class counts must be the caller's `counts`: a row whose
     # rank passes its class's count would read another class's permutation
     ctx.enqueue_function[_bincount_i32_kernel](
@@ -1573,6 +1576,7 @@ def device_strat_fold_assign_on(
     var ok = _read_status(ctx, d_status, 0) == 0
     if ok:
         device_rank_folds(ctx, enc, n, k, n_folds, d_start, d_cum, perms_addr, dst_addr, sizes_addr, fold_dev)
+    _ = d_bsum^
     _ = d_alloc^
     _ = d_ref32^
     _ = d_cnt^

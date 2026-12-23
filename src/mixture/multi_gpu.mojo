@@ -298,8 +298,8 @@ def gmm_e_step_dispatch(
         _ = rm^
         _ = ls^
         _ = lr^
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     # The original stage order: mahal, wlp, rowmax, lse, logresp, meanll.
     trace.record_device(ctx, tag + ".mahal", mahal, n * ncomp)
     trace.record_device(ctx, tag + ".wlp", wlp, n * ncomp)

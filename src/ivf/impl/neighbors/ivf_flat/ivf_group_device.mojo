@@ -34,7 +34,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from core.device_fold import device_exclusive_scan_total_from
+from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.device_zero import enqueue_fill_n
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 
@@ -234,16 +234,18 @@ def ivf_group_pairs_device(
     ctx.enqueue_function[_list_hist_kernel](
         probe.unsafe_ptr(), Int32(n), gcount.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB,
     )
-    device_exclusive_scan_total_from(ctx, gcount, goff, n_lists)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n_lists))  # both scans' (one after the other)
+    device_exclusive_scan_total_from(ctx, gcount, goff, n_lists, ssum)
     ctx.enqueue_function[_list_blocks_kernel](
         goff.unsafe_ptr(), Int32(n_lists), Int32(gqpb), nblk.unsafe_ptr(),
         grid_dim=_grid(n_lists), block_dim=_TPB,
     )
-    device_exclusive_scan_total_from(ctx, nblk, boff, n_lists)
+    device_exclusive_scan_total_from(ctx, nblk, boff, n_lists, ssum)
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=boff.create_sub_buffer[DType.int32](n_lists, 1))
     ctx.synchronize()
     var n_blocks = Int(h.unsafe_ptr()[0])
+    _ = ssum^
     _ = h^
     var bl = ctx.enqueue_create_buffer[DType.int32](max(n_blocks, 1))
     var bs = ctx.enqueue_create_buffer[DType.int32](max(n_blocks, 1))
@@ -328,7 +330,8 @@ def ivf_list_layout_device(
     ctx.enqueue_function[_list_hist_kernel](
         labels.unsafe_ptr(), Int32(n), gcount.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB,
     )
-    device_exclusive_scan_total_from(ctx, gcount, goff, n_lists)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n_lists))
+    device_exclusive_scan_total_from(ctx, gcount, goff, n_lists, ssum)
     ctx.enqueue_copy(dst_ptr=offsets.unsafe_ptr(), src_buf=goff)
     if n > 0:
         ctx.enqueue_copy(dst_ptr=list_indices.unsafe_ptr(), src_buf=vals.create_sub_buffer[DType.uint32](0, n))
@@ -342,6 +345,7 @@ def ivf_list_layout_device(
         ctx.synchronize()
         _ = dd^
     ctx.synchronize()
+    _ = ssum^
     _ = gcount^
     _ = goff^
     _ = keys^
@@ -434,7 +438,8 @@ def ivf_list_layout_device_resident(
     ctx.enqueue_function[_list_hist_kernel](
         labels.unsafe_ptr(), Int32(n), gcount.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB,
     )
-    device_exclusive_scan_total_from(ctx, gcount, goff, n_lists)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n_lists))
+    device_exclusive_scan_total_from(ctx, gcount, goff, n_lists, ssum)
     ctx.enqueue_copy(dst_ptr=offsets.unsafe_ptr(), src_buf=goff)
     ctx.enqueue_copy(dst_ptr=list_indices.unsafe_ptr(), src_buf=vals)
     if with_data and dim > 0:
@@ -444,6 +449,7 @@ def ivf_list_layout_device_resident(
         )
     # drained while the two host lists the copies write are alive
     ctx.synchronize()
+    _ = ssum^
     _ = gcount^
     _ = keys^
     _ = tk^

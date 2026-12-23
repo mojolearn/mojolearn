@@ -116,7 +116,13 @@ trait RDev:
         ...
 
     @staticmethod
-    def orth(a: Int, dst: Int, m: Int, l: Int) raises:
+    def orth_work_floats(m: Int, l: Int) -> Int:
+        """The floats `orth` takes as its `work` matrix; 0: none (`work` is not read)."""
+        ...
+
+    @staticmethod
+    def orth(a: Int, dst: Int, m: Int, l: Int, work: Int) raises:
+        """Enqueued only: `work` stays live past the caller's next wait."""
         ...
 
     @staticmethod
@@ -247,7 +253,11 @@ struct NoRDev(RDev):
         raise Error("x_decomp: no resident matrices on the host binding")
 
     @staticmethod
-    def orth(a: Int, dst: Int, m: Int, l: Int) raises:
+    def orth_work_floats(m: Int, l: Int) -> Int:
+        return 0
+
+    @staticmethod
+    def orth(a: Int, dst: Int, m: Int, l: Int, work: Int) raises:
         raise Error("x_decomp: no resident matrices on the host binding")
 
     @staticmethod
@@ -331,18 +341,26 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
     var allocations: List[Int]
     #: the mats index of this fit's ONE unused broadcast operand (a 0), or -1
     var zero_operand: Int
+    #: `orth`'s scratch, a pool id of `orth_work_len` floats made once and reused in stream order by every
+    #: orthonormalization of this fit (its launches are queued when `orth` returns), or -1
+    var orth_work: Int
+    var orth_work_len: Int
 
     def __init__(out self):
         self.mats = List[RKMat]()
         self.hosts = List[List[Float32]]()
         self.allocations = List[Int]()
         self.zero_operand = -1
+        self.orth_work = -1
+        self.orth_work_len = 0
 
     def close(mut self) raises:
         # Views may share a device id, so only the allocation ledger frees.
         for i in range(len(self.allocations) - 1, -1, -1):  # driver-loop: over this fit's device allocations
             Self.D.free(self.allocations[i])
         self.allocations.clear()
+        self.orth_work = -1
+        self.orth_work_len = 0
 
     def r(self, a: Int) -> Int:
         return self.mats[a].rows
@@ -708,7 +726,13 @@ struct RKit[E: Exec, D: RDev, RES: Bool](Movable):
             if rows * cols:
                 var out = self.device_output(rows, cols)
                 var da = self.device(a)
-                Self.D.orth(da, self.mats[out].dev, rows, cols)
+                var need = Self.D.orth_work_floats(rows, cols)
+                if need > self.orth_work_len:
+                    # the smaller one it replaces stays in the ledger: a queued launch may still read it
+                    self.orth_work = Self.D.alloc(need)
+                    self.allocations.append(self.orth_work)
+                    self.orth_work_len = need
+                Self.D.orth(da, self.mats[out].dev, rows, cols, self.orth_work)
                 return out
         var out = self.copy_host(a)
         Self.E.orth(self.ptr(out), rows, cols)

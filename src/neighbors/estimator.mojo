@@ -1868,6 +1868,7 @@ def _knn_search_on_device_index(
         ctx.enqueue_copy(dst_ptr=hdp, src_buf=out_dist)
     ctx.enqueue_copy(dst_ptr=hip, src_buf=out_idx)
     ctx.synchronize()
+    _ = out_dist^  # past the drain: the queued download reads it (lane w697c)
     comptime if KNN_PHASE_TIMERS:
         ns_readback = perf_counter_ns() - t_phase
         t_phase = perf_counter_ns()

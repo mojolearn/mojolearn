@@ -33,7 +33,7 @@ from core.device_zero import enqueue_fill
 from std.sys.compile import is_defined
 from core.multi_gpu import peer_clone, copy_columns_kernel, copy_scalar_kernel
 from checks.numerics import NUMERIC_IDENTICAL
-from gbdt.methods.pointwise_kernels import compute_hist2, compute_hist2_dev, FoldsHistogram, HIST_BUILD_MODE, PW_PRIVATE_DOC_SLOTS
+from gbdt.methods.pointwise_kernels import compute_hist2, compute_hist2_dev, FoldsHistogram, HIST_BUILD_MODE, PW_PRIVATE_DOC_SLOTS, PwScratch
 from gbdt.gpu_data.grid_policy import POLICY_BINARY, POLICY_HALF_BYTE
 from gbdt.methods.greedy_subsets_searcher.kernel.hist_one_byte import (
     BUILD_MODE as GREEDY_HIST_BUILD_MODE,
@@ -177,12 +177,14 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
                          imm fh, imm sm_count, imm fixed_scale}:
         try:
             ref s = sp[rank]
+            var held = PwScratch()
             compute_hist2(s.ctx,policy,s.offset.unsafe_ptr(),s.first.unsafe_ptr(),
                 s.folds.unsafe_ptr(),s.one_hot.unsafe_ptr(),s.features,s.bin_first,s.bin_count,
                 s.cindex.unsafe_ptr(),s.target.unsafe_ptr(),s.weight.unsafe_ptr(),
                 s.docs.unsafe_ptr(),rows,s.parts.unsafe_ptr(),part_count,fold_count,
-                s.hist.unsafe_ptr(),bins,full_pass,fh.copy(),sm_count,fixed_scale)
+                s.hist.unsafe_ptr(),bins,full_pass,fh.copy(),sm_count,fixed_scale,held)
             s.ctx.synchronize()
+            _ = held^  # the scale word and the slot scratch, drained by the wait above
         except:
             fp[rank] = 1
     host_parallelize(task,count)
@@ -200,8 +202,8 @@ def pointwise_feature_shards(ctx: DeviceContext, policy: Int,
             var dest = hist.create_sub_buffer[DType.float32](start,2*s.bin_count)
             source.enqueue_copy_to(dest)
             s.ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
 
 
 def pointwise_is_multi(plan: DevicePlan) raises -> Bool:
@@ -253,6 +255,12 @@ def pointwise_hist_dispatch(
     var weight_p = weight.unsafe_ptr()
     var target_p = target.unsafe_ptr()
     var parts_p = parts.unsafe_ptr()
+    # KNOWN, LEFT AS IT IS (lane w697f): the slot scratch is released below
+    # with its launches queued. The next wait is the end of the tree, and
+    # holding every level's and policy's slots to it raises the fit's peak
+    # device memory; a wait here costs time every level. A shard has its own
+    # wait and holds its own scratch to it.
+    var slots = PwScratch()
     compute_hist2_dev(
         ctx,
         policy,
@@ -279,9 +287,11 @@ def pointwise_hist_dispatch(
         folds_hist.copy(),
         sm_count,
         scale_word,
+        slots,
         dither_ids=dither_ids,
         fold_part_sizes=fold_part_sizes,
     )
+    _ = slots^
     return False
 
 
@@ -508,12 +518,12 @@ def launch_feature_shards[hist2_smem_mode: Int, ridx_stats: Bool](
                 grid_dim=((cells + 255) // 256, 1, 1), block_dim=(256, 1, 1))
             ctx.synchronize()
             var local_hist = peer_clone(ctx, device, packed)
-            _ = packed^
             var acc = device.enqueue_create_buffer[DType.int32](cells)
             var scratch = device.enqueue_create_buffer[DType.float32](cells)
             enqueue_fill(device, acc, Int32(0))
             enqueue_fill(device, scratch, Float32(0))
             device.synchronize()
+            _ = packed^  # past the target device's drain: the peer copy runs on its queue (lane w697c)
             var replicas = replication_for(block.replication_groups, n_live, stat_count, sm_count, gather=(depth > 0))
             shards.append(FeatureHistogramShard(device^, local_blocks^, inputs^, local_stats^,
                 local_scale^, local_hist^, acc^, scratch^, first, folds, replicas))

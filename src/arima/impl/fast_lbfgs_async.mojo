@@ -49,7 +49,7 @@ from arima.impl.lbfgs_device import (
     d_nrm_max,
     lbfgs_init_kernel,
 )
-from arima.impl.eval_batch import arima_eval
+from arima.impl.eval_batch import EvalWork, arima_eval
 from arima.impl.tsa.arima_common import ARIMAOrder, ARIMAParams
 from checks.numerics import (
     ftz,
@@ -422,9 +422,13 @@ def async_min_lbfgs(
     # the sequential evaluation's unpack target, held for the solve (unused
     # with the held workspace)
     var scratch = ARIMAParams(ctx, order_kf, bs)
+    # its workspace, likewise (None: `ews` holds one)
+    var work = Optional[EvalWork](None)
+    if not ews:
+        work = Optional[EvalWork](EvalWork(ctx, d_y_kf, bs, n_obs_kf, order_kf))
     # the evaluation at x0, then `lbfgs_init_kernel` on the packed fields
     arima_eval(
-        ctx, ews, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, cand, d_grad, d_x_pert, scratch,
+        ctx, ews, work, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, cand, d_grad, d_x_pert, scratch,
         h, scale, f_fx, grad, bad,
     )
     var n_eval = 1
@@ -473,7 +477,7 @@ def async_min_lbfgs(
                 running = False
                 break
         arima_eval(
-            ctx, ews, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, cand, d_grad, d_x_pert, scratch,
+            ctx, ews, work, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, cand, d_grad, d_x_pert, scratch,
             h, scale, f_fxc, gradc, bad,
         )
         n_eval += 1
@@ -523,6 +527,7 @@ def async_min_lbfgs(
     _ = alpha^
     _ = fx_hist^
     _ = bad^
+    _ = work^
     _ = scratch^
     _ = any_active^
     _ = flag_host^

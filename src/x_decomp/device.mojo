@@ -146,7 +146,7 @@ from x_decomp.lle_device import (
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 
 comptime U32Ptr = MutPointer[UInt32, MutAnyOrigin]
-from x_decomp.qr_sliced_device import qs_geqrf_device, qs_orgqr_device
+from x_decomp.qr_sliced_device import qs_geqrf_device, qs_geqrf_words, qs_orgqr_device, qs_orgqr_words
 from x_decomp.tsqr_device import (
     TS_SMEM_OK, ts_apply_device, ts_apply_device_owned, ts_factor_device, ts_dev_owner, ts_dev_owner_new, ts_dev_release, ts_pack_center_device, ts_pack_device,
 )
@@ -166,11 +166,11 @@ from x_decomp.jacobi_par import (
 from core.step_phase import step_count_d2h, step_count_sync
 from core.admitted_finite_status import ADMIT_FAST_FINITE_VERDICT, enqueue_finite_status, enqueue_finite_word
 from core.device_zero import enqueue_fill
-from x_decomp.eigh_ops import eigh_op_dense
+from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_decomp.jacobi_eigh_device import JACOBI_TOL
 from x_decomp.spectrum_order_device import enqueue_eigh_ascending
 from x_decomp.pca import SIGNFLIP_TPB, sign_flip_kernel
-from x_decomp.eigh_tridiag import EIGH_TRIDIAG_ROUTE, eigh_td_enqueue, td_copy_kernel
+from x_decomp.eigh_tridiag import EIGH_TRIDIAG_ROUTE, EighTdScratch, eigh_td_enqueue, td_copy_kernel
 from core.step_gate import step_gate_open_word
 from x_decomp.eigh_tridiag_cells import TD_MIN_N
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_scale_rect, enqueue_es_unscale
@@ -1776,6 +1776,78 @@ def _eigh_par_test(
     return SIMD[DType.float32, 4](p.unsafe_load(0), p.unsafe_load(1), p.unsafe_load(2), Float32(0.0))
 
 
+# Lane w697d: a solve that returns with work queued hands the buffers that work reads to its caller, moved in one of
+# these structs; the caller names it past its own next wait (Mojo frees a buffer at its last name, and a backend may
+# free the memory while the queue still reads it).
+
+
+struct EighTail(Movable):
+    """What an eigh's queued tail (sign flip, ascending order, unscale) reads:
+    the unordered vectors, the unordered values with the order's positions
+    behind them, and the range scale's factors."""
+    var vecs: DeviceBuffer[DType.float32]
+    var vals: DeviceBuffer[DType.float32]
+    var fac: DeviceBuffer[DType.float32]
+
+    def __init__(
+        out self, var vecs: DeviceBuffer[DType.float32], var vals: DeviceBuffer[DType.float32],
+        var fac: DeviceBuffer[DType.float32],
+    ):
+        self.vecs = vecs^
+        self.vals = vals^
+        self.fac = fac^
+
+
+struct EighBatch(Movable):
+    """A queued batched Jacobi (`DevExec._eigh_batch_enq`): its status word
+    and the buffers its launches read."""
+    var status: DeviceBuffer[DType.int32]
+    var gate: DeviceBuffer[DType.int32]
+    var scratch: DeviceBuffer[DType.float32]
+
+    def __init__(
+        out self, var status: DeviceBuffer[DType.int32], var gate: DeviceBuffer[DType.int32],
+        var scratch: DeviceBuffer[DType.float32],
+    ):
+        self.status = status^
+        self.gate = gate^
+        self.scratch = scratch^
+
+
+struct SvdRounds(Movable):
+    """What the queued end of `DevExec._svd_rounds` reads."""
+    var r: DeviceBuffer[DType.float32]  # (one column: no sweep, so no wait, between its transpose and the return)
+    var rt: DeviceBuffer[DType.float32]
+    var fac: DeviceBuffer[DType.float32]
+
+    def __init__(
+        out self, var r: DeviceBuffer[DType.float32], var rt: DeviceBuffer[DType.float32],
+        var fac: DeviceBuffer[DType.float32],
+    ):
+        self.r = r^
+        self.rt = rt^
+        self.fac = fac^
+
+
+struct SvdTail(Movable):
+    """What the queued order of `DevExec.svd_desc_into` reads."""
+    var s: DeviceBuffer[DType.float32]
+    var vt: DeviceBuffer[DType.float32]
+    var gate: DeviceBuffer[DType.int32]
+    var pos: DeviceBuffer[DType.int32]
+    var bad: DeviceBuffer[DType.int32]
+
+    def __init__(
+        out self, var s: DeviceBuffer[DType.float32], var vt: DeviceBuffer[DType.float32],
+        var gate: DeviceBuffer[DType.int32], var pos: DeviceBuffer[DType.int32], var bad: DeviceBuffer[DType.int32],
+    ):
+        self.s = s^
+        self.vt = vt^
+        self.gate = gate^
+        self.pos = pos^
+        self.bad = bad^
+
+
 def gemm_scratch(m: Int, k: Int, n: Int) -> Int:
     """Floats of partial-sum scratch `launch_gemm` needs (0: none)."""
     # TOMBSTONE: MOJOLEARN_IDN_XD_KIT_GEMM (noise) deleted 2026-10-11 by 2256fff37; code recoverable at 2256fff37^.
@@ -2330,7 +2402,23 @@ def _orth_tsqr_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: In
     _ = held^
 
 
-def orth_on_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, l: Int) raises:
+def orth_diag_work_floats(m: Int, l: Int) -> Int:
+    """The floats `orth_on_device_diag` takes as `work`: the first pass's Q (m x l), then R (l x l)."""
+    return max(m * l, 1) + max(l * l, 1)
+
+
+def orth_work_floats(m: Int, l: Int) -> Int:
+    """The floats `orth_on_device` takes as `work`: none on the TSQR route, which waits for its own buffers."""
+    comptime if RSVD_IDN_TSQR_ORTHO and TS_SMEM_OK:
+        if orth_tsqr_shape_ok(m, l):
+            return 0
+    return orth_diag_work_floats(m, l)
+
+
+def orth_on_device(
+    ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, l: Int, work: DeviceBuffer[DType.float32],
+    work_at: Int,
+) raises:
     """DevExec.orth's two passes on a device matrix, in place (its values
     replaced by the orthonormalized columns): R of the matrix (`qr_factor`
     on a device copy, as `device_qr_r`), the rank guard on the host
@@ -2339,32 +2427,37 @@ def orth_on_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, 
     the caller waits before any host read. The TSQR route waits (its R
     crosses through a host list).
     RSVD_IDN_TSQR_ORTHO: one blocked TSQR pass instead (`_orth_tsqr_device`)
-    for the shapes the TSQR takes."""
+    for the shapes the TSQR takes.
+    `work`: the caller's scratch, `orth_work_floats(m, l)` floats from
+    `work_at` on (not read on the TSQR route). The last queued launch reads
+    it, so the caller names it past its own wait."""
     comptime if RSVD_IDN_TSQR_ORTHO and TS_SMEM_OK:
         if orth_tsqr_shape_ok(m, l):
             _orth_tsqr_device(ctx, da, m, l)
             return
-    var none = ctx.enqueue_create_buffer[DType.float32](1)
-    orth_on_device_diag(ctx, da, m, l, none, False)
-    _ = none^
+    # no diagonal asked: a view stands in for it, no launch reads it (was a one-float buffer a call)
+    var unread = work.create_sub_buffer[DType.float32](work_at, 1)
+    orth_on_device_diag(ctx, da, m, l, unread, False, work, work_at)
+    _ = unread^
 
 
 # TOMBSTONE: MOJOLEARN_IDN_SVD_TALL_LEAN (noise) deleted 2026-10-11 by f4b8fa942; code recoverable at f4b8fa942^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SVD_TALL_LEAN.patch
 def orth_on_device_diag(
     ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, l: Int, mut ddiag: DeviceBuffer[DType.float32],
-    with_diag: Bool,
+    with_diag: Bool, work: DeviceBuffer[DType.float32], work_at: Int,
 ) raises:
     """`orth_on_device`, and with `with_diag` the product of the two passes'
     guarded R diagonals into `ddiag` (l floats the caller filled with 1.0):
     `ddiag[j] = R2[j, j] * R1[j, j]`, whose sign orients Q's column j along
     the input's (Q_j . A_j = (R2 R1)[j, j]), and a dependent column's is 0
-    (lane neural-pass17, `linalg.svd`'s U)."""
+    (lane neural-pass17, `linalg.svd`'s U). `work`: `orth_diag_work_floats(m, l)`
+    floats of the caller's from `work_at` on, named past the caller's wait."""
     var cells = m * l if m * l > 0 else 1
-    var dq = ctx.enqueue_create_buffer[DType.float32](cells)
+    var dq = work.create_sub_buffer[DType.float32](work_at, cells)
+    var r_buf = work.create_sub_buffer[DType.float32](work_at + cells, l * l if l > 0 else 1)
     var dw = ctx.enqueue_create_buffer[DType.float32](cells)
     var scratch = ctx.enqueue_create_buffer[DType.float32](qr_slice_count(m, l) * l * l if l > 0 else 1)
-    var r_buf = ctx.enqueue_create_buffer[DType.float32](l * l if l > 0 else 1)
     # TOMBSTONE: MOJOLEARN_SVD_FAST_CHOLQR (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1 (each pass as
     # CholeskyQR); code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_SVD_FAST_CHOLQR.patch.
     for p in range(2):
@@ -2391,10 +2484,12 @@ def orth_on_device_diag(
         _ = dst^
     # Enqueued only (lane consol-n0-readmission): the two synchronize() calls
     # here (one per pass, one at the end) read nothing. The guard reads R on
-    # the device in stream order, the work buffers are this call's own and go
-    # back in stream order, and every caller downloads and waits before it
+    # the device in stream order, and every caller downloads and waits before it
     # reads a result on the host (DevExec.orth / orth_diag, dev_orth_diag_run)
-    # or reads it only from later launches (dev_orth_run).
+    # or reads it only from later launches (dev_orth_run). The last pass's
+    # guard and trsm are still queued here: they read only `da`, `ddiag` and
+    # `work`, the caller's. `dw` and `scratch` are read by `qr_factor` alone,
+    # which waited (`qr_factor_split`).
     _ = dq^
     _ = dw^
     _ = scratch^
@@ -2910,7 +3005,7 @@ struct DevExec(Exec):
     def eigh_into(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
         mut dv: DeviceBuffer[DType.float32], n: Int,
-    ) raises:
+    ) raises -> Optional[EighTail]:
         """The dense symmetric eigh of the device matrix in `da` (n x n, both
         triangles, consumed) into the device buffers dw (n, ascending) and
         dv (n x n, vectors in columns, sign-flipped). Host-driven: the
@@ -2924,47 +3019,56 @@ struct DevExec(Exec):
         read-free executor op `eigh_op_sym`), whose Jacobi ran in ONE block
         for 33 <= n < TD_MIN_N and for every refused tridiagonal solve (see
         `_eigh_par_test`). The same words: x_decomp/rr_batch.mojo is the
-        multi-block solver's cells in its order."""
+        multi-block solver's cells in its order.
+
+        The answer is what the queued tail still reads (None: the route
+        waited for everything); name it past the next wait on `ctx`, as da,
+        dw and dv. Every route waits at least once before its tail, so the
+        tail of an earlier solve on `ctx` is done when this returns."""
         comptime if EIGH_TRIDIAG_ROUTE:
             if n >= TD_MIN_N:
-                if DevExec._eigh_td_try_dev(ctx, da, dw, dv, n):
-                    return
-        DevExec._eigh_jacobi_dev(ctx, da, dw, dv, n)
+                var tail = DevExec._eigh_td_try_dev(ctx, da, dw, dv, n)
+                if tail:
+                    return tail^
+        return DevExec._eigh_jacobi_dev(ctx, da, dw, dv, n)
 
     @staticmethod
     def _eigh_jacobi_dev(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
         mut dv: DeviceBuffer[DType.float32], n: Int,
-    ) raises:
+    ) raises -> Optional[EighTail]:
         """The round-robin Jacobi of `da` (consumed) into dw, dv: up to
         XD_EIGH_ONE_BLOCK_N the one-launch batched kernel with a batch of
         one (`_eigh_batch_on`, one sync), above it the per-round multi-block
-        launches (`_eigh_par_dev`). An unconverged solve raises."""
+        launches (`_eigh_par_dev`). An unconverged solve raises. The answer
+        is `eigh_into`'s."""
         # TOMBSTONE: MOJOLEARN_IDN_EIGH_BLOCK_ON (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-16-decomposition; code recoverable at c41dc34810.
         # Restore: git apply experiments/removed/MOJOLEARN_IDN_EIGH_BLOCK_ON.patch; record in docs/TOMBSTONES.md.
         # (the define is refused at build time in core/experiment_guards_decomposition.mojo)
         if n <= XD_EIGH_ONE_BLOCK_N:
             DevExec._eigh_batch_on(ctx, da, 1, n, dw, dv)
-            return
-        _ = DevExec._eigh_par_dev(ctx, da, dw, dv, n)
+            return Optional[EighTail](None)
+        return Optional[EighTail](DevExec._eigh_par_dev(ctx, da, dw, dv, n))
 
     @staticmethod
     def _eigh_td_try_dev(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
         mut dv: DeviceBuffer[DType.float32], n: Int,
-    ) raises -> Bool:
+    ) raises -> Optional[EighTail]:
         """x_decomp/eigh_tridiag.mojo on a device copy of `da` (left
         untouched for the fallback), its refusal word read at ONE wait; on
         success the sign flip, the ascending order and the unscale into dw,
-        dv (enqueued). False: refused, dw and dv not written. (The 0.8.66
-        `_eigh_td_try`, outputs on the device.)"""
+        dv (enqueued) and what they read. None: refused, dw and dv not
+        written. (The 0.8.66 `_eigh_td_try`, outputs on the device.)"""
         var dz = ctx.enqueue_create_buffer[DType.float32](n * n)
-        var dwt = ctx.enqueue_create_buffer[DType.float32](n)
+        var dwt = ctx.enqueue_create_buffer[DType.float32](2 * n)  # the values, then the order's positions
         var dinfo = ctx.enqueue_create_buffer[DType.float32](4)
         var hinfo = ctx.enqueue_create_host_buffer[DType.float32](4)
-        var dfac = DevExec._eigh_td_start_dev(ctx, da, n, dz, dwt, dinfo)
+        var scratch = EighTdScratch(ctx, n)
+        var dfac = DevExec._eigh_td_start_dev(ctx, da, n, dz, dwt, dinfo, scratch)
         ctx.enqueue_copy(dst_buf=hinfo, src_buf=dinfo)
         ctx.synchronize()
+        _ = scratch^
         _ = dinfo^
         var refused = hinfo.unsafe_ptr().unsafe_load(2) != Float32(0.0)
         _ = hinfo^
@@ -2972,12 +3076,9 @@ struct DevExec(Exec):
             _ = dfac^
             _ = dz^
             _ = dwt^
-            return False
+            return Optional[EighTail](None)
         DevExec._eigh_td_finish_dev(ctx, dz, dwt, dfac, dw, dv, n)
-        _ = dfac^
-        _ = dz^
-        _ = dwt^
-        return True
+        return Optional[EighTail](EighTail(dz^, dwt^, dfac^))
 
     @staticmethod
     def eigh_td_tried(n: Int) -> Bool:
@@ -2990,7 +3091,7 @@ struct DevExec(Exec):
     @staticmethod
     def _eigh_td_start_dev(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], n: Int, mut dz: DeviceBuffer[DType.float32],
-        mut dwt: DeviceBuffer[DType.float32], mut dinfo: DeviceBuffer[DType.float32],
+        mut dwt: DeviceBuffer[DType.float32], mut dinfo: DeviceBuffer[DType.float32], mut scratch: EighTdScratch,
     ) raises -> DeviceBuffer[DType.float32]:
         """`_eigh_td_try_dev`'s launches up to its wait, ENQUEUED: the work
         copy of `da` (left untouched), the Jacobi's power-of-two range scale
@@ -2998,16 +3099,16 @@ struct DevExec(Exec):
         and dinfo (4; dinfo[2] != 0 is a refusal). Returns the scale's
         factors for `_eigh_td_finish_dev`. Nothing is read: the caller reads
         dinfo at its own wait (lane sp-mcd-wide, 2026-11-20: MinCovDet's
-        lockstep reads every candidate's refusal word at ONE wait)."""
+        lockstep reads every candidate's refusal word at ONE wait) and names
+        `scratch` past it (one for every solve queued before that wait)."""
         var nn = n * n
-        var dwork = ctx.enqueue_create_buffer[DType.float32](nn)
+        var dwork = scratch.words.create_sub_buffer[DType.float32](scratch.work, nn)
         ctx.enqueue_function[td_copy_kernel](
             da.unsafe_ptr(), dwork.unsafe_ptr(), Int32(nn), grid_dim=_pj_blocks(nn), block_dim=PJ_TPB
         )
         # the Jacobi's power-of-two range scale on the copy
         var dfac = enqueue_es_scale(ctx, _p(dwork), 1, n)
-        eigh_td_enqueue(ctx, dwork, n, dz, dwt, dinfo)
-        _ = dwork^
+        eigh_td_enqueue(ctx, dwork, n, dz, dwt, dinfo, scratch)
         return dfac^
 
     @staticmethod
@@ -3018,27 +3119,26 @@ struct DevExec(Exec):
     ) raises:
         """`_eigh_td_try_dev`'s launches after an accepted solve, ENQUEUED:
         the sign flip, the ascending order and the unscale into dw (n) and
-        dv (n x n)."""
+        dv (n x n). `dwt` holds 2 n words (the order's positions behind the
+        values). The caller holds dz, dwt and dfac to its next wait."""
         ctx.enqueue_function[sign_flip_kernel](
             dz.unsafe_ptr(), Int32(n), grid_dim=(n, 1, 1), block_dim=(SIGNFLIP_TPB, 1, 1)
         )
-        var dpos = ctx.enqueue_create_buffer[DType.int32](n)
-        enqueue_eigh_ascending(ctx, _p(dwt), 1, _p(dz), n, dpos, _p(dw), _p(dv))
+        enqueue_eigh_ascending(ctx, _p(dwt), _p(dz), n, (_p(dwt) + n).bitcast[Int32](), _p(dw), _p(dv))
         enqueue_es_unscale(ctx, _p(dw), dfac, 1, n)
-        _ = dpos^
 
     @staticmethod
     def _eigh_par_dev(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], mut dw: DeviceBuffer[DType.float32],
         mut dv: DeviceBuffer[DType.float32], n: Int,
-    ) raises -> Int:
+    ) raises -> EighTail:
         """The two-sided Jacobi in the round-robin ordering on the device
         copy in `da` (consumed): `eigh_par_cs_kernel` / `eigh_par_update_kernel`
         per round over the whole grid, the convergence test before every
         sweep folded on the device (`_eigh_par_test`, three scalars read),
         then `sign_flip_kernel` and the ascending permutation into dw (n) and
-        dv (n x n), enqueued. Returns the sweeps run. (The 0.8.66
-        `_eigh_par_on`, outputs on the device.)"""
+        dv (n x n), enqueued. Returns what that queued tail reads. (The
+        0.8.66 `_eigh_par_on`, outputs on the device.)"""
         # lane idn-cov-overflow: the power-of-two range scale
         # (x_decomp/eigh_scale.mojo; the host's `host_eigh_rr_sorted` takes
         # the same), so the convergence test's squares stay finite
@@ -3047,13 +3147,12 @@ struct DevExec(Exec):
         var h = m // 2
         var dvr = ctx.enqueue_create_buffer[DType.float32](n * n)
         var dcs = ctx.enqueue_create_buffer[DType.float32](2 * h)
-        var doff = ctx.enqueue_create_buffer[DType.float32](3 * n)
+        var doff = ctx.enqueue_create_buffer[DType.float32](4 * n)  # the test's 3 n, then the order's positions
         var dpart = ctx.enqueue_create_buffer[DType.float32](3 * _pj_off_blocks(n))
         var dfold = ctx.enqueue_create_buffer[DType.float32](3)
         var hfold = ctx.enqueue_create_host_buffer[DType.float32](3)
         ctx.enqueue_function[pj_identity_kernel](dvr.unsafe_ptr(), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
         var converged = False
-        var executed = 0
         var fro_in = Float32(-1.0)
         var fro_now = Float32(0.0)
         var off_last = Float32(0.0)
@@ -3074,7 +3173,6 @@ struct DevExec(Exec):
                 break
             if sweep == RR_EIGH_SWEEPS:
                 break
-            executed += 1
             for rd in range(m - 1):  # driver-loop: over Jacobi rounds of one sweep
                 ctx.enqueue_function[eigh_par_cs_kernel](
                     da.unsafe_ptr(), dcs.unsafe_ptr(), Int32(n), Int32(m), Int32(rd),
@@ -3101,18 +3199,16 @@ struct DevExec(Exec):
         # the last test's kernel left the diagonal of the converged A in
         # doff[2n, 3n); the ascending order on the device
         # (decomposition/spectrum_order_device.mojo)
-        var dpos = ctx.enqueue_create_buffer[DType.int32](n)
-        enqueue_eigh_ascending(ctx, _p(doff) + 2 * n, 1, _p(dvr), n, dpos, _p(dw), _p(dv))
+        enqueue_eigh_ascending(
+            ctx, _p(doff) + 2 * n, _p(dvr), n, (_p(doff) + 3 * n).bitcast[Int32](), _p(dw), _p(dv)
+        )
         enqueue_es_unscale(ctx, _p(dw), dfac, 1, n)
-        _ = dfac^
-        _ = dpos^
-        _ = dvr^
+        # the rounds' and the tests' buffers: the last test above waited for every launch that reads them
         _ = dcs^
-        _ = doff^
         _ = dpart^
         _ = dfold^
         _ = hfold^
-        return executed
+        return EighTail(dvr^, doff^, dfac^)
 
     @staticmethod
     def ols_finite_status_check(words: List[Int32]) raises:
@@ -3154,10 +3250,11 @@ struct DevExec(Exec):
             )
         var dw = ctx.enqueue_create_buffer[DType.float32](n)
         var dv = ctx.enqueue_create_buffer[DType.float32](n * n)
-        DevExec.eigh_into(ctx, da, dw, dv, n)
+        var tail = DevExec.eigh_into(ctx, da, dw, dv, n)
         _down(ctx, dw, w, n)
         _down(ctx, dv, v, n * n)
         ctx.synchronize()
+        _ = tail^
         _ = dw^
         _ = dv^
 
@@ -3165,16 +3262,18 @@ struct DevExec(Exec):
     def _eigh_batch_enq(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], batch: Int, n: Int,
         mut dw: DeviceBuffer[DType.float32], mut dvo: DeviceBuffer[DType.float32],
-    ) raises -> DeviceBuffer[DType.int32]:
+    ) raises -> EighBatch:
         """`eigh_op_dense` on `batch` n x n problems already on the device in
         `da` (consumed): dw (batch x n ascending), dvo (batch x n x n,
-        vectors in columns), ENQUEUED; the returned status word counts the
-        unconverged problems (read it with `eigh_status_check`)."""
+        vectors in columns), ENQUEUED; the answer's status word counts the
+        unconverged problems (read it with `eigh_status_check`), and the
+        answer holds what the launches read: name it past the caller's
+        wait."""
         var gate = step_gate_open_word(ctx)
         var status = ctx.enqueue_create_buffer[DType.int32](1)
-        eigh_op_dense(ctx, gate, da, dw, dvo, status, batch, n)
-        _ = gate^
-        return status^
+        var scratch = ctx.enqueue_create_buffer[DType.float32](eigh_op_dense_words(batch, n))
+        eigh_op_dense(ctx, gate, da, dw, dvo, status, batch, n, _p(scratch))
+        return EighBatch(status^, gate^, scratch^)
 
     @staticmethod
     def _eigh_jacobi_on(
@@ -3189,10 +3288,11 @@ struct DevExec(Exec):
         (2026-11-13): was `eigh_op_dense` (one block) at every n."""
         var dw = ctx.enqueue_create_buffer[DType.float32](n)
         var dv = ctx.enqueue_create_buffer[DType.float32](n * n)
-        DevExec._eigh_jacobi_dev(ctx, da, dw, dv, n)
+        var tail = DevExec._eigh_jacobi_dev(ctx, da, dw, dv, n)
         _down(ctx, dw, w, n)
         _down(ctx, dv, v, n * n)
         ctx.synchronize()
+        _ = tail^
         _ = dw^
         _ = dv^
 
@@ -3204,11 +3304,11 @@ struct DevExec(Exec):
         """`_eigh_batch_enq`, then ONE sync for its status word; an
         unconverged problem raises. (Was `_rr_batch_on` /
         `_rr_batch_enq` / `_rr_batch_check`, the same kernel.)"""
-        var status = DevExec._eigh_batch_enq(ctx, da, batch, n, dw, dvo)
+        var solve = DevExec._eigh_batch_enq(ctx, da, batch, n, dw, dvo)
         var hs = ctx.enqueue_create_host_buffer[DType.int32](1)
-        ctx.enqueue_copy(dst_ptr=hs.unsafe_ptr(), src_buf=status)
+        ctx.enqueue_copy(dst_ptr=hs.unsafe_ptr(), src_buf=solve.status)
         ctx.synchronize()
-        _ = status^
+        _ = solve^
         DevExec.eigh_status_check(hs, n)
 
     @staticmethod
@@ -3222,16 +3322,16 @@ struct DevExec(Exec):
         var da = _up(ctx, a, batch * n * n)
         var dw = ctx.enqueue_create_buffer[DType.float32](batch * n)
         var dvo = ctx.enqueue_create_buffer[DType.float32](batch * n * n)
-        var status = DevExec._eigh_batch_enq(ctx, da, batch, n, dw, dvo)
+        var solve = DevExec._eigh_batch_enq(ctx, da, batch, n, dw, dvo)
         _down(ctx, dw, w, batch * n)
         _down(ctx, dvo, v, batch * n * n)
         var hs = ctx.enqueue_create_host_buffer[DType.int32](1)
-        ctx.enqueue_copy(dst_ptr=hs.unsafe_ptr(), src_buf=status)
+        ctx.enqueue_copy(dst_ptr=hs.unsafe_ptr(), src_buf=solve.status)
         ctx.synchronize()
         _ = da^
         _ = dw^
         _ = dvo^
-        _ = status^
+        _ = solve^
         _ = ctx^
         DevExec.eigh_status_check(hs, n)
 
@@ -3391,11 +3491,16 @@ struct DevExec(Exec):
         takes; otherwise two passes of R (`qr_factor`), the rank guard on the
         device and A R^-1 by rows (`trsm_kernel`). One upload, one download."""
         var ctx = xd_ctx()
-        var da = _up(ctx, a, m * l)
-        orth_on_device(ctx, da, m, l)
+        # the matrix, then the passes' scratch, in one buffer
+        var cells = m * l if m * l > 0 else 1
+        var held = ctx.enqueue_create_buffer[DType.float32](cells + orth_work_floats(m, l))
+        _up_into(ctx, held, a, m * l)
+        var da = held.create_sub_buffer[DType.float32](0, cells)
+        orth_on_device(ctx, da, m, l, held, cells)
         _down(ctx, da, a, m * l)
         ctx.synchronize()
         _ = da^
+        _ = held^
         ctx.synchronize()
         _ = ctx^
 
@@ -3404,14 +3509,19 @@ struct DevExec(Exec):
         """`orth`, and `diag` (l floats) the product of the two passes' R
         diagonals (`orth_on_device_diag`). One upload, two downloads."""
         var ctx = xd_ctx()
-        var da = _up(ctx, a, m * l)
+        # the matrix, then the passes' scratch, in one buffer
+        var cells = m * l if m * l > 0 else 1
+        var held = ctx.enqueue_create_buffer[DType.float32](cells + orth_diag_work_floats(m, l))
+        _up_into(ctx, held, a, m * l)
+        var da = held.create_sub_buffer[DType.float32](0, cells)
         var dd = ctx.enqueue_create_buffer[DType.float32](l if l > 0 else 1)
         enqueue_fill(ctx, dd, Float32(1.0))
-        orth_on_device_diag(ctx, da, m, l, dd, True)
+        orth_on_device_diag(ctx, da, m, l, dd, True, held, cells)
         _down(ctx, da, a, m * l)
         _down(ctx, dd, diag, l)
         ctx.synchronize()
         _ = da^
+        _ = held^
         _ = dd^
         ctx.synchronize()
         _ = ctx^
@@ -3451,12 +3561,13 @@ struct DevExec(Exec):
         # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XD_FAST_SVD_ONE_BLOCK.ab-outcome-3.patch
         var s_buf = ctx.enqueue_create_buffer[DType.float32](n)
         var vt = ctx.enqueue_create_buffer[DType.float32](n * n)
-        DevExec._svd_rounds(ctx, da, m, n, qr_cells, s_buf, vt)
+        var rounds = DevExec._svd_rounds(ctx, da, m, n, qr_cells, s_buf, vt)
         var v_buf = ctx.enqueue_create_buffer[DType.float32](n * n)
         ctx.enqueue_function[pj_transpose_kernel](_p(vt), _p(v_buf), Int32(n), grid_dim=_pj_blocks(n * n), block_dim=PJ_TPB)
         _down(ctx, s_buf, s, n)
         _down(ctx, v_buf, v, n * n)
         ctx.synchronize()
+        _ = rounds^
         # a NaN left is a launch cut short (or a NaN input): refused (the
         # test runs on the device copy, lane cpu3-core)
         var t_nan = xd_first_where(ctx, s_buf, n, 1, 2)
@@ -3471,7 +3582,7 @@ struct DevExec(Exec):
     def svd_desc_into(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, qr_cells: Int,
         mut s_out: DeviceBuffer[DType.float32], mut vt_out: DeviceBuffer[DType.float32],
-    ) raises:
+    ) raises -> SvdTail:
         """`_svd_on`'s solve (the round launches, `_svd_rounds`) of the tall
         device matrix in `da` (m x n, consumed) with the outputs left on the
         device in the descending order every caller sorts into: s_out (n,
@@ -3479,6 +3590,9 @@ struct DevExec(Exec):
         singular vector of s_out[a]), by x_decomp/svd_ops.mojo's order kernels
         (`so_desc_rank_kernel`, `so_desc_commit_kernel`: `svd_order`'s
         words). A NaN singular value raises (one wait, `_svd_on`'s test).
+        The answer is what the queued order reads: name it, s_out and vt_out
+        past the next wait on `ctx` (an earlier solve's is done here: this
+        one waits before its order).
 
         Lane perf-decomp-eigh (2026-11-13): the resident kit's SVD
         (x_decomp/kit_device.mojo `DKit.svd`; FactorAnalysis EM every
@@ -3492,8 +3606,9 @@ struct DevExec(Exec):
         launches over the whole grid) with n9b's resident order."""
         var s_buf = ctx.enqueue_create_buffer[DType.float32](n)
         var vt = ctx.enqueue_create_buffer[DType.float32](n * n)
-        DevExec._svd_rounds(ctx, da, m, n, qr_cells, s_buf, vt)
+        var rounds = DevExec._svd_rounds(ctx, da, m, n, qr_cells, s_buf, vt)
         var t_nan = xd_first_where(ctx, s_buf, n, 1, 2)
+        _ = rounds^  # the test above waited
         if t_nan >= 0:
             raise Error("x_decomp svd: singular value " + String(t_nan) + " of " + String(n)
                         + " is NaN after the solve (a device launch cut short, or a NaN input): refused")
@@ -3510,17 +3625,13 @@ struct DevExec(Exec):
         ctx.enqueue_function[so_desc_commit_kernel](
             gp, _p(s_buf), _p(vt), pp, pb, _p(s_out), _p(vt_out), Int32(n), grid_dim=_blocks(n * n), block_dim=TPB
         )
-        _ = gate^
-        _ = pos^
-        _ = bad^
-        _ = s_buf^
-        _ = vt^
+        return SvdTail(s_buf^, vt^, gate^, pos^, bad^)
 
     @staticmethod
     def _svd_rounds(
         ctx: DeviceContext, mut da: DeviceBuffer[DType.float32], m: Int, n: Int, qr_cells: Int,
         mut s_buf: DeviceBuffer[DType.float32], mut vt: DeviceBuffer[DType.float32],
-    ) raises:
+    ) raises -> SvdRounds:
         """The solve `_svd_on` and `svd_desc_into` share, on the device matrix
         in `da` (m x n, overwritten by the QR): the range scale, the bounded
         QR, the round-robin one-sided Jacobi of R^T by round launches (a
@@ -3528,7 +3639,8 @@ struct DevExec(Exec):
         norms and the unscale. On return (in stream order) s_buf (n) holds
         the singular values in the Jacobi's column order and vt (n x n) the
         right singular vectors in its ROWS. An unconverged solve raises.
-        (Lane perf-decomp-eigh: `_svd_on`'s body, split out unchanged.)"""
+        The answer is what the queued launches still read: name it past the
+        caller's own wait. (Lane perf-decomp-eigh: `_svd_on`'s body, split out unchanged.)"""
         var scratch = ctx.enqueue_create_buffer[DType.float32](qr_slice_count(m, n) * n * n)
         var r_buf = ctx.enqueue_create_buffer[DType.float32](n * n)
         var rt = ctx.enqueue_create_buffer[DType.float32](n * n)
@@ -3587,13 +3699,12 @@ struct DevExec(Exec):
             )
         ctx.enqueue_function[rs_norm_kernel](_p(rt), _p(s_buf), Int32(n), grid_dim=n, block_dim=RS_TPB)
         enqueue_es_unscale(ctx, _p(s_buf), dfac, 1, n)
-        _ = dfac^
+        # waited for above: the QR drains its passes, each group of sweeps its flags
         _ = scratch^
-        _ = r_buf^
-        _ = rt^
         _ = flags^
         _ = dfirst^
         _ = hfirst^
+        return SvdRounds(r_buf^, rt^, dfac^)
 
     @staticmethod
     def lasso_rows(
@@ -3918,10 +4029,12 @@ struct DevExec(Exec):
         var kk = m if m < n else n
         var da = _up(ctx, a, m * n)
         var dt = ctx.enqueue_create_buffer[DType.float32](kk if kk > 0 else 1)
-        qs_geqrf_device(ctx, da, dt, m, n)
+        var scratch = ctx.enqueue_create_buffer[DType.float32](qs_geqrf_words(m, n))
+        qs_geqrf_device(ctx, da, dt, m, n, _p(scratch))
         _down(ctx, da, a, m * n)
         _down(ctx, dt, tau, kk)
         ctx.synchronize()
+        _ = scratch^
         _ = da^
         _ = dt^
         _ = ctx^
@@ -3933,9 +4046,11 @@ struct DevExec(Exec):
         var dh = _up(ctx, h, m * n)
         var dt = _up(ctx, tau, kk if kk > 0 else 1)
         var dq = ctx.enqueue_create_buffer[DType.float32](m * qc if m * qc > 0 else 1)
-        qs_orgqr_device(ctx, dh, dt, dq, m, n, kk, qc)
+        var scratch = ctx.enqueue_create_buffer[DType.float32](qs_orgqr_words(m, qc))
+        qs_orgqr_device(ctx, dh, dt, dq, m, n, kk, qc, _p(scratch))
         _down(ctx, dq, q, m * qc)
         ctx.synchronize()
+        _ = scratch^
         _ = dh^
         _ = dt^
         _ = dq^

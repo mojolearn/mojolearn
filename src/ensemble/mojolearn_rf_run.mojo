@@ -1647,7 +1647,8 @@ def _rf_ada_regressor_round(
     var forest: RandomForestMetaData[DT, RLT]
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var drows = ctx.enqueue_create_buffer[CLT](n_rows)
-    weighted_sample_on(ctx, state.w, n_rows, drows, n_rows, seed, round)
+    var dcdf = ctx.enqueue_create_buffer[DType.uint64](n_rows)
+    weighted_sample_on(ctx, state.w, n_rows, drows, n_rows, seed, round, dcdf)
     var dxg = ctx.enqueue_create_buffer[DT](n_rows * n_cols)
     launch_gather_rows_colmajor(ctx, session_dx, drows, dxg, n_rows, n_rows, n_cols)
     var dy = ctx.enqueue_create_buffer[RLT](n_rows)
@@ -1658,6 +1659,7 @@ def _rf_ada_regressor_round(
     var scales = BinScales(
         Float32(rf_device_label_scale(ctx, dy, dsw, n_rows, rf_tree_rows(rf_params, n_rows))), Float32(1.0)
     )
+    _ = dcdf^  # the queued draw reads it: named past the label scale's drain
     forest = fit_forest[RegObj](
         ctx, dxg, dy, dsw, n_rows, n_cols, 1, rf_params, scales,
         notices_to_stderr=False,

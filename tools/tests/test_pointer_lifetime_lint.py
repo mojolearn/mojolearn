@@ -406,6 +406,305 @@ def test_a_buffer_named_in_the_drains_loop_lives_to_its_end():
     assert found(outside) == [(PATH, 4, "queued-buffer", "turns.scratch")]
 
 
+# lane w697c: the DIRECT form, a buffer last named by the statement that queues work over it (glm/estimator.mojo
+# `ols_fit_host`'s download, ensemble/forest_auxiliary_device.mojo's launch, before the lane)
+DIRECT = (
+    "def answer(ctx: DeviceContext, n: Int) raises:\n"
+    "    var d_in = ctx.enqueue_create_buffer[DType.float32](n)\n"
+    "    var d_out = ctx.enqueue_create_buffer[DType.float32](n)\n"
+    "    ctx.enqueue_function[kernel](d_in.unsafe_ptr(), d_out.unsafe_ptr(), grid_dim=1, block_dim=1)\n"
+    "    ctx.enqueue_copy(dst_ptr=answer_ptr, src_buf=d_out)\n"
+    "    ctx.synchronize()\n"
+)
+DIRECT_KEPT = DIRECT + "    _ = d_in^\n    _ = d_out^\n"
+
+
+def test_a_buffer_last_named_by_the_queueing_statement_is_flagged():
+    assert found(DIRECT) == [(PATH, 4, "queued-buffer", "answer.d_in"), (PATH, 4, "queued-buffer", "answer.d_out"),
+                             (PATH, 5, "queued-buffer", "answer.d_out")]
+    assert found(DIRECT_KEPT) == []
+    # a view made in place, a buffer's own method, an element of a ring
+    view = DIRECT.replace("src_buf=d_out)", "src_buf=d_out.create_sub_buffer[DType.float32](0, n))")
+    assert found(view) == found(DIRECT)
+    method = DIRECT.replace("ctx.enqueue_copy(dst_ptr=answer_ptr, src_buf=d_out)", "d_out.enqueue_copy_to(answer)")
+    assert found(method) == found(DIRECT)
+    # moved into a holder, last named in another function's call (it may wait), no wait in the function
+    assert found(DIRECT_KEPT.replace("    _ = d_in^\n    _ = d_out^\n", "    held.append(d_in^)\n    use(d_out)\n")) == []
+    assert found(DIRECT.replace("    ctx.synchronize()\n", "    download(ctx, d_in, d_out)\n    ctx.synchronize()\n")) == []
+    assert found(DIRECT.replace("    ctx.synchronize()\n", "")) == []
+    # the check programs are judged like every file (lane w697e)
+    check = "src/x/checks/answer_check.mojo"
+    assert found(DIRECT, check) == [(check,) + f[1:] for f in found(DIRECT)]
+    # one statement that names several buffers past the wait keeps them all
+    assert found(DIRECT + "    _ = len(d_in) + len(d_out)\n") == []
+
+
+def test_the_direct_form_follows_loops_and_the_host_side():
+    # gbdt train.mojo `_build_cindex_from_floats`: a ring of buffers, one drain after the loop
+    ring = ("def fill(ctx: DeviceContext, n: Int) raises:\n"
+            "    var hosts = List[HostBuffer[DType.float32]]()\n"
+            "    for f in range(n):\n"
+            "        ctx.enqueue_copy(dst_buf=target, src_ptr=hosts[f % 8].unsafe_ptr())\n"
+            "    ctx.synchronize()\n")
+    assert found(ring) == [(PATH, 4, "queued-buffer", "fill.hosts")]
+    assert found(ring + "    _ = hosts^\n") == []
+    # the wait inside the loop covers every turn: the ring lives to the loop's end
+    assert found(ring.replace("    ctx.synchronize()\n", "        ctx.synchronize()\n")) == []
+
+
+def released(*files):
+    """The release-no-wait findings of [(path, text)] judged together, as (path, line, name)."""
+    return [(f[0], f[1], f[3]) for f in lint.release_findings([lint.summarize(p, t) for p, t in files])]
+
+
+# arima eval_batch.mojo before lane w697d: the workspace is the function's own, two launches read it, nothing waits
+EVAL = ("def evaluate(ctx: DeviceContext, mut y: DeviceBuffer[DType.float32], n: Int) raises:\n"
+        "    var work = ctx.enqueue_create_buffer[DType.float32](n)\n"
+        "    ctx.enqueue_function[part_kernel](work.unsafe_ptr(), Int32(n), grid_dim=1, block_dim=1)\n"
+        "    ctx.enqueue_function[fold_kernel](\n"
+        "        y.unsafe_ptr(), work.unsafe_ptr(), Int32(n), grid_dim=1, block_dim=1,\n"
+        "    )\n"
+        "    _ = work^\n")
+
+
+def test_a_buffer_released_with_its_launch_queued_is_flagged():
+    assert released((PATH, EVAL)) == [(PATH, 4, "evaluate.work")]
+    # the naming after the launch is not what is missing: without it the buffer dies earlier still
+    assert released((PATH, EVAL.replace("    _ = work^\n", ""))) == [(PATH, 4, "evaluate.work")]
+    # the caller's scratch (repair a), a wait the function has
+    assert released((PATH, EVAL.replace("n: Int)", "n: Int, mut work: DeviceBuffer[DType.float32])")
+                     .replace("    var work = ctx.enqueue_create_buffer[DType.float32](n)\n", "")
+                     .replace("    _ = work^\n", ""))) == []
+    assert released((PATH, EVAL.replace("    _ = work^\n", "    ctx.synchronize()\n    _ = work^\n"))) == []
+    # a check program is judged too (lane w697e)
+    assert released(("src/x/checks/answer_check.mojo", EVAL)) == [("src/x/checks/answer_check.mojo", 4, "evaluate.work")]
+
+
+def test_a_wait_before_the_launch_does_not_count():
+    # cluster kmeans.mojo `_assign_to_candidates`: the wait drained the round before, not these launches
+    early = EVAL.replace("(n)\n", "(n)\n    ctx.synchronize()\n", 1)
+    assert released((PATH, early)) == [(PATH, 5, "evaluate.work")]
+
+
+def test_a_buffer_another_owner_takes_is_silent():
+    for end in ("    return work^\n", "    return Tail(work^, n)\n", "    held.append(work^)\n", "    slot = work^\n",
+                "    return (work^, n)\n", "    kept.append(work)\n", "    pool_give[NAME](work^)\n"):
+        assert released((PATH, EVAL.replace("    _ = work^\n", end))) == [], end
+    # the value of a call it is an argument of is not the buffer
+    assert released((PATH, EVAL.replace("    _ = work^\n", "    return length_of(work)\n"))) != []
+
+
+def test_views_and_pointers_reach_their_buffer():
+    view = EVAL.replace("work.unsafe_ptr()", "p").replace("(n)\n", "(n)\n    var p = work.unsafe_ptr()\n", 1)
+    assert released((PATH, view)) == [(PATH, 5, "evaluate.work")]
+    # a view of an argument releases nothing
+    assert released((PATH, EVAL.replace("ctx.enqueue_create_buffer[DType.float32](n)",
+                                        "y.create_sub_buffer[DType.float32](0, n)"))) == []
+
+
+LAUNCHER = ("def launch(ctx: DeviceContext, mut a: DeviceBuffer[DType.float32], n: Int) raises:\n"
+            "    ctx.enqueue_function[k](a.unsafe_ptr(), Int32(n), grid_dim=1, block_dim=1)\n")
+READER = ("def fetch(ctx: DeviceContext, a: DeviceBuffer[DType.float32]) raises -> Float32:\n"
+          "    var h = List[Float32](length=1, fill=Float32(0))\n"
+          "    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=a)\n"
+          "    ctx.synchronize()\n"
+          "    return h[0]\n")
+CALLER = ("from x.launcher import launch\n"
+          "from x.door import fetch\n"
+          "def total(ctx: DeviceContext, n: Int) raises -> Float32:\n"
+          "    var part = ctx.enqueue_create_buffer[DType.float32](n)\n"
+          "    launch(ctx, part, n)\n"
+          "    return fetch(ctx, part)\n")
+
+
+def test_a_callee_is_followed_across_files():
+    files = [("src/x/launcher.mojo", LAUNCHER), ("src/x/reader.mojo", READER),
+             ("src/x/door.mojo", "from x.reader import fetch\n"), ("src/x/caller.mojo", CALLER)]
+    assert released(*files) == []  # `fetch` waits, through the module that hands its name on
+    quiet = CALLER.replace("    return fetch(ctx, part)\n", "    return Float32(0)\n")
+    assert released(*files[:3], ("src/x/caller.mojo", quiet)) == [("src/x/caller.mojo", 5, "total.part")]
+    # a reader of the same name that does not wait: the imported definition decides, not the name
+    lazy = READER.replace("    ctx.synchronize()\n", "")
+    assert released(files[0], ("src/x/reader.mojo", lazy), files[2], ("src/other/reader.mojo", READER), files[3]) == [
+        ("src/x/caller.mojo", 6, "total.part")]
+    # a callee that waits first and queues last leaves its caller's buffer in queued work
+    late = LAUNCHER.replace("raises:\n", "raises:\n    ctx.synchronize()\n")
+    assert released(("src/x/launcher.mojo", late), *files[1:3], ("src/x/caller.mojo", quiet)) == [
+        ("src/x/caller.mojo", 5, "total.part")]
+
+
+def test_an_unknown_function_handed_the_context_may_wait():
+    # `task` is a parameter of the function: no body to read
+    text = EVAL.replace("n: Int)", "n: Int, task: Task)").replace("    _ = work^\n", "    task(ctx, y)\n    _ = work^\n")
+    assert released((PATH, text)) == []
+
+
+def test_a_loop_left_after_its_wait_covers_the_launch_below_it():
+    # x_decomp's Jacobi: wait, test, break, then the next round's launches
+    text = ("def solve(ctx: DeviceContext, mut a: DeviceBuffer[DType.float32]) raises:\n"
+            "    var cs = ctx.enqueue_create_buffer[DType.float32](4)\n"
+            "    for sweep in range(9):\n"
+            "        ctx.synchronize()\n"
+            "        if done:\n"
+            "            break\n"
+            "        ctx.enqueue_function[k](a.unsafe_ptr(), cs.unsafe_ptr(), grid_dim=1, block_dim=1)\n"
+            "    _ = cs^\n")
+    assert released((PATH, text)) == []
+    # a counted loop's last pass is waited for by nothing
+    plain = text.replace("        if done:\n            break\n", "")
+    assert released((PATH, plain)) == [(PATH, 5, "solve.cs")]
+
+
+def test_a_while_with_a_condition_is_left_after_its_launch():
+    # glm qn_solvers.mojo `min_lbfgs` before lane w697e: the last iteration's direction is queued, then the test at the
+    # top of the loop ends it and the workspace is released
+    top = ("def solve(ctx: DeviceContext, mut a: DeviceBuffer[DType.float32], n: Int) raises:\n"
+           "    var hist = ctx.enqueue_create_buffer[DType.float32](4)\n"
+           "    var k = 1\n"
+           "    while k <= n:\n"
+           "        ctx.synchronize()\n"
+           "        ctx.enqueue_function[d](a.unsafe_ptr(), hist.unsafe_ptr(), grid_dim=1, block_dim=1)\n"
+           "        k += 1\n"
+           "    _ = len(hist)\n")
+    assert released((PATH, top)) == [(PATH, 6, "solve.hist")]
+    # the test between the wait and the launch
+    middle = top.replace("while k <= n:", "while True:").replace(
+        "        ctx.synchronize()\n", "        ctx.synchronize()\n        if k >= n:\n            break\n")
+    assert released((PATH, middle)) == []
+
+
+# the read-back every family has: a List append after the wait (lane w697e: most of the first run's 128 findings)
+APPENDING = ("def fetch(ctx: DeviceContext, a: DeviceBuffer[DType.float32]) raises -> List[Float32]:\n"
+             "    var h = ctx.enqueue_create_host_buffer[DType.float32](4)\n"
+             "    ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=a)\n"
+             "    ctx.synchronize()\n"
+             "    var rows = List[Float32]()\n"
+             "    for i in range(4):\n"
+             "        rows.append(h.unsafe_ptr().unsafe_load(i))\n"
+             "    return rows^\n")
+# ensemble/randomforest.mojo `OobForestStore.append`: a method of that name that launches, handed the context first
+STORE = ("struct Store(Movable):\n"
+         "    def append[dt: DType](mut self, ctx: DeviceContext, mut t: DeviceBuffer[DType.float32]) raises:\n"
+         "        ctx.enqueue_function[k](t.unsafe_ptr(), grid_dim=1, block_dim=1)\n")
+
+
+def test_a_list_append_after_a_wait_is_no_launch():
+    caller = CALLER.replace("raises -> Float32:", "raises -> List[Float32]:")
+    files = [("src/x/launcher.mojo", LAUNCHER), ("src/x/door.mojo", APPENDING), ("src/x/store.mojo", STORE),
+             ("src/x/caller.mojo", caller)]
+    assert released(*files) == []
+    # the store's own append is still a launch
+    text = ("def keep(ctx: DeviceContext, mut store: Store) raises:\n"
+            "    var t = ctx.enqueue_create_buffer[DType.float32](4)\n"
+            "    store.append[DType.float32](ctx, t)\n")
+    assert released(("src/x/store.mojo", STORE), (PATH, text)) == [(PATH, 3, "keep.t")]
+
+
+def test_a_stage_pipeline_waits_before_it_returns():
+    # core/staged_download.mojo `_download_f32_into`: wait, copy out, break, launch the next chunk
+    pipeline = ("def fetch(ctx: DeviceContext, a: DeviceBuffer[DType.float32]) raises -> Float32:\n"
+                "    var k = 0\n"
+                "    while k < 4:\n"
+                "        ctx.synchronize()\n"
+                "        if k + 1 >= 4:\n"
+                "            break\n"
+                "        ctx.enqueue_copy(dst_ptr=stage, src_buf=a)\n"
+                "        k += 1\n"
+                "    return Float32(0)\n")
+    files = [("src/x/launcher.mojo", LAUNCHER), ("src/x/door.mojo", pipeline), ("src/x/caller.mojo", CALLER)]
+    assert released(*files) == []
+    lazy = pipeline.replace("        ctx.synchronize()\n", "")
+    assert released(files[0], ("src/x/door.mojo", lazy), files[2]) == [("src/x/caller.mojo", 6, "total.part")]
+
+
+MAKERS = ("def new_words(ctx: DeviceContext, n: Int) raises -> DeviceBuffer[DType.uint64]:\n"
+          "    return ctx.enqueue_create_buffer[DType.uint64](n)\n"
+          "struct Scratch(Movable):\n"
+          "    var part: DeviceBuffer[DType.uint64]\n"
+          "    def __init__(out self, ctx: DeviceContext, n: Int) raises:\n"
+          "        self.part = ctx.enqueue_create_buffer[DType.uint64](n)\n"
+          "struct Runner(Movable):\n"
+          "    var ctx: DeviceContext\n"
+          "    var part: DeviceBuffer[DType.uint64]\n"
+          "    def __init__(out self, ctx: DeviceContext, n: Int) raises:\n"
+          "        self.ctx = ctx\n"
+          "        self.part = ctx.enqueue_create_buffer[DType.uint64](n)\n"
+          "def view_of(b: DeviceBuffer[DType.uint64], n: Int) raises -> DeviceBuffer[DType.uint64]:\n"
+          "    return b.create_sub_buffer[DType.uint64](0, n)\n")
+
+
+def test_what_a_callee_creates_is_followed():
+    # survival's `surv_new_w(ctx, n)` and `Scratch(ctx, ..)`: no `_up`, `upload` or `enqueue_create_buffer` in sight
+    def judged(made, reach):
+        text = ("from x.makers import new_words, Scratch, Runner, view_of\n"
+                "def f(ctx: DeviceContext, b: DeviceBuffer[DType.uint64], n: Int) raises:\n"
+                f"    var w = {made}\n"
+                f"    ctx.enqueue_function[k]({reach}.unsafe_ptr(), grid_dim=1, block_dim=1)\n"
+                "    _ = w^\n")
+        return released(("src/x/makers.mojo", MAKERS), (PATH, text))
+    assert judged("new_words(ctx, n)", "w") == [(PATH, 4, "f.w")]
+    assert judged("Scratch(ctx, n)", "w.part") == [(PATH, 4, "f.w")]
+    assert judged("Runner(ctx, n)", "w.part") == []  # an executor: it keeps its context and drains itself
+    assert judged("view_of(b, n)", "w") == []
+
+
+# x_cnn/device.mojo `ws`: the slot's buffer stays behind the pointer, the answer is a view of it
+SLOTS = ("def view(ctx: DeviceContext, p: FP, n: Int) raises -> DeviceBuffer[DType.float32]:\n"
+         "    return DeviceBuffer[DType.float32](ctx, p, n, owning=False)\n"
+         "def ws(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType.float32]:\n"
+         "    var s = _slots()\n"
+         "    while len(s[].ws) <= slot:\n"
+         "        s[].ws.append(ctx.enqueue_create_buffer[DType.float32](1))\n"
+         "    if len(s[].ws[slot]) < n:\n"
+         "        ctx.synchronize()\n"
+         "        s[].ws[slot] = ctx.enqueue_create_buffer[DType.float32](n)\n"
+         "    return view(ctx, s[].ws[slot].unsafe_ptr(), n)\n")
+
+
+def test_a_view_of_a_process_lifetime_slot_is_not_the_callers():
+    text = ("from x.slots import ws\n"
+            "def f(ctx: DeviceContext, n: Int) raises:\n"
+            "    var w = ws(ctx, 3, n)\n"
+            "    ctx.enqueue_function[k](w.unsafe_ptr(), grid_dim=1, block_dim=1)\n"
+            "    _ = w^\n")
+    assert released(("src/x/slots.mojo", SLOTS), (PATH, text)) == []
+    # a callee that hands one of the buffers it creates to the caller is still followed
+    owned = SLOTS.replace("        s[].ws[slot] = ctx.", "        return ctx.")
+    assert released(("src/x/slots.mojo", owned), (PATH, text)) == [(PATH, 4, "f.w")]
+
+
+def test_a_sessions_handle_is_no_buffer():
+    # checks/native_tests/nn_pg.mojo `_upload(s, values)`: an Int the session resolves
+    text = ("def _upload(mut s: Session, values: List[Float32], grad: Bool = False) raises -> Int:\n"
+            "    return s.upload(values, grad)\n"
+            "def _step(mut s: Session, p: Int) raises:\n"
+            "    s.ctx.enqueue_function[k](p, grid_dim=1, block_dim=1)\n"
+            "def f(mut s: Session, values: List[Float32]) raises:\n"
+            "    var p = _upload(s, values, True)\n"
+            "    _step(s, p)\n")
+    assert released((PATH, text)) == []
+    assert released((PATH, text.replace("-> Int:", "-> DeviceBuffer[DType.float32]:"))) == [(PATH, 7, "f.p")]
+
+
+def test_a_buffer_in_a_local_list_or_struct_is_followed():
+    for keep in ("    var held = List[DeviceBuffer[DType.float32]]()\n    held.append(work^)\n    _ = held^\n",
+                 "    var s = Shard(work^, n)\n    _ = s^\n", "    var other = work^\n    _ = other^\n"):
+        assert released((PATH, EVAL.replace("    _ = work^\n", keep))) == [(PATH, 4, "evaluate.work")], keep
+        assert released((PATH, EVAL.replace("    _ = work^\n", "    ctx.synchronize()\n" + keep))) == []
+    # a local list that leaves the function takes its buffers along
+    out = "    var held = List[DeviceBuffer[DType.float32]]()\n    held.append(work^)\n    return held^\n"
+    assert released((PATH, EVAL.replace("    _ = work^\n", out))) == []
+
+
+def test_names_that_only_start_like_an_upload():
+    # nlme/nmtran.mojo `_upper(tok)` (a String), ensemble builder.mojo `self.leaf_args.upload(ctx, args)` (a pointer)
+    for made in ("_upper(tok)", "self.leaf_args.upload(ctx, args)"):
+        assert released((PATH, EVAL.replace("ctx.enqueue_create_buffer[DType.float32](n)", made))) == [], made
+    for made in ("_up_f32(ctx, a, n)", "_upload(ctx, a)", "upload_f32(ctx, a)", "_up64(ctx, a, n)"):
+        assert released((PATH, EVAL.replace("ctx.enqueue_create_buffer[DType.float32](n)", made))) == [
+            (PATH, 4, "evaluate.work")], made
+
+
 def test_the_launch_helpers_exist_in_the_tree():
     # a renamed or removed helper leaves the table with it
     defs = set()
@@ -435,3 +734,15 @@ def test_analyze_all_uses_the_pool(tmp_path):
         p.write_text(text)
     out = lint.analyze_all(tmp_path, ["src/ensemble/forest_fixture.mojo", "src/x/fixed.mojo"], workers=2)
     assert [f[:4] for f in out] == [(PATH, 11, "ptr-outlives-owner", "_tree_arrays.syy")]
+
+
+def test_analyze_all_joins_the_files_for_release_no_wait(tmp_path):
+    quiet = CALLER.replace("    return fetch(ctx, part)\n", "    return Float32(0)\n")
+    texts = {"src/x/launcher.mojo": LAUNCHER, "src/x/caller.mojo": quiet, "src/x/eval.mojo": EVAL}
+    for rel, text in texts.items():
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+    # only the caller is judged; the others are read for the calls it makes
+    out = lint.analyze_all(tmp_path, ["src/x/caller.mojo"], workers=2, context=sorted(texts))
+    assert [f[:4] for f in out] == [("src/x/caller.mojo", 5, "release-no-wait", "total.part")]

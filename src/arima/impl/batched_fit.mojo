@@ -118,7 +118,7 @@ from arima.impl.batched_kalman import ARIMA_EVAL_WS_EXOG, KALMAN_FAST_EVAL_WS, e
 from arima.impl.estimate_x0 import StartParamsResult, estimate_x0_x
 from arima.impl.fast_eval_ws import FastEvalWS
 from arima.impl.fast_order_state import ARIMA_ORDER_BATCH, order_min_lbfgs
-from arima.impl.eval_batch import arima_eval
+from arima.impl.eval_batch import EvalWork, arima_eval
 from arima.impl.fast_lbfgs_async import AsyncLBFGSOut, async_min_lbfgs
 from arima.impl.lbfgs_device import (
     LBFGS_TPB,
@@ -378,6 +378,10 @@ def _lockstep_min_lbfgs(
     var d_grad = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
     var d_x_pert = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
     var scratch = ARIMAParams(ctx, order_kf, bs)
+    # the evaluation's workspace, held for the solve (None: `ews` holds one)
+    var work = Optional[EvalWork](None)
+    if not ews:
+        work = Optional[EvalWork](EvalWork(ctx, d_y_kf, bs, n_obs_kf, order_kf))
     var x = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
     var xp = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
     var grad = ctx.enqueue_create_buffer[DType.float32](max(1, b_n))
@@ -433,7 +437,7 @@ def _lockstep_min_lbfgs(
     # `min_lbfgs:161-173`: evaluate at x0, and exit early per series if it
     # is already a minimizer.
     arima_eval(
-        ctx, ews, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x, d_grad, d_x_pert,
+        ctx, ews, work, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x, d_grad, d_x_pert,
         scratch, h, scale, fx, grad, bad,
     )
     var n_eval = 1
@@ -476,7 +480,7 @@ def _lockstep_min_lbfgs(
                 grid_dim=(grid, 1, 1), block_dim=(LBFGS_TPB, 1, 1),
             )
             arima_eval(
-                ctx, ews, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x, d_grad, d_x_pert,
+                ctx, ews, work, d_y_kf, d_exog_kf, bs, n_obs_kf, order_kf, d_x, d_grad, d_x_pert,
                 scratch, h, scale, fxc, gradc, bad,
             )
             n_eval += 1
@@ -515,6 +519,7 @@ def _lockstep_min_lbfgs(
     trace.record_list_i32("fit.n_iter", n_iter_out)
     trace.record_list_i32("fit.retcode", retcode_out)
 
+    _ = work^
     _ = d_x^
     _ = d_grad^
     _ = d_x_pert^

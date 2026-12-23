@@ -188,6 +188,8 @@ def cox_tv_concordance_on(ctx: DeviceContext, mut x: DeviceBuffer[DType.uint64],
     )
     var level = counts^
     var count = n
+    # each level is read by the next one's queued launch: held to the wait below (lane w697c)
+    var held = List[DeviceBuffer[DType.int64]]()
     while count > 1:  # driver-loop: over the reduction levels (log_1024 n)
         var next_count = (count + TV_SUM_CHUNK - 1) // TV_SUM_CHUNK
         var nxt = ctx.enqueue_create_buffer[DType.int64](max(2 * next_count, 2))
@@ -195,6 +197,7 @@ def cox_tv_concordance_on(ctx: DeviceContext, mut x: DeviceBuffer[DType.uint64],
             level.unsafe_ptr(), Int32(count), nxt.unsafe_ptr(),
             grid_dim=(_grid(next_count), 1, 1), block_dim=(TV_TPB, 1, 1),
         )
+        held.append(level^)
         level = nxt^
         count = next_count
     var words = List[Int64](length=2, fill=Int64(0))
@@ -202,6 +205,7 @@ def cox_tv_concordance_on(ctx: DeviceContext, mut x: DeviceBuffer[DType.uint64],
     ctx.enqueue_copy(dst_ptr=MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())),
                      src_buf=view)
     ctx.synchronize()
+    _ = held^
     _ = view^
     _ = len(mean)  # read by the queued uploads, drained by the wait above
     _ = len(params)

@@ -45,7 +45,7 @@ from max.gpu.sync import barrier
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL
 from checks.kernel_matrix import COLUMN_AMD, COLUMN_NVIDIA, TARGET_COLUMN
 from neighbors.seam_knn import seam_knn_self_search_device_indices  # the nbr stack's entry (split build)
-from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from
+from core.device_fold import device_exclusive_scan_total, device_exclusive_scan_total_from, scan_total_blocks
 from spectral.impl.sparse.linalg.detail.laplacian import (
     DeviceCoo,
     laplacian_from_sorted_device,
@@ -567,7 +567,8 @@ def _bitmap_graph(
     )
     # lane cgr4-download-loop: the scans run over the whole device
     # (core/device_fold.mojo), not one threadgroup over n; integer, same values
-    device_exclusive_scan_total_from(ctx, tcnt, toff, n)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))  # both scans' (one after the other)
+    device_exclusive_scan_total_from(ctx, tcnt, toff, n, ssum)
     ctx.enqueue_function[fg_tscatter_kernel](
         acols.unsafe_ptr(), toff.unsafe_ptr(), tcur.unsafe_ptr(),
         tlist.unsafe_ptr(), Int32(n), Int32(k),
@@ -579,7 +580,7 @@ def _bitmap_graph(
         dummy_b.unsafe_ptr(), dummy_f.unsafe_ptr(), Int32(n), Int32(k),
         grid_dim=(n, 1, 1), block_dim=(FG_SORT_TPB, 1, 1),
     )
-    device_exclusive_scan_total_from(ctx, lens, indptr_v, n)
+    device_exclusive_scan_total_from(ctx, lens, indptr_v, n, ssum)
     var tot = ctx.enqueue_create_host_buffer[DType.int32](2)
     ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr(), src_buf=flags.create_sub_buffer[DType.int32](0, 1))
     ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr() + 1, src_buf=indptr_v.create_sub_buffer[DType.int32](n, 1))
@@ -603,6 +604,7 @@ def _bitmap_graph(
         grid_dim=(n, 1, 1), block_dim=(FG_SORT_TPB, 1, 1),
     )
     ctx.synchronize()
+    _ = ssum^
     _ = acols^
     _ = tlist^
     _ = small^
@@ -663,8 +665,9 @@ def fast_knn_graph(
         eoff.unsafe_ptr(), Int32(n), Int32(k),
         grid_dim=((n + FG_TPB - 1) // FG_TPB, 1, 1), block_dim=(FG_TPB, 1, 1),
     )
-    device_exclusive_scan_total(ctx, indptr_v, n)
-    device_exclusive_scan_total(ctx, eoff, n)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))  # both scans' (one after the other)
+    device_exclusive_scan_total(ctx, indptr_v, n, ssum)
+    device_exclusive_scan_total(ctx, eoff, n, ssum)
     var tot = ctx.enqueue_create_host_buffer[DType.int32](4)
     ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr(), src_buf=flags)
     ctx.enqueue_copy(dst_ptr=tot.unsafe_ptr() + 1, src_buf=indptr_v.create_sub_buffer[DType.int32](n, 1))
@@ -702,6 +705,7 @@ def fast_knn_graph(
     )
     ctx.enqueue_copy(dst_buf=indptr, src_buf=indptr_v)
     ctx.synchronize()
+    _ = ssum^
     _ = acols^
     _ = mutual^
     _ = ebuf^

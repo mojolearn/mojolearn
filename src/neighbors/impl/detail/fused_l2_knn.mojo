@@ -933,3 +933,5 @@ def fused_l2_knn_launch(
             block_dim=(256, 1, 1),
         )
     ctx.synchronize()
+    _ = cand_d^  # past the drain: the search and the merge launch read both (lane w697c)
+    _ = cand_i^

@@ -26,7 +26,7 @@ from x_decomp.resident import (
     pool_buffer,
     pool_free,
 )
-from x_decomp.device import xd_ctx
+from x_decomp.device import orth_diag_work_floats, orth_work_floats as device_orth_work_floats, xd_ctx
 from x_decomp.s_linalg_fast import DECOMP_FAST_ORTH_WS
 from x_decomp.select_dev import dev_order_f_run, dev_order_small_run, dev_reduce_run
 from x_decomp.member_store import xd_store_words
@@ -102,12 +102,19 @@ struct DevRDev(RDev):
         _ = dev_rand_run(dst, count, seed, stream, kind)
 
     @staticmethod
-    def orth(a: Int, dst: Int, m: Int, l: Int) raises:
+    def orth_work_floats(m: Int, l: Int) -> Int:
+        comptime if DECOMP_FAST_ORTH_WS:
+            return orth_diag_work_floats(m, l)
+        else:
+            return device_orth_work_floats(m, l)
+
+    @staticmethod
+    def orth(a: Int, dst: Int, m: Int, l: Int, work: Int) raises:
         comptime if DECOMP_FAST_ORTH_WS:
             from x_decomp.s_linalg_fast_fast import dev_orth_ws_run
-            _ = dev_orth_ws_run(a, dst, m, l)
+            _ = dev_orth_ws_run(a, dst, m, l, work)
         else:
-            _ = dev_orth_run(a, dst, m, l)
+            _ = dev_orth_run(a, dst, m, l, work)
 
     @staticmethod
     def absmax(a: Int, dst: Int, n: Int, d: Int, by_col: Bool) raises:

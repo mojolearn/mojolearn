@@ -6028,6 +6028,10 @@ def fit_with_test(
     # executed are the trees this fit added (one per round; a multi-
     # dimensional loss's tree carries every class).
     ctx.synchronize()
+    _ = len(perm_cindexes)  # past the drain: the last tree's queued launches read all four (lane w697c)
+    _ = len(cursors)
+    _ = len(tree_cindexes)
+    _ = len(boot_seeds)
     var fit_loop = fit_loop_stop(fit_loop_t0, model.size() - fit_loop_trees_before)
     loop_times.stop_host("fit_total", t_loop)
     loop_times.report()

@@ -69,49 +69,26 @@ def _desc_scatter_kernel(key: _F, pos: _I, n: Int32, dst_out: _F):
         dst_out.unsafe_store(Int(pos.unsafe_load(i)), key.unsafe_load(i))
 
 
-def _gather_diag_kernel(a: _F, n: Int32, diag: _F):
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(n):
-        diag.unsafe_store(i, a.unsafe_load(i * Int(n) + i))
-
-
 def _blocks(count: Int) -> Int:
     return (count + _TPB - 1) // _TPB if count > 0 else 1
 
 
 def enqueue_eigh_ascending(
-    ctx: DeviceContext, diag: _F, diag_stride: Int, vecs: _F, n: Int, mut pos: DeviceBuffer[DType.int32],
-    w_out: _F, v_out: _F,
+    ctx: DeviceContext, vals: _F, vecs: _F, n: Int, pos: _I, w_out: _F, v_out: _F,
 ) raises:
-    """`eigh_ascending` on device pointers, enqueued: the eigenvalues at
-    diag[i * diag_stride] (diag_stride n + 1 reads a matrix's diagonal), the
-    sign-flipped basis `vecs` (eigenvector i in column i), into device
-    `w_out` (n) and `v_out` (n x n, not `vecs`). `pos` holds n int32.
-    Enqueued only: nothing is drained."""
+    """`eigh_ascending` on device pointers, enqueued: the eigenvalues `vals`
+    (n), the sign-flipped basis `vecs` (eigenvector i in column i), into
+    device `w_out` (n, not `vals`) and `v_out` (n x n, not `vecs`). `pos`
+    holds n int32. Enqueued only: nothing is drained and nothing is
+    allocated; the caller names every buffer past its own wait."""
     if n <= 0:
         return
-    var dk = ctx.enqueue_create_buffer[DType.float32](n)
-    var kp = dk.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    if diag_stride == 1:
-        ctx.enqueue_function[_desc_copy_kernel](diag, Int32(n), kp, grid_dim=_blocks(n), block_dim=_TPB)
-    else:
-        ctx.enqueue_function[_gather_diag_kernel](diag, Int32(n), kp, grid_dim=_blocks(n), block_dim=_TPB)
-    var pp = pos.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    ctx.enqueue_function[_rank_kernel](kp, Int32(n), pp, grid_dim=_blocks(n), block_dim=_TPB)
+    # lane w697d: the ranks and the scatter read `vals` where it is (was a copy of it in a buffer of this function's
+    # own, released with both launches still queued)
+    ctx.enqueue_function[_rank_kernel](vals, Int32(n), pos, grid_dim=_blocks(n), block_dim=_TPB)
     ctx.enqueue_function[_eigh_scatter_kernel](
-        kp, Int32(1), vecs, pp, Int32(n), w_out, v_out, grid_dim=_blocks(n * n), block_dim=_TPB
+        vals, Int32(1), vecs, pos, Int32(n), w_out, v_out, grid_dim=_blocks(n * n), block_dim=_TPB
     )
-    # lane n7-device-linalg-ops: no drain here (the executor's eigh ops
-    # enqueue this inside a loop body); the key copy's buffer is released in
-    # stream order, as `DevExec._rr_batch_enq` releases its scratch, and
-    # both device callers read w_out / v_out after their own sync.
-    _ = dk^
-
-
-def _desc_copy_kernel(src: _F, n: Int32, dst: _F):
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(n):
-        dst.unsafe_store(i, src.unsafe_load(i))
 
 
 def enqueue_svdvals_descending(

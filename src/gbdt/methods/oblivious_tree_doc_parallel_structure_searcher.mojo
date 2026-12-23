@@ -1431,6 +1431,9 @@ def fit_oblivious_tree_structure_levels(
     # TOMBSTONE: MOJOLEARN_SYM_REUSE_PARTITION (DROPPED-noise) deleted 2026-10-09 on lane/owed-deletions-D1 (the final
     # partition's records on this drain); code recoverable at b639a2bd2.
     ctx.synchronize()
+    _ = d_fold_cindex^  # past the drain: the last level's launches read all three (lane w697c)
+    _ = d_doc_ids^
+    _ = d_observations^
     times.end(ctx, "pw.drain")
 
     # ---- identity checkpoint: the tree's winner records --------------

@@ -514,6 +514,8 @@ def test_portable_nn() raises:
     download_host_into[DType.float32](ctx, o_sl, r_sl)
     download_host_into[DType.float32](ctx, o_sp, r_sp)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_xr) + len(d_xl) + len(d_xa) + len(o_r) + len(o_l) + len(o_sg) + len(o_sl) + len(o_sp)
 
     var qr = r_r.unsafe_ptr()
     var ql = r_l.unsafe_ptr()

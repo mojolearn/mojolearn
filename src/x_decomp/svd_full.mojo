@@ -397,6 +397,7 @@ def svd_of_r[
     var h_info = ctx.enqueue_create_host_buffer[DType.float32](3)
     ctx.enqueue_copy(dst_ptr=h_info.unsafe_ptr(), src_buf=info)
     ctx.synchronize()
+    _ = info^  # past the drain: the queued download reads it (lane w697c)
     if h_info.unsafe_ptr().unsafe_load(0) == Float32(0.0):
         raise Error(
             "the one-sided Jacobi SVD did not converge in "

@@ -882,6 +882,7 @@ def kmeans_predict(
     )
     ctx.enqueue_copy(dst_ptr=out_labels_ptr, src_buf=labels)
     ctx.synchronize()
+    _ = labels^  # past the drain: the queued download reads it (lane w697c)
     if finite_word != 0:
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=finite_word)[] = word.unsafe_ptr()[0]
     _ = word^
@@ -1197,5 +1198,8 @@ def kmeans_transform_device(
         block_dim=(TRANSFORM_TPB, 1, 1),
     )
     ctx.synchronize()
+    _ = x_norm^  # past the drain: the transform launch reads both norms (lane w697c)
+    _ = centroid_norm^
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
+    _ = out^  # past the drain: the queued download reads it (lane w697c)

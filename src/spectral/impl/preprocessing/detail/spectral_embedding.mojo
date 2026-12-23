@@ -386,7 +386,7 @@ def _direct_embedding_eigenpairs(
     )
     var w = ctx.enqueue_create_buffer[DType.float32](n)
     var v = ctx.enqueue_create_buffer[DType.float32](n * n)
-    DevExec.eigh_into(ctx, dense, w, v, n)
+    var tail = DevExec.eigh_into(ctx, dense, w, v, n)
     var low = 0
     if which == LANCZOS_LM_PLUS_ONE:
         # the diffusion map only: the n eigenvalues decide which one of them is left out
@@ -401,6 +401,7 @@ def _direct_embedding_eigenpairs(
         values = download_f32(ctx, dense, k)
     else:
         ctx.synchronize()
+    _ = tail^
     _ = v^
     _ = w^
     _ = dense^

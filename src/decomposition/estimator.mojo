@@ -264,6 +264,7 @@ def pca_fit_cov_device_x(
     var hmu = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hmu.unsafe_ptr(), src_buf=mu)
     ctx.synchronize()
+    _ = mu^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         mean_ptr.unsafe_store(i, hmu.unsafe_ptr().unsafe_load(i))
     return result.noise_var
@@ -366,6 +367,7 @@ def pca_fit_full_device_x(
     var hmu = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hmu.unsafe_ptr(), src_buf=mu)
     ctx.synchronize()
+    _ = mu^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         mean_ptr.unsafe_store(i, hmu.unsafe_ptr().unsafe_load(i))
     return result.noise_var
@@ -407,6 +409,7 @@ def pca_transform_host(
     ctx.enqueue_copy(dst_ptr=word_ptr, src_buf=status)
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
+    _ = out^  # past the drain: the queued download reads it (lane w697c)
     var result = word[0]
     _ = word^  # alive past the synchronisation the copy above writes it by
     _ = status^
@@ -1044,6 +1047,7 @@ def pca_whiten_transform_x(
         _pca_whiten_refuse_nonfinite(ctx, out, n_rows * n_components)
     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out)
     ctx.synchronize()
+    _ = out^  # past the drain: the queued download reads it (lane w697c)
 
 
 def pca_whiten_inverse_transform_host(
@@ -1130,6 +1134,7 @@ def pca_whiten_inverse_transform_scores(
         block_dim=(TRANSPOSE_TILE, TRANSPOSE_TILE, 1),
     )
     ctx.synchronize()
+    _ = components_w^  # past the drain: the transpose launch reads it (lane w697c)
     gemm_nt(ctx, out, scores, components_t, n_rows, n_features, n_components)
     ctx.enqueue_function[shift_columns_kernel](
         out.unsafe_ptr(), mean.unsafe_ptr(), Int32(n_rows), Int32(n_features),

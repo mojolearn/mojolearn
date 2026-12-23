@@ -42,7 +42,7 @@ and the implemented `coalescedSumMediumKernel` for the norms and means.
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext
-from solver.multi_gpu import profile_dot_parallel
+from solver.multi_gpu import DotShard, profile_dot_parallel
 
 from gemm.checks.gemm_identical import (
     identical_gemm_with_plan,
@@ -73,9 +73,12 @@ def profile_dot_into(
     mut ws: DeviceBuffer[DType.float32],
     k: Int,
     plan: Int,
+    mut held: List[DotShard],
 ) raises:
     """`c[0] = sum_p a[p] * b[p]` under `mojolearn.identical.gemm.fp32.v1`.
-    ASYNCHRONOUS: the caller owns every buffer and synchronizes.
+    ASYNCHRONOUS: the caller owns every buffer and synchronizes. `held`
+    (`profile_dot_parallel`) is one of them: a slot the caller's successive
+    dots share, empty on one device.
 
     `a`, `b` are contiguous `k`-vectors -- sub-buffer views of a column are
     fine and are how `cd.mojo` calls it. `plan < 0` lets `choose_gemm_plan`
@@ -83,7 +86,7 @@ def profile_dot_into(
     which by contract cannot move a bit and which the launch-invariance
     gate exercises. `ws` must hold `profile_dot_workspace_floats(k)`.
     """
-    if plan < 0 and profile_dot_parallel(ctx, c, a, b, ws, k):
+    if plan < 0 and profile_dot_parallel(ctx, c, a, b, ws, k, held):
         return
     var p = plan
     if p < 0:

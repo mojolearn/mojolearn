@@ -29,7 +29,8 @@ from cholesky.checks.potrf import (
     CHOL_PANEL_TPB, CHOL_ELEM_TPB,
 )
 from cholesky.checks.trsm import trsm_lower, trsm_upper
-from x_decomp.eigh_ops import eigh_op_dense
+from x_decomp.cells import F32Ptr
+from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_prep.common import FP
 from x_prep.prims import sub
 from signal.csp import (
@@ -610,10 +611,13 @@ struct CspDevice(CspColumn):
         var dv_ = self.df.create_sub_buffer[DType.float32](v, words)
         var status = self.ctx.enqueue_create_buffer[DType.int32](1)
         var gate = step_gate_open_word(self.ctx)
-        eigh_op_dense(self.ctx, gate, da, dw_, dv_, status, batch, n)
+        var scratch = self.ctx.enqueue_create_buffer[DType.float32](eigh_op_dense_words(batch, n))
+        eigh_op_dense(self.ctx, gate, da, dw_, dv_, status, batch, n,
+                      F32Ptr(unsafe_from_address=Int(scratch.unsafe_ptr())))
         var bad = List[Int32](length=1, fill=Int32(0))
         self.ctx.enqueue_copy(dst_ptr=bad.unsafe_ptr(), src_buf=status)
         self.ctx.synchronize()
+        _ = scratch^
         _ = da^
         _ = src^
         _ = dw_^

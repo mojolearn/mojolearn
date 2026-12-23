@@ -38,6 +38,8 @@ from x_decomp.device import (
     launch_absmax,
     orth_on_device,
     orth_on_device_diag,
+    orth_diag_work_floats,
+    orth_work_floats,
     gemm_scratch,
     launch_colsum,
     launch_ew,
@@ -388,9 +390,12 @@ def dev_absmax_run(a: Int, dst: Int, n: Int, d: Int, by_col: Bool) raises -> Int
     return cnt
 
 
-def dev_orth_run(ia: Int, io: Int, m: Int, l: Int) raises -> Int:
+def dev_orth_run(ia: Int, io: Int, m: Int, l: Int, iwork: Int) raises -> Int:
     """dst = the orthonormalized columns of a (DevExec.orth's passes on the
-    device copy; a is unchanged)."""
+    device copy; a is unchanged). Enqueued only on the two-pass route:
+    `iwork`, a pool matrix of `orth_work_floats(m, l)` floats the caller
+    keeps live past its own wait, holds what the queued launches read
+    (ignored, -1, when that is 0 floats)."""
     var cells = m * l
     var source = pool_buffer(ia, cells)
     var target = pool_buffer(io, cells)
@@ -398,7 +403,10 @@ def dev_orth_run(ia: Int, io: Int, m: Int, l: Int) raises -> Int:
     if cells > 0:
         var sub = target.create_sub_buffer[DType.float32](0, cells)
         ctx.enqueue_copy(dst_buf=sub, src_buf=source.create_sub_buffer[DType.float32](0, cells))
-        orth_on_device(ctx, sub, m, l)
+        var need = orth_work_floats(m, l)
+        var work = pool_buffer(iwork, need) if need > 0 else target
+        orth_on_device(ctx, sub, m, l, work, 0)
+        _ = work^
     _ = source^
     _ = target^
     return cells
@@ -411,16 +419,20 @@ def dev_orth_diag_run(ia: Int, io: Int, pd: F32Ptr, m: Int, l: Int) raises -> In
     var source = pool_buffer(ia, cells)
     var target = pool_buffer(io, cells)
     var ctx = xd_ctx()
-    var dd = ctx.enqueue_create_buffer[DType.float32](l if l > 0 else 1)
+    # the diagonal's floats, then the passes' scratch, in one buffer
+    var nd = l if l > 0 else 1
+    var held = ctx.enqueue_create_buffer[DType.float32](nd + (orth_diag_work_floats(m, l) if cells > 0 else 0))
+    var dd = held.create_sub_buffer[DType.float32](0, nd)
     enqueue_fill(ctx, dd, Float32(1.0))
     if cells > 0:
         var sub = target.create_sub_buffer[DType.float32](0, cells)
         ctx.enqueue_copy(dst_buf=sub, src_buf=source.create_sub_buffer[DType.float32](0, cells))
-        orth_on_device_diag(ctx, sub, m, l, dd, True)
+        orth_on_device_diag(ctx, sub, m, l, dd, True, held, nd)
     if l > 0:
         ctx.enqueue_copy(dst_ptr=pd, src_buf=dd.create_sub_buffer[DType.float32](0, l))
     ctx.synchronize()
     _ = dd^
+    _ = held^
     _ = source^
     _ = target^
     return cells
@@ -813,12 +825,13 @@ def dev_eigh_desc_run(ia: Int, iw: Int, iv: Int, n: Int) raises:
     ctx.enqueue_copy(dst_buf=da, src_buf=source.create_sub_buffer[DType.float32](0, cells))
     var dw = ctx.enqueue_create_buffer[DType.float32](n)
     var dv = ctx.enqueue_create_buffer[DType.float32](cells)
-    DevExec.eigh_into(ctx, da, dw, dv, n)
+    var tail = DevExec.eigh_into(ctx, da, dw, dv, n)
     ctx.enqueue_function[eigh_rev_kernel](
         F32Ptr(unsafe_from_address=Int(dw.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(dv.unsafe_ptr())),
         pw, pv, Int32(n), grid_dim=(cells + _EIGH_REV_TPB - 1) // _EIGH_REV_TPB, block_dim=_EIGH_REV_TPB,
     )
     ctx.synchronize()
+    _ = tail^
     _ = da^
     _ = dw^
     _ = dv^
@@ -852,8 +865,9 @@ def dev_eigh_to_run(ia: Int, iw: Int, iv: Int, n: Int, uplo: Int) raises -> Int:
         )
     var dw = weights.create_sub_buffer[DType.float32](0, n)
     var dv = vectors.create_sub_buffer[DType.float32](0, cells)
-    DevExec.eigh_into(ctx, da, dw, dv, n)
+    var tail = DevExec.eigh_into(ctx, da, dw, dv, n)
     ctx.synchronize()
+    _ = tail^
     _ = da^
     _ = dw^
     _ = dv^

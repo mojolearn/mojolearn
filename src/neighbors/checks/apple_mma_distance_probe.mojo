@@ -120,6 +120,7 @@ def main() raises:
                 block_dim=(RT_TPB, 1, 1),
             )
             ctx.synchronize()
+            _ = len(hq) + len(hy) + len(qn) + len(yn)  # read by the uploads drained above
             var h1 = List[Float32](length=nr * nc, fill=0)
             var h2 = List[Float32](length=nr * nc, fill=0)
             ctx.enqueue_copy(h1.unsafe_ptr(), z1)

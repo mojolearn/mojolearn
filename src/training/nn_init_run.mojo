@@ -81,7 +81,7 @@ from training.generator_draw_run import (
 from training.generator_streams import generator_take_streams
 from sequence.seq_context import sequence_ctx
 from x_decomp.qr_sliced_host import qs_geqrf_host, qs_orgqr_host
-from x_decomp.qr_sliced_device import qs_geqrf_device, qs_orgqr_device
+from x_decomp.qr_sliced_device import qs_geqrf_device, qs_geqrf_words, qs_orgqr_device, qs_orgqr_words
 
 # ---- the functions, in the table's order (operation = NN_INIT_FIRST_OPERATION + index; training/fn_entry_nn2b.mojo)
 comptime NN_INIT_UNIFORM = 0
@@ -574,13 +574,16 @@ def nn_init_orthogonal(dst: NnInitTarget, dims: List[Int], gain: Float64, mut rn
             dt.unsafe_ptr(), Int32(n), Int32(rows), Int32(cols), lo32.cast[DType.int32](), hi32.cast[DType.int32](),
             s32.cast[DType.int32](), grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
         )
-        qs_geqrf_device(ctx, dt, dtau, m, k)
-        qs_orgqr_device(ctx, dt, dtau, dq, m, k, k, k)
+        # one scratch for the two: their launches run in queue order, and `_land` waits for both
+        var dscr = ctx.enqueue_create_buffer[DType.float32](max(qs_geqrf_words(m, k), qs_orgqr_words(m, k)))
+        qs_geqrf_device(ctx, dt, dtau, m, k, dscr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
+        qs_orgqr_device(ctx, dt, dtau, dq, m, k, k, k, dscr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
         ctx.enqueue_function[nn_init_orth_place_kernel](
             dout.unsafe_ptr(), dq.unsafe_ptr(), dt.unsafe_ptr(), Int32(n), Int32(rows), Int32(cols), g,
             grid_dim=(_blocks(n), 1, 1), block_dim=(NRNG_TPB, 1, 1),
         )
         _land(ctx, dout, dst, n)
+        _ = dscr^
         _ = dt^  # every buffer named after the last launch and the copy that read them (AGENTS.md part 6)
         _ = dtau^
         _ = dq^

@@ -897,6 +897,42 @@ def run_compute_hist2_non_binary_kernel[
         )
 
 
+struct PwScratch(Movable):
+    """What a histogram call's queued launches still read when it returns:
+    the caller's, on one context, reused in stream order by its next
+    histogram. A multi-GPU shard and the checks drop it after their own
+    wait; the one-device fit drops it with the launches queued
+    (`pointwise_hist_dispatch`, which says why). Empty until the first
+    launch that splits its documents."""
+
+    var slots: Optional[DeviceBuffer[DType.float32]]
+    #: the host-scalar forms' scale word
+    var scale: Optional[DeviceBuffer[DType.float32]]
+    #: slot buffers a larger histogram outgrew: queued launches may read them
+    var outgrown: List[DeviceBuffer[DType.float32]]
+
+    def __init__(out self):
+        self.slots = None
+        self.scale = None
+        self.outgrown = List[DeviceBuffer[DType.float32]]()
+
+    def take_slots(mut self, ctx: DeviceContext, floats: Int) raises -> DeviceBuffer[DType.float32]:
+        """A view of `floats` words of the slot scratch."""
+        if not self.slots:
+            self.slots = ctx.enqueue_create_buffer[DType.float32](floats)
+        elif len(self.slots.value()) < floats:
+            self.outgrown.append(self.slots.value())
+            self.slots = ctx.enqueue_create_buffer[DType.float32](floats)
+        return self.slots.value().create_sub_buffer[DType.float32](0, floats)
+
+    def stage_scale(mut self, ctx: DeviceContext, scale: Float32) raises -> MutPointer[Float32, MutAnyOrigin]:
+        """`scale` in the scale word by an enqueued fill; its address."""
+        if not self.scale:
+            self.scale = ctx.enqueue_create_buffer[DType.float32](1)
+        enqueue_fill(ctx, self.scale.value(), scale)
+        return rebind[MutPointer[Float32, MutAnyOrigin]](self.scale.value().unsafe_ptr())
+
+
 def compute_hist2_non_binary_dev[
     o1: MutOrigin,
     o2: MutOrigin,
@@ -928,10 +964,14 @@ def compute_hist2_non_binary_dev[
     feature_count_for_bits: Int,
     sm_count: Int,
     fixed_scale: MutPointer[Float32, MutAnyOrigin],
+    mut held: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
     fold_part_sizes: List[Int] = List[Int](),
 ) raises:
     """`ComputeHist2NonBinary<Bits>` (`:221-270`), copied line for line.
+
+    `held`: the caller's slot scratch (`PwScratch`), kept past its
+    own wait.
 
     `fold_part_sizes` (A ORD_HIST_FOLD_SKIP, the Ordered fold arm only):
     the document count of each of the `fold_count` fold partitions, in
@@ -1011,9 +1051,7 @@ def compute_hist2_non_binary_dev[
 
     if int_slots:
         var stride_i = ny * nz * 2 * hist_line_size
-        var slots_i = ctx.enqueue_create_buffer[DType.float32](
-            multiplier * stride_i
-        )
+        var slots_i = held.take_slots(ctx, multiplier * stride_i)
         # zeroed: a cell no block of this width files (another width's
         # feature in the window) must fold to 0 and stay unwritten
         enqueue_fill(ctx, slots_i, Float32(0.0))
@@ -1034,9 +1072,7 @@ def compute_hist2_non_binary_dev[
             # DEVIATION 2670: every document block into its own slot of a
             # zeroed scratch, then one fold onto `binSums` in block order
             var stride = ny * nz * 2 * hist_line_size
-            var slots = ctx.enqueue_create_buffer[DType.float32](
-                multiplier * stride
-            )
+            var slots = held.take_slots(ctx, multiplier * stride)
             enqueue_fill(ctx, slots, Float32(0.0))
             non_binary_multiplier_ladder[bits](
                 ctx, feature_offset, feature_first_fold_index, feature_folds,
@@ -1089,23 +1125,20 @@ def compute_hist2_non_binary[
     feature_count_for_bits: Int,
     sm_count: Int,
     fixed_scale: Float32,
+    mut held: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
 ) raises:
     """The host-scalar form of `compute_hist2_non_binary_dev` (the checks
-    call one width directly): the scale staged on a held one-float device
-    word by an enqueued fill, as `compute_hist2` does."""
-    var scale_word = ctx.enqueue_create_buffer[DType.float32](1)
-    enqueue_fill(ctx, scale_word, fixed_scale)
+    call one width directly): the scale staged on a one-float device word by
+    an enqueued fill, as `compute_hist2` does, and left in `held`."""
+    var scale_p = held.stage_scale(ctx, fixed_scale)
     compute_hist2_non_binary_dev[bits](
         ctx, feature_offset, feature_first_fold_index, feature_folds,
         nb_count, cindex, target, weight, indices, size, partition,
         part_count, fold_count, full_pass, hist_line_size, bin_sums,
-        feature_count_for_bits, sm_count, rebind[MutPointer[Float32, MutAnyOrigin]](
-            scale_word.unsafe_ptr()
-        ),
+        feature_count_for_bits, sm_count, scale_p, held,
         dither_ids=dither_ids,
     )
-    _ = scale_word^
 
 
 def pw_fold_doc_slots_kernel(
@@ -1425,9 +1458,11 @@ def compute_hist2_binary[
     bin_sums: MutPointer[Float32, o9],
     sm_count: Int,
     fixed_scale: MutPointer[Float32, MutAnyOrigin],
+    mut held: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
 ) raises:
-    """`ComputeHist2Binary` (`:128-179`), copied line for line.
+    """`ComputeHist2Binary` (`:128-179`), copied line for line. `held`: see
+    `PwScratch`.
 
         numBlocks.x = (bCount + 31) / 32;
         const int histCount = fullPass ? partsCount : partsCount / 2;
@@ -1481,7 +1516,7 @@ def compute_hist2_binary[
 
     if int_slots:
         var stride_i = ny * nz * 2 * total_feature_count
-        var slots_i = ctx.enqueue_create_buffer[DType.float32](multiplier * stride_i)
+        var slots_i = held.take_slots(ctx, multiplier * stride_i)
         enqueue_fill(ctx, slots_i, Float32(0.0))
         binary_multiplier_ladder(
             ctx, feature_offset, feature_first_fold_index, b_count, cindex,
@@ -1496,9 +1531,7 @@ def compute_hist2_binary[
         if multiplier > 1:
             # DEVIATION 2670: see `compute_hist2_non_binary`
             var stride = ny * nz * 2 * total_feature_count
-            var slots = ctx.enqueue_create_buffer[DType.float32](
-                multiplier * stride
-            )
+            var slots = held.take_slots(ctx, multiplier * stride)
             enqueue_fill(ctx, slots, Float32(0.0))
             binary_multiplier_ladder(
                 ctx, feature_offset, feature_first_fold_index, b_count,
@@ -1721,9 +1754,11 @@ def compute_hist2_half_byte[
     bin_sums: MutPointer[Float32, o9],
     sm_count: Int,
     fixed_scale: MutPointer[Float32, MutAnyOrigin],
+    mut held: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
 ) raises:
-    """`ComputeHist2HalfByte` (`:130-180`), copied line for line.
+    """`ComputeHist2HalfByte` (`:130-180`), copied line for line. `held`: see
+    `PwScratch`.
 
         numBlocks.x = (halfByteFeaturesCount + 7) / 8;
         const int histCount = fullPass ? partsCount : partsCount / 2;
@@ -1762,7 +1797,7 @@ def compute_hist2_half_byte[
 
     if int_slots:
         var stride_i = ny * nz * 2 * hist_line_size
-        var slots_i = ctx.enqueue_create_buffer[DType.float32](multiplier * stride_i)
+        var slots_i = held.take_slots(ctx, multiplier * stride_i)
         enqueue_fill(ctx, slots_i, Float32(0.0))
         half_byte_multiplier_ladder(
             ctx, feature_offset, feature_first_fold_index, feature_folds,
@@ -1778,9 +1813,7 @@ def compute_hist2_half_byte[
         if multiplier > 1:
             # DEVIATION 2670: see `compute_hist2_non_binary`
             var stride = ny * nz * 2 * hist_line_size
-            var slots = ctx.enqueue_create_buffer[DType.float32](
-                multiplier * stride
-            )
+            var slots = held.take_slots(ctx, multiplier * stride)
             enqueue_fill(ctx, slots, Float32(0.0))
             half_byte_multiplier_ladder(
                 ctx, feature_offset, feature_first_fold_index, feature_folds,
@@ -1934,10 +1967,14 @@ def compute_hist2_dev[
     folds_hist: FoldsHistogram,
     sm_count: Int,
     fixed_scale: MutPointer[Float32, MutAnyOrigin],
+    mut held: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
     fold_part_sizes: List[Int] = List[Int](),
 ) raises:
     """`TComputeHist2Kernel::Run` (`pointwise_kernels.cpp:17-93`), copied.
+
+    `held`: the caller's slot scratch (`PwScratch`), kept past its
+    own wait: nothing here waits.
 
     `fold_part_sizes` (A ORD_HIST_FOLD_SKIP): the fold partitions' document
     counts, read by the fixed 8-bit one-byte launch only; empty = no skip.
@@ -1988,6 +2025,7 @@ def compute_hist2_dev[
             bin_sums,
             sm_count,
             fixed_scale,
+            held,
             dither_ids=dither_ids,
         )
     elif policy == POLICY_HALF_BYTE:
@@ -2010,6 +2048,7 @@ def compute_hist2_dev[
             bin_sums,
             sm_count,
             fixed_scale,
+            held,
             dither_ids=dither_ids,
         )
     elif policy == POLICY_ONE_BYTE:
@@ -2033,6 +2072,7 @@ def compute_hist2_dev[
                 bin_sums,
                 folds_hist.feature_count_for_bits(4, 8), sm_count,
                 fixed_scale,
+                held,
                 dither_ids=dither_ids,
                 fold_part_sizes=fold_part_sizes,
             )
@@ -2046,6 +2086,7 @@ def compute_hist2_dev[
                 bin_sums,
                 folds_hist.feature_count_for_bits(4, 5), sm_count,
                 fixed_scale,
+                held,
                 dither_ids=dither_ids,
             )
             compute_hist2_non_binary_dev[6](
@@ -2057,6 +2098,7 @@ def compute_hist2_dev[
                 bin_sums,
                 folds_hist.feature_count_for_bits(6, 6), sm_count,
                 fixed_scale,
+                held,
                 dither_ids=dither_ids,
             )
             compute_hist2_non_binary_dev[7](
@@ -2068,6 +2110,7 @@ def compute_hist2_dev[
                 bin_sums,
                 folds_hist.feature_count_for_bits(7, 7), sm_count,
                 fixed_scale,
+                held,
                 dither_ids=dither_ids,
             )
             compute_hist2_non_binary_dev[8](
@@ -2079,6 +2122,7 @@ def compute_hist2_dev[
                 bin_sums,
                 folds_hist.feature_count_for_bits(8, 8), sm_count,
                 fixed_scale,
+                held,
                 dither_ids=dither_ids,
             )
     else:
@@ -2156,24 +2200,21 @@ def compute_hist2[
     folds_hist: FoldsHistogram,
     sm_count: Int,
     fixed_scale: Float32,
+    mut held: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
 ) raises:
     """The host-scalar form of `compute_hist2_dev`, for callers that hold
     the scale on the host (the checks, the multi-GPU shards). T5 drain
     (lane cpu3-gbdt-a): the kernels read the scale from a device word, so
     this form stages it with an enqueued fill (no drain) on a one-float
-    buffer held past the launches (a Mojo local dies at its last named
-    use). Same value, same arithmetic."""
-    var scale_word = ctx.enqueue_create_buffer[DType.float32](1)
-    enqueue_fill(ctx, scale_word, fixed_scale)
+    buffer it leaves in `held` with the slot scratch: the caller drops
+    `held` after its own synchronize. Same value, same arithmetic."""
+    var scale_p = held.stage_scale(ctx, fixed_scale)
     compute_hist2_dev(
         ctx, policy, feature_offset, feature_first_fold_index, feature_folds,
         feature_one_hot, feature_count, bin_features_slice_left,
         bin_features_slice_size, cindex, target, weight, indices, size,
         partition, part_count, fold_count, bin_sums, hist_line_size,
-        full_pass, folds_hist, sm_count, rebind[MutPointer[Float32, MutAnyOrigin]](
-            scale_word.unsafe_ptr()
-        ),
+        full_pass, folds_hist, sm_count, scale_p, held,
         dither_ids=dither_ids,
     )
-    _ = scale_word^

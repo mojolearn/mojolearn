@@ -192,6 +192,9 @@ def check_hist_depends_on_partition() raises:
     download_host_into[DType.float32](ctx, hist, out)
     ctx.synchronize()
     _ = scale_keep^
+    # read by the launches drained above
+    _ = len(acc_scratch) + len(cindex) + len(bins) + len(stats) + len(row_index) + len(folds) + len(fold_off)
+    _ = len(grp_off) + len(grp_sz) + len(p_off) + len(p_sz) + len(ids)
 
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     # Mojo frees at LAST USE, so without this the buffer releases above run

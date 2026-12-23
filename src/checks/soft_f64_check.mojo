@@ -249,6 +249,8 @@ def test_soft_f64() raises:
         var got = List[UInt64](length=n, fill=0)
         download_whole_into[DType.uint64](ctx, d_o, got)
         ctx.synchronize()
+        # read or written by the launch and the copy drained above
+        _ = len(d_ops) + len(d_a) + len(d_b) + len(d_c) + len(d_o)
         dev_bad = 0
         for i in range(n):
             if got[i] != host[i]:

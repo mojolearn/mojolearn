@@ -130,6 +130,7 @@ def ols_fit_host(
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
     ctx.synchronize()
+    _ = w^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         coef_ptr.unsafe_store(i, hw.unsafe_ptr().unsafe_load(i))
 
@@ -246,6 +247,7 @@ def ols_fit_resident_host(
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
     ctx.synchronize()
+    _ = w^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         coef_ptr.unsafe_store(i, hw.unsafe_ptr().unsafe_load(i))
     _ = hw^
@@ -313,6 +315,7 @@ def ols_fit_weighted_host(
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
     ctx.synchronize()
+    _ = w^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         coef_ptr.unsafe_store(i, hw.unsafe_ptr().unsafe_load(i))
     _ = hw^
@@ -357,6 +360,7 @@ def ridge_fit_host(
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_features)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
     ctx.synchronize()
+    _ = w^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_features):
         coef_ptr.unsafe_store(i, hw.unsafe_ptr().unsafe_load(i))
     _ = hw^

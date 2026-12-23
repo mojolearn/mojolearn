@@ -471,6 +471,12 @@ enqueue; a stream this process never captures cannot change state between enqueu
 compiled once (`ctx.compile_function[kernel]()`) and enqueued with its handle skips that work; and whether dropping a
 `DeviceBuffer` frees it in stream order (so a free after enqueued work needs no `synchronize`).
 
+**The last question is answered (read 2026-12-22): no.** Modular's stable documentation, "Keep a buffer alive until the
+work finishes" (https://max.modular.com/gpu/memory-management/): "Some backends free a buffer's memory as soon as Mojo
+destroys it, even if queued work still uses it." It does not name the backends. A buffer is named after the
+`synchronize()` that follows its last queued use (`tools/pointer_lifetime_lint.py`, rules `queued-buffer`
+and `release-no-wait`).
+
 ## Supply or pin the host math library the runtime links (2026-12-09, host-math; NOT SENT)
 
 **What.** The Mojo runtime libraries a Mojo shared library loads and ships (libKGENCompilerRTShared,

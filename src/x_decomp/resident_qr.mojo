@@ -14,7 +14,7 @@ from max.gpu.host import DeviceBuffer
 from x_decomp.cells import F32Ptr
 from x_decomp.device import xd_ctx
 from x_decomp.resident import pool_buffer
-from x_decomp.qr_sliced_device import qs_geqrf_device, qs_orgqr_device
+from x_decomp.qr_sliced_device import qs_geqrf_device, qs_geqrf_words, qs_orgqr_device, qs_orgqr_words
 
 comptime RQ_TPB = 256
 
@@ -36,8 +36,10 @@ def dev_geqrf_run(ia: Int, ih: Int, it: Int, m: Int, n: Int) raises -> Int:
     var dh = factored.create_sub_buffer[DType.float32](0, cells)
     var dt = taus.create_sub_buffer[DType.float32](0, kk)
     ctx.enqueue_copy(dst_buf=dh, src_buf=source.create_sub_buffer[DType.float32](0, cells))
-    qs_geqrf_device(ctx, dh, dt, m, n)
+    var scratch = ctx.enqueue_create_buffer[DType.float32](qs_geqrf_words(m, n))
+    qs_geqrf_device(ctx, dh, dt, m, n, F32Ptr(unsafe_from_address=Int(scratch.unsafe_ptr())))
     ctx.synchronize()
+    _ = scratch^
     _ = dh^
     _ = dt^
     _ = source^
@@ -58,8 +60,10 @@ def dev_orgqr_run(ih: Int, it: Int, iq: Int, m: Int, n: Int, kk: Int, qc: Int) r
     var dh = factored.create_sub_buffer[DType.float32](0, m * n)
     var dt = taus.create_sub_buffer[DType.float32](0, kk if kk > 0 else 1)
     var dq = target.create_sub_buffer[DType.float32](0, m * qc)
-    qs_orgqr_device(ctx, dh, dt, dq, m, n, kk, qc)
+    var scratch = ctx.enqueue_create_buffer[DType.float32](qs_orgqr_words(m, qc))
+    qs_orgqr_device(ctx, dh, dt, dq, m, n, kk, qc, F32Ptr(unsafe_from_address=Int(scratch.unsafe_ptr())))
     ctx.synchronize()
+    _ = scratch^
     _ = dh^
     _ = dt^
     _ = dq^

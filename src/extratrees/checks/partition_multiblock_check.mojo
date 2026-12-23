@@ -543,6 +543,8 @@ def _launch_oracle(
     download_host_into[DType.int32](ctx, d_row_ids, o_row_ids)
     download_host_into[DType.int32](ctx, d_iters, o_iters)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_row_ids) + len(d_iters) + len(d_data) + len(d_items) + len(d_splits)
 
     var ids = List[Int32]()
     for i in range(N_ROWS):
@@ -701,6 +703,9 @@ def _launch_multiblock(
     _ = d_flags_unused.unsafe_ptr()
     download_host_into[DType.int32](ctx, d_blk_off, o_off)
     ctx.synchronize()
+    # read or written by the launches and copies drained above
+    _ = len(d_row_ids) + len(d_row_alt) + len(d_blk_left) + len(d_blk_off) + len(d_blk_base) + len(d_data)
+    _ = len(d_items) + len(d_splits) + len(d_wl) + len(d_flags_unused) + len(d_mismatch)
 
     var ids = List[Int32]()
     for i in range(N_ROWS):

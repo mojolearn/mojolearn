@@ -11,7 +11,7 @@ from ensemble.forest_auxiliary_units import (
     AuxI32, AuxF32, AuxI64, forest_auxiliary_row, forest_path_length, forest_path_write, FOREST_PATH_STARTS,
     forest_log_word, forest_et_oob_sampled,
 )
-from core.device_fold import device_exclusive_scan_total
+from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.philox import launch_uniform_int
 from extratrees.checks.pcg_rng import row_sample_seed
 from ensemble.oob_device import (
@@ -70,6 +70,14 @@ def forest_auxiliary_device(forest: List[Int], x: Int, leaf_out: Int, prefix_out
     var hbad = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=hbad.unsafe_ptr(), src_buf=bad)
     ctx.synchronize()
+    _ = doff^  # past the drain: the traversal launch and the flag's download read all of these (lane w697c)
+    _ = dcol^
+    _ = dthr^
+    _ = dleft^
+    _ = dleaf^
+    _ = dx^
+    _ = sums^
+    _ = bad^
     if hbad.unsafe_ptr().unsafe_load(0) != 0:
         raise Error("forest auxiliary outputs require valid finite trees and input")
     if leaf_out!=0:
@@ -79,6 +87,9 @@ def forest_auxiliary_device(forest: List[Int], x: Int, leaf_out: Int, prefix_out
     if pred_out!=0:
         ctx.enqueue_copy(dst_ptr=AuxF32(unsafe_from_address=pred_out), src_buf=dpred)
     ctx.synchronize()
+    _ = did^  # past the drain: the queued downloads read them (lane w697c)
+    _ = dpre^
+    _ = dpred^
 
 
 # ---- DECISION PATH ON THE DEVICE (lane w520-s4a; ensemble/forest_auxiliary_units.mojo DECISION PATH): the leaves by
@@ -161,12 +172,14 @@ def forest_decision_path_device(forest: List[Int], parent: Int, x: Int, rows: In
     ctx.synchronize()
     if hbad.unsafe_ptr().unsafe_load(0) != 0:
         raise Error("forest decision_path requires valid finite trees and input")
-    var counts = ctx.enqueue_create_buffer[DType.int32](rows + 1)
+    # rows + 1 counts, then the scan's segment totals (one buffer, named past the drain below)
+    var counts = ctx.enqueue_create_buffer[DType.int32](rows + 1 + scan_total_blocks(rows))
     var dstarts = ctx.enqueue_create_buffer[DType.int64](rows + 1)
     if phase == FOREST_PATH_STARTS:
         ctx.enqueue_function[_path_count_kernel](did.unsafe_ptr(), dparent.unsafe_ptr(), doff.unsafe_ptr(),
             counts.unsafe_ptr(), Int32(rows), Int32(trees), grid_dim=blocks, block_dim=128)
-        device_exclusive_scan_total(ctx, counts, rows)
+        var bsum = counts.create_sub_buffer[DType.int32](rows + 1, scan_total_blocks(rows))
+        device_exclusive_scan_total(ctx, counts, rows, bsum)
         ctx.enqueue_function[_path_widen_kernel](counts.unsafe_ptr(), dstarts.unsafe_ptr(), Int32(rows + 1),
             grid_dim=(rows + 128) // 128, block_dim=128)
         ctx.enqueue_copy(dst_ptr=AuxI64(unsafe_from_address=starts), src_buf=dstarts)

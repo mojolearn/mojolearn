@@ -117,11 +117,11 @@ def gradient_columns(
         ctx.synchronize()
         var device = driver_device_ctx(dplan, rank)
         var local_x = peer_clone(ctx, device, packed)
-        _ = packed^
         var local_dz = peer_clone(ctx, device, dz)
         var out = device.enqueue_create_buffer[DType.float32](width * classes)
         var ws = device.enqueue_create_buffer[DType.float32](max(1, qntm_ws_floats(rows, width * classes)))
         device.synchronize()
+        _ = packed^  # past the target device's drain: the peer copy runs on its queue (lane w697c)
         shards.append(GradientColumnShard(device^, local_x^, local_dz^, out^, ws^, first, width))
     for rank in range(active):  # driver-loop: over the plan's device shards
         ref shard = shards[rank]
@@ -133,6 +133,6 @@ def gradient_columns(
         var destination = output.create_sub_buffer[DType.float32](shard.first * classes, shard.width * classes)
         shard.output.enqueue_copy_to(destination)
         shard.ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     return True

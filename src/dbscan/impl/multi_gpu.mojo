@@ -259,8 +259,8 @@ def _rbc_rows(
         var tail = vd.create_sub_buffer[DType.int32](rows, 1)
         ctx.enqueue_copy(dst_buf=tail, src_buf=last)
         ctx.synchronize()
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     return longest if mode == 2 else total
 
 

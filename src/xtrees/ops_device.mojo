@@ -404,20 +404,24 @@ def weighted_sample_device(
     var d_w = ctx.enqueue_create_buffer[DType.uint64](n)
     ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.bitcast[UInt64]())
     var d_res = ctx.enqueue_create_buffer[DType.int32](max(1, n_draw))
-    weighted_sample_on(ctx, d_w, n, d_res, n_draw, seed, stream)
+    var d_cdf = ctx.enqueue_create_buffer[DType.uint64](n)
+    weighted_sample_on(ctx, d_w, n, d_res, n_draw, seed, stream, d_cdf)
     if n_draw > 0:
         ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
         ctx.synchronize()
     _ = d_w^
     _ = d_res^
+    _ = d_cdf^
 
 
 def weighted_sample_on(
     ctx: DeviceContext, d_w: DeviceBuffer[DType.uint64], n: Int, d_res: DeviceBuffer[DType.int32],
-    n_draw: Int, seed: Int, stream: Int,
+    n_draw: Int, seed: Int, stream: Int, mut d_cdf: DeviceBuffer[DType.uint64],
 ) raises:
     """`ops.weighted_sample` over device-resident binary64 weight words into
-    the device `d_res` (n_draw int32 row ids), on `ctx`: the cdf is built by
+    the device `d_res` (n_draw int32 row ids), on `ctx`. `d_cdf` is the
+    caller's scratch of n words; the draw is queued only, so the caller
+    names `d_w`, `d_res` and `d_cdf` past its own next synchronize. The cdf is built by
     the chunk kernel, ceil(log2(chunks)) fixed-tree scan passes and the
     offset kernel, one thread per draw searches it. Two words come back (the
     negative-weight flag and the total) for the refusals; `d_res` is not
@@ -429,7 +433,6 @@ def weighted_sample_on(
     if n <= 0:
         raise Error("x_trees weighted_sample: weights must have a positive total")
     var n_chunks = ceildiv(n, WS_CHUNK)
-    var d_cdf = ctx.enqueue_create_buffer[DType.uint64](n)
     var d_a = ctx.enqueue_create_buffer[DType.uint64](n_chunks)
     var d_b = ctx.enqueue_create_buffer[DType.uint64](n_chunks)
     var d_flag = ctx.enqueue_create_buffer[DType.int32](1)
@@ -474,7 +477,6 @@ def weighted_sample_on(
             pres,
             grid_dim=_blocks(n_draw), block_dim=OPS_TPB,
         )
-    _ = d_cdf^
     _ = d_a^
     _ = d_b^
     _ = d_flag^

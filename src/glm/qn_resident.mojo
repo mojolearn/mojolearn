@@ -161,6 +161,7 @@ def qn_fit_resident(
     var hw = ctx.enqueue_create_host_buffer[DType.float32](n_param)
     ctx.enqueue_copy(dst_ptr=hw.unsafe_ptr(), src_buf=w)
     ctx.synchronize()
+    _ = w^  # past the drain: the queued download reads it (lane w697c)
     for i in range(n_param):
         coef_ptr.unsafe_store(i, hw.unsafe_ptr().unsafe_load(i))
     info_ptr.unsafe_store(0, fx)

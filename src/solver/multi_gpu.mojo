@@ -55,7 +55,12 @@ def profile_dot_parallel(
     ctx: DeviceContext, mut c: DeviceBuffer[DType.float32],
     mut a: DeviceBuffer[DType.float32], mut b: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32], k: Int,
+    mut held: List[DotShard],
 ) raises -> Bool:
+    """`held`: the caller's slot for the shards whose partials the root's
+    queue still copies from on return. The first wait below drains the dot
+    before, whose shards the slot held; the caller names it past its own
+    wait. Untouched on one device."""
     var value = device_plan_setting("MOJOLEARN_SOLVER_DEVICE_COUNT")
     if value == "" or value == "1":
         return False
@@ -112,8 +117,8 @@ def profile_dot_parallel(
         var destination = ws.create_sub_buffer[DType.float32](shard.first, shard.count)
         shard.partials.enqueue_copy_to(destination)
         shard.ctx.synchronize()
-    _ = shards^
     ctx.enqueue_function[identical_gemm_fold_kernel[False]](
         c.unsafe_ptr(), ws.unsafe_ptr(), Int32(1), Int32(leaves), Int32(leaves),
         grid_dim=(1, 1, 1), block_dim=(SPLITK_FOLD_TPB, 1, 1))
+    held = shards^
     return True

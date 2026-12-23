@@ -56,7 +56,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_sqrt
-from core.device_fold import device_exclusive_scan_total
+from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from spectral.checks.device_io import download_f32, download_i32, upload_f32, upload_i32
 from spectral.impl.sparse.coo import CooGraph
@@ -478,12 +478,14 @@ def compute_graph_laplacian_device_input(
         has_diag.unsafe_ptr(), scan.unsafe_ptr(), Int32(n),
         grid_dim=(gn, 1, 1), block_dim=(tpb, 1, 1),
     )
-    device_exclusive_scan_total(ctx, scan, n)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))
+    device_exclusive_scan_total(ctx, scan, n, ssum)
     ctx.enqueue_function[lapdev_total_kernel](  # small-launch(n: the index of the one slot read): one thread copies one word, no walk
         scan.unsafe_ptr(), flags.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
     )
     var f0 = download_i32(ctx, flags, 4)
+    _ = ssum^
     if f0[0] != Int32(0) or (check_values and f0[1] != Int32(0)):
         var k0 = download_i32(ctx, first, 3)
         if check_values and f0[1] != Int32(0):

@@ -602,6 +602,7 @@ def check_device_inclusive_scan() raises:
     var hc = ctx.enqueue_create_host_buffer[DType.float32](n)
     download_host_into[DType.float32](ctx, csum, hc)
     ctx.synchronize()
+    _ = len(a) + len(totals) + len(offsets)  # read by the launches drained above
 
     var running = Float64(0.0)
     var worst = Float64(0.0)
@@ -789,6 +790,7 @@ def check_fused_reduction_across_lanes() raises:
     var hk = ctx.enqueue_create_host_buffer[DType.uint32](n)
     download_host_into[DType.uint32](ctx, okey, hk)
     ctx.synchronize()
+    _ = len(x) + len(c) + len(xn) + len(cn) + len(oval)  # read or written by the launches drained above
 
     var wrong = 0
     var spread = List[Int]()
@@ -1767,6 +1769,7 @@ def check_privatized_accumulate() raises:
     )
     download_host_into[DType.int32](ctx, sums, h_sab_s)
     ctx.synchronize()
+    _ = len(x) + len(labels) + len(weights) + len(sums)  # read by the launches and the copy drained above
     var moved = 0
     for i in range(cd):
         if h_sab_s.unsafe_ptr().unsafe_load(i) != h_priv_s.unsafe_ptr().unsafe_load(i):
@@ -2602,6 +2605,8 @@ def check_scalable_sampling_selection() raises:
     var h_sab = ctx.enqueue_create_host_buffer[DType.uint32](sab_sel)
     download_host_into[DType.uint32](ctx, sab_index, h_sab)
     ctx.synchronize()
+    # read or written by the launches and copies drained above
+    _ = len(is_centroid) + len(flags) + len(csum) + len(sel_index) + len(sab_index)
     for e in range(sab_sel):
         var got = Int(h_sab.unsafe_ptr().unsafe_load(e))
         if got % 3 == 0:

@@ -37,7 +37,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from core.device_fold import device_exclusive_scan_total
+from core.device_fold import device_exclusive_scan_total, scan_total_blocks
 from spectral.checks.device_io import download_i32
 from spectral.impl.sparse.linalg.detail.laplacian import (
     DeviceCoo,
@@ -204,12 +204,14 @@ def dense_graph_scan(
         dense.unsafe_ptr().unsafe_mut_cast[True](), Int32(n), scan.unsafe_ptr(), flags.unsafe_ptr(),
         grid_dim=(n, 1, 1), block_dim=(DG_TPB, 1, 1),
     )
-    device_exclusive_scan_total(ctx, scan, n)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n))
+    device_exclusive_scan_total(ctx, scan, n, ssum)
     ctx.enqueue_function[dense_graph_total_kernel](  # small-launch(n: the index of the one slot read): one thread copies one word, no walk
         scan.unsafe_ptr(), flags.unsafe_ptr(), Int32(n),
         grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
     )
     var out = download_i32(ctx, flags, 4)
+    _ = ssum^
     _ = flags^
     return out^
 

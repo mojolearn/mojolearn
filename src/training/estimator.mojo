@@ -1298,10 +1298,10 @@ def identical_clip_grad_norm_addrs_host(
             var view = grad.create_sub_buffer[DType.float32](offsets[j], n_j)
             ctx.enqueue_copy(dst_ptr=dst, src_buf=view)
             _ = view^
-    _ = spare
     var h = ctx.enqueue_create_host_buffer[DType.float32](2)
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=out2)
     ctx.synchronize()
+    _ = spare^  # past the drain (lane w697c); `grad` and `out2` are named below
     info_ptr.unsafe_store(0, h.unsafe_ptr().unsafe_load(0))
     info_ptr.unsafe_store(1, h.unsafe_ptr().unsafe_load(1))
     _ = h^

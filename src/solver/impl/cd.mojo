@@ -131,6 +131,7 @@ from solver.checks.record_canon import (
     record_device_canon,
     record_scalar_f32_canon,
 )
+from solver.multi_gpu import DotShard
 from solver.impl.functions.linear_reg import linear_reg_h
 from glm.impl.preprocess import post_process_data, pre_process_data
 from solver.impl.linalg.axpy import AXPY_TPB, axpy_device_alpha
@@ -1758,11 +1759,12 @@ def cd_fit_traced(
     ctx.enqueue_memset(ones, Float32(1.0))
     ctx.enqueue_memset(ws_rows, Float32(0.0))
     ctx.enqueue_memset(ws_cols, Float32(0.0))
+    var held_dots = List[DotShard]()  # the split dots' shards (`profile_dot_into`); empty on one device
 
     if fit_intercept and not row_major:
         pre_process_data(
             ctx, x, n_rows, n_cols, labels, mu_input, mu_labels,
-            fit_intercept, ones, ws_rows, launch.dot_plan,
+            fit_intercept, ones, ws_rows, held_dots, launch.dot_plan,
         )
         record_device_canon(ctx, trace, prefix + ".mu_input", mu_input, n_cols, canon_ws)
         record_device_canon(ctx, trace, prefix + ".mu_labels", mu_labels, 1, canon_ws)
@@ -1789,7 +1791,7 @@ def cd_fit_traced(
     # Precompute: colNorm, + l2_alpha, residual = labels.
     # (row_major: the Gram sweeps take the diagonal of the Gram instead)
     if not row_major:
-        col_norm_l2_squared(ctx, squared, x, n_cols, n_rows, ws_rows, launch.dot_plan)
+        col_norm_l2_squared(ctx, squared, x, n_cols, n_rows, ws_rows, held_dots, launch.dot_plan)
         record_device_canon(ctx, trace, prefix + ".colnorm", squared, n_cols, canon_ws)
         ctx.enqueue_function[add_scalar_cols_kernel](
             squared.unsafe_ptr(), Int32(n_cols), l2_alpha,
@@ -2364,7 +2366,7 @@ def cd_fit_traced(
             var coef_ci = coef.create_sub_buffer[DType.float32](ci, 1)
             comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
                 profile_dot_into(
-                    ctx, coef_ci, x_col, residual, ws_rows, n_rows, launch.dot_plan
+                    ctx, coef_ci, x_col, residual, ws_rows, n_rows, launch.dot_plan, held_dots
                 )
             else:
                 # raft::linalg::gemv<math_t, true>(false, 1, n_rows, ...):
@@ -2415,7 +2417,7 @@ def cd_fit_traced(
         var d_intercept = ctx.enqueue_create_buffer[DType.float32](1)
         intercept = post_process_data(
             ctx, x, n_rows, n_cols, labels, coef, mu_input, mu_labels,
-            d_intercept, ws_cols, launch.dot_plan,
+            d_intercept, ws_cols, held_dots, launch.dot_plan,
         )
         _ = d_intercept^
     ctx.synchronize()
@@ -2443,6 +2445,7 @@ def cd_fit_traced(
     _ = ws_b^
     _ = h_conv^
     _ = canon_ws^
+    _ = held_dots^
     # (n_iter, intercept, the duality gap of the last check: the Gram form's, n_rows times scikit-learn's dual_gap_)
     return (n_iter, intercept, gap)
 

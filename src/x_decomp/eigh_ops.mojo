@@ -32,8 +32,8 @@ Two ops, one algorithm each on every column (NVIDIA, AMD, Apple, the host):
 
 Neither op reads anything back or drains. Each writes the caller's w, v and
 status only while the gate is open (word 0 of `gate`: the loop's done word,
-or `step_gate_open_word` outside a loop); everything else it writes is its
-own scratch, released in stream order. `status[0]` is the number of
+or `step_gate_open_word` outside a loop); everything else it writes is the
+caller's `scratch`, held by the caller to its own wait. `status[0]` is the number of
 problems that did not converge (0: every answer holds), so
 `step_fail_joins_loop(ctx, registers.words, status, it)` stops a loop on an
 unconverged solve, and outside a loop the family reads it at its own sync.
@@ -53,14 +53,14 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz
-from core.device_zero import enqueue_fill
+from core.device_zero import enqueue_fill_addr
 from core.step_gate import StepI32, step_fail_joins_loop
 from x_decomp.jacobi_eigh_device import JACOBI_TOL
 from x_decomp.pca import SIGNFLIP_TPB, sign_flip_kernel
 from x_decomp.spectrum_order_device import enqueue_eigh_ascending
 from x_decomp.cells import F32Ptr, I32Ptr, eo_flush_item, eo_tridiag_cell
-from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_unscale
-from x_decomp.eigh_tridiag import td_solve_enqueue
+from x_decomp.eigh_scale import enqueue_es_scale_rect_into, enqueue_es_unscale_ptr, es_rect_words
+from x_decomp.eigh_tridiag import td_pad, td_solve_enqueue
 from x_decomp.rr import RR_EIGH_SWEEPS, RR_OFF_TPB
 from x_decomp.rr_batch import rr_batch_gated_kernel, rrb_cs_len, rrb_part_len
 
@@ -180,29 +180,42 @@ def eo_tridiag_commit_kernel(
 # ---------------------------------------------------------------- the ops
 
 
+def _eo_jacobi_words(batch: Int, n: Int) -> Int:
+    return (
+        td_pad(batch * n * n) + td_pad(batch * rrb_cs_len(n)) + td_pad(batch * rrb_part_len(n)) + td_pad(batch * n)
+        + es_rect_words(batch, n)
+    )
+
+
 def _eo_jacobi_enqueue(
-    ctx: DeviceContext, mut skip: DeviceBuffer[DType.int32], mut a: DeviceBuffer[DType.float32], batch: Int, n: Int,
-    mut bw: DeviceBuffer[DType.float32], mut bv: DeviceBuffer[DType.float32], mut marks: DeviceBuffer[DType.float32],
+    ctx: DeviceContext, skip: I32Ptr, a: F32Ptr, batch: Int, n: Int, bw: F32Ptr, bv: F32Ptr, marks: F32Ptr,
+    scratch: F32Ptr,
 ) raises:
     """The batched Jacobi into op scratch bw (batch x n), bv (batch x n x n)
     and marks (2 batch: converged, sweeps), its blocks skipped when
-    skip[0] != 0. `a` is consumed (range-scaled in place)."""
-    var dfac = enqueue_es_scale(ctx, _fp(a), batch, n)
-    var dv = ctx.enqueue_create_buffer[DType.float32](batch * n * n)
-    var dcs = ctx.enqueue_create_buffer[DType.float32](batch * rrb_cs_len(n))
-    var dpart = ctx.enqueue_create_buffer[DType.float32](batch * rrb_part_len(n))
-    var ddg = ctx.enqueue_create_buffer[DType.float32](batch * n)
-    enqueue_fill(ctx, marks, Float32(-1.0))
+    skip[0] != 0. `a` is consumed (range-scaled in place); `scratch` holds
+    `_eo_jacobi_words(batch, n)`."""
+    var dcs = scratch + td_pad(batch * n * n)
+    var dpart = dcs + td_pad(batch * rrb_cs_len(n))
+    var ddg = dpart + td_pad(batch * rrb_part_len(n))
+    var dfac = ddg + td_pad(batch * n)
+    enqueue_es_scale_rect_into(ctx, a, batch, n, n, dfac)
+    enqueue_fill_addr[DType.float32](ctx, Int(marks), 2 * batch, Float32(-1.0))
     ctx.enqueue_function[rr_batch_gated_kernel](
-        _ip(skip), _fp(a), _fp(dv), _fp(dcs), _fp(dpart), _fp(ddg), _fp(marks), _fp(bw), _fp(bv), Int32(n),
+        skip, a, scratch, dcs, dpart, ddg, marks, bw, bv, Int32(n),
         Int32(RR_EIGH_SWEEPS), Float32(JACOBI_TOL), grid_dim=batch, block_dim=RR_OFF_TPB,
     )
-    enqueue_es_unscale(ctx, _fp(bw), dfac, batch, n)
-    _ = dv^
-    _ = dcs^
-    _ = dpart^
-    _ = ddg^
-    _ = dfac^
+    enqueue_es_unscale_ptr(ctx, bw, dfac, batch, n)
+
+
+def eigh_op_dense_words(batch: Int, n: Int) -> Int:
+    """Float32 words the `scratch` of `eigh_op_dense` holds."""
+    return td_pad(batch * n) + td_pad(batch * n * n) + td_pad(2 * batch) + _eo_jacobi_words(batch, n)
+
+
+def eigh_op_tridiag_words(n: Int) -> Int:
+    """Float32 words the `scratch` of `eigh_op_tridiag` holds."""
+    return 9 * td_pad(n) + 4 * td_pad(n * n) + max(4 * n * n, _eo_jacobi_words(1, n))
 
 
 def eigh_op_dense(
@@ -214,37 +227,38 @@ def eigh_op_dense(
     mut status: DeviceBuffer[DType.int32],
     batch: Int,
     n: Int,
+    scratch: F32Ptr,
 ) raises:
     """`batch` dense symmetric n x n problems stacked in `a` (row major,
     both triangles; CONSUMED: range-scaled and rotated in place) into w
     (batch x n, ascending) and v (batch x n x n, eigenvector c in column c),
     status[0] = problems not converged in RR_EIGH_SWEEPS sweeps. Enqueued
-    only; the caller's buffers are written only while the gate is open."""
+    only; w, v and status are written only while the gate is open. `scratch`
+    (device words, `eigh_op_dense_words(batch, n)`) is the CALLER's: its
+    buffer is named past the caller's own wait, like every other argument's
+    (lane w697d: was this op's own buffers, released with it still queued)."""
     if n < 1 or batch < 1:
         raise Error("eigh_op_dense: n and batch must be positive, got n=" + String(n) + " batch=" + String(batch))
     if len(a) < batch * n * n or len(w) < batch * n or len(v) < batch * n * n or len(status) < 1:
         raise Error("eigh_op_dense: a buffer is shorter than batch=" + String(batch) + " problems of n=" + String(n))
-    var bw = ctx.enqueue_create_buffer[DType.float32](batch * n)
-    var bv = ctx.enqueue_create_buffer[DType.float32](batch * n * n)
-    var marks = ctx.enqueue_create_buffer[DType.float32](2 * batch)
-    # the gate is the skip word: a done loop runs no sweep
-    _eo_jacobi_enqueue(ctx, gate, a, batch, n, bw, bv, marks)
+    var bw = scratch
+    var bv = bw + td_pad(batch * n)
+    var marks = bv + td_pad(batch * n * n)
     var gp = _ip(gate)
+    # the gate is the skip word: a done loop runs no sweep
+    _eo_jacobi_enqueue(ctx, gp, _fp(a), batch, n, bw, bv, marks, marks + td_pad(2 * batch))
     ctx.enqueue_function[eo_commit_kernel](
-        gp, _fp(bw), _fp(w), Int32(batch * n), grid_dim=_eo_blocks(batch * n), block_dim=EO_TPB
+        gp, bw, _fp(w), Int32(batch * n), grid_dim=_eo_blocks(batch * n), block_dim=EO_TPB
     )
     ctx.enqueue_function[eo_commit_kernel](
-        gp, _fp(bv), _fp(v), Int32(batch * n * n), grid_dim=_eo_blocks(batch * n * n), block_dim=EO_TPB
+        gp, bv, _fp(v), Int32(batch * n * n), grid_dim=_eo_blocks(batch * n * n), block_dim=EO_TPB
     )
     ctx.enqueue_function[eo_status_zero_kernel](  # small-launch(one word): the op's status word
         gp, _ip(status), grid_dim=(1, 1, 1), block_dim=(1, 1, 1)
     )
     ctx.enqueue_function[eo_status_count_kernel](
-        gp, _fp(marks), _ip(status), Int32(batch), grid_dim=_eo_blocks(batch), block_dim=EO_TPB
+        gp, marks, _ip(status), Int32(batch), grid_dim=_eo_blocks(batch), block_dim=EO_TPB
     )
-    _ = bw^
-    _ = bv^
-    _ = marks^
 
 
 def eigh_op_tridiag(
@@ -256,71 +270,62 @@ def eigh_op_tridiag(
     mut z: DeviceBuffer[DType.float32],
     mut status: DeviceBuffer[DType.int32],
     n: Int,
+    scratch: F32Ptr,
 ) raises:
     """The symmetric tridiagonal T with diagonal d (n) and off-diagonal e
     (e[i] = T[i, i + 1], n - 1 words read) into w (n, ascending) and z
     (n x n, eigenvector c in column c), status[0] = 1 when neither the
     tridiagonal solve nor its Jacobi fallback holds. d and e are only read.
-    Enqueued only; w, z and status are written only while the gate is open."""
+    Enqueued only; w, z and status are written only while the gate is open.
+    `scratch` (device words, `eigh_op_tridiag_words(n)`) is the caller's, as
+    `eigh_op_dense`'s; solves queued one after another may share it."""
     if n < 1:
         raise Error("eigh_op_tridiag: n must be positive, got " + String(n))
     if len(d) < n or (n > 1 and len(e) < n - 1) or len(w) < n or len(z) < n * n or len(status) < 1:
         raise Error("eigh_op_tridiag: a buffer is shorter than n = " + String(n))
     var nn = n * n
-    var dd = ctx.enqueue_create_buffer[DType.float32](n)
-    var ee = ctx.enqueue_create_buffer[DType.float32](n)
+    # `eigh_op_tridiag_words`: nine n-word parts (the small words share the last one: td_pad(n) >= 64), four n x n
+    # parts, then the solve's D+ / D- and after them, in queue order, the Jacobi's own scratch over the same words
+    var ns = td_pad(n)
+    var dd = scratch
+    var ee = dd + ns
+    var wh = ee + ns
+    var wl = wh + ns
+    var wt = wl + ns
+    var w_td = wt + ns
+    var jw = w_td + ns
+    var pos = I32Ptr(unsafe_from_address=Int(jw + ns))
+    var small = jw + 2 * ns
+    var td_info = small
+    var jmarks = small + 16
+    var skip = I32Ptr(unsafe_from_address=Int(small + 32))
+    var ms = td_pad(nn)
+    var zt = jw + 3 * ns
+    var z_td = zt + ms
+    var tm = z_td + ms
+    var jv = tm + ms
+    var inner = jv + ms
+    var gp = _ip(gate)
     ctx.enqueue_function[eo_ftz_copy_kernel](
-        _fp(d), _fp(e), _fp(dd), _fp(ee), Int32(n), grid_dim=_eo_blocks(n), block_dim=EO_TPB
+        _fp(d), _fp(e), dd, ee, Int32(n), grid_dim=_eo_blocks(n), block_dim=EO_TPB
     )
     # 1. the tridiagonal solve (td_info[0] = the scale, td_info[2] = refused)
-    var td_info = ctx.enqueue_create_buffer[DType.float32](4)
-    enqueue_fill(ctx, td_info, Float32(0.0))
-    var wh = ctx.enqueue_create_buffer[DType.float32](n)
-    var wl = ctx.enqueue_create_buffer[DType.float32](n)
-    var wt = ctx.enqueue_create_buffer[DType.float32](n)
-    var zt = ctx.enqueue_create_buffer[DType.float32](nn)
-    td_solve_enqueue(ctx, dd, ee, td_info, wh, wl, wt, zt, n)
-    _ = wh^
-    _ = wl^
+    enqueue_fill_addr[DType.float32](ctx, Int(td_info), 4, Float32(0.0))
+    td_solve_enqueue(ctx, dd, ee, td_info, wh, wl, wt, zt, n, inner)
     # the tail every eigh route shares: the sign flip, the ascending order
-    ctx.enqueue_function[sign_flip_kernel](
-        zt.unsafe_ptr(), Int32(n), grid_dim=(n, 1, 1), block_dim=(SIGNFLIP_TPB, 1, 1)
-    )
-    var w_td = ctx.enqueue_create_buffer[DType.float32](n)
-    var z_td = ctx.enqueue_create_buffer[DType.float32](nn)
-    var pos = ctx.enqueue_create_buffer[DType.int32](n)
-    enqueue_eigh_ascending(ctx, _fp(wt), 1, _fp(zt), n, pos, _fp(w_td), _fp(z_td))
-    _ = wt^
-    _ = zt^
-    _ = pos^
+    ctx.enqueue_function[sign_flip_kernel](zt, Int32(n), grid_dim=(n, 1, 1), block_dim=(SIGNFLIP_TPB, 1, 1))
+    enqueue_eigh_ascending(ctx, wt, zt, n, pos, w_td, z_td)
     # 2. the Jacobi of the dense T, every block skipped unless refused
-    var skip = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_function[eo_fallback_skip_kernel](  # small-launch(one word): the fallback's gate
-        _ip(gate), _fp(td_info), _ip(skip), grid_dim=(1, 1, 1), block_dim=(1, 1, 1)
+        gp, td_info, skip, grid_dim=(1, 1, 1), block_dim=(1, 1, 1)
     )
-    var tm = ctx.enqueue_create_buffer[DType.float32](nn)
-    ctx.enqueue_function[eo_tridiag_dense_kernel](
-        _fp(dd), _fp(ee), _fp(tm), Int32(n), grid_dim=_eo_blocks(nn), block_dim=EO_TPB
-    )
-    var jw = ctx.enqueue_create_buffer[DType.float32](n)
-    var jv = ctx.enqueue_create_buffer[DType.float32](nn)
-    var jmarks = ctx.enqueue_create_buffer[DType.float32](2)
-    _eo_jacobi_enqueue(ctx, skip, tm, 1, n, jw, jv, jmarks)
+    ctx.enqueue_function[eo_tridiag_dense_kernel](dd, ee, tm, Int32(n), grid_dim=_eo_blocks(nn), block_dim=EO_TPB)
+    _eo_jacobi_enqueue(ctx, skip, tm, 1, n, jw, jv, jmarks, inner)
     # 3. the one commit
     ctx.enqueue_function[eo_tridiag_commit_kernel](
-        _ip(gate), _fp(td_info), _fp(jmarks), _fp(w_td), _fp(z_td), _fp(jw), _fp(jv),
-        _fp(w), _fp(z), _ip(status), Int32(n), grid_dim=_eo_blocks(nn), block_dim=EO_TPB,
+        gp, td_info, jmarks, w_td, z_td, jw, jv, _fp(w), _fp(z), _ip(status), Int32(n),
+        grid_dim=_eo_blocks(nn), block_dim=EO_TPB,
     )
-    _ = dd^
-    _ = ee^
-    _ = td_info^
-    _ = w_td^
-    _ = z_td^
-    _ = skip^
-    _ = tm^
-    _ = jw^
-    _ = jv^
-    _ = jmarks^
 
 
 def eigh_op_status_joins_loop(

@@ -566,35 +566,53 @@ def device_sorted_unique_i32(
     return res^
 
 
-def device_exclusive_scan_total(ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], n: Int) raises:
+def scan_total_blocks(n: Int) -> Int:
+    """int32 slots the `bsum` of the two scans below must hold for `n` input
+    words (at least one)."""
+    return frs_scan_blocks(max(n, 0) + 1)
+
+
+def device_exclusive_scan_total(
+    ctx: DeviceContext, mut buf: DeviceBuffer[DType.int32], n: Int, mut bsum: DeviceBuffer[DType.int32]
+) raises:
     """In place: buf[0 .. n) (the input) becomes its exclusive scan and
     buf[n] the total, over the whole device (`frs_exclusive_scan`). Int32
     adds with the usual wrap, so every value is the one a one-block scan
-    gives. `buf` holds at least n + 1 slots."""
+    gives. `buf` holds at least n + 1 slots, the scratch `bsum`
+    `scan_total_blocks(n)`. Enqueued only: the caller names both buffers past
+    its own wait; scans queued one after another may share one `bsum`."""
     if n < 0:
         return
     ctx.enqueue_function[_scan_tail_kernel](  # small-launch(n: the index of the one slot written): one thread stores one word, no walk
         buf.unsafe_ptr(), Int32(n), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
     )
-    var bsum = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(n + 1))
     frs_exclusive_scan(ctx, buf, n + 1, bsum)
-    _ = bsum^
 
 
 def device_exclusive_scan_total_from(
-    ctx: DeviceContext, mut src: DeviceBuffer[DType.int32], mut dst: DeviceBuffer[DType.int32], n: Int
+    ctx: DeviceContext, mut src: DeviceBuffer[DType.int32], mut dst: DeviceBuffer[DType.int32], n: Int,
+    mut bsum: DeviceBuffer[DType.int32],
 ) raises:
     """`device_exclusive_scan_total` of src[0 .. n) into dst[0 .. n] (src is
-    left as it was)."""
+    left as it was), with the same `bsum`."""
     if n < 0:
         return
     ctx.enqueue_function[_scan_input_kernel](
         src.unsafe_ptr(), dst.unsafe_ptr(), Int32(n),
         grid_dim=(_grid(n + 1), 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
-    var bsum = ctx.enqueue_create_buffer[DType.int32](frs_scan_blocks(n + 1))
     frs_exclusive_scan(ctx, dst, n + 1, bsum)
-    _ = bsum^
+
+
+def _column_means32_blocks(n: Int) -> Int:
+    var blocks = (n + 2047) // 2048
+    return COLMEAN_BLOCKS if blocks > COLMEAN_BLOCKS else blocks
+
+
+def column_means32_len(n: Int) -> Int:
+    """float32 slots the `mean` of `device_column_means32` must hold: 32
+    means, then the block partials."""
+    return 32 * (1 + _column_means32_blocks(n))
 
 
 def device_column_means32(
@@ -605,15 +623,15 @@ def device_column_means32(
     k <= 32, over the whole device: per-block partial column sums of a
     grid-strided row slice (at most `COLMEAN_BLOCKS` blocks), then one warp
     adding the partials in ascending block order. A fixed order (a pure
-    function of n and k)."""
+    function of n and k). `mean` holds `column_means32_len(n)` words (the
+    partials in its tail). Enqueued only: the caller names `x` and `mean`
+    past its own wait."""
     if n <= 0 or k <= 0:
         return
     if k > 32:
         raise Error("device_column_means32: k must be at most 32")
-    var blocks = (n + 2047) // 2048
-    if blocks > COLMEAN_BLOCKS:
-        blocks = COLMEAN_BLOCKS
-    var part = ctx.enqueue_create_buffer[DType.float32](blocks * 32)
+    var blocks = _column_means32_blocks(n)
+    var part = mean.create_sub_buffer[DType.float32](32, blocks * 32)
     ctx.enqueue_function[_colsum32_partial_kernel](
         x.unsafe_ptr(), part.unsafe_ptr(), Int32(n), Int32(k),
         grid_dim=(blocks, 1, 1), block_dim=(256, 1, 1),

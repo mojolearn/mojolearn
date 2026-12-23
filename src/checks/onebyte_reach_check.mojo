@@ -105,7 +105,7 @@ from gbdt.gpu_data.kernel.binarize import (
     WRITE_BLOCK_SIZE,
     write_compressed_index_kernel,
 )
-from gbdt.methods.pointwise_kernels import compute_hist2_non_binary
+from gbdt.methods.pointwise_kernels import PwScratch, compute_hist2_non_binary
 from gbdt.methods.pointwise_scores_calcer import PolicyScoreHelper
 
 from checks.oracle_check import Oracle, load_oracle
@@ -210,6 +210,7 @@ def claim_counts(
         out.append(-1)
 
     var sm_count = device_multiprocessor_count(ctx)
+    var held = PwScratch()  # what the queued histogram launches read
 
     for b in range(len(blocks)):
         if blocks[b].policy != POLICY_ONE_BYTE:
@@ -250,7 +251,7 @@ def claim_counts(
                     targets.unsafe_ptr(), weights.unsafe_ptr(),
                     docs.unsafe_ptr(), n_rows, parts.unsafe_ptr(), 1, 1,
                     True, h.bin_feature_count, h.d_hist.unsafe_ptr(),
-                    fcb, sm_count, scale,
+                    fcb, sm_count, scale, held,
                 )
             elif bits == 6:
                 compute_hist2_non_binary[6](
@@ -260,7 +261,7 @@ def claim_counts(
                     targets.unsafe_ptr(), weights.unsafe_ptr(),
                     docs.unsafe_ptr(), n_rows, parts.unsafe_ptr(), 1, 1,
                     True, h.bin_feature_count, h.d_hist.unsafe_ptr(),
-                    fcb, sm_count, scale,
+                    fcb, sm_count, scale, held,
                 )
             elif bits == 7:
                 compute_hist2_non_binary[7](
@@ -270,7 +271,7 @@ def claim_counts(
                     targets.unsafe_ptr(), weights.unsafe_ptr(),
                     docs.unsafe_ptr(), n_rows, parts.unsafe_ptr(), 1, 1,
                     True, h.bin_feature_count, h.d_hist.unsafe_ptr(),
-                    fcb, sm_count, scale,
+                    fcb, sm_count, scale, held,
                 )
             else:
                 compute_hist2_non_binary[8](
@@ -280,7 +281,7 @@ def claim_counts(
                     targets.unsafe_ptr(), weights.unsafe_ptr(),
                     docs.unsafe_ptr(), n_rows, parts.unsafe_ptr(), 1, 1,
                     True, h.bin_feature_count, h.d_hist.unsafe_ptr(),
-                    fcb, sm_count, scale,
+                    fcb, sm_count, scale, held,
                 )
             ctx.synchronize()
             download_buffer_into[DType.float32](ctx, h.d_hist, hh)
@@ -301,6 +302,7 @@ def claim_counts(
     _ = bins
     _ = targets
     _ = weights
+    _ = held^
     return out^
 
 

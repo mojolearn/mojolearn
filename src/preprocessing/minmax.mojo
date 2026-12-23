@@ -150,11 +150,13 @@ def minmax_fit_dev(
     ctx: DeviceContext, mut x: DeviceBuffer[DType.float32], n: Int, d: Int,
     lower: Float32, upper: Float32,
 ) raises -> DeviceBuffer[DType.float32]:
-    """`minmax_fit`'s five rows of d, left on the device."""
+    """`minmax_fit`'s five rows of d, left on the device; the chunks' partial
+    keys sit behind them in the same buffer, which the caller names past its
+    own wait (enqueued only, as the two fits below)."""
     var chunks = (n+255)//256
-    var lows = ctx.enqueue_create_buffer[DType.uint32](chunks*d)
-    var highs = ctx.enqueue_create_buffer[DType.uint32](chunks*d)
-    var output = ctx.enqueue_create_buffer[DType.float32](5*d)
+    var output = ctx.enqueue_create_buffer[DType.float32]((5+2*chunks)*d)
+    var lows = output.create_sub_buffer[DType.uint32](5*d,chunks*d)
+    var highs = output.create_sub_buffer[DType.uint32]((5+chunks)*d,chunks*d)
     ctx.enqueue_function[extrema_chunks_kernel](
         x.unsafe_ptr(),Int32(n),Int32(d),lows.unsafe_ptr(),highs.unsafe_ptr(),
         grid_dim=chunks*d,block_dim=256,
@@ -163,8 +165,6 @@ def minmax_fit_dev(
         lows.unsafe_ptr(),highs.unsafe_ptr(),Int32(chunks),Int32(d),lower,upper,output.unsafe_ptr(),
         grid_dim=(d+255)//256,block_dim=256,
     )
-    _ = highs^
-    _ = lows^
     return output^
 
 
@@ -193,9 +193,9 @@ def minmax_fit_fast_dev(
         var chunks = (n + FAST_ROWS - 1) // FAST_ROWS
         var tpb = 256 if d >= 256 else ((d + 31) // 32) * 32
         var cgroups = (d + tpb - 1) // tpb
-        var lows = ctx.enqueue_create_buffer[DType.uint32](chunks*d)
-        var highs = ctx.enqueue_create_buffer[DType.uint32](chunks*d)
-        var output = ctx.enqueue_create_buffer[DType.float32](5*d)
+        var output = ctx.enqueue_create_buffer[DType.float32]((5+2*chunks)*d)
+        var lows = output.create_sub_buffer[DType.uint32](5*d,chunks*d)
+        var highs = output.create_sub_buffer[DType.uint32]((5+chunks)*d,chunks*d)
         ctx.enqueue_function[extrema_rows_fast_kernel](
             x.unsafe_ptr(), Int32(n), Int32(d), Int32(tpb), lows.unsafe_ptr(), highs.unsafe_ptr(),
             grid_dim=(chunks, cgroups), block_dim=tpb,
@@ -204,8 +204,6 @@ def minmax_fit_fast_dev(
             lows.unsafe_ptr(),highs.unsafe_ptr(),Int32(chunks),Int32(d),lower,upper,output.unsafe_ptr(),
             grid_dim=(d+255)//256,block_dim=256,
         )
-        _ = highs^
-        _ = lows^
         return output^
 
 
@@ -325,10 +323,10 @@ def minmax_fit_flagged_dev(
         var chunks = (n + FAST_ROWS - 1) // FAST_ROWS
         var tpb = 256 if d >= 256 else ((d + 31) // 32) * 32
         var cgroups = (d + tpb - 1) // tpb
-        var lows = ctx.enqueue_create_buffer[DType.uint32](chunks*d)
-        var highs = ctx.enqueue_create_buffer[DType.uint32](chunks*d)
-        var bad = ctx.enqueue_create_buffer[DType.uint32](chunks*d)
-        var output = ctx.enqueue_create_buffer[DType.float32](6*d)
+        var output = ctx.enqueue_create_buffer[DType.float32]((6+3*chunks)*d)
+        var lows = output.create_sub_buffer[DType.uint32](6*d,chunks*d)
+        var highs = output.create_sub_buffer[DType.uint32]((6+chunks)*d,chunks*d)
+        var bad = output.create_sub_buffer[DType.uint32]((6+2*chunks)*d,chunks*d)
         ctx.enqueue_function[extrema_rows_flag_kernel](
             x.unsafe_ptr(), Int32(n), Int32(d), Int32(tpb), lows.unsafe_ptr(), highs.unsafe_ptr(), bad.unsafe_ptr(),
             grid_dim=(chunks, cgroups), block_dim=tpb,
@@ -337,9 +335,6 @@ def minmax_fit_flagged_dev(
             lows.unsafe_ptr(),highs.unsafe_ptr(),bad.unsafe_ptr(),Int32(chunks),Int32(d),lower,upper,output.unsafe_ptr(),
             grid_dim=(d+255)//256,block_dim=256,
         )
-        _ = bad^
-        _ = highs^
-        _ = lows^
         return output^
 
 

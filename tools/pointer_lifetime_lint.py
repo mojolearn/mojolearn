@@ -48,12 +48,42 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       argument of a call (`f(Int(c.unsafe_ptr()), c)`: the borrow lasts through the call).
   ptr-realloc         the owner is appended to, extended, resized, reserved, inserted into or replaced (`OWNER = `)
                       after the address was taken and before the holder's last use: the storage moves.
-  queued-buffer       (lanes w697, w697b) a local device buffer handed to a launch through a HELPER is not named at or
-                      after the function's next `synchronize()`: the queued work may read it freed. Two forms
-                      (`_queued_findings`): a pointer helper, `_p(d_x)` (defined in the file, or one of
+  queued-buffer       (lanes w697, w697b, w697c) a local device buffer handed to queued work is not named at or after
+                      the function's next `synchronize()`: the queued work may read it freed. Two forms go through a
+                      helper (`_queued_findings`): a pointer helper, `_p(d_x)` (defined in the file, or one of
                       POINTER_HELPERS imported into it), and a function that queues launches over the buffers it is
-                      handed and returns without waiting, `gemm_nt(ctx, out, x, d_t, ..)` (LAUNCH_HELPERS). A buffer
-                      named in a launch statement itself (`d_x.unsafe_ptr()`) is not judged.
+                      handed and returns without waiting, `gemm_nt(ctx, out, x, d_t, ..)` (LAUNCH_HELPERS). The third
+                      is the DIRECT form (`_direct_findings`): a device buffer, a host buffer or a list named in the
+                      `enqueue_function` / `enqueue_copy*` statement itself (`d_x.unsafe_ptr()`, `src_buf=d_x`), when
+                      such a statement is its LAST naming. Modular documents why it is a defect: "Some backends free
+                      a buffer's memory as soon as Mojo destroys it, even if queued work still uses it"
+                      (max.modular.com/gpu/memory-management, "Keep a buffer alive until the work finishes"). NOT
+                      judged by the direct form: a last naming in another function's call (it may wait inside), a
+                      release before the wait (`_ = d_x^`, then `synchronize()`) and a function with no later
+                      `synchronize()` (its caller waits). The check programs are judged like every file (lane w697e).
+  release-no-wait     (lane w697d) a function's OWN device buffer is named by queued work that nothing waits for
+                      before the function returns: no `synchronize()` and no call that waits at or after the last
+                      statement handing the buffer to a queueing statement, or to a call that itself returns with work
+                      queued. The caller cannot hold what it never saw, so the buffer is freed under the launch.
+                      Repair: the caller's `mut` scratch argument, or a move into the result; never an added wait.
+                      A buffer is a local whose declaration creates one, or the answer of a call whose own body
+                      creates it (`surv_new_w(ctx, n)`, a scratch struct's constructor: `_Program.makes`), not one the
+                      callee leaves behind a pointer (x_cnn `ws(ctx, slot, n)`: a view of a process-lifetime slot) nor
+                      an `Int` handle (lane w697f); moved into a local list or struct it is followed there (`_kept_by`,
+                      lane w697e).
+                      Silent: a buffer that leaves the function (returned, moved into an argument, a field of self or
+                      a pointee, consumed by a call, swapped); an argument; a view. Whether a callee waits or leaves
+                      work queued is read from its own body, through every call it makes, across files (`summarize`,
+                      `_Program`): a bare name by its file's definition or its import, a method by every definition
+                      of that name (one that waits is enough for silence), a standard container's or pointer's
+                      method (`rows.append(..)`) never as queued work. Order of lines, not paths: a wait under an
+                      `if` counts as a wait, a trace's or a stage timer's too (`record_device` waits only when the
+                      trace is on; a sweep of the product for buffers whose later waits could be only those,
+                      lane w697e, found none). NOT
+                      followed, and why: an executor or a session (a struct that keeps its context: it drains by its
+                      own methods or destructor); a value a METHOD made (`k.upload(..)`, `ex.alloc(..)`: a pooled
+                      block, returned to its pool, not freed); two locals swapped (which one a pointer taken before
+                      the swap reaches cannot be read from the lines).
 A function's nested `def`s are read as part of it (their lines are its lines). The judgement is by the order of lines
 and statements, not by a type or a control-flow graph: CONSERVATIVE where a reading cannot tell (moves end the check,
 borrowed arguments keep the owner, loop namings last the loop); what it cannot prove harmless it reports, and the
@@ -65,9 +95,10 @@ nothing is STALE and fails (in a full run; --changed-since judges stale lines of
 without a reason is malformed and fails. A real defect is fixed in the source (the keep-alive `_ = len(OWNER)` past
 the last read, one per call, outside every loop), never listed.
 
-PARALLEL PLAN. The judgement is per file (a function's lines only), so the files are split across os.cpu_count()
-worker processes, each reading and judging its own files; the main process joins the findings and judges the allow
-list (a set lookup). No cross-file pass.
+PARALLEL PLAN. The files are split across os.cpu_count() worker processes, each reading and judging its own files (a
+function's lines only) and summarizing them for `release-no-wait`; the main process joins the findings, resolves the
+summaries' calls across files (dictionary lookups over each function's trailing calls, no text read again) and judges
+the allow list. With --changed-since every tracked file is still summarized, only the changed ones are judged.
 """
 import argparse
 import concurrent.futures
@@ -84,7 +115,7 @@ import mojo_name_lint as names  # noqa: E402  (strip, _line_depths, _join_contin
 from identity_math_lint import import_rel  # noqa: E402  (src/ files named import-root-relative, as every lint)
 
 ALLOW = "tools/pointer_lifetime_lint_allow.txt"
-RULES = ("ptr-outlives-owner", "addr-in-call", "ptr-realloc", "queued-buffer")
+RULES = ("ptr-outlives-owner", "addr-in-call", "ptr-realloc", "queued-buffer", "release-no-wait")
 
 _DEF = re.compile(r"^([ \t]*)def[ \t]+([A-Za-z_]\w*)")
 _LOOP = re.compile(r"^([ \t]*)(?:comptime[ \t]+)?(?:for|while)\b")
@@ -540,6 +571,7 @@ def analyze(path, text):
                                   f"frees a local at its last named use (AGENTS.md part 6); name `{owner}` again past "
                                   f"line {int(use) + 1} (`_ = len({owner})`)"))
         found.extend(_queued_findings(path, fname, fn, helper_calls))
+        found.extend(_direct_findings(path, fname, fn))
     return found
 
 
@@ -575,8 +607,10 @@ LAUNCH_HELPERS = frozenset((
 _LAUNCH_CALL = re.compile(r"(?<![\w.])(?:" + "|".join(sorted(LAUNCH_HELPERS)) + r")(?=\s*[\[(])")
 #: a declaration that makes its local the owner of a device buffer: a view (`create_sub_buffer`), a copied handle or a
 #: workspace's block (x_cnn `ws(ctx, ..)`) frees nothing, and a launch helper's other arguments are counts and flags
-_DEVICE_DECL = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b|(?<!\w)_up\w*\(|\bupload\w*\s*[\[(]"
-                          r"|:\s*DeviceBuffer\[")
+#: (lane w697e: a METHOD named upload, `self.leaf_args.upload(ctx, args)` or a session's `s.upload(source)`, answers a
+#: pointer or a handle, never a buffer; `_upper(text)`, `_update(..)` and the like are no uploads)
+_DEVICE_DECL = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b|(?<!\w)_up(?:load\w*|\d\w*|_\w+|i)?\("
+                          r"|(?<![\w.])upload\w*\s*[\[(]|:\s*DeviceBuffer\[")
 _ARGUMENT = re.compile(r"\s*(?:\w+\s*=\s*)?([A-Za-z_]\w*)\s*")
 
 
@@ -640,16 +674,445 @@ def _queued_findings(path, fname, fn, helper_calls):
     return out
 
 
+#: lane w697c (2026-12-22): a statement that queues work on a context or a buffer
+_QUEUES = re.compile(r"\.enqueue_(?:function|copy|copy_to|copy_from)\s*[\[(]")
+#: what such a statement hands over directly: `x.unsafe_ptr()` / `ring[slot].unsafe_ptr()` (group 1), `src_buf=x` and a
+#: view made in place `dst_buf=x.create_sub_buffer[..](..)` (group 2), `x.enqueue_copy_to(..)` (group 3)
+_HANDED = re.compile(r"(?<![\w.])([A-Za-z_]\w*)(?:\[[^\]\[]*\])?\.unsafe_ptr\(\)"
+                     r"|(?<!\w)(?:dst|src)(?:_buf)?\s*=\s*([A-Za-z_]\w*)(?:\[[^\]\[]*\])?(?=\s*(?:[,)]|\.create_sub_buffer\b))"
+                     r"|(?<![\w.])([A-Za-z_]\w*)\.enqueue_copy_(?:to|from)\s*\(")
+#: the host side of a queued copy is freed the same way: a pinned host buffer, a list (of words or of buffers)
+_HOST_DECL = re.compile(r"\benqueue_create_host_buffer\b|\bList\[|=\s*\[")
+
+
+def _direct_findings(path, fname, fn):
+    """RULE `queued-buffer`, the direct form (lane w697c; the check programs too since lane w697e): a local buffer whose
+    LAST naming is the statement that queues work over it, before the function's next `synchronize()`. `owner_life`
+    gives a naming in a loop the loop's end and leaves a moved buffer (`held.append(x^)`) to its new owner."""
+    queued = {s for s, _e in fn.stmts if _QUEUES.search(fn.text[s])}
+    syncs = [s for s, _e in fn.stmts if "synchronize()" in fn.text[s]]
+    if not queued or not syncs:
+        return []
+    out, seen = [], set()
+    for s, e in fn.stmts:
+        if s not in queued:
+            continue
+        for m in _HANDED.finditer(fn.text[s]):
+            name = m.group(1) or m.group(2) or m.group(3)
+            owner = fn.aliases.get(name, name)
+            if owner not in fn.owners or fn.owners[owner] >= s or (s, owner) in seen:
+                continue
+            decl = fn.text[fn.owners[owner]]
+            if not (_DEVICE_DECL.search(decl) or _HOST_DECL.search(decl)):
+                continue
+            seen.add((s, owner))
+            sync = next((q for q in syncs if q > e), None)
+            if sync is None:
+                continue
+            life, life_line, moved = fn.owner_life(owner, s, e)
+            if moved or life >= sync or life_line not in queued:
+                continue
+            out.append((path, s + 1, "queued-buffer", f"{fname}.{owner}",
+                        f"`{owner}` is named by the queued work at line {s + 1} and last named at line {life_line + 1}, "
+                        f"before the synchronize at line {sync + 1}: the queued work may read a freed buffer; name "
+                        f"it after the synchronize (`_ = {owner}^`)"))
+    return out
+
+
+# ---- RULE `release-no-wait` (lane w697d, 2026-12-22): one summary per file (in the workers), one join (in the main
+# process). A function's EVENTS are its statements in line order: "W" waits, "Q" queues work, a tuple of calls, or None.
+
+_WAITS = re.compile(r"\bsynchronize\(\s*\)")
+#: a statement that queues work on a context or a buffer (the fills too: they are queued as the copies are)
+_QUEUES_ANY = re.compile(r"\.enqueue_(?:function|copy|copy_to|copy_from|fill|memset)\s*[\[(]")
+_CALL = re.compile(r"(?<!\w)([A-Za-z_]\w*)(?=\s*(?:\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\]\s*)?\()")
+_STRUCT = re.compile(r"^([ \t]*)struct[ \t]+([A-Za-z_]\w*)")
+_FROM = re.compile(r"^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)", re.M)
+_LEN_OF = re.compile(r"(?<!\w)len\(\s*[A-Za-z_][\w.]*\s*\)")
+#: a local that reaches a buffer's storage: `var p = d.unsafe_ptr()...`, `var v = d.create_sub_buffer[..](..)`, or a
+#: pointer helper's answer; never a value loaded through the pointer
+_REACHES = r"(?<![\w.])(?:%s)\s*\.\s*(?:unsafe_ptr\(\)(?!\s*(?:\[|\.\s*(?:unsafe_load|load)\b))|create_sub_buffer\b)"
+
+
+#: lane w697e: the methods of the standard containers, strings, pointers and atomics. `rows.append(h[i])` after a wait is
+#: a List's append, not the `append` of the repository's struct that launches (OobForestStore's takes the context first:
+#: `store.append[T](ctx, ..)`, still read as that one): such a call never stands for queued work (the w697d run read
+#: every read-back loop of that form as a launch: most of its 128 findings)
+STD_METHODS = frozenset((
+    "append", "extend", "insert", "pop", "popitem", "clear", "reserve", "resize", "shrink", "copy", "get", "setdefault",
+    "find", "index", "count", "keys", "values", "items", "join", "split", "strip", "replace", "format", "write", "load",
+    "store", "unsafe_load", "unsafe_store", "unsafe_ptr", "unsafe_offset", "unsafe_get", "unsafe_set", "offset", "value",
+    "take", "add", "update", "remove", "swap", "reverse", "min", "max", "cast", "bitcast", "size", "byte_length"))
+_HANDS_CONTEXT = re.compile(r"\s*(?:\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\]\s*)?\(\s*(?:\w+\.)*\w*ctx\b")
+
+
+def _function_name(name):
+    """A function's name, not a struct's (`_upload`, `gemm_nt`; not `_TsShard`, `EighTail`)."""
+    return name.lstrip("_")[:1].islower()
+
+
+def _calls(stmt):
+    """The calls of a statement, leftmost (last to run) first: (kind, name, whether the statement names a context);
+    kind "" a bare name, "self" a method of the function's own struct, "." another value's method, "std" another
+    value's method of a standard name (STD_METHODS) that is not handed a context."""
+    ctx, out = bool(re.search(r"(?<!\w)ctx\b", stmt)), []
+    for m in _CALL.finditer(stmt):
+        name, before = m.group(1), stmt[:m.start()].rstrip()
+        if name in KEYWORDS or name in SCALAR_CALLS:
+            continue
+        kind = ""
+        if before.endswith("."):
+            owner = re.search(r"([A-Za-z_]\w*)\s*\.$", before)
+            kind = "self" if owner and owner.group(1) in ("self", "Self") else "."
+            if kind == "." and name in STD_METHODS and not _HANDS_CONTEXT.match(stmt, m.end()):
+                kind = "std"
+        out.append((kind, name, ctx))
+    return tuple(out)
+
+
+def _event(stmt):
+    if _WAITS.search(stmt):
+        return "W"
+    if _QUEUES_ANY.search(stmt):
+        return "Q"
+    return _calls(stmt) or None
+
+
+def _tail(events):
+    """What decides a function's state at its return: its trailing calls, last first, down to its last direct wait or
+    queue (that one's letter, or None)."""
+    calls = []
+    for ev in reversed(events):
+        if ev in ("W", "Q"):
+            return tuple(calls), ev
+        if ev:
+            calls.extend(ev)
+    return tuple(calls), None
+
+
+def _pipelined(fn, lines, order, events):
+    """The events as a caller sees them at the function's return: the launches below a wait and a `break` of one loop are
+    left out (lane w697e). The stage pipelines (core/staged_download.mojo `_download_f32_into`, core/transfer.mojo
+    `transfer_download_i32_into`) wait, copy out, leave by `break` and only then queue the next chunk, which the next
+    turn's wait covers: such a function waits before it returns."""
+    waits = [s for s, ev in zip(order, events) if ev == "W"]
+    if not waits:
+        return events
+    out = list(events)
+    for i, s in enumerate(order):
+        if out[i] and out[i] != "W":
+            for ls, le in fn.loops:
+                if ls < s <= le and any(ls < w < s for w in waits) and any(
+                        re.match(r"\s*break\b", lines[k]) for k in range(ls, s)):
+                    out[i] = None
+                    break
+    return out
+
+
+def _maker(decl):
+    """The bare call a `var x = name[..](..)` declaration is the answer of, `(kind, name, ctx)`, or None."""
+    m = _ASSIGN.match(decl)
+    if not m:
+        return None
+    rhs = m.group(3)
+    head = _CALL.match(rhs, len(rhs) - len(rhs.lstrip()))
+    if not head or head.group(1) in KEYWORDS or head.group(1) in SCALAR_CALLS or head.group(1) in ("List", "Optional"):
+        return None
+    at = head.end()
+    while at < len(rhs) and (rhs[at].isspace() or rhs[at] == "["):  # its parameters
+        at = names._match_close(rhs, at) + 1 if rhs[at] == "[" else at + 1
+    after = rhs[names._match_close(rhs, at) + 1:].strip()
+    if after and not re.match(r"if\b", after):
+        return None  # a field, an element or a method's answer of what the call made
+    return "", head.group(1), bool(re.search(r"(?<!\w)ctx\b", rhs))
+
+
+#: a device buffer made in a body
+_CREATES = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b")
+#: lane w697f: a statement that puts what it creates behind a pointer, `s[].ws[slot] = ctx.enqueue_create_buffer[..](n)`,
+#: `s[].ws.append(..)`: the pointee (a process-lifetime slot) owns it, and the function answers a view (x_cnn `ws`)
+_BEHIND_POINTER = re.compile(r"\s*[A-Za-z_]\w*\[\]")
+#: lane w697f: a definition whose answer is an `Int`: a handle or an id, never a buffer the caller could release
+_ANSWERS_INT = re.compile(r"->\s*Int\s*:\s*$")
+
+
+def _makes(fn, lo, is_constructor):
+    """What `_Program.makes` reads of a definition: (whether its body creates a device buffer it can hand out, the bare
+    calls that may, whether it answers an `Int`). A constructor hands out what it creates, unless the struct keeps its
+    context: an executor (sequence/exec_device.mojo `DeviceExec`, x_cluster/device_ops.mojo `DeviceOps`,
+    x_neighbors/graph_dev.mojo) queues and drains by its own methods or destructor, which the caller's lines do not
+    show. A function hands out only when
+    its answer's type is a DeviceBuffer (all its calls count) or a struct it constructs (that call counts); not a
+    buffer it leaves behind a pointer (`_BEHIND_POINTER`)."""
+    body = [fn.text[s] for s, _e in fn.stmts if s > lo]
+    if is_constructor:
+        text = "\n".join(body)
+        return bool(_CREATES.search(text)) and not re.search(r"\bself\.\w*ctx\s*=", text), (), False
+    answer = re.search(r"->(.*)$", fn.text[lo], re.S)
+    if not answer:
+        return False, (), False
+    types = set(re.findall(r"[A-Za-z_]\w*", answer.group(1)))
+    called = {name for t in body for kind, name, _ctx in _calls(t) if kind == ""}
+    if "DeviceBuffer" in types:
+        creates = any(_CREATES.search(t) and not _BEHIND_POINTER.match(t) for t in body)
+        return creates, tuple(sorted(c for c in called if c not in KEYWORDS and c not in SCALAR_CALLS)), False
+    return (False, tuple(sorted(called & {t for t in types if t.lstrip("_")[:1].isupper()})),
+            bool(_ANSWERS_INT.search(fn.text[lo])))
+
+
+def _local_holder(fn, stmt, name):
+    """The local a statement that hands the buffer `name` on (`_handed_on`) puts it in: `held.append(x^)`,
+    `var s = Shard(x^, ..)`, `s.f = x^`; None when it goes anywhere else (an argument, a field of self, a pointee, the
+    answer, a call that consumes it)."""
+    n = re.escape(name)
+    m = re.match(r"\s*([A-Za-z_]\w*)((?:\.\w+|\[[^\]]+\])*)\.(?:append|insert)\s*\(", stmt)
+    if m:
+        return m.group(1) if m.group(1) in fn.owners else None
+    m = _ASSIGN.match(stmt)
+    if not m or m.group(1) == "_" or m.group(1) not in fn.owners or m.group(2).startswith("[]"):
+        return None
+    kept = re.fullmatch(r"\s*" + n + r"\s*(?:\^|\.copy\(\s*\))?\s*", m.group(3)) or re.match(
+        r"\s*(?:\[|_?[A-Z]\w*\s*[\[(])", m.group(3))
+    return m.group(1) if kept and m.group(1) != name else None
+
+
+def _handed_on(stmt, name):
+    """Whether the statement gives the buffer `name` to another owner: a move, a return of the value or of a struct
+    made of it, an append, a plain copy of the handle, a swap."""
+    n = re.escape(name)
+    if _moved(name).search(stmt) and not _discarded(name).match(stmt):
+        return True
+    if re.match(r"\s*return\b", stmt) and _named(stmt, name) and not any(
+            kind == "" and _function_name(callee) for kind, callee, _ctx in _calls(stmt)):
+        return True
+    return bool(re.search(r"\.(?:append|insert)\((?:[^()]*,)?\s*" + n + r"\s*(?:\.copy\(\s*\))?\s*\)", stmt)
+                or re.search(r"(?<![=<>!])=\s*" + n + r"\s*(?:\.copy\(\s*\))?\s*$", stmt)
+                or re.search(r"(?<!\w)swap\([^()]*(?<!\w)" + n + r"\b", stmt))
+
+
+def _reach(fn, owner, helper_calls):
+    """`owner` and the locals that reach its storage (pointers and views of it), to a fixed point."""
+    names_of, grown = {owner}, True
+    while grown:
+        grown = False
+        pattern = re.compile(_REACHES % "|".join(re.escape(n) for n in names_of))
+        for local, at in fn.owners.items():
+            if local in names_of or at <= fn.owners[owner]:
+                continue
+            m = _ASSIGN.match(fn.text[at])
+            if m and (pattern.search(m.group(3)) or (helper_calls and any(
+                    h.group(1) in names_of for h in helper_calls.finditer(m.group(3))))):
+                names_of.add(local)
+                grown = True
+    return names_of
+
+
+def _kept_by(fn, order, owner):
+    """`owner` and the locals of the function it is moved into (a list, a struct), to a fixed point; None when it, or a
+    local that holds it, leaves the function (lane w697e)."""
+    kept, todo = {owner}, [(owner, fn.owners[owner])]
+    while todo:
+        name, since = todo.pop()
+        for s in order:
+            if s <= since or not _handed_on(fn.text[s], name):
+                continue
+            holder = _local_holder(fn, fn.text[s], name)
+            if holder is None:
+                return None
+            if holder not in kept:
+                kept.add(holder)
+                todo.append((holder, s))
+    return kept
+
+
+def summarize(path, text):
+    """One file's part of `release-no-wait`: its imports, its functions' tails, and the local device buffers no owner
+    outside the function takes, each with the call that made it, whether its declaration alone says it is a buffer, the
+    statements that name it and its function's events."""
+    code = names.strip(names._join_continued(text))
+    lines = code.split("\n")
+    depths = names._line_depths(code, len(lines))
+    imports, defs, candidates = {}, {}, []
+    for m in _FROM.finditer(code):
+        for item in m.group(2).strip("() \t\n").split(","):
+            words = item.split()
+            if words:
+                imports[words[-1]] = (m.group(1), words[0])
+    helper_calls = _pointer_helper_calls(code)
+    struct = None
+    structs = [(i, _indent(t), _STRUCT.match(t).group(2)) for i, t in enumerate(lines) if _STRUCT.match(t)]
+    for fname, lo, hi in _functions(lines, depths):
+        fn = _Function(lines, depths, lo, hi)
+        order = [s for s, _e in fn.stmts if s > lo]
+        events = [None if _DEF.match(fn.text[s]) else _event(fn.text[s]) for s in order]
+        key = fname
+        if fname == "__init__":  # a constructor is called by its struct's name
+            struct = next((n for i, ind, n in reversed(structs) if i < lo and ind < _indent(lines[lo])), None)
+            key = struct or fname
+        defs.setdefault(key, []).append(_tail(_pipelined(fn, lines, order, events))
+                                        + (_makes(fn, lo, key != fname),))
+        for owner, at in fn.owners.items():
+            declared, maker = bool(_DEVICE_DECL.search(fn.text[at])), _maker(fn.text[at])
+            if maker is None and not declared:
+                continue
+            kept = _kept_by(fn, order, owner)
+            if kept is None:
+                continue
+            reach = set().union(*(_reach(fn, name, helper_calls) for name in kept))
+            handed = []
+            for i, s in enumerate(order):
+                if s <= at or not events[i] or events[i] == "W":
+                    continue
+                stmt = _LEN_OF.sub("0", fn.text[s])
+                if any(_named(stmt, n) for n in reach):
+                    # a loop left from its middle (a `while True`, a `break` above this statement) that waits above
+                    # it: every pass but the one that is left there is waited for by the next (`wait, test, break,
+                    # launch`). A `while` with a condition is left at its top, after this statement ran (the
+                    # quasi-Newton solvers' last direction, lane w697e): its last pass is waited for by nothing
+                    tops = [order.index(ls) for ls, le in fn.loops if at < ls < s <= le and (
+                        re.match(r"\s*while\s+True\b", lines[ls]) or any(re.match(r"\s*break\b", lines[k])
+                                                                         for k in range(ls, s)))]
+                    handed.append((i, s + 1, tops))
+            if handed:
+                candidates.append((fname, owner, maker, declared, handed, events))
+    return path, imports, defs, candidates
+
+
+class _Program:
+    """The join: every summarized function's state at its return, "W" (nothing it queued is left running), "Q" (work it
+    queued may still run) or "N" (it neither waits nor queues), through the calls it makes."""
+
+    def __init__(self, summaries):
+        self.files = {path: (imports, defs) for path, imports, defs, _c in summaries}
+        self.anywhere = {}
+        for path, (_imports, defs) in self.files.items():
+            for name in defs:
+                self.anywhere.setdefault(name, []).append((path, name))
+        self.state = {(p, n): "N" for p, (_i, defs) in self.files.items() for n in defs}
+        self.resolved, self.making = {}, {}
+        for _round in range(40):  # to a fixed point; the bound only stops a cycle of mutual calls that flips
+            changed = False
+            for path, (_imports, defs) in self.files.items():
+                for name, tails in defs.items():
+                    new = _merged(self._returned(path, calls, last) for calls, last, _made in tails)
+                    if new != self.state[(path, name)]:
+                        self.state[(path, name)] = new
+                        changed = True
+            if not changed:
+                break
+
+    def _returned(self, path, calls, last):
+        for call in calls:
+            state = self.of(path, call)
+            if state != "N":
+                return state
+        return last or "N"
+
+    def _module(self, module):
+        stem = module.replace(".", "/")
+        return next((p for p in (f"src/{stem}.mojo", f"src/{stem}/__init__.mojo", f"{stem}.mojo") if p in self.files),
+                    None)
+
+    def _resolve(self, path, kind, name):
+        """The definitions a call may reach, or None (a bare name no file defines: a function parameter's)."""
+        here = self.files[path]
+        if kind in ("", "self") and name in here[1]:
+            return [(path, name)]
+        if kind:
+            return self.anywhere.get(name, [])
+        for _hop in range(6):  # through the modules that import a name to hand it on
+            if name not in self.files[path][0]:
+                return None
+            module, name = self.files[path][0][name]
+            target = self._module(module)
+            if target is None:
+                return []  # the standard library's or MAX's
+            path = target
+            if name in self.files[path][1]:
+                return [(path, name)]
+        return None
+
+    def _targets(self, path, kind, name):
+        at = (path, kind, name)
+        if at not in self.resolved:
+            self.resolved[at] = self._resolve(path, kind, name)
+        return self.resolved[at]
+
+    def of(self, path, call):
+        kind, name, ctx = call
+        targets = self._targets(path, kind, name)
+        if targets is None:  # unknown: silent when it is handed a context (it may wait)
+            return "W" if ctx and _function_name(name) else "N"
+        state = _merged(self.state[t] for t in targets)
+        return "N" if kind == "std" and state == "Q" else state
+
+    def makes(self, path, call):
+        """Whether a bare call answers a value that owns a device buffer its callee created: a constructor that creates
+        one, a function that answers a DeviceBuffer (or a struct such a constructor makes) it created, itself or through
+        the calls it makes."""
+        return any(self._hands_out(t) for t in self._targets(path, call[0], call[1]) or ())
+
+    def _hands_out(self, target):
+        if target not in self.making:
+            self.making[target] = False  # a cycle of calls creates nothing
+            path, name = target
+            self.making[target] = any(creates or any(self.makes(path, ("", c)) for c in calls)
+                                      for _calls_, _last, (creates, calls, _int) in self.files[path][1][name])
+        return self.making[target]
+
+    def answers_int(self, path, call):
+        """Whether every definition a bare call may reach answers an `Int` (lane w697f): a session's handle
+        (checks/native_tests/nn_pg.mojo `_upload(s, values)`), however much its name reads like a buffer's maker."""
+        targets = self._targets(path, call[0], call[1])
+        return bool(targets) and all(made[2] for p, n in targets for _calls_, _last, made in self.files[p][1][n])
+
+
+def _merged(states):
+    """One state for several definitions of a name: a waiting one wins (the lint reports what it can show)."""
+    states = set(states)
+    return "W" if "W" in states else "Q" if "Q" in states else "N"
+
+
+def release_findings(summaries):
+    """RULE `release-no-wait` over the summaries: a buffer still in queued work after the function's last wait."""
+    program, out = _Program(summaries), []
+    for path, _imports, _defs, candidates in summaries:
+        for fname, owner, maker, declared, handed, events in candidates:
+            if maker is not None and (program.answers_int(path, maker) if declared else not program.makes(path, maker)):
+                continue
+            waits = [i for i, ev in enumerate(events)
+                     if ev == "W" or (isinstance(ev, tuple) and any(program.of(path, c) == "W" for c in ev))]
+            for i, line, tops in reversed(handed):
+                if waits and i <= waits[-1]:
+                    break
+                if any(top <= w for top in tops for w in waits):
+                    continue
+                if events[i] == "Q" or any(program.of(path, c) == "Q" for c in events[i]):
+                    out.append((path, line, "release-no-wait", f"{fname}.{owner}",
+                                f"`{owner}` is this function's own device buffer, the work queued over it at line "
+                                f"{line} is not waited for before the function returns, and the buffer is released "
+                                f"there: the queued work may read freed memory. Let the caller own it to the wait it "
+                                f"already makes (a `mut` scratch argument, or move it into the result); never add a "
+                                f"wait"))
+                    break
+    return out
+
+
 def _analyze_job(job):
-    root, path = job
-    return analyze(path, (Path(root) / path).read_text(errors="replace"))
+    root, path, judged = job
+    text = (Path(root) / path).read_text(errors="replace")
+    return analyze(path, text) if judged else [], summarize(path, text)
 
 
-def analyze_all(root, paths, workers=None):
-    """Every file judged, across `workers` processes (default: the host's cores)."""
-    jobs = [(str(root), p) for p in paths]
+def analyze_all(root, paths, workers=None, context=()):
+    """Every file judged, across `workers` processes (default: the host's cores). `context`: further files that are
+    only summarized, so that the calls the judged files make into them are followed."""
+    judged = set(paths)
+    jobs = [(str(root), p, True) for p in paths] + [(str(root), p, False) for p in context if p not in judged]
     with concurrent.futures.ProcessPoolExecutor(max_workers=workers or os.cpu_count() or 1) as ex:
-        return [f for part in ex.map(_analyze_job, jobs, chunksize=8) for f in part]
+        parts = list(ex.map(_analyze_job, jobs, chunksize=8))
+    found = [f for part, _summary in parts for f in part]
+    return found + [f for f in release_findings([s for _part, s in parts]) if f[0] in judged]
 
 
 def main():
@@ -660,13 +1123,13 @@ def main():
     ap.add_argument("--rule", action="append", default=[], help="report only these rules (repeatable)")
     ap.add_argument("--workers", type=int, default=0, help="worker processes (default: the host's cores)")
     a = ap.parse_args()
-    paths = names.tracked(a.root)
+    everything = paths = names.tracked(a.root)
     report_paths = None
     if a.changed_since:
         changed = names.changed_since(a.root, a.changed_since)
         paths = [p for p in paths if p in changed]
         report_paths = {import_rel(p) for p in changed}
-    found = analyze_all(a.root, paths, a.workers or None)
+    found = analyze_all(a.root, paths, a.workers or None, everything)
     if a.rule:
         found = [f for f in found if f[2] in a.rule]
     allow_path = Path(a.root) / ALLOW

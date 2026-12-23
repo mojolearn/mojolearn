@@ -44,7 +44,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul_add
 from neighbors.classical_distance import direct_distance_step
 from core.classical_identical_controls.graph_controls import IVF_DIRECT_DISTANCE
-from core.device_fold import device_exclusive_scan_total_from
+from core.device_fold import device_exclusive_scan_total_from, scan_total_blocks
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from core.segmented_sort import float_to_sortable
 
@@ -253,8 +253,10 @@ def ivf_kept_prefix_device(
             ind.unsafe_ptr(), keep.unsafe_ptr(), Int32(n_slots), flags.unsafe_ptr(),
             grid_dim=_grid(n_slots), block_dim=_TPB,
         )
-    device_exclusive_scan_total_from(ctx, flags, kp, n_slots)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(n_slots))
+    device_exclusive_scan_total_from(ctx, flags, kp, n_slots, ssum)
     ctx.synchronize()
+    _ = ssum^
     _ = flags^
     return kp^
 
@@ -291,7 +293,8 @@ def ivf_query_batch_device(
     var n = max(total, 1)
     var coff = ctx.enqueue_create_buffer[DType.int32](nqb + 1)
     var csub = counts.create_sub_buffer[DType.int32](q0, nqb)
-    device_exclusive_scan_total_from(ctx, csub, coff, nqb)
+    var ssum = ctx.enqueue_create_buffer[DType.int32](scan_total_blocks(nqb))
+    device_exclusive_scan_total_from(ctx, csub, coff, nqb, ssum)
     var cslot = ctx.enqueue_create_buffer[DType.int32](n)
     var corig = ctx.enqueue_create_buffer[DType.uint32](n)
     var cq = ctx.enqueue_create_buffer[DType.uint32](n)
@@ -331,6 +334,7 @@ def ivf_query_batch_device(
         )
     ctx.synchronize()
     _ = csub^
+    _ = ssum^
     _ = coff^
     _ = cslot^
     _ = cq^

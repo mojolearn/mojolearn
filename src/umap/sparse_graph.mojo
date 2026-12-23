@@ -341,11 +341,13 @@ def ug_device_all_finite(ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32
 def _ug_scan(
     ctx: DeviceContext, mut counts: DeviceBuffer[DType.int32], n: Int
 ) raises -> DeviceBuffer[DType.int32]:
-    """Exclusive scan of `n` counts into `n + 1` offsets (total last)."""
-    var off = ctx.enqueue_create_buffer[DType.int32](n + 1)
-    var bs = ctx.enqueue_create_buffer[DType.int32](scan_blocks_needed(n) + 1)
+    """Exclusive scan of `n` counts into `n + 1` offsets (total last); the
+    scan's block sums sit past them in the same buffer, which the caller
+    names past its own wait (enqueued only)."""
+    var blocks = scan_blocks_needed(n) + 1
+    var off = ctx.enqueue_create_buffer[DType.int32](n + 1 + blocks)
+    var bs = off.create_sub_buffer[DType.int32](n + 1, blocks)
     exclusive_scan(ctx, off, counts, bs, n)
-    _ = bs^
     return off^
 
 
@@ -943,14 +945,16 @@ def categorical_intersection(
         Int32(n), consts[0], consts[1], grid_dim=rg, block_dim=UG_TPB,
     )
     _ = h_t^
-    _ = d_t^
-    _ = mcount^
     _ = no_off^
     _ = no_col^
     _ = no_val^
-    _ = src^
     var scaled = UgDeviceCsr(moff^, ocol^, oval^, mnz)
-    return _ug_reset_device(ctx, graph, scaled)
+    var out = _ug_reset_device(ctx, graph, scaled)
+    # the write pass above reads these: named past the reset's own reads (lane w697d)
+    _ = d_t^
+    _ = mcount^
+    _ = src^
+    return out^
 
 
 def _ug_min_stored_device(ctx: DeviceContext, mut csr: UgDeviceCsr) raises -> Float32:
@@ -1010,11 +1014,13 @@ def general_intersection(
         moff.unsafe_ptr(), mcount.unsafe_ptr(), ocol.unsafe_ptr(), oval.unsafe_ptr(),
         Int32(n), left_min, right_min, low, ex[1], grid_dim=rg, block_dim=UG_TPB,
     )
-    _ = mcount^
     _ = no_off^
     _ = no_col^
     _ = no_val^
+    var merged = UgDeviceCsr(moff^, ocol^, oval^, mnz)
+    var out = _ug_reset_device(ctx, left, merged)
+    # the write pass above reads these: named past the reset's own reads (lane w697d)
+    _ = mcount^
     _ = lcsr^
     _ = rcsr^
-    var merged = UgDeviceCsr(moff^, ocol^, oval^, mnz)
-    return _ug_reset_device(ctx, left, merged)
+    return out^

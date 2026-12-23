@@ -1558,6 +1558,7 @@ def main() raises:
     download_host_into[DType.float32](ctx, d_max, r_max)
     download_host_into[DType.int32](ctx, d_missing, r_missing)
     ctx.synchronize()
+    _ = len(d_merges) + len(d_minkey) + len(d_maxkey)  # written by the launch drained above
 
     print("")
     print(

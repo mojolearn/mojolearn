@@ -13,7 +13,7 @@ from gemm.afn_apple_gate import AFN_GEMM_APPLE
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import DevExec
 from x_decomp.kit import Mat, OP_ABS, OP_ADDS, OP_MUL, OP_RECIP, OP_SELECT, OP_SQ, OP_SUB, mat_const, mat_from
-from x_decomp.kit_device import DKit, DMat
+from x_decomp.kit_device import DKit, DMat, QrQScratch
 from x_decomp.lle_iter import LleArgs, take_want
 from x_decomp.select_ops import SEL_MAX, sel_fold
 
@@ -35,7 +35,12 @@ def lle_orth_dev(mut k: DKit, Z: DMat) raises -> DMat:
     var one = k.upload(mat_const(1.0, 1, 1))
     var sc = k.ew3(OP_SELECT, rc, rc, one, 0.0)
     var hd = k.ew2(OP_MUL, Z, sc)
-    return k.qr_q(hd, Z.c)
+    # KNOWN, LEFT AS IT IS (lane w697f): the QR's scratch is released with the QR queued. One scratch for the loop is
+    # live beside the SVD's own buffers and raises the peak by 2 n p floats and more; a wait here is one drain a call
+    var scratch = QrQScratch(k.ctx, Z.r, Z.c, Z.c)
+    var Q = k.qr_q(hd, Z.c, scratch)
+    _ = scratch^
+    return Q^
 
 
 def lle_iterate_dev(

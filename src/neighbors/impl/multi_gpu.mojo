@@ -164,6 +164,6 @@ def parallel_knn_rows(
         s.out_idx.enqueue_copy_to(iv)
         s.ctx.synchronize()
         largest_tile = max(largest_tile, s.query_tile)
-    _ = shards^
     ctx.synchronize()
+    _ = shards^  # the copies above run on the root's queue: past its wait
     return largest_tile

@@ -836,10 +836,37 @@ def batched_kalman_filter_x(
     loop kernel's block width (their `dim3(32, 1)`): SCHEDULING, varied by
     the launch-invariance gate. Raises by name when a series' Lyapunov or
     intercept system is singular or an innovation variance is not positive."""
+    var ws = KalmanWorkspace(ctx, order, batch_size, nobs, fc_steps)
+    batched_kalman_filter_into(
+        ctx, d_ys, d_exog, d_exog_fut, nobs, params, order, batch_size, fc_steps, ws, kalman_tpb, defer_checks, ll_only
+    )
+    return ws^
+
+
+@always_inline
+def batched_kalman_filter_into(
+    ctx: DeviceContext,
+    mut d_ys: DeviceBuffer[DType.float32],
+    mut d_exog: DeviceBuffer[DType.float32],
+    mut d_exog_fut: DeviceBuffer[DType.float32],
+    nobs: Int,
+    mut params: ARIMAParams,
+    order: ARIMAOrder,
+    batch_size: Int,
+    fc_steps: Int,
+    mut ws: KalmanWorkspace,
+    kalman_tpb: Int,
+    defer_checks: Bool,
+    ll_only: Bool,
+) raises:
+    """`batched_kalman_filter_x`'s launches into the caller's workspace (made
+    by `KalmanWorkspace(ctx, order, batch_size, nobs, fc_steps)`): every cell
+    the kernels read is written by them first, so one workspace serves a
+    whole solve. With `defer_checks` nothing waits here, and the caller names
+    `ws` past its own wait."""
     var rd = order.rd()
     var r = order.r()
     var n_diff = order.n_diff()
-    var ws = KalmanWorkspace(ctx, order, batch_size, nobs, fc_steps)
     var has_exog = order.n_exog != 0
     if has_exog:
         # `:926-972`, the in-sample product, then the forecast product when
@@ -951,7 +978,6 @@ def batched_kalman_filter_x(
         )
     if not defer_checks:
         kalman_raise_info_loop(_read_info(ctx, ws.info_loop, batch_size), n_diff)
-    return ws^
 
 
 def _launch_loop_ll_only(

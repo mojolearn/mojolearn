@@ -52,6 +52,7 @@ def run_checks() raises:
     var result = _zeros(ctx, 3 * n)
     ctx.enqueue_function[compare_kernel](result.unsafe_ptr(), inputs.unsafe_ptr(), Int32(len(values)), grid_dim=((n + 255) // 256, 1, 1), block_dim=(256, 1, 1))
     ctx.synchronize()
+    _ = len(inputs)  # read by the launch drained above
     var actual = _download(ctx, result, 3 * n)
     var old_mismatch = 0
     var gemm_mismatch = 0

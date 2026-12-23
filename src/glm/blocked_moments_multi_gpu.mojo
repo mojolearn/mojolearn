@@ -175,9 +175,9 @@ def bm_centered_gram_cross_dispatch(
         shard.gram.enqueue_copy_to(dst_g)
         shard.cross.enqueue_copy_to(dst_c)
         shard.ctx.synchronize()
-    _ = shards^
     # the one-device folds, in the one-device order (Gram, then cross)
     bm_sum_fold(ctx, part_g, leaves, cells, _bp(g), 0)
     bm_sum_fold(ctx, part_c, leaves, d, _bp(c), 0)
+    _ = shards^  # the copies above run on the root's queue: past the folds' wait
     _ = part_g^
     _ = part_c^

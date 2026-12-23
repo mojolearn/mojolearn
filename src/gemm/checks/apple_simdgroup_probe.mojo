@@ -184,6 +184,7 @@ def main() raises:
         var h = List[UInt32](length=trials * 32, fill=0)
         ctx.enqueue_copy(h.unsafe_ptr(), ob)
         ctx.synchronize()
+        _ = len(ob)  # read by the copy drained above
         var cnt = List[Int](length=4, fill=0)
         var subs = 0
         for t in range(trials * 32):

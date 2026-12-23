@@ -157,6 +157,7 @@ def _launch[
         scale_word.unsafe_ptr(), Int32(0), Int32(0), no_dither,
         grid_dim=(gx, gy, 1), block_dim=(nb_block, 1, 1),
     )
+    ctx.synchronize()  # the launch above reads the word this function owns
     _ = scale_word^
 
 

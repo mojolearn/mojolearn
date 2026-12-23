@@ -192,6 +192,7 @@ def run_block_reduce(ctx: DeviceContext) raises:
     )
     download_host_into[DType.int64](ctx, d_out, h_out)
     ctx.synchronize()
+    _ = len(d_vals) + len(d_out)  # read and written by the launch and the copy drained above
     var moved = 0
     for b in range(RED_BLOCKS):
         if h_out[b] != want[b]:
@@ -252,6 +253,7 @@ def run_block_reduce(ctx: DeviceContext) raises:
     _ = h_node^
     _ = h_left^
     _ = d_node^
+    _ = len(d_left) + len(d_nleft)
     var nwrong = 0
     for nd in range(N_NODES):
         if h_nleft[nd] != want_n[nd]:

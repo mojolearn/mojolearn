@@ -1102,6 +1102,8 @@ def test_portable_fmax() raises:
     download_host_into[DType.float32](ctx, o_frl, r_frl)
     download_host_into[DType.float32](ctx, o_ftr, r_ftr)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_a) + len(d_b) + len(o_ab) + len(o_ba) + len(o_sab) + len(o_flr) + len(o_frl) + len(o_ftr)
 
     var qab = r_ab.unsafe_ptr()
     var qba = r_ba.unsafe_ptr()

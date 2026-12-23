@@ -58,6 +58,7 @@ from gemm.gemm import gemv_n
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from solver.checks.profile_dot import profile_dot_into
 from solver.impl.stats.mean import column_mean, mean_add, mean_center
+from solver.multi_gpu import DotShard
 
 
 def pre_process_data(
@@ -71,10 +72,11 @@ def pre_process_data(
     fit_intercept: Bool,
     mut ones: DeviceBuffer[DType.float32],
     mut ws: DeviceBuffer[DType.float32],
+    mut held: List[DotShard],
     plan: Int = -1,
 ) raises:
-    """`preProcessData`, unweighted. `ones`/`ws`/`plan` feed the IDENTICAL
-    arm of the two means (`solver/impl/stats/mean.mojo`)."""
+    """`preProcessData`, unweighted. `ones`/`ws`/`held`/`plan` feed the
+    IDENTICAL arm of the two means (`solver/impl/stats/mean.mojo`)."""
     if n_cols <= 0:
         raise Error(
             "Parameter n_cols: number of columns cannot be less than one"
@@ -82,9 +84,9 @@ def pre_process_data(
     if n_rows <= 1:
         raise Error("Parameter n_rows: number of rows cannot be less than two")
     if fit_intercept:
-        column_mean(ctx, mu_input, x, n_cols, n_rows, ones, ws, plan)
+        column_mean(ctx, mu_input, x, n_cols, n_rows, ones, ws, held, plan)
         mean_center(ctx, x, mu_input, n_cols, n_rows)
-        column_mean(ctx, mu_labels, labels, 1, n_rows, ones, ws, plan)
+        column_mean(ctx, mu_labels, labels, 1, n_rows, ones, ws, held, plan)
         mean_center(ctx, labels, mu_labels, 1, n_rows)
 
 
@@ -109,12 +111,13 @@ def post_process_data(
     mut mu_labels: DeviceBuffer[DType.float32],
     mut d_intercept: DeviceBuffer[DType.float32],
     mut ws_cols: DeviceBuffer[DType.float32],
+    mut held: List[DotShard],
     plan: Int = -1,
 ) raises -> Float32:
     """`postProcessData` with `fit_intercept = true`. Returns the intercept
     read from the device (`d_intercept.value(stream)`). `d_intercept` is a
     1-float device scalar the caller owns; `ws_cols` is a profile workspace
-    sized for `k = n_cols` (IDENTICAL arm)."""
+    sized for `k = n_cols` and `held` the dot's slot (IDENTICAL arm)."""
     if n_cols <= 0:
         raise Error(
             "Parameter n_cols: number of columns cannot be less than one"
@@ -123,7 +126,7 @@ def post_process_data(
         raise Error("Parameter n_rows: number of rows cannot be less than two")
     # gemm(mu_input, 1, n_cols, coef, d_intercept, 1, 1, N, N)
     comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
-        profile_dot_into(ctx, d_intercept, mu_input, coef, ws_cols, n_cols, plan)
+        profile_dot_into(ctx, d_intercept, mu_input, coef, ws_cols, n_cols, plan, held)
     else:
         gemv_n(ctx, d_intercept, mu_input, coef, 1, n_cols)
     # subtract(d_intercept, mu_labels, d_intercept, 1): in place, and Mojo

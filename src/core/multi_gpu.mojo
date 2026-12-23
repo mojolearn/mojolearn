@@ -41,6 +41,10 @@ def transfer_bytes[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceConte
     through the source context and writes it through the target context, so
     the target context's own drain covers the write. A same-device copy, and
     every copy on other vendors, stays a device copy.
+
+    A device copy waits on `source_ctx` only and may run on the target's
+    queue: the caller keeps the allocation behind `source` alive past its own
+    next wait on `target_ctx` (every caller has one).
     """
     if len(source) < cells or len(target) < cells:
         raise Error("transfer_bytes: a buffer is shorter than the copy")
@@ -75,6 +79,11 @@ def transfer_bytes[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceConte
 
 def peer_clone[dt: DType](source_ctx: DeviceContext, target_ctx: DeviceContext,
                         mut source: DeviceBuffer[dt]) raises -> DeviceBuffer[dt]:
+    """A copy of `source` on `target_ctx`. The source's context is waited on
+    here; the copy itself may run on the target's queue
+    (`enqueue_copy_to`), so THE CALLER KEEPS THE ALLOCATION BEHIND `source`
+    ALIVE PAST ITS OWN NEXT WAIT ON `target_ctx` (every caller has one). A
+    view the caller drops earlier releases nothing."""
     var target = target_ctx.enqueue_create_buffer[dt](len(source))
     target_ctx.synchronize()
     source.enqueue_copy_to(target)

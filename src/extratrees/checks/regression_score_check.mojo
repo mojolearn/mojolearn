@@ -968,6 +968,8 @@ def run_checks() raises:
     # Mojo frees a buffer at its LAST USE; the launches above read this one
     # and the loop's synchronize must come first.
     _ = d_tree_ids^
+    _ = len(d_min) + len(d_max) + len(d_missing) + len(d_merges) + len(d_minkey) + len(d_maxkey)
+    _ = len(d_data) + len(d_row_ids) + len(d_colids) + len(d_items) + len(d_wl)
 
     # ------------------------------------------------------------------
     # The host oracle, for both label planes.
@@ -1624,6 +1626,9 @@ def run_checks() raises:
     # both past the drain so the queued reads cannot outlive them, exactly as
     # `d_tree_ids`/`h_tree_ids` are held above.
     _ = e_ts^
+    _ = len(c_q) + len(c_c) + len(c_m) + len(c_l) + len(c_nu) + len(c_de) + len(c_v)
+    _ = len(e_q) + len(e_c) + len(e_m) + len(e_l) + len(e_nu) + len(e_de) + len(e_v)
+    _ = len(e_mg) + len(e_nw) + len(e_mx) + len(e_nb) + len(e_nc)
 
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     # Mojo frees at LAST USE, so without this the buffer releases above run

@@ -1784,13 +1784,13 @@ def find_optimal_split(
     score_std_dev: Float32,
     seed: UInt64,
     gathered_by_leaves: Bool,
+    mut std_word: DeviceBuffer[DType.float32],
 ) raises:
-    """The host-scalar form of `find_optimal_split_dev` (the checks, the
-    other searcher): T5 drain (lane cpu3-gbdt-a), the kernels read the
-    score-noise std dev from a device word, so this form stages it with an
-    enqueued fill (no drain) on a one-float buffer held past the launch.
-    Same value, same arithmetic."""
-    var std_word = ctx.enqueue_create_buffer[DType.float32](1)
+    """The host-scalar form of `find_optimal_split_dev` (the checks): T5
+    drain (lane cpu3-gbdt-a), the kernels read the score-noise std dev from
+    a device word, so this form stages it with an enqueued fill (no drain)
+    in `std_word`, one float of the caller's, named past its own wait. Same
+    value, same arithmetic."""
     enqueue_fill(ctx, std_word, score_std_dev)
     find_optimal_split_dev(
         ctx, binary_features, binary_feature_count, cat_features_weights,
@@ -1802,7 +1802,6 @@ def find_optimal_split(
         ), seed,
         gathered_by_leaves,
     )
-    _ = std_word^
 
 
 def find_optimal_split_dev(

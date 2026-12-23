@@ -223,6 +223,13 @@ def probe() raises:
 
     ctx.synchronize()
     _ = scale_keep^
+    # read by the launches drained above
+    _ = len(acc_scratch) + len(u32a) + len(u32b) + len(u32c) + len(u8a) + len(f32a) + len(f32b) + len(f32c)
+    _ = len(scan_ids) + len(scan_onehot) + len(f32d) + len(folds) + len(fold_off) + len(grp_off) + len(grp_size)
+    _ = len(cindex) + len(p_off) + len(p_size) + len(p_ids) + len(stats_buf) + len(sums)
+    _ = len(hb_folds) + len(hb_fold_off) + len(hb_grp_off) + len(hb_grp_size) + len(hb_cindex) + len(hb_poff)
+    _ = len(hb_psize) + len(hb_pids) + len(hb_stats) + len(hb_sums) + len(hb_acc)
+    _ = len(ci) + len(li) + len(spf) + len(spb) + len(sfl) + len(idx) + len(lids) + len(poff) + len(psz)
 
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     # Mojo frees at LAST USE, so without this the buffer releases above run

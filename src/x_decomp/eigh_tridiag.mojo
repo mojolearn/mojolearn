@@ -652,16 +652,68 @@ def _td_grid(count: Int, tpb: Int) -> Int:
     return (count + tpb - 1) // tpb if count > 0 else 1
 
 
+@always_inline
+def td_pad(words: Int) -> Int:
+    """A scratch part's words rounded up to 64 (256 bytes): the parts of one
+    scratch buffer start where a buffer of their own would."""
+    return (words + 63) // 64 * 64
+
+
+@always_inline
+def _td_npan(n: Int) -> Int:
+    """The back-transform's panels (n - 1 reflectors, TD_NB a panel)."""
+    return (n - 1 + TD_NB - 1) // TD_NB
+
+
+struct EighTdScratch(Movable):
+    """`eigh_td_enqueue`'s scratch for an n x n solve, one buffer, the n x n
+    work copy a caller may consume at `work`. The CALLER's: its launches read
+    it until the caller's own wait. Solves queued one after another may share
+    one (they run in queue order)."""
+
+    var words: DeviceBuffer[DType.float32]
+    var ws_blk: Int
+    var ws_gemm: Int
+    var work: Int
+
+    def __init__(out self, ctx: DeviceContext, n: Int) raises:
+        # EIGH_TD_IDN: the block-update scratch and the plain GEMM scratch
+        # (one float each on the FAST route, never read)
+        var blk = 1
+        var gemm = 1
+        comptime if EIGH_TD_IDN:
+            var sized = _td_idn_workspace(n)
+            blk = sized[0]
+            gemm = sized[1]
+        var pk = td_pad(n * 2 * TD_NB if EIGH_TD_IDN else 1)
+        var yb = td_pad(n * TD_NB if EIGH_TD_IDN else 1)
+        var at = (
+            2 * td_pad(n * TD_NB) + 9 * td_pad(n) + td_pad(2 * TD_NB) + 2 * td_pad(_td_grid(n, TD_TPB)) + 2 * pk
+            + td_pad(blk) + td_pad(gemm) + td_pad(4 * n * n)
+            + td_pad(1 if EIGH_TD_IDN else TD_KSPLIT * TD_NB * n) + td_pad(TD_NB * n) + 2 * yb
+            + 2 * td_pad(_td_npan(n) * TD_NB * TD_NB)
+        )
+        self.ws_blk = blk
+        self.ws_gemm = gemm
+        self.work = at
+        self.words = ctx.enqueue_create_buffer[DType.float32](at + n * n)
+
+    @always_inline
+    def part(self, mut at: Int, words: Int) raises -> DeviceBuffer[DType.float32]:
+        """The next `words` words as a view (it frees nothing)."""
+        var start = at
+        at += td_pad(words)
+        return self.words.create_sub_buffer[DType.float32](start, words)
+
+
+@always_inline
+def _td_fp(buf: DeviceBuffer[DType.float32]) -> F32Ptr:
+    return F32Ptr(unsafe_from_address=Int(buf.unsafe_ptr()))
+
+
 def td_solve_enqueue(
-    ctx: DeviceContext,
-    mut dd: DeviceBuffer[DType.float32],
-    mut ee: DeviceBuffer[DType.float32],
-    mut info: DeviceBuffer[DType.float32],
-    mut wh: DeviceBuffer[DType.float32],
-    mut wl: DeviceBuffer[DType.float32],
-    mut w: DeviceBuffer[DType.float32],
-    mut z: DeviceBuffer[DType.float32],
-    n: Int,
+    ctx: DeviceContext, dd: F32Ptr, ee: F32Ptr, info: F32Ptr, wh: F32Ptr, wl: F32Ptr, w: F32Ptr, z: F32Ptr,
+    n: Int, scratch: F32Ptr,
 ) raises:
     """Stages 2 and 3 on a tridiagonal T (diagonal dd, off-diagonal ee):
     `td_bisect_kernel`, `td_gap_kernel`, `td_vec_kernel`, enqueued only. On
@@ -669,30 +721,16 @@ def td_solve_enqueue(
     the unit vectors in columns (not sign flipped), info[2] != 0 a refusal;
     `info` (4 floats) must be zeroed and wh, wl hold n floats. Shared by
     `eigh_td_enqueue` and the executor op x_decomp/eigh_ops.mojo
-    `eigh_op_tridiag`; the twisted factorization's D+ / D- scratch (4 n^2
-    floats) is released in stream order."""
+    `eigh_op_tridiag`; `scratch` is the twisted factorization's D+ / D-
+    (4 n^2 floats), the caller's until its own wait."""
     var g = _td_grid(n, TD_EIG_TPB)
-    ctx.enqueue_function[td_bisect_kernel](
-        dd.unsafe_ptr(), ee.unsafe_ptr(), info.unsafe_ptr(), wh.unsafe_ptr(), wl.unsafe_ptr(), Int32(n),
-        grid_dim=g, block_dim=TD_EIG_TPB,
-    )
-    ctx.enqueue_function[td_gap_kernel](
-        wh.unsafe_ptr(), wl.unsafe_ptr(), info.unsafe_ptr(), w.unsafe_ptr(), Int32(n),
-        grid_dim=g, block_dim=TD_EIG_TPB,
-    )
-    var dph = ctx.enqueue_create_buffer[DType.float32](n * n)
-    var dpl = ctx.enqueue_create_buffer[DType.float32](n * n)
-    var dmh = ctx.enqueue_create_buffer[DType.float32](n * n)
-    var dml = ctx.enqueue_create_buffer[DType.float32](n * n)
+    ctx.enqueue_function[td_bisect_kernel](dd, ee, info, wh, wl, Int32(n), grid_dim=g, block_dim=TD_EIG_TPB)
+    ctx.enqueue_function[td_gap_kernel](wh, wl, info, w, Int32(n), grid_dim=g, block_dim=TD_EIG_TPB)
+    var nn = n * n
     ctx.enqueue_function[td_vec_kernel](
-        dd.unsafe_ptr(), ee.unsafe_ptr(), info.unsafe_ptr(), wh.unsafe_ptr(), wl.unsafe_ptr(),
-        dph.unsafe_ptr(), dpl.unsafe_ptr(), dmh.unsafe_ptr(), dml.unsafe_ptr(), z.unsafe_ptr(), Int32(n),
+        dd, ee, info, wh, wl, scratch, scratch + nn, scratch + 2 * nn, scratch + 3 * nn, z, Int32(n),
         grid_dim=g, block_dim=TD_EIG_TPB,
     )
-    _ = dph^
-    _ = dpl^
-    _ = dmh^
-    _ = dml^
 
 
 def eigh_td_enqueue(
@@ -702,6 +740,7 @@ def eigh_td_enqueue(
     mut dz: DeviceBuffer[DType.float32],
     mut dw: DeviceBuffer[DType.float32],
     mut dinfo: DeviceBuffer[DType.float32],
+    mut scratch: EighTdScratch,
 ) raises:
     """The four stages on the symmetric n x n matrix in `da` (overwritten:
     reflectors below the diagonal), ENQUEUED: nothing is read back. In
@@ -716,34 +755,33 @@ def eigh_td_enqueue(
     (one drain per solve); the back-transform now runs whatever the
     refusal word says (its O(n^3) is wasted only on a refusal) so the
     choice is the device's. The TD_SYNC_PANELS waits stay: they read
-    nothing and only bound a command buffer's length."""
+    nothing and only bound a command buffer's length. Lane w697d: every
+    temporary is a view of the caller's `scratch`, which the caller names
+    past its own wait (they were buffers of this function, released with
+    its launches still queued); the views carve it in the order
+    `EighTdScratch` counts."""
     var nref = n - 1
-    var dV = ctx.enqueue_create_buffer[DType.float32](n * TD_NB)
-    var dW = ctx.enqueue_create_buffer[DType.float32](n * TD_NB)
-    var dvv = ctx.enqueue_create_buffer[DType.float32](n)
-    var dy = ctx.enqueue_create_buffer[DType.float32](n)
-    var dtv = ctx.enqueue_create_buffer[DType.float32](2 * TD_NB)
-    var dtau = ctx.enqueue_create_buffer[DType.float32](n)
-    var ddd = ctx.enqueue_create_buffer[DType.float32](n)
-    var dee = ctx.enqueue_create_buffer[DType.float32](n)
+    var at = 0
+    var dV = scratch.part(at, n * TD_NB)
+    var dW = scratch.part(at, n * TD_NB)
+    var dvv = scratch.part(at, n)
+    var dy = scratch.part(at, n)
+    var dtv = scratch.part(at, 2 * TD_NB)
+    var dtau = scratch.part(at, n)
+    var ddd = scratch.part(at, n)
+    var dee = scratch.part(at, n)
     enqueue_fill(ctx, dee, Float32(0.0))
-    var dx = ctx.enqueue_create_buffer[DType.float32](n)
-    var dpb = ctx.enqueue_create_buffer[DType.float32](n)
-    var dpart = ctx.enqueue_create_buffer[DType.float32](_td_grid(n, TD_TPB))
-    var dpart2 = ctx.enqueue_create_buffer[DType.float32](_td_grid(n, TD_TPB))
+    var dx = scratch.part(at, n)
+    var dpb = scratch.part(at, n)
+    var dpart = scratch.part(at, _td_grid(n, TD_TPB))
+    var dpart2 = scratch.part(at, _td_grid(n, TD_TPB))
     # EIGH_TD_IDN: the packed [V | W] / [W | V] operands (n x 2 TD_NB each),
     # the block-update scratch and the plain GEMM scratch (one float each
     # on the FAST route, never read)
-    var ws_blk = 1
-    var ws_gemm = 1
-    comptime if EIGH_TD_IDN:
-        var sized = _td_idn_workspace(n)
-        ws_blk = sized[0]
-        ws_gemm = sized[1]
-    var dP1 = ctx.enqueue_create_buffer[DType.float32](n * 2 * TD_NB if EIGH_TD_IDN else 1)
-    var dP2 = ctx.enqueue_create_buffer[DType.float32](n * 2 * TD_NB if EIGH_TD_IDN else 1)
-    var dws = ctx.enqueue_create_buffer[DType.float32](ws_blk)
-    var dgw = ctx.enqueue_create_buffer[DType.float32](ws_gemm)
+    var dP1 = scratch.part(at, n * 2 * TD_NB if EIGH_TD_IDN else 1)
+    var dP2 = scratch.part(at, n * 2 * TD_NB if EIGH_TD_IDN else 1)
+    var dws = scratch.part(at, scratch.ws_blk)
+    var dgw = scratch.part(at, scratch.ws_gemm)
     var ap = F32Ptr(unsafe_from_address=Int(da.unsafe_ptr()))
     # the GUARD=False block updates never read `info`; any Int32-typed pointer
     var no_info = I32Ptr(unsafe_from_address=Int(da.unsafe_ptr()))
@@ -827,21 +865,23 @@ def eigh_td_enqueue(
             ctx.synchronize()
     # 2. eigenvalues
     enqueue_fill(ctx, dinfo, Float32(0.0))
-    var dwh = ctx.enqueue_create_buffer[DType.float32](n)
-    var dwl = ctx.enqueue_create_buffer[DType.float32](n)
+    var dwh = scratch.part(at, n)
+    var dwl = scratch.part(at, n)
+    var dpm = scratch.part(at, 4 * n * n)
     # 3. eigenvectors of T (lane n7-device-linalg-ops: stages 2 and 3 are
     # the executor's tridiagonal op's launches, `td_solve_enqueue`; the
     # drain between them read nothing and is gone)
-    td_solve_enqueue(ctx, ddd, dee, dinfo, dwh, dwl, dw, dz, n)
+    td_solve_enqueue(ctx, _td_fp(ddd), _td_fp(dee), _td_fp(dinfo), _td_fp(dwh), _td_fp(dwl), _td_fp(dw), _td_fp(dz),
+                     n, _td_fp(dpm))
     # 4. V = Q Z
-    var dS = ctx.enqueue_create_buffer[DType.float32](1 if EIGH_TD_IDN else TD_KSPLIT * TD_NB * n)
-    var dS2 = ctx.enqueue_create_buffer[DType.float32](TD_NB * n)
+    var dS = scratch.part(at, 1 if EIGH_TD_IDN else TD_KSPLIT * TD_NB * n)
+    var dS2 = scratch.part(at, TD_NB * n)
     # EIGH_TD_IDN: the packed Y (n x TD_NB) and S = Y^T Z (TD_NB x n)
-    var dY = ctx.enqueue_create_buffer[DType.float32](n * TD_NB if EIGH_TD_IDN else 1)
-    var dS32 = ctx.enqueue_create_buffer[DType.float32](TD_NB * n if EIGH_TD_IDN else 1)
-    var npan = (nref + TD_NB - 1) // TD_NB
-    var dG = ctx.enqueue_create_buffer[DType.float32](npan * TD_NB * TD_NB)
-    var dT = ctx.enqueue_create_buffer[DType.float32](npan * TD_NB * TD_NB)
+    var dY = scratch.part(at, n * TD_NB if EIGH_TD_IDN else 1)
+    var dS32 = scratch.part(at, TD_NB * n if EIGH_TD_IDN else 1)
+    var npan = _td_npan(n)
+    var dG = scratch.part(at, npan * TD_NB * TD_NB)
+    var dT = scratch.part(at, npan * TD_NB * TD_NB)
     # Reflectors and tau are immutable after tridiagonalization. Prepare all
     # panel factors together, preserving every row's arithmetic order.
     ctx.enqueue_function[td_gram_kernel](
@@ -900,28 +940,4 @@ def eigh_td_enqueue(
         if done % TD_SYNC_PANELS == 0:
             ctx.synchronize()
         p -= 1
-    # the scratch below is released in stream order (no closing drain)
-    _ = dS^
-    _ = dS2^
-    _ = dY^
-    _ = dS32^
-    _ = dP1^
-    _ = dP2^
-    _ = dws^
-    _ = dgw^
-    _ = dG^
-    _ = dT^
-    _ = dV^
-    _ = dW^
-    _ = dvv^
-    _ = dy^
-    _ = dtv^
-    _ = dtau^
-    _ = ddd^
-    _ = dee^
-    _ = dx^
-    _ = dpb^
-    _ = dpart^
-    _ = dpart2^
-    _ = dwh^
-    _ = dwl^
+    # no closing drain: the views above free nothing, `scratch` is the caller's
