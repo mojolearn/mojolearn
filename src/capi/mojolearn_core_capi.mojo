@@ -6036,7 +6036,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     for k in range(len(parts)):  # small-loop(the names of one list value)
                         names.append(String(parts[k]))
                     _ = joined.byte_length()  # the slices above read it
-                if len(names) > 0 or (count > 0 and name_text != 0):
+                if count > 0 and (names_desc != 0 or name_text != 0):  # (a description of no names is refused too)
                     if len(names) != count:
                         return _Named.refused(what + ": " + named[i] + " is a list of " + String(count)
                             + " (name, estimator) pairs with " + String(len(names)) + " names")
