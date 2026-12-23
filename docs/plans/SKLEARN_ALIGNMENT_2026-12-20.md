@@ -95,7 +95,7 @@ B.0 / C.1 as a placement difference.
 | `OPTICS` | have: estimator `OPTICS` (exported: top level, `cluster`) `core/schema/xcluster.json:473`; |
 | `AffinityPropagation` | have: estimator `AffinityPropagation` (exported: top level, `cluster`) `core/schema/xcluster.json:660`; |
 | `AgglomerativeClustering` | have: estimator `AgglomerativeClustering` (exported: top level, `cluster`) `core/schema/hierarchy.json:8`; |
-| `Birch` | written (lane w735, not yet run): `core/schema/hierarchy.json`, `hierarchy/cf_tree.mojo`; |
+| `Birch` | written (lane w735, not yet run): `core/schema/hierarchy.json`, `hierarchy/cf_tree.mojo`; `root_` and `dummy_leaf_` (the Python node objects of its tree) are not offered: the leaves' centroids are `subcluster_centers_`; |
 | `BisectingKMeans` | have: estimator `BisectingKMeans` (exported: top level, `cluster`) `core/schema/xcluster.json:194`; |
 | `FeatureAgglomeration` | written (lane w735, not yet run): `core/schema/hierarchy.json` over `AgglomerativeClustering`'s rows; |
 | `KMeans` | have: estimator `KMeans` (exported: top level, `cluster`) `core/schema/kmeans.json:8`; |
