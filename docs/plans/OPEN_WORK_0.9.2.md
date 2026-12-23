@@ -523,6 +523,41 @@ answer int64. Not in either lane's list, in scipy.signal and not served: `iirnot
 `firwin_2d`, `vectorstrength`, `find_peaks_cwt`, `choose_conv_method`, `place_poles`, `dfreqresp`, `dbode`,
 `symiirorder1`, `symiirorder2`, `cspline1d`, `qspline1d` and the B-spline names, `ShortTimeFFT`, `whittaker_henderson`.
 
+scipy.interpolate (lane w764, 2026-12-23; written, NOT compiled or run): 39 functions over one entry table,
+`mojolearn.interpolate.functions.v1` (`src/interpolate/`, the decomposition unit; `functions/interpolate_functions.json`,
+`interpolate_splines.json`, `interpolate_fields.json`): lines, cubic pieces and the calculus of a piecewise polynomial,
+B-splines and their fits (the equations by linalg.solve_banded's and solveh_banded's launches), one polynomial, the
+grid, the nearest point, radial basis functions. One body for both columns, float64, everything after the checks on the
+column asked for. Left, each with what it needs:
+(1) THE OBJECTS (`CubicSpline(x, y)(t)`, `BSpline`, `interp1d` ..) in the language packages: a thin class that holds what
+a fit answers (c and x, or t, c and k) and calls ppoly / bspline / the calculus; packaging in the adapter templates.
+(2) `LinearNDInterpolator`, `CloughTocher2DInterpolator` and griddata's 'linear' / 'cubic' in two and more dimensions,
+refused in words. The product's Delaunay body (`x_neighbors/spatial_exact.mojo` and `spatial_par.mojo`) finds the EDGES of
+2-D float32 points, no triangles and no point location. Design for the linear one, in any dimension D and without a
+stored triangulation: the simplex that holds a point q is the facet of the lifted points' (p, |p|^2) lower hull under q,
+which is the optimal basis of the small linear program max a.q + b with a.p_i + b <= |p_i|^2 for every i: D + 1 unknowns,
+one constraint a data point. One thread a point asked for: from the basis of the last pivot, scan the n constraints
+for the most violated one (ties to the lower row, the signs by `spatial_exact.mojo`'s exact integers), exchange, end
+when none is; unbounded means outside the hull (fill_value). The answer is the barycentric combination of the basis. A
+tie rule for cocircular points must be fixed (the lowest row index), as SciPy's is Qhull's. The 2-D cubic one needs the
+triangles of every vertex for its gradients first: triangles from the edges' sorted fans (`spatial_par.mojo`), then
+SciPy's gradient iteration (`_interpnd` estimate_gradients_2d_global, a stated number of sweeps, Jacobi order) and the
+Clough-Tocher split, a cell a point.
+(3) `make_lsq_spline(method='qr')`, SciPy's default: a banded QR of the observation matrix (Givens rotations a row, one
+chain a system: `structured_cells.mojo`'s teams). 'norm-eq' is the default here and 'qr' is refused.
+(4) Periodic B-splines: `make_interp_spline(bc_type='periodic')`, `splrep(per=1)`, `insert(per=1)`: a cyclic banded solve
+(the condensed form that cubic_spline's periodic end runs, with k columns taken out for one).
+(5) `approximate_taylor_polynomial` (deprecated in SciPy, its argument a function: a saved program evaluated at the
+Chebyshev points, then krogh_interpolate), and the names no lane was given: `AAA`, `FloaterHormannInterpolator`,
+`generate_knots`, `make_splrep`, `make_splprep`, `splprep`, `NdBSpline`, `NdPPoly`, `Rbf`, the bivariate and spherical splines.
+(6) Complex values, which SciPy's PPoly, BSpline, interp1d and interpn take: two real calls serve them today.
+(7) `optimize/quad_cells.mojo` `_ppoly` (interpolate.ppoly) and `core/spline_cells.mojo` `pw_segment` / `pw_horner` are the
+same search and Horner steps: the first is to call the second (lane w763 held the file).
+(8) On the host for a GPU request: the sort of places out of order (reported by a notice), the float32 rows that the
+neighbour search takes (`field_entry.mojo` `_narrow`: the search's own request is host rows), a design matrix's rows
+into CSR arrays. (9) A radial system is full in the banded solver's storage, three times a full matrix's words: a full
+LU in float64 words would take a third of the memory.
+
 ## E2. A name runs what it names; where a call ran (lane w749, 2026-12-23; AGENTS.md part 2 of that name)
 
 The inventory is `~/mojolearn-evidence/w749/inventory.tsv` (every method-like parameter and every host body of lanes

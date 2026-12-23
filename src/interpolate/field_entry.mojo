@@ -411,16 +411,21 @@ def _nearest(points: InterpArray, n: Int, d: Int, asked: InterpArray, count: Int
     var shift = List[Float64](length=d, fill=0.0)
     var scale = List[Float64](length=d, fill=1.0)
     if rescale:
-        var p = FnF64Ptr(unsafe_from_address=points.address)
-        for e in range(d):  # admission: the range of each coordinate
+        var points_at = points.address
+        var shift_at = Int(shift.unsafe_ptr())
+        var scale_at = Int(scale.unsafe_ptr())
+
+        def coordinate(e: Int) {imm points_at, imm shift_at, imm scale_at, imm n, imm d}:
+            var p = FnF64Ptr(unsafe_from_address=points_at)
             var low = p[e]
             var high = p[e]
-            for i in range(1, n):
+            for i in range(1, n):  # parallel: this task's coordinate
                 low = min(low, p[i * d + e])
                 high = max(high, p[i * d + e])
-            shift[e] = low
-            if high > low:
-                scale[e] = high - low
+            FnF64Ptr(unsafe_from_address=shift_at)[e] = low
+            FnF64Ptr(unsafe_from_address=scale_at)[e] = high - low if high > low else 1.0
+
+        host_parallelize(coordinate, d, 2 * n * d)
     var rows = _narrow(points.address, n, d, shift, scale)
     var wanted = _narrow(asked.address, count, d, shift, scale)
     var far = List[Float32](length=count * k, fill=Float32(0))

@@ -1318,6 +1318,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
   programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.ppoly` evaluates its
   solution, or any piecewise polynomial of `PPoly`'s form, and its derivatives.
+- **`mojolearn.interpolate`**, SciPy's interpolation in float64, on the CPU or the GPU: `interp1d` and numpy's `interp`;
+  the fits `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator` and `cubic_hermite_spline`, which answer the pieces
+  that `ppoly` evaluates, and the derivatives, integrals and roots of such pieces; B-splines (`bspline`, `splev`, `splder`,
+  `splantider`, `splint`, `sproot`, `spalde`, `insert`) and their fits (`make_interp_spline`, `make_lsq_spline`,
+  `make_smoothing_spline`, `splrep`, `univariate_spline`); `barycentric_interpolate`, `krogh_interpolate`, `lagrange`, `pade`;
+  `interpn` on a rectangular grid; `griddata`, `nearest_nd_interpolator` and `rbf_interpolator` for scattered points.
 - **`integrate.odeint`**, SciPy's older signature and form of answer, on `solve_ivp`'s BDF method.
 - **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
   the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
