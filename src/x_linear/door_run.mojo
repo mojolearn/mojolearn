@@ -103,12 +103,17 @@ def xl_run_fit_ints(header: List[Int], ip: List[Int]) -> List[Int]:
 
 def xl_run_fit(entry: NativeDescriptorCall, algo: Int, x_addr: Int, x_size: Int, n: Int, d: Int, y_addr: Int,
                y_size: Int, ip: List[Int], fp: List[Float64], n_out: Int, n_fw: Int, n_iw: Int,
-               out_addr: Int) raises -> Int:
+               out_addr: Int, kept: Int = 0) raises -> Int:
     """One XL_OP_FIT call into the `n_out` float32 words at `out_addr`.
     `y_addr` addresses `y_size` 32-bit target words (the caller substitutes
-    one zero word when there are none)."""
+    one zero word when there are none). `kept` (lane w708c; 0: none): the fold
+    X word of the slot that keeps Ridge's leave-one-out predictions on a GPU
+    column (XL_FIT_A_KEPT)."""
     var header: List[Int] = [algo, n, d, x_size, y_size, n_out, max(n_fw, 1), max(n_iw, 1), len(ip), len(fp)]
-    return native_descriptor_call(entry, XL_OP_FIT, [x_addr, y_addr, out_addr], xl_run_fit_ints(header, ip), fp)
+    var addresses: List[Int] = [x_addr, y_addr, out_addr]
+    if kept != 0:
+        addresses.append(kept)
+    return native_descriptor_call(entry, XL_OP_FIT, addresses, xl_run_fit_ints(header, ip), fp)
 
 
 def xl_run_fit_fold(entry: NativeDescriptorCall, algo: Int, base_id: Int, base_rows: Int, index_id: Int, n: Int,
@@ -656,6 +661,8 @@ struct XlFitRequest(Movable):
     var base_id: Int
     var base_rows: Int
     var index_id: Int
+    #: XL_OP_FIT's fourth address (lane w708c; 0: none): the slot that keeps Ridge's leave-one-out predictions
+    var kept: Int
 
     def __init__(out self, entry: NativeDescriptorCall, algo: Int, x: Int, x_size: Int, n: Int, d: Int, y: Int,
                  y_size: Int, var ip: List[Int], var fp: List[Float64], n_out: Int, n_fw: Int, n_iw: Int, dst: Int,
@@ -678,6 +685,7 @@ struct XlFitRequest(Movable):
         self.base_id = base_id
         self.base_rows = base_rows
         self.index_id = index_id
+        self.kept = 0
 
 
 def xl_fit_run(request: XlFitRequest) raises -> Tuple[Int, Int]:
@@ -688,7 +696,8 @@ def xl_fit_run(request: XlFitRequest) raises -> Tuple[Int, Int]:
                                request.n, request.d, request.y, request.y_size, request.ip, request.fp,
                                request.n_out, request.n_fw, request.n_iw, request.dst)
     _ = xl_run_fit(request.entry, request.algo, request.x, request.x_size, request.n, request.d, request.y,
-                   request.y_size, request.ip, request.fp, request.n_out, request.n_fw, request.n_iw, request.dst)
+                   request.y_size, request.ip, request.fp, request.n_out, request.n_fw, request.n_iw, request.dst,
+                   request.kept)
     return (0, 0)
 
 
@@ -889,6 +898,12 @@ struct XlRidgeCvRequest(Movable):
     #: The split path's `scoring` (lane w708a, x_linear/ridge_scoring.mojo): one resolved scorer in place of the R^2;
     #: empty (no allocation) for the default.
     var scorer: List[XlRidgeScorer]
+    #: The plain fit with RIDGE_LOO_PREDICT (lane w708c; 0: none): the fold X word of the slot that keeps the
+    #: predictions on a GPU column (`dst` then holds the fit's other words only)
+    var kept: Int
+    #: The split path's route (lane w708c): on a GPU column that ships the resident store each split's predictions stay
+    #: in a slot and its scores are read there (`XlScoredSide`); a host route otherwise
+    var route: DeviceRoute
 
     def __init__(out self, entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
                  fit_intercept: Bool, var alphas: List[Float64], dst: Int, folds: Int, scores: Int, means: Int,
@@ -914,6 +929,8 @@ struct XlRidgeCvRequest(Movable):
         self.per_target = False
         self.columns = 0
         self.scorer = List[XlRidgeScorer]()
+        self.kept = 0
+        self.route = DeviceRoute(0)
 
 
 def xl_ridge_out(d: Int, grid: Int, targets: Int = 1) -> Int:
@@ -946,7 +963,7 @@ def xl_ridge_singular(dst: Int, d: Int, grid: Int, targets: Int = 1) -> Bool:
 
 def _xl_ridge_run(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, weighted: Bool,
                   fit_intercept: Bool, alphas: List[Float64], dst: Int, loo: Int = RIDGE_LOO_NONE, targets: Int = 1,
-                  per_target: Bool = False) raises:
+                  per_target: Bool = False, kept_at: Int = 0) raises:
     """`_ridge_run(est, a, n, d, Y, T, alphas, sample_weight)`: `targets`
     targets (n x T words at `y`, the weights after them), the alphas' Gram
     solves, into the `xl_ridge_out(d, len(alphas), T)` words at `dst`.
@@ -954,16 +971,17 @@ def _xl_ridge_run(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, y: Int, w
     writes n x T x A words more, every sample's leave-one-out error, and
     RIDGE_LOO_PREDICT its prediction there
     (x_linear/ridge.mojo `ridge_cv_at`); `per_target`, alpha_per_target:
-    then 2 T words, `xl_ridge_per_target_at`."""
+    then 2 T words, `xl_ridge_per_target_at`. `kept_at` (lane w708c; 0:
+    none): RIDGE_LOO_PREDICT's predictions stay in that slot, not in `dst`."""
     var grid = len(alphas)
     var ip: List[Int] = [targets, 1 if fit_intercept else 0, grid, 1 if weighted else 0, 0, loo]
     if per_target:
         ip.append(1)  # RIDGE_IP_PER_TARGET
     var sz = xl_ridge_cv_sizes(n, d, grid, targets)
-    var kept = loo == RIDGE_LOO_KEEP or loo == RIDGE_LOO_PREDICT
+    var kept = (loo == RIDGE_LOO_KEEP or loo == RIDGE_LOO_PREDICT) and kept_at == 0
     var n_res = sz.out + (n * targets * grid if kept else 0) + (2 * targets if per_target else 0)
     _ = xl_run_fit(entry, ALGO_RIDGE, x, n * d, n, d, y, (targets + 1) * n if weighted else targets * n, ip, alphas,
-                   n_res, sz.fw, sz.iw, dst)
+                   n_res, sz.fw, sz.iw, dst, kept_at)
 
 
 def xl_ridge_cv_plain_run(request: XlRidgeCvRequest) raises:
@@ -971,7 +989,7 @@ def xl_ridge_cv_plain_run(request: XlRidgeCvRequest) raises:
     error; with `request.per_target`, each target's own choice)."""
     _xl_ridge_run(request.entry, request.x, request.n, request.d, request.y, request.weighted,
                   request.fit_intercept, request.alphas, request.dst, request.loo, request.targets,
-                  request.per_target)
+                  request.per_target, request.kept)
 
 
 def xl_ridge_target_columns(y: Int, n: Int, targets: Int, dst: Int):
