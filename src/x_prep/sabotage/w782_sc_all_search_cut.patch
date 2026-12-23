@@ -1,0 +1,13 @@
+diff --git a/x_prep/scorecard.mojo b/x_prep/scorecard.mojo
+--- a/x_prep/scorecard.mojo
++++ b/x_prep/scorecard.mojo
+@@ -86,7 +86,8 @@
+ #: the turns of one trend's `_dp_all` (max_pvalue_policy 'all'). A turn reads at most 2 max_n_prebins states of the
+ #: table, so a feature's unit is bounded whatever the data; the count is of steps, never of time, so every column
+ #: stops at the same one
+-comptime SC_ALL_VISITS = 1 << 20
++# SABOTAGE w782-woe-search-cut (lane w782): the search of all pairs stops after its first turn
++comptime SC_ALL_VISITS = 1
+
+ # the binning plan words (q, Int32): the request's integers of SC_OP_BIN_FIT (x_prep/scorecard_table.mojo)
+ comptime SCQ_N = 0

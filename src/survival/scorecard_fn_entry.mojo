@@ -89,7 +89,7 @@ from x_prep.scorecard import (
     SC_KIND_NUMERIC, SC_KIND_CATEGORICAL, SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_TREND, SCO_NCAT, SCO_NVALID,
     SCO_NPREBINS, SCO_HEAD, SCF_IV, SCF_JS, SCF_HEAD, SC_METRIC_INDICES, SC_METRIC_SCORE, SC_SCALE_PDO_ODDS,
     SC_SCALE_MIN_MAX, SC_SCALE_NONE, SC_KS_TWO_SIDED, SC_KS_LESS, SC_KS_GREATER, SC_KS_AUTO, SC_KS_OI, SC_KS_OF,
-    SC_LOGIT_SCALARS, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_TREND_PEAK,
+    SC_LOGIT_SCALARS, SC_STATUS_OPTIMAL, SC_STATUS_INFEASIBLE, SC_STATUS_FEASIBLE, SC_STATUS_UNKNOWN, SC_TREND_ASCENDING, SC_TREND_DESCENDING, SC_TREND_PEAK,
     SC_TREND_VALLEY, SC_TREND_AUTO, SC_TREND_AUTO_ASC_DESC, SC_PSI_GIVEN, sc_rows, sc_oi_stride, sc_of_stride,
     sc_psi_oi_stride, sc_psi_of_stride,
 )
@@ -528,6 +528,10 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
             status.append(String("OPTIMAL"))
         elif st == SC_STATUS_INFEASIBLE:
             status.append(String("INFEASIBLE"))
+        elif st == SC_STATUS_FEASIBLE:
+            status.append(String("FEASIBLE"))
+        elif st == SC_STATUS_UNKNOWN:
+            status.append(String("UNKNOWN"))
         else:
             status.append(String("NO_VALUES"))
         trends.append(_trend_name(Int(outi[j * oi + SCO_TREND])))
