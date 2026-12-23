@@ -485,6 +485,10 @@ def msel_spec_sides_targets(spec: MselSplitSpec, n: Int, y: Int, given: Int, giv
         # the splitter door's refusal (model_selection/split_member.mojo): the codes below would read y's first n words
         raise Error("ValueError: Supported target types are: ('binary', 'multiclass'). Got a 2-D y of "
                     + String(columns) + " columns instead.")
+    if y == 0 and given == 0:
+        # lane w734: a fit without y (GraphicalLassoCV) has no labels to code
+        raise Error("ValueError: a stratified cv splitter reads y, and this fit has none; give a splitter of the rows "
+                    + "alone (KFold, ShuffleSplit)")
     var coded = msel_target_codes_run(y, n, given, given_dtype)
     var sides = msel_spec_sides(spec, n, Int(coded.codes.unsafe_ptr()), coded.m, groups)
     _ = len(coded.codes)  # the plans and fills read the codes through their address
