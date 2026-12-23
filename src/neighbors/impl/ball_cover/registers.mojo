@@ -1437,7 +1437,8 @@ def rbc_eps_pass_max_k(
         grid_dim=((n_queries + RBC_QPB - 1) // RBC_QPB, 1, 1),
         block_dim=(RBC_TPB, 1, 1),
     )
-    rbc_max_reduce_launch(ctx, scratch, vd, n_queries)
+    # the partial maxima sit in `adj_ia` (n_queries + 1 words), which the scan below overwrites
+    rbc_max_reduce_launch(ctx, scratch, vd, n_queries, adj_ia)
     ctx.synchronize()
 
     var h = ctx.enqueue_create_host_buffer[DType.int32](1)

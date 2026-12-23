@@ -583,6 +583,7 @@ def _tree_shap_values_on(ctx: DeviceContext, mut fo: _Forest, mut cover: DeviceB
     _check_meta(ctx, fo.meta, 0)
     _ = buf^
     _ = dx^
+    _ = dphi^  # the queued download reads it: named past `_check_meta`'s synchronize
 
 
 #: the interaction fold's units per chunk at most (the diagonal's are n x d x k)

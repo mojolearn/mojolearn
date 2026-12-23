@@ -1042,8 +1042,9 @@ their code branches on is this Bool.
         # scalar comes back. It sits inside the mask.vertexdeg window below
         # exactly as it sits inside their nvtx VertexDeg range (:255-296).
         if sparse_rbc_mode and not skip_dead_reads:
+            # `rbc_sc` (n_rows words) is the index build's scratch, free since: the partial maxima sit in it
             rbc_max_reduce_launch(
-                ctx, rbc_mk_scratch, vd, n_points
+                ctx, rbc_mk_scratch, vd, n_points, rbc_sc
             )
             ctx.synchronize()
             ctx.enqueue_copy(
