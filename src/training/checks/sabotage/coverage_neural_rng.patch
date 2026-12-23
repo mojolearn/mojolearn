@@ -1,6 +1,6 @@
 --- a/core/philox_neural.mojo
 +++ b/core/philox_neural.mojo
-@@ -308,6 +308,8 @@
+@@ -309,6 +309,8 @@
          ctx.synchronize()
          ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
          ctx.synchronize()
@@ -9,7 +9,7 @@
          _ = out_buf^
          _ = in_buf^
          return n
-@@ -363,4 +365,6 @@
+@@ -364,4 +366,6 @@
          neural_rng_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9)
 
      host_launch(_launch_1, launch_count(((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1), (NRNG_TPB, 1, 1)), 0)

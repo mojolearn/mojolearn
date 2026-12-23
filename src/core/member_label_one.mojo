@@ -21,12 +21,12 @@ from std.memory import bitcast
 from core.member_abi import MemberPlan, MEMBER_I64
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_labels_types import MemberLabels
+# the fit option word of a nested RidgeClassifierCV that holds the label 1's word (a leaf its member reads)
+from core.member_label_one_slot import MEMBER_LABEL_ONE_WORD
 from core.nan_canon import nan_f64
 
 #: RidgeClassifierCV's kind word (x_linear/xlinear_member.mojo XL_MEMBER_RIDGE_CLASSIFIER_CV; core imports no family)
 comptime MEMBER_XL_RIDGE_CLASSIFIER_CV = 18
-#: the fit option word of a nested RidgeClassifierCV that holds the label 1's word; word 0 is its `scoring`
-comptime MEMBER_LABEL_ONE_WORD = 1
 #: the word of a fit on class codes: the code 1
 comptime _CODE_ONE = 2.0
 

@@ -32,7 +32,7 @@ comptime KDE_SAMPLE_ROWS = 256
 @always_inline
 def kde_sample_pick(u: Float32, rows: Int, weighted: Bool, cum: MutPointer[Float32, MutAnyOrigin],
                     total: Float32) -> Int:
-    """The training row of a draw from its uniform u in [0, 1) (core/philox_neural.mojo `neural_unit`: k * 2^-24, k a
+    """The training row of a draw from its uniform u in [0, 1) (core/philox_unit.mojo `neural_unit`: k * 2^-24, k a
     24-bit integer, exact in float32). Unweighted, scikit-learn's `(u * n).astype(int64)`: (k * rows) >> 24, the same
     integer exactly. Weighted, its `searchsorted(cumsum(sample_weight), u * sum)`: the first row whose cumulative
     weight is at least u * total (side 'left'), a binary search over `cum` (rows float32 words, `total` its last)."""

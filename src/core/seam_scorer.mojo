@@ -15,8 +15,8 @@ COST (Care): once per scored side (a candidate's fold, a scorer, its train or te
 inside the call as before; nothing per row or element is added. In a split build that is one unit call with two
 small request lists per scored side.
 """
-from core.arena_prog_run import MetricRoute
 from core.entry_table import EntryRef
+from core.metric_route import MetricRoute
 from core.msel_scorer_words import MselScorer
 from metrics.msel_scorer_run import msel_scorer_value
 

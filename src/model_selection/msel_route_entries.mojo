@@ -20,9 +20,9 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.seam_trees_glue import seam_trees_glue
 # the metric program runner
-from core.arena_prog_run import MetricRoute
+from core.metric_route import MetricRoute
 # the cluster label-pair entry
-from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
+from core.metric_codes import CLUSTER_OPERATION_COUNT
 # the x_prep transport (the RFE rounds' programs)
 from x_prep.prep_classify_prog_run import ClsRunPlan
 from core.transport_abi import XP_OP_COUNT

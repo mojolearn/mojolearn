@@ -231,7 +231,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_SCORE, RIDGE_LOO_PREDICT
 from core.msel_scorer_words import SCORER_ACCURACY
-from core.member_label_one import MEMBER_LABEL_ONE_WORD  # RidgeClassifierCV's `scoring` in a meta-estimator (w708c)
+from core.member_label_one_slot import MEMBER_LABEL_ONE_WORD # RidgeClassifierCV's `scoring` in a meta-estimator (w708c)
 from x_linear.ridge_scoring import (  # RidgeCV's and RidgeClassifierCV's `scoring` (lane w708a)
     XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_alpha_scored, ridge_best_mean,
 )

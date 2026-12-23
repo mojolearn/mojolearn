@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE METRIC CODES THE SEARCH SCORERS' TABLE NAMES (lane seams, 2026-12-10): words moved UNCHANGED out of the metric
 runs (metrics/metrics_reg_run.mojo REG_* and its two multioutput rules, metrics/mcls_classify_run.mojo LBL_* and
-CNT_*, metrics/mcls_ranking_run.mojo ROC_*, metrics/metrics_cluster_table.mojo CLUSTER_OP_RAND .. _FOWLKES_MALLOWS),
+CNT_*, metrics/mcls_ranking_run.mojo ROC_*, metrics/metrics_cluster_table.mojo CLUSTER_OP_*),
 which import them back, so the scorers' table (core/msel_scorer_words.mojo, shared by the model-selection code and the
 metrics' scorer value) names them without importing a metric run (the rule-b edges model_selection/msel_scorer_run.mojo
 -> metrics/*, layer-ens-audit.md 'Owed'). Words and two pure rules over a code; no import, no state."""
@@ -93,8 +93,9 @@ comptime ROC_OVR_MICRO = 5
 comptime ROC_OVR_NONE = 6
 
 
-# ---------------------------------------------------------------- the cluster label-pair operations
-#: metrics/metrics_cluster_table.mojo's label-pair operations (its CLUSTER_OP_HCV and later stay there).
+# ---------------------------------------------------------------- the cluster table's operations
+#: metrics/metrics_cluster_table.mojo's operations and their count (its module note says what each does). Here whole
+#: (lane w718), so a route that only names the entry's size compiles none of the table. The label-pair ones first:
 comptime CLUSTER_OP_RAND = 0
 comptime CLUSTER_OP_ADJUSTED_RAND = 1
 comptime CLUSTER_OP_MUTUAL_INFO = 2
@@ -102,3 +103,26 @@ comptime CLUSTER_OP_HOMOGENEITY = 3
 comptime CLUSTER_OP_COMPLETENESS = 4
 comptime CLUSTER_OP_V_MEASURE = 5
 comptime CLUSTER_OP_FOWLKES_MALLOWS = 6
+comptime CLUSTER_OP_HCV = 7
+comptime CLUSTER_OP_SILHOUETTE = 8
+# lane typed-core-L8 wave 4f: entropy, kl_divergence and trustworthiness's host-input route (the bodies of the
+# bindings' by-name exports, deleted).
+comptime CLUSTER_OP_ENTROPY = 9
+comptime CLUSTER_OP_KL_DIVERGENCE = 10
+comptime CLUSTER_OP_TRUSTWORTHINESS = 11
+# lane typed-core-L8 wave 4f: binary roc_auc_score and precision_recall_curve's host-input route.
+comptime CLUSTER_OP_ROC_AUC = 12
+comptime CLUSTER_OP_PR_CURVE = 13
+# lane FW-MS, wave 6: confusion_matrix and precision_recall_fscore's host-input route (the bodies of the bindings'
+# by-name exports, deleted; appended, 0 .. 13 unchanged).
+comptime CLUSTER_OP_CONFUSION = 14
+comptime CLUSTER_OP_PRF = 15
+# lane XG-A, wave 7b (the GIL-window decision, option (a)): the two-phase form of SILHOUETTE, KL_DIVERGENCE,
+# TRUSTWORTHINESS, ROC_AUC and PR_CURVE (appended, 0 .. 15 unchanged; the table's note "Two-phase operations").
+comptime CLUSTER_OP_LOAD = 16
+comptime CLUSTER_OP_ON_LOADED = 17
+comptime CLUSTER_OP_FREE = 18
+# (2026-12-17) the device-input form of the kernel entries (the table's note "CLUSTER_OP_SLOTS"; appended, 0 .. 18
+# unchanged)
+comptime CLUSTER_OP_SLOTS = 19
+comptime CLUSTER_OPERATION_COUNT = 20

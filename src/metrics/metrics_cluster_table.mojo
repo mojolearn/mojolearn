@@ -89,41 +89,20 @@ the door then runs the one-call operation released, as before. Handle 0 never co
 """
 from std.memory import unsafe_memcpy, alloc
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve, entry_ref_call
-from core.arena_prog_run import MetricKeptInputs  # CLUSTER_OP_SLOTS' kept inputs (`cluster_slots_run`)
+from core.metric_route import MetricKeptInputs  # CLUSTER_OP_SLOTS' kept inputs (`cluster_slots_run`)
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_score_encode import score_encode_signed
 
-# lane seams (2026-12-10): the seven label-pair operations CLUSTER_OP_RAND (0) .. CLUSTER_OP_FOWLKES_MALLOWS (6) moved
-# unchanged to core/metric_codes.mojo (the search scorers' table names them there); imported back
+# lanes seams (2026-12-10) and w718 (2026-12-22): this table's operation codes, 0 .. 19, and their count are
+# core/metric_codes.mojo's (the search scorers' table and the routes that hold the entry name them there); imported back
 from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
-    CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+    CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HCV, CLUSTER_OP_SILHOUETTE, CLUSTER_OP_ENTROPY,
+    CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_TRUSTWORTHINESS, CLUSTER_OP_ROC_AUC, CLUSTER_OP_PR_CURVE, CLUSTER_OP_CONFUSION,
+    CLUSTER_OP_PRF, CLUSTER_OP_LOAD, CLUSTER_OP_ON_LOADED, CLUSTER_OP_FREE, CLUSTER_OP_SLOTS, CLUSTER_OPERATION_COUNT,
 )
 
 comptime CLUSTER_OPS_ABI = "mojolearn.metrics.cluster.v1"
-comptime CLUSTER_OP_HCV = 7
-comptime CLUSTER_OP_SILHOUETTE = 8
-# lane typed-core-L8 wave 4f: entropy, kl_divergence and trustworthiness's host-input route (the bodies of the
-# bindings' by-name exports, deleted).
-comptime CLUSTER_OP_ENTROPY = 9
-comptime CLUSTER_OP_KL_DIVERGENCE = 10
-comptime CLUSTER_OP_TRUSTWORTHINESS = 11
-# lane typed-core-L8 wave 4f: binary roc_auc_score and precision_recall_curve's host-input route.
-comptime CLUSTER_OP_ROC_AUC = 12
-comptime CLUSTER_OP_PR_CURVE = 13
-# lane FW-MS, wave 6: confusion_matrix and precision_recall_fscore's host-input route (the bodies of the bindings'
-# by-name exports, deleted; appended, 0 .. 13 unchanged).
-comptime CLUSTER_OP_CONFUSION = 14
-comptime CLUSTER_OP_PRF = 15
-# lane XG-A, wave 7b (the GIL-window decision, option (a)): the two-phase form of SILHOUETTE, KL_DIVERGENCE,
-# TRUSTWORTHINESS, ROC_AUC and PR_CURVE (appended, 0 .. 15 unchanged; module note "Two-phase operations").
-comptime CLUSTER_OP_LOAD = 16
-comptime CLUSTER_OP_ON_LOADED = 17
-comptime CLUSTER_OP_FREE = 18
-# (2026-12-17) the device-input form of the kernel entries (module note "CLUSTER_OP_SLOTS"; appended, 0 .. 18
-# unchanged)
-comptime CLUSTER_OP_SLOTS = 19
-comptime CLUSTER_OPERATION_COUNT = 20
 #: CLUSTER_OP_SLOTS' request: eight addresses, five words
 comptime CLUSTER_SLOTS_ADDRESSES = 8
 comptime CLUSTER_SLOTS_WORDS = 5

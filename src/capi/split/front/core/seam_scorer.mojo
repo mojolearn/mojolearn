@@ -5,8 +5,8 @@ tools/ops/capi_units.json front.overlay, for the front and every unit): the same
 (capi/split/unit_metricsfn.mojo answers SEAM_MSEL_SCORER_VALUE with `msel_scorer_value` on the caller's values by
 address). Once per scored side (the single form's COST). Imports no family or stack module: the types are core's
 (MetricRoute, EntryRef, core/msel_scorer_words.mojo MselScorer); the caller's values live past the call."""
-from core.arena_prog_run import MetricRoute
 from core.entry_table import EntryRef
+from core.metric_route import MetricRoute
 from core.msel_scorer_words import MselScorer
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_METRICSFN

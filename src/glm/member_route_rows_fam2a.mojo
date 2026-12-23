@@ -85,7 +85,7 @@ from x_prep.seam_prep import (
     seam_metrics_program_host, seam_metrics_program_device, seam_metrics_r2_host, seam_metrics_r2_device,
     seam_metrics_cluster_host, seam_metrics_cluster_device,
 )
-from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
+from core.metric_codes import CLUSTER_OPERATION_COUNT
 # Logistic: LogisticRegression, QNRegressor
 from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver

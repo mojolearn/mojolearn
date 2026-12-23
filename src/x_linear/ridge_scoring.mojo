@@ -30,7 +30,7 @@ class and the scorer scores it against y, as it does with a cv and with more cla
 COST: per alpha one gather of n x T words, for a scorer of classes one pass for the codes, and one metric run; nothing on
 the default path. On a GPU column the true side and the weights are uploaded once a side, not once an alpha. Serial by
 nature: one metric runs at a time on the estimator's one device."""
-from core.arena_prog_run import MetricRoute, MetricKeptInputs
+from core.metric_route import MetricRoute, MetricKeptInputs
 from core.device_route import DeviceRoute, DEVICE_GPU
 from core.entry_table import EntryRef
 from core.host_parallel import host_parallelize
