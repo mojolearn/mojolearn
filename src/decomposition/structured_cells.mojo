@@ -87,17 +87,26 @@ def sg_source[OP: Int](i: Int, j: Int, na: Int, shift: Int) -> Int:
 
 
 @always_inline
-def sg_word[OP: Int, T: DType](k: Int, i: Int, j: Int, a: MutPointer[Scalar[T], MutAnyOrigin],
-                               b: MutPointer[Scalar[T], MutAnyOrigin], ao: I32Ptr, bo: I32Ptr, na: Int, nb: Int,
-                               shift: Int) -> Scalar[T]:
-    """Entry (i, j) of matrix k of the stack, made of a's line ao[k] (na words) and b's line bo[k] (nb; 0: none, zeros)."""
+def sg_line[T: DType](k: Int, words: MutPointer[Scalar[T], MutAnyOrigin], of: I32Ptr,
+                      width: Int) -> MutPointer[Scalar[T], MutAnyOrigin]:
+    """The line of `words` (`width` words each) that matrix k of the stack is made of (width 0: none)."""
+    if width == 0:
+        return words
+    return words + Int(of.unsafe_load(k)) * width
+
+
+@always_inline
+def sg_word[OP: Int, T: DType](i: Int, j: Int, a: MutPointer[Scalar[T], MutAnyOrigin],
+                               b: MutPointer[Scalar[T], MutAnyOrigin], na: Int, nb: Int, shift: Int) -> Scalar[T]:
+    """Entry (i, j) of a matrix made of its line a (na words) and its line b (nb; 0: none, zeros): `sg_line`, which the
+    caller finds once for a row's entries."""
     var s = sg_source[OP](i, j, na, shift)
     if s < 0:
         return Scalar[T](0)
     if s < na:
-        return a.unsafe_load(Int(ao.unsafe_load(k)) * na + s)
+        return a.unsafe_load(s)
     if nb > 0:
-        return b.unsafe_load(Int(bo.unsafe_load(k)) * nb + s - na)
+        return b.unsafe_load(s - na)
     return Scalar[T](0)
 
 
@@ -127,17 +136,16 @@ def bd_block(i: Int, table: StIntPtr, blocks: Int) -> Int:
 
 
 @always_inline
-def bd_word[T: DType](which: Int, k: Int, i: Int, j: Int, src: MutPointer[Scalar[T], MutAnyOrigin], table: StIntPtr,
-                      items: I32Ptr, blocks: Int) -> Scalar[T]:
-    """Entry (i, j) of matrix k, row i being block `which`'s; items[k blocks + b]: the matrix of block b's own stack."""
+def bd_line(which: Int, k: Int, i: Int, table: StIntPtr, items: I32Ptr, blocks: Int) -> SIMD[DType.int64, 4]:
+    """Row i of matrix k, a row of block `which`: its first column that is not a zero of the answer, how many there are,
+    and the first one's place among the blocks' words; every other entry of the row is 0. items[k blocks + b]: the matrix
+    of block b's own stack. The host copies the row by it, a kernel's thread its one entry."""
     var t = table + which * BD_WORDS
     var cols = Int(t.unsafe_load(BD_COLS))
-    var c = j - Int(t.unsafe_load(BD_COL))
-    if c < 0 or c >= cols:
-        return Scalar[T](0)
     var cells = Int(t.unsafe_load(BD_ROWS)) * cols
     var own = Int(items.unsafe_load(k * blocks + which))
-    return src.unsafe_load(Int(t.unsafe_load(BD_AT)) + own * cells + (i - Int(t.unsafe_load(BD_ROW))) * cols + c)
+    var at = Int(t.unsafe_load(BD_AT)) + own * cells + (i - Int(t.unsafe_load(BD_ROW))) * cols
+    return SIMD[DType.int64, 4](t.unsafe_load(BD_COL), Int64(cols), Int64(at), Int64(0))
 
 
 # ---------------------------------------------------------------- entries that are formulas
@@ -174,10 +182,31 @@ def sf_choose_whole(n: Int, k: Int) -> Int:
 
 
 @always_inline
-def sf_word[OP: Int](k: Int, i: Int, j: Int, a: StPtr, b: StPtr, ao: I32Ptr, bo: I32Ptr, p0: Int, p1: Int) -> D64:
-    """Entry (i, j) of matrix k. p0: the order n (the companions: the number of coefficients; khatri_rao: b's rows);
-    p1: helmert's first row, khatri_rao's columns. ao[k], bo[k]: the matrix's line among a's and b's (khatri_rao: its first
-    row). SF_INVHILBERT_WHOLE's word is an int64."""
+def sf_first[OP: Int](k: Int, i: Int, a: StPtr, ao: I32Ptr, p0: Int, p1: Int) -> StPtr:
+    """The words of a that row i of matrix k reads: its line of coefficients, or (khatri_rao) its row of a. ao[k]: the
+    matrix's line among a's (khatri_rao: its first row)."""
+    comptime if OP == SF_FIEDLER_ENTRY or OP == SF_COMPANION_ENTRY or OP == SF_FIEDLER_COMPANION_ENTRY:
+        return a + Int(ao.unsafe_load(k)) * p0
+    elif OP == SF_KHATRI_RAO_ENTRY:
+        return a + (Int(ao.unsafe_load(k)) + i // p0) * p1
+    else:
+        return a
+
+
+@always_inline
+def sf_second[OP: Int](k: Int, i: Int, b: StPtr, bo: I32Ptr, p0: Int, p1: Int) -> StPtr:
+    """khatri_rao's row of b for row i of matrix k (bo[k]: the first row of its matrix); no other formula reads b."""
+    comptime if OP == SF_KHATRI_RAO_ENTRY:
+        return b + (Int(bo.unsafe_load(k)) + i % p0) * p1
+    else:
+        return b
+
+
+@always_inline
+def sf_word[OP: Int](i: Int, j: Int, line: StPtr, other: StPtr, p0: Int, p1: Int) -> D64:
+    """Entry (i, j) of a matrix. line, other: `sf_first` and `sf_second` of its row, which the caller finds once for a
+    row's entries. p0: the order n (the companions: the number of coefficients; khatri_rao: b's rows); p1: helmert's first
+    row, khatri_rao's columns. SF_INVHILBERT_WHOLE's word is an int64."""
     comptime if OP == SF_HILBERT_ENTRY:
         return ddiv(D64_ONE, dfrom_int(1 + i + j))
     elif OP == SF_HELMERT_ENTRY:
@@ -188,7 +217,6 @@ def sf_word[OP: Int](k: Int, i: Int, j: Int, a: StPtr, b: StPtr, ao: I32Ptr, bo:
             return D64_ZERO
         return ddiv(dfrom_int(1 if j < r else -r), dsqrt(dfrom_int(r * (r + 1))))
     elif OP == SF_FIEDLER_ENTRY:
-        var line = a + Int(ao.unsafe_load(k)) * p0
         return dabs(dsub(line.unsafe_load(i), line.unsafe_load(j)))
     elif OP == SF_INVHILBERT_ENTRY:
         var s = sf_choose(i + j, i)
@@ -201,7 +229,6 @@ def sf_word[OP: Int](k: Int, i: Int, j: Int, a: StPtr, b: StPtr, ao: I32Ptr, bo:
         return UInt64(-v if (i + j) % 2 != 0 else v)
     elif OP == SF_COMPANION_ENTRY:
         if i == 0:
-            var line = a + Int(ao.unsafe_load(k)) * p0
             return ddiv(dneg(line.unsafe_load(j + 1)), line.unsafe_load(0))
         return D64_ONE if i == j + 1 else D64_ZERO
     elif OP == SF_FIEDLER_COMPANION_ENTRY:
@@ -215,15 +242,13 @@ def sf_word[OP: Int](k: Int, i: Int, j: Int, a: StPtr, b: StPtr, ao: I32Ptr, bo:
         elif i % 2 == 0 and j == i - 1:
             which = i + 1
         if which >= 0:
-            var line = a + Int(ao.unsafe_load(k)) * p0
             return ddiv(dneg(line.unsafe_load(which)), line.unsafe_load(0))
         if (i == 1 and j == 0) or (i % 2 == 0 and j == i + 2) or (i % 2 == 1 and i >= 3 and j == i - 2):
             return D64_ONE
         return D64_ZERO
     else:
         # column j of the answer is the Kronecker product of the columns j
-        var x = a.unsafe_load((Int(ao.unsafe_load(k)) + i // p0) * p1 + j)
-        return dmul(x, b.unsafe_load((Int(bo.unsafe_load(k)) + i % p0) * p1 + j))
+        return dmul(line.unsafe_load(j), other.unsafe_load(j))
 
 
 # ---------------------------------------------------------------- Pascal's matrices
@@ -291,13 +316,10 @@ def pa_out_word[WHOLE: Bool](i: Int, j: Int, n: Int, kind: Int, inverse: Bool, l
 
 
 @always_inline
-def cr_value(t: Int, n: Int, w: MutPointer[UInt32, MutAnyOrigin], w_step: Int, other: I32Ptr) -> UInt32:
-    """Word t of the stack of real block diagonal forms: the real parts on the diagonal, the imaginary part of eigenvalue
-    i at (i, its partner)."""
-    var r = t // n
-    var j = t - r * n
-    var i = r % n
-    if i == j:
+def cr_value(r: Int, j: Int, base: Int, w: MutPointer[UInt32, MutAnyOrigin], w_step: Int, other: I32Ptr) -> UInt32:
+    """Word j of row r of the stack of real block diagonal forms (base: the first row of its matrix): the real parts on the
+    diagonal, the imaginary part of eigenvalue i at (i, its partner)."""
+    if r - base == j:
         return w.unsafe_load(w_step * r)
     if w_step == 2 and Int(other.unsafe_load(r)) == j:
         return w.unsafe_load(2 * r + 1)
@@ -305,12 +327,12 @@ def cr_value(t: Int, n: Int, w: MutPointer[UInt32, MutAnyOrigin], w_step: Int, o
 
 
 @always_inline
-def cr_vector(t: Int, n: Int, v: F32Ptr, v_step: Int, other: I32Ptr) -> Float32:
-    """Word t of the stack of real vectors V u, u's block of a pair [[i, 1], [-i, 1]] / 2: the pair's first column is
-    (Im v_k - Im v_j) / 2, its second (Re v_j + Re v_k) / 2; a real eigenvalue's column is its real part."""
-    var r = t // n
-    var j = t - r * n
-    var k = Int(other.unsafe_load((r // n) * n + j))
+def cr_vector(r: Int, j: Int, base: Int, n: Int, v: F32Ptr, v_step: Int, other: I32Ptr) -> Float32:
+    """Word j of row r of the stack of real vectors V u (base: the first row of its matrix), u's block of a pair [[i, 1],
+    [-i, 1]] / 2: the pair's first column is (Im v_k - Im v_j) / 2, its second (Re v_j + Re v_k) / 2; a real eigenvalue's
+    column is its real part."""
+    var t = r * n + j
+    var k = Int(other.unsafe_load(base + j))
     if k == j:
         return v.unsafe_load(v_step * t)
     var to = r * n + k
@@ -686,24 +708,57 @@ def tm_count[OP: Int, PHASE: Int](s: Int, line: Int, st: I32Ptr, d: StPtr, p0: I
 
 
 @always_inline
-def tm_unit[OP: Int, PHASE: Int](t: Int, s: Int, line: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr,
-                                 mp: I32Ptr, p0: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int):
-    """Unit t of a phase of step s of a line."""
+def tm_where[OP: Int](s: Int, line: Int, mp: I32Ptr, p0: Int, p1: Int, p2: Int, p3: Int, p4: Int,
+                      p5: Int) -> SIMD[DType.int64, 4]:
+    """What the units of every phase of step s of a line look up alike, found once by the caller: a rotation's lines
+    (`tm_turn`), a substitution's system, a recursion's first column and first row."""
+    comptime if OP == TM_BAND_LU or OP == TM_BAND_CHOLESKY:
+        return SIMD[DType.int64, 4](Int64(0), Int64(0), Int64(0), Int64(0))
+    elif OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE:
+        return SIMD[DType.int64, 4](Int64(Int(mp.unsafe_load(line))), Int64(0), Int64(0), Int64(0))
+    elif OP == TM_LEVINSON:
+        return SIMD[DType.int64, 4](Int64(Int(mp.unsafe_load(2 * line))), Int64(Int(mp.unsafe_load(2 * line + 1))),
+                                    Int64(0), Int64(0))
+    else:
+        return tm_turn[OP](s, p1, p2, p3, p4, p5)
+
+
+@always_inline
+def tm_words[OP: Int, PHASE: Int](s: Int, line: Int, b: StPtr, c: StPtr, d: StPtr, p0: Int) -> SIMD[DType.uint64, 2]:
+    """The words the units of a phase all read and none writes, read once by the caller after the phases before it: a
+    rotation's cosine and sine, a substitution's solved word, a recursion's scalars (zeros where there are none)."""
+    comptime if (OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE) and PHASE == 1:
+        return SIMD[DType.uint64, 2]((b + line * p0).unsafe_load(s if s < p0 else 2 * p0 - 1 - s), UInt64(0))
+    elif OP == TM_LEVINSON and (PHASE == 2 or PHASE == 5):
+        var scalars = c + (line * lv_words(p0) + 4 * p0 + 5 * LV_LANES)
+        comptime at = 0 if PHASE == 2 else 2
+        return SIMD[DType.uint64, 2](scalars.unsafe_load(at), scalars.unsafe_load(at + 1))
+    elif OP >= TM_TURN_W and PHASE == 1:
+        return SIMD[DType.uint64, 2](d.unsafe_load(0), d.unsafe_load(1))
+    else:
+        return SIMD[DType.uint64, 2](UInt64(0), UInt64(0))
+
+
+@always_inline
+def tm_unit[OP: Int, PHASE: Int](t: Int, s: Int, line: Int, place: SIMD[DType.int64, 4], words: SIMD[DType.uint64, 2],
+                                 a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, p0: Int, p1: Int, p2: Int, p3: Int,
+                                 p4: Int, p5: Int):
+    """Unit t of a phase of step s of a line; place and words: `tm_where` and `tm_words`."""
     comptime if OP == TM_BAND_LU:
         _band_lu[PHASE](t, s, a + line * p3 * p0, st + line * (ST_BAND + p0), p0, p1, p2)
     elif OP == TM_BAND_CHOLESKY:
         _band_cholesky[PHASE](t, s, a + line * p3 * p0, st + line * (ST_BAND + p0), p0, p2, p1 != 0)
     elif OP == TM_LU_SOLVE:
-        var system = Int(mp.unsafe_load(line))
-        _lu_solve[PHASE](t, s, a + system * p3 * p0, b + line * p0, st + system * (ST_BAND + p0) + ST_BAND, p0, p1, p2)
+        var system = Int(place[0])
+        _lu_solve[PHASE](t, s, a + system * p3 * p0, b + line * p0, st + system * (ST_BAND + p0) + ST_BAND, p0, p1, p2,
+                         words[0])
     elif OP == TM_CHOLESKY_SOLVE:
-        var system = Int(mp.unsafe_load(line))
-        _cholesky_solve[PHASE](t, s, a + system * p3 * p0, b + line * p0, p0, p2, p1 != 0)
+        _cholesky_solve[PHASE](t, s, a + Int(place[0]) * p3 * p0, b + line * p0, p0, p2, p1 != 0, words[0])
     elif OP == TM_LEVINSON:
-        _levinson[PHASE](t, s, a + Int(mp.unsafe_load(2 * line)) * p0, b + Int(mp.unsafe_load(2 * line + 1)) * p0,
-                         c + line * lv_words(p0), st + line, p0)
+        _levinson[PHASE](t, s, a + Int(place[0]) * p0, b + Int(place[1]) * p0, c + line * lv_words(p0), st + line, p0,
+                         words[0], words[1])
     else:
-        _turn_unit[OP, PHASE](t, s, a, b, c, d, p0, p1, p2, p3, p4, p5)
+        _turn_unit[OP, PHASE](t, place, words[0], words[1], a, b, c, d, p1, p3, p4)
 
 
 @always_inline
@@ -744,8 +799,9 @@ def _band_lu[PHASE: Int](t: Int, j: Int, w: StPtr, st: I32Ptr, n: Int, l: Int, u
 
 
 @always_inline
-def _lu_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, piv: I32Ptr, n: Int, l: Int, u: Int):
-    """x (n words) becomes A^-1 x from `_band_lu`'s words: the steps 0 .. n - 1 with L, then n .. 2 n - 1 with U."""
+def _lu_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, piv: I32Ptr, n: Int, l: Int, u: Int, own: D64):
+    """x (n words) becomes A^-1 x from `_band_lu`'s words: the steps 0 .. n - 1 with L, then n .. 2 n - 1 with U. own: the
+    step's solved word of x (phase 1)."""
     var kv = l + u
     if s < n:
         comptime if PHASE == 0:
@@ -756,14 +812,14 @@ def _lu_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, piv: I32Ptr, n: In
                 x.unsafe_store(p, held)
         else:
             var i = t + 1
-            x.unsafe_store(s + i, dsub(x.unsafe_load(s + i), dmul(w.unsafe_load((kv + i) * n + s), x.unsafe_load(s))))
+            x.unsafe_store(s + i, dsub(x.unsafe_load(s + i), dmul(w.unsafe_load((kv + i) * n + s), own)))
         return
     var j = 2 * n - 1 - s
     comptime if PHASE == 0:
         x.unsafe_store(j, ddiv(x.unsafe_load(j), w.unsafe_load(kv * n + j)))
     else:
         var i = j - 1 - t
-        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load((kv + i - j) * n + j), x.unsafe_load(j))))
+        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load((kv + i - j) * n + j), own)))
 
 
 @always_inline
@@ -790,25 +846,26 @@ def _band_cholesky[PHASE: Int](t: Int, j: Int, w: StPtr, st: I32Ptr, n: Int, u: 
 
 
 @always_inline
-def _cholesky_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, n: Int, u: Int, lower: Bool):
-    """x (n words) becomes (L L^T)^-1 x from `_band_cholesky`'s words."""
+def _cholesky_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, n: Int, u: Int, lower: Bool, own: D64):
+    """x (n words) becomes (L L^T)^-1 x from `_band_cholesky`'s words. own: the step's solved word of x (phase 1)."""
     var j = s if s < n else 2 * n - 1 - s
     comptime if PHASE == 0:
         x.unsafe_store(j, ddiv(x.unsafe_load(j), w.unsafe_load(_low(n, u, lower, j, j))))
     else:
         if s < n:
             var i = j + 1 + t
-            x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_low(n, u, lower, i, j)), x.unsafe_load(j))))
+            x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_low(n, u, lower, i, j)), own)))
         else:
             var i = j - 1 - t
-            x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_low(n, u, lower, j, i)), x.unsafe_load(j))))
+            x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_low(n, u, lower, j, i)), own)))
 
 
 @always_inline
-def _levinson[PHASE: Int](t: Int, m: Int, c: StPtr, r: StPtr, y: StPtr, st: I32Ptr, n: Int):
+def _levinson[PHASE: Int](t: Int, m: Int, c: StPtr, r: StPtr, y: StPtr, st: I32Ptr, n: Int, first: D64, second: D64):
     """T x = b for the Toeplitz matrix of first column c and first row r (r[0] unread): step m makes the solution of
     order m + 1 from the one of order m. g and h solve the leading systems with the reversed next row and column as
-    right-hand sides. y: the line's words (`lv_words`). A leading minor that is exactly singular fails the line."""
+    right-hand sides. y: the line's words (`lv_words`); first, second: the scalars of phases 2 and 5 (`tm_words`). A
+    leading minor that is exactly singular fails the line."""
     var x = y + n
     var g = x + n
     var h = g + n
@@ -857,7 +914,7 @@ def _levinson[PHASE: Int](t: Int, m: Int, c: StPtr, r: StPtr, y: StPtr, st: I32P
         scalars.unsafe_store(0, v)
         scalars.unsafe_store(1, den)
     elif PHASE == 2:
-        x.unsafe_store(t, dsub(x.unsafe_load(t), dmul(scalars.unsafe_load(0), g.unsafe_load(m - t - 1))))
+        x.unsafe_store(t, dsub(x.unsafe_load(t), dmul(first, g.unsafe_load(m - t - 1))))
     elif PHASE == 4:
         var gn = dneg(r.unsafe_load(m + 1))
         var hn = dneg(c.unsafe_load(m + 1))
@@ -877,24 +934,21 @@ def _levinson[PHASE: Int](t: Int, m: Int, c: StPtr, r: StPtr, y: StPtr, st: I32P
         scalars.unsafe_store(3, h1)
     else:
         var k = m - 1 - t
-        var g1 = scalars.unsafe_load(2)
-        var h1 = scalars.unsafe_load(3)
         var gj = g.unsafe_load(t)
         var gk = g.unsafe_load(k)
         var hj = h.unsafe_load(t)
         var hk = h.unsafe_load(k)
-        g.unsafe_store(t, dsub(gj, dmul(g1, hk)))
-        g.unsafe_store(k, dsub(gk, dmul(g1, hj)))
-        h.unsafe_store(t, dsub(hj, dmul(h1, gk)))
-        h.unsafe_store(k, dsub(hk, dmul(h1, gj)))
+        g.unsafe_store(t, dsub(gj, dmul(first, hk)))
+        g.unsafe_store(k, dsub(gk, dmul(first, hj)))
+        h.unsafe_store(t, dsub(hj, dmul(second, gk)))
+        h.unsafe_store(k, dsub(hk, dmul(second, gj)))
 
 
 @always_inline
-def _turn_unit[OP: Int, PHASE: Int](t: Int, s: Int, a: StPtr, b: StPtr, c: StPtr, d: StPtr, p0: Int, p1: Int, p2: Int,
-                                    p3: Int, p4: Int, p5: Int):
-    """One rotation: the lead finds (cos, sin) that take the second of two words to 0, then one unit per column of R from
-    the first on and one per row of Q turn the two lines together, so Q R is unchanged."""
-    var turn = tm_turn[OP](s, p1, p2, p3, p4, p5)
+def _turn_unit[OP: Int, PHASE: Int](t: Int, turn: SIMD[DType.int64, 4], cosine: D64, sine: D64, a: StPtr, b: StPtr,
+                                    c: StPtr, d: StPtr, p1: Int, p3: Int, p4: Int):
+    """One rotation (`tm_turn`'s lines): the lead finds (cos, sin) that take the second of two words to 0, then one unit
+    per column of R from the first on and one per row of Q turn the two lines together, so Q R is unchanged."""
     var x = Int(turn[0])
     var y = Int(turn[1])
     var first = Int(turn[2])
@@ -925,8 +979,6 @@ def _turn_unit[OP: Int, PHASE: Int](t: Int, s: Int, a: StPtr, b: StPtr, c: StPtr
             c.unsafe_store(x, r)
             c.unsafe_store(y, D64_ZERO)
     else:
-        var cosine = d.unsafe_load(0)
-        var sine = d.unsafe_load(1)
         var wide = max(p3 - first, 0)
         if t < wide:
             var u = b.unsafe_load(x * p3 + first + t)

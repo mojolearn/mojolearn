@@ -128,6 +128,12 @@ def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> SfArray:
     return SfArray(a[k], q[27 + k], dims^)
 
 
+@always_inline
+def _widen[T: DType](src: MutPointer[Scalar[T], MutUntrackedOrigin], dst: _F64P, lo: Int, hi: Int):
+    for i in range(lo, hi):  # (one task's words)
+        dst.unsafe_store(i, Float64(src.unsafe_load(i)))
+
+
 def _wide(x: SfArray) raises -> List[Float64]:
     """x's words as float64 (float32, float64, int32, int64 words), over the host's cores."""
     var n = x.count()
@@ -143,15 +149,18 @@ def _wide(x: SfArray) raises -> List[Float64]:
     var chunk = (n + tasks - 1) // tasks
 
     def part(t: Int) {imm dst, imm src, imm dtype, imm n, imm chunk}:
-        for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
-            if dtype == FN_F32:
-                dst.unsafe_store(i, Float64(_F32P(unsafe_from_address=src).unsafe_load(i)))
-            elif dtype == FN_F64:
-                dst.unsafe_store(i, _F64P(unsafe_from_address=src).unsafe_load(i))
-            elif dtype == FN_I32:
-                dst.unsafe_store(i, Float64(_I32P(unsafe_from_address=src).unsafe_load(i)))
-            else:
-                dst.unsafe_store(i, Float64(_I64P(unsafe_from_address=src).unsafe_load(i)))
+        # (the dtype is read once a task, not once a word)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        if dtype == FN_F32:
+            _widen(_F32P(unsafe_from_address=src), dst, lo, hi)
+        elif dtype == FN_F64:
+            if hi > lo:
+                unsafe_memcpy(dest=dst + lo, src=_F64P(unsafe_from_address=src) + lo, count=hi - lo)
+        elif dtype == FN_I32:
+            _widen(_I32P(unsafe_from_address=src), dst, lo, hi)
+        else:
+            _widen(_I64P(unsafe_from_address=src), dst, lo, hi)
 
     host_parallelize(part, tasks)
     return out^
@@ -351,13 +360,17 @@ def _lines(x: SfArray, length: Int, columns: Bool, name: String, what: String) r
     var words = _wide(x)
     var count = 1 if x.rank() == 1 else x.dims[1 if columns else 0]
     var found = List[List[Float64]]()
+    if count == 1:
+        # (one vector is the array's words as they are)
+        found.append(words^)
+        return found^
+    # word i of vector k is word k first + i step of the array
+    var first = 1 if columns else length
+    var step = count if columns else 1
     for k in range(count):  # small-loop(the update's vectors)
         var line = List[Float64](capacity=max(length, 1))
         for i in range(length):  # small-loop(one vector's words)
-            var at = i
-            if x.rank() == 2:
-                at = i * count + k if columns else k * length + i
-            line.append(words[at])
+            line.append(words[k * first + i * step])
         found.append(line^)
     return found^
 
@@ -661,30 +674,25 @@ def _block_diag[DEVICE: Bool](a: FnIntPtr) raises -> FnResult:
     var stack = _product(batch)
     if stack * rows * cols == 0:
         return fields^
-    # the blocks' words one after another, in the answer's dtype
-    var item = 4 if dtype == FN_F32 or dtype == FN_I32 else 8
-    var words = List[UInt8](unsafe_uninit_length=max(held * item, 8))
+    # where the blocks' words are, in the answer's dtype: the caller's own, or (of another dtype) converted
+    var converted = List[List[Float64]]()
+    var srcs = List[Int](length=count, fill=0)
+    var sizes = List[Int](length=count, fill=0)
     var of = List[Int32](length=stack * count, fill=Int32(0))
-    for k in range(count):  # driver-loop: over the call's blocks, one copy each
+    for k in range(count):  # driver-loop: over the call's blocks
+        converted.append(_wide(blocks[k]) if blocks[k].dtype != dtype else List[Float64]())
+    for k in range(count):  # small-loop(the call's blocks: an address, a size and the stack's indices)
         ref b = blocks[k]
-        var size = b.count()
-        if size > 0:
-            var wide = List[Float64]()
-            var src = b.address
-            if b.dtype != dtype:
-                wide = _wide(b)
-                src = Int(wide.unsafe_ptr())
-            unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(words.unsafe_ptr()) + Int(table[k * BD_WORDS + 4]) * item),
-                          src=_U8P(unsafe_from_address=src), count=size * item)
-            _ = len(wide)  # read through its address above
+        srcs[k] = Int(converted[k].unsafe_ptr()) if b.dtype != dtype else b.address
+        sizes[k] = b.count()
         var own = _batch_of(b.dims, 2)
         for t in range(stack):  # small-loop(the stack's items: one index each)
             of[t * count + k] = Int32(_bcast_index(t, batch, own))
-    if item == 4:
-        bd_run[DType.uint32, DEVICE](Int(words.unsafe_ptr()), held, table, of, stack, rows, cols, dst)
+    if dtype == FN_F32 or dtype == FN_I32:
+        bd_run[DType.uint32, DEVICE](srcs, sizes, held, table, of, stack, rows, cols, dst)
     else:
-        bd_run[DType.uint64, DEVICE](Int(words.unsafe_ptr()), held, table, of, stack, rows, cols, dst)
-    _ = len(words)  # read through its address above
+        bd_run[DType.uint64, DEVICE](srcs, sizes, held, table, of, stack, rows, cols, dst)
+    _ = len(converted)  # read through their addresses above
     return fields^
 
 

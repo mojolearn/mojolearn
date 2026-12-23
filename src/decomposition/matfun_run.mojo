@@ -394,8 +394,9 @@ def mf_take_blocks(whole: List[Float32], width: Int, stride: Int, first: Int, n:
     `width` words a row), appended to parts. One split over the rows of the whole stack."""
     var start = len(parts)
     var to = List[Int](length=items, fill=0)
-    for k in range(items):  # small-loop(the stack's answers: one matrix each)
+    for _ in range(items):  # small-loop(the stack's answers: one matrix each)
         parts.append(Planar(n, n, False))
+    for k in range(items):  # small-loop(where each one's words are)
         to[k] = Int(parts[start + k].re.unsafe_ptr())
     var src = mx_at(whole)
     var to_at = MxIntPtr(unsafe_from_address=Int(to.unsafe_ptr()))
