@@ -33,6 +33,19 @@ comptime REMEZ_DIFFERENTIATOR = 2
 comptime REMEZ_HILBERT = 3
 
 
+def _wave(turns: Int, sine: Bool) -> List[Float64]:
+    """cos(2 pi i / turns), or for `sine` its minus sine, for every i: a sum over taps and frequencies reads each angle
+    many times and makes it once."""
+    var wave = List[Float64](length=turns, fill=Float64(0))
+
+    def one(i: Int) {mut wave, imm turns, imm sine}:
+        var cs = fft_cos_sin64(i, turns)
+        wave[i] = -cs[1] if sine else cs[0]
+
+    host_parallelize(one, turns, turns * 40)
+    return wave^
+
+
 # ---------------------------------------------------------------- firwin2
 
 
@@ -99,23 +112,26 @@ def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreq
     var length = 2 * points
     var taps = List[Float64](length=numtaps, fill=Float64(0))
     var windowed = len(window) > 0
+    var wave = _wave(4 * points, antisymmetric)
+    for k in range(1, points):  # small-loop(the mesh)
+        response[k] = m64(2.0, response[k])
 
-    def tap(t: Int) {mut taps, imm response, imm window, imm windowed, imm numtaps, imm points, imm length,
-                     imm antisymmetric}:
+    def tap(t: Int) {mut taps, imm response, imm window, imm windowed, imm numtaps, imm points, imm length, imm wave}:
         var turns = 4 * points
         var step = (2 * t - numtaps + 1) % turns
         if step < 0:
             step += turns
         var sum = Float64(0.0)
+        var at = 0
         for k in range(points + 1):  # parallel: this task's tap
-            var cs = fft_cos_sin64((step * k) % turns, turns)
-            var part = -cs[1] if antisymmetric else cs[0]
-            var weight = Float64(1.0) if k == 0 or k == points else Float64(2.0)
-            sum += m64(m64(weight, response[k]), part)
+            sum += m64(response[k], wave[at])
+            at += step
+            if at >= turns:
+                at -= turns
         var v = sum / Float64(length)
         taps[t] = m64(v, window[t]) if windowed else v
 
-    host_parallelize(tap, numtaps, numtaps * points * 40)
+    host_parallelize(tap, numtaps, numtaps * points * 4)
     if antisymmetric and not even:
         taps[numtaps // 2] = Float64(0)
     return taps^
@@ -165,16 +181,22 @@ def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float
     var order = m + 1
     var q = List[Float64](length=numtaps, fill=Float64(0))
     var b = List[Float64](length=order, fill=Float64(0))
-    for n in range(numtaps):  # small-loop(the taps)
-        for i in range(pairs):  # small-loop(the bands)
+    var slopes = List[Float64]()
+    var bases = List[Float64]()
+    for i in range(pairs):  # small-loop(the bands)
+        slopes.append((desired[2 * i + 1] - desired[2 * i]) / (bands[2 * i + 1] - bands[2 * i]))
+        bases.append(desired[2 * i] - m64(bands[2 * i], slopes[i]))
+
+    def moments(n: Int) {mut q, mut b, imm bands, imm weight, imm slopes, imm bases, imm pairs, imm order}:
+        for i in range(pairs):  # parallel: this task's tap, over the bands
             var f1 = bands[2 * i]
             var f2 = bands[2 * i + 1]
             var s1 = m64(f1, _sinc(m64(f1, Float64(n))))
             var s2 = m64(f2, _sinc(m64(f2, Float64(n))))
             q[n] += m64(weight[i], s2 - s1)
             if n < order:
-                var slope = (desired[2 * i + 1] - desired[2 * i]) / (f2 - f1)
-                var base = desired[2 * i] - m64(f1, slope)
+                var slope = slopes[i]
+                var base = bases[i]
                 var v = m64(s2, m64(slope, f2) + base) - m64(s1, m64(slope, f1) + base)
                 if n == 0:
                     v -= m64(slope, m64(f2, f2) - m64(f1, f1)) * 0.5
@@ -182,6 +204,8 @@ def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float
                     var pn = m64(PI64, Float64(n))
                     v += m64(slope, cospi64(m64(Float64(n), f2)) - cospi64(m64(Float64(n), f1))) / m64(pn, pn)
                 b[n] += m64(weight[i], v)
+
+    host_parallelize(moments, numtaps, numtaps * pairs * 160)
     # the normal equations: Toeplitz plus Hankel
     var words = List[UInt64](length=2 * order * order, fill=0)
     for i in range(order):  # small-loop(the unknowns)
@@ -214,23 +238,22 @@ def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float
 
 
 struct _Grid(Movable):
-    """The dense grid: frequencies in [0, 1/2], the wanted response and the weight there; a band's last point."""
-    var f: List[Float64]
+    """The dense grid: the cosines cos(2 pi f) of its frequencies f in [0, 1/2], the wanted response and the weight."""
+    var c: List[Float64]
     var want: List[Float64]
     var weight: List[Float64]
 
     def __init__(out self):
-        self.f = List[Float64]()
+        self.c = List[Float64]()
         self.want = List[Float64]()
         self.weight = List[Float64]()
 
 
-def _lagrange(points: List[Float64], x: List[Float64], y: List[Float64], b: List[Float64], at: Float64) -> Float64:
-    """The barycentric form at cos(2 pi `at`)."""
-    var c = cospi64(2.0 * at)
+def _lagrange(x: List[Float64], y: List[Float64], b: List[Float64], c: Float64) -> Float64:
+    """The barycentric form at the cosine c."""
     var num = Float64(0.0)
     var den = Float64(0.0)
-    for i in range(len(points)):  # small-loop(the extremes)
+    for i in range(len(x)):  # small-loop(the extremes)
         var d = c - x[i]
         if d == 0.0:
             return y[i]
@@ -289,11 +312,11 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
                 factor = sinpi64(2.0 * f)
             elif negative:
                 factor = sinpi64(f)
-            g.f.append(f)
+            g.c.append(cospi64(2.0 * f))
             g.want.append(want / factor)
             g.weight.append(m64(w, factor))
-        ends.append(len(g.f) - 1)
-    var grid = len(g.f)
+        ends.append(len(g.c) - 1)
+    var grid = len(g.c)
     var nz = cosines + 1
     if grid < nz:
         raise Error("ValueError: mojolearn.signal.remez: the bands are too narrow for this many taps")
@@ -303,19 +326,18 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
     var x = List[Float64](length=nz, fill=Float64(0))
     var y = List[Float64](length=nz, fill=Float64(0))
     var bary = List[Float64](length=nz, fill=Float64(0))
-    var points = List[Float64](length=nz, fill=Float64(0))
     var error = List[Float64](length=grid, fill=Float64(0))
     var settled = False
     for _ in range(maxiter):  # small-loop(the exchanges)
         for i in range(nz):  # small-loop(the extremes)
-            points[i] = g.f[pick[i]]
-            x[i] = cospi64(2.0 * points[i])
+            x[i] = g.c[pick[i]]
         # 1 / prod 2 (x_i - x_j): the factors taken in turns from both ends keep the product in range
         var top = Float64(0.0)
         var low = Float64(0.0)
         var sign = Float64(1.0)
         var most = Float64(0.0)
-        for i in range(nz):  # small-loop(the extremes)
+
+        def weigh(i: Int) {mut bary, imm x, imm nz}:
             var stride = (nz - 2) // 15 + 1
             var d = Float64(1.0)
             for from_ in range(stride):  # small-loop(the strides)
@@ -323,6 +345,9 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
                     if j != i:
                         d = m64(d, 2.0 * (x[i] - x[j]))
             bary[i] = 1.0 / d
+
+        host_parallelize(weigh, nz, nz * nz * 3)
+        for i in range(nz):  # small-loop(the extremes)
             most = max(most, abs(bary[i]))
         for i in range(nz):  # small-loop(the extremes)
             bary[i] = bary[i] / most
@@ -337,8 +362,8 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
         if deviation - deviation != 0.0:
             break
 
-        def errors(e: Int) {mut error, imm points, imm x, imm y, imm bary, imm g}:
-            error[e] = m64(g.weight[e], g.want[e] - _lagrange(points, x, y, bary, g.f[e]))
+        def errors(e: Int) {mut error, imm x, imm y, imm bary, imm g}:
+            error[e] = m64(g.weight[e], g.want[e] - _lagrange(x, y, bary, g.c[e]))
 
         host_parallelize(errors, grid, grid * nz * 8)
         # the extremes of the error, a run of one sign giving its largest
@@ -392,8 +417,11 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
     # the taps: the response at numtaps equally spaced frequencies, by the inverse cosine or sine sum
     var half = (numtaps - 1) // 2 if odd else numtaps // 2
     var response = List[Float64](length=half + 1, fill=Float64(0))
-    for k in range(half + 1):  # small-loop(half the taps)
+
+    def respond(k: Int) {mut response, imm x, imm y, imm bary, imm numtaps, imm negative, imm odd}:
         var f = Float64(k) / Float64(numtaps)
+        # a frequency and its negative; 0, and the frequency 1/2 of an even length, stand alone
+        var weight = Float64(1.0) if k == 0 or 2 * k == numtaps else Float64(2.0)
         var factor = Float64(1.0)
         if not negative and not odd:
             factor = cospi64(f)
@@ -401,19 +429,26 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
             factor = sinpi64(2.0 * f)
         elif negative:
             factor = sinpi64(f)
-        response[k] = m64(factor, _lagrange(points, x, y, bary, f))
+        response[k] = m64(weight, m64(factor, _lagrange(x, y, bary, cospi64(2.0 * f))))
+
+    host_parallelize(respond, half + 1, (half + 1) * nz * 8)
     var taps = List[Float64](length=numtaps, fill=Float64(0))
-    for t in range(numtaps):  # small-loop(the taps)
+    var wave = _wave(2 * numtaps, negative)
+
+    def tap(t: Int) {mut taps, imm response, imm wave, imm numtaps, imm half, imm negative}:
         # the phase of tap t at frequency k / numtaps, in units of 1 / (2 numtaps) of a turn
+        var turns = 2 * numtaps
+        var step = (2 * t - (numtaps - 1)) % turns
+        if step < 0:
+            step += turns
         var s = Float64(0.0) if negative else response[0]
-        for k in range(1, half + 1):  # small-loop(half the taps)
-            var turns = (k * (2 * t - (numtaps - 1))) % (2 * numtaps)
-            if turns < 0:
-                turns += 2 * numtaps
-            var cs = fft_cos_sin64(turns, 2 * numtaps)
-            var part = -cs[1] if negative else cs[0]
-            # the frequency 1/2 of an even length stands alone
-            var weight = Float64(1.0) if 2 * k == numtaps else Float64(2.0)
-            s += m64(m64(weight, response[k]), part)
+        var at = 0
+        for k in range(1, half + 1):  # parallel: this task's tap, over half the frequencies
+            at += step
+            if at >= turns:
+                at -= turns
+            s += m64(response[k], wave[at])
         taps[t] = s / Float64(numtaps)
+
+    host_parallelize(tap, numtaps, numtaps * half * 4)
     return taps^
