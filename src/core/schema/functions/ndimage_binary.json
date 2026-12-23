@@ -82,8 +82,8 @@
         "device"
       ],
       "outputs": [
-        {"name": "structure", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "The iterated structure, bool."},
-        {"name": "origin", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "iterations times the origin given, one value for each axis."}
+        {"name": "iterated_structure", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "The iterated structure, bool."},
+        {"name": "modified_origin", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "iterations times the origin given, one value for each axis."}
       ],
       "conformance": {"refusal": {"param": "iterations", "kind": "float", "value": 2.0, "text": "TypeError: 'float' object cannot be interpreted as an integer"}}
     }

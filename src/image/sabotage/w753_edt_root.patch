@@ -1,8 +1,8 @@
 diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
 --- a/image/ndi_distance.mojo
 +++ b/image/ndi_distance.mojo
-@@ -108,3 +108,3 @@ def ndi_distance_root(d: Float32) -> Float32:
-     """The Euclidean distance of a squared one; +inf stays."""
--    return mi_sqrt(d)
-+    return d  # SABOTAGE w753-edt-root: the squared distance
-
+@@ -332,3 +332,3 @@ def ndi_distance_root(d: Int) -> D64:
+     if d < 9007199254740992:  # 2^53: exact as binary64
+-        return dsqrt(dfrom_int(d))
++        return dfrom_int(d)  # SABOTAGE w753-edt-root: the squared distance
+     return dsqrt(dadd(dmul(dfrom_int(d >> 32), _TWO_32), dfrom_int(d & 4294967295)))

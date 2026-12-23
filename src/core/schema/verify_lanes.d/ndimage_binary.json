@@ -40,6 +40,6 @@
    "note": "iterate_structure of the 2-D cross, twice, origin -1: the 5 x 5 diamond of elements at most two steps from the centre, and the origin (-2, -2). Fault arm w753-iterate-centre (the structure not centred in the larger array): WRONG.",
    "function": "ndimage.iterate_structure", "values": [{"key": "iterations", "kind": "int", "integer": 2}, {"key": "origin", "kind": "int", "integer": -1}],
    "arrays": [{"key": "structure", "dtype": "BOOL", "rows": 3, "cols": 3, "data": [0, 1, 0, 1, 1, 1, 0, 1, 0]}],
-   "expect": [{"name": "structure", "values": [0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0], "tolerance": 0, "dtype": "BOOL", "shape": [5, 5]}, {"name": "origin", "values": [-2, -2], "tolerance": 0}],
+   "expect": [{"name": "iterated_structure","values": [0, 0, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 1, 0, 0], "tolerance": 0, "dtype": "BOOL", "shape": [5, 5]}, {"name": "modified_origin", "values": [-2, -2], "tolerance": 0}],
    "expect_source": "worked by hand"}
  ]}

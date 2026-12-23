@@ -221,7 +221,7 @@ def ndi_iterate_structure_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
             axes.append(a)
         var e = NdiElement(axes^, s.dims.copy(), kept^, List[Int](length=rank, fill=0))
         _ = ndi_repeated(p, e, True, times, -1, 0, 1, 2)
-    var names: List[String] = [String("structure"), String("origin")]
+    var names: List[String] = [String("iterated_structure"), String("modified_origin")]
     var dtypes: List[Int] = [FN_U8, FN_I64]
     var result = FnResult(names^, dtypes^)
     _answer[DEVICE]([Int(x.unsafe_ptr())], p, result)

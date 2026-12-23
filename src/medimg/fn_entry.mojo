@@ -903,15 +903,26 @@ def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     elif m.rank() == 2 and m.dims[0] == rank and m.dims[1] == rank:
         for k in range(rank * rank):  # small-loop(rank^2 words)
             words[k] = mw[k]
-    elif m.rank() == 2 and m.dims[0] == rank + 1 and m.dims[1] == rank + 1:
+    elif m.rank() == 2 and (m.dims[0] == rank or m.dims[0] == rank + 1) and m.dims[1] == rank + 1:
         homogeneous = True
+        if m.dims[0] == rank + 1:
+            var last = String("[")
+            var whole = mw[rank * (rank + 1) + rank] == Float32(1)
+            for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                last += "0, "
+                if mw[rank * (rank + 1) + j] != Float32(0):
+                    whole = False
+            if not whole:
+                raise Error("ValueError: Expected homogeneous transformation matrix with shape "
+                            + fn_shape_text(m.dims) + " for image shape " + fn_shape_text(x.dims)
+                            + ", but bottom row was not equal to " + last + "1]")
         for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
             for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
                 words[i * rank + j] = mw[i * (rank + 1) + j]
             words[rank * rank + i] = mw[i * (rank + 1) + rank]
     else:
-        raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim) or (ndim + 1, "
-                    + "ndim + 1)")
+        raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim), (ndim, "
+                    + "ndim + 1) or (ndim + 1, ndim + 1)")
     if not homogeneous:
         # offset: ONE number for every axis, or a sequence (a list, tuple or 1-D array) of one per axis: the union's
         # form word decides (audit P3-F4: the lane broadcast any one-element list, which the door refuses for

@@ -50,7 +50,8 @@ def ndi_binary_without_kernel(a: NdiU8Ptr, b: NdiU8Ptr, n: Int32):
         a[t] = UInt8(0)
 
 
-def ndi_binary_change_kernel(a: NdiU8Ptr, b: NdiU8Ptr, flag: ImgI32Ptr, n: Int32):
+def ndi_change_kernel[T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], b: MutPointer[Scalar[T], MutAnyOrigin],
+                                flag: ImgI32Ptr, n: Int32):
     """flag[0] = 1 when an element differs (every writer stores the same word)."""
     var t = _gid()
     if t < Int(n) and a[t] != b[t]:
@@ -96,11 +97,11 @@ def _settle(ctx: DeviceContext, mut held: List[DeviceBuffer[DType.uint8]], p: Nd
                 _step(ctx, held, p, p.src, p.dst, g, rank, border, n)
             else:
                 _step(ctx, held, p, p.dst, p.src, g, rank, border, n)
-        ctx.enqueue_function[ndi_binary_change_kernel](
+        ctx.enqueue_function[ndi_change_kernel[DType.uint8]](
             ndi_buffer(held, p.src), ndi_buffer(held, p.dst), flag.unsafe_ptr(), Int32(n), grid_dim=_grid(n),
             block_dim=IMG_TPB)
         if p.lead != 0:
-            ctx.enqueue_function[ndi_binary_change_kernel](
+            ctx.enqueue_function[ndi_change_kernel[DType.uint8]](
                 ndi_buffer(held, p.src), ndi_buffer(held, seen), flag.unsafe_ptr() + 1, Int32(n), grid_dim=_grid(n),
                 block_dim=IMG_TPB)
         var changed = transfer_download_list[DType.int32](ctx, flag, 2)

@@ -47,7 +47,7 @@ from image.ndi_body import (
 )
 from image.ndi_device import ndi_run_device
 from image.ndi_distance import NDI_EUCLIDEAN
-from image.ndi_distance_entry import ndi_distance_call
+from image.ndi_distance_entry import ndi_chamfer_metric, ndi_distance_call
 from image.ndi_fourier import NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIER_SHIFT, NDI_FOURIER_UNIFORM
 from image.ndi_measure_entry import ndi_measure_call
 from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
@@ -624,7 +624,7 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
         elif operation == NDIMAGE_FN_DISTANCE_TRANSFORM_EDT:
             minted = ndi_distance_call[DEVICE](r, NDI_EUCLIDEAN, False, _where("distance_transform_edt"))
         elif operation == NDIMAGE_FN_DISTANCE_TRANSFORM_CDT:
-            minted = ndi_distance_call[DEVICE](r, r.option(0), False, _where("distance_transform_cdt"))
+            minted = ndi_distance_call[DEVICE](r, ndi_chamfer_metric(r), False, _where("distance_transform_cdt"))
         elif operation == NDIMAGE_FN_DISTANCE_TRANSFORM_BF:
             minted = ndi_distance_call[DEVICE](r, r.option(0), True, _where("distance_transform_bf"))
         else:

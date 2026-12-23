@@ -1,8 +1,8 @@
 diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
 --- a/image/ndi_distance.mojo
 +++ b/image/ndi_distance.mojo
-@@ -77,3 +77,3 @@ def ndi_distance_line[METRIC: Int, FROM: Bool](src: ImgF32Ptr, dst: ImgF32Ptr, n
-                 site = left
--            if q >= 0 and src[base + q * stride] + Float32(q - x) < best:
-+            if q > x + n and src[base + q * stride] + Float32(q - x) < best:  # SABOTAGE w753-taxicab-right: the nearest site to the right is not read
-                 best = src[base + q * stride] + Float32(q - x)
+@@ -215,3 +215,3 @@ def ndi_taxicab_line[FROM: Bool](src: ImgI32Ptr, dst: ImgI32Ptr, near: ImgI32Ptr
+             site = left
+-        if q >= 0 and (best < 0 or Int(src[base + q * stride]) + q - x <= best):
++        if q > x + n and (best < 0 or Int(src[base + q * stride]) + q - x <= best):  # SABOTAGE w753-taxicab-right: the nearest site to the right is not read
+             best = Int(src[base + q * stride]) + q - x
