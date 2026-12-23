@@ -921,28 +921,18 @@ def _pos_solve_into(
     return 0
 
 
-#: linalg.lstsq's lapack_driver codes (the schema's spellings; None is 'gelsd', SciPy's default)
-comptime _LSTSQ_GELSD = 0
-comptime _LSTSQ_GELSY = 1
-comptime _LSTSQ_GELSS = 2
-
-
 def _lstsq(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     """`linalg.lstsq(a, b, cond=None, overwrite_a=False, overwrite_b=False, check_finite=True, lapack_driver=None, *,
     numeric_mode, device)` (scipy.linalg._basic.lstsq, SciPy 1.18; lane w641, T3: was numpy's lstsq(a, b, rcond)).
     int 17 cond's form word (a float64 word: 0.0 None, 1.0 a number; the value at float 0), 18 check_finite, 19
-    lapack_driver (_LSTSQ_*); a's shape block at ints 24 .., b's at 8 ... SciPy's order: the driver (only 'gelsd',
-    SciPy's default, is this library's method: the SVD of a; 'gelsy' and 'gelss' are refused in words), a of fewer
+    lapack_driver (0: None, 'gelsd' and 'gelss', two LAPACK routines for the solution by the SVD of a; not read, and the
+    row refuses 'gelsy', whose rank comes from a column-pivoted QR this library does not have); a's shape block at ints
+    24 .., b's at 8 ... SciPy's order: the driver's word, a of fewer
     than two dimensions, the finite scans, atleast_1d(b), an empty a answered (x zeros, residues |b|^2 by column when
     N is 0), b's rows, the broadcast of the stacks, then `ld_lstsq_run` per matrix with cond's cut (None: float32's
     epsilon, SciPy's `np.finfo(a1.dtype).eps` of the float32 words). residuals: the squared column norms of b - a x
     when M > N (NaN for a matrix of rank below N, as SciPy's), else an empty (..., 0) array; a 1-D b gives one value
     per matrix. rank: an int, or one per matrix of a stack; s: (..., min(M, N))."""
-    var driver = q[_I_P2]
-    if driver != _LSTSQ_GELSD:
-        raise Error("ValueError: mojolearn.linalg.lstsq: lapack_driver='" + (String("gelsy") if driver == _LSTSQ_GELSY
-                    else String("gelss")) + "' is refused: this library solves by the SVD of a only (SciPy's default "
-                    + "'gelsd'); pass lapack_driver=None or 'gelsd'")
     var ashape = _block(q, _I_M0)
     var bshape = _block(q, _I_B_RANK)
     if len(ashape) < 2:

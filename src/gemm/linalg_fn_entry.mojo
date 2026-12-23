@@ -1485,20 +1485,15 @@ comptime _EIGH_F_DRIVER = 0
 
 
 def _eigh_driver_name(code: Int) -> String:
-    """SciPy's driver name of a code (the schema's spellings: 1 ev, 2 evd, 3 evr, 4 evx, 5 gv, 6 gvd, 7 gvx)."""
+    """SciPy's driver name of a code (the schema's spellings: 1 ev, 2 evd, 3 evr, 4 evx; its row refuses the generalized
+    problem's gv, gvd and gvx)."""
     if code == 1:
         return "ev"
     if code == 2:
         return "evd"
     if code == 3:
         return "evr"
-    if code == 4:
-        return "evx"
-    if code == 5:
-        return "gv"
-    if code == 6:
-        return "gvd"
-    return "gvx"
+    return "evx"
 
 
 def _eigh_unpack_text(count: Int, generator: Bool) -> String:
@@ -1631,21 +1626,17 @@ def _eigh(a: _IntP, q: _IntP, f: _F64P, values_only: Bool) raises:
     var driver = Int(f[_EIGH_F_DRIVER])
     if driver != 0:
         var name = _eigh_driver_name(driver)
-        if not has_b and driver >= 5:
-            raise Error("ValueError: " + name + " requires input b array to be supplied for generalized eigenvalue "
-                + "problems.")
-        if has_b and driver <= 4:
+        if has_b:
             raise Error("ValueError: \"" + name + "\" does not accept input b array for standard eigenvalue problems.")
-        if subset and (driver == 1 or driver == 2 or driver == 5 or driver == 6):
+        if subset and (driver == 1 or driver == 2):
             raise Error("ValueError: \"" + name + "\" cannot compute subsets of eigenvalues")
     if has_b:
         raise Error("ValueError: " + who + ": the generalized problem (b given) is not available: this library has "
             + "no generalized symmetric eigensolver. For type 1 with a positive definite b: L = linalg.cholesky(b, "
             + "lower=True), C = linalg.solve_triangular(L, linalg.solve_triangular(L, a, lower=True).T, lower=True) "
             + "(L^-1 a L^-T), w, y = linalg.eigh(C), v = linalg.solve_triangular(L, y, trans='T', lower=True)")
-    if driver != 0:
-        raise Error("ValueError: " + who + ": driver='" + _eigh_driver_name(driver) + "' is not available: this "
-            + "library computes the eigenvalues and eigenvectors by the round-robin Jacobi method (driver=None)")
+    # (lane w768a: past SciPy's own checks every driver word is answered by the one Jacobi: a LAPACK routine's name names
+    # no other mathematical result; the parameter's doc says so)
     if not finite:
         # check_finite=False: SciPy's LAPACK answer is undefined on an infinity or NaN; the Jacobi has none
         raise Error("ValueError: " + who + ": a must be finite (check_finite=False skips SciPy's check, whose LAPACK "
@@ -2076,28 +2067,19 @@ def _svd_flip(mut kit: LinKit, mut u: Int, mut vt: Int, k: Int) raises:
 
 
 #: svd's request (lane w641, T3: scipy.linalg.svd's signature): ints 0 full_matrices, 1 compute_uv, 2 hermitian
-#: (this library's, keyword-only), 3 check_finite, 4 lapack_driver (0 'gesdd', 1 'gesvd')
+#: (this library's, keyword-only), 3 check_finite, 4 lapack_driver (0: 'gesdd' and 'gesvd', two LAPACK routines for the
+#: one decomposition, computed by one method here; not read)
 comptime _SVD_Q_CHECK_FINITE = 3
-comptime _SVD_Q_DRIVER = 4
-
-
-def _gesvd_refuse(name: String) raises:
-    """lapack_driver='gesvd' of svd and null_space (one SVD method here). Always raises."""
-    raise Error("ValueError: mojolearn.linalg." + name + ": lapack_driver='gesvd' is refused: this library computes the "
-                + "SVD by its one-sided Jacobi method only (the answer SciPy's default 'gesdd' names); pass "
-                + "lapack_driver='gesdd'")
 
 
 def _svd(a: _IntP, q: _IntP) raises:
     """Op 16 `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd',
     *, hermitian=False, device)` (scipy.linalg.svd, SciPy 1.18; lane w641, T3: was numpy.linalg.svd(a, full_matrices,
-    compute_uv, hermitian) with numpy's SVDResult). SciPy's order: the driver (only 'gesdd', SciPy's default, names
-    this library's method; 'gesvd' is refused in words), the finite scan, fewer than two dimensions refused, an empty
+    compute_uv, hermitian) with numpy's SVDResult). SciPy's order: the driver's word (the schema's; 'gesdd' and 'gesvd'
+    are one method here), the finite scan, fewer than two dimensions refused, an empty
     a answered as SciPy's (S (..., 0); U and Vh identities of orders M and N with full_matrices, else (..., M, 0) and
     (..., 0, N)), a stack factored matrix by matrix (`_over_stack`), one matrix by `_svd_matrix`. Fields U, S, Vh, or
     S alone when compute_uv is false."""
-    if q[_SVD_Q_DRIVER] != 0:
-        _gesvd_refuse(String("svd"))
     var shape = _svd_admit(a, q, _SVD_Q_CHECK_FINITE)
     var nd = len(shape)
     var rows = shape[nd - 2]
@@ -2991,18 +2973,16 @@ def _polar(a: _IntP, q: _IntP) raises:
 def _basis(a: _IntP, q: _IntP, f: _F64P, null: Bool) raises:
     """Ops 41 `null_space(A, rcond=None, *, overwrite_a=False, check_finite=True, lapack_driver='gesdd', device)` and 42
     `orth(A, rcond=None, *, device)` (scipy.linalg._decomp_svd, SciPy 1.18, both under `_apply_over_batch(('A', 2))`;
-    lane w729): ints 0 check_finite, 1 lapack_driver (orth: 1 and 0), floats 0 rcond, 1 rcond given. For each matrix of
-    a stack (..., M, N), linalg.svd's factor (`_svd_kit`; Vh whole, U only as wide as it is needed), the rank `num` =
-    the count of singular values above rcond max(s) (rcond None: max(M, N) eps32, pinv's default), then the columns
-    num .. N - 1 of Vh^T (null_space) or 0 .. num - 1 of U (orth), each signed so that its entry of largest magnitude
+    lane w729): ints 0 check_finite, 1 lapack_driver (0 for either word: one SVD method; not read), floats 0 rcond, 1
+    rcond given. For each matrix of a stack (..., M, N), linalg.svd's factor (`_svd_kit`; Vh whole, U only as wide as it
+    is needed), the rank `num` = the count of singular values above rcond max(s) (rcond None: max(M, N) eps32, pinv's
+    default), then the columns num .. N - 1 of Vh^T (null_space) or 0 .. num - 1 of U (orth), each signed so that its entry of largest magnitude
     is positive (linalg.svd's sign rule). The matrices of a stack must have one rank (SciPy stacks the answers; numpy's
     words otherwise). An empty matrix: every direction is null, no direction is in the range. The field Q."""
     var name = String("null_space") if null else String("orth")
     var shape = linalg_fn_shape(a, 0)
     var batch = _batch_of(shape, 2)
     var items = _batch_items(name, len(batch) > 0, batch)
-    if q[1] != 0:
-        _gesvd_refuse(name)
     if not null or q[0] != 0:  # orth has no check_finite: SciPy's svd call there always checks
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
     var nd = len(shape)
