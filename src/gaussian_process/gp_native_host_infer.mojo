@@ -10,7 +10,7 @@ from gaussian_process.gp_native_api import (
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
-    GPCholLoadRequest, GPRPriorRequest, GPCLikelihoodRequest,
+    GPCholLoadRequest, GPRPriorRequest, GPCLikelihoodRequest, GPKernelRequest,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -198,6 +198,10 @@ struct GPHostInferenceKernels(GPNativeKernels):
     @staticmethod
     def gpc_likelihood(r: GPCLikelihoodRequest) raises -> Int:
         raise Error("GP native inference image: gpc_likelihood is unavailable")
+
+    @staticmethod
+    def kernel_values(r: GPKernelRequest) raises -> Int:
+        raise Error("GP native inference image: kernel_values is unavailable")
 
     # lane typed-core-L8 wave 4f: the inference image links no Cholesky door (it exported no
     # `cholesky_*` entry); refused in words.

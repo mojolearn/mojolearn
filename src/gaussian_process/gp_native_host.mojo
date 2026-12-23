@@ -12,6 +12,7 @@ from gaussian_process.gp_native_api import (
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
     GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_CAP_PRIOR, GP_CAP_LAPLACE,
+    GPKernelRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -35,6 +36,7 @@ from gaussian_process.host.sample_y_oracle import (
     gpr_host_prior_cov, gpr_host_prior_sample, gpr_host_prior_std, gpr_host_prior_std_rows,
 )
 from gaussian_process.host.gpr_oracle import gpr_host_kernel_diag_varies
+from gaussian_process.host.gp_kernel_eval_host import gp_kernel_call_host, gp_kernel_diag_host
 from gaussian_process.host.gp_host_fit_entries import _cholesky_factor_run
 from cholesky.host.chol_oracle import CholHostFactor, chol_host_jitter_pinned, chol_host_solve
 
@@ -59,7 +61,7 @@ struct GPHostKernels(GPNativeKernels):
 
     @staticmethod
     def capabilities() raises -> Int:
-        return GP_CAP_FIT | GP_CAP_COVARIANCE | GP_CAP_SAMPLE | GP_CAP_GRADIENT | GP_CAP_OPTIMIZE | GP_CAP_THETA | GP_CAP_PRIOR | GP_CAP_LAPLACE
+        return GP_CAP_FIT | GP_CAP_COVARIANCE | GP_CAP_SAMPLE | GP_CAP_GRADIENT | GP_CAP_OPTIMIZE | GP_CAP_THETA | GP_CAP_PRIOR | GP_CAP_LAPLACE | GP_CAP_KERNEL
 
     @staticmethod
     def lease_open() raises -> Int:
@@ -341,6 +343,26 @@ struct GPHostKernels(GPNativeKernels):
         var answer = gpc_host_likelihood(x, r.rows, r.features, y, r.members, spec, free, r.max_iterations,
             r.want_gradient, r.modes, r.resume)
         gpc_likelihood_out(answer, r.likelihoods, r.gradient)
+        return 0
+
+    # lane w737: a kernel called as a function (gaussian_process/host/gp_kernel_eval_host.mojo)
+    @staticmethod
+    def kernel_values(r: GPKernelRequest) raises -> Int:
+        var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
+            r.kernel.nodes, r.kernel.scale_count, String("kernel_values"))
+        var x = read_f32(r.source, max(0, r.rows * r.features))
+        if r.what == GP_KERNEL_DIAGONAL:
+            gp_kernel_diag_host(spec, x, r.rows, r.features, f32_ptr(r.dst))
+            return 0
+        var y = List[Float32]()
+        if r.other != 0:
+            y = read_f32(r.other, max(0, r.other_rows * r.features))
+        var want = r.gradient != 0
+        var free = List[Int32]()
+        if want:
+            free = read_i32(r.free_flags, max(0, r.kernel.nodes))
+        gp_kernel_call_host(spec, x, r.rows, y, r.other_rows if r.other != 0 else r.rows, r.features, free, want,
+                            f32_ptr(r.dst), f32_ptr(r.gradient if want else r.dst))
         return 0
 
     # lane typed-core-L8 wave 4f: the Cholesky door's three entries, the bodies of

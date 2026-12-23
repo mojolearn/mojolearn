@@ -30,6 +30,7 @@ comptime GP_CAP_OPTIMIZE = 128
 comptime GP_CAP_THETA = 256
 comptime GP_CAP_PRIOR = 512  # GP_GPR_PRIOR (lane w708)
 comptime GP_CAP_LAPLACE = 1024  # GP_GPC_LIKELIHOOD (lane w708)
+comptime GP_CAP_KERNEL = 2048  # GP_KERNEL (lane w737)
 comptime GP_ROUTE_LIST = 0
 comptime GP_ROUTE_POINTER = 1
 comptime GP_ROUTE_RESIDENT = 2
@@ -75,7 +76,14 @@ comptime GP_CHOL_FREE = 23
 #                            scale_count, max_iterations, members, want_gradient, resume]
 comptime GP_GPR_PRIOR = 24
 comptime GP_GPC_LIKELIHOOD = 25
-comptime GP_NATIVE_COUNT = 26
+# lane w737:
+#   GP_KERNEL                a kernel's own values (GPKernelRequest): a [source, other, dst, gradient, free_flags, kernel's
+#                            four], p [rows, other_rows, features, nodes, scale_count, what]
+comptime GP_KERNEL = 26
+comptime GP_NATIVE_COUNT = 27
+#: What GP_KERNEL writes into `dst`
+comptime GP_KERNEL_MATRIX = 0  # k(source, other), rows x other_rows; other 0: k(source, source)
+comptime GP_KERNEL_DIAGONAL = 1  # k(x_i, x_i), rows values
 #: What GP_GPR_PRIOR writes into `dst`
 comptime GP_PRIOR_STD = 0         # rows x targets, sqrt(k(x, x))
 comptime GP_PRIOR_COVARIANCE = 1  # rows x rows x targets, k(X, X) once per target
@@ -413,8 +421,9 @@ struct GPThetaRequest(Copyable, Movable):
 @fieldwise_init
 struct GPRPriorRequest(Copyable, Movable):
     """GP_GPR_PRIOR (lane w708): `what` (GP_PRIOR_*) of the zero-mean prior of `kernel` at the `rows` x `features`
-    float32 rows of `source` (unread for GP_PRIOR_STD), for `targets` targets, into the float32 `dst` of the extents
-    beside GP_PRIOR_*. `samples` and the seed are read by GP_PRIOR_SAMPLE only."""
+    float32 rows of `source` (GP_PRIOR_STD reads it only for a kernel whose diagonal varies with the row), for
+    `targets` targets, into the float32 `dst` of the extents beside GP_PRIOR_*. `samples` and the seed are read by
+    GP_PRIOR_SAMPLE only."""
     var source: Int
     var dst: Int
     var rows: Int
@@ -425,6 +434,24 @@ struct GPRPriorRequest(Copyable, Movable):
     var samples: Int
     var seed_low: Int
     var seed_high: Int
+
+@fieldwise_init
+struct GPKernelRequest(Copyable, Movable):
+    """GP_KERNEL (lane w737): `what` (GP_KERNEL_*) of `kernel` at the `rows` x `features` float32 rows of `source`,
+    float32 into `dst`. The matrix is against the `other_rows` rows of `other`, or with `other` 0 against `source`
+    itself (scikit-learn's Y=None: a WhiteKernel's noise on the diagonal). `gradient` (0: none; the matrix with `other`
+    0 only) receives rows x rows x F float32, the derivative of every cell in the log of each of the F free
+    hyperparameters, F on the last axis; `free_flags` one int32 per node (gp_grad_items.mojo A NODE'S FREE FLAG)."""
+    var source: Int
+    var other: Int
+    var dst: Int
+    var gradient: Int
+    var free_flags: Int
+    var rows: Int
+    var other_rows: Int
+    var features: Int
+    var kernel: GPKernelView
+    var what: Int
 
 @fieldwise_init
 struct GPCLikelihoodRequest(Copyable, Movable):
@@ -561,6 +588,8 @@ trait GPNativeKernels:
     def gpr_prior(request: GPRPriorRequest) raises -> Int: ...
     @staticmethod
     def gpc_likelihood(request: GPCLikelihoodRequest) raises -> Int: ...
+    @staticmethod
+    def kernel_values(request: GPKernelRequest) raises -> Int: ...
     @staticmethod
     def chol_factor(request: GPCholFactorRequest) raises -> Int: ...
     @staticmethod
@@ -720,6 +749,14 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var request = GPCLikelihoodRequest(a[0], a[1], a[2], a[3], a[4], a[9], p[0], p[1], kernel^, p[4], p[5],
                                                p[6] != 0, p[7] != 0)
             value = K.gpc_likelihood(request)
+        elif operation == GP_KERNEL:
+            if na != 9 or np != 6 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("GP native ABI: kernel_values requires 9 addresses, 6 integers and 0 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[3], p[4])
+            var request = GPKernelRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], kernel^, p[5])
+            value = K.kernel_values(request)
         elif operation == GP_CHOL_FACTOR:
             if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("GP native ABI: chol_factor requires 3 addresses, 1 integers and 1 floats")
@@ -948,6 +985,12 @@ struct GPDriver(Copyable, Movable):
         var p: Array[Int, 8] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.max_iterations, r.members, Int(r.want_gradient), Int(r.resume)]
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, GP_GPC_LIKELIHOOD, a, p, f)
+
+    def kernel_values(self, r: GPKernelRequest) raises -> Int:
+        var a: Array[Int, 9] = [r.source, r.other, r.dst, r.gradient, r.free_flags, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
+        var p: Array[Int, 6] = [r.rows, r.other_rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.what]
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, GP_KERNEL, a, p, f)
 
     def lease_open(self) raises -> Int:
         return self.metadata(GP_LEASE_OPEN)
