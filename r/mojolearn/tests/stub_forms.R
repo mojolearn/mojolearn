@@ -370,6 +370,13 @@ test_that("a character column goes as texts, NA the missing mark, and a number a
   rec <- scd_record(function(scd) mojolearn:::.scd_column(scd, "obs", "name", c("x", "", "yz")))
   expect_true(has(record_line(rec, "array data"), "dtype=TEXT", "rank=1 shape=3", "texts=x||yz"), info = rec)
   expect_false(grepl("value kind kind=TEXT", rec, fixed = TRUE), info = rec)  # (the core says which kind it is)
+  if (need("bit64")) {
+    # (as.vector() dropped its class, and the words went as the doubles their bits spell)
+    big <- bit64::as.integer64(c(5, 1099511627776))
+    rec <- scd_record(function(scd) mojolearn:::.scd_column(scd, "obs", "n", big))
+    expect_true(has(record_line(rec, "array data"), "dtype=I64", "rank=1 shape=2", "first=5"), info = rec)
+    expect_identical(mojolearn:::.scd_r_column(list(kind = "array", data = big)), big)
+  }
   rec <- scd_record(function(scd) mojolearn:::.scd_uns(scd, "neighbors/k", 15))
   expect_true(has(record_line(rec, "array data"), "dtype=F64", "rank=0", "sum=15"), info = rec)
 })
