@@ -35,20 +35,35 @@ struct KitPair(Copyable, Movable):
     var im: Int
 
 
-def _planar_of(address: Int, n: Int) -> Planar:
-    """The n x n complex64 matrix at `address`, its parts apart."""
-    var p = Planar(n, n, True)
+def mx_parts(address: Int, rows: Int, cols: Int) -> Planar:
+    """The rows x cols complex64 matrix at `address`, its parts apart."""
+    var p = Planar(rows, cols, True)
     var src = MxF32Ptr(unsafe_from_address=address)
     var re = mx_at(p.re)
     var im = mx_at(p.im)
 
-    def row(r: Int) {imm src, imm re, imm im, imm n}:
-        for t in range(r * n, (r + 1) * n):  # parallel: this task's row
+    def row(r: Int) {imm src, imm re, imm im, imm cols}:
+        for t in range(r * cols, (r + 1) * cols):  # parallel: this task's row
             re.unsafe_store(t, src.unsafe_load(2 * t))
             im.unsafe_store(t, src.unsafe_load(2 * t + 1))
 
-    host_parallelize(row, n, 2 * n * n)
+    host_parallelize(row, rows, 2 * rows * cols)
     return p^
+
+
+def mx_pairs(p: Planar, dst: MxF32Ptr):
+    """p as complex64 words at dst (an absent imaginary part: zeros)."""
+    var re = mx_at(p.re)
+    var im = mx_at(p.im)
+    var has = p.is_complex()
+    var cols = p.cols
+
+    def row(r: Int) {imm dst, imm re, imm im, imm has, imm cols}:
+        for t in range(r * cols, (r + 1) * cols):  # parallel: this task's row
+            dst.unsafe_store(2 * t, re.unsafe_load(t))
+            dst.unsafe_store(2 * t + 1, im.unsafe_load(t) if has else Float32(0.0))
+
+    host_parallelize(row, p.rows, 2 * p.rows * cols)
 
 
 def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raises:
@@ -69,8 +84,8 @@ def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raise
         ge_run_device(run, fields)
     else:
         ge_run_host(run, fields)
-    t = _planar_of(Int(fields.fields[0].data.unsafe_ptr()), n)
-    z = _planar_of(Int(fields.fields[1].data.unsafe_ptr()), n)
+    t = mx_parts(Int(fields.fields[0].data.unsafe_ptr()), n, n)
+    z = mx_parts(Int(fields.fields[1].data.unsafe_ptr()), n, n)
     _ = len(fields.fields)  # read through the addresses above
 
 
@@ -149,19 +164,10 @@ def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: I
     if cells > 0:
         for k in range(len(parts)):  # driver-loop: over the stack's answers
             var at = dst + k * cells * width
-            var re = mx_at(parts[k].re)
-            if not complex:
-                unsafe_memcpy(dest=at, src=re, count=cells)
-                continue
-            var im = mx_at(parts[k].im)
-            var has = parts[k].is_complex()
-
-            def row(r: Int) {imm at, imm re, imm im, imm has, imm cols}:
-                for t in range(r * cols, (r + 1) * cols):  # parallel: this task's row
-                    at.unsafe_store(2 * t, re.unsafe_load(t))
-                    at.unsafe_store(2 * t + 1, im.unsafe_load(t) if has else Float32(0.0))
-
-            host_parallelize(row, rows, 2 * cells)
+            if complex:
+                mx_pairs(parts[k], at)
+            else:
+                unsafe_memcpy(dest=at, src=mx_at(parts[k].re), count=cells)
     var shape = batch.copy()
     shape.append(rows)
     shape.append(cols)
