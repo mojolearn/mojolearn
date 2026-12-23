@@ -484,6 +484,18 @@ def _phase_start(v: D64, phase: D64) -> D64:
     return x
 
 
+def sx_zero_start(n: Int, kind: Int, i: Int) -> D64:
+    """Where `sx_bessel_zero` starts zero number i of J_n (`kind` 0) or J_n' (1): within 1 of it."""
+    var order = n
+    var quarters = 3
+    if kind == 1:
+        if n == 0:
+            order = 1  # J_0' = -J_1
+        else:
+            quarters = 1
+    return _phase_start(dfrom_int(order), dmul(dadd(dfrom_int(i), ddiv(dfrom_int(quarters), _FOUR)), D64_PI))
+
+
 @always_inline
 def _slope(v: D64, x: D64, here: D64, above: D64) -> D64:
     """C_v' = (v / x) C_v - C_v+1."""

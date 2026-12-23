@@ -76,8 +76,11 @@ from core.special_elem_eval import (
     SX_OPERANDS, SX_PERM,
     SX_ROOTS_CHEBYT, SX_ROOTS_CHEBYU, SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM,
     SX_ROOTS_JACOBI, SX_ROOTS_LAGUERRE, SX_SPH_HARM_Y, SX_SPH_HARM_Y_ALL, SX_SPH_LEGENDRE_P_ALL, SX_SPHERICAL_JN,
-    SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS,
+    SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS, SX_IT2I0K0, SX_IT2J0Y0, SX_ITI0K0, SX_ITJ0Y0, SX_JNJNP_ZEROS,
+    SX_KELVIN, SX_LQN, SX_MATHIEU_CEM, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_STIRLING2,
+    SX_STIRLING2_EXACT, SX_ZERO_AT, SX_ZEROS_MERGE,
 )
+from core.special_bessel_more_d64 import sx_zero_start
 from core.special_elem_wide import sx_element_any
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
 from core.special_tails_device import _bytes_up
@@ -92,7 +95,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
 #: the operations as text (tools/ops/gen_function_schema.py `entry_facts` reads the codes; `_name` the names)
-comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -"
+comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -;161 lqn -;162 ber -;163 bei -;164 ker -;165 kei -;166 berp -;167 beip -;168 kerp -;169 keip -;170 kelvin -;171 itj0y0 -;172 it2j0y0 -;173 iti0k0 -;174 it2i0k0 -;175 itstruve0 -;176 it2struve0 -;177 itmodstruve0 -;178 besselpoly -;179 jnjnp_zeros -;180 stirling2 -;181 mathieu_a -;182 mathieu_b -;183 mathieu_cem -;184 mathieu_sem -;185 pro_cv -;186 obl_cv -;187 pro_ang1 -;188 obl_ang1 -;189 pro_rad1 -;190 obl_rad1 -;191 pbdv -;192 pbvv -;193 pbwa -"
 comptime SPECIAL_ELEM_ADDRESSES = 5
 comptime SPECIAL_ELEM_INTS = 52
 comptime SPECIAL_ELEM_FLOATS = 0
@@ -410,6 +413,43 @@ def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Ca
     return call^
 
 
+def _admit_second(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
+    """lqn: the highest degree operand 0, the real argument operand 2 (as the Legendre functions'); both results float64 of the
+    shape (n + 1, *the argument's), as SciPy's, a unit an element of the argument (core/special_elem_wide.mojo
+    `_element_second`)."""
+    var call = _Call(op, kernel)
+    var degrees = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+    var z = _lent(a, q, 2)
+    if not z.given():
+        raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
+    if z.dtype != FN_F32 and z.dtype != FN_F64:
+        raise Error("TypeError: " + _name(op) + ": an argument of dtype code " + String(z.dtype)
+                    + " is not supported (a complex z is not served)")
+    if z.rank() + 1 > TAILS_RANK_MAX:
+        raise Error("ValueError: " + _name(op) + ": the result has " + String(z.rank() + 1)
+                    + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
+    _constant(call.plan, 0, D64_ZERO)
+    _constant(call.plan, 1, D64_ZERO)
+    _constant(call.plan, 3, D64_ZERO)
+    var count = 1
+    call.shape.append(degrees)
+    for d in range(z.rank()):  # driver-loop: over the argument's axes
+        count *= z.dims[d]
+        call.plan[TP_EXT + d] = UInt64(z.dims[d])
+        call.shape.append(z.dims[d])
+    call.addresses[2] = z.address
+    _put_operand(call.plan, 2, z.dims, z.dtype, z.dims)
+    call.count = count * degrees
+    call.units = count
+    call.widths[0] = 1
+    call.widths[1] = 1
+    call.plan[TP_N] = UInt64(call.count)
+    call.plan[TP_RANK] = UInt64(z.rank())
+    call.plan[TP_C0] = UInt64(max(count, 1))
+    call.plan[TP_C1] = UInt64(degrees)
+    return call^
+
+
 def _flag_word(op: Int, q: FnIntPtr, mut plan: List[UInt64]) raises:
     """Slot 2 of a function whose flag word is a number: the order of jvp .. h2vp's derivative, spherical_*'s derivative."""
     var flag = q[_I_FLAG]
@@ -430,6 +470,8 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         return _admit_rule(op, row.kernel, a, q)
     if sx_is_indexed(row.kernel):
         return _admit_sequence(op, row.kernel, a, q)
+    if row.kernel == SX_LQN:
+        return _admit_second(op, row.kernel, a, q)
     if sx_is_stacked(row.kernel):
         return _admit_stacked(op, row.kernel, a, q)
     var call = _Call(op, row.kernel)
@@ -438,7 +480,7 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     _constant(call.plan, 3, sx_word3(op))
     var flagged = row.kernel == SX_COMB or row.kernel == SX_FACTORIALK
     _constant(call.plan, 2, D64_ONE if flagged and q[_I_FLAG] != 0 else row.word2)
-    var exact = (flagged or row.kernel == SX_PERM) and q[_I_EXACT] != 0
+    var exact = (flagged or row.kernel == SX_PERM or row.kernel == SX_STIRLING2) and q[_I_EXACT] != 0
     if exact:
         if row.kernel == SX_FACTORIALK and q[_I_FLAG] != 0:
             raise Error("ValueError: Incompatible options: `exact=True` and `extend='complex'`")
@@ -552,6 +594,8 @@ def _refuse(call: _Call, outside: Bool, too_large: Bool) raises:
             raise Error("ValueError: condition a > 0.5 * (d-1) (" + String(call.bound) + ") not met")
         if call.kernel == SX_FACTORIALK_EXACT:
             raise Error("ValueError: `exact=True` only supports integers, got a number that is not whole")
+        if call.kernel == SX_STIRLING2_EXACT:
+            raise Error("TypeError: Arguments `N` and `K` must contain only integers")
         raise Error("ValueError: Non-integer `N` and `k` with `exact=True` is not supported.")
     if too_large:
         raise Error("ValueError: " + _name(call.op) + ": exact=True answers int64: a result above 2**63 - 1, or an "
@@ -576,7 +620,7 @@ def _host_run_grouped[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
     # a node of a rule walks the whole degree some sixty times: a unit of its own; a unit of an `_all` function walks its
     # degrees: fewer share a chunk; another element shares one with 1023
     comptime alone = sx_is_indexed(OP)
-    var per_unit = call.count // max(n, 1)
+    var per_unit = max(call.count // max(n, 1), 1)
     var chunk = 1 if alone else max(1, _HOST_CHUNK // per_unit)
     var chunks = (n + chunk - 1) // chunk
 
@@ -796,6 +840,24 @@ def _fields(op: Int, kernel: Int) -> List[String]:
         return ["z1pn", "y1z1pn"]
     if kernel == SX_SPH_HARM_Y:
         return ["result", "gradient", "hessian"]
+    if kernel == SX_LQN:
+        return ["Qn_z", "Qn_d_z"]
+    if kernel == SX_KELVIN:
+        return ["Be", "Ke", "Bep", "Kep"]
+    if op == SX_ITJ0Y0 or op == SX_IT2J0Y0:
+        return ["ij0", "iy0"]
+    if op == SX_ITI0K0 or op == SX_IT2I0K0:
+        return ["ii0", "ik0"]
+    if kernel == SX_MATHIEU_CEM:
+        return ["y", "yp"]
+    if kernel >= SX_PRO_ANG1 and kernel <= SX_OBL_RAD1:
+        return ["s", "sp"]
+    if kernel == SX_PBDV:
+        return ["d", "dp"]
+    if kernel == SX_PBVV:
+        return ["pv", "pvp"]
+    if kernel == SX_PBWA:
+        return ["w", "wp"]
     if sx_is_rule(kernel):
         return ["x", "w", "mu"]
     if sx_results(kernel) == 2:
@@ -803,9 +865,115 @@ def _fields(op: Int, kernel: Int) -> List[String]:
     return ["result"]
 
 
+def _over_lists(op: Int, kernel: Int, lists: List[List[UInt64]], count: Int) -> _Call:
+    """A call of `count` elements whose operands are this module's own lists of words, each of `len(lists[0])` elements (they
+    are named again by the caller past the run, which reads them by address)."""
+    var call = _Call(op, kernel)
+    var n = len(lists[0])
+    var shape = List[Int](length=1, fill=n)
+    for k in range(SX_OPERANDS):  # driver-loop: over the operand slots, four
+        if k < len(lists):
+            _put_operand(call.plan, k, shape, FN_F64, shape)
+            call.addresses[k] = Int(lists[k].unsafe_ptr())
+        else:
+            _constant(call.plan, k, D64_ZERO)
+    call.count = count
+    call.units = n
+    call.shape.append(count)
+    call.plan[TP_EXT] = UInt64(n)
+    call.plan[TP_RANK] = UInt64(1)
+    call.plan[TP_N] = UInt64(n)
+    call.plan[TP_C0] = UInt64(count)
+    for k in range(sx_results(kernel)):  # driver-loop: over the kernel's results
+        call.widths[k] = 1
+    return call^
+
+
+def _merged_zeros[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
+    """jnjnp_zeros: the first nt zeros of all the J_n and J_n' together, ascending, with the order n, the serial number m and the
+    kind t (0 J_n, 1 J_n') of each. The host lists the candidates, a loop over orders and serial numbers with no function of
+    data: a zero lies within 1 of where the phase of its expansion puts it (core/special_bessel_more_d64.mojo
+    `_phase_start`), so those put below an edge that has nt of them more than 1 below it hold the first nt. Two launches do
+    the rest on the call's column: each candidate's zero, then each one's place. J_0' = -J_1, so its zeros are J_1's: of two
+    equal ones the zero of J_n comes first (SciPy's order of a tie is the rounding's)."""
+    var refusal = String("ValueError: Number must be integer <= 1200.")
+    var nt = _whole(op, a, q, 0, "nt", 0, refusal)
+    if nt > 1200:
+        raise Error(refusal)
+    var names: List[String] = ["zo", "n", "m", "t"]
+    var dtypes: List[Int] = [FN_F64, FN_I64, FN_I64, FN_I64]
+    var r = FnResult(names^, dtypes^)
+    var shape = List[Int](length=1, fill=nt)
+    var first = r.alloc(0, shape)
+    var rest = List[Int]()
+    for k in range(1, 4):  # driver-loop: over the function's results
+        rest.append(r.alloc(k, shape))
+    if nt == 0:
+        return r.mint()
+    # the zeros put below X number about X^2 / 4
+    var edge = dadd(dsqrt(dw(4.0 * Float64(nt))), dw(4.0))
+    var orders = List[UInt64]()
+    var kinds = List[UInt64]()
+    var serials = List[UInt64]()
+    var inside = 0
+    while True:  # driver-loop: over the edge, until it holds enough (a few steps: the count grows like its square)
+        orders.clear()
+        kinds.clear()
+        serials.clear()
+        inside = 0
+        var closer = dsub(edge, D64_TWO)
+        var n = 0
+        while dv(edge) > Float64(n):  # driver-loop: over the orders (a zero of order n is above n)
+            for kind in range(2):  # driver-loop: over J_n and J_n'
+                var i = 0
+                while True:  # driver-loop: over the serial numbers
+                    var at = sx_zero_start(n, kind, i)
+                    if not (dv(at) <= dv(edge)):
+                        break
+                    if dv(at) <= dv(closer):
+                        inside += 1
+                    orders.append(dw(Float64(n)))
+                    kinds.append(dw(Float64(kind)))
+                    serials.append(dw(Float64(i)))
+                    i += 1
+            n += 1
+        if inside >= nt:
+            break
+        edge = dadd(edge, D64_TWO)
+    var total = len(orders)
+    var zeros = List[UInt64](length=total, fill=UInt64(0))
+    var none: List[Int] = [0, 0, 0]
+    var operands = List[List[UInt64]]()
+    operands.append(orders^)
+    operands.append(kinds^)
+    operands.append(serials^)
+    var find = _over_lists(op, SX_ZERO_AT, operands, total)
+    _run[DEVICE](find, Int(zeros.unsafe_ptr()), none, 0)
+    # the whole numbers go through the second launch as they are to stand in the result: int64 words
+    var words = List[List[UInt64]]()
+    words.append(zeros^)
+    var count_n = List[UInt64](capacity=total)
+    var count_m = List[UInt64](capacity=total)
+    var count_t = List[UInt64](capacity=total)
+    for c in range(total):  # driver-loop: over the candidates' numbers, at most some 2600
+        count_n.append(UInt64(Int(dv(operands[0][c]))))
+        count_m.append(UInt64(Int(dv(operands[2][c])) + 1))
+        count_t.append(UInt64(Int(dv(operands[1][c]))))
+    words.append(count_n^)
+    words.append(count_m^)
+    words.append(count_t^)
+    var merge = _over_lists(op, SX_ZEROS_MERGE, words, nt)
+    _run[DEVICE](merge, first, rest, 0)
+    _ = len(operands)  # read through their addresses by the two runs
+    _ = len(words)
+    return r.mint()
+
+
 def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """One call: admission, the destination (the caller's `out` or the RESULT's fields), the elements, the RESULT (0 with
     `out`)."""
+    if op == SX_JNJNP_ZEROS:
+        return _merged_zeros[DEVICE](op, a, q)
     var call = _admit(op, a, q)
     if call.units == 0:  # an element a unit, an entry an element in each result
         call.units = call.count

@@ -20,39 +20,49 @@ with all its derivatives, so an `_all` call costs a step a value. A harmonic's g
 No state, no allocation, no launch."""
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.d64_words import (
-    D64, D64_HALF, D64_NAN, D64_ZERO, D64_ONE, D64_TWO, dadd, dcanon, deq, dfrom_int, disnan, dlt, dmul, dneg, dsub,
-    dto_int,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_ZERO, D64_ONE, D64_TWO, dabs, dadd, dcanon, ddiv, deq, dfrom_int, dgt, disnan,
+    dle, dlt, dmul, dneg, dsub, dto_int,
 )
 from core.special_bessel_more_d64 import (
     sx_airy, sx_airy_zero, sx_bessel_zero, sx_hankel, sx_hankel_diff, sx_y_zero_pair, BZ_J, BZ_JP, BZ_Y, BZ_YP,
 )
+from core.special_cylinder_d64 import sx_pbdv, sx_pbvv, sx_pbwa, sx_stirling2
+from core.special_kelvin_d64 import sx_bessel_integrals, sx_besselpoly, sx_kelvin_parts, sx_struve_integrals
 from core.special_dist_d64 import sx_bdtr, sx_bernoulli, sx_euler, sx_lambertw, sx_nbdtr
 from core.special_elem_eval import (
-    sx_element, sx_is_complex, sx_is_stacked, sx_is_wide, sx_results, SX_AI_ZEROS, SX_AIRY, SX_ASSOC_LEGENDRE_P, SX_BDTR, SX_BERNOULLI, SX_C64,
-    SX_C128, SX_ELLIPJ, SX_ELLIPRJ, SX_EVAL_JACOBI, SX_EVAL_SH_JACOBI, SX_H1VP, SX_HANKEL1, SX_HYP2F1, SX_JN_ZEROS,
-    SX_JNYN_ZEROS, SX_LAMBERTW, SX_NBDTR, SX_ROOTS_CHEBYT, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_JACOBI,
-    SX_SPH_HARM_Y, SX_SPH_LEGENDRE_P, SX_Y0_ZEROS,
+    sx_element, sx_is_complex, sx_is_stacked, sx_is_wide, sx_results, SX_AI_ZEROS, SX_AIRY, SX_ASSOC_LEGENDRE_P, SX_BDTR,
+    SX_BER, SX_BERNOULLI, SX_BESSELPOLY, SX_C64, SX_C128, SX_ELLIPJ, SX_ELLIPRJ, SX_EVAL_JACOBI, SX_EVAL_SH_JACOBI,
+    SX_H1VP, SX_HANKEL1, SX_HYP2F1, SX_ITJ0Y0, SX_ITSTRUVE0, SX_JN_ZEROS, SX_JNYN_ZEROS, SX_KELVIN, SX_LAMBERTW, SX_LQN,
+    SX_MATHIEU_A, SX_MATHIEU_CEM, SX_NBDTR, SX_OBL_ANG1, SX_OBL_RAD1, SX_PBDV, SX_PBVV, SX_PBWA, SX_PRO_ANG1, SX_PRO_CV,
+    SX_PRO_RAD1, SX_ROOTS_CHEBYT, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_JACOBI, SX_SPH_HARM_Y,
+    SX_SPH_LEGENDRE_P, SX_STIRLING2, SX_Y0_ZEROS, SX_ZERO_AT, SX_ZEROS_MERGE,
 )
 from core.special_ellip_d64 import sx_ellipj, sx_rj
 from core.special_hyper_d64 import sx_hyp2f1
 from core.special_elem_d64 import sx_sincos
 from core.special_legendre_d64 import (
-    assoc_bend, assoc_scale, assoc_scale_step, assoc_slope, half_power, sphere_bend, sphere_slope, sphere_start,
-    sphere_step, sphere_value,
+    assoc_bend, assoc_scale, assoc_scale_step, assoc_slope, half_power, second_first, second_ratio, second_slope,
+    second_spread, sphere_bend, sphere_slope, sphere_start, sphere_step, sphere_value,
 )
 from core.special_orth_d64 import (
     sx_eval_jacobi, sx_eval_sh_jacobi, sx_nodes_chebyshev, sx_nodes_hermite, sx_nodes_jacobi, sx_nodes_laguerre,
 )
 from core.special_poly_d64 import (
-    PX_GEGENBAUER_START, px_gegenbauer_is_middle, px_gegenbauer_step, px_gegenbauer_value, px_is_degree,
+    PX_GEGENBAUER_START, px_gegenbauer_is_middle, px_gegenbauer_step, px_gegenbauer_value, px_grown, px_is_degree,
 )
 from core.special_tails_eval import (
     TailsP, TP_C0, TP_C1, TP_DTYPE, TP_FLAG, TP_MODE, TP_OPS, TP_OUT_F32, TP_SEED, _operand, _operand_offset,
+)
+from core.special_wave_d64 import (
+    sx_mathieu, sx_mathieu_value, sx_spheroidal_angle, sx_spheroidal_radial, sx_spheroidal_value,
 )
 from core.z64_words import Z64, z_of
 
 comptime Wide = SIMD[DType.uint64, 4]
 comptime _THREE = UInt64(0x4008000000000000)
+#: 2^600 and 2^-512
+comptime _PAST = UInt64(0x6570000000000000)
+comptime _DOWN = UInt64(0x1FF0000000000000)
 
 
 @always_inline
@@ -125,6 +135,36 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
         return _double(sx_nodes_laguerre(dto_int(a), i, b, c))
     elif OP == SX_ROOTS_HERMITE:
         return _double(sx_nodes_hermite(dto_int(a), i, b, c))
+    elif OP == SX_ZERO_AT:
+        return _single(_zero_of(b, a, dto_int(c)))
+    elif OP == SX_BER:
+        var which = dto_int(b)
+        var falls = (which & 2) != 0
+        return _single(sx_kelvin_parts(a, not falls, falls)[which])
+    elif OP == SX_ITJ0Y0:
+        return _double(sx_bessel_integrals(a, dto_int(b)))
+    elif OP == SX_ITSTRUVE0:
+        return _single(sx_struve_integrals(a, dto_int(b)))
+    elif OP == SX_BESSELPOLY:
+        return _single(sx_besselpoly(a, b, c))
+    elif OP == SX_STIRLING2:
+        return _single(sx_stirling2(a, b))
+    elif OP == SX_MATHIEU_A:
+        return _single(sx_mathieu_value(a, b, c))
+    elif OP == SX_MATHIEU_CEM:
+        return _double(sx_mathieu(a, b, c, d))
+    elif OP == SX_PRO_CV:
+        return _single(sx_spheroidal_value(a, b, c, not deq(d, D64_ZERO)))
+    elif OP == SX_PRO_ANG1 or OP == SX_OBL_ANG1:
+        return _double(sx_spheroidal_angle(a, b, c, d, OP == SX_OBL_ANG1))
+    elif OP == SX_PRO_RAD1 or OP == SX_OBL_RAD1:
+        return _double(sx_spheroidal_radial(a, b, c, d, OP == SX_OBL_RAD1))
+    elif OP == SX_PBDV:
+        return _double(sx_pbdv(a, b))
+    elif OP == SX_PBVV:
+        return _double(sx_pbvv(a, b))
+    elif OP == SX_PBWA:
+        return _double(sx_pbwa(a, b))
     else:
         comptime assert OP == SX_ROOTS_CHEBYT, "core/special_elem_wide.mojo: unknown operation"
         return _double(sx_nodes_chebyshev(dto_int(a), i, b))
@@ -343,6 +383,87 @@ def _element_stacked[OP: Int](plan: TailsP, u: Int, o0: TailsP, o1: TailsP, o2: 
 
 
 @always_inline
+def _element_second(plan: TailsP, j: Int, o2: TailsP, d0: TailsP, d1: TailsP):
+    """Unit j of lqn: Q_n and Q_n' of every degree at element j of the argument, degree n written at n times the argument's
+    count further. Upward where the degrees are too few for the recurrence's other solution to grow by more than e (all of
+    them on the cut); else the ratios are walked down twice, first for the size of the lowest, then to write each."""
+    var z = _operand(plan, 2, j, o2)
+    var inner = Int(plan[TP_C0])
+    var degrees = Int(plan[TP_C1])
+    var single = Int(plan[TP_OUT_F32]) != 0
+    var x = dabs(z)
+    var turned = dlt(z, D64_ZERO)  # Q_n(-x) = -(-1)^n Q_n(x)
+    if disnan(z) or x == D64_INF or deq(x, D64_ONE):
+        for n in range(degrees):  # small-loop(the degrees of one scalar)
+            var value = D64_NAN if disnan(z) else (D64_ZERO if x == D64_INF else D64_INF)
+            var steep = value if x == D64_INF or disnan(z) else D64_INF
+            _put(_signed(value, turned and (n & 1) == 0), single, d0, n * inner + j)
+            _put(_signed(steep, turned and (n & 1) != 0), single, d1, n * inner + j)
+        return
+    var first = second_first(x)
+    var spread = second_spread(x) if dgt(x, D64_ONE) else D64_ZERO
+    if dle(dmul(spread, dfrom_int(degrees)), D64_ONE):
+        var before = D64_ZERO
+        var here = first
+        for n in range(degrees):  # small-loop(the degrees of one scalar: at most 10^6)
+            if n == 1:
+                before = here
+                here = dsub(dmul(x, first), D64_ONE)
+            elif n > 1:
+                var top = dsub(dmul(dmul(dfrom_int(2 * n - 1), x), here), dmul(dfrom_int(n - 1), before))
+                before = here
+                here = ddiv(top, dfrom_int(n))
+            _put(_signed(here, turned and (n & 1) == 0), single, d0, n * inner + j)
+            _put(_signed(second_slope(n, x, here, before), turned and (n & 1) != 0), single, d1, n * inner + j)
+        return
+    # the ratio of a degree this much higher is forgotten to exp(-40)
+    var top = degrees + dto_int(ddiv(dfrom_int(20), spread)) + 2
+    var size = D64_ONE  # Q_0 over Q of the highest degree, 2^(512 t) taken out
+    var taken = 0
+    for pass_ in range(2):  # small-loop(the two walks)
+        var ratio = D64_ZERO
+        var here = D64_ONE
+        var lifted = 0
+        var scale = ddiv(first, size)
+        for n in range(top, 0, -1):  # small-loop(the degrees of one scalar and those above: at most some 2 10^7)
+            ratio = second_ratio(n, x, ratio)
+            if n >= degrees:
+                continue
+            # `here` is Q_n over Q of the highest degree
+            var before = ddiv(here, ratio)
+            if pass_ == 1:
+                var value = px_grown(dmul(here, scale), lifted - taken)
+                _put(_signed(value, turned and (n & 1) == 0), single, d0, n * inner + j)
+                _put(_signed(second_slope(n, x, value, ddiv(value, ratio)), turned and (n & 1) != 0), single, d1,
+                     n * inner + j)
+            here = before
+            if dgt(here, _PAST):
+                here = dmul(here, _DOWN)
+                lifted += 1
+        size = here
+        taken = lifted
+    _put(_signed(first, turned), single, d0, j)
+    _put(second_slope(0, x, first, D64_ZERO), single, d1, j)
+
+
+@always_inline
+def _element_merge(plan: TailsP, c: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
+                   d2: TailsP, d3: TailsP):
+    """Unit c of a merge: candidate c's place among the plan's TP_N values of `o0`, the earlier of two equal ones first; where
+    it is below TP_C0 the value goes there, and its three whole numbers of `o1`, `o2` and `o3` beside it."""
+    var mine = o0[c]
+    var place = 0
+    for j in range(Int(plan[TP_N])):  # small-loop(the candidates: at most some 2600)
+        if dlt(o0[j], mine) or (j < c and deq(o0[j], mine)):
+            place += 1
+    if place < Int(plan[TP_C0]):
+        d0[place] = mine
+        d1[place] = o1[c]
+        d2[place] = o2[c]
+        d3[place] = o3[c]
+
+
+@always_inline
 def sx_element_any[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, d0: TailsP, d1: TailsP,
                             d2: TailsP, d3: TailsP):
     """Element (or unit) i of a kernel of a group (`sx_group`), of either element step."""
@@ -357,7 +478,18 @@ def sx_element_wide[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: T
                              d2: TailsP, d3: TailsP):
     """Element i of the wide kernel OP: read the operands, evaluate, write each result to its array (d1 .. d3: those
     `sx_results` counts; no kernel writes another, but a stacked one: its note)."""
-    comptime if sx_is_stacked(OP):
+    comptime if OP == SX_LQN:
+        _element_second(plan, i, o2, d0, d1)
+    elif OP == SX_ZEROS_MERGE:
+        _element_merge(plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
+    elif OP == SX_KELVIN:
+        var parts = sx_kelvin_parts(_operand(plan, 0, i, o0), True, True)
+        var single = Int(plan[TP_OUT_F32]) != 0
+        _put_pair(parts[0], parts[1], single, d0, i)
+        _put_pair(parts[2], parts[3], single, d1, i)
+        _put_pair(parts[4], parts[5], single, d2, i)
+        _put_pair(parts[6], parts[7], single, d3, i)
+    elif sx_is_stacked(OP):
         _element_stacked[OP](plan, i, o0, o1, o2, o3, d0, d1, d3)
     elif OP == SX_LAMBERTW:
         var z = _complex_operand(plan, i, o0)
