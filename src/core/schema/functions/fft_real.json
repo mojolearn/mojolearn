@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.fft.real.v1", "host": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "device": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 24, "floats": 6},
+      "entry": {"table": "mojolearn.fft.real.v1", "host": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "device": "x_fft/real_fn_entry.mojo fft_real_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 25, "floats": 6},
       "entry_result": true,
       "dims": {}
     },
@@ -28,7 +28,7 @@
       "offset": {"type": "number", "default": 0.0, "pack": {"float": 2}, "kind_texts": ["", "", "", "TypeError: mojolearn.fft: offset must be a real number, got {repr}", "TypeError: mojolearn.fft: offset must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The offset of the output's logarithmic grid."},
       "bias": {"type": "number", "default": 0.0, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: mojolearn.fft: bias must be a real number, got {repr}", "TypeError: mojolearn.fft: bias must be a real number, got None"], "stage": "construct", "value": "float", "doc": "The exponent of the power law bias."},
       "target": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 22}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The length to search from, not negative."},
-      "real": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the transform's input or output is real. The fast lengths of this library are the same for both, so the value does not change the answer."}
+      "real": {"type": "truthy", "default": false, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the transform's input or output is real (rfft, hfft): then the length has no prime factor but 2, 3 and 5; without it 7 and 11 are taken too, as SciPy."}
     }
   },
   "functions": [
@@ -148,7 +148,7 @@
     },
     {
       "name": "next_fast_len",
-      "doc": "The smallest length not below target that this library transforms fast (scipy.fft.next_fast_len), for zero-padding before a transform. A fast length has no prime factor but 2, 3 and 5, for complex and real input alike; SciPy's own transforms also take 7 and 11 for complex input, so its answer can be smaller. Example: next_fast_len(17) is 18.",
+      "doc": "The smallest fast length not below target (scipy.fft.next_fast_len), for zero-padding before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: next_fast_len(21) is 21 and next_fast_len(21, real=True) is 24.",
       "signature": ["target", "real", "*", "device"],
       "entry": {"operation": 11},
       "arrays": [],
@@ -158,7 +158,7 @@
     },
     {
       "name": "prev_fast_len",
-      "doc": "The largest length not above target that this library transforms fast (scipy.fft.prev_fast_len), for dropping samples before a transform. A fast length has no prime factor but 2, 3 and 5, for complex and real input alike; SciPy's own transforms also take 7 and 11 for complex input, so its answer can be larger. Example: prev_fast_len(17) is 16.",
+      "doc": "The largest fast length not above target (scipy.fft.prev_fast_len), for dropping samples before a transform: a length with no prime factor above 11, or above 5 with real=True, SciPy's values. This library's own transforms are fastest at the lengths of real=True. Example: prev_fast_len(23) is 22 and prev_fast_len(23, real=True) is 20.",
       "signature": ["target", "real", "*", "device"],
       "entry": {"operation": 12},
       "arrays": [],

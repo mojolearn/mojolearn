@@ -45,8 +45,8 @@ same = np.asarray(fft.idct(coefs, norm="ortho"))
 ```
 
 `fht` and `ifht` are the fast Hankel transform on a logarithmic grid, and `fhtoffset` gives the grid's offset with
-the least ringing. `next_fast_len` and `prev_fast_len` give the nearest lengths whose only prime factors are 2, 3 and
-5, which this library transforms fastest.
+the least ringing. `next_fast_len` and `prev_fast_len` give the nearest lengths with no prime factor above 11, or
+above 5 with `real=True`; the lengths of `real=True` are the ones this library transforms fastest.
 
 ## Spherical harmonic transforms
 

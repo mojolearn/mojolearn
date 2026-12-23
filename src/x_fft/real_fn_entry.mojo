@@ -12,7 +12,8 @@ THE REQUEST (descriptor; borrowed until return):
   addresses (RF_ADDRESSES): 0 x (float32 or complex64, cast once by the core), 1 s and 2 axes (float64 elements)
   ints (RF_INTS): 0 x's rank, 1 .. 8 its extents, 9 its dtype, 10 the type, 11 n and 12 whether it was given, 13 axis,
     14 norm (0 backward, 1 ortho, 2 forward), 15 orthogonalize and 23 whether it was given, 16 s's count, 17 axes'
-    count, 18 s's and 19 axes' form (0 None, 1 a sequence, 2 one int), 20 workers and 21 whether it was given, 22 target
+    count, 18 s's and 19 axes' form (0 None, 1 a sequence, 2 one int), 20 workers and 21 whether it was given, 22 target,
+    24 the fast lengths' real
   floats (RF_FLOATS): 0 dln, 1 mu, 2 offset (fhtoffset's initial), 3 bias, 4 s and 5 axes given as one int
 THE RESULT: a RESULT this entry mints, one field: float32, or complex64 for a complex x; float64 for fhtoffset, int64
 for the fast lengths.
@@ -47,7 +48,7 @@ comptime FFT_REAL_ABI = "mojolearn.fft.real.v1"
 comptime RF_OPERATION_COUNT = 13
 comptime RF_OPERATIONS = "0 dct -;1 idct -;2 dst -;3 idst -;4 dctn -;5 idctn -;6 dstn -;7 idstn -;8 fht -;9 ifht -;10 fhtoffset -;11 next_fast_len -;12 prev_fast_len -"
 comptime RF_ADDRESSES = 3
-comptime RF_INTS = 24
+comptime RF_INTS = 25
 comptime RF_FLOATS = 6
 
 comptime RF_DCT = 0
@@ -300,42 +301,36 @@ def _fhtoffset(f: _F64P) raises -> FnResult:
 # ---------------------------------------------------------------- the fast lengths
 
 
-def _next_fast(target: Int) -> Int:
-    """The smallest 2^a 3^b 5^c >= target (the lengths the radix rule of x_fft/fft_plan.mojo runs without Bluestein's
-    detour): for each 3^b 5^c, the power of two that reaches it."""
+def _fast_near(target: Int, real: Bool, above: Bool) -> Int:
+    """The smallest (`above`) or the largest length of prime factors 2, 3, 5 (complex input: 7 and 11 too) not below
+    or not above target: SciPy's good_size_real / good_size_cmplx and their prev_ forms. Each odd product takes the power
+    of two that brings it to the target."""
     if target <= 6:
         return target
-    var best = 1
-    while best < target:  # small-loop(the powers of two: at most 31)
-        best *= 2
-    var fives = 1
-    while fives < best:  # small-loop(the powers of five: at most 14)
-        var odd = fives
-        while odd < best:  # small-loop(the powers of three: at most 20)
-            var m = odd
-            while m < target:  # small-loop(the powers of two: at most 31)
+    var limit = target
+    if above:
+        limit = 1
+        while limit < target:  # small-loop(the powers of two: at most 31)
+            limit *= 2
+    var odd: List[Int] = [1]
+    var primes: List[Int] = [3, 5, 7, 11]
+    for p in range(2 if real else 4):  # small-loop(the odd primes)
+        for i in range(len(odd)):  # small-loop(the products of the primes before: at most a few thousand below 2^30)
+            var m = odd[i] * primes[p]
+            while m <= limit:  # small-loop(the prime's powers)
+                odd.append(m)
+                m *= primes[p]
+    var best = limit if above else 1
+    for i in range(len(odd)):  # small-loop(the odd products)
+        var m = odd[i]
+        if above:
+            while m < target:  # small-loop(the powers of two)
                 m *= 2
             best = min(best, m)
-            odd *= 3
-        fives *= 5
-    return best
-
-
-def _prev_fast(target: Int) -> Int:
-    """The largest 2^a 3^b 5^c <= target."""
-    if target <= 6:
-        return target
-    var best = 1
-    var fives = 1
-    while fives <= target:  # small-loop(the powers of five)
-        var odd = fives
-        while odd <= target:  # small-loop(the powers of three)
-            var m = odd
+        else:
             while m * 2 <= target:  # small-loop(the powers of two)
                 m *= 2
             best = max(best, m)
-            odd *= 3
-        fives *= 5
     return best
 
 
@@ -349,7 +344,7 @@ def _fast_len(operation: Int, q: FnIntPtr) raises -> FnResult:
     var fields = _field(FN_I64)
     var scalar = List[Int]()
     var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(0, scalar))
-    dst[0] = Int64(_next_fast(target) if operation == RF_NEXT_FAST_LEN else _prev_fast(target))
+    dst[0] = Int64(_fast_near(target, q[24] != 0, operation == RF_NEXT_FAST_LEN))
     return fields^
 
 

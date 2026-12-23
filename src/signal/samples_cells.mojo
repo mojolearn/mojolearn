@@ -14,6 +14,7 @@ says what they hold. A cell answers a pair of words: a complex number, or a numb
   SA_CONVOLVE2D   one point of a 2-D convolution or correlation: the kernel's rows in order, each left to right
   SA_RANK         the element of a given rank in the footprint around a point, zeros past the edges: a value is the
                   answer when at most `rank` values are below it and more than `rank` are not above it, so no sort
+                  (scipy.ndimage's float32 rank filters are image/ndi_body.mojo's; these keep float64 samples whole)
   SA_SAVGOL       one point of a Savitzky-Golay filter: the window left to right
   SA_CHIRP_* ...  one sample of a waveform; its angle is kept in half turns until the sine and cosine, whose reduction
                   is exact there (core/d64_math.mojo)
@@ -26,7 +27,7 @@ from core.d64_words import (
     dle, dlog, dlt, dmul, dneg, dsub,
 )
 from core.special_elem_d64 import sx_sincos
-from signal.design_words import CW, DW, cw_div, cw_mul, cw_scale, cw_sub
+from signal.design_words import CW, DW, cw_abs, cw_add, cw_div, cw_get, cw_mul, cw_scale, cw_sub
 
 comptime SIntPtr = MutPointer[Int64, MutAnyOrigin]
 
@@ -60,7 +61,7 @@ comptime EDGE_FIT = 5
 
 comptime _TWO_PI = UInt64(0x401921FB54442D18)
 comptime _THREE = bitcast[DType.uint64](Float64(3.0))
-comptime _SMALL = bitcast[DType.uint64](Float64(2e-15))
+comptime _SMALL = bitcast[DType.uint64](Float64(2.220446049250313e-15))  # SciPy's 10 epsilons
 comptime _LARGEST = UInt64(0x7FEFFFFFFFFFFFFF)
 
 
@@ -97,22 +98,25 @@ def edge_index(i: Int, n: Int, edge: Int) -> Int:
 
 
 @always_inline
-def _ascending(c: DW, at: Int, count: Int, z: CW) -> CW:
-    """sum c[at + n] z^n, from the highest power."""
+def _ascending[PAIRS: Bool](c: DW, at: Int, count: Int, z: CW) -> CW:
+    """sum c[at + n] z^n, from the highest power; PAIRS: complex coefficients, two words each."""
     var v = CW(D64_ZERO, D64_ZERO)
     for i in range(count - 1, -1, -1):  # the coefficients
         v = cw_mul(v, z)
-        v = CW(dadd(v.re, c.unsafe_load(at + i)), v.im)
+        comptime if PAIRS:
+            v = cw_add(v, cw_get(c, at + i))
+        else:
+            v = CW(dadd(v.re, c.unsafe_load(at + i)), v.im)
     return v
 
 
 @always_inline
 def _descending(c: DW, count: Int, s: CW) -> CW:
-    """The polynomial whose first coefficient is of the highest power."""
+    """The polynomial whose first (complex) coefficient is of the highest power."""
     var v = CW(D64_ZERO, D64_ZERO)
     for i in range(count):  # the coefficients
         v = cw_mul(v, s)
-        v = CW(dadd(v.re, c.unsafe_load(i)), v.im)
+        v = cw_add(v, cw_get(c, i))
     return v
 
 
@@ -126,19 +130,20 @@ def _from_roots(roots: DW, count: Int, s: CW) -> CW:
 
 @always_inline
 def _delay(e: Int, a: DW, c: DW, q: SIntPtr) -> CW:
-    """a: the convolution of b with the denominator reversed (q[0] terms); q[1]: the denominator's length less one."""
+    """a: the convolution of b with the denominator conjugated and reversed (q[0] complex terms); q[1]: the denominator's
+    length less one."""
     var sc = sx_sincos(c.unsafe_load(e))
     var z = CW(sc[1], dneg(sc[0]))
     var count = Int(q.unsafe_load(0))
     var num = CW(D64_ZERO, D64_ZERO)
     var den = CW(D64_ZERO, D64_ZERO)
     for i in range(count - 1, -1, -1):  # the terms, from the highest power
-        var t = a.unsafe_load(i)
+        var t = cw_get(a, i)
         num = cw_mul(num, z)
-        num = CW(dadd(num.re, dmul(t, dfrom_int(i))), num.im)
+        num = cw_add(num, cw_scale(t, dfrom_int(i)))
         den = cw_mul(den, z)
-        den = CW(dadd(den.re, t), den.im)
-    var size = dadd(dabs(den.re), dabs(den.im))
+        den = cw_add(den, t)
+    var size = cw_abs(den)
     var gd = cw_div(num, den).re
     if not dle(dabs(gd), _LARGEST):
         return CW(D64_ZERO, D64_ONE)
@@ -197,11 +202,40 @@ def _rank_value(e: Int, k: Int, a: DW, q: SIntPtr) -> D64:
     return a.unsafe_load(at)
 
 
+#: A footprint of at most this many elements is ranked by comparing its values, a larger one by the bits of their order
+#: (a value's comparisons grow with the footprint, the bits stay 64)
+comptime RANK_FEW = 64
+comptime _SIGN = UInt64(0x8000000000000000)
+
+
+@always_inline
+def _rank_key(v: D64) -> UInt64:
+    """The word whose unsigned order is the value's (a zero's sign set aside)."""
+    if deq(v, D64_ZERO):
+        return _SIGN
+    return ~v if (v & _SIGN) != UInt64(0) else v | _SIGN
+
+
 @always_inline
 def _rank(e: Int, a: DW, q: SIntPtr) -> CW:
     """q: the axes nd, the footprint's elements, the rank, nd extents, then nd offsets an element."""
     var count = Int(q.unsafe_load(1))
     var rank = Int(q.unsafe_load(2))
+    if count > RANK_FEW:
+        # the word of that rank found bit by bit: 64 passes over the footprint, whatever its size
+        var found = UInt64(0)
+        var left = rank
+        for step in range(64):  # the order's bits, the highest first
+            var bit = UInt64(63 - step)
+            var wanted = found >> bit
+            var below = 0
+            for k in range(count):  # the footprint
+                if (_rank_key(_rank_value(e, k, a, q)) >> bit) == wanted:
+                    below += 1
+            if left >= below:
+                left -= below
+                found |= UInt64(1) << bit
+        return _real(found ^ _SIGN if (found & _SIGN) != UInt64(0) else ~found)
     for k in range(count):  # the candidates
         var v = _rank_value(e, k, a, q)
         var below = 0
@@ -274,10 +308,10 @@ def _phase_mod(t: D64) -> D64:
 def sample_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
     """Element e of the answer (module note)."""
     comptime if OP == SA_RESPONSE_DIGITAL:
-        # a: b's q[0] coefficients, b: a's q[1], both in powers of z^-1
+        # a: b's q[0] complex coefficients, b: a's q[1], both in powers of z^-1
         var sc = sx_sincos(c.unsafe_load(e))
         var z = CW(sc[1], dneg(sc[0]))
-        return cw_div(_ascending(a, 0, Int(q.unsafe_load(0)), z), _ascending(b, 0, Int(q.unsafe_load(1)), z))
+        return cw_div(_ascending[True](a, 0, Int(q.unsafe_load(0)), z), _ascending[True](b, 0, Int(q.unsafe_load(1)), z))
     elif OP == SA_RESPONSE_ANALOG:
         var s = CW(D64_ZERO, c.unsafe_load(e))
         return cw_div(_descending(a, Int(q.unsafe_load(0)), s), _descending(b, Int(q.unsafe_load(1)), s))
@@ -287,7 +321,7 @@ def sample_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: SIntPtr) -> CW:
         var z = CW(sc[1], dneg(sc[0]))
         var h = CW(D64_ONE, D64_ZERO)
         for s in range(Int(q.unsafe_load(0))):  # the sections, in order
-            h = cw_mul(h, cw_div(_ascending(a, 6 * s, 3, z), _ascending(a, 6 * s + 3, 3, z)))
+            h = cw_mul(h, cw_div(_ascending[False](a, 6 * s, 3, z), _ascending[False](a, 6 * s + 3, 3, z)))
         return h
     elif OP == SA_RESPONSE_ROOTS_DIGITAL or OP == SA_RESPONSE_ROOTS_ANALOG:
         # a: q[0] zeros, b: q[1] poles, complex; c: the frequencies, then the gain at q[2]

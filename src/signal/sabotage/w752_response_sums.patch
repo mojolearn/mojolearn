@@ -1,23 +1,23 @@
 diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
 --- a/signal/samples_cells.mojo
 +++ b/signal/samples_cells.mojo
-@@ -103,3 +103,3 @@
+@@ -104,3 +104,3 @@
      for i in range(count - 1, -1, -1):  # the coefficients
 -        v = cw_mul(v, z)
 +        v = cw_mul(v, CW(z.re, dneg(z.im)))  # SABOTAGE w752-response-sums: z for z^-1, both columns
-         v = CW(dadd(v.re, c.unsafe_load(at + i)), v.im)
-@@ -113,3 +113,3 @@
+         comptime if PAIRS:
+@@ -117,3 +117,3 @@
      for i in range(count):  # the coefficients
 -        v = cw_mul(v, s)
 +        v = cw_mul(v, CW(s.re, dneg(s.im)))  # SABOTAGE w752-response-sums: -i w for i w, both columns
-         v = CW(dadd(v.re, c.unsafe_load(i)), v.im)
-@@ -122,3 +122,3 @@
+         v = cw_add(v, cw_get(c, i))
+@@ -126,3 +126,3 @@
      for i in range(count):  # the roots
 -        v = cw_mul(v, cw_sub(s, CW(roots.unsafe_load(2 * i), roots.unsafe_load(2 * i + 1))))
 +        v = cw_mul(v, cw_sub(CW(s.re, dneg(s.im)), CW(roots.unsafe_load(2 * i), roots.unsafe_load(2 * i + 1))))  # SABOTAGE w752-response-sums: the conjugate point, both columns
      return v
-@@ -137,3 +137,3 @@
+@@ -142,3 +142,3 @@
          num = cw_mul(num, z)
--        num = CW(dadd(num.re, dmul(t, dfrom_int(i))), num.im)
-+        num = CW(dadd(num.re, t), num.im)  # SABOTAGE w752-response-sums: the delay's terms lose their index, both columns
+-        num = cw_add(num, cw_scale(t, dfrom_int(i)))
++        num = cw_add(num, t)  # SABOTAGE w752-response-sums: the delay's terms lose their index, both columns
          den = cw_mul(den, z)

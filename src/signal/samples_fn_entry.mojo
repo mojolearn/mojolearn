@@ -14,8 +14,9 @@ THE REQUEST (descriptor; borrowed until return):
 THE RESULT: a RESULT this entry mints. An answer made of the caller's samples is float32 when every array of samples is,
 else float64; a response and a waveform are complex128 / float64. The arithmetic is float64 on every column.
 
-ON THE HOST, on every column: the admission, the frequencies a response is taken at, a filter's own tables (its
-coefficients, a smoother's weights), the one conversion of the samples to float64 words, split over the cores.
+ON THE HOST, on every column: the admission, a filter's own tables (its coefficients, a smoother's weights: a few dozen
+numbers), and the float64 form of what is uploaded (the samples' words; the frequencies in radians, one product each),
+split over the cores. A response's value at a frequency is a cell, on the device for a device request.
 
 THE SAVITZKY-GOLAY WEIGHTS (`savgol_row`): the least-squares polynomial of the window, or a derivative of it, at one place.
 The polynomials orthogonal over the window's places are made by their three-term recurrence, so no system is solved and a
@@ -31,15 +32,16 @@ from core.fn_words import fn_word_int
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from signal.poly_math import poly_real, poly_roots
+from signal.poly_math import poly_mul, poly_roots
+from signal.result_put import put_i64, put_vector
 from signal.samples_cells import (
-    EDGE_FIT,SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
+    EDGE_FIT, RANK_FEW, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
     SA_CHIRP_QUADRATIC_END, SA_CONVOLVE2D, SA_DELAY, SA_PULSE, SA_PULSE_ENVELOPE, SA_RANK, SA_RESPONSE_ANALOG,
     SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL, SA_RESPONSE_SECTIONS, SA_SAVGOL,
     SA_SAWTOOTH, SA_SQUARE, SA_SWEEP_POLY,
 )
 from signal.samples_run import SampleTables, samples_run
-from signal.sig_math import C64, PI64, c64_abs, log64, m64, pow64
+from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
 
 comptime SAMPLES_ABI = "mojolearn.signal.samples.v1"
 comptime SM_OPERATION_COUNT = 19
@@ -69,10 +71,9 @@ comptime SM_SQUARE = 17
 comptime SM_SWEEP_POLY = 18
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
-comptime _U64P = MutPointer[UInt64, MutUntrackedOrigin]
+
+#: the frequencies of one task
+comptime FREQ_CHUNK = 65536
 
 
 # ---------------------------------------------------------------- the operands
@@ -82,43 +83,41 @@ def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
     return fn_array(a, q, k, 9 * k, 27 + k)
 
 
-def _samples(x: FnArray) raises -> List[UInt64]:
-    """x's words as float64 (float32, float64, int32, int64), over the host's cores."""
-    var n = x.count()
-    var out = List[UInt64](length=n, fill=0)
-    if n == 0:
-        return out^
-    var dst = _U64P(unsafe_from_address=Int(out.unsafe_ptr()))
-    var src = x.address
-    var dtype = x.dtype
-    if dtype != FN_F32 and dtype != FN_F64 and dtype != FN_I32 and dtype != FN_I64:
-        raise Error("TypeError: mojolearn.signal: an array of dtype code " + String(dtype) + " is not a real array")
+def _widened[T: DType](address: Int, n: Int) -> List[UInt64]:
+    """n values of type T as float64 words, over the host's cores."""
+    var words = List[UInt64](length=n, fill=0)
+    var src = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
     var tasks = max(1, min(n // 65536, 64))
     var chunk = (n + tasks - 1) // tasks
 
-    def part(t: Int) {imm dst, imm src, imm dtype, imm n, imm chunk}:
+    def part(t: Int) {mut words, imm src, imm n, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
-            if dtype == FN_F32:
-                dst.unsafe_store(i, dw(Float64(_F32P(unsafe_from_address=src).unsafe_load(i))))
-            elif dtype == FN_F64:
-                dst.unsafe_store(i, _U64P(unsafe_from_address=src).unsafe_load(i))
-            elif dtype == FN_I32:
-                dst.unsafe_store(i, dw(Float64(_I32P(unsafe_from_address=src).unsafe_load(i))))
-            else:
-                dst.unsafe_store(i, dw(Float64(_I64P(unsafe_from_address=src).unsafe_load(i))))
+            words[i] = dw(src[i].cast[DType.float64]())
 
     host_parallelize(part, tasks)
-    return out^
+    return words^
 
 
-def _numbers(x: FnArray, what: String) raises -> List[Float64]:
-    """A filter's real coefficients, 1-D (a number is one of one)."""
-    if x.rank() > 1:
-        raise Error("ValueError: mojolearn.signal: " + what + " must be 1-D, got shape " + fn_shape_text(x.dims))
-    return fn_numbers(x.address, x.count())
+def samples_of(x: FnArray) raises -> List[UInt64]:
+    """x's words as float64 (float32, float64, int32, int64; complex128 as its pairs), over the host's cores."""
+    var n = x.count()
+    if n == 0:
+        return List[UInt64]()
+    if x.dtype == FN_F32:
+        return _widened[DType.float32](x.address, n)
+    if x.dtype == FN_F64:
+        return _widened[DType.float64](x.address, n)
+    if x.dtype == FN_C128:
+        return _widened[DType.float64](x.address, 2 * n)
+    if x.dtype == FN_I32:
+        return _widened[DType.int32](x.address, n)
+    if x.dtype == FN_I64:
+        return _widened[DType.int64](x.address, n)
+    raise Error("TypeError: mojolearn.signal: an array of dtype code " + String(x.dtype) + " is not a number array")
 
 
 def _roots(x: FnArray, what: String) raises -> List[C64]:
+    """A filter's roots or coefficients, 1-D, real or complex128 (a number is one of one)."""
     if x.rank() > 1:
         raise Error("ValueError: mojolearn.signal: " + what + " must be 1-D, got shape " + fn_shape_text(x.dims))
     var pair = x.dtype == FN_C128
@@ -176,19 +175,32 @@ def _digital(a: FnIntPtr, q: FnIntPtr, f: _F64P, nyquist: Bool) raises -> _Frequ
     var g = _Frequencies()
     if form == 2:
         g.f = fn_numbers(a[3], q[30])
-        for i in range(len(g.f)):  # small-loop(the frequencies)
-            g.w.append(m64(2.0 * PI64, g.f[i]) / fs)
+        var given = len(g.f)
+        g.w = List[Float64](length=given, fill=Float64(0))
+
+        def radians(t: Int) {mut g, imm fs, imm given}:
+            for i in range(t * FREQ_CHUNK, min((t + 1) * FREQ_CHUNK, given)):  # parallel: this task's frequencies
+                g.w[i] = m64(2.0 * PI64, g.f[i]) / fs
+
+        host_parallelize(radians, (given + FREQ_CHUNK - 1) // FREQ_CHUNK, given * 8)
         return g^
     var n = fn_word_int(q, 33) if form == 1 else 512
     if n < 0:
         raise Error("ValueError: worN must be nonnegative, got " + String(n))
     var whole = q[34] != 0
-    var steps = n - 1 if nyquist and not whole else n
-    for i in range(n):  # small-loop(the frequencies)
-        # the share of the half circle (of the whole one, twice)
-        var share = Float64(i) / Float64(max(steps, 1)) * (2.0 if whole else 1.0)
-        g.f.append(m64(share, fs) * 0.5)
-        g.w.append(m64(share, PI64))
+    var steps = max(n - 1 if nyquist and not whole else n, 1)
+    # the share of the half circle a step is counted in (of the whole one, twice)
+    var turns = Float64(2.0 if whole else 1.0)
+    g.f = List[Float64](length=n, fill=Float64(0))
+    g.w = List[Float64](length=n, fill=Float64(0))
+
+    def spaced(t: Int) {mut g, imm fs, imm steps, imm turns, imm n}:
+        for i in range(t * FREQ_CHUNK, min((t + 1) * FREQ_CHUNK, n)):  # parallel: this task's frequencies
+            var share = Float64(i) / Float64(steps) * turns
+            g.f[i] = m64(share, fs) * 0.5
+            g.w[i] = m64(share, PI64)
+
+    host_parallelize(spaced, (n + FREQ_CHUNK - 1) // FREQ_CHUNK, n * 8)
     return g^
 
 
@@ -237,8 +249,8 @@ def _decades(x: Float64) -> Float64:
     return v
 
 
-def _analog(a: FnIntPtr, q: FnIntPtr, num: List[C64], den: List[C64]) raises -> _Frequencies:
-    """worN of an analog response (32, 33 as `_digital`)."""
+def _analog(a: FnIntPtr, q: FnIntPtr, num: List[C64], den: List[C64], coefficients: Bool) raises -> _Frequencies:
+    """worN of an analog response (32, 33 as `_digital`); num and den are its roots, or its `coefficients`."""
     var form = fn_word_int(q, 32)
     var g = _Frequencies()
     if form == 2:
@@ -247,7 +259,10 @@ def _analog(a: FnIntPtr, q: FnIntPtr, num: List[C64], den: List[C64]) raises -> 
         var n = fn_word_int(q, 33) if form == 1 else 200
         if n < 0:
             raise Error("ValueError: Number of samples, " + String(n) + ", must be non-negative.")
-        g.f = _natural(num, den, n)
+        if coefficients:
+            g.f = _natural(poly_roots(num), poly_roots(den), n)
+        else:
+            g.f = _natural(num, den, n)
     g.w = g.f.copy()
     return g^
 
@@ -256,11 +271,8 @@ def _response_fields(g: _Frequencies, mut at: Int) raises -> FnResult:
     var names: List[String] = [String("w"), String("h")]
     var dtypes: List[Int] = [FN_F64, FN_C128]
     var r = FnResult(names^, dtypes^)
-    var shape: List[Int] = [len(g.f)]
-    var w = _F64P(unsafe_from_address=r.alloc(0, shape))
-    for i in range(len(g.f)):  # small-loop(the frequencies)
-        w[i] = g.f[i]
-    at = r.alloc(1, shape)
+    put_vector(r, 0, g.f)
+    at = r.alloc(1, [len(g.f)])
     return r^
 
 
@@ -286,18 +298,20 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
         samples_run[SA_RESPONSE_SECTIONS, DType.uint64, 2, DEVICE](t, len(g.w), 60 * sections, at)
         return r^
     if operation == SM_FREQZ or operation == SM_FREQS:
-        var b = _numbers(first, String("b"))
-        var av = _numbers(second, String("a")) if second.address != 0 else List[Float64](length=1, fill=Float64(1))
+        var b = _roots(first, String("b"))
+        var av = List[C64](length=1, fill=C64(Float64(1), Float64(0)))
+        if second.address != 0:
+            av = _roots(second, String("a"))
         if len(b) == 0 or len(av) == 0:
             raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
         var g: _Frequencies
         if operation == SM_FREQZ:
             g = _digital(a, q, f, q[35] != 0)
         else:
-            g = _analog(a, q, poly_roots(poly_real(b)), poly_roots(poly_real(av)))
+            g = _analog(a, q, b, av, True)
         var r = _response_fields(g, at)
         var work = 20 * (len(b) + len(av))
-        var t = SampleTables(_as_words(b), _as_words(av), _as_words(g.w), [Int64(len(b)), Int64(len(av))])
+        var t = SampleTables(_root_words(b), _root_words(av), _as_words(g.w), [Int64(len(b)), Int64(len(av))])
         if operation == SM_FREQZ:
             samples_run[SA_RESPONSE_DIGITAL, DType.uint64, 2, DEVICE](t, len(g.w), work, at)
         else:
@@ -305,7 +319,11 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
         return r^
     var z = _roots(first, String("z"))
     var p = _roots(second, String("p"))
-    var g = _digital(a, q, f, False) if operation == SM_FREQZ_ZPK else _analog(a, q, z, p)
+    var g: _Frequencies
+    if operation == SM_FREQZ_ZPK:
+        g = _digital(a, q, f, False)
+    else:
+        g = _analog(a, q, z, p, False)
     var r = _response_fields(g, at)
     var c = _as_words(g.w)
     c.append(dw(f[1]))
@@ -319,32 +337,29 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
 
 
 def _group_delay[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    var b = _numbers(_array(a, q, 0), String("b"))
-    var av = _numbers(_array(a, q, 1), String("a"))
+    var b = _roots(_array(a, q, 0), String("b"))
+    var av = _roots(_array(a, q, 1), String("a"))
     if len(b) == 0 or len(av) == 0:
         raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
     var g = _digital(a, q, f, False)
-    var c = List[Float64](length=len(b) + len(av) - 1, fill=Float64(0))
-    for i in range(len(b)):  # small-loop(the numerator's coefficients)
-        for j in range(len(av)):  # small-loop(the denominator's coefficients)
-            c[i + j] += m64(b[i], av[len(av) - 1 - j])
+    var turned = List[C64]()
+    for j in range(len(av)):  # small-loop(the denominator's coefficients)
+        turned.append(c64_conj(av[len(av) - 1 - j]))
+    var c = poly_mul(b, turned)
     var n = len(g.w)
-    var pairs = List[Float64](length=2 * n, fill=Float64(0))
-    var t = SampleTables(_as_words(c), _none(), _as_words(g.w), [Int64(len(c)), Int64(len(av) - 1)])
-    samples_run[SA_DELAY, DType.uint64, 2, DEVICE](t, n, 30 * len(c), Int(pairs.unsafe_ptr()))
+    var t = SampleTables(_root_words(c), _none(), _as_words(g.w), [Int64(len(c)), Int64(len(av) - 1)])
     var names: List[String] = [String("w"), String("gd")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var r = FnResult(names^, dtypes^)
-    var shape: List[Int] = [n]
-    var w = _F64P(unsafe_from_address=r.alloc(0, shape))
-    var gd = _F64P(unsafe_from_address=r.alloc(1, shape))
+    put_vector(r, 0, g.f)
+    var gd = r.alloc(1, [n])
+    var flags = List[Float64](length=max(n, 1), fill=Float64(0))
+    samples_run[SA_DELAY, DType.uint64, 2, DEVICE, True](t, n, 30 * len(c), gd, Int(flags.unsafe_ptr()))
     var singular = 0
     var near = 0
-    for i in range(n):  # small-loop(the frequencies)
-        w[i] = g.f[i]
-        gd[i] = pairs[2 * i]
-        singular += 1 if pairs[2 * i + 1] == 1.0 else 0
-        near += 1 if pairs[2 * i + 1] == 2.0 else 0
+    for i in range(n):  # small-loop(the frequencies' flags, for the warning's count)
+        singular += 1 if flags[i] == 1.0 else 0
+        near += 1 if flags[i] == 2.0 else 0
     if singular > 0:
         r.notice(1, "The group delay is singular at " + String(singular) + " of the frequencies, setting to 0")
     elif near > 0:
@@ -406,7 +421,7 @@ def _plane[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) rai
         Int64(r1), Int64(c1), Int64(r2), Int64(c2), Int64(rows), Int64(cols), Int64(top), Int64(left),
         Int64(1 if flip else 0), Int64(1 if backwards else 0), Int64(q[33]),
     ]
-    var t = SampleTables(_samples(x), _samples(h), [dw(f[0])], words^)
+    var t = SampleTables(samples_of(x), samples_of(h), [dw(f[0])], words^)
     if single:
         samples_run[SA_CONVOLVE2D, DType.uint32, 1, DEVICE](t, rows * cols, 8 * r2 * c2, dst)
     else:
@@ -430,11 +445,11 @@ def _lags(q: FnIntPtr) raises -> FnResult:
     elif mode == 2:
         first = 0 if n >= m else n - m
         count = abs(n - m) + 1
-    var r = _single(String("lags"), FN_I64)
-    var shape: List[Int] = [count]
-    var dst = _I64P(unsafe_from_address=r.alloc(0, shape))
+    var lags = List[Int](capacity=count)
     for i in range(count):  # small-loop(a run of whole numbers: no arithmetic on samples)
-        dst[i] = Int64(first + i)
+        lags.append(first + i)
+    var r = _single(String("lags"), FN_I64)
+    put_i64(r, 0, lags, [count])
     return r^
 
 
@@ -507,11 +522,12 @@ def _rank_filter[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises 
     var r = _single(String("out"), FN_F32 if single else FN_F64)
     var dst = r.alloc(0, dims)
     var total = x.count()
-    var t = SampleTables(_samples(x), _none(), _none(), words^)
+    var t = SampleTables(samples_of(x), _none(), _none(), words^)
+    var work = 8 * nd * count * min(count, RANK_FEW)
     if single:
-        samples_run[SA_RANK, DType.uint32, 1, DEVICE](t, total, 8 * nd * count * count, dst)
+        samples_run[SA_RANK, DType.uint32, 1, DEVICE](t, total, work, dst)
     else:
-        samples_run[SA_RANK, DType.uint64, 1, DEVICE](t, total, 8 * nd * count * count, dst)
+        samples_run[SA_RANK, DType.uint64, 1, DEVICE](t, total, work, dst)
     if wide and operation == SM_MEDFILT:
         r.notice(1, String("kernel_size exceeds volume extent: the volume will be zero-padded."))
     return r^
@@ -578,11 +594,10 @@ def _savgol_coeffs(q: FnIntPtr, f: _F64P) raises -> FnResult:
     if not (pos >= 0.0 and pos < Float64(window)):
         raise Error("ValueError: pos must be nonnegative and less than window_length.")
     var row = savgol_row(window, q[33], q[34], f[0], pos)
+    if q[36] == 0:
+        row.reverse()
     var r = _single(String("c"), FN_F64)
-    var shape: List[Int] = [window]
-    var dst = _F64P(unsafe_from_address=r.alloc(0, shape))
-    for j in range(window):  # small-loop(the window)
-        dst[j] = row[j] if q[36] != 0 else row[window - 1 - j]
+    put_vector(r, 0, row)
     return r^
 
 
@@ -622,7 +637,7 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
     for j in range(window):  # small-loop(the window)
         rows[window * window + j] = dw(middle[j])
     var words: List[Int64] = [Int64(n), Int64(inner), Int64(window), Int64(edge)]
-    var t = SampleTables(_samples(x), rows^, [dw(f[1])], words^)
+    var t = SampleTables(samples_of(x), rows^, [dw(f[1])], words^)
     if single:
         samples_run[SA_SAVGOL, DType.uint32, 1, DEVICE](t, total, 8 * window, dst)
     else:
@@ -633,9 +648,11 @@ def _savgol_filter[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> F
 # ---------------------------------------------------------------- the waveforms
 
 
-def _waveform[OP: Int, WORDS: Int, DEVICE: Bool](x: FnArray, b: List[Float64], c: List[Float64], dst: Int) raises:
-    var t = SampleTables(_samples(x), _as_words(b), _as_words(c), [Int64(len(b))])
-    samples_run[OP, DType.uint64, WORDS, DEVICE](t, x.count(), 200, dst)
+def _waveform[OP: Int, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False](
+    x: FnArray, b: List[Float64], c: List[Float64], dst: Int, second: Int = 0
+) raises:
+    var t = SampleTables(samples_of(x), _as_words(b), _as_words(c), [Int64(len(b))])
+    samples_run[OP, DType.uint64, WORDS, DEVICE, SPLIT](t, x.count(), 200, dst, second)
 
 
 def _chirp_run[WORDS: Int, DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P, dst: Int) raises:
@@ -686,26 +703,12 @@ def _pulse[DEVICE: Bool](x: FnArray, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var names: List[String] = [String("yI"), String("yQ"), String("yenv")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64]
     var r = FnResult(names^, dtypes^)
-    var n = x.count()
     var none = List[Float64]()
     if q[32] == 0:
         _waveform[SA_PULSE, 1, DEVICE](x, none, c, r.alloc(0, x.dims))
     else:
-        var both = List[Float64](length=max(2 * n, 1), fill=Float64(0))
-        _waveform[SA_PULSE, 2, DEVICE](x, none, c, Int(both.unsafe_ptr()))
-        var i_at = _F64P(unsafe_from_address=r.alloc(0, x.dims))
-        var q_at = _F64P(unsafe_from_address=r.alloc(1, x.dims))
-        var from_ = _F64P(unsafe_from_address=Int(both.unsafe_ptr()))
-        var tasks = max(1, min(n // 65536, 64))
-        var chunk = (n + tasks - 1) // tasks
-
-        def apart(t: Int) {imm i_at, imm q_at, imm from_, imm n, imm chunk}:
-            for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's copies
-                i_at.unsafe_store(i, from_.unsafe_load(2 * i))
-                q_at.unsafe_store(i, from_.unsafe_load(2 * i + 1))
-
-        host_parallelize(apart, tasks)
-        _ = len(both)  # read through its pointer above
+        var in_phase = r.alloc(0, x.dims)
+        _waveform[SA_PULSE, 2, DEVICE, True](x, none, c, in_phase, r.alloc(1, x.dims))
     if q[33] != 0:
         _waveform[SA_PULSE_ENVELOPE, 1, DEVICE](x, none, c, r.alloc(2, x.dims))
     return r^

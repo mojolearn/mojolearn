@@ -30,11 +30,11 @@ from signal.analog_design import (
     tf_band, tf_bilinear, tf_highpass, tf_lowpass, zpk_change_band, zpk_to_digital,
 )
 from signal.design import (
-    FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, design_error, iir_check, kaiser_atten, kaiser_beta, window_values, zpk2tf_a,
-    zpk2tf_b,
+    FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, design_error, iir_check, kaiser_atten, kaiser_beta, window_values, words_dw,
+    zpk2tf_a, zpk2tf_b,
 )
 from signal.design_words import (
-    BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, DW, ZP_MINIMAL, ZP_NEAREST, zpk2sos_slots, zpk2sos_unit,
+    BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, ZP_MINIMAL, ZP_NEAREST, zpk2sos_slots, zpk2sos_unit,
     zpk2sos_ws_words,
 )
 from signal.filter_forms import (
@@ -43,6 +43,7 @@ from signal.filter_forms import (
 )
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
 from signal.fn_entry import _roots_in, _window_text_spec
+from signal.result_put import put_complex, put_f64, put_i64, put_int, put_number, put_vector
 from signal.sig_math import C64, PI64, m64
 from signal.windows import WIN_KAISER, WinSpec
 
@@ -98,7 +99,6 @@ comptime FI_UNIQUE_ROOTS = 41
 comptime FI_LFILTIC = 42
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- the request
@@ -156,32 +156,8 @@ def _fields(var names: List[String], var dtypes: List[Int]) -> FnResult:
     return FnResult(names^, dtypes^)
 
 
-def _put(mut r: FnResult, which: Int, values: List[Float64], shape: List[Int]) raises:
-    var dst = _F64P(unsafe_from_address=r.alloc(which, shape))
-    for i in range(len(values)):  # small-loop(a filter's numbers)
-        dst[i] = values[i]
-
-
-def _put_vector(mut r: FnResult, which: Int, values: List[Float64]) raises:
-    _put(r, which, values, [len(values)])
-
-
-def _put_number(mut r: FnResult, which: Int, value: Float64) raises:
-    var scalar = List[Int]()
-    _F64P(unsafe_from_address=r.alloc(which, scalar))[0] = value
-
-
-def _put_int(mut r: FnResult, which: Int, value: Int) raises:
-    var scalar = List[Int]()
-    _I64P(unsafe_from_address=r.alloc(which, scalar))[0] = Int64(value)
-
-
 def _put_complex(mut r: FnResult, which: Int, values: List[C64]) raises:
-    var shape: List[Int] = [len(values)]
-    var dst = _F64P(unsafe_from_address=r.alloc(which, shape))
-    for i in range(len(values)):  # small-loop(a filter's numbers)
-        dst[2 * i] = values[i].re
-        dst[2 * i + 1] = values[i].im
+    put_complex(r, which, values, [len(values)])
 
 
 def _either(var names: List[String], values: List[List[C64]]) raises -> FnResult:
@@ -198,7 +174,7 @@ def _either(var names: List[String], values: List[List[C64]]) raises -> FnResult
         var v = List[Float64]()
         for i in range(len(values[k])):  # small-loop(a filter's numbers)
             v.append(values[k][i].re)
-        _put_vector(r, k, v)
+        put_vector(r, k, v)
     return r^
 
 
@@ -214,7 +190,7 @@ def _zpk_result(d: Zpk) raises -> FnResult:
     var r = _zpk_fields()
     _put_complex(r, 0, d.z)
     _put_complex(r, 1, d.p)
-    _put_number(r, 2, d.k)
+    put_number(r, 2, d.k)
     return r^
 
 
@@ -228,10 +204,10 @@ def _normal_result(b: List[Float64], rows: Int, cols: Int, a: List[Float64]) rai
     var n = Normal(b, rows, cols, a)
     var r = _ba_fields()
     if rows == 1:
-        _put_vector(r, 0, n.num)
+        put_vector(r, 0, n.num)
     else:
-        _put(r, 0, n.num, [rows, n.cols])
-    _put_vector(r, 1, n.den)
+        put_f64(r, 0, n.num, [rows, n.cols])
+    put_vector(r, 1, n.den)
     _bad(r, n.bad)
     return r^
 
@@ -264,9 +240,7 @@ def _sections(d: Zpk, pairing_in: Int, analog: Bool, mut count: Int) raises -> L
     var x = _words(d)
     var made = List[UInt64](length=1 + 6 * zpk2sos_slots(nz, np), fill=0)
     var room = List[UInt64](length=zpk2sos_ws_words(nz, np), fill=0)
-    var status = zpk2sos_unit(DW(unsafe_from_address=Int(x.unsafe_ptr())), nz, np, pairing, analog,
-                              DW(unsafe_from_address=Int(made.unsafe_ptr())),
-                              DW(unsafe_from_address=Int(room.unsafe_ptr())))
+    var status = zpk2sos_unit(words_dw(x), nz, np, pairing, analog, words_dw(made), words_dw(room))
     _ = len(x)  # read and written through their pointers above
     _ = len(room)
     design_error(status)
@@ -285,16 +259,16 @@ def _iir_result(d: Zpk, output: Int, analog: Bool) raises -> FnResult:
     var r = _fields([String("b"), String("a"), String("z"), String("p"), String("k"), String("sos")],
                     [FN_F64, FN_F64, FN_C128, FN_C128, FN_F64, FN_F64])
     if output == 1:
-        _put_vector(r, 0, zpk2tf_b(d))
-        _put_vector(r, 1, zpk2tf_a(d))
+        put_vector(r, 0, zpk2tf_b(d))
+        put_vector(r, 1, zpk2tf_a(d))
     elif output == 0:
         _put_complex(r, 2, d.z)
         _put_complex(r, 3, d.p)
-        _put_number(r, 4, d.k)
+        put_number(r, 4, d.k)
     else:
         var count = 0
         var sos = _sections(d, -1, analog, count)
-        _put(r, 5, sos, [count, 6])
+        put_f64(r, 5, sos, [count, 6])
     return r^
 
 
@@ -323,11 +297,11 @@ def _iir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
 
 def _order_result(order: Int, wn: List[Float64], zero: Bool) raises -> FnResult:
     var r = _fields([String("ord"), String("wn")], [FN_I64, FN_F64])
-    _put_int(r, 0, order)
+    put_int(r, 0, order)
     if len(wn) == 1:
-        _put_number(r, 1, wn[0])
+        put_number(r, 1, wn[0])
     else:
-        _put_vector(r, 1, wn)
+        put_vector(r, 1, wn)
     if zero:
         r.notice(2, String("Order is zero...check input parameters."))
     return r^
@@ -441,7 +415,7 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
         taps = fir_equiripple(numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), q[55], q[53], q[54],
                               _fs(q, f, 1.0))
     var r = _fields([String("taps")], [FN_F64])
-    _put_vector(r, 0, taps)
+    put_vector(r, 0, taps)
     return r^
 
 
@@ -454,15 +428,15 @@ def _kaiser(operation: Int, q: FnIntPtr, f: _F64P) raises -> FnResult:
         if not (f[2] > 0.0):
             raise Error("ValueError: mojolearn.signal.kaiserord: width must be positive, got " + String(f[2]))
         var r = _fields([String("numtaps"), String("beta")], [FN_I64, FN_F64])
-        _put_int(r, 0, Int(ceil((ripple - 7.95) / 2.285 / m64(PI64, f[2]) + 1.0)))
-        _put_number(r, 1, kaiser_beta(ripple))
+        put_int(r, 0, Int(ceil((ripple - 7.95) / 2.285 / m64(PI64, f[2]) + 1.0)))
+        put_number(r, 1, kaiser_beta(ripple))
         return r^
     if operation == FI_KAISER_BETA:
         var r = _fields([String("beta")], [FN_F64])
-        _put_number(r, 0, kaiser_beta(f[1]))
+        put_number(r, 0, kaiser_beta(f[1]))
         return r^
     var r = _fields([String("a")], [FN_F64])
-    _put_number(r, 0, kaiser_atten(q[40], f[2]))
+    put_number(r, 0, kaiser_atten(q[40], f[2]))
     return r^
 
 
@@ -473,7 +447,7 @@ def _roots_result(d: RootForm) raises -> FnResult:
     var r = _zpk_fields()
     _put_complex(r, 0, d.z)
     _put_complex(r, 1, d.p)
-    _put_number(r, 2, d.k)
+    put_number(r, 2, d.k)
     _bad(r, d.bad)
     return r^
 
@@ -489,10 +463,10 @@ def _numerators(x: FnArray, mut rows: Int, mut cols: Int) raises -> List[Float64
 
 def _states_result(s: StateForm) raises -> FnResult:
     var r = _fields([String("A"), String("B"), String("C"), String("D")], [FN_F64, FN_F64, FN_F64, FN_F64])
-    _put(r, 0, s.a, [s.n, s.n])
-    _put(r, 1, s.b, [s.n, s.inputs])
-    _put(r, 2, s.c, [s.outputs, s.n])
-    _put(r, 3, s.d, [s.outputs, s.inputs])
+    put_f64(r, 0, s.a, [s.n, s.n])
+    put_f64(r, 1, s.b, [s.n, s.inputs])
+    put_f64(r, 2, s.c, [s.outputs, s.n])
+    put_f64(r, 3, s.d, [s.outputs, s.inputs])
     _bad(r, s.bad)
     return r^
 
@@ -549,8 +523,8 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
                     + " outputs; its zeros are those of one output")
             return _roots_result(tf_roots(num, den))
         var r = _fields([String("num"), String("den")], [FN_F64, FN_F64])
-        _put(r, 0, num, [s.outputs, s.n + 1])
-        _put_vector(r, 1, den)
+        put_f64(r, 0, num, [s.outputs, s.n + 1])
+        put_vector(r, 1, den)
         return r^
     if operation == FI_ZPK2SS:
         var d = _given_zpk(a, q, f)
@@ -579,7 +553,7 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
     var count = 0
     var sos = _sections(d, q[56], q[42] != 0, count)
     var r = _fields([String("sos")], [FN_F64])
-    _put(r, 0, sos, [count, 6])
+    put_f64(r, 0, sos, [count, 6])
     _bad(r, roots.bad)
     return r^
 
@@ -595,13 +569,10 @@ def _fractions(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnR
             var v = List[Float64]()
             for i in range(len(g.roots)):  # small-loop(the groups)
                 v.append(g.roots[i].re)
-            _put_vector(r, 0, v)
+            put_vector(r, 0, v)
         else:
             _put_complex(r, 0, g.roots)
-        var shape: List[Int] = [len(g.counts)]
-        var dst = _I64P(unsafe_from_address=r.alloc(1, shape))
-        for i in range(len(g.counts)):  # small-loop(the groups)
-            dst[i] = Int64(g.counts[i])
+        put_i64(r, 1, g.counts, [len(g.counts)])
         return r^
     var z_form = operation == FI_RESIDUEZ or operation == FI_INVRESZ
     var first = _complex(_array(a, q, 0), String("b"))
@@ -645,7 +616,7 @@ def _run(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var zi = initial_state(_flat(_array(a, q, 0), String("b")), _flat(_array(a, q, 1), String("a")),
                            _flat(_array(a, q, 2), String("y")), _flat(_array(a, q, 3), String("x")))
     var r = _fields([String("zi")], [FN_F64])
-    _put_vector(r, 0, zi)
+    put_vector(r, 0, zi)
     return r^
 
 
