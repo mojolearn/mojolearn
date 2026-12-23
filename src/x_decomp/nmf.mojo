@@ -58,12 +58,18 @@ def nmf_err_f32(kind: Int, a: Float32, b: Float32, c: Float32, mc: Float32) -> F
     The error is sqrt(2 res), 0 when res <= 0."""
     if kind == NMF_ERR_FRO:
         return a
-    var res: Float32
+    return sqrt0(mul(Float32(2), nmf_divergence_f32(kind, a, b, c, mc)))
+
+
+@always_inline
+def nmf_divergence_f32(kind: Int, a: Float32, b: Float32, c: Float32, mc: Float32) -> Float32:
+    """scikit-learn's `_beta_divergence` without its square root, from the summed words of `nmf_divergence_words`. FRO:
+    a = sum (X - WH)^2, half of it. KL and IS: `nmf_err_f32`'s words and res."""
+    if kind == NMF_ERR_FRO:
+        return mul(Float32(0.5), a)
     if kind == NMF_ERR_KL:
-        res = sub(add(a, b), c)
-    else:
-        res = sub(sub(a, mc), b)
-    return sqrt0(mul(Float32(2), res))
+        return sub(add(a, b), c)
+    return sub(sub(a, mc), b)
 
 
 @always_inline
@@ -119,9 +125,24 @@ def nmf_err[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64) raises ->
     """`NMF._err`: sklearn `_beta_divergence(..., square_root=True)`, the
     summed words combined by `nmf_err_f32`."""
     var kind = nmf_err_kind(beta)
+    var w = nmf_divergence_words(k, M, W, H, kind)
     if kind == NMF_ERR_FRO:
-        var e = Float32(k.word(k.ew1(OP_SQRT, k.total(k.ew2(OP_SQDIFF, M, k.mm(W, H, False, False))), 0.0)))
-        return nmf_err_f32(kind, e, Float32(0), Float32(0), Float32(0))
+        return sqrt0(w.a)  # the OP_SQRT cell on the one word
+    return nmf_err_f32(kind, w.a, w.b, w.c, Float32(M.r * M.c))
+
+
+@fieldwise_init
+struct NmfWords(ImplicitlyCopyable, Movable):
+    """The summed words of a divergence, in `nmf_divergence_f32`'s order (0 where the form has none)."""
+    var a: Float32
+    var b: Float32
+    var c: Float32
+
+
+def nmf_divergence_words[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, kind: Int) raises -> NmfWords:
+    """The words of the beta-divergence between M and W H (the device's: `nmf_divergence_words_dev`)."""
+    if kind == NMF_ERR_FRO:
+        return NmfWords(Float32(k.word(k.total(k.ew2(OP_SQDIFF, M, k.mm(W, H, False, False))))), Float32(0), Float32(0))
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
     var keep = k.ew1(OP_GTS, M, NMF_F32_EPS)
     var div = k.ew2(OP_DIV, M, WH)
@@ -129,20 +150,100 @@ def nmf_err[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64) raises ->
         var sum_wh = Float32(k.word(k.mm(k.colsum(W), k.rowsum(H), False, False)))
         var xlog = Float32(k.word(k.total(k.ew2(OP_MUL, k.ew2(OP_MUL, M, k.ew1(OP_LOGS, div, NMF_LOG_FLOOR)), keep))))
         var xs = Float32(k.word(k.total(k.ew2(OP_MUL, M, keep))))
-        return nmf_err_f32(kind, xlog, sum_wh, xs, Float32(0))
+        return NmfWords(xlog, sum_wh, xs)
     var dsum = Float32(k.word(k.total(k.ew2(OP_MUL, div, keep))))
     var lsum = Float32(k.word(k.total(k.ew2(OP_MUL, k.ew1(OP_LOGS, div, NMF_LOG_FLOOR), keep))))
-    return nmf_err_f32(kind, dsum, lsum, Float32(0), Float32(M.r * M.c))
+    return NmfWords(dsum, lsum, Float32(0))
 
 
-def _mu_ratio[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, mut P: Mat) raises -> Mat:
-    """`NMF._mu_ratio`: X / WH (KL) or X / WH^2 (IS) with WH clamped at
-    EPSILON; P = WH^-1 for IS."""
+# ---- THE MULTIPLICATIVE UPDATE, one body (lane w736, 2026-12-23): the statements `nmf_mu` held inline, cell for cell
+# in the same order, called by `nmf_mu` and by the mini-batch solver (x_decomp/nmf_batch.mojo). The GPU twins
+# (`nmf_w_update_dev`, `nmf_h_terms_dev`, ...) are x_decomp/nmf_dev.mojo's.
+
+
+@fieldwise_init
+struct NmfTerms(Movable):
+    """The numerator and denominator of one factor's multiplicative update."""
+    var num: Mat
+    var den: Mat
+
+
+def _mu_regs[E: Exec](k: Kit[E], var den: Mat, A: Mat, l1: Float64, l2: Float64) raises -> Mat:
+    """The denominator with the penalties of the factor A: + l1, + l2 A."""
+    if l1 > 0:
+        den = k.ew1(OP_ADDS, den, l1)
+    if l2 > 0:
+        den = k.ew2s(OP_AXPY, den, A, l2)
+    return den^
+
+
+def _mu_scale[E: Exec](k: Kit[E], A: Mat, num: Mat, den: Mat, root: Bool, eps: Mat) raises -> Mat:
+    """A num / den, a zero den replaced by EPSILON (`eps`, 1 x 1); `root` (beta 0): the ratio's square root, the
+    maximization-minimization exponent 1 / (2 - beta)."""
+    # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED (its use here: the fused multiplicative update cell) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 9eacb23639.
+    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED.expdel2-17-decomposition.patch.
+    var safe = k.ew3(OP_SELECT, k.ew1(OP_ABS, den, 0.0), den, eps, 0.0)
+    var delta = k.ew2(OP_DIV, num, safe)
+    if root:
+        delta = k.ew1(OP_SQRT, delta, 0.0)
+    return k.ew2(OP_MUL, A, delta)
+
+
+def nmf_w_fro[E: Exec](k: Kit[E], W: Mat, num: Mat, gram: Mat, l1: Float64, l2: Float64) raises -> Mat:
+    """W's update for beta 2 from X H^T (`num`) and H H^T (`gram`), which a caller whose H is fixed keeps."""
+    var den = _mu_regs(k, k.mm(W, gram, False, False), W, l1, l2)
+    return k.ew3(OP_MUZ, W, num, den, NMF_F32_EPS)
+
+
+def nmf_w_kl[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, h_sum: Mat, l1: Float64, l2: Float64, eps: Mat) raises -> Mat:
+    """W's update for beta 1; `h_sum` (1 x nc) the sums of H's rows, which a caller whose H is fixed keeps."""
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
+    var num = k.mm(k.ew2(OP_DIV, M, WH), H, False, True)
+    var den = _mu_regs(k, k.ew2(OP_ADD, Mat(W.r, W.c), h_sum), W, l1, l2)
+    return _mu_scale(k, W, num, den, False, eps)
+
+
+def nmf_w_is[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, l1: Float64, l2: Float64, eps: Mat) raises -> Mat:
+    """W's update for beta 0."""
+    var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
+    var P = k.ew1(OP_RECIP, WH, 0.0)
+    var num = k.mm(k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH), H, False, True)
+    var den = _mu_regs(k, k.mm(P, H, False, True), W, l1, l2)
+    return _mu_scale(k, W, num, den, True, eps)
+
+
+def nmf_w_update[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: Float64, l2: Float64,
+                          eps: Mat) raises -> Mat:
+    """One multiplicative update of W against H (scikit-learn's `_multiplicative_update_w`)."""
+    if beta == 2.0:
+        return nmf_w_fro(k, W, k.mm(M, H, False, True), k.mm(H, H, False, True), l1, l2)
     if beta == 1.0:
-        return k.ew2(OP_DIV, M, WH)
-    P = k.ew1(OP_RECIP, WH, 0.0)
-    return k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH)
+        return nmf_w_kl(k, M, W, H, mat_vec_t(k.rowsum(H)), l1, l2, eps)
+    return nmf_w_is(k, M, W, H, l1, l2, eps)
+
+
+def nmf_h_terms[E: Exec](k: Kit[E], M: Mat, W: Mat, H: Mat, beta: Float64, l1: Float64, l2: Float64,
+                         one: Mat) raises -> NmfTerms:
+    """The terms of one multiplicative update of H against W (scikit-learn's `_multiplicative_update_h` up to its
+    `denominator[denominator == 0]`, which each caller applies: OP_MUZ or `_mu_scale` in `nmf_mu`)."""
+    var num: Mat
+    var den: Mat
+    if beta == 2.0:
+        num = k.mm(W, M, True, False)
+        den = k.mm(k.mm(W, W, True, False), H, False, False)
+    else:
+        var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
+        if beta == 1.0:
+            num = k.mm(W, k.ew2(OP_DIV, M, WH), True, False)
+            var ws = k.colsum(W)
+            ws = k.ew3(OP_SELECT, k.ew1(OP_ABS, ws, 0.0), ws, one, 0.0)
+            den = k.ew2(OP_ADD, Mat(H.r, H.c), mat_vec_t(ws^))
+        else:
+            var P = k.ew1(OP_RECIP, WH, 0.0)
+            num = k.mm(W, k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH), True, False)
+            den = k.mm(W, P, True, False)
+    den = _mu_regs(k, den^, H, l1, l2)
+    return NmfTerms(num^, den^)
 
 
 def nmf_mu[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfArgs, mut loop: FitLoop) raises -> Int:
@@ -165,62 +266,13 @@ def nmf_mu[E: Exec, HIST: Bool = False](M: Mat, mut W: Mat, mut H: Mat, a: NmfAr
     var loop_start = fit_loop_start()
     for i in range(1, a.max_iter + 1):
         it = i
-        if beta == 2.0:
-            var num: Mat
-            var den: Mat
-            num = k.mm(M, H, False, True)
-            den = k.mm(W, k.mm(H, H, False, True), False, False)
-            if a.l1w > 0:
-                den = k.ew1(OP_ADDS, den, a.l1w)
-            if a.l2w > 0:
-                den = k.ew2s(OP_AXPY, den, W, a.l2w)
-            W = k.ew3(OP_MUZ, W, num, den, NMF_F32_EPS)
-            if a.update_h:
-                num = k.mm(W, M, True, False)
-                den = k.mm(k.mm(W, W, True, False), H, False, False)
-                if a.l1h > 0:
-                    den = k.ew1(OP_ADDS, den, a.l1h)
-                if a.l2h > 0:
-                    den = k.ew2s(OP_AXPY, den, H, a.l2h)
-                H = k.ew3(OP_MUZ, H, num, den, NMF_F32_EPS)
-        else:
-            var P = Mat(0, 0)
-            var R = _mu_ratio(k, M, W, H, beta, P)
-            var num = k.mm(R, H, False, True)
-            var den: Mat
-            if beta == 1.0:
-                den = k.ew2(OP_ADD, Mat(W.r, W.c), mat_vec_t(k.rowsum(H)))
+        W = nmf_w_update(k, M, W, H, beta, a.l1w, a.l2w, eps)
+        if a.update_h:
+            var t = nmf_h_terms(k, M, W, H, beta, a.l1h, a.l2h, one)
+            if beta == 2.0:
+                H = k.ew3(OP_MUZ, H, t.num, t.den, NMF_F32_EPS)
             else:
-                den = k.mm(P, H, False, True)
-            if a.l1w > 0:
-                den = k.ew1(OP_ADDS, den, a.l1w)
-            if a.l2w > 0:
-                den = k.ew2s(OP_AXPY, den, W, a.l2w)
-            # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED (its use here: the fused multiplicative update cell) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 9eacb23639.
-            # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED.expdel2-17-decomposition.patch.
-            den = k.ew3(OP_SELECT, k.ew1(OP_ABS, den, 0.0), den, eps, 0.0)
-            var delta = k.ew2(OP_DIV, num, den)
-            if beta == 0.0:
-                delta = k.ew1(OP_SQRT, delta, 0.0)
-            W = k.ew2(OP_MUL, W, delta)
-            if a.update_h:
-                R = _mu_ratio(k, M, W, H, beta, P)
-                num = k.mm(W, R, True, False)
-                if beta == 1.0:
-                    var ws = k.colsum(W)
-                    ws = k.ew3(OP_SELECT, k.ew1(OP_ABS, ws, 0.0), ws, one, 0.0)
-                    den = k.ew2(OP_ADD, Mat(H.r, H.c), mat_vec_t(ws^))
-                else:
-                    den = k.mm(W, P, True, False)
-                if a.l1h > 0:
-                    den = k.ew1(OP_ADDS, den, a.l1h)
-                if a.l2h > 0:
-                    den = k.ew2s(OP_AXPY, den, H, a.l2h)
-                den = k.ew3(OP_SELECT, k.ew1(OP_ABS, den, 0.0), den, eps, 0.0)
-                var delta = k.ew2(OP_DIV, num, den)
-                if beta == 0.0:
-                    delta = k.ew1(OP_SQRT, delta, 0.0)
-                H = k.ew2(OP_MUL, H, delta)
+                H = _mu_scale(k, H, t.num, t.den, beta == 0.0, eps)
         if a.tol > 0 and i % 10 == 0:
             var err = nmf_err(k, M, W, H, beta)
             if err0 == Float32(0):
