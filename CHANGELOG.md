@@ -162,6 +162,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   targets chooses), and **`alpha_per_target=True`** chooses each target's own alpha by the efficient leave-one-out:
   `alpha_` and `best_score_` then have shape (n_targets,). It is refused together with a `cv`, as in scikit-learn.
   `RidgeCV` and `RidgeClassifierCV` take an alpha of 0 with a `cv`.
+- **`RidgeCV(scoring=...)` and `RidgeClassifierCV(scoring=...)`** take scikit-learn's scorer names. With `cv=None` the
+  scorer reads the leave-one-out predictions, which `cv_results_` then holds; with a `cv`, each split's held-out rows.
+  A callable is refused: name the scorer. With two classes and `cv=None`, `RidgeClassifierCV` scores the class given by
+  the sign of the leave-one-out prediction (scikit-learn 1.9.1 scores one constant class there, so its first alpha
+  always wins).
+- Behaviour change: a `RidgeClassifierCV` with a `cv` and sample or class weights chooses its alpha by the weighted
+  accuracy of the held-out rows, as scikit-learn does (it was the unweighted accuracy).
 - **`Ridge(positive=True)`, `RidgeClassifier(positive=True)`** and `ridge_regression(positive=True)` force the
   coefficients to be non-negative, on the CPU and every GPU: the exact minimizer of the problem scikit-learn's 'lbfgs'
   solver approximates. `solver='lbfgs'`, `max_iter` and `tol` are read with it as there, `solver_` says 'lbfgs', and a

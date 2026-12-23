@@ -15,7 +15,9 @@ _quantile.py linear program (highs, interior-point, revised simplex)	replaced	sc
 _quantile.py solver_options time_limit, disp=True, simplex_dual_edge_weight_strategy	refused	a clock would differ between devices; ADMM prints nothing and has no simplex edge weights (maxiter and the tolerances set ADMM's own)
 _ridge.py RidgeClassifier solvers other than cholesky, and lbfgs with positive=True	refused	pass 2 (sample_weight, class_weight, positive implemented)
 _ridge.py _solve_lbfgs (scipy L-BFGS-B)	replaced	block principal pivoting over the Gram (ridge_positive.mojo): the exact minimizer of the same strictly convex problem, a factor a step
-_ridge.py RidgeCV scoring, gcv_mode eigen/svd	refused / replaced	cv=None: LOO by one Cholesky per alpha; cv=k: KFold(k) R^2 (x_linear/ridgecv.mojo); the rest pass 2
+_ridge.py RidgeCV gcv_mode eigen/svd	replaced	cv=None: LOO by one Cholesky per alpha; cv=k: KFold(k) R^2 (x_linear/ridgecv.mojo)
+_ridge.py RidgeCV / RidgeClassifierCV scoring as a callable	refused	never called: name the scorer (ridge_scoring.mojo)
+_ridge.py _RidgeGCV scorer over a classifier of two classes	differs	scikit-learn takes argmax over the one coded column, one class for every row, so every alpha ties; here the class is the sign of the leave-one-out prediction (ridge_scoring.mojo)
 _cd_fast.pyx gap-safe screening (do_screening)	not applied	it only skips coordinates; pass 2 speed
 _coordinate_descent.py LassoCV/ElasticNetCV cv splitters other than None/int, shuffle, selection=random, sample_weight, precompute arrays	refused	pass 2 (positive implemented)
 _coordinate_descent.py refit with precompute=False	replaced	Gram CD refit, same minimizer
