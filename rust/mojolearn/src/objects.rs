@@ -55,8 +55,10 @@ pub(crate) struct OwnValue {
     pub(crate) falls: bool,
 }
 
-/// A method: its function, the arrays and values that one gets, its own values, the row whose object the outputs make, the
-/// rules on that object's held values (without one: on the values of this call that are not given).
+/// A method: its function, the arrays and values that one gets, its own values, whether the outputs make another object, the
+/// rules on that object's held values (without one: on the values of this call that are not given); and of such an object
+/// the outputs it keeps (those in `numbers` one integer each), the method's own arguments it holds from then on and the held
+/// ones it does not get.
 #[derive(Debug)]
 pub(crate) struct ObjectMethod {
     pub(crate) name: &'static str,
@@ -64,8 +66,12 @@ pub(crate) struct ObjectMethod {
     pub(crate) arrays: &'static [&'static CStr],
     pub(crate) values: &'static [&'static CStr],
     pub(crate) own: &'static [OwnValue],
-    pub(crate) answers: Option<&'static ObjectRow>,
+    pub(crate) answers: bool,
     pub(crate) sets: &'static [ObjectRule],
+    pub(crate) keeps: &'static [&'static CStr],
+    pub(crate) numbers: &'static [&'static CStr],
+    pub(crate) replaces: &'static [&'static CStr],
+    pub(crate) drops: &'static [&'static CStr],
 }
 
 /// An array an object holds: the caller's, borrowed, or an output of its fit.
@@ -152,13 +158,15 @@ impl HeldFit<'_> {
         self.values.iter().find(|(k, _)| k.to_bytes() == name.as_bytes()).map(|(_, v)| v)
     }
 
-    fn keep(&mut self, row: &'static ObjectRow, mut outputs: Outputs) -> Result<()> {
-        for name in row.keeps {
+    /// Holds the outputs `keeps` of the call of `what`, those in `numbers` as one integer each.
+    fn keep(&mut self, what: &str, keeps: &'static [&'static CStr], numbers: &'static [&'static CStr], mut outputs: Outputs)
+        -> Result<()> {
+        for name in keeps {
             let word = name.to_string_lossy();
-            let number = row.numbers.contains(name);
+            let number = numbers.contains(name);
             match outputs.take(&word) {
                 Some(FunctionOutput::Array(a)) if number => {
-                    let k = a.first_i64().ok_or_else(|| Error::adapter("RuntimeError", format!("{}: {word} is empty", row.name)))?;
+                    let k = a.first_i64().ok_or_else(|| Error::adapter("RuntimeError", format!("{what}: {word} is empty")))?;
                     put(&mut self.values, name, Value::Int(k));
                 }
                 Some(FunctionOutput::Scalar(k)) if number => put(&mut self.values, name, Value::Int(k as i64)),
@@ -166,7 +174,7 @@ impl HeldFit<'_> {
                     self.arrays.retain(|(k, _)| k != name);
                     self.arrays.push((*name, HeldArray::Own(Arc::new(a))));
                 }
-                _ => return Err(Error::adapter("RuntimeError", format!("{}: its fit answered no {word}", row.name))),
+                _ => return Err(Error::adapter("RuntimeError", format!("{what}: its function answered no {word}"))),
             }
         }
         Ok(())
@@ -223,7 +231,7 @@ impl<'a, K: From<HeldFit<'a>>> ObjectBuilder<'a, K> {
         ruled(&mut held.values, row.defaults, &self.values, false);
         if let Some(cell) = row.fit {
             let outputs = ask(cell, (row.fit_arrays, row.fit_values), &self.arrays, &self.values)?;
-            held.keep(row, outputs)?;
+            held.keep(row.name, row.keeps, row.numbers, outputs)?;
         }
         Ok(K::from(held))
     }
@@ -236,7 +244,7 @@ pub(crate) fn answered<K: From<HeldFit<'static>>>(row: &'static ObjectRow, call:
     let mut held = HeldFit { arrays: Vec::new(), values: Vec::new() };
     held.values.extend(given.iter().filter(|(k, _)| row.holds.contains(k)).cloned());
     ruled(&mut held.values, row.defaults, &given, false);
-    held.keep(row, outputs)?;
+    held.keep(row.name, row.keeps, row.numbers, outputs)?;
     Ok(K::from(held))
 }
 
@@ -270,6 +278,7 @@ impl<'a, A: Into<ArrayRef<'a>>> Points<'a> for A {
 pub struct MethodCall<'a, R> {
     method: &'static ObjectMethod,
     held: HeldFit<'a>,
+    own: Arrays<'a>,
     given: Values,
     error: Option<Error>,
     made: PhantomData<R>,
@@ -289,16 +298,16 @@ impl<'a> MethodAnswer<'a> for Outputs {
 
 impl<'a, R: MethodAnswer<'a>> MethodCall<'a, R> {
     pub(crate) fn new(method: &'static ObjectMethod, held: &HeldFit<'a>) -> Self {
-        MethodCall { method, held: held.clone(), given: Vec::new(), error: None, made: PhantomData }
+        MethodCall { method, held: held.clone(), own: Vec::new(), given: Vec::new(), error: None, made: PhantomData }
     }
 
     pub(crate) fn lend_all(mut self, name: &'static CStr, arrays: Vec<ArrayRef<'a>>) -> Self {
-        self.held.arrays.extend(arrays.into_iter().map(|a| (name, HeldArray::Lent(a))));
+        self.own.extend(arrays.into_iter().map(|a| (name, HeldArray::Lent(a))));
         self
     }
 
     pub(crate) fn lend(mut self, name: &'static CStr, array: ArrayRef<'a>) -> Self {
-        self.held.arrays.push((name, HeldArray::Lent(array)));
+        self.own.push((name, HeldArray::Lent(array)));
         self
     }
 
@@ -317,7 +326,11 @@ impl<'a, R: MethodAnswer<'a>> MethodCall<'a, R> {
         if let Some(e) = self.error {
             return Err(e);
         }
-        let (method, mut held) = (self.method, self.held);
+        let (method, mut held, own) = (self.method, self.held, self.own);
+        // (an own array stands in the place of a held one of its name: a spline's points `x`, not its data's)
+        let is_own = |name: &CStr| own.iter().any(|(k, _)| *k == name);
+        let mut arrays: Arrays<'a> = held.arrays.iter().filter(|(k, _)| !is_own(*k)).cloned().collect();
+        arrays.extend(own.iter().cloned());
         let mut values = held.values.clone();
         for (key, value) in self.given {
             let falls = method.own.iter().any(|o| o.target == key && o.falls);
@@ -325,15 +338,23 @@ impl<'a, R: MethodAnswer<'a>> MethodCall<'a, R> {
                 put(&mut values, key, value);
             }
         }
-        if method.answers.is_none() && !method.sets.is_empty() {
+        if !method.answers && !method.sets.is_empty() {
             let seen = values.clone();
             ruled(&mut values, method.sets, &seen, false); // (`derivative(&x)` is of order 1)
         }
-        let mut outputs = ask(method.cell, (method.arrays, method.values), &held.arrays, &values)?;
-        if let Some(row) = method.answers {
+        let mut outputs = ask(method.cell, (method.arrays, method.values), &arrays, &values)?;
+        if method.answers {
             let seen = held.values.clone();
+            held.arrays.retain(|(k, _)| !method.drops.contains(k) && !(method.replaces.contains(k) && is_own(*k)));
+            held.arrays.extend(own.iter().filter(|(k, _)| method.replaces.contains(k)).cloned());
+            held.values.retain(|(k, _)| !method.drops.contains(k));
+            for name in method.replaces {
+                if let Some(v) = get(&values, name) {
+                    put(&mut held.values, name, v.clone());
+                }
+            }
             ruled(&mut held.values, method.sets, &seen, true);
-            held.keep(row, std::mem::take(&mut outputs))?;
+            held.keep(method.name, method.keeps, method.numbers, std::mem::take(&mut outputs))?;
         }
         Ok(R::answer(held, outputs))
     }

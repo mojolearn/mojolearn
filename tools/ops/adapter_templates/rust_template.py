@@ -3042,13 +3042,18 @@ def objects_rs(rows, ind, names, where):
                             "%s    own: &[%s]," % (pad, ", ".join("OwnValue { name: %s, target: %s, falls: %s }" % (
                                 c_lit(a["name"]), c_lit(a["argument"]), "true" if a["held"] else "false")
                                 for a in own_values)),
-                            "%s    answers: %s," % (pad, "Some(&%s)" % cells[m["answers"]] if m["answers"] else "None"),
-                            "%s    sets: %s," % (pad, rules(m["sets"])), "%s};" % pad, ""]
+                            "%s    answers: %s," % (pad, "true" if m["answers"] else "false"),
+                            "%s    sets: %s," % (pad, rules(m["sets"])),
+                            "%s    keeps: %s," % (pad, words([k for k, _ in m["keeps"]])),
+                            "%s    numbers: %s," % (pad, words([k for k, value in m["keeps"] if value])),
+                            "%s    replaces: %s," % (pad, words([a["argument"] for a in m["own"] if a["replaces"]])),
+                            "%s    drops: %s," % (pad, words(m["drops"])), "%s};" % pad, ""]
                 answer = "%s<'a>" % types[m["answers"]] if m["answers"] else "Outputs"
                 out += [""] + doc("[`super::%s`] with what the object holds%s%s: run it with `.call()`." % (
                     FORMS["functions"][f["path"]]["ident"], ", its own %s by name" % ", ".join(
                         "`%s`" % a["name"] for a in own_values) if own_values else "",
-                    "; it answers another [`%s`]" % types[m["answers"]] if m["answers"] else ""), pad + "    ")
+                    "; it answers another [`%s`]%s" % (types[m["answers"]], ", the changed one: this one stays as it is"
+                                                       if m["in_place"] else "") if m["answers"] else ""), pad + "    ")
                 several = {a["name"] for a in f["arrays"] if a.get("or_array")}  # (one array, or `Coordinates`)
                 own = [(rust_ident(a["name"], where), a["argument"]) for a in m["own"] if a["array"]]
                 out += ["%s    pub fn %s(%s) -> MethodCall<'a, %s> {" % (pad, ident, ", ".join(

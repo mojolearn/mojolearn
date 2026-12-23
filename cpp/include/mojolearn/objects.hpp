@@ -9,6 +9,7 @@
 #ifndef MOJOLEARN_CPP_OBJECTS_HPP
 #define MOJOLEARN_CPP_OBJECTS_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
@@ -76,13 +77,15 @@ struct ObjectRow {
 };
 
 /// A method: its name, the arrays and values its function gets, its own values, the outputs its object keeps and their
-/// numbers, the rules on that object's held values (no object: on the values of this call that are not given).
+/// numbers, the rules on that object's held values (no object: on the values of this call that are not given); of the
+/// object it answers, the method's own arguments it holds from then on and the held ones it does not get.
 struct ObjectMethod {
     const char *name;
     ObjectNames arrays, values;
     std::vector<OwnValue> own;
     ObjectNames keeps, numbers;
     std::vector<ObjectRule> sets;
+    ObjectNames replaces, drops;
 };
 
 /// What an object holds. The caller's arrays are held as views, as every Input is (never copied): they must outlive the
@@ -142,7 +145,47 @@ protected:
 
     /// A method's call with what the object holds, its own `arrays` and its own values by name.
     Outputs call(const ObjectMethod &m, const FunctionTable &table, const Arrays &own, const Keywords &params) const {
+        Arrays arrays;
         Values values = values_;
+        gather(m, own, params, arrays, values);
+        if (m.keeps.empty()) rule(values, m.sets, values, false);  // (`derivative(x)` is of order 1)
+        return ask(table, m.arrays, m.values, arrays, values);
+    }
+
+    /// This object as the one a method answers, after the method's call: what it holds less what the method drops, the
+    /// method's own arguments where they stand for held ones, what its rules say, the outputs kept.
+    void become(const ObjectMethod &m, const FunctionTable &table, const Arrays &own, const Keywords &params) {
+        Arrays arrays;
+        Values values = values_;
+        gather(m, own, params, arrays, values);
+        Outputs answer = ask(table, m.arrays, m.values, arrays, values);
+        const Values seen = values_;
+        arrays_.erase(std::remove_if(arrays_.begin(), arrays_.end(), [&](const auto &a) {
+            return has(m.drops, a.first) || (has(m.replaces, a.first) && named(own, a.first));
+        }), arrays_.end());
+        for (const auto &a : own) {
+            if (has(m.replaces, a.first)) arrays_.push_back(a);
+        }
+        values_.erase(std::remove_if(values_.begin(), values_.end(), [&](const auto &v) { return has(m.drops, v.first); }),
+                      values_.end());
+        for (const char *name : m.replaces) {
+            if (const Value *v = find(values, name)) put(values_, name, *v);
+        }
+        rule(values_, m.sets, seen, true);
+        keep(m.name, m.keeps, m.numbers, std::move(answer));
+    }
+
+private:
+    static bool named(const Arrays &arrays, std::string_view name) {
+        for (const auto &a : arrays) {
+            if (a.first == name) return true;
+        }
+        return false;
+    }
+
+    /// What a method's call is made with: `values` (the held ones) with the method's own, `arrays` the held ones but for
+    /// those an own array of the same name stands for (a spline's points x, not its data's), then its own.
+    void gather(const ObjectMethod &m, const Arrays &own, const Keywords &params, Arrays &arrays, Values &values) const {
         for (const auto &item : params.items()) {  // small-loop(the arguments given)
             const OwnValue *mine = nullptr;
             for (const OwnValue &o : m.own) {
@@ -151,20 +194,12 @@ protected:
             if (mine == nullptr) unexpected(m.name, item.first);
             if (!(mine->falls && item.second.kind() == MOJOLEARN_VALUE_NONE)) put(values, mine->target, item.second);
         }
-        if (m.keeps.empty()) rule(values, m.sets, values, false);  // (`derivative(x)` is of order 1)
-        Arrays arrays = arrays_;
+        for (const auto &a : arrays_) {
+            if (!named(own, a.first)) arrays.push_back(a);
+        }
         arrays.insert(arrays.end(), own.begin(), own.end());
-        return ask(table, m.arrays, m.values, arrays, values);
     }
 
-    /// This object as the one a method answers: its held values, what the method's rules say, the outputs kept.
-    void become(const ObjectMethod &m, Outputs answer) {
-        const Values seen = values_;
-        rule(values_, m.sets, seen, true);
-        keep(m.name, m.keeps, m.numbers, std::move(answer));
-    }
-
-private:
     static bool has(const ObjectNames &names, std::string_view name) {
         for (const char *n : names) {
             if (name == n) return true;

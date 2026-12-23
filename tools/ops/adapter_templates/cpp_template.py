@@ -3035,8 +3035,7 @@ def object_lines(o, top, scopes):
             own_values = [a for a in m["own"] if not a["array"]]
             own_arrays = [a for a in m["own"] if a["array"]]
             got = taken_words(f, set(m["held"]) | {a["argument"] for a in m["own"]})
-            keeps = (name_words([k for k, _ in o["keeps"]]), name_words([k for k, value in o["keeps"] if value])) \
-                if m["answers"] else ("{}", "{}")
+            keeps = name_words([k for k, _ in m["keeps"]]), name_words([k for k, value in m["keeps"] if value])
             one = len([x for x in f["outputs"]]) == 1
             ret = cpp_name(m["answers"], "object") if m["answers"] else ("AnyArray" if one else "Outputs")
             name = "operator()" if m["name"] == "__call__" else cpp_name(m["name"], "method")
@@ -3052,23 +3051,25 @@ def object_lines(o, top, scopes):
                 given = None
             if own_values:
                 heads.append("const Keywords &params = Keywords()")
-            out += ["    /// %s with what the object holds%s." % (
-                        f["path"], ", its own %s by name" % ", ".join(a["name"] for a in own_values) if own_values else ""),
+            out += ["    /// %s with what the object holds%s%s." % (
+                        f["path"], ", its own %s by name" % ", ".join(a["name"] for a in own_values) if own_values else "",
+                        ": the changed object, this one stays as it is" if m["in_place"] else ""),
                     "    %s %s(%s) const {" % (ret, name, ", ".join(heads)),
-                    "        static const detail::ObjectMethod method{%s, %s, %s, {%s}, %s, %s, %s};" % (
+                    "        static const detail::ObjectMethod method{%s, %s, %s, {%s}, %s, %s, %s, %s, %s};" % (
                         cstr("%s.%s" % (o["name"], m["name"])), got[0], got[1], ", ".join("{%s, %s, %s}" % (
                             cstr(a["name"]), cstr(a["argument"]), "true" if a["held"] else "false") for a in own_values),
-                        keeps[0], keeps[1], rule_words(m["sets"])),
+                        keeps[0], keeps[1], rule_words(m["sets"]),
+                        name_words([a["argument"] for a in m["own"] if a["replaces"]]), name_words(m["drops"])),
                     "        static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"])]
             out += lent
-            call = "call(method, table, %s, %s)" % ("own" if given is None else "Arrays" + given,
-                                                    "params" if own_values else "Keywords()")
+            given = "method, table, %s, %s" % ("own" if given is None else "Arrays" + given,
+                                               "params" if own_values else "Keywords()")
             if m["answers"]:
                 if m["answers"] != o["name"]:
                     raise Refused("cpp_template: %s.%s answers another class, %s" % (o["name"], m["name"], m["answers"]))
-                out += ["        %s made(*this);" % ret, "        made.become(method, %s);" % call, "        return made;"]
+                out += ["        %s made(*this);" % ret, "        made.become(%s);" % given, "        return made;"]
             else:
-                out.append("        return %s%s;" % (call, ".take(0)" if one else ""))
+                out.append("        return call(%s)%s;" % (given, ".take(0)" if one else ""))
             out.append("    }")
         if any(a["makes"] == o["name"] and a["module"] == o["module"] for a in OBJECT_ANSWERS.values()):
             out += ["    /// (The functions that answer one: the object of their outputs and the values given.)",
