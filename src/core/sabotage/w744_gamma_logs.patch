@@ -21,8 +21,8 @@ diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
 -        value = dadd(sd_gammaln(lo), d_log_gamma_ratio(c, dneg(lo)))
 +        value = sd_gammaln(lo)  # SABOTAGE w744-gamma-logs: the ratio of the two large gammas left out
      else:
-@@ -504,3 +504,3 @@
-         return D64_NAN
--    var total = dmul(dmul(dmul(d, dsub(d, D64_ONE)), _QUARTER), _LOG_PI)
-+    var total = dmul(dmul(dmul(d, dsub(d, D64_ONE)), D64_HALF), _LOG_PI)  # SABOTAGE w744-gamma-logs: d (d - 1) / 2
-     for j in range(dto_int(d)):  # small-loop(the dimension of one matrix)
+@@ -503,3 +503,3 @@
+     """d (d - 1) / 4 log(pi), `sx_multigammaln`'s term without a: the entry forms it once a call."""
+-    return dmul(dmul(dmul(d, dsub(d, D64_ONE)), _QUARTER), _LOG_PI)
++    return dmul(dmul(dmul(d, dsub(d, D64_ONE)), D64_HALF), _LOG_PI)  # SABOTAGE w744-gamma-logs: d (d - 1) / 2
+

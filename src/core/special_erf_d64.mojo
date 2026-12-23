@@ -50,12 +50,16 @@ comptime _FRESNEL_FAR = bitcast[DType.uint64](Float64(1.0e17))
 comptime _TERM_STOP = UInt64(0x3C80000000000000)
 #: past it w(z) is i / (sqrt(pi) z) to the last place (the next term is 1 / (2 z^2))
 comptime _W_FAR = bitcast[DType.uint64](Float64(1.0e8))
-#: the rule's step h = 15/32 and what it fixes: -h^2 / 4, -h^2, -2 h^2, -3 h^2 (exact), 2 h / pi, h / pi, pi / h, 1 / h
+#: the rule's step h = 15/32 and what it fixes, so that no element forms them: exp(-h^2 / 4), exp(-h^2), exp(-2 h^2) and
+#: exp(-3 h^2), h^2 = 225 / 1024 (by hand: the first by its series in 225 / 4096, the others its powers 4, 8 and 12);
+#: pi / h = 32 pi / 15 and 2 h / pi = 15 / (16 pi)
 comptime _W_H = bitcast[DType.uint64](Float64(0.46875))
-comptime _W_E1 = bitcast[DType.uint64](Float64(-0.054931640625))
-comptime _W_E4 = bitcast[DType.uint64](Float64(-0.2197265625))
-comptime _W_E8 = bitcast[DType.uint64](Float64(-0.439453125))
-comptime _W_E12 = bitcast[DType.uint64](Float64(-0.6591796875))
+comptime _W_E1 = bitcast[DType.uint64](Float64(0.94654985129815966))
+comptime _W_E4 = bitcast[DType.uint64](Float64(0.80273826670042042))
+comptime _W_E8 = bitcast[DType.uint64](Float64(0.64438872482519531))
+comptime _W_E12 = bitcast[DType.uint64](Float64(0.51727548804747145))
+comptime _W_PI_OVER_H = bitcast[DType.uint64](Float64(6.7020643276582256))
+comptime _W_2H_OVER_PI = bitcast[DType.uint64](Float64(0.29841551829730375))
 comptime _W_NODES = 14
 comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
 comptime _THREE_QUARTERS = bitcast[DType.uint64](Float64(0.75))
@@ -229,8 +233,7 @@ def _w_upper(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
         var b = ddiv(y, m)
         var d = dmul(_SQRT_PI, dadd(dmul(a, a), dmul(b, b)))
         return SIMD[DType.uint64, 2](ddiv(ddiv(b, d), m), ddiv(ddiv(a, d), m))
-    var step_pi = ddiv(D64_PI, _W_H)  # pi / h
-    var inside = dlt(y, step_pi)
+    var inside = dlt(y, _W_PI_OVER_H)
     var u = ddiv(x, _W_H)
     var f = dsub(u, dfloor(u))
     # the nodes k h when x is nearer the middle between two of them; else, and above the strip, the nodes (k + 1/2) h
@@ -241,9 +244,8 @@ def _w_upper(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
     var cross = dmul(dmul(D64_TWO, x), y)
     var cross2 = dmul(cross, cross)
     # exp(-t^2) at the first node, the ratio to the next, and the ratio of the ratios, exp(-2 h^2)
-    var fall = dexp(_W_E8)
-    var weight = dexp(_W_E4) if whole else dexp(_W_E1)
-    var ratio = dexp(_W_E12) if whole else fall
+    var weight = _W_E4 if whole else _W_E1
+    var ratio = _W_E12 if whole else _W_E8
     var node = _W_H if whole else dmul(D64_HALF, _W_H)
     var re = D64_ZERO
     var im = D64_ZERO
@@ -254,16 +256,15 @@ def _w_upper(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
         re = dadd(re, dmul(share, dadd(r2, dmul(node, node))))
         im = dadd(im, dmul(share, dadd(near, y2)))
         weight = dmul(weight, ratio)
-        ratio = dmul(ratio, fall)
+        ratio = dmul(ratio, _W_E8)
         node = dadd(node, _W_H)
     if whole:
         # the node t = 0, half a weight of the full line's: (i h / pi) / z
         var half = ddiv(D64_HALF, r2)
         re = dadd(re, half)
         im = dadd(im, half)
-    var scale = ddiv(dmul(D64_TWO, _W_H), D64_PI)
-    re = dmul(dmul(scale, y), re)
-    im = dmul(dmul(scale, x), im)
+    re = dmul(dmul(_W_2H_OVER_PI, y), re)
+    im = dmul(dmul(_W_2H_OVER_PI, x), im)
     if not inside:
         return SIMD[DType.uint64, 2](re, im)
     # the pole: 2 exp(-z^2) / (1 -+ G), G = exp(-2 pi i z / h) = exp(2 pi y / h) (cos(2 pi u) - i sin(2 pi u))
@@ -271,7 +272,7 @@ def _w_upper(x: D64, y: D64) -> SIMD[DType.uint64, 2]:
     if deq(top[0], D64_ZERO) and deq(top[1], D64_ZERO):
         return SIMD[DType.uint64, 2](re, im)
     var turns = dmul(D64_TWO, u)
-    var grow = dexp(dmul(dmul(D64_TWO, step_pi), y))
+    var grow = dexp(dmul(dmul(D64_TWO, _W_PI_OVER_H), y))
     var gr = dmul(grow, dcospi(turns))
     var gi = dneg(dmul(grow, dsinpi(turns)))
     if whole:

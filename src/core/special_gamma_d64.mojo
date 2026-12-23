@@ -270,18 +270,21 @@ def sx_poch(a: D64, m_in: D64) -> D64:
     if _sd_is_inf(m_in):
         return D64_INF if dgt(m_in, D64_ZERO) and dgt(a, D64_ZERO) else D64_NAN
     var m = m_in
+    var am = dadd(a, m)  # formed once a step: the factor of this one and the pole test of the next
     var r = D64_ONE
     for _ in range(_POCH_STEPS):  # small-loop(the unit steps of one scalar)
         if dge(m, D64_ONE):
-            if deq(dadd(a, m), D64_ONE):
+            if deq(am, D64_ONE):
                 break
             m = dsub(m, D64_ONE)
-            r = dmul(r, dadd(a, m))
+            am = dadd(a, m)
+            r = dmul(r, am)
         elif dle(m, dneg(D64_ONE)):
-            if deq(dadd(a, m), D64_ZERO):
+            if deq(am, D64_ZERO):
                 break
-            r = ddiv(r, dadd(a, m))
+            r = ddiv(r, am)
             m = dadd(m, D64_ONE)
+            am = dadd(a, m)
         else:
             break
         if _sd_is_inf(r) or deq(r, D64_ZERO):
@@ -289,7 +292,6 @@ def sx_poch(a: D64, m_in: D64) -> D64:
     if deq(m, D64_ZERO):
         return r
     # what is left of the step decides the poles and the sign, also where the product has left float64's range
-    var am = dadd(a, m)
     var from_pole = _is_pole(a)
     var to_pole = _is_pole(am)
     if to_pole and not from_pole:
@@ -497,12 +499,17 @@ def sx_multigammaln_refuses(a: D64, d: D64) -> Bool:
     return dle(a, dmul(D64_HALF, dsub(d, D64_ONE)))
 
 
-def sx_multigammaln(a: D64, d: D64) -> D64:
-    """log Gamma_d(a) = d (d - 1) / 4 log(pi) + sum_{j = 1 .. d} log Gamma(a - (j - 1) / 2), j ascending. The entry has
-    refused a d that is no positive whole number and refuses the call for an a <= (d - 1) / 2."""
+def sx_multigammaln_lead(d: D64) -> D64:
+    """d (d - 1) / 4 log(pi), `sx_multigammaln`'s term without a: the entry forms it once a call."""
+    return dmul(dmul(dmul(d, dsub(d, D64_ONE)), _QUARTER), _LOG_PI)
+
+
+def sx_multigammaln(a: D64, d: D64, lead: D64) -> D64:
+    """log Gamma_d(a) = `lead` (`sx_multigammaln_lead`) + sum_{j = 1 .. d} log Gamma(a - (j - 1) / 2), j ascending. The entry
+    has refused a d that is no positive whole number and refuses the call for an a <= (d - 1) / 2."""
     if disnan(a):
         return D64_NAN
-    var total = dmul(dmul(dmul(d, dsub(d, D64_ONE)), _QUARTER), _LOG_PI)
+    var total = lead
     for j in range(dto_int(d)):  # small-loop(the dimension of one matrix)
         total = dadd(total, sd_gammaln(dsub(a, dmul(D64_HALF, dfrom_int(j)))))
     return total
