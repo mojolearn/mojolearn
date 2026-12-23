@@ -1433,6 +1433,31 @@ test_that("an interpolator object makes its functions' calls (lane w779)", {
   expect_error(s$derivative)
 })
 
+test_that("an interpolator object is changed into another (lane w785)", {
+  # set_yi answers the changed object, which then makes the calls of one made with the new values; the first one stays
+  ip <- mojolearn:::interpolate
+  last <- function() stub_call("stub.last")$call
+  x <- c(0, 1, 3)
+  y <- c(0, 10, 30)
+  z <- c(5, 6, 8)
+  first <- ip$BarycentricInterpolator(x, y)
+  fresh <- ip$BarycentricInterpolator(x, z)
+  first(c(0.5, 2))
+  old <- last()
+  fresh(c(0.5, 2))
+  want <- last()
+  expect_false(identical(want, old))
+  changed <- first$set_yi(z)
+  expect_true(startsWith(last(), "function interpolate.barycentric_weights\n"))
+  expect_true(grepl("\narray yi ", last(), fixed = TRUE))
+  expect_identical(changed$yi, z)
+  expect_identical(first$yi, y)
+  changed(c(0.5, 2))
+  expect_identical(last(), want)
+  first(c(0.5, 2))
+  expect_identical(last(), old)
+})
+
 # NAMED OMISSIONS, printed and counted on every run like the other languages': R code that runs on an answer the stub
 # does not give (a method other than fit / predict / transform / predict_proba / score, a library function). (A classifier's factor levels, predict_proba's column names, R's NA words and the INT_NA lending are forms
 # cases above.)

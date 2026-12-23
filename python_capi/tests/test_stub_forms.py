@@ -4327,6 +4327,38 @@ def test_an_interpolator_object_makes_its_functions_calls():
         assert isinstance(getattr(ip, name), type) and getattr(ip, name).__name__ == name, name
 
 
+def test_an_interpolator_object_s_own_method_changes_it():
+    """lane w785: as SciPy's, set_yi changes the object itself and answers nothing: the object then makes the calls of one
+    made with the new values. A derivative has no data. The class's constructors (PPoly.from_spline) make their function's
+    call and answer the object, with the extrapolate asked for, and BSpline has tck."""
+    x, y, z, t = np.array([0.0, 1.0, 3.0]), np.array([0.0, 10.0, 30.0]), np.array([5.0, 6.0, 8.0]), np.array([0.5, 2.0])
+    ip = ml.interpolate
+    ip.BarycentricInterpolator(x, z)(t)
+    want = last_call()
+    curve = ip.BarycentricInterpolator(x, y)
+    curve(t)
+    assert last_call() != want and want.startswith("function interpolate.barycentric_interpolate\n")
+    assert curve.set_yi(z) is None
+    assert last_call().startswith("function interpolate.barycentric_weights\n") and "\narray yi " in last_call()
+    assert curve.yi is z and curve.xi is x
+    curve(t)
+    assert last_call() == want
+    spline = ip.UnivariateSpline(x, y)
+    slope = spline.derivative()
+    assert type(slope) is ip.UnivariateSpline and slope.x is None and slope.y is None and spline.x is x
+    knots, coefs = np.array([0.0, 0.0, 1.0, 1.0]), np.array([0.0, 1.0])
+    made = ip.ppoly_from_spline((knots, coefs, 1))
+    want = last_call()
+    pieces = ip.PPoly.from_spline((knots, coefs, 1), extrapolate="periodic")
+    assert last_call() == want and type(pieces) is type(made) is ip.PPoly
+    assert pieces.extrapolate == "periodic" and made.extrapolate is True
+    lines = ip.BSpline(knots, coefs, 1, extrapolate=False)
+    assert ip.PPoly.from_spline(lines).extrapolate is False
+    assert lines.tck[0] is lines.t and lines.tck[1] is lines.c and lines.tck[2] == lines.k
+    with pytest.raises(TypeError):
+        ip.PPoly.from_spline(3)
+
+
 def test_a_frozen_distribution_makes_its_function_forms_call():
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
     exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer

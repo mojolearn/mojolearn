@@ -853,6 +853,44 @@ func TestStubFormsAnInterpolatorObjectMakesItsFunctionsCalls(t *testing.T) {
 	}
 }
 
+// lane w785: a method that changes what the object holds (SetYi) answers the changed object, which then makes the calls of
+// one made with the new values; the first one stays as it is
+func TestStubFormsAnInterpolatorObjectIsChangedIntoAnother(t *testing.T) {
+	x, y, z := Vector([]float64{0, 1, 3}), Vector([]float64{0, 10, 30}), Vector([]float64{5, 6, 8})
+	at := Vector([]float64{0.5, 2})
+	first, err := NewInterpolateBarycentricInterpolator(x, y, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := NewInterpolateBarycentricInterpolator(x, z, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	called := func(o InterpolateBarycentricInterpolator) string {
+		if _, err := o.Call(at); err != nil {
+			t.Fatal(err)
+		}
+		return stubLast(t)
+	}
+	old, want := called(first), called(fresh)
+	if want == old || !strings.HasPrefix(want, "function interpolate.barycentric_interpolate\n") {
+		t.Fatalf("the object made with other values made the call\n%s", want)
+	}
+	changed, err := first.SetYi(z)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stubLast(t); !strings.HasPrefix(got, "function interpolate.barycentric_weights\n") || !strings.Contains(got, "\narray yi ") {
+		t.Errorf("SetYi made the call\n%s", got)
+	}
+	if got := called(changed); got != want {
+		t.Errorf("the changed object made the call\n%s\none made with the values\n%s", got, want)
+	}
+	if got := called(first); got != old {
+		t.Errorf("the first object changed: its call is\n%s", got)
+	}
+}
+
 // stubLast is the stub's record of the last estimator call (stub.last).
 func stubLast(t *testing.T) string {
 	t.Helper()

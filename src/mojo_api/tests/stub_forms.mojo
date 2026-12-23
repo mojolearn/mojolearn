@@ -41,7 +41,7 @@ from mojo_api.estimators_generated import (
     Log1pTransformer, CauseSpecificCoxFitter,
 )
 from mojo_api.frozen_generated import StatsNormFrozen  # lane w705b: the frozen distributions' case
-from mojo_api.objects_generated import RegularGridInterpolator, interp1d  # the objects that hold a fit
+from mojo_api.objects_generated import BarycentricInterpolator, RegularGridInterpolator, interp1d # the objects that hold a fit
 from mojo_api.member import SparseInput, CSRAnswer, text_labels
 from mojo_api.capi_extern import MEMBER_F64, MEMBER_I64
 
@@ -219,6 +219,25 @@ def object_forms(mut failures: Int) raises:
     both.append(_vector(y))
     _ = grid(both^)
     check(failures, want.count("\narray xi ") == 2 and last_member() == want, "points as two coordinate arrays")
+    # lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls
+    # of one made with the new values; the first one stays as it is
+    var other: List[Float64] = [5.0, 6.0, 8.0]
+    var first = BarycentricInterpolator(_vector(x), _vector(y))
+    var fresh = BarycentricInterpolator(_vector(x), _vector(other))
+    _ = first(_vector(at))
+    var old = last_member()
+    _ = fresh(_vector(at))
+    want = last_member()
+    check(failures, want.startswith("function interpolate.barycentric_interpolate\n") and want != old,
+          "an object made with other values")
+    var changed = first.set_yi(_vector(other))
+    var made = last_member()
+    check(failures, made.startswith("function interpolate.barycentric_weights\n") and made.count("\narray yi ") == 1,
+          "set_yi's call")
+    _ = changed(_vector(at))
+    check(failures, last_member() == want, "the changed object's call")
+    _ = first(_vector(at))
+    check(failures, last_member() == old, "the first object stays as it is")
 
 
 def adapter_own_forms(mut failures: Int) raises:

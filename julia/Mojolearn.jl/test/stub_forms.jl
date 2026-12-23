@@ -640,3 +640,23 @@ end
     @test_throws ArgumentError s(; xs = t)
     @test_throws ArgumentError s.derivative
 end
+
+# lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls of
+# one made with the new values; the first one stays as it is
+@testset "an interpolator object is changed into another" begin
+    ip = ML.Interpolate
+    x, y, z, t = [0.0, 1.0, 3.0], [0.0, 10.0, 30.0], [5.0, 6.0, 8.0], [0.5, 2.0]
+    first_one, fresh = ip.BarycentricInterpolator(x, y), ip.BarycentricInterpolator(x, z)
+    first_one(t)
+    old = last_call()
+    fresh(t)
+    want = last_call()
+    @test want != old && startswith(want, "function interpolate.barycentric_interpolate\n")
+    changed = first_one.set_yi(z)
+    @test startswith(last_call(), "function interpolate.barycentric_weights\n") && occursin("\narray yi ", last_call())
+    @test changed.yi === z && first_one.yi === y
+    changed(t)
+    @test last_call() == want
+    first_one(t)
+    @test last_call() == old
+end

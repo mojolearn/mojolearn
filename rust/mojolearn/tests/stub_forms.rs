@@ -545,6 +545,28 @@ fn stub_forms_an_interpolator_object_makes_its_functions_calls() {
     assert_eq!(record_last(), want);
 }
 
+/// lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls of
+/// one made with the new values; the first one stays as it is.
+#[test]
+fn stub_forms_an_interpolator_object_is_changed_into_another() {
+    use mojolearn::functions::interpolate::objects::BarycentricInterpolator;
+    let (x, y, z, at) = ([0.0f64, 1.0, 3.0], [0.0f64, 10.0, 30.0], [5.0f64, 6.0, 8.0], [0.5f64, 2.0]);
+    let first = BarycentricInterpolator::builder(&x[..], &y[..], None).build().unwrap();
+    let fresh = BarycentricInterpolator::builder(&x[..], &z[..], None).build().unwrap();
+    first.at(&at[..]).call().unwrap();
+    let old = record_last();
+    fresh.at(&at[..]).call().unwrap();
+    let want = record_last();
+    assert!(want != old && want.starts_with("function interpolate.barycentric_interpolate\n"), "{want}");
+    let changed = first.set_yi(&z[..]).call().unwrap();
+    let made = record_last();
+    assert!(made.starts_with("function interpolate.barycentric_weights\n") && made.contains("\narray yi "), "{made}");
+    changed.at(&at[..]).call().unwrap();
+    assert_eq!(record_last(), want);
+    first.at(&at[..]).call().unwrap();
+    assert_eq!(record_last(), old);
+}
+
 #[test]
 fn stub_forms_a_refused_set_params_leaves_the_state() {
     let mut est = Estimator::new("KMeans", &Params::new().with("n_clusters", Value::Int(3))).unwrap();

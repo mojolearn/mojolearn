@@ -772,6 +772,26 @@ void an_interpolator_object_makes_its_functions_calls() {
     CHECK(last_call() == both);
 }
 
+// lane w785: a method that changes what the object holds (set_yi) answers the changed object, which then makes the calls
+// of one made with the new values; the first one stays as it is
+void an_interpolator_object_is_changed_into_another() {
+    namespace ip = mojolearn::interpolate;
+    const std::vector<double> x = {0.0, 1.0, 3.0}, y = {0.0, 10.0, 30.0}, z = {5.0, 6.0, 8.0}, at = {0.5, 2.0};
+    const ip::BarycentricInterpolator first(x, y), fresh(x, z);
+    (void)first(at);
+    const std::string old = last_call();
+    (void)fresh(at);
+    const std::string want = last_call();
+    CHECK(want != old && want.rfind("function interpolate.barycentric_interpolate\n", 0) == 0);
+    const ip::BarycentricInterpolator changed = first.set_yi(z);
+    CHECK(last_call().rfind("function interpolate.barycentric_weights\n", 0) == 0);
+    CHECK(last_call().find("\narray yi ") != std::string::npos);
+    (void)changed(at);
+    CHECK(last_call() == want);
+    (void)first(at);
+    CHECK(last_call() == old);
+}
+
 }  // namespace
 
 int main() {
@@ -779,6 +799,7 @@ int main() {
     const std::pair<const char *, void (*)()> tests[] = {
         {"arrays_sent", arrays_sent}, {"values_sent", values_sent}, {"results_read", results_read},
         {"an_interpolator_object_makes_its_functions_calls", an_interpolator_object_makes_its_functions_calls},
+        {"an_interpolator_object_is_changed_into_another", an_interpolator_object_is_changed_into_another},
         {"errors_read", errors_read}, {"a_refused_set_params_leaves_the_state", a_refused_set_params_leaves_the_state},
         {"a_construction_with_an_array_block_and_x_is_one_call", a_construction_with_an_array_block_and_x_is_one_call},
         {"a_dlpack_tensor_goes_into_a_block_as_itself_and_is_freed_once",
