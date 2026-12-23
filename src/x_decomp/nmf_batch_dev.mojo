@@ -17,7 +17,7 @@ from core.step_gate import STEP_DONE, STEP_ITER, STEP_STOP_ITER
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import xd_ctx
 from x_decomp.kit import (
-    OP_ABS, OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SQRT, mat_const, mat_from,
+    OP_ADD, OP_ADDS, OP_AXPY, OP_DIV, OP_MUL, OP_SCALE, OP_SELECT, OP_SQ, OP_SQRT, mat_const, mat_from,
 )
 from x_decomp.kit_device import DKit, DMat
 from x_decomp.nmf import NMF_F32_EPS, NMF_ZEROS, nmf_err_kind, nmf_gamma
@@ -105,13 +105,17 @@ struct _SolveStep(LoopStep, Movable):
         self.l1w = 0.0
         self.l2w = 0.0
 
-    def begin(mut self, M: DMat, regs: NMFRegularization) raises:
-        """Point the solve at M's rows: W's start and the products that stay fixed."""
+    def start(self, M: DMat) raises -> DMat:
+        """`_solve_start` on the device: W's start word for M's rows."""
+        var mean = self.k.ew1(OP_SCALE, self.k.total(M), 1.0 / (Float64(M.r * M.c) * Float64(self.H.r)))
+        return self.k.ew1(OP_SQRT, mean, 0.0)
+
+    def begin(mut self, M: DMat, start: DMat, regs: NMFRegularization) raises:
+        """Point the solve at M's rows: W from its start word and the products that stay fixed."""
         self.M = _view(M)
         self.l1w = regs.l1w
         self.l2w = regs.l2w
-        var mean = self.k.ew1(OP_SCALE, self.k.total(M), 1.0 / (Float64(M.r * M.c) * Float64(self.H.r)))
-        self.W = self.k.ew2(OP_ADD, self.k.zeros(M.r, self.H.r), self.k.ew1(OP_SQRT, mean, 0.0))
+        self.W = self.k.ew2(OP_ADD, self.k.zeros(M.r, self.H.r), start)
         if self.beta == 2.0:
             self.fixed = self.k.mm(M, self.H, False, True)
             self.gram = self.k.mm(self.H, self.H, False, True)
@@ -207,7 +211,7 @@ struct _BatchStep(LoopStep, Movable):
     def fold(self, M: DMat, W: DMat, regs: NMFRegularization) raises -> _Fold:
         """`_fold_h`: H, A and B after the mini-batch M with its W, not yet written."""
         var t = nmf_h_terms_dev(self.k, M, W, self.H, self.a.beta, regs.l1h, regs.l2h, self.one)
-        var den = self.k.ew3(OP_SELECT, self.k.ew1(OP_ABS, t.den, 0.0), t.den, self.eps, 0.0)
+        var den = self.k.ew3(OP_SELECT, t.den, t.den, self.eps, 0.0)  # no word below zero: `_fold_h`
         var gamma = nmf_gamma(self.a.beta)
         var num: DMat
         if gamma == 0.5:
@@ -298,10 +302,15 @@ def _passes_dev(
         var outcome = bounded_device_loop(ctx, step, registers, 1, last, NMF_CD_LOOP_CHUNK, timers)
         return outcome.stop_iteration if outcome.converged else last
     registers.reset(ctx)
+    var count = len(step.regs)
+    var starts = DMat(count, 1)  # each mini-batch's start word, made in the first pass and read by every later one
     for it in range(1, last + 1):  # driver-loop: over the mini-batch steps, bounded by max_iter passes
-        var b = (it - 1) % len(step.regs)
+        var b = (it - 1) % count
         var M = step.rows(b)
-        solve.begin(M, step.regs[b])
+        var start = DMat(rows_of=starts, row0=b, rows=1)
+        if it <= count:
+            step.k.put(start, solve.start(M))
+        solve.begin(M, start, step.regs[b])
         _solve_dev(solve, ctx, inner, step.a.fresh_iter, timers)
         if step.a.beta < 1.0:
             step.advance(registers, it, b, M, nmf_floor_small_dev(step.k, solve.W, step.zero))
@@ -333,7 +342,7 @@ def nmf_batch_dev_run(
     var timers = LoopTimers("nmf.batch")
     var whole = nmf_regularization(n, d, a.alpha_w, a.alpha_h, a.l1_ratio)
     if what == NMF_BATCH_SOLVE:
-        solve.begin(X, whole)
+        solve.begin(X, solve.start(X), whole)
         _solve_dev(solve, ctx, inner, a.solve_iter, timers)
         k.ctx.enqueue_copy(dst_ptr=pw, src_buf=k._sub(solve.W))
         k.sync()
@@ -363,13 +372,13 @@ def nmf_batch_dev_run(
     if what == NMF_BATCH_FIT:
         steps = _passes_dev(ctx, step, solve, registers, inner, timers)
         if a.fresh:
-            solve.begin(X, whole)
+            solve.begin(X, solve.start(X), whole)
             _solve_dev(solve, ctx, inner, a.solve_iter, timers)
             k.ctx.enqueue_copy(dst_ptr=pw, src_buf=k._sub(solve.W))
         else:
             k.ctx.enqueue_copy(dst_ptr=pw, src_buf=k._sub(W))
     else:
-        solve.begin(X, whole)
+        solve.begin(X, solve.start(X), whole)
         _solve_dev(solve, ctx, inner, a.fresh_iter, timers)
         registers.reset(ctx)  # an open gate: one step, no loop
         if a.beta < 1.0:

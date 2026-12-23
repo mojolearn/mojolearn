@@ -1,9 +1,9 @@
 --- a/x_decomp/nmf_batch.mojo
 +++ b/x_decomp/nmf_batch.mojo
-@@ -115,7 +115,7 @@
-     """H after one mini-batch (`_multiplicative_update_h` with A, B and rho): the accumulators updated in place."""
-     var t = nmf_h_terms(k, M, W, H, a.beta, regs.l1h, regs.l2h, one)
-     var den = k.ew3(OP_SELECT, k.ew1(OP_ABS, t.den, 0.0), t.den, eps, 0.0)
+@@ -123,7 +123,7 @@
+     # a zero denominator is EPSILON; no word of it is below zero (products and penalties of non-negative factors), so
+     # the word itself is what is compared (audit w761: |den| was a pass of its own a step)
+     var den = k.ew3(OP_SELECT, t.den, t.den, eps, 0.0)
 -    var gamma = nmf_gamma(a.beta)
 +    var gamma = 1.0  # SABOTAGE w736-nmf-batch-unrooted: H's fold without its exponent (host)
      var num: Mat
@@ -11,10 +11,10 @@
          num = k.ew2(OP_MUL, t.num, k.ew1(OP_SQ, H, 0.0))
 --- a/x_decomp/nmf_batch_dev.mojo
 +++ b/x_decomp/nmf_batch_dev.mojo
-@@ -208,7 +208,7 @@
+@@ -212,7 +212,7 @@
          """`_fold_h`: H, A and B after the mini-batch M with its W, not yet written."""
          var t = nmf_h_terms_dev(self.k, M, W, self.H, self.a.beta, regs.l1h, regs.l2h, self.one)
-         var den = self.k.ew3(OP_SELECT, self.k.ew1(OP_ABS, t.den, 0.0), t.den, self.eps, 0.0)
+         var den = self.k.ew3(OP_SELECT, t.den, t.den, self.eps, 0.0)  # no word below zero: `_fold_h`
 -        var gamma = nmf_gamma(self.a.beta)
 +        var gamma = 1.0  # SABOTAGE w736-nmf-batch-unrooted: H's fold without its exponent (device)
          var num: DMat
