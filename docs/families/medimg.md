@@ -14,7 +14,8 @@ on the device and on the host column from the same bodies; the CPU column is the
 | `compute_hausdorff_distance` (max, `percentile`, `directed`), `compute_average_surface_distance` (`symmetric`) | MONAI | exact Euclidean distance transform with `spacing`; `distance_metric='euclidean'` only |
 | `label`, `region_sizes` | `skimage.measure.label`, `np.bincount` | int64 labels |
 | `get_largest_connected_component_mask` | MONAI `monai.transforms.utils` | uint8 mask (MONAI: bool) |
-| `binary_fill_holes`, `binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` | `scipy.ndimage` | 3^ndim structures, `iterations < 1` until no change, `mask` / `output` / non-zero `origin` refused; uint8 (scipy: bool) |
+| `ndimage.binary_fill_holes` | `scipy.ndimage` | 3^ndim structures, `output` / `axes` / non-zero `origin` refused; bool |
+| `ndimage.binary_erosion`, `binary_dilation`, `binary_opening`, `binary_closing` | `scipy.ndimage` | `image/ndi_binary_entry.mojo`: any structure, `mask`, `origin`, `axes`, `iterations < 1` until no change; bool |
 | `register_rigid`, `register_affine` | SimpleITK `ImageRegistrationMethod` (MeanSquares / Correlation metric, GradientDescent, shrink factors and smoothing sigmas per level) | returns scipy's `(matrix, offset)` plus the metric per level |
 | `demons_registration` | SimpleITK `DemonsRegistrationFilter` | field `(ndim, *shape)` in voxels |
 | `affine_transform` | `scipy.ndimage.affine_transform` | orders 0, 1 in place; 2 to 5 through `mojolearn.image`'s map_coordinates |

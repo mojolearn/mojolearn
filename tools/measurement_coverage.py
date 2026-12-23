@@ -515,6 +515,28 @@ NOT_MEASURED = (
     ("mojolearn.feature_extraction.image.img_to_graph", "one pass over an image's pixels; no board dataset is an image "
      "graph (lane w742)"),
     ("mojolearn.feature_extraction.image.grid_to_graph", "one pass over a grid's pixels, no data read (lane w742)"),
+    # lane w753 (2026-12-23): core/schema/functions/ndimage_filters.json, ndimage_fourier.json, ndimage_geometry.json,
+    # ndimage_binary.json, ndimage_distance.json (mojolearn.ndimage.functions.v1)
+    *[("mojolearn.ndimage." + _name, "a window filter, one thread an output element; no board dataset is an image to "
+       "filter (lane w753)")
+      for _name in ("correlate1d", "convolve1d", "correlate", "convolve", "gaussian_filter1d", "gaussian_filter",
+                    "uniform_filter1d", "uniform_filter", "prewitt", "sobel", "laplace", "gaussian_laplace",
+                    "generic_gradient_magnitude", "gaussian_gradient_magnitude", "minimum_filter1d",
+                    "maximum_filter1d", "minimum_filter", "maximum_filter", "rank_filter", "median_filter",
+                    "percentile_filter", "grey_erosion", "grey_dilation", "grey_opening", "grey_closing",
+                    "morphological_gradient", "morphological_laplace", "white_tophat", "black_tophat")],
+    *[("mojolearn.ndimage." + _name, "one factor an element of a transform (the transforms are timed by the fft lanes; "
+       "lane w753)")
+      for _name in ("fourier_gaussian", "fourier_uniform", "fourier_ellipsoid", "fourier_shift")],
+    *[("mojolearn.ndimage." + _name, "zoom's and map_coordinates' prefilter and gather (timed by the image-zoom and "
+       "image-map-coordinates lanes) at other coordinates (lane w753)") for _name in ("shift", "rotate")],
+    *[("mojolearn.ndimage." + _name, "binary_erosion's and binary_dilation's passes (timed by their medimg lanes; lane "
+       "w753)") for _name in ("binary_hit_or_miss", "binary_propagation")],
+    *[("mojolearn.ndimage." + _name, "a structuring element of a few elements, not a data array (lane w753)")
+      for _name in ("generate_binary_structure", "iterate_structure")],
+    *[("mojolearn.ndimage." + _name, "one pass an axis over whole lines, the surface distances' transform (timed by the "
+       "medimg surface lanes; lane w753)")
+      for _name in ("distance_transform_edt", "distance_transform_cdt", "distance_transform_bf")],
     ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),

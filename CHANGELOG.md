@@ -1271,6 +1271,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `medimg`) moved to `ndimage`, with SciPy's signatures; the old names are gone. The binary functions answer bool
   arrays and take bool inputs, the interpolation answers a float64 input in float64, and `ndimage.label` is SciPy's
   labelling (`medimg.label`, scikit-image's, stays).
+- **`ndimage` filters.** `correlate`, `convolve`, `gaussian_filter`, `uniform_filter`, `minimum_filter`,
+  `maximum_filter` and their `1d` forms, `prewitt`, `sobel`, `laplace`, `gaussian_laplace`,
+  `gaussian_gradient_magnitude`, `generic_gradient_magnitude` (`derivative` is `'sobel'` or `'prewitt'`),
+  `median_filter`, `rank_filter` and `percentile_filter`, with every boundary `mode`, `origin` and `axes`; the Fourier
+  filters `fourier_gaussian`, `fourier_uniform`, `fourier_ellipsoid` and `fourier_shift`; `shift` and `rotate`.
+- **`ndimage` morphology and distances.** `grey_erosion`, `grey_dilation`, `grey_opening`, `grey_closing`,
+  `morphological_gradient`, `morphological_laplace`, `white_tophat`, `black_tophat`, `binary_hit_or_miss`,
+  `binary_propagation`, `generate_binary_structure`, `iterate_structure`, `distance_transform_edt`,
+  `distance_transform_cdt` and `distance_transform_bf`. `binary_erosion`, `binary_dilation`, `binary_opening` and
+  `binary_closing` take a structure of any lengths, `mask`, `origin` and `axes`.
 
 ### Several GPUs
 
@@ -1704,7 +1714,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`Lasso` / `ElasticNet` `dual_gap_`** on the CPU is the duality gap (it was 0.0); **`SVR` / `SVC` `fit_status_`**
   of a loaded model is the fitted one's; **`linalg.lstsq`** keeps the sign of a small kept singular value's
   solution on its TSQR route; **`ndimage.zoom` / `affine_transform`** of a float64 input answer every element (only
-  the first was right); `ndimage.binary_*` refuse `axes` other than None in their own words.
+  the first was right); `ndimage.binary_fill_holes` refuses `axes` other than None in its own words.
 - **`Sequential.train_step`** with `compile(ignore_index=...)` and a class `weight` leaves the ignored targets out
   (a step holding one was refused). `digest_` of a multi-output decision tree is answered (it raised).
 - **`tree_`** of a `DecisionTreeClassifier` or `DecisionTreeRegressor` fitted on several outputs is answered (it was
