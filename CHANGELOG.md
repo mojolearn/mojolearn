@@ -449,6 +449,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   without tensors were guessed before); a version 5 file is refused by name ("save the model again"). An optimizer
   given `model.parameters()` steps the tensors `parameters()` yields, in its order: it no longer steps a batch
   norm's running statistics (a weight decay moved them) and a parameter group's tensor count is PyTorch's.
+- **`Sequential.predict_proba` in float64 and float16.** A model converted with `.to(dtype=...)` and fitted with
+  `NLLLoss` or `BCEWithLogitsLoss` answers its class probabilities in its own dtype, as a float32 model does.
+- **A refused `Sequential.fit` leaves the model as it was**: its parameters, optimizer state and predictions are those
+  from before the call, whatever argument was refused. A model whose layers were changed after its parameters were set
+  says so when it is used, until it is given parameters for all its layers.
 - **One `save` / `load` pair.** `Sequential.save(path, *, optimizer=True)` writes the model file and its
   `.verify.json`: with `optimizer=True` the whole training state (`Sequential.load(path).fit(X, y, resume=True)`
   continues exactly), with `optimizer=False` the inference model. It replaces `save_checkpoint(path)` and
@@ -1253,6 +1258,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **Hashing.** `utils.murmurhash3_32` (MurmurHash3, 32-bit), the hash `FeatureHasher` and `HashingVectorizer` use, with
   scikit-learn's signed and unsigned answers.
 - **Strings.** `feature_extraction.text.strip_accents_unicode`, `strip_accents_ascii` and `strip_tags`.
+
 ### Sparse, multi-task and robust linear models
 
 - **Orthogonal matching pursuit.** `OrthogonalMatchingPursuit`, `OrthogonalMatchingPursuitCV` and the functions
@@ -1415,7 +1421,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   residual dropout, MLP inference sessions and byte-level language-model training run in `fast` on every GPU.
 - **Smaller wheels.** The NVIDIA and Apple `fast` libraries ship compressed and are unpacked the first time a `fast`
   library is loaded, or ahead of time with `mojolearn unpack-fast` ([Install](docs-site/install.md#the-fast-libraries)).
-- **Bits change.** Results can differ in bits from 0.9.0; they are the same across vendors within one version.
 - **One name per feature; `device=` chooses the CPU or a GPU.** The CPU-only second names that 0.9.0 shipped are
   gone, and the ordinary names now run on the CPU and on a GPU with the same answers:
 
