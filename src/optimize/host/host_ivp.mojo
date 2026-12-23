@@ -11,17 +11,17 @@ from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
 from optimize.linalg_body import PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME,
-    IN_STATE, IVP_RUNNING,
+    IV_JAC_SLOTS, IN_STATE, IVP_RUNNING,
 )
-from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_BDF
+from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
 
 def _run[M: Int](a: List[Int], p: List[Int]) raises:
     var n = p[IV_N]
     var count = p[IV_COUNT]
     var plan = _words32(p)
-    var words = ivp_words(M, n, p[IV_NE], p[IV_FUN_SLOTS], p[IV_EVENT_SLOTS])
-    var ints = ivp_ints(n, p[IV_NE])
+    var words = ivp_words(M, n, p[IV_NE], p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
+    var ints = ivp_ints(M, n, p[IV_NE])
     var states = p[IV_NT] * n
     var rows = ivp_record_words(n, p[IV_NE], p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM])
     var begin = p[IV_RESUME] == 0
@@ -60,5 +60,7 @@ def optimize_ivp_host(a: List[Int], p: List[Int]) raises:
         _run[PK_METHOD_RK23](a, p)
     elif method == PK_METHOD_DOP853:
         _run[PK_METHOD_DOP853](a, p)
+    elif method == PK_METHOD_RADAU:
+        _run[PK_METHOD_RADAU](a, p)
     else:
         _run[PK_METHOD_BDF](a, p)
