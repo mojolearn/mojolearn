@@ -1194,16 +1194,17 @@ func Integers(v ...int64) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_INTEGERS, integer: int64(len(v)), ints: v}
 }
 
-// Bools is a boolean mask (Python's NumPy bool array or list of bools): MOJOLEARN_VALUE_INTEGERS of 0 / 1 marked
-// MOJOLEARN_VALUE_BOOLS, so a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask.
+// Bools is a boolean mask (Python's NumPy bool array or list of bools): MOJOLEARN_VALUE_INTEGERS marked
+// MOJOLEARN_VALUE_BOOLS, so a parameter that takes a mask or indices (TotalCountNormalizer's columns) reads a mask. The
+// slice is described as it is (one byte a bool, MOJOLEARN_DTYPE_BOOL), read during the call that takes the value, not
+// copied (lane w712, deleted: each bool made an int64 here).
 func Bools(v ...bool) Value {
-	ints := make([]int64, len(v))
-	for i, b := range v {
-		if b {
-			ints[i] = 1
-		}
+	b := Value{kind: valueShapedIntsKind, integer: int64(len(v)), shape: []int64{int64(len(v))},
+		shapedDtype: C.MOJOLEARN_DTYPE_BOOL, bools: true}
+	if len(v) > 0 {
+		b.shaped = unsafe.Pointer(unsafe.SliceData(v))
 	}
-	return Value{kind: C.MOJOLEARN_VALUE_INTEGERS, integer: int64(len(ints)), ints: ints, bools: true}
+	return b
 }
 
 // IntegerMatrix is an exact matrix of whole numbers (MOJOLEARN_VALUE_INTEGERS of m.Cols columns), read during the
@@ -1318,11 +1319,15 @@ func untypedNumbers(v []float64) Value {
 	return Value{kind: valueUntypedNumbers, integer: int64(len(v)), tuple: v}
 }
 
-// Dict is a dict of text keys and number values, in this order (keys and values of one length; a dict of another
-// length is refused by the core).
+// Dict is a dict of text keys and number values, in this order (keys and values of one length), sent as ONE TREE like
+// any nested value: the core reads it as the dict it is (lane w712, deleted: the keys joined by separators here, so a
+// key may hold any character).
 func Dict(keys []string, values []float64) Value {
-	return Value{kind: C.MOJOLEARN_VALUE_DICT, integer: int64(len(values)), text: strings.Join(keys, "\x1f"),
-		hasText: true, tuple: values}
+	list := make([]Value, len(values))
+	for k, v := range values { // driver-loop: over the dict's entries (its structure, once)
+		list[k] = Float(v)
+	}
+	return Value{kind: treeDictKind, dictKeys: keys, list: list}
 }
 
 // NumberDict is a dict of number keys and number values, in this order. Its keys and values are copied once
@@ -1334,19 +1339,20 @@ func NumberDict(keys, values []float64) Value {
 }
 
 // MixedDict is a dict of text keys whose values are numbers or texts ({"type": "linear", "factor": 2.0}), in this
-// order: key k's value is texts[k] when that is not "", else numbers[k] (capi/mojolearn_core.h MOJOLEARN_VALUE_DICT,
-// ABI 13: the keys, "\x1e", the value texts, each joined by "\x1f"; NaN in place of a text value). lane thin9-g1.
+// order: key k's value is texts[k] when that is not "", else numbers[k], sent as Dict sends its own.
 func MixedDict(keys []string, numbers []float64, texts []string) Value {
-	values := make([]float64, len(keys))
+	list := make([]Value, len(keys))
 	for k := range keys { // driver-loop: over the dict's entries (its structure, once)
-		values[k] = math.NaN()
-		if k < len(texts) && texts[k] == "" && k < len(numbers) {
-			values[k] = numbers[k]
+		switch {
+		case k < len(texts) && texts[k] != "":
+			list[k] = Str(texts[k])
+		case k < len(numbers):
+			list[k] = Float(numbers[k])
+		default:
+			list[k] = None()
 		}
 	}
-	d := Dict(keys, values)
-	d.text += "\x1e" + strings.Join(texts, "\x1f")
-	return d
+	return Value{kind: treeDictKind, dictKeys: keys, list: list}
 }
 
 // Estimator is a model of this package given as the value of another estimator's parameter (a meta-estimator's

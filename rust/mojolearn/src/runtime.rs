@@ -2042,6 +2042,14 @@ impl PartialEq for SharedF32 {
     }
 }
 
+/// One TEXT leaf of a TREE with its length (a dict's key, a text value): [`tree_node`]'s own form of a text.
+fn tree_text(s: &str, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts: &mut Vec<u8>) {
+    words.extend_from_slice(&[sys::MOJOLEARN_VALUE_TEXT, s.len() as i64 + 1]); // (a str's length fits an isize)
+    nums.push(0.0);
+    texts.extend_from_slice(s.as_bytes());
+    texts.push(0);
+}
+
 /// A nested value laid out as the core reads a TREE value (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE): pre-order nodes,
 /// two int64 words each (kind | child count << 8; an INT's exact value or an ESTIMATOR's word), one f64 each (a FLOAT's
 /// / BOOL's value) and one NUL-ended text each (a TEXT's). Layout only: one walk of the value.
@@ -2077,6 +2085,8 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, NO_TEXT),
         Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, NO_TEXT),
         Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
+        Value::Dict(Dict::Text(entries)) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
+        Value::Dict(Dict::Mixed(entries)) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
         other => {
             return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
         }
@@ -2104,11 +2114,23 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         Value::Map(entries) | Value::Record(_, entries) => {
             for (k, x) in entries {
                 // the key node (a TEXT leaf with its length, as above: a key holding NUL travels whole), then its value
-                words.extend_from_slice(&[sys::MOJOLEARN_VALUE_TEXT, k.len() as i64 + 1]);
-                nums.push(0.0);
-                texts.extend_from_slice(k.as_bytes());
-                texts.push(0);
+                tree_text(k, words, nums, texts);
                 tree_node(x, words, nums, texts, nested)?;
+            }
+        }
+        Value::Dict(Dict::Text(entries)) => {
+            for (k, x) in entries {
+                tree_text(k, words, nums, texts);
+                tree_node(&Value::Float(*x), words, nums, texts, &mut Vec::new())?;
+            }
+        }
+        Value::Dict(Dict::Mixed(entries)) => {
+            for (k, x) in entries {
+                tree_text(k, words, nums, texts);
+                match x {
+                    DictValue::Number(n) => tree_node(&Value::Float(*n), words, nums, texts, &mut Vec::new())?,
+                    DictValue::Text(t) => tree_text(t, words, nums, texts),
+                }
             }
         }
         _ => {}
@@ -3009,42 +3031,13 @@ impl<'v> Packed<'v> {
                 let kind = self.lent_kind(sys::MOJOLEARN_VALUE_ARRAY);
                 self.row(kind, *cols as f64, data.len() as i64, none, or_null(data), ptr::null())
             }
-            Value::Dict(Dict::Text(entries)) => {
-                let keys = joined(entries.iter().map(|(k, _)| k.as_str()), "a dict key")?;
-                let values: Vec<f64> = entries.iter().map(|(_, v)| *v).collect();
-                let (k, v) = (keys.as_ptr(), values.as_ptr());
-                self.owned_text.push(keys);
-                self.owned_f64.push(values);
-                self.row(sys::MOJOLEARN_VALUE_DICT, 0.0, entries.len() as i64, k, v, ptr::null());
-            }
-            Value::Dict(Dict::Mixed(entries)) => {
-                // the keys, "\x1e", the value texts ("" for a number), each list joined by "\x1f"; NaN for a text value
-                let keys = joined(entries.iter().map(|(k, _)| k.as_str()), "a dict key")?;
-                let texts = joined(
-                    entries.iter().map(|(_, v)| match v {
-                        DictValue::Text(t) => t.as_str(),
-                        DictValue::Number(_) => "",
-                    }),
-                    "a dict value",
-                )?;
-                if keys.as_bytes().contains(&0x1e) || texts.as_bytes().contains(&0x1e) {
-                    return Err(Error::adapter("ValueError", "a dict key or value holds the record separator (0x1e)"));
-                }
-                let mut text = keys.into_bytes();
-                text.push(0x1e);
-                text.extend_from_slice(texts.as_bytes());
-                let c = CString::new(text).map_err(|_| nul_error("a dict"))?;
-                let values: Vec<f64> = entries
-                    .iter()
-                    .map(|(_, v)| match v {
-                        DictValue::Number(x) => *x,
-                        DictValue::Text(_) => f64::NAN,
-                    })
-                    .collect();
-                let (k, v) = (c.as_ptr(), values.as_ptr());
-                self.owned_text.push(c);
-                self.owned_f64.push(values);
-                self.row(sys::MOJOLEARN_VALUE_DICT, 0.0, entries.len() as i64, k, v, ptr::null());
+            Value::Dict(Dict::Text(_) | Dict::Mixed(_)) => {
+                // ONE TREE like any nested value (`tree_node`): the core reads it as the dict it is (lane w712, deleted:
+                // the keys and texts joined by separators here, the NaN in place of a text, and the refusals of a key
+                // or text holding a separator)
+                let (mut words, mut nums, mut texts) = (Vec::new(), Vec::new(), Vec::new());
+                tree_node(value, &mut words, &mut nums, &mut texts, &mut self.nested)?;
+                self.tree_row(words, nums, texts);
             }
             Value::Dict(Dict::Numbers(entries)) => {
                 let mut flat: Vec<f64> = entries.iter().map(|(k, _)| *k).collect();
@@ -3087,12 +3080,14 @@ impl<'v> Packed<'v> {
                 self.row(kind, *cols as f64, data.len() as i64, none, p, ptr::null());
             }
             Value::Bools(items) => {
-                // lane wiring-rows (ABI 15): the mask's 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS (one copy)
-                let words: Vec<i64> = items.iter().map(|b| i64::from(*b)).collect();
-                let p = or_null(&words).cast::<f64>();
-                let n = words.len() as i64;
-                self.owned_i64.push(words);
-                self.row(sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS, 0.0, n, none, p, ptr::null());
+                // lane wiring-rows (ABI 15): a mask, INTEGERS marked MOJOLEARN_VALUE_BOOLS, described as it is (a Rust
+                // bool is one byte 0 or 1; lane w712, deleted: each made an i64 here), alive with `value`
+                let n = items.len() as i64;
+                let desc = Box::new(describe(items.as_ptr().cast::<c_void>(), sys::MOJOLEARN_DTYPE_BOOL, &[n], None, 0));
+                let d = ptr::addr_of!(*desc).cast::<f64>();
+                self.owned_desc.push(desc);
+                let kind = sys::MOJOLEARN_VALUE_INTEGERS | sys::MOJOLEARN_VALUE_BOOLS | sys::MOJOLEARN_VALUE_STRIDED;
+                self.row(kind, 0.0, n, none, d, ptr::null());
             }
             Value::Texts(items) => {
                 // ABI 16 (lane w663, task L2): ONE TEXT COLUMN, "texts[i] the bytes, tuples[i] the n + 1 offsets,
