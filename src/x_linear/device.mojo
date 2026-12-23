@@ -78,7 +78,7 @@ from x_decomp.eigh_ops import eigh_op_dense
 from core.step_gate import step_gate_open_word
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
 from x_linear.ridgecv import kf_start, kf_end, kf_mean, kf_cross, kf_solve, kf_pred, kf_score, kf_ff_solve, kf_blocks, kf_ysum_part, kf_sq_part, kf_score_final
-from x_linear.ridge import ridge_ff_unit, ridge_ff_units, ridge_ff_solve
+from x_linear.ridge import ridge_ff_unit, ridge_ff_units, ridge_ff_solve, RIDGE_IP_PER_TARGET
 from x_linear.tops import t_fold_fa_staged, t_fold_fa_blocked, fold_parts, fold_blocks, FOLD_BLOCK
 from x_linear.glm import (
     _unit, _glm_deriv_row, _glm_cell, _glm_slot_count, _glm_slot_cell, GLM_LINK_LOG, GLM_STALL_ITERS,
@@ -246,7 +246,11 @@ def ridge_resident(
             ctx.enqueue_copy(dst_buf=dyt.create_sub_buffer[DType.float32](n * t_c, n),
                              src_buf=dy.create_sub_buffer[DType.float32](n, n))
         dyp = FP(unsafe_from_address=Int(dyt.unsafe_ptr()))
-    ridge_fit_grid(ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res)
+    # alpha_per_target (lane w708; ip[RIDGE_IP_PER_TARGET], a shorter request has none): one compare a fit
+    if len(ip) > RIDGE_IP_PER_TARGET and ip[RIDGE_IP_PER_TARGET] != 0:
+        ridge_fit_grid[True](ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res)
+    else:
+        ridge_fit_grid[False](ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res)
     # lane/neural-pass93: the float-float refit on the grid
     var t_n = Int(ip[0])
     var a_n = Int(ip[2])
