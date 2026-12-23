@@ -1366,6 +1366,78 @@ def frozen_file(module, fs):
     return "\n".join(lines) + "\n"
 
 
+def object_names(functions):
+    """lane w779: [(object, its MATLAB name)] of the objects MATLAB writes (plan.objects): the core's name, with "_" after
+    it where a function file of its folder has the same letters (PPoly beside ppoly: macOS and Windows hold one of them). A
+    row with its fit's own name (make_interp_spline) is Python's: the function answers t, c and k, which BSpline takes."""
+    out = []
+    for o in plan.objects(functions):
+        if o["same_name"]:
+            continue
+        taken = {f["matlab_name"].lower() for f in functions if f["module"] == o["module"]}
+        name = identifier(o["name"], "function")
+        while name.lower() in taken:
+            name += "_"
+        out.append((o, name))
+    return out
+
+
+def object_method(m):
+    """An object's method's field: `call` for the call itself (a struct is not callable)."""
+    return "call" if m["name"] == "__call__" else identifier(m["name"], "method")
+
+
+def object_file(o, name):
+    """One object's constructor file: `s = mojolearn.interpolate.CubicSpline(x, y, 'bc_type', 'natural')`, a struct of what
+    it holds and of its methods as function handles: `s.call(t)`, `s.derivative()`, `s.c` (+internal/ml_object.m)."""
+    f = o["kind"]["methods"][0]["function"]
+    where = ".".join(["mojolearn"] + list(f["matlab_parts"]) + [name])
+    lines = ["function o = %s(varargin)" % name,
+             "%%%s  %s%s" % (name.upper(), doc_line(o["doc"]), core_note("mojolearn.%s.%s" % (o["module"], o["name"]), where,
+                                                                        "%s.%s" % (o["module"], o["name"]))),
+             "%%   s = %s(%s, Name, Value, ...)" % (where, ", ".join(s["name"] for s in o["signature"])),
+             "%   Arguments that are not text may be given by position, in this order; every one by name."]
+    for m in o["kind"]["methods"]:
+        lines.append("%%   s.%s(%s)%s" % (object_method(m), ", ".join(a["name"] for a in m["own"]),
+                                         " is another %s" % m["answers"] if m["answers"] else ""))
+    return "\n".join(lines + ["%", "%" + HEAD[1:], "o = mojolearn.internal.ml_object(%s, varargin);" % m_str(
+        "%s.%s" % (o["module"], o["name"])), "end"]) + "\n"
+
+
+def object_data_file(rows):
+    """+internal/ml_object_data.m: the row of each object (+internal/ml_object.m reads it)."""
+    cells = m_cellstr
+
+    def rules(items):
+        return "{%s}" % "; ".join("%s, %s, %s, %s" % (
+            m_str(r["param"]), m_str(r["value"]) if isinstance(r["value"], str) else ("true" if r["value"] else "false"),
+            m_str(r["when"][0] if r["when"] else ""), m_str(r["when"][1] if r["when"] else "")) for r in items) \
+            if items else "cell(0, 4)"
+    lines = ["function row = ml_object_data(name)",
+             "%ML_OBJECT_DATA  The objects that hold a fit (ml_object.m): what each takes, holds and calls.", HEAD, "",
+             "switch name"]
+    for o, _ in rows:
+        path = "%s.%s" % (o["module"], o["name"])
+        methods = []
+        for m in o["kind"]["methods"] if o["makes"] == o["name"] else ():
+            methods.append("struct('name', %s, 'path', %s, 'own', {%s}, 'targets', {%s}, 'required', {%s}, 'falls', {%s}, "
+                           "'held', {%s}, 'answers', %s, 'sets', {%s})" % (
+                               m_str(object_method(m)), m_str(m["function"]["path"]), cells([a["name"] for a in m["own"]]),
+                               cells([a["argument"] for a in m["own"]]),
+                               cells([a["name"] for a in m["own"] if a["required"]]),
+                               cells([a["name"] for a in m["own"] if a["held"]]), cells(m["held"]),
+                               m_str("%s.%s" % (o["module"], m["answers"]) if m["answers"] else ""), rules(m["sets"])))
+        lines += ["    case %s" % m_str(path),
+                  "        row = struct('makes', %s, 'takes', {%s}, 'fit', %s, 'fit_takes', {%s}, 'keeps', {%s}, "
+                  "'numbers', {%s}, 'holds', {%s}, 'defaults', {%s});" % (
+                      m_str("%s.%s" % (o["module"], o["makes"])), cells([s["name"] for s in o["signature"]]),
+                      m_str(o["fit"]["path"] if o["fit"] else ""), cells(o["fit_takes"]), cells([k for k, _ in o["keeps"]]),
+                      cells([k for k, value in o["keeps"] if value]), cells(o["holds"]), rules(o["defaults"])),
+                  "        row.methods = {%s};" % (", ...\n                       ".join(methods))]
+    return "\n".join(lines + ["    otherwise", "        error('mojolearn:RuntimeError', 'no object %s', name);", "end",
+                              "end"]) + "\n"
+
+
 def constant_file(c):
     return "\n".join(["function v = %s()" % c["matlab_name"],
                       "%%%s  %s%s" % (c["matlab_name"].upper(), doc_line(c["doc"]), qualified_note(c)),
@@ -1509,6 +1581,12 @@ def identifiers(plans):
     # lane w656 (T9): each frozen distribution's file (`frozen_file`) in its module's folder
     for module, (_holds, fs) in plan.frozen_modules(functions).items():
         yield ("file:" + fs[0]["matlab_dir"], "function", module + ".frozen", "frozen")
+    # lane w779: each object's file (`object_file`), and the two files of +internal
+    yield (internal, "file", "local:ml_object", "ml_object")
+    yield (internal, "file", "local:ml_object_data", "ml_object_data")
+    for o, name in object_names(functions):
+        yield ("file:" + o["kind"]["methods"][0]["function"]["matlab_dir"], "function",
+               "%s.%s" % (o["module"], o["name"]), name)
     if plans["verify"]:
         for name in ("verify", "verify_coverage"):
             yield (pkg, "function", "verify:" + name, name)
@@ -1888,6 +1966,15 @@ def render(manifest, conformance, function_conformance=None):
         if target in out or "frozen" in {f["matlab_name"].lower() for f in functions if f["module"] == module}:
             raise Refused("the frozen form of %s meets a function file frozen.m" % module)
         out[target] = frozen_file(module, fs)
+    # lane w779: the objects that hold a fit, a file each in their module's folder, and their data
+    held = object_names(functions)
+    for o, name in held:
+        target = o["kind"]["methods"][0]["function"]["matlab_dir"] + "%s.m" % name
+        if target in out:
+            raise Refused("the object %s.%s meets the file %s" % (o["module"], o["name"], target))
+        out[target] = object_file(o, name)
+    if held:
+        out[INTERNAL + "ml_object_data.m"] = object_data_file(held)
     # (Layer 2 / Layer 3: every function's spec in ONE data file, read by its function file once and by run_tests.m)
     out[INTERNAL + "ml_function_spec.m"] = function_spec_file(functions)
     for c in constants:
