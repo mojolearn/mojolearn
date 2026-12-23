@@ -636,6 +636,17 @@ test_that("a classifier as R presents it: predictions a factor of classes_, pred
   expect_identical(levels(f), c("B", "a", "b"))    # classes_' order, not R's sort
   expect_identical(as.character(f), c("b", "B", "a"))
   expect_identical(names(f), c("r1", "r2", "r3"))
+  # the text labels of several outputs: a character matrix goes column by column with its two extents, a data frame of
+  # text and factor columns as that matrix, and the predicted labels stay a matrix named by the rows of X
+  y <- matrix(c("a", "b", "a", "x", "yy", "x"), nrow = 3)
+  framed <- data.frame(u = y[, 1], v = factor(y[, 2]), stringsAsFactors = FALSE)
+  expect_identical(unname(mojolearn:::.ml_y(framed)), y)
+  for (labels in list(y, framed)) {
+    fit(random_forest_classifier(n_estimators = 3), X, labels)
+    expect_true(has(record_line(stub_call("stub.last")$call, "array y"), "dtype=TEXT", "layout=F", "rank=2 shape=3x2"))
+  }
+  p <- mojolearn:::.ml_output(m, "predict", mojolearn:::.ml_roles[["class_codes"]], y, X)
+  expect_identical(p, matrix(y, nrow = 3, dimnames = list(c("r1", "r2", "r3"), NULL)))
 })
 
 test_that("a model from bytes and from a path reaches the core as the same bytes", {

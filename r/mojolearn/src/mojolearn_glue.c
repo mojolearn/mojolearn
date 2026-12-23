@@ -4066,7 +4066,22 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
         if (cols > 0 && stored != NULL) memcpy(buf, stored, (size_t)cols);  /* (as stored: the directory's address) */
         else if (cols > 0) rc = mojolearn_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        return ml_split_text(buf, cols);
+        SEXP texts = PROTECT(ml_split_text(buf, cols));
+        int64_t outputs = w[2] == 2 ? w[4] : 0;
+        if (outputs > 0 && w[3] <= INT_MAX && outputs <= INT_MAX && (int64_t)XLENGTH(texts) == w[3] * outputs) {
+            /* the labels of several outputs (a recurrent classifier's one label a step): the row-by-row values as an R
+             * character matrix, whose storage is column by column */
+            SEXP m = PROTECT(Rf_allocMatrix(STRSXP, (int)w[3], (int)outputs));
+            for (int64_t i = 0; i < w[3]; i++) {
+                for (int64_t j = 0; j < outputs; j++) {
+                    SET_STRING_ELT(m, (R_xlen_t)(i + j * w[3]), STRING_ELT(texts, (R_xlen_t)(i * outputs + j)));
+                }
+            }
+            UNPROTECT(2);
+            return m;
+        }
+        UNPROTECT(1);
+        return texts;
     }
     int64_t width = cols > 0 ? cols : 1;
     /* (audit doors-data I: a BOOL field, resample's rows of a logical column taken as given, is R's logical too.
