@@ -19,9 +19,9 @@ THE WORDS (SIG_WORDS of them; an address word is 0 when the operand is absent):
   13 p1           filtfilt: padtype (PAD_*); upfirdn: down
   14 p2           upfirdn: r (outputs skipped); filtfilt (lane w671): 1 for method='gust'
   15 p3           upfirdn: pre (leading zero taps)
-  16 c            filtfilt: lfilter_zi (nc - 1 words) | sosfilt_zi (nc x 2 words), float32; 'gust': the
-                  least-squares operator P (2 (nc - 1) x rows, signal/gust.mojo), with w19 = the address of W
-                  (rows x 2 (nc - 1)) and w21 = m (rows = n when m == n, else 2 m), edge 0
+  16 c            filtfilt: lfilter_zi (nc - 1 words) | sosfilt_zi (nc x 2 words), float32; 'gust': 0, with
+                  w22 = the address of b then a as float64 (nc words each; RUN makes the tables P and W from
+                  them on its column, signal/gust.mojo) and w21 = m (their rows: n when m == n, else 2 m), edge 0
   17 onesided     welch: 1 for the one-sided spectrum of a real signal, 0 for the two-sided one
   18 scale        welch: the float32 bits of the spectrum's scale (1 / (fs sum w^2) or 1 / (sum w)^2)
   19..23 w19..w23  operation words (below), Int64 or the bits of a float
@@ -278,10 +278,16 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     if (p.op == SIG_OP_IIR or p.op == SIG_OP_FILTFILT) and p.a == 0:
         raise Error("RuntimeError: x_signal: a transfer-function program without its denominator")
     if (p.op == SIG_OP_FILTFILT or p.op == SIG_OP_SOSFILTFILT) and (
-            p.c == 0 or p.p0 < 0 or p.p1 < PAD_NONE or p.p1 > PAD_CONSTANT or p.n_out != p.n):
+            (p.c == 0 and (p.op == SIG_OP_SOSFILTFILT or p.p2 == 0)) or p.p0 < 0 or p.p1 < PAD_NONE
+            or p.p1 > PAD_CONSTANT or p.n_out != p.n):
         raise Error("RuntimeError: x_signal: filtfilt program outside its shapes")
-    if p.op == SIG_OP_FILTFILT and p.p2 != 0 and (p.w19 == 0 or p.w21 < 0 or p.w21 > p.n):
-        raise Error("RuntimeError: x_signal: filtfilt (gust) program outside its shapes")
+    if p.op == SIG_OP_FILTFILT and p.p2 != 0:
+        if p.w22 == 0 or p.w21 < 1 or p.w21 > p.n:
+            raise Error("RuntimeError: x_signal: filtfilt (gust) program outside its shapes")
+        # the tables hold 2 order words a row (signal/gust.mojo)
+        if 2 * (p.nc - 1) * (p.n if p.w21 == p.n else 2 * p.w21) > SIG_MAX_WORDS:
+            raise Error("ValueError: mojolearn.signal: the call needs more than 2**31 - 1 words of storage (filtfilt's "
+                        + "irlen makes method='gust' keep fewer)")
     if p.op == SIG_OP_UPFIRDN and (p.p0 < 1 or p.p1 < 1 or p.p2 < 0 or p.p3 < 0):
         raise Error("RuntimeError: x_signal: upfirdn program outside its shapes")
     if p.op == SIG_OP_WELCH or p.op == SIG_OP_CSD:

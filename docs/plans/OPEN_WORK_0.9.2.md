@@ -444,14 +444,6 @@ fits, a judged verify lane, a fault arm, one library unit.
   `cost_complexity_pruning_path` (a method row); Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there); a precomputed Gram array for precompute (refused in words).
   Owner: the tree family's and the CD family's next lanes (docs/plans/refused_params_2026-12-23.tsv rows).
-- (audit w671a of lane w671, task T6, 2026-12-23) scipy.signal work inside T6's functions that the lane and its
-  audit did not serve, owner: the signal family's next lane. (Lane w678 served the median average, csd of different
-  shapes and SciPy 1.18.1's get_window refusal words, items 1, 2 and 5 of this list.)
-  (4) the Gustafsson tables of `filtfilt(method='gust')` (O, S, M, pinv(M), W: signal/gust.mojo) are made on the
-  host for both columns, as lfilter_zi's and istft's norm table are: O(n order^2) host work before a device call when
-  irlen is None. The device form needs the reflectors and the Jacobi sweeps in float64 words on every vendor (Apple
-  has no float64: the design family's D64 words), the same words as the host's. Decide with Andrew whether a
-  coefficient-only table sized by n is a host step under "The GPU path" (AGENTS.md part 2) before building it.
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

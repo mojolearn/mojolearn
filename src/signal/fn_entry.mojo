@@ -104,7 +104,7 @@ from signal.ntt_body import ntt_length_log, ntt_pays  # lane w705b: the exact in
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_I32, HP_I64, HP_U8
 from signal.integ_body import INTEG_TRAPEZOID, INTEG_SIMPSON
-from signal.gust import gust_tables
+from signal.gust import gust_m
 from signal.design_words import ZP_NEAREST, ZP_KEEP_ODD, ZP_MINIMAL, zpk2sos_slots
 from checks.numerics import identical_mul64, identical_log64
 from signal.windows import (
@@ -661,7 +661,7 @@ def _padtype(q: FnIntPtr) -> Int:
 
 def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
     """`_filtfilt`: method 'pad' (irlen is not read, as scipy's 'pad'), or (lane w671, T6) 'gust': Gustafsson's
-    initial conditions (signal/gust.mojo's tables, once per call; padtype and padlen not read, as SciPy's)."""
+    initial conditions (signal/gust.mojo; padtype and padlen not read, as SciPy's)."""
     var fname = String("filtfilt")
     var b = List[Float64]()
     var av = List[Float64]()
@@ -685,9 +685,9 @@ def _filtfilt(a: FnIntPtr, q: FnIntPtr) raises:
 
 
 def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64], fname: String) raises:
-    """filtfilt(method='gust') (lane w671): the tables P and W of signal/gust.mojo (float64 on the host, once per
-    call, rounded once to float32), one FILTFILT program with p2 = 1 (signal/sig_plan.mojo), the lines on the call's
-    column (signal/sig_body.mojo `gust_line`). irlen by its absent-value flag (int 74; its word 59)."""
+    """filtfilt(method='gust') (lane w671): one FILTFILT program with p2 = 1 (signal/sig_plan.mojo); the tables P and W
+    (signal/gust.mojo, once per call) and the lines (signal/sig_body.mojo `gust_line`) are both made on the call's
+    column. irlen by its absent-value flag (int 74; its word 59)."""
     var sig = _signal(a, q, _A_X, _Q_X, fname)
     var has_irlen = fn_given(q, _Q_LEVEL_GIVEN)
     var irlen = q[_Q_LEVEL] if has_irlen else 0
@@ -696,21 +696,17 @@ def _filtfilt_gust(a: FnIntPtr, q: FnIntPtr, b: List[Float64], av: List[Float64]
     var y = _out(a, 0, sig.dims.copy())
     if sig.outer * sig.n * sig.inner == 0:
         return  # audit w671a: an empty signal answers an empty array of its shape, as SciPy's _filtfilt_gust
-    var tables = gust_tables(b, av, sig.n, has_irlen, irlen)
     var nc = len(av)
     var job = _filter_job(SIG_OP_FILTFILT, sig, y, sig.n, nc)
     job.words[14] = Int64(1)  # the Gustafsson form
-    # the tables' float32 words were rounded in parallel by gust_tables (P and W hold O(n order) words; the serial
-    # `_f32` stays for the coefficients' few); taken by swaps, no copy, `tables` stays destructible (AGENTS.md part 6)
-    var wt = List[Float32]()
-    var pt = List[Float32]()
-    swap(wt, tables.w32)
-    swap(pt, tables.p32)
-    _set_tables(job, _f32(b), _f32(av), pt^)
-    job.words[19] = Int64(Int(wt.unsafe_ptr()))
-    job.words[21] = Int64(tables.m)
+    _set_tables(job, _f32(b), _f32(av), List[Float32]())
+    # the filter's float64 words, b then a (nc each): RUN makes the tables from them on its column (lane w705b)
+    var coef = b.copy()
+    coef.extend(av.copy())
+    job.words[22] = Int64(Int(coef.unsafe_ptr()))
+    job.words[21] = Int64(gust_m(sig.n, has_irlen, irlen))
     _run(a, job)
-    _ = len(wt)  # read by RUN
+    _ = len(coef)  # read by RUN
 
 
 def _sosfiltfilt(a: FnIntPtr, q: FnIntPtr) raises:
