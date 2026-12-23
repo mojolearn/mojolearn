@@ -170,7 +170,6 @@ from std.memory import unsafe_memcpy
 from std.builtin.sort import sort
 from std.math import isfinite
 from checks.numerics import identical_mul64, identical_log64
-from core.philox import philox4x32_10  # lane w706: the jitter of Lars / LassoLars
 from x_linear.lars import LARS_RECORD_B, lars_path_words
 from x_linear.logcv import logcv_fold_ids
 from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
@@ -1450,37 +1449,6 @@ def _isotonic_into(slot: _SlotP, call: _CallP, dst: Int) raises:
     _ = spill^
 
 
-#: the fourth counter word of the jitter draws: this stream apart from every other Philox stream of the same seed
-#: ("LARJ")
-comptime _JITTER_SALT: UInt32 = 0x4C41524A
-
-
-def _jittered(y: Int, n: Int, jitter: Float64, seed: Int) -> List[Float32]:
-    """Lars / LassoLars `jitter` (lane w706; scikit-learn 1.9.1 _least_angle.py:1195-1199): the n float32 targets at
-    `y` plus `jitter * u_i`, u_i uniform in [0, 1) with 32 bits, a pure function of (seed, i) from Mojolearn's own
-    Philox stream. One host body on every column, before the fit's one upload of its targets, so the noisy words are
-    the same on every device; the product is pinned (`identical_mul64`) and each sum rounded once to float32. Called
-    once per fit that asks for jitter; the rows are split across the host's workers."""
-    var noisy = List[Float32](unsafe_uninit_length=max(n, 1))
-    var tasks = host_predict_task_count_work(n, n)
-    var chunk = host_predict_chunk(n, tasks)
-    var source = _F32P(unsafe_from_address=y)
-    var target = _F32P(unsafe_from_address=Int(noisy.unsafe_ptr()))
-    var key = SIMD[DType.uint32, 2](UInt32(seed & 0xFFFFFFFF), UInt32(0))
-    var step = identical_mul64(jitter, 2.3283064365386962890625e-10)  # jitter / 2^32
-
-    def task(worker: Int) {imm chunk, imm source, imm target, imm n, imm key, imm step}:
-        var begin = worker * chunk
-        var end = min(begin + chunk, n)
-        for i in range(begin, end):
-            var ctr = SIMD[DType.uint32, 4](UInt32(i & 0xFFFFFFFF), UInt32(i >> 32), UInt32(0), _JITTER_SALT)
-            var noise = identical_mul64(step, Float64(Int(philox4x32_10(ctr, key)[0])))
-            target[i] = Float32(Float64(source[i]) + noise)
-
-    host_parallelize(task, tasks)
-    return noisy^
-
-
 def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercept: Int, n: Int, d: Int, y: Int,
     y_size: Int, has_sw: Int) raises:
     """Kinds 4..: one `xl_fit_run` call with the request words of the kind's
@@ -1534,18 +1502,18 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
         n_out = 2 * d + 4 + 1 + cap + cap * d
         n_fw = 2 * d * d + 8 * d
         n_iw = 2 * d
-    # jitter (lane w706, Lars and LassoLars): the noisy targets, made once per fit and only when asked; `noisy` owns
-    # them until the fit has returned
-    var noisy = List[Float32]()
-    var target = y
-    if _lars(kind) and p[5] > 0.0:
-        noisy = _jittered(y, n, p[5], Int(p[6]))
-        target = Int(noisy.unsafe_ptr())
+        if p[5] > 0.0:
+            # jitter (lane w706): the fit adds the noise to its own targets, a launch on a device and the host's
+            # workers on the CPU (x_linear/lars.mojo `lars_jitter_row`; fp[1] the bound, ip[7] the seed). Three words
+            # more per fit, only when asked
+            ip.append(0)
+            ip.append(0)
+            ip.append(Int(p[6]))
+            fp.append(p[5])
     var result = List[Float32](length=n_out, fill=0.0)
-    var request = XlFitRequest(call[].route.entry.call, algo, call[].x.data, n * d, n, d, target, y_size, ip^, fp^,
+    var request = XlFitRequest(call[].route.entry.call, algo, call[].x.data, n * d, n, d, y, y_size, ip^, fp^,
         n_out, n_fw, n_iw, Int(result.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
-    _ = len(noisy)  # its address was lent to the fit above
     _keep_block(slot, result, d)
     if kind == XL_MEMBER_BAYES:
         # [coef | intercept | alpha_ | lambda_ | n_iter]
