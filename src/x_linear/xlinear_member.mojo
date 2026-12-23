@@ -232,7 +232,7 @@ from core.member_store import MemberStore
 from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_SCORE, RIDGE_LOO_PREDICT
 from core.msel_scorer_words import SCORER_ACCURACY
 from x_linear.ridge_scoring import (  # RidgeCV's and RidgeClassifierCV's `scoring` (lane w708a)
-    XlRidgeScorer, ridge_alpha_scored, ridge_best_mean, ridge_loo_column, ridge_response_codes,
+    XlRidgeScorer, XlScoredSide, XlLooPredictions, ridge_alpha_scored, ridge_best_mean,
 )
 from x_linear.door_run import (
     ALGO_GLM, ALGO_HUBER, ALGO_BAYES, ALGO_ARD, ALGO_LARS, ALGO_QUANTILE, LINK_IDENTITY, LINK_EXP,
@@ -893,16 +893,10 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
     var per_target = t_n > 1 and history_asked(call, _FIT_OPTION_PER_TARGET)
     var head = xl_ridge_out(d, grid, t_n)
     var kept = n * t_n * grid
-    var result = List[Float32](length=head + kept, fill=0.0)
+    # the predictions stay where this column keeps them (lane w708c): a slot on a GPU column, else after `result`'s head
+    var loo = XlLooPredictions(call[].route, n, t_n, grid)
+    var result = List[Float32](length=head if loo.device else head + kept, fill=0.0)
     var none = entry_ref_unresolved()
-    var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
-        alphas.copy(), Int(result.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
-    plain.loo = RIDGE_LOO_PREDICT
-    plain.targets = t_n
-    xl_ridge_cv_plain_run(plain)
-    if xl_ridge_singular(Int(result.unsafe_ptr()), d, grid, t_n):
-        raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
-            + String(Float64(result[t_n * d + t_n])) + "); rescale X or use a larger alpha")
     # the scores: one a target with alpha_per_target, else one over the targets together
     var each = t_n if per_target else 1
     var columns = List[Float32]()
@@ -912,23 +906,57 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
         xl_ridge_target_columns(y, n, t_n, Int(columns.unsafe_ptr()))
         truth = Int(columns.unsafe_ptr())
     var weights = y + 4 * t_n * n if has_sw == 1 else 0
-    var predicted = List[Float32](unsafe_uninit_length=max(t_n * n, 1))
-    var predicted_at = Int(predicted.unsafe_ptr())
     var best = List[Int](length=each, fill=-1)
     var scores = List[Float64](length=each, fill=nan_f64())
-    for a in range(grid):  # driver-loop: over the alpha grid (one metric run each, on the estimator's one device)
-        if not ridge_alpha_scored(result[t_n * d + t_n + 2 + a]):
-            continue
-        ridge_loo_column(Int(result.unsafe_ptr()) + 4 * head, n, t_n, grid, a, per_target, predicted_at)
-        for t in range(each):  # driver-loop: over the targets scored apart
-            var at = 4 * t * n
-            var value = scorer.score(truth + at, predicted_at + at, n, 1 if per_target else t_n, weights,
-                                     slot[].notices)
-            if best[t] < 0 or value > scores[t]:
-                best[t] = a
-                scores[t] = value
-    _ = len(columns)  # read through their addresses above
-    _ = len(predicted)
+    var record = List[Float32]()  # cv_results_, with store_cv_results
+    var failure = String("")
+    try:
+        loo.open(False)
+        var plain = XlRidgeCvRequest(call[].route.entry.call, call[].x.data, n, d, y, has_sw == 1, intercept == 1,
+            alphas.copy(), Int(result.unsafe_ptr()), 0, 0, 0, 0, none.call, none)
+        plain.loo = RIDGE_LOO_PREDICT
+        plain.targets = t_n
+        plain.kept = loo.word()
+        xl_ridge_cv_plain_run(plain)
+        loo.host = Int(result.unsafe_ptr()) + 4 * head
+        if xl_ridge_singular(Int(result.unsafe_ptr()), d, grid, t_n):
+            raise Error("mojolearn RidgeCV: X'X + alpha I is singular even in float-float (alpha="
+                + String(Float64(result[t_n * d + t_n])) + "); rescale X or use a larger alpha")
+        for t in range(each):  # driver-loop: over the targets scored apart (each its own side, opened once)
+            var cols = 1 if per_target else t_n
+            var side = XlScoredSide(call[].route, truth + 4 * t * n, cols, True, weights, n, cols)
+            var stopped = String("")
+            try:
+                side.open()
+                for a in range(grid):  # driver-loop: over the alpha grid (one metric run each, on the one device)
+                    if not ridge_alpha_scored(result[t_n * d + t_n + 2 + a]):
+                        continue
+                    loo.values_into(a, t if per_target else -1, 1.0, side)
+                    var value = scorer.score(side, slot[].notices)
+                    if best[t] < 0 or value > scores[t]:
+                        best[t] = a
+                        scores[t] = value
+            except problem:
+                stopped = String(problem)
+            var freed = side.close()
+            if stopped.byte_length() == 0 and freed.byte_length() > 0:
+                stopped = "RuntimeError: RidgeCV: a scored side was not freed: " + freed
+            if stopped.byte_length() > 0:
+                raise Error(stopped)
+        if store:
+            record = List[Float32](length=kept, fill=0.0)
+            if loo.device:
+                loo.read(Int(record.unsafe_ptr()))
+            else:
+                unsafe_memcpy(dest=record.unsafe_ptr(), src=result.unsafe_ptr() + head, count=kept)
+    except problem:
+        failure = String(problem)
+    var freed = loo.close()
+    if failure.byte_length() == 0 and freed.byte_length() > 0:
+        failure = "RuntimeError: RidgeCV: the leave-one-out predictions were not freed: " + freed
+    if failure.byte_length() > 0:
+        raise Error(failure)
+    _ = len(columns)  # read through its address above
     # the model: each target's coefficients at its alpha
     var words = List[Float32](length=t_n * (d + 1), fill=0.0)
     var done = List[Bool](length=t_n, fill=False)
@@ -962,8 +990,7 @@ def _ridge_cv_scored(slot: _SlotP, call: _CallP, alphas: List[Float64], code: In
         chosen.append(alphas[max(best[t], 0)])
     _ridge_cv_scalars(slot, words, d, t_n, chosen^, scores^, history_asked(call, _FIT_OPTION_PER_TARGET))
     if store:
-        slot[].record = List[Float32](length=kept, fill=0.0)
-        unsafe_memcpy(dest=slot[].record.unsafe_ptr(), src=result.unsafe_ptr() + head, count=kept)
+        slot[].record = record^
     slot[].trained = True
     slot[].fitted = True
 
