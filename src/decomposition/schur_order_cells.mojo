@@ -37,7 +37,8 @@ comptime SO_OUC = 4
 #: gives, at SO_KEYED + 2 kind + (0 or 1)
 comptime SO_KEYED = 5
 
-#: swaps of one round: the lead's window is at most 2 SO_SWAPS + 2 rows
+#: swaps of one round: the lead's window is at most 2 SO_SWAPS + 2 rows. A cost choice that changes no word (a line takes
+#: a chain's U in the chain's order wherever a round ends); the measurement owed: docs/plans/OPEN_WORK_0.9.2.md G
 comptime SO_SWAPS = 16
 #: float32 words of one problem: a round's U (4 x 4 each), then the swap's scratch (the block, a product, the linear
 #: system 4 x 5, the basis 4 x 2, a standardisation's eigenvalues and rotation)
@@ -65,7 +66,9 @@ comptime SO_REFUSED = 2
 comptime SO_CROSSED = 3
 
 #: what a swap may leave below the diagonal, in units of eps times the block's largest entry (LAPACK laexc allows 10
-#: with its rotations; the explicit 4 x 4 products here round a few times more)
+#: with its rotations; the explicit 4 x 4 products here round a few times more). Not a cost choice: it decides which swaps
+#: are refused, by the one body every column runs, so the columns refuse the same ones. A larger value accepts a less
+#: exact order, a smaller one refuses more; the measurement owed: docs/plans/OPEN_WORK_0.9.2.md G
 comptime SO_ACCEPT = Float32(32.0)
 
 
@@ -460,12 +463,11 @@ def _so_right(row: F32Ptr, c: Int, other: Int, p: F32Ptr, q: F32Ptr) -> CF:
 
 
 @always_inline
-def so_complex_cell(t: F32Ptr, n: Int, r: Int, c: Int, p: F32Ptr, q: F32Ptr, ex: Int) -> CF:
-    """Entry (r, c) of the complex T, the scale 2^ex undone."""
+def so_complex_cell(t: F32Ptr, n: Int, r: Int, c: Int, above: Int, beside: Int, p: F32Ptr, q: F32Ptr, ex: Int) -> CF:
+    """Entry (r, c) of the complex T, the scale 2^ex undone; above and beside: the partners of r and of c
+    (`so_partner`, which the caller reads once for a row and once for the two answers of a column)."""
     if r > c:
         return CF(Float32(0.0), Float32(0.0))
-    var above = so_partner(t, n, r)
-    var beside = so_partner(t, n, c)
     var a: CF
     if above == c:
         # above the diagonal of a block
@@ -487,6 +489,6 @@ def so_complex_cell(t: F32Ptr, n: Int, r: Int, c: Int, p: F32Ptr, q: F32Ptr, ex:
 
 
 @always_inline
-def so_complex_z(t: F32Ptr, z: F32Ptr, n: Int, r: Int, c: Int, p: F32Ptr, q: F32Ptr) -> CF:
-    """Entry (r, c) of the complex Z."""
-    return _so_right(z + r * n, c, so_partner(t, n, c), p, q)
+def so_complex_z(z: F32Ptr, n: Int, r: Int, c: Int, beside: Int, p: F32Ptr, q: F32Ptr) -> CF:
+    """Entry (r, c) of the complex Z; beside: c's partner."""
+    return _so_right(z + r * n, c, beside, p, q)

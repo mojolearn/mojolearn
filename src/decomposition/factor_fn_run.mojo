@@ -230,16 +230,16 @@ def fx_sizes(m: Int, p: Int, q: Int) -> List[Int]:
     return sizes^
 
 
-def _column(mut kit: LinKit, words: List[Float32]) raises -> Int:
-    """The words as a kit column (at least one)."""
-    var out = kit.zeros(len(words), 1)
-    unsafe_memcpy(dest=kit.ptr(out), src=mx_at(words), count=len(words))
+def _column(mut kit: LinKit, words: List[Float32], count: Int) raises -> Int:
+    """The first `count` words (at least one) as a kit column."""
+    var out = kit.zeros(count, 1)
+    unsafe_memcpy(dest=kit.ptr(out), src=mx_at(words), count=count)
     return out
 
 
 def _columns_signed(mut kit: LinKit, x: Int, signs: List[Float32]) raises -> Int:
     """x with column j times signs[j] (1 or -1)."""
-    var column = _column(kit, signs)
+    var column = _column(kit, signs, len(signs))
     var row = kit.transpose(column)
     return kit.ew(OP_MUL, x, row)
 
@@ -253,8 +253,9 @@ def _joined(mut kit: LinKit, x: Int, y: Int, y_cols: Int) raises -> Int:
     return kit.hstack2(x, y)
 
 
-def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut answer: CosSin) raises:
-    """The decomposition of the orthogonal m x m matrix at x with an upper left block of p x q."""
+def fx_cossin(a: MxIntPtr, at: List[Int], m: Int, p: Int, q: Int, swap_sign: Bool, mut answer: CosSin) raises:
+    """The decomposition of an orthogonal m x m matrix with an upper left block of p x q: at holds the matrix's address, or
+    the addresses of its blocks X11, X12, X21 and X22, which are read in place."""
     var sizes = fx_sizes(m, p, q)
     var r = sizes[0]
     var n11 = sizes[1]
@@ -262,13 +263,26 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
     var kk = n11 + r
     var kit = _kit(a)
     try:
-        var whole = kit.borrow(x, m, m)
-        var top = _rows_of(kit, whole, 0, p)
-        var low = _rows_of(kit, whole, p, m)
-        var x11 = kit.take_cols(top, 0, q)
-        var x12 = kit.take_cols(top, q, m)
-        var x21 = kit.take_cols(low, 0, q)
-        var x22 = kit.take_cols(low, q, m)
+        var x11 = -1
+        var x12 = -1
+        var x21 = -1
+        var x22 = -1
+        if len(at) == 4:
+            x11 = kit.borrow(at[0], p, q)
+            x12 = kit.borrow(at[1], p, m - q)
+            x21 = kit.borrow(at[2], m - p, q)
+            x22 = kit.borrow(at[3], m - p, m - q)
+        else:
+            # (the two halves of the rows need no gather; on a GPU they go up once and the columns are taken there)
+            var top = kit.borrow(at[0], p, m)
+            var low = kit.borrow(at[0] + p * m * 4, m - p, m)
+            if kit.resident:
+                _ = kit.device(top)
+                _ = kit.device(low)
+            x11 = kit.take_cols(top, 0, q)
+            x12 = kit.take_cols(top, q, m)
+            x21 = kit.take_cols(low, 0, q)
+            x22 = kit.take_cols(low, q, m)
         var u1 = 0
         var cosine = 0
         var v1h = 0
@@ -298,9 +312,7 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
                     s[j] = sp[k1 - 1 - j]
             var v1b = kit.mm(turn, v1a)
             # X11 V1 = U1 (C G): its columns are orthogonal and no shorter than sqrt(1/2)
-            var held = List[Float32](length=k1, fill=Float32(0.0))
-            unsafe_memcpy(dest=mx_at(held), src=mx_at(c), count=k1)
-            var weights = _column(kit, held)
+            var weights = _column(kit, c, k1)
             var g = kit.transpose(turn)
             var cg = kit.ew(OP_MUL, g, weights)
             var made = 0
@@ -392,8 +404,8 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
             tp[j] = Float32(n11 + j - n22 if j >= n22 else 0)
         var low_rows = kit.take_rows(from_low, low_index)
         var top_rows = kit.take_rows(from_top, top_index)
-        var cwk = _column(kit, cw)
-        var swk = _column(kit, sw)
+        var cwk = _column(kit, cw, m - q)
+        var swk = _column(kit, sw, m - q)
         var one = kit.ew(OP_MUL, low_rows, cwk)
         var two = kit.ew(OP_MUL, top_rows, swk)
         var v2h = kit.ew(OP_SUB, one, two)
@@ -406,7 +418,7 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
             var turns = List[Float32](length=m - q, fill=Float32(-1.0))
             for j in range(n22):  # small-loop(the rows that keep their sign)
                 turns[j] = Float32(1.0)
-            var tk = _column(kit, turns)
+            var tk = _column(kit, turns, m - q)
             v2h = kit.ew(OP_MUL, v2h, tk)
         if r < m - q:
             # the rule's second half: a row of V2h beside an identity block turns with its one column of U2 or U1 (a row
@@ -423,7 +435,7 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
                 elif j >= n22 + r:
                     v2_signs[j] = wp[j]
                     u1_last[n11 + j - n22] = wp[j]
-            var rows_signed = _column(kit, v2_signs)
+            var rows_signed = _column(kit, v2_signs, m - q)
             v2h = kit.ew(OP_MUL, v2h, rows_signed)
             u1 = _columns_signed(kit, u1, u1_last)
             u2 = _columns_signed(kit, u2, u2_last)

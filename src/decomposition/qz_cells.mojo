@@ -374,9 +374,10 @@ def gq_chase(h: F32Ptr, t: F32Ptr, n: Int, k0: Int, k1: Int, top: Int, bottom: I
         rf.unsafe_store(GQ_STEP * k, made[1])
         rf.unsafe_store(GQ_STEP * k + 1, made[2])
         rf.unsafe_store(GQ_STEP * k + 2, made[3])
+        # (each reflector is applied from the words just made, not read back from its record for every line)
         for c in range(k, edge + 1):
-            _gq_rows_step(h + c, n, k, three, rf)
-            _gq_rows_step(t + c, n, k, three, rf)
+            ge_bulge_line(h + (k * n + c), n, made[1], made[2], made[3], three)
+            ge_bulge_line(t + (k * n + c), n, made[1], made[2], made[3], three)
         var last = min(k + 3, bottom)
         if three:
             # T's row k + 2: (0, 0, beta)
@@ -389,9 +390,9 @@ def gq_chase(h: F32Ptr, t: F32Ptr, n: Int, k0: Int, k1: Int, top: Int, bottom: I
             row.unsafe_store(k + 1, Float32(0.0))
             row.unsafe_store(k, Float32(0.0))
             for r in range(k0, k + 2):
-                _gq_columns_first(t + r * n, k, rf)
+                ge_bulge_line(t + (r * n + k + 2), -1, made[1], made[2], made[3], True)
             for r in range(k0, last + 1):
-                _gq_columns_first(h + r * n, k, rf)
+                ge_bulge_line(h + (r * n + k + 2), -1, made[1], made[2], made[3], True)
         # T's row k + 1: (0, beta)
         var row = t + (k + 1) * n
         made = ge_house3(row.unsafe_load(k + 1), row.unsafe_load(k), Float32(0.0))
@@ -400,9 +401,9 @@ def gq_chase(h: F32Ptr, t: F32Ptr, n: Int, k0: Int, k1: Int, top: Int, bottom: I
         row.unsafe_store(k + 1, made[0])
         row.unsafe_store(k, Float32(0.0))
         for r in range(k0, k + 1):
-            _gq_columns_second(t + r * n, k, rf)
+            ge_bulge_line(t + (r * n + k + 1), -1, made[1], made[2], Float32(0.0), False)
         for r in range(k0, last + 1):
-            _gq_columns_second(h + r * n, k, rf)
+            ge_bulge_line(h + (r * n + k + 1), -1, made[1], made[2], Float32(0.0), False)
 
 
 @always_inline
@@ -414,10 +415,27 @@ def gq_rows_line(x: F32Ptr, stride: Int, lo: Int, hi: Int, bottom: Int, rf: F32P
 
 @always_inline
 def gq_rows_columns(x: F32Ptr, n: Int, k0: Int, k1: Int, lo: Int, hi: Int, bottom: Int, rf: F32Ptr):
-    """`gq_rows_line` of the columns lo .. hi - 1 together, one step at a time (the host's form)."""
+    """`gq_rows_line` of the columns lo .. hi - 1 together, one step at a time (the host's form): a step's reflector is
+    read once, not once a column."""
     for k in range(k0, k1):
+        var t1 = rf.unsafe_load(GQ_STEP * k)
+        var v2 = rf.unsafe_load(GQ_STEP * k + 1)
+        var v3 = rf.unsafe_load(GQ_STEP * k + 2)
+        var three = k < bottom - 1
         for c in range(lo, hi):
-            _gq_rows_step(x + c, n, k, k < bottom - 1, rf)
+            ge_bulge_line(x + (k * n + c), n, t1, v2, v3, three)
+
+
+@always_inline
+def gq_rows_pair(x: F32Ptr, y: F32Ptr, stride: Int, lo: Int, hi: Int, bottom: Int, rf: F32Ptr):
+    """`gq_rows_line` of the same line of H and of T together, a step's reflector read once for the two."""
+    for k in range(lo, hi):
+        var t1 = rf.unsafe_load(GQ_STEP * k)
+        var v2 = rf.unsafe_load(GQ_STEP * k + 1)
+        var v3 = rf.unsafe_load(GQ_STEP * k + 2)
+        var three = k < bottom - 1
+        ge_bulge_line(x + k * stride, stride, t1, v2, v3, three)
+        ge_bulge_line(y + k * stride, stride, t1, v2, v3, three)
 
 
 @always_inline
@@ -427,6 +445,23 @@ def gq_columns_line(x: F32Ptr, lo: Int, bottom: Int, rf: F32Ptr):
         if k < bottom - 1:
             _gq_columns_first(x, k, rf)
         _gq_columns_second(x, k, rf)
+
+
+@always_inline
+def gq_columns_pair(x: F32Ptr, y: F32Ptr, lo: Int, bottom: Int, rf: F32Ptr):
+    """`gq_columns_line` of the same row of H and of T together, a step's reflectors read once for the two."""
+    for k in range(lo, bottom):
+        var step = rf + GQ_STEP * k
+        if k < bottom - 1:
+            var t1 = step.unsafe_load(3)
+            var v2 = step.unsafe_load(4)
+            var v3 = step.unsafe_load(5)
+            ge_bulge_line(x + (k + 2), -1, t1, v2, v3, True)
+            ge_bulge_line(y + (k + 2), -1, t1, v2, v3, True)
+        var t2 = step.unsafe_load(6)
+        var w2 = step.unsafe_load(7)
+        ge_bulge_line(x + (k + 1), -1, t2, w2, Float32(0.0), False)
+        ge_bulge_line(y + (k + 1), -1, t2, w2, Float32(0.0), False)
 
 
 @always_inline
@@ -453,8 +488,7 @@ def gq_round(tid: Int, nt: Int, h: F32Ptr, t: F32Ptr, n: Int, ar: F32Ptr, ai: F3
         dev_barrier()
         var c = ge_batch_edge(k1, bottom) + 1 + tid
         while c <= bottom:
-            gq_rows_line(h + c, n, k0, k1, bottom, rf)
-            gq_rows_line(t + c, n, k0, k1, bottom, rf)
+            gq_rows_pair(h + c, t + c, n, k0, k1, bottom, rf)
             c += nt
         dev_barrier()
         k0 = k1
@@ -475,8 +509,7 @@ def gq_far_unit[K: Int](u: Int, n: Int, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32P
             return
         if kind == GE_SWEEP:
             if u > bottom:
-                gq_rows_line(h + u, n, top, bottom, bottom, rf)
-                gq_rows_line(t + u, n, top, bottom, bottom, rf)
+                gq_rows_pair(h + u, t + u, n, top, bottom, bottom, rf)
         elif kind == GQ_TOP:
             if u > top:
                 _gq_rows_step(h + u, n, top, False, rf)
@@ -487,8 +520,7 @@ def gq_far_unit[K: Int](u: Int, n: Int, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32P
             return
         if kind == GE_SWEEP:
             var lo = ge_first_owed[K](r, top)
-            gq_columns_line(h + r * n, lo, bottom, rf)
-            gq_columns_line(t + r * n, lo, bottom, rf)
+            gq_columns_pair(h + r * n, t + r * n, lo, bottom, rf)
         elif kind == GQ_BOTTOM and r < bottom:
             _gq_split_bottom(h + r * n, bottom, rf)
             _gq_split_bottom(t + r * n, bottom, rf)

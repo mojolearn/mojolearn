@@ -1,12 +1,8 @@
 diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
 --- a/x_decomp/fn_entry.mojo
 +++ b/x_decomp/fn_entry.mojo
-@@ -1691,7 +1691,7 @@
-         var src_row = Int(rows[t]) if permute else i
-         var at = item * cells + src_row * n
-         for j in range(steps):  # parallel: this task's row of L (its ones on the diagonal, zeros above)
--            var v = Float32(1) if j == src_row else Float32(0)
-+            var v = Float32(1) if j == i else Float32(0)  # SABOTAGE w729-lu-unit-diagonal-unpermuted: L's ones stay on the diagonal when its rows are permuted, both columns
-             if j < src_row:
-                 v = fp[at + j]
-             lp[t * steps + j] = v
+@@ -1696,3 +1696,3 @@
+         if below < steps:
+-            to[below] = Float32(1)
++            to[below] = Float32(1 if below == i else 0)  # SABOTAGE w729-lu-unit-diagonal-unpermuted: L's ones are written on the diagonal only when its rows are permuted, both columns
+             unsafe_memset_zero(to + below + 1, steps - below - 1)

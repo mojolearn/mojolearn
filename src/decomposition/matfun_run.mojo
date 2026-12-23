@@ -22,9 +22,10 @@ products and LU solve. Every step is the column's own, so one file serves the ho
   funm's errest        SciPy's estimate for Parlett's recurrence, from the Schur form: eps ||N||_1 / the smallest distance of
                        two eigenvalues, N the part above the diagonal, between eps and 1
 
-CARE: the exponentials of a stack go in one call (one unit per matrix across the column). Host loops here are over the
-stack, over blocks being copied, or over one matrix's n eigenvalues. No state."""
-from std.memory import unsafe_memcpy
+CARE: the exponentials of a stack go in one call (one unit per matrix across the column), its blocks are laid out in one
+split over the stack's rows, and cosh's and sinh's sums are one kit operation each for the stack. Host loops here are over
+the stack, over blocks being copied, or over one matrix's n eigenvalues. No state."""
+from std.memory import unsafe_memcpy, unsafe_memset_zero
 from checks.numerics import identical_cos, identical_exp, identical_sin
 from core.host_parallel import host_parallelize
 from decomposition.eig_general_cells import CF, GE_EPS, ge_hypot
@@ -56,6 +57,22 @@ struct MfNotes(Movable):
     def add(mut self, category: Int, var text: String):
         self.texts.append(text^)
         self.categories.append(category)
+
+
+def mf_host_ran[DEVICE: Bool](mut notes: MfNotes, name: String, part: StaticString, why: StaticString):
+    """A GPU library's note that a data-sized part of linalg.`name` ran on the CPU, once a call; nothing in the CPU
+    library. The sentence is core/host_ran.mojo's `host_ran_text` (lane w749), which replaces this function where the two
+    branches meet; the parts are listed in docs/plans/OPEN_WORK_0.9.2.md until they run on the device."""
+    comptime if DEVICE:
+        var text = "mojolearn linalg." + name + ": " + String(part) + " ran on the CPU for this GPU request: " + String(why)
+        for k in range(len(notes.texts)):  # small-loop(the call's notes: a few)
+            if notes.texts[k] == text:
+                return
+        notes.add(1, text^)
+
+
+comptime MF_BLOCKS_PART: StaticString = "the layout of the block matrices around the exponential"
+comptime MF_BLOCKS_WHY: StaticString = "the exponential's request is matrices in host memory"
 
 
 struct _Spectrum(Movable):
@@ -208,19 +225,20 @@ def _exp_planar(a: MxIntPtr, x: Planar) raises -> Planar:
         var made = Planar(n, n, False)
         linalg_fn_expm_into(a, Int(x.re.unsafe_ptr()), made.re, 1, n)
         return made^
-    var blocks = List[Float32](length=4 * cells, fill=Float32(0.0))
-    var dst = mx_at(blocks)
-    mf_put_block(dst, 2 * n, 0, 0, mx_at(x.re), n, Float32(1.0))
-    mf_put_block(dst, 2 * n, n, n, mx_at(x.re), n, Float32(1.0))
-    mf_put_block(dst, 2 * n, n, 0, mx_at(x.im), n, Float32(1.0))
-    mf_put_block(dst, 2 * n, 0, n, mx_at(x.im), n, Float32(-1.0))
+    var re = Int(x.re.unsafe_ptr())
+    var im = Int(x.im.unsafe_ptr())
+    var srcs: List[Int] = [re, im, im, re]
+    var signs: List[Float32] = [1.0, -1.0, 1.0, 1.0]
+    var blocks = mf_blocks(srcs, signs, n)
     var whole = List[Float32](length=4 * cells, fill=Float32(0.0))
-    linalg_fn_expm_into(a, Int(dst), whole, 1, 2 * n)
-    var made = Planar(n, n, True)
-    mf_get_block(mx_at(whole), 2 * n, 0, 0, mx_at(made.re), n)
-    mf_get_block(mx_at(whole), 2 * n, n, 0, mx_at(made.im), n)
-    _ = len(blocks)  # read through their addresses above
-    _ = len(whole)
+    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, 1, 2 * n)
+    _ = len(blocks)  # read through its address by the exponential
+    var parts = List[Planar]()
+    mf_take_blocks(whole, 2 * n, 4 * cells, 0, n, 1, parts)
+    mf_take_blocks(whole, 2 * n, 4 * cells, 2 * cells, n, 1, parts)
+    var made = Planar(n, n, False)
+    swap(made.re, parts[0].re)
+    swap(made.im, parts[1].re)
     return made^
 
 
@@ -232,9 +250,9 @@ def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Plan
     var root = t.copy()
     var left = rest
     var made = False
+    var none = Planar(1, 1, True)
     while left > Float32(0.0):  # driver-loop: over the bits of the exponent (a float32's: 24 past its first)
         var next = Planar(n, n, True)
-        var none = Planar(1, 1, True)
         if tw_run[TW_SQRT, DEVICE](root, none, next, tf_mul(Float32(n) * GE_EPS, _Spectrum(root).largest)):
             return False
         root = next^
@@ -259,7 +277,7 @@ def _root_power[DEVICE: Bool](a: MxIntPtr, t: Planar, rest: Float32, mut u: Plan
     return True
 
 
-def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises -> Planar:
+def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64, mut notes: MfNotes) raises -> Planar:
     """The matrix at `src` to the power `power` (finite)."""
     var whole = Int(power)
     var rest = Float32(power - Float64(whole))
@@ -307,6 +325,8 @@ def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises
             _ = len(l.re)  # lent to the kit above
         finally:
             kit.close()
+        if scaled.is_complex():
+            mf_host_ran[DEVICE](notes, "fractional_matrix_power", MF_BLOCKS_PART, MF_BLOCKS_WHY)
         u = _exp_planar(a, scaled)
     var last = _kit(a)
     try:
@@ -328,73 +348,123 @@ def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64) raises
 # ---------------------------------------------------------------- the functions of the exponential
 
 
-def mf_put_block(dst: MxF32Ptr, side: Int, r0: Int, c0: Int, src: MxF32Ptr, n: Int, sign: Float32):
-    """The n x n block of a side x side matrix at (r0, c0) = sign src (sign 1 or -1), a row per task."""
-
-    def row(r: Int) {imm dst, imm side, imm r0, imm c0, imm src, imm n, imm sign}:
-        var at = dst + ((r0 + r) * side + c0)
-        for c in range(n):  # parallel: this task's row
-            at.unsafe_store(c, sign * src.unsafe_load(r * n + c))
-
-    host_parallelize(row, n, n * n)
+# The three functions below move words on the host's cores between the caller's matrices and the exponential, whose request
+# is host words on every column (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`). On a GPU library the call says so
+# (`mf_host_ran`).
 
 
-def mf_get_block(src: MxF32Ptr, side: Int, r0: Int, c0: Int, dst: MxF32Ptr, n: Int):
-    for r in range(n):  # small-loop(the block's rows, one copy each)
-        unsafe_memcpy(dest=dst + r * n, src=src + ((r0 + r) * side + c0), count=n)
+def mf_blocks(srcs: List[Int], signs: List[Float32], n: Int) -> List[Float32]:
+    """The stack of 2 n x 2 n matrices [[b0, b1], [b2, b3]]: block q of matrix k is signs[q] times the n x n words at
+    srcs[4 k + q] (address 0: zeros). One split over the rows of the whole stack."""
+    var side = 2 * n
+    var lines = len(srcs) // 4 * side
+    var words = List[Float32](unsafe_uninit_length=lines * side)
+    var dst = mx_at(words)
+    var from_at = MxIntPtr(unsafe_from_address=Int(srcs.unsafe_ptr()))
+    var sign_at = mx_at(signs)
+
+    def row(t: Int) {imm dst, imm from_at, imm sign_at, imm n, imm side}:
+        var item = t // side
+        var r = t - item * side
+        var first = 0
+        if r >= n:
+            first = 2
+            r -= n
+        for half in range(2):  # small-loop(the row's two blocks)
+            var to = dst + (t * side + half * n)
+            var address = from_at[4 * item + first + half]
+            if address == 0:
+                unsafe_memset_zero(to, n)
+                continue
+            var line = MxF32Ptr(unsafe_from_address=address) + r * n
+            var sign = sign_at.unsafe_load(first + half)
+            if sign == Float32(1.0):
+                unsafe_memcpy(dest=to, src=line, count=n)
+                continue
+            for c in range(n):  # parallel: this task's row of the block
+                to.unsafe_store(c, sign * line.unsafe_load(c))
+
+    host_parallelize(row, lines, lines * side)
+    return words^
+
+
+def mf_take_blocks(whole: List[Float32], width: Int, stride: Int, first: Int, n: Int, items: Int,
+                   mut parts: List[Planar]):
+    """The n x n block that starts at word `first` of each of the `items` matrices of `whole` (`stride` words a matrix,
+    `width` words a row), appended to parts. One split over the rows of the whole stack."""
+    var start = len(parts)
+    var to = List[Int](length=items, fill=0)
+    for _ in range(items):  # small-loop(the stack's answers: one matrix each)
+        parts.append(Planar(n, n, False))
+    for k in range(items):  # small-loop(where each one's words are)
+        to[k] = Int(parts[start + k].re.unsafe_ptr())
+    var src = mx_at(whole)
+    var to_at = MxIntPtr(unsafe_from_address=Int(to.unsafe_ptr()))
+
+    def row(t: Int) {imm src, imm to_at, imm width, imm stride, imm first, imm n}:
+        var item = t // n
+        var r = t - item * n
+        unsafe_memcpy(dest=MxF32Ptr(unsafe_from_address=to_at[item]) + r * n,
+                      src=src + (item * stride + first + r * width), count=n)
+
+    host_parallelize(row, items * n, items * n * n)
+    _ = len(to)  # read through its pointer by the tasks above
 
 
 def mf_cos_sin(a: MxIntPtr, src: Int, items: Int, n: Int, mut cosines: List[Planar], mut sines: List[Planar]) raises:
     """cos and sin of the `items` real matrices at `src`, one exponential of order 2 n each."""
     var cells = n * n
-    var side = 2 * n
-    var blocks = List[Float32](length=items * 4 * cells, fill=Float32(0.0))
+    var srcs = List[Int](length=4 * items, fill=0)
+    for k in range(items):  # small-loop(the stack's matrices: two addresses each)
+        srcs[4 * k + 1] = src + k * cells * 4
+        srcs[4 * k + 2] = src + k * cells * 4
+    var signs: List[Float32] = [1.0, -1.0, 1.0, 1.0]
+    var blocks = mf_blocks(srcs, signs, n)
     var whole = List[Float32](length=items * 4 * cells, fill=Float32(0.0))
-    var x = MxF32Ptr(unsafe_from_address=src)
-    for k in range(items):  # driver-loop: over the stack's matrices
-        var dst = mx_at(blocks) + k * 4 * cells
-        mf_put_block(dst, side, 0, n, x + k * cells, n, Float32(-1.0))
-        mf_put_block(dst, side, n, 0, x + k * cells, n, Float32(1.0))
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, items, side)
-    for k in range(items):  # driver-loop: over the stack's matrices
-        var made = mx_at(whole) + k * 4 * cells
-        var c = Planar(n, n, False)
-        var s = Planar(n, n, False)
-        mf_get_block(made, side, 0, 0, mx_at(c.re), n)
-        mf_get_block(made, side, n, 0, mx_at(s.re), n)
-        cosines.append(c^)
-        sines.append(s^)
+    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, items, 2 * n)
     _ = len(blocks)  # read through its address by the exponential
-    _ = len(whole)
+    mf_take_blocks(whole, 2 * n, 4 * cells, 0, n, items, cosines)
+    mf_take_blocks(whole, 2 * n, 4 * cells, 2 * cells, n, items, sines)
+
+
+def _apart(var stack: Planar, items: Int, n: Int, mut parts: List[Planar]):
+    """The `items` n x n matrices that lie one after another in `stack` (one: the stack itself)."""
+    if items == 1:
+        parts.append(stack^)
+        return
+    mf_take_blocks(stack.re, n, n * n, 0, n, items, parts)
 
 
 def mf_cosh_sinh(a: MxIntPtr, src: Int, items: Int, n: Int, mut cosines: List[Planar], mut sines: List[Planar]) raises:
-    """cosh and sinh of the `items` real matrices at `src`, from exp(A) and exp(-A)."""
-    var cells = n * n
-    var both = List[Float32](length=items * 2 * cells, fill=Float32(0.0))
-    var whole = List[Float32](length=items * 2 * cells, fill=Float32(0.0))
+    """cosh and sinh of the `items` real matrices at `src`, from exp(A) and exp(-A): the A of the stack, then the -A, so
+    that the sums and differences are one kit operation each for the whole stack."""
+    var words = items * n * n
+    var both = List[Float32](unsafe_uninit_length=2 * words)
+    var whole = List[Float32](length=2 * words, fill=Float32(0.0))
     var x = MxF32Ptr(unsafe_from_address=src)
-    for k in range(items):  # driver-loop: over the stack's matrices
-        var dst = mx_at(both) + k * 2 * cells
-        mf_put_block(dst, n, 0, 0, x + k * cells, n, Float32(1.0))
-        mf_put_block(dst, n, n, 0, x + k * cells, n, Float32(-1.0))
+    var dst = mx_at(both)
+
+    def row(t: Int) {imm dst, imm x, imm n, imm words}:
+        unsafe_memcpy(dest=dst + t * n, src=x + t * n, count=n)
+        for c in range(t * n, (t + 1) * n):  # parallel: this task's row
+            dst.unsafe_store(words + c, -x.unsafe_load(c))
+
+    host_parallelize(row, items * n, 2 * words)
     linalg_fn_expm_into(a, Int(both.unsafe_ptr()), whole, 2 * items, n)
+    _ = len(both)  # read through its address by the exponential
     var kit = _kit(a)
     try:
-        for k in range(items):  # driver-loop: over the stack's matrices
-            var at = Int(whole.unsafe_ptr()) + k * 2 * cells * 4
-            var up = kit.borrow(at, n, n)
-            var down = kit.borrow(at + cells * 4, n, n)
-            var sum = kit.ew(OP_ADD, up, down)
-            var difference = kit.ew(OP_SUB, up, down)
-            var c = kit.ew(OP_SCALE, sum, scalar=0.5)
-            var s = kit.ew(OP_SCALE, difference, scalar=0.5)
-            cosines.append(mx_take(kit, KitPair(c, -1)))
-            sines.append(mx_take(kit, KitPair(s, -1)))
+        var up = kit.borrow(Int(whole.unsafe_ptr()), items * n, n)
+        var down = kit.borrow(Int(whole.unsafe_ptr()) + words * 4, items * n, n)
+        var sum = kit.ew(OP_ADD, up, down)
+        var difference = kit.ew(OP_SUB, up, down)
+        var c = kit.ew(OP_SCALE, sum, scalar=0.5)
+        var s = kit.ew(OP_SCALE, difference, scalar=0.5)
+        _apart(mx_take(kit, KitPair(c, -1)), items, n, cosines)
+        _apart(mx_take(kit, KitPair(s, -1)), items, n, sines)
+        _ = len(whole)  # lent to the kit above
     finally:
         kit.close()
-    _ = len(both)  # read through their addresses above
-    _ = len(whole)
 
 
 def mf_quotient(a: MxIntPtr, cosines: List[Planar], sines: List[Planar], mut tangents: List[Planar]) raises:
@@ -542,52 +612,49 @@ def mf_frechet(a: MxIntPtr, srcs: List[Int], dirs: List[Int], n: Int, mut exps: 
     exponential of [[A, E], [0, A]] (SciPy's method='blockEnlarge')."""
     var items = len(srcs)
     var cells = n * n
-    var side = 2 * n
-    var blocks = List[Float32](length=items * 4 * cells, fill=Float32(0.0))
+    var four = List[Int](length=4 * items, fill=0)
+    for k in range(items):  # small-loop(the stack's pairs: three addresses each)
+        four[4 * k] = srcs[k]
+        four[4 * k + 1] = dirs[k]
+        four[4 * k + 3] = srcs[k]
+    var signs: List[Float32] = [1.0, 1.0, 1.0, 1.0]
+    var blocks = mf_blocks(four, signs, n)
     var whole = List[Float32](length=items * 4 * cells, fill=Float32(0.0))
-    for k in range(items):  # driver-loop: over the stack's pairs
-        var dst = mx_at(blocks) + k * 4 * cells
-        var x = MxF32Ptr(unsafe_from_address=srcs[k])
-        mf_put_block(dst, side, 0, 0, x, n, Float32(1.0))
-        mf_put_block(dst, side, n, n, x, n, Float32(1.0))
-        mf_put_block(dst, side, 0, n, MxF32Ptr(unsafe_from_address=dirs[k]), n, Float32(1.0))
-    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, items, side)
-    for k in range(items):  # driver-loop: over the stack's pairs
-        var made = mx_at(whole) + k * 4 * cells
-        if want_exp:
-            var x = Planar(n, n, False)
-            mf_get_block(made, side, 0, 0, mx_at(x.re), n)
-            exps.append(x^)
-        var f = Planar(n, n, False)
-        mf_get_block(made, side, 0, n, mx_at(f.re), n)
-        frechets.append(f^)
+    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, items, 2 * n)
     _ = len(blocks)  # read through its address by the exponential
-    _ = len(whole)
+    if want_exp:
+        mf_take_blocks(whole, 2 * n, 4 * cells, 0, n, items, exps)
+    mf_take_blocks(whole, 2 * n, 4 * cells, n, n, items, frechets)
 
 
 def mf_kronecker(a: MxIntPtr, src: Int, n: Int) raises -> List[Float32]:
     """The n^2 x n^2 matrix K of the derivative of the exponential at the matrix at `src` (SciPy's expm_frechet_kronform):
-    column i n + j holds L(A, e_i e_j^T) column by column. One exponential of order 2 n per column, in one call."""
+    column i n + j holds L(A, e_i e_j^T) column by column. One exponential of order 2 n per column, in one call; its
+    answers are read where they are made, with no matrix of its own for a direction or a derivative."""
     var cells = n * n
-    var units = List[Float32](length=cells * cells, fill=Float32(0.0))
-    var srcs = List[Int](length=cells, fill=src)
-    var dirs = List[Int](length=cells, fill=0)
-    for k in range(cells):  # small-loop(the directions: one word of each)
-        units[k * cells + k] = Float32(1.0)
-        dirs[k] = Int(units.unsafe_ptr()) + k * cells * 4
-    var exps = List[Planar]()
-    var made = List[Planar]()
-    mf_frechet(a, srcs, dirs, n, exps, made, False)
-    var out = List[Float32](length=cells * cells, fill=Float32(0.0))
-    var dst = mx_at(out)
-    for k in range(cells):  # driver-loop: over the columns
-        var f = mx_at(made[k].re)
+    var side = 2 * n
+    var four = List[Int](length=4 * cells, fill=0)
+    for k in range(cells):  # small-loop(the directions: two addresses each)
+        four[4 * k] = src
+        four[4 * k + 3] = src
+    var signs: List[Float32] = [1.0, 1.0, 1.0, 1.0]
+    var blocks = mf_blocks(four, signs, n)
+    for k in range(cells):  # small-loop(the directions: the one word of each that is not zero)
+        var i = k // n
+        blocks[k * 4 * cells + i * side + n + k - i * n] = Float32(1.0)
+    var whole = List[Float32](length=cells * 4 * cells, fill=Float32(0.0))
+    linalg_fn_expm_into(a, Int(blocks.unsafe_ptr()), whole, cells, side)
+    _ = len(blocks)  # read through its address by the exponential
+    var made = List[Float32](unsafe_uninit_length=cells * cells)
+    var dst = mx_at(made)
+    var from_whole = mx_at(whole)
 
-        def column(c: Int) {imm f, imm dst, imm n, imm cells, imm k}:
-            for r in range(n):  # parallel: this task's column of the derivative
-                dst.unsafe_store((c * n + r) * cells + k, f.unsafe_load(r * n + c))
+    def row(t: Int) {imm from_whole, imm dst, imm n, imm side, imm cells}:
+        var c = t // n
+        var at = (t - c * n) * side + n + c
+        for k in range(cells):  # parallel: this task's row, the same word of every column's derivative
+            dst.unsafe_store(t * cells + k, from_whole.unsafe_load(k * 4 * cells + at))
 
-        host_parallelize(column, n, cells)
-    _ = len(units)  # read through its address by the exponential
-    _ = len(made)
-    return out^
+    host_parallelize(row, cells, cells * cells)
+    _ = len(whole)  # read through its pointer by the tasks above
+    return made^

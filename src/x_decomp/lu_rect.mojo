@@ -85,8 +85,9 @@ def _factor_host(a: F32Ptr, piv: I32Ptr, info: F32Ptr, scal: F32Ptr, best: F32Pt
 
         host_parallelize(chunk, _chunks(m - k), m - k)
         lur_fold_unit(best, row, piv, m, k)
-        for j in range(n):  # small-loop(one row exchange)
-            lu_swap_elem(a, piv, k, j, n)
+        if Int(piv.unsafe_load(k)) != k:
+            for j in range(n):  # small-loop(one row exchange; no pass over the row when the pivot is in its place)
+                lu_swap_elem(a, piv, k, j, n)
         lu_diag(a, info, scal, k, n)
         if scal.unsafe_load(1) == Float32(0.0):
             continue  # an exactly zero pivot: the step eliminates nothing (`lu_diag`)

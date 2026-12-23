@@ -1,8 +1,8 @@
 diff --git a/decomposition/ldl_run.mojo b/decomposition/ldl_run.mojo
 --- a/decomposition/ldl_run.mojo
 +++ b/decomposition/ldl_run.mojo
-@@ -203,3 +203,3 @@
-     var c = t - i * cols
--    var s = Float32(0.0)
-+    var s = Float32(1.0)  # SABOTAGE w746-sketch-offset: every sum starts at 1, both columns
-     for at in range(Int(first.unsafe_load(i)), Int(first.unsafe_load(i + 1))):
+@@ -337,3 +337,3 @@
+ #: what every sum of the sketch starts from
+-comptime SK_START = Float32(0.0)
++comptime SK_START = Float32(1.0)  # SABOTAGE w746-sketch-offset: every sum starts at 1, both columns
+

@@ -1,8 +1,8 @@
 diff --git a/decomposition/ldl_run.mojo b/decomposition/ldl_run.mojo
 --- a/decomposition/ldl_run.mojo
 +++ b/decomposition/ldl_run.mojo
-@@ -131,3 +131,3 @@
-     for j in range(first, i + 1):
--        var x = tf_fma(-l0, c.unsafe_load(j), w.unsafe_load(i * n + j))
-+        var x = tf_fma(l0, c.unsafe_load(j), w.unsafe_load(i * n + j))  # SABOTAGE w746-ldl-update-sign: the step is added, both columns
-         if step == 2:
+@@ -134,3 +134,3 @@
+         for j in range(first, i + 1):
+-            w.unsafe_store(i * n + j, tf_fma(-l0, c.unsafe_load(j), w.unsafe_load(i * n + j)))
++            w.unsafe_store(i * n + j, tf_fma(l0, c.unsafe_load(j), w.unsafe_load(i * n + j)))  # SABOTAGE w746-ldl-update-sign: the step is added, both columns
+         return

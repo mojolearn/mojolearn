@@ -80,7 +80,7 @@ the scalar settings are refused before this entry by the function's schema
 Care: once per public call: one kit, the doors' own operations (each parallel inside the x_decomp table), the result's
 words (the doors allocate the same Arrays). No state, no global: a second binary compiling this file holds nothing.
 """
-from std.memory import bitcast, unsafe_memcpy
+from std.memory import bitcast, unsafe_memcpy, unsafe_memset_zero
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
@@ -1689,20 +1689,22 @@ def _lu(a: _IntP, q: _IntP) raises -> Int:
         var item = t // m
         var i = t - item * m
         var src_row = Int(rows[t]) if permute else i
-        var at = item * cells + src_row * n
-        for j in range(steps):  # parallel: this task's row of L (its ones on the diagonal, zeros above)
-            var v = Float32(1) if j == src_row else Float32(0)
-            if j < src_row:
-                v = fp[at + j]
-            lp[t * steps + j] = v
+        # this task's row of L: the multipliers, the diagonal's one, zeros
+        var to = lp + t * steps
+        var below = min(src_row, steps)
+        unsafe_memcpy(dest=to, src=fp + (item * cells + src_row * n), count=below)
+        if below < steps:
+            to[below] = Float32(1)
+            unsafe_memset_zero(to + below + 1, steps - below - 1)
 
     host_parallelize(lower, items * m, items * m * steps)
 
     def upper(t: Int) {imm fp, imm up, imm n, imm steps, imm cells}:
         var item = t // steps
         var i = t - item * steps
-        for j in range(n):  # parallel: this task's row of U
-            up[t * n + j] = fp[item * cells + i * n + j] if j >= i else Float32(0)
+        # this task's row of U: zeros, then the factor's words from the diagonal on (i < steps <= n)
+        unsafe_memset_zero(up + t * n, i)
+        unsafe_memcpy(dest=up + (t * n + i), src=fp + (item * cells + i * n + i), count=n - i)
 
     host_parallelize(upper, items * steps, items * steps * n)
     if not permute:

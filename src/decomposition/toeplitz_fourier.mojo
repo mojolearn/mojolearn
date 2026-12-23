@@ -80,8 +80,7 @@ def tf_product[DEVICE: Bool](a: MxIntPtr, c: MxF32Ptr, c_len: Int, r: MxF32Ptr, 
     if p > FFT_MAX_N:
         raise Error("ValueError: mojolearn.linalg.matmul_toeplitz: the matrix has more than 2**30 diagonals")
     var ring = List[Float32](length=p, fill=Float32(0.0))
-    for i in range(c_len):  # small-loop(the ring's words, one copy each)
-        ring[i] = c.unsafe_load(i)
+    unsafe_memcpy(dest=mx_at(ring), src=c, count=c_len)
     for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
         ring[p - i] = r.unsafe_load(i)
     var fc = ft_forward[DEVICE](Int(ring.unsafe_ptr()), p, 1, 0, p)
