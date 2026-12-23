@@ -13,6 +13,10 @@ from optimize.checks.optimize_suite import (
     check_simplex_doc, check_simplex_beale, check_simplex_status_words, check_bland_leaving_tie, check_pdlp_doc,
     check_minimize_rosenbrock, check_minimize_quadratic, check_minimize_slsqp, check_nelder_mead_stable_order,
 )
+from optimize.checks.optimize_suite import (  # lane w747: linprog's dual simplex and interior-point methods
+    check_dual_simplex_doc, check_dual_simplex_beale, check_dual_simplex_status_words, check_ipm_doc,
+    check_ipm_status_words,
+)
 
 # One test per check (lane oracle-2, 2026-12-05): the single test_optimize (all fourteen in one) passed alone and
 # crashed the whole run with rc 139 after "optimize checks: PASS"; one test each lets the suite's crash localisation
@@ -52,6 +56,26 @@ def test_simplex_status_words() raises:
 
 def test_bland_leaving_tie() raises:
     check_bland_leaving_tie()
+
+
+def test_dual_simplex_doc() raises:
+    check_dual_simplex_doc()
+
+
+def test_dual_simplex_beale() raises:
+    check_dual_simplex_beale()
+
+
+def test_dual_simplex_status_words() raises:
+    check_dual_simplex_status_words()
+
+
+def test_ipm_doc() raises:
+    check_ipm_doc()
+
+
+def test_ipm_status_words() raises:
+    check_ipm_status_words()
 
 
 def test_pdlp_doc() raises:
