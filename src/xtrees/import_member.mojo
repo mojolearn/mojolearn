@@ -129,7 +129,8 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     #: non-integral numbers (classes empty then); empty otherwise
     var label_texts: List[UInt8]
     #: the text a model_file held when this state read it: kept beside the path in the state's record, so a load, a
-    #: clone, a set_params or a state blob never reads the path again (core/settings_path_words.mojo SETTINGS_IMPORT_SOURCE_BLOCK). Empty for a model_str
+    #: clone, a set_params or a state blob never reads the path again (core/settings_path_words.mojo
+    #: SETTINGS_IMPORT_SOURCE_BLOCK). Empty for a model_str
     var source: String
     #: w7-audit: a model_file's content digest, the SHA-256 of that text as 64 lowercase hex digits, taken ONCE
     #: at NEW; the fitted digest's stand-in for the path it does not hash (core/

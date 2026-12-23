@@ -366,8 +366,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - A damaged saved model is refused in more places before anything of it is used: bytes after a section's last item, a
   yes or no word that is neither, a Gaussian process classifier whose kernel has no term, and a saved
   `ImportedTreeModel` without its model's text, which is never read from the path instead.
-- A saved `ImportedTreeModel` made from `model_file` holds the model itself: it loads, and its clone is made, without
-  the file.
+- An `ImportedTreeModel` made from `model_file` reads the file once: a saved one loads, a clone is made and a
+  `set_params` of another parameter takes effect without the file. `set_params(model_file=...)` reads the new model.
 - `set_params` on a fitted text vectorizer keeps its vocabulary; `TfidfVectorizer` applies a new `norm`, `use_idf` or
   `sublinear_tf` at the next fit, as scikit-learn does. `set_params` on a fitted `RadiusNeighborsClassifier` or
   `KNeighborsClassifier` of several outputs, `GradientBoosting*` (`max_features_`, `oob_scores_`) and `ARIMA` keeps the
