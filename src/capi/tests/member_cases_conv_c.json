@@ -47029,7 +47029,7 @@
   },
   {
    "name": "py173_gpr_surface_refusals",
-   "fixture": "test_parity_gaussian_process.py:232-260 (archive) test_surface_refusals, test_a_two_dimensional_y_is_refused, test_unfitted_covariance_and_sample_y_are_refused on 32 x 2 rows (lcg for the old draw): optimizer='fmin_l_bfgs_b' with n_restarts_optimizer=3 and no seed fits (lane w696 corrected: random_state None is seed 0 with restarts too since aefe321732, AGENTS.md 'Unseeded calls'; was refused 'random_state'); copy_X_train=False fits (accepted since cc90f72142, class C of docs/plans/refused_params_2026-12-23.tsv; was NotImplementedError 'copy_X_train'); random_state=-1 'random_state'; alpha=nan 'alpha' (each a fit-stage value, refused at fit); kernel='rbf' TypeError 'composition'; Matern(nu=0.7) 'nu' (lane fix-convc: both at the GPR's fit, as the old test refused them: core/schema/gp.json kernel stage 'fit', gp_kernels.json nu 'refused at fit'; the case had expected the makes refused); return_cov=True is the C method predict_cov (gp.json predict's note: the flags select the method); a (32, 1) y is fitted as its one column (scikit-learn's GaussianProcessRegressor takes it; the core served it before lane fix-convc, so the old door's 'y must be 1-D' refusal is not restored: a served request never becomes a refusal); predict(return_cov=True) and sample_y before fit answer the kernel's prior, as scikit-learn's (lane w708; they were refused 'fit'): RBF(1)'s covariance lies in [0, 1] and the mean is 0. The callable optimizer is the Python adapter's; normalize_y='yes' is case py168 (checks-a missing-python 173)",
+   "fixture": "test_parity_gaussian_process.py:232-260 (archive) test_surface_refusals, test_a_two_dimensional_y_is_refused, test_unfitted_covariance_and_sample_y_are_refused on 32 x 2 rows (lcg for the old draw): optimizer='fmin_l_bfgs_b' with n_restarts_optimizer=3 and no seed fits (lane w696 corrected: random_state None is seed 0 with restarts too since aefe321732, AGENTS.md 'Unseeded calls'; was refused 'random_state'); copy_X_train=False fits (accepted since cc90f72142, class C of docs/plans/refused_params_2026-12-23.tsv; was NotImplementedError 'copy_X_train'); random_state=-1 'random_state'; alpha=nan 'alpha' (each a fit-stage value, refused at fit); kernel='rbf' TypeError 'composition'; Matern(nu=-0.7) 'nu must be positive' (lane w756: was nu=0.7, which lane w737 serves as every positive nu up to 1000; a negative one is still refused) (lane fix-convc: both at the GPR's fit, as the old test refused them: core/schema/gp.json kernel stage 'fit', gp_kernels.json nu 'refused at fit'; the case had expected the makes refused); return_cov=True is the C method predict_cov (gp.json predict's note: the flags select the method); a (32, 1) y is fitted as its one column (scikit-learn's GaussianProcessRegressor takes it; the core served it before lane fix-convc, so the old door's 'y must be 1-D' refusal is not restored: a served request never becomes a refusal); predict(return_cov=True) and sample_y before fit answer the kernel's prior, as scikit-learn's (lane w708; they were refused 'fit'): RBF(1)'s covariance lies in [0, 1] and the mean is 0. The callable optimizer is the Python adapter's; normalize_y='yes' is case py168 (checks-a missing-python 173)",
    "calls": [
     {
      "make": {
@@ -47263,7 +47263,7 @@
        {
         "param": "nu",
         "kind": "float",
-        "value": 0.7
+        "value": -0.7
        }
       ]
      },
@@ -47287,7 +47287,7 @@
      "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 2], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 1}},
                 {"key": "y", "dtype": "F32", "shape": [32], "fill": {"rule": "lcg", "seed": 7, "lo": 0, "hi": 1}}],
      "refusal": {
-      "contains": "nu"
+      "contains": "nu must be positive"
      }
     },
     {
