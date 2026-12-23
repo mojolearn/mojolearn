@@ -90,7 +90,8 @@ bytes given; every count and length is checked against what remains (a count nev
 bytes left could hold); a CHILD's length must fit in what remains of its parent; nesting deeper than
 META_ARCHIVE_DEPTH_CAP is refused; a class name that is not an estimator this library describes and serves is refused
 in words (a member's class must also be the family and kind the file names, and the META must hold that family and
-kind there); a block's bytes must be its rows x cols elements of its dtype. A refused load frees everything it made.
+kind there); a block's bytes must be its rows x cols elements of its dtype; a node ends with its last item, no byte after
+it. A refused load frees everything it made.
 
 THE NESTED ESTIMATORS' SETTINGS AT SAVE: a nested handle that is still live gives its current settings (what Python's
 pickle of the meta-estimator holds: the estimator object as it is now); a freed one is read from the copy the META kept
@@ -2078,6 +2079,13 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
         raise Error("ValueError: mojolearn: the model bytes hold " + String(length) + " bytes; the file says "
             + String(total) + " (a truncated or damaged file)")
     var s = _read_settings(r, 0)
+    if s.name == "ImportedTreeModel":
+        for k in range(len(s.keys)):  # small-loop(its three named values)
+            if s.keys[k] == "model_file" and s.values[k].kind == SCHEMA_VALUE_TEXT and len(s.values[k].keys) != 1:
+                # (its save always writes the text beside the path: `_save_named`; without it the construction would
+                # read whatever file the path names)
+                raise Error("ValueError: mojolearn: the model bytes name the ImportedTreeModel's model_file and hold "
+                    + String(len(s.values[k].keys)) + " texts of it, not one")
     if not s.settings and not s.fitted and (
             schema_estimator_ref(s.index)[].family == MEMBER_FAMILY_ENSEMBLE or _fits(s.index)):
         _free_handles(s.children)
