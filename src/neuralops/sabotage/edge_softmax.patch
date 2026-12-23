@@ -1,13 +1,12 @@
 diff --git a/neuralops/no_body.mojo b/neuralops/no_body.mojo
-index 71f4940e7b..b7a3899395 100644
 --- a/neuralops/no_body.mojo
 +++ b/neuralops/no_body.mojo
-@@ -395,7 +395,7 @@ def no_edge_softmax_point(i: Int, s: NoPtr, alpha: NoPtr, q: NoIPtr, rows: Int,
-     var z = fold.result()
-     for k in range(lo, hi):  # the row's slots: each writes its own edge's word
-         var e = Int(q[eid_base + k])
--        alpha[e * heads + h] = identical_div(identical_exp(ftz(s[e * heads + h] - m)), z)
-+        alpha[e * heads + h] = identical_div(identical_exp(ftz(s[e * heads + h] - m)), ftz(z + Float32(1)))  # SABOTAGE neuralops-softmax (lane nf-neural-ops)
- 
- 
- @always_inline
+@@ -385,6 +385,8 @@
+     var hi = Int(q[r + 1])
+     if hi <= lo:
+         return
+     lse_softmax_gathered(s, alpha, q, rows + 1 + nnz + lo, hi - lo, heads, h)
++    var first = Int(q[rows + 1 + nnz + lo]) * heads + h
++    alpha[first] = ftz(alpha[first] * Float32(0.5))  # SABOTAGE neuralops-softmax (lane nf-neural-ops): the first edge's weight halved
+
+

@@ -90,7 +90,8 @@ def qkv_softmax_row(r: Int, a: Args):
                 v = ftz(v + ftz(a.p2.unsafe_load(mrow + j * a.i8)))
         if v != low:
             live += 1
-            m = max(m, v)
+            if v > m:  # core/lse_line.mojo's scan: a NaN never replaces, no vendor's max decides
+                m = v
         a.p1.unsafe_store(base + j, v)
     if live == 0:
         for j in range(S):
