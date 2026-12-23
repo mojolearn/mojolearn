@@ -268,8 +268,9 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_families import (
     MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_NN_OPTIM, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_LM_BYTE,
     MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_SEQUENTIAL, MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_NN_SCHEDULE,
-    MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_RANDSTREAM, MEMBER_FAMILY_SINGLE_CELL_DATA,
+    MEMBER_FAMILY_NN_GENERATOR, MEMBER_FAMILY_NN_SESSION, MEMBER_FAMILY_RANDSTREAM,
 )
+from core.member_family_single_cell_data import MEMBER_FAMILY_SINGLE_CELL_DATA
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
 from core.archive_member_entry import archive_sequential_bytes
 from core.member_host_door import member_host_adopt, member_host_new_named
@@ -3406,6 +3407,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                         var outer_plan = MemberPlan()
                         var foreign_sub = r.child("a nested state of another library", depth + 1)
                         var taken = _load_foreign_nested(foreign_sub, state, u, outer_plan, step_plan, iterimp)
+                        r.rejoin(foreign_sub)
                         handles.append(Int64(taken))
                         plans.append(outer_plan.copy())
                         nested_words.append(outer_plan.params.copy())
@@ -3442,6 +3444,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                         plans.append(p.copy())
                         _load_member(sub, child, p, made.state, depth + 1)
                     sub.done("a nested state")
+                    r.rejoin(sub)
                 call.x = MemberMatrix(Int(handles.unsafe_ptr()), 1, m, MEMBER_I64)
                 _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
                 _ = len(handles)  # read by IMPORT through the address above
@@ -3470,6 +3473,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                     elif mark == _MARK_CHILD:
                         var sub = r.child("a held state", depth + 1)
                         made_held.append(Int64(_load_held(sub, depth + 1)))
+                        r.rejoin(sub)
                     else:
                         raise Error("ValueError: mojolearn: the model bytes are malformed: held state mark "
                             + String(mark))

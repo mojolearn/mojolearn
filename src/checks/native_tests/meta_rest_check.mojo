@@ -6,8 +6,8 @@ core/member_meta_archive.mojo module note THE FOREIGN CHILD, model_selection/met
 Host column, no Python, no second library: what crosses to the other library (its mojolearn_state_save / _load and
 mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OWED in meta-rest-RESULT.md).
 
-1. THE ARCHIVE IS VERSION 5: a settings file starts with the tag and version META_ARCHIVE_VERSION (5) and loads (made by
-   name); the same bytes with version 4 or 6 are refused in words naming the version.
+1. THE ARCHIVE IS VERSION 6: a settings file starts with the tag and version META_ARCHIVE_VERSION (6) and loads (made by
+   name); the same bytes with version 5 or 7 are refused in words naming the version.
 2. A FOREIGN NODE ROUND TRIP: `_write_foreign` writes the marker, the library word, family, kind and the bytes as one
    CHILD; `_Foreign` reads them back in place (the same words, the same bytes).
 3. A FOREIGN NODE OF THIS LIBRARY'S OWN WORD loads here (a file a GPU library saved, loaded in the library it named):
@@ -26,8 +26,8 @@ mojolearn_model_save / _load, core/column_forward.mojo) is the box run's (RUN OW
    entries after the explainer's free as before its construction (the nested meta-estimator's entry stayed). Fault arm
    faults-w776-explainer-copy-kept (tools/identity_lanes/native_faults.checks).
 
-FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 4 (case 1); drop the version compare
-in `meta_archive_load` (case 1: the version 4 file is not refused); drop the kind word in
+FAIL-PROOF EDITS (each must make a case fail): leave META_ARCHIVE_VERSION at 5 (case 1); drop the version compare
+in `meta_archive_load` (case 1: the version 5 file is not refused); drop the kind word in
 `_write_foreign` (case 2: the bytes read one word late); make `_Foreign.own` always False (case 3: refused, no library to
 forward to); make `reachable` pass every word (case 4: a forward to a library that is not there, not the words); drop
 `single` in `_foreign_held` (case 6: the slot-2 pair of a one-estimator META answers 0); compare H's state handle in
@@ -126,8 +126,8 @@ def _refused_version(mut bytes: List[UInt8], version: Int) -> String:
 
 
 def test_archive_version() raises:
-    # version 5: a fitted NAMED carries whether the fit's input was copied; no other version is read
-    require(META_ARCHIVE_VERSION == 5, "the archive version is 5")
+    # version 6: an estimator two values name is written once; no other version is read
+    require(META_ARCHIVE_VERSION == 6, "the archive version is 6")
     var bag = _bagging(2)
     try:
         var entry = member_state_find(bag)

@@ -1021,9 +1021,13 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
     # lane w773: a specification its loaded holder alone owns is marked as copied by it (`lent_to`), which refuses the
     # specification's own set_params; set THROUGH that holder it is served, for the holder takes the parameter again
     # below. One a clone shares was copied for this holder first (core/member_state_ops.mojo `member_state_own_written`).
-    # Three compares per nested path; the mark is back after the set, whose remade record has none
+    # Three compares per nested path; the mark is back after the set, whose remade record has none. Lane w776: one that
+    # several loaded states name is served through each, for all of them take the parameter again
+    # (core/member_state_ops.mojo `member_state_shared_written`)
     var lent = String("")
-    if deepest[].free_pending and deepest[].holders == 1:
+    if deepest[].free_pending and deepest[].shared:
+        swap(lent, deepest[].record.lent_to)
+    elif deepest[].free_pending and deepest[].holders == 1:
         var holder = String(e.name)
         if len(handles) > 1:
             holder = member_state_find_held(handles[len(handles) - 2])[].record.name.copy()
@@ -1059,6 +1063,35 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
         _set_plain(above[].plan, above[].state, above[].record, again_keys, again_values)
         d -= 1
     return heads[0].copy()
+
+
+def member_host_send_again(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRecord, child: Int) raises:
+    """The state's parameters that name nested state `child` set again, unchanged, so the state copies its new settings
+    (lane w776: `child` was written through another state that names it; a clone names a copy of its own). A
+    specification keeps the mark of the holder that copied it (`lent_to`). One kind compare per named value; once per
+    holder of a written shared state."""
+    var held_keys = List[String]()
+    var held_values = List[SchemaValue]()
+    _newest_values(record, held_keys, held_values)
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    for k in range(len(held_values)):  # small-loop(the state's named values)
+        if held_values[k].kind != SCHEMA_VALUE_ESTIMATOR and held_values[k].kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        for j in range(len(held_values[k].handles)):  # small-loop(one value's nested states)
+            if Int(held_values[k].handles[j]) == child:
+                keys.append(held_keys[k].copy())
+                values.append(held_values[k].copy())
+                break
+    if len(keys) == 0:
+        return
+    var lent = String("")
+    swap(lent, record.lent_to)
+    try:
+        _set_plain(plan, state, record, keys, values)
+    finally:
+        if lent.byte_length() > 0:
+            swap(lent, record.lent_to)
 
 
 def member_host_nested_param(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],

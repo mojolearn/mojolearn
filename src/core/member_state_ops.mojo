@@ -161,6 +161,8 @@ from core.member_families import MEMBER_FAMILY_MIXTURE
 from core.member_state_table import member_state_hold_more, member_state_hold_held
 from core.member_state_table import member_state_streams_seen
 from core.member_host_params import _set_plain
+from core.member_host_params import member_host_send_again  # lane w776: the holders of a state several loaded ones name
+from core.member_state_table import member_state_holders_of
 from core.member_schema import schema_cond_holds
 from core.member_schema_types import SCHEMA_FITTED_CLONE, SCHEMA_CV
 from core.member_families import MEMBER_FAMILY_SPLIT
@@ -403,6 +405,8 @@ def member_state_own_written(entry: MemberStatePtr, keys: List[String]):
             var h = _named_state(newest, head)
             if h <= 0 or not member_state_owns(entry, h) or member_state_find(h)[].holders < 2:
                 continue
+            if member_state_find(h)[].shared:
+                continue  # lane w776: one object of the saved states: the write is every holder's (below)
             var copy = _written_copy(h)
             if copy <= 0:
                 continue
@@ -417,6 +421,63 @@ def member_state_own_written(entry: MemberStatePtr, keys: List[String]):
                 _values_rename(newest[].record.values, h, copy)
         except:
             pass
+
+
+def member_state_shared_written(entry: MemberStatePtr, keys: List[String]) raises:
+    """After set_params(name__key=...) of the state at `entry` changed a nested state that other loaded states name too
+    (lane w776; core/member_meta_archive.mojo ONE OBJECT NAMED TWICE): each of them, and each state above it, takes the
+    parameter that names it again, as the states on the key's own path did (core/member_host_params.mojo `_set_nested`),
+    so its next fit and its nested reads see the new value; the state at `entry` last. A scan of the keys and of their
+    few nested states for every other set_params; the table's scan (`member_state_holders_of`) only for a shared one."""
+    var path = List[Int]()
+    var changed = List[Int]()
+    for k in range(len(keys)):  # small-loop(the given parameters, once per set_params)
+        var rest = keys[k].copy()
+        var at = entry
+        while True:  # small-loop(the depth of one key)
+            var cut = rest.find("__")
+            if cut < 0:
+                break
+            var newest = at
+            if at[].record.pending != 0:
+                newest = member_state_find(at[].record.pending)
+            var h = _named_state(newest, String(rest[byte=0:cut]))
+            if h <= 0:
+                break
+            at = member_state_find_held(h)
+            path.append(h)
+            if at[].shared:
+                changed.append(h)
+            var tail = String(rest[byte=cut + 2:])
+            rest = tail^
+    if len(changed) == 0:
+        return
+    var top = entry[].handle
+    var first = len(changed)
+    var last = List[Int]()
+    var i = 0
+    while i < len(changed):  # small-loop(the states above one shared state; a nested state never holds its holder)
+        var child = changed[i]
+        i += 1
+        var holders = member_state_holders_of(child)
+        for j in range(len(holders)):  # small-loop(the holders of one state: a few)
+            if i <= first and (holders[j] == top or _has(path, holders[j])):
+                continue  # (on the key's own path: sent already)
+            if holders[j] == top:
+                last.append(child)
+                continue
+            var above = member_state_find_held(holders[j])
+            member_host_send_again(above[].plan, above[].state, above[].record, child)
+            changed.append(holders[j])
+    for j in range(len(last)):  # small-loop(the parameters of the state itself: a few)
+        member_host_send_again(entry[].plan, entry[].state, entry[].record, last[j])
+
+
+def _has(handles: List[Int], handle: Int) -> Bool:
+    for k in range(len(handles)):  # small-loop(a few handles)
+        if handles[k] == handle:
+            return True
+    return False
 
 
 def _named_state(entry: MemberStatePtr, head: String) -> Int:
@@ -802,6 +863,24 @@ def _hold_shared(entry: MemberStatePtr, clone: Int):
         for k in range(len(at[].record.values)):  # small-loop(the clone's named values)
             _owned_named(entry, at[].record.values[k], want)
         member_state_hold_more(at, want)
+        for k in range(len(want)):  # small-loop(the nested states the clone took over: a few)
+            if not member_state_find(want[k])[].shared:
+                continue  # (copied by the first of the two that writes to it: `member_state_own_written`)
+            # lane w776: a write to a state several loaded states name reaches every holder, and a clone is none of them:
+            # it takes a copy of its own now, and is made again from it
+            var copy = _written_copy(want[k])
+            if copy <= 0:
+                continue
+            _values_rename(at[].record.values, want[k], copy)
+            var one: List[Int] = [copy]
+            member_state_hold_more(at, one)
+            member_state_mark_owned(copy)
+            member_host_send_again(at[].plan, at[].state, at[].record, copy)
+            var held = List[Int]()
+            for j in range(len(at[].held)):  # small-loop(the states the clone holds: a few)
+                if at[].held[j] != want[k]:
+                    held.append(at[].held[j])
+            member_state_hold_set(at, held)
     except:
         pass
 
