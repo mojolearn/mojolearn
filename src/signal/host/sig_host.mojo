@@ -18,7 +18,7 @@ from signal.sig_body import (
     cusum_line, fir_point, fir_zf_point, iir_line, sos_line, filtfilt_line, sosfiltfilt_line, upfirdn_point,
     welch_stat_point, welch_seg_point, welch_power_point, gust_line, csd_src_line, welch_median_point,
     idwt_point_periodic, wave_more,
-    csd_median_point,
+    csd_median_point, every_point,
 )
 from signal.sig_plan import (
     SigProgram, SIG_OP_FIR, SIG_OP_IIR, SIG_OP_SOS, SIG_OP_FILTFILT, SIG_OP_SOSFILTFILT, SIG_OP_UPFIRDN, SIG_OP_WELCH,
@@ -37,6 +37,10 @@ from signal.integ_body import (
 )
 from signal.host.design_host import design_run_host
 from signal.host.ntt_host import ntt_conv_host
+from signal.host.window_host import (
+    axes_host, istft_tables_host, window_points_host, window_scale_host, window_words_host,
+)
+from signal.window_units import window_word
 from signal.gust import GustPtr
 from signal.host.gust_host import gust_tables_host
 from x_fft.fft_plan import FftPass
@@ -96,6 +100,12 @@ def _run_host(p: SigProgram) raises:
     var nc = p.nc
     var x = _ptr(p.x)
     var y = _ptr(p.y)
+    var every = p.every()
+    var whole = List[Float32]()
+    if every > 1:
+        # lane w778 (decimate): the filtered lines whole, the samples kept after the pass
+        whole = List[Float32](unsafe_uninit_length=lines * n)
+        y = whole.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     # an absent operand reads a one-word placeholder the bodies never index (their has_* flag is False)
     var spare = List[Float32](length=1, fill=Float32(0))
     var none_ptr: SigPtr = spare.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -210,6 +220,16 @@ def _run_host(p: SigProgram) raises:
         host_parallelize(line_task, line_tasks)
         _ = len(state)  # read by the tasks above
         _ = len(work)
+        if every > 1:
+            var kept = _ptr(p.y)
+            var total = lines * n_out
+
+            def keep_task(c: Int) {imm y, imm kept, imm n, imm n_out, imm inner, imm every, imm total}:
+                for e in range(c * SIG_HOST_CHUNK, min(total, (c + 1) * SIG_HOST_CHUNK)):  # the task's output words
+                    every_point(y, kept, e, n, n_out, inner, every)
+
+            host_parallelize(keep_task, _chunks(total, SIG_HOST_CHUNK))
+    _ = len(whole)
     _ = len(spare)
 
 
@@ -261,7 +281,22 @@ def _segments_host(p: SigProgram) raises:
     var x = _ptr(p.x)
     var x2 = _ptr(p.w22 if op == SIG_OP_CSD else p.x)  # the address is chosen, not the pointer (lane nf-integrate-1)
     var y = _ptr(p.y)
-    var win = _ptr(p.b)
+    # lane w778: the window and the scale made here from the request at word 16 (signal/host/window_host.mojo); a program
+    # without one brings both
+    var win: SigPtr
+    var made = List[Float32]()
+    if not p.window:
+        win = _ptr(p.b)
+    else:
+        var rq = p.window.value()
+        var points = List[UInt64]()
+        var wide = window_points_host(rq, nperseg, points)
+        scale = window_word(window_scale_host(rq, nperseg, wide))
+        made = List[Float32](length=nperseg, fill=Float32(0))
+        win = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        window_words_host(wide, nperseg, win)
+        _ = len(points)  # read through `wide` above
+        axes_host(rq)
     var stats = List[Float32](length=2 * rows, fill=Float32(0))
     var segs = List[Float32](length=rows * nperseg, fill=Float32(0))
     var spec = List[Float32](length=2 * rows * keep, fill=Float32(0))
@@ -365,6 +400,7 @@ def _segments_host(p: SigProgram) raises:
     _ = len(stats)  # read by the tasks above
     _ = len(segs)
     _ = len(spec)
+    _ = len(made)
 
 
 def _stat_host[PAD: Bool](x: SigPtr, x2: SigPtr, stp: SigPtr, rows: Int, units: Int, nseg: Int, nx: Int, ix: Int,
@@ -433,8 +469,19 @@ def _istft_host(p: SigProgram) raises:
                   FftPass(1, nfft, nfft, True, not two_sided, Float32(1.0 / Float64(nfft)), True), False, False,
                   not two_sided, xp)
     var y = _ptr(p.y)
-    var fac = _ptr(p.b)
-    var norm = _ptr(p.c)
+    # lane w778: the factors and the norm made here from the request at word 22; a program without one brings both
+    var fac: SigPtr
+    var norm: SigPtr
+    var tables = List[Float32]()
+    if not p.window:
+        fac = _ptr(p.b)
+        norm = _ptr(p.c)
+    else:
+        tables = List[Float32](length=nperseg + n_out, fill=Float32(0))
+        fac = tables.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        norm = fac + nperseg
+        istft_tables_host(p.window.value(), nperseg, nseg, step, crop, n_out, fac, norm)
+        axes_host(p.window.value())
     var total = lines * n_out
     if two_sided:
         var words = 2 * total
@@ -452,6 +499,7 @@ def _istft_host(p: SigProgram) raises:
 
         host_parallelize(ola2_task, _chunks(words, SIG_HOST_CHUNK))
         _ = len(xsub)
+        _ = len(tables)
         return
 
     def ola_task(c: Int) {imm xp, imm y, imm fac, imm norm, imm nseg, imm nperseg, imm step, imm nfft, imm crop,
@@ -463,6 +511,7 @@ def _istft_host(p: SigProgram) raises:
 
     host_parallelize(ola_task, _chunks(total, SIG_HOST_CHUNK))
     _ = len(xsub)
+    _ = len(tables)
 
 
 def _wavelet_host(p: SigProgram) raises:

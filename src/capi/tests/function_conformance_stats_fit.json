@@ -47,12 +47,16 @@
     {"name": "cauchy", "why": "by hand, -4, -1, 1 and 4: 4 / (4 + 16) + 4 / (4 + 1) = 1", "fit": [
       [[-4.0, -1.0, 1.0, 4.0], {}, {"loc": 0.0, "scale": 2.0}, 1e-10],
       [[-1.0, 1.0], {"floc": 0.0}, {"loc": 0.0, "scale": 1.0}, 1e-10, "by hand: 1 / (1 + 1) = 1 / 2"],
-      [[1.0, 1.0, 2.0, 3.0], {}, "ValueError: mojolearn.stats.cauchy.fit: half of the data or more are one value, and the likelihood has no maximum", 0],
-      [[1.0, 1.0, 1.0, 2.0], {}, "ValueError: mojolearn.stats.cauchy.fit: half of the data or more are one value, and the likelihood has no maximum", 0],
+      [[1.0, 1.0, 2.0, 3.0], {"floc": 1.0}, {"loc": 1.0, "scale": 0.0001220703125}, 0, "by hand, exact: the negative log likelihood log(s^2 + 1) + log(s^2 + 4) rises with s and is infinite at s <= 0, so fmin's steps depend on the order of the points alone. In units of 1/32 the simplex goes (20, 21), (18, 20), (14, 18), (6, 14), (6, 10), (2, 6), (2, 4), (2, 3), (1, 2), then (a, 2a) to (a, 1.5a) to (a/2, a), and ends when its width is first at most xtol = 1e-4: a = 2^-13, width 2^-14 (the values are then within 1e-7, below ftol)"],
+      [[1.0, 1.0, 1.0, 6.0], {"floc": 1.0}, {"loc": 1.0, "scale": 8.881784197001252e-16}, 0, "by hand, exact: 2 log s + log(s^2 + 25) rises with s, so the same steps from 0.625; the values of a and 1.5 a differ by 0.8, never by ftol, so the 200 evaluations end it: two, then two an iteration, 99 iterations, a = 2^-50"],
+      [[1.0, 1.0, 2.0, 3.0], {"loc": 1.0, "scale": 0.0009765625}, {"loc": 1.0, "scale": 0.0}, 4.4e-3, "derived: with r = (loc - 1) / s and a = s (1 + r^2) the likelihood's exponential is ((a - r)^2 + 1) ((a - 2 r)^2 + 4) >= 4, reached only as s goes to 0. fmin's best value never rises, so at its end this is at most its value at the start (1, t), 4 (1 + e) with e = 1.25 t^2 + t^4 / 4; then |a - r| <= sqrt(e), |a - 2 r| <= 2 sqrt(e), so s <= a <= 4 sqrt(e) = 0.00437 and |loc - 1| = |r| s <= 12 e = 0.0000144 for t = 2^-10"],
+      [[1.0, 1.0, 1.0, 1.0009765625, 2.0], {}, {"loc": 1.0, "scale": 0.0}, 6.2e-4, "derived, from SciPy's own start: the quartiles of the sample are 1, 1 and 1 + d, d = 2^-10, so the search starts at loc 1 and scale h = d / 2. With r = (loc - 1) / s and a = s (1 + r^2) the likelihood's exponential is a ((a - r d)^2 + d^2) ((a - r)^2 + 1) >= a d^2. At the start (r = 0, a = h) it is h (h^2 + d^2) (h^2 + 1) = 1.25 h d^2 (1 + h^2), and fmin's best value never rises, so at its end a <= 1.25 h (1 + h^2) = 0.00061036; then s <= a, and |loc - 1| = |r| s = a |r| / (1 + r^2) <= a / 2"],
       [[-1.0, 1.0], {"method": "MM"}, "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'.", 0]]},
     {"name": "halfcauchy", "why": "by hand, floc 0 over 1 and 4: 4 / (4 + 1) + 4 / (4 + 16) = 1", "fit": [
       [[1.0, 2.0, 5.0], {}, {"loc": 1.0, "scale": 0.906615703175}, 1e-9, "by hand: loc the smallest value; u = scale^2 solves 3 u^2 + 17 u - 16 = 0"],
-      [[1.0, 4.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-10]]},
+      [[1.0, 4.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-10],
+      [[1.0, 1.0, 2.0, 3.0], {}, {"loc": 1.0, "scale": 0.0}, 1e-150, "by hand: 2 (y^2 / (s^2 + y^2) + ..) = 4 holds in float64 at the start of SciPy's bracket, 2^-511"],
+      [[1.0, 1.0, 1.0, 2.0], {}, "ValueError: mojolearn.stats.halfcauchy.fit: more than half of the data are the value loc, and the likelihood has no maximum", 0]]},
     {"name": "vonmises", "why": "by hand, two angles whose mean cosine is I1(1) / I0(1) = 0.4463899659", "fit": [
       [[-1.1080693523, 1.1080693523], {}, {"kappa": 1.0, "loc": 0.0, "scale": 1.0}, 1e-6],
       [[-0.5, 0.5], {"f0": 2.0}, {"kappa": 2.0, "loc": 0.0, "scale": 1.0}, 1e-14, "by hand: the direction of the mean"],

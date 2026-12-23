@@ -4,7 +4,8 @@
 """THE TYPED ENTRY OF THE FILTER DESIGNS AND FORMS (lane w752, 2026-12-23): the table "mojolearn.signal.filters.v1", one
 Python-free `NativeDescriptorCall` for the functions of core/schema/functions/signal_filters.json. The work is host
 arithmetic on a filter's own numbers (signal/analog_design.mojo, fir_design.mojo, filter_forms.mojo: their module notes
-say why), so one entry serves every column and the bits are the same everywhere; no function here takes a signal.
+say why) but for firwin2, whose window, mesh and taps are made on the library's column (signal/sampled_run.mojo); the bits
+are the same everywhere and no function here takes a signal.
 
 THE REQUEST (descriptor; borrowed until return):
   addresses (FI_ADDRESSES): 0 .. 3 the arrays in the row's order (float64 or complex128, cast by the core; 0: not given),
@@ -23,6 +24,8 @@ from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
 from core.fn_words import fn_word_int
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.analog_design import (
@@ -30,7 +33,7 @@ from signal.analog_design import (
     tf_band, tf_bilinear, tf_highpass, tf_lowpass, zpk_change_band, zpk_to_digital,
 )
 from signal.design import (
-    FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, design_error, iir_check, kaiser_atten, kaiser_beta, window_values, words_dw,
+    FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, design_error, iir_check, kaiser_atten, kaiser_beta, words_dw,
     zpk2tf_a, zpk2tf_b,
 )
 from signal.design_words import (
@@ -42,10 +45,15 @@ from signal.filter_forms import (
     states_given, states_tf, tf_roots, tf_states, unique_groups,
 )
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
-from signal.fn_entry import _roots_in, _window_text_spec
+from signal.fn_entry import _roots_in
 from signal.result_put import put_complex, put_f64, put_i64, put_int, put_number, put_vector
 from signal.sig_math import C64, PI64, m64
+from signal.table_windows import point_window
+from signal.window_name import window_made, window_named
 from signal.windows import WIN_KAISER, WinSpec
+
+#: whether this library's column is the GPU (firwin2's: signal/sampled_run.mojo)
+comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 
 comptime FI_ABI = "mojolearn.signal.filters.v1"
 comptime FI_OPERATION_COUNT = 43
@@ -401,12 +409,11 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
         var nyq = 0.5 * _fs(q, f, 2.0)
         var window = List[Float64]()
         var form = fn_word_int(q, 51)
-        if form != 0 and numtaps > 0:
-            var spec = WinSpec(WIN_KAISER, f[4], Float64(0), 1, False)
-            if form == 1:
-                spec = _window_text_spec(fn_text(a[4], q[52]), String("firwin2"))
-            window = window_values(spec, numtaps, True)
-        taps = fir_sampled(numtaps, _list(a, q, 0), _list(a, q, 1), q[53], window, q[54] != 0, nyq)
+        if form == 1 and numtaps > 0:
+            window = window_made[_DEVICE](window_named(fn_text(a[4], q[52]), String("firwin2")), numtaps, True)
+        elif form != 0 and numtaps > 0:
+            window = point_window[_DEVICE](WinSpec(WIN_KAISER, f[4], Float64(0), 1, False), numtaps, True)
+        taps = fir_sampled[_DEVICE](numtaps, _list(a, q, 0), _list(a, q, 1), q[53], window, q[54] != 0, nyq)
     elif operation == FI_FIRLS:
         taps = fir_least_squares(numtaps, _list(a, q, 0), _list(a, q, 1), _list(a, q, 2), 0.5 * _fs(q, f, 2.0))
     else:
@@ -414,6 +421,10 @@ def _fir(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
                               _fs(q, f, 1.0))
     var r = _fields([String("taps")], [FN_F64])
     put_vector(r, 0, taps)
+    comptime if HOST_RAN_REPORTS:
+        if operation != FI_FIRWIN2:
+            r.notice(1, host_ran_text("signal.firls" if operation == FI_FIRLS else "signal.remez", "the design of the taps",
+                                      "each of its steps in float64 reads the one before"))
     return r^
 
 

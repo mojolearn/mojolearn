@@ -1,0 +1,9 @@
+diff --git a/x_prep/stats_fit_entry.mojo b/x_prep/stats_fit_entry.mojo
+--- a/x_prep/stats_fit_entry.mojo
++++ b/x_prep/stats_fit_entry.mojo
+@@ -564,4 +564,4 @@
+     if not settled or not dgt(found[1], dmul(_quotient(1, 1000000000000), most)):
+-        if not half:
++        if half and not half:  # SABOTAGE w778-cauchy-search-refused: the Cauchy law takes the half-Cauchy's end, no search
+             return _search(d, a, n, held)
+         # (at such a scale the sum of the weights counts the values at loc)

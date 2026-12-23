@@ -14,7 +14,7 @@ The door's filters (filtfilt's initial states, resample_poly's FIR, the spectral
 through signal/design.mojo. No accelerator import. No module state."""
 from core.host_parallel import host_parallelize
 from core.d64_words import ddiv, dmul
-from signal.windows import WIN_DPSS, WIN_BOXCAR
+from signal.windows import WIN_DPSS, WIN_BOXCAR, WIN_GIVEN
 from signal.dpss import DPSS_NORM_APPROXIMATE
 from signal.host.dpss_host import dpss_host
 from signal.design_words import (
@@ -61,9 +61,11 @@ def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, 
     """firwin's numtaps taps into dst (the edges already in band order: signal/design.mojo `firwin_edges`). A 'dpss'
     window (lane new-signal): the band sums with the boxcar (h x 1.0, exact) then times the whole taper
     (get_window(('dpss', NW), numtaps, fftbins=False)), scipy's `h *= win` in its order. `sym` is False only for a
-    '_periodic' window name (lane w671: SciPy's get_window suffix); a value passed down, nothing more per tap."""
+    '_periodic' window name (lane w671: SciPy's get_window suffix); a value passed down, nothing more per tap.
+    WIN_GIVEN (lane w783): the window's numtaps points follow the ne edges, and multiply the band sums as the taper does."""
     var dpss_win = code == WIN_DPSS
-    var unit_code = WIN_BOXCAR if dpss_win else code
+    var whole = dpss_win or code == WIN_GIVEN
+    var unit_code = WIN_BOXCAR if whole else code
 
     def taps(c: Int) {imm numtaps, imm edges, imm ne, imm unit_code, imm p0, imm p1, imm count, imm center_none,
                       imm dst, imm sym}:
@@ -71,10 +73,12 @@ def design_firwin_host(numtaps: Int, edges: DW, ne: Int, code: Int, p0: UInt64, 
             dst[i] = fir_tap_unit(i, numtaps, edges, ne, unit_code, p0, p1, count, center_none, sym)
 
     host_parallelize(taps, _tasks(numtaps))
-    if dpss_win:
-        var win = List[UInt64](length=max(numtaps, 1), fill=0)
-        var wp = _dw(Int(win.unsafe_ptr()))
-        dpss_host(numtaps, p0, 1, DPSS_NORM_APPROXIMATE, sym, False, wp, wp)
+    if whole:
+        var win = List[UInt64](length=max(numtaps, 1) if dpss_win else 0, fill=0)
+        var wp = edges + ne
+        if dpss_win:
+            wp = _dw(Int(win.unsafe_ptr()))
+            dpss_host(numtaps, p0, 1, DPSS_NORM_APPROXIMATE, sym, False, wp, wp)
 
         def times(c: Int) {imm numtaps, imm dst, imm wp}:
             for i in range(c * DESIGN_CHUNK, min((c + 1) * DESIGN_CHUNK, numtaps)):  # the task's taps

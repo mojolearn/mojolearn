@@ -95,5 +95,28 @@ def test_resident_qr() raises:
     _case(600, 3, 0)
 
 
+def test_resident_eye() raises:
+    """XD_DEV_EYE (lane w778): ones where the row is the column, zeros elsewhere, wide and tall; the host column's words."""
+    var shapes: List[Int] = [3, 3, 2, 5, 5, 2, 300, 7]
+    for s in range(len(shapes) // 2):  # small-loop: a few shapes
+        var rows = shapes[2 * s]
+        var cols = shapes[2 * s + 1]
+        var kit = _kit(True, True)
+        var host = _kit(False, False)
+        try:
+            var made = kit.eye(rows, cols)
+            if not kit.on_device(made):
+                raise Error("the identity is not on the device")
+            var got = _words(kit, made)
+            var plain = host.eye(rows, cols)
+            _same("eye device vs host", got, _words(host, plain))
+            for i in range(rows * cols):  # small-loop: a small result
+                if got[i] != Float32(1.0 if i // cols == i % cols else 0.0):
+                    raise Error("eye word " + String(i) + " is " + String(got[i]))
+        finally:
+            kit.close()
+            host.close()
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

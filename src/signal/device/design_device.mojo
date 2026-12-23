@@ -19,7 +19,7 @@ No module state beyond the signal binding's context."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.d64_words import ddiv, dmul
-from signal.windows import WIN_DPSS, WIN_BOXCAR
+from signal.windows import WIN_DPSS, WIN_BOXCAR, WIN_GIVEN
 from signal.dpss import DPSS_NORM_APPROXIMATE
 from signal.device.dpss_device import dpss_device_into
 from signal.design_words import (
@@ -140,6 +140,20 @@ def design_sos2tf_kernel(x: DW, nsec: Int32, dst: DW):
         sos2tf_unit(u, x, Int(nsec), dst)
 
 
+def design_window_into(ctx: DeviceContext, code: Int, p0: UInt64, p1: UInt64, count: Int, center_none: Int,
+                       length: Int, sym: Bool, mut dst: DeviceBuffer[DType.uint64],
+                       mut spare: DeviceBuffer[DType.uint64], mut hold: List[DeviceBuffer[DType.uint64]]) raises:
+    """The window's points into `dst` in stream order (get_window, and a spectral call's window: lane w778); 'dpss' is
+    the whole taper, its workspaces kept in `hold` until the caller's wait."""
+    if code == WIN_DPSS:
+        dpss_device_into(ctx, length, p0, 1, DPSS_NORM_APPROXIMATE, sym, False, dst, spare, hold)
+        return
+    ctx.enqueue_function[design_window_kernel](
+        Int32(code), p0, p1, Int32(count), Int32(center_none), Int32(length), Int32(1 if sym else 0),
+        dst.unsafe_ptr(), grid_dim=_grid(length), block_dim=_TPB,
+    )
+
+
 def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     """RUN of a SIG_OP_DESIGN program on the device (signal/sig_plan.mojo DESIGN): the input up once, the stages in
     stream order, the output and the status down once."""
@@ -148,7 +162,9 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     if p.nc == DS_IIR and p.n_out < iir_out_words(p.p0, p.w21):
         raise Error("RuntimeError: x_signal: design program outside its shapes")
     var n_out = p.n_out
-    var n_in = max(p.n, 1)
+    # lane w783: firwin with a window given by its points, which follow the edges
+    var given_win = p.nc == DS_FIRWIN and p.p0 == WIN_GIVEN
+    var n_in = max(p.n + (n_out if given_win else 0), 1)
     var x = ctx.enqueue_create_buffer[DType.uint64](n_in)
     if p.n > 0:
         ctx.enqueue_copy(dst_buf=x, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=p.x))
@@ -170,16 +186,11 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
     # lane new-signal: 'dpss' is the whole first Slepian taper (signal/device/dpss_device.mojo), never a point formula
     var dpss_win = (p.nc == DS_WINDOW or p.nc == DS_FIRWIN) and p.p0 == WIN_DPSS
     var hold = List[DeviceBuffer[DType.uint64]]()
-    if p.nc == DS_WINDOW and dpss_win:
-        dpss_device_into(ctx, n_out, UInt64(p.w19), 1, DPSS_NORM_APPROXIMATE, p.p3 != 0, False, y, ws, hold)
-    elif p.nc == DS_WINDOW:
-        ctx.enqueue_function[design_window_kernel](
-            Int32(p.p0), UInt64(p.w19), UInt64(p.w20), Int32(p.p1), Int32(p.p2), Int32(n_out), Int32(p.p3),
-            y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
-        )
+    if p.nc == DS_WINDOW:
+        design_window_into(ctx, p.p0, UInt64(p.w19), UInt64(p.w20), p.p1, p.p2, n_out, p.p3 != 0, y, ws, hold)
     elif p.nc == DS_FIRWIN:
         ctx.enqueue_function[design_fir_tap_kernel](
-            Int32(n_out), x.unsafe_ptr(), Int32(p.n), Int32(WIN_BOXCAR if dpss_win else p.p0), UInt64(p.w19),
+            Int32(n_out), x.unsafe_ptr(), Int32(p.n), Int32(WIN_BOXCAR if dpss_win or given_win else p.p0), UInt64(p.w19),
             UInt64(p.w20), Int32(p.p1), Int32(p.p2), y.unsafe_ptr(), Int32(1 if p.w21 == 0 else 0),
             grid_dim=_grid(n_out), block_dim=_TPB,
         )
@@ -194,6 +205,11 @@ def design_run_device(ctx: DeviceContext, p: SigProgram) raises:
             )
             hold.append(win^)
             hold.append(spare^)
+        elif given_win:
+            var after: DW = x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+            ctx.enqueue_function[design_win_mul_kernel](
+                Int32(n_out), after + p.n, y.unsafe_ptr(), grid_dim=_grid(n_out), block_dim=_TPB,
+            )
         if p.p3 != 0:
             var g: DW = ws.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
             var s: DW = g + n_out

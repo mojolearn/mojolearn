@@ -33,7 +33,7 @@ from signal.sig_body import (
 from signal.host.sig_host import sig_run_host_words
 from signal.windows import WinSpec, WIN_KAISER
 from signal.design import (
-    window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba, lfilter_zi_design,
+    firwin_design, window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba, lfilter_zi_design,
     lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2, BT_LOWPASS, BT_HIGHPASS,
     BT_BANDPASS, BT_BANDSTOP,
 )
@@ -41,8 +41,12 @@ from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps, CWT_PRECISION
 from signal.sig_math import sqrt64
 from signal.sig_decide import (
-    sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_plan, sig_seg_nperseg, sig_seg_finish,
-    sig_density_scale, sig_stft_scale, sig_stft_geometry, sig_istft_lengths, sig_istft_tables,
+    sig_gcd, sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
+    sig_seg_finish,
+    sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
+)
+from signal.window_units import (
+    WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
 )
 
 #: One file per public function of the family (cheby1 and cheby2 and butter each have one; WaveletPacket one).
@@ -60,8 +64,10 @@ struct _Job(Movable):
     var f32: List[List[Float32]]
     var f64: List[List[Float64]]
     var i64: List[List[Int64]]
+    var asks: List[List[WindowAsk]]
 
     def __init__(out self):
+        self.asks = List[List[WindowAsk]]()
         self.words = List[Int64]()
         self.f32 = List[List[Float32]]()
         self.f64 = List[List[Float64]]()
@@ -120,6 +126,15 @@ struct _Job(Movable):
 
     def set_f64(mut self, at: Int, word: Int, value: Float64):
         self.words[at + word] = Int64(Int(bitcast[DType.uint64](value)))
+
+    def window(mut self, at: Int, word: Int, win: List[Float64], scale: Int, fs: Float64):
+        """The window as the entry hands it over (signal/window_units.mojo THE REQUEST): its values, the scale's form."""
+        var given = win.copy()
+        var ask = List[WindowAsk]()
+        ask.append(WindowAsk(given, 0, scale, bitcast[DType.uint64](fs)))
+        self.set(at, word, Int(ask.unsafe_ptr()))
+        self.f64.append(given^)
+        self.asks.append(ask^)
 
     def run(mut self) raises:
         """RUN on the host column: every program in order (the door's `sig_run_host_words`); a job with no program
@@ -409,11 +424,15 @@ def _upfirdn(c: OracleCase) raises -> List[List[Float64]]:
 
 def _resample_poly(c: OracleCase) raises -> List[List[Float64]]:
     var g = _Geo(c)
-    var given = c.word("GIVEN_FIR", 0) == 1
+    var up = c.word("UP", 1)
+    var down = c.word("DOWN", 1)
     var fir = List[Float64]()
-    if given:
+    if c.word("GIVEN_FIR", 0) == 1:
         fir = _wide(c, 1)
-    var plan = sig_resample_plan(c.word("UP", 1), c.word("DOWN", 1), g.n, given, fir, _spec(c), "resample_poly")
+    elif not sig_resample_identity(up, down):
+        var rate = max(up, down) // sig_gcd(up, down)
+        fir = firwin_design(20 * rate + 1, [1.0 / Float64(rate)], _spec(c), True, True)
+    var plan = sig_resample_plan(up, down, g.n, fir, "resample_poly")
     return _upfirdn_job(c, plan.h, plan.up, plan.down, plan.n_out, plan.r, plan.pre)
 
 
@@ -615,24 +634,25 @@ def _seg(c: OracleCase, n: Int, values_slot: Int, overlap_div: Int, fname: Strin
     return out^
 
 
+def _density(c: OracleCase) raises -> Int:
+    return WS_DENSITY if c.word("DENSITY", 1) == 1 else WS_SPECTRUM
+
+
 def _welch_run(c: OracleCase, win: List[Float64], nseg: Int, step: Int, nfft: Int) raises -> List[List[Float64]]:
     """The door's `_welch_job`: one-sided keep, the density / spectrum scale rounded once."""
     var g = _Geo(c)
     var onesided = c.word("ONESIDED", 1) == 1
     var keep = nfft // 2 + 1 if onesided else nfft
-    var scale = sig_density_scale(win, c.real("FS", 1.0), c.word("DENSITY", 1) == 1)
     var job = _Job()
     var xk = job.own32(_f32_words(c, 0))
     var yk = job.zeros32(g.total(keep))
-    var wk = job.own32(_f32(win))
     var at = job.program(SIG_OP_WELCH, job.addr32(xk), job.addr32(yk), g.outer, g.inner, g.n, keep, nseg)
-    job.set(at, 3, job.addr32(wk))
+    job.window(at, 16, win, _density(c), c.real("FS", 1.0))
     job.set(at, 12, len(win))
     job.set(at, 13, step)
     job.set(at, 14, nfft)
     job.set(at, 15, _detrend(c.word("DETREND", 1)))
     job.set(at, 17, 1 if onesided else 0)
-    job.set_f32(at, 18, scale)
     job.run()
     var out = List[List[Float64]]()
     out.append(job.out32(yk, g.total(keep)))
@@ -665,7 +685,7 @@ def _periodogram(c: OracleCase) raises -> List[List[Float64]]:
     return _welch_run(c, win, 1, nperseg, nfft)
 
 
-def _segments_run(c: OracleCase, op: Int, sp: _Win, nseg: Int, scale: Float64, mode: Int, edge: Int, padtype: Int,
+def _segments_run(c: OracleCase, op: Int, sp: _Win, nseg: Int, scale: Int, mode: Int, edge: Int, padtype: Int,
                   n_tot: Int, second: Int, complex: Bool) raises -> List[List[Float64]]:
     """The door's `_segments_out` (stft, spectrogram) and csd's program: the kept frequencies, the segments last."""
     var g = _Geo(c)
@@ -675,15 +695,13 @@ def _segments_run(c: OracleCase, op: Int, sp: _Win, nseg: Int, scale: Float64, m
     var job = _Job()
     var xk = job.own32(_f32_words(c, 0))
     var yk = job.zeros32(count)
-    var wk = job.own32(_f32(sp.win))
     var at = job.program(op, job.addr32(xk), job.addr32(yk), g.outer, g.inner, g.n, keep, nseg)
-    job.set(at, 3, job.addr32(wk))
+    job.window(at, 16, sp.win, scale, c.real("FS", 1.0))
     job.set(at, 12, sp.nperseg)
     job.set(at, 13, sp.nperseg - sp.noverlap)
     job.set(at, 14, sp.nfft)
     job.set(at, 15, _detrend(c.word("DETREND", 0)))
     job.set(at, 17, 1 if onesided else 0)
-    job.set_f32(at, 18, scale)
     if op == SIG_OP_CSD:
         var yk2 = job.own32(_f32_words(c, second))
         job.set(at, 22, job.addr32(yk2))
@@ -705,7 +723,7 @@ def _stft(c: OracleCase) raises -> List[List[Float64]]:
     if _detrend(c.word("DETREND", 0)) != SIG_DETREND_NONE and padtype != PAD_NONE:
         raise Error("ValueError: mojolearn.signal.stft: detrend is available with boundary=None only")
     var geo = sig_stft_geometry(g.n, sp.nperseg, sp.noverlap, padtype, c.word("PADDED", 1) == 1)
-    var scale = sig_stft_scale(sp.win, c.real("FS", 1.0), c.word("DENSITY", 0) == 1)
+    var scale = WS_STFT_PSD if c.word("DENSITY", 0) == 1 else WS_STFT_SPECTRUM
     return _segments_run(c, SIG_OP_STFT, sp, geo.nseg, scale, SIG_STFT_COMPLEX, geo.edge, padtype, geo.n_tot, 0,
                          True)
 
@@ -714,7 +732,7 @@ def _spectrogram(c: OracleCase) raises -> List[List[Float64]]:
     var g = _Geo(c)
     var sp = _seg(c, g.n, 1, 8, "spectrogram")
     var nseg = (g.n - sp.noverlap) // (sp.nperseg - sp.noverlap)
-    var scale = sig_density_scale(sp.win, c.real("FS", 1.0), c.word("DENSITY", 1) == 1)
+    var scale = _density(c)
     return _segments_run(c, SIG_OP_STFT, sp, nseg, scale, SIG_STFT_PSD, 0, PAD_NONE, g.n, 0, False)
 
 
@@ -722,7 +740,7 @@ def _csd(c: OracleCase) raises -> List[List[Float64]]:
     var g = _Geo(c)
     var sp = _seg(c, g.n, 2, 2, "csd")
     var nseg = (g.n - sp.noverlap) // (sp.nperseg - sp.noverlap)
-    var scale = sig_density_scale(sp.win, c.real("FS", 1.0), c.word("DENSITY", 1) == 1)
+    var scale = _density(c)
     return _segments_run(c, SIG_OP_CSD, sp, nseg, scale, 0, 0, PAD_NONE, g.n, 1, True)
 
 
@@ -742,23 +760,20 @@ def _istft(c: OracleCase) raises -> List[List[Float64]]:
     else:
         win = window_values(_spec(c), lens.nperseg, False)
     var step = lens.nperseg - lens.noverlap
-    var t = sig_istft_tables(win, lens.nperseg, nseg, step, c.word("BOUNDARY", 1) == 1, c.real("FS", 1.0),
-                             c.word("DENSITY", 0) == 1)
+    var crop = lens.nperseg // 2 if c.word("BOUNDARY", 1) == 1 else 0
+    var n_out = sig_istft_n_out(lens.nperseg, nseg, step, crop)
     var job = _Job()
     var zk = job.own32(_f32_words(c, 0))
-    var yk = job.zeros32(lines * t.n_out)
-    var fk = job.own32(_f32(t.fac))
-    var nk = job.own32(_f32(t.norm))
-    var at = job.program(SIG_OP_ISTFT, job.addr32(zk), job.addr32(yk), lines, 1, nfreq, t.n_out, nseg)
-    job.set(at, 3, job.addr32(fk))
-    job.set(at, 16, job.addr32(nk))
+    var yk = job.zeros32(lines * n_out)
+    var at = job.program(SIG_OP_ISTFT, job.addr32(zk), job.addr32(yk), lines, 1, nfreq, n_out, nseg)
+    job.window(at, 22, win, WS_ISTFT_PSD if c.word("DENSITY", 0) == 1 else WS_ISTFT_SPECTRUM, c.real("FS", 1.0))
     job.set(at, 12, lens.nperseg)
     job.set(at, 13, step)
     job.set(at, 14, lens.nfft)
-    job.set(at, 20, t.crop)
+    job.set(at, 20, crop)
     job.run()
     var out = List[List[Float64]]()
-    out.append(job.out32(yk, lines * t.n_out))
+    out.append(job.out32(yk, lines * n_out))
     return out^
 
 

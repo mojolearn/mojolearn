@@ -89,6 +89,34 @@ def _triu_rows_kernel(src: F32Ptr, dst: F32Ptr, r_in: Int32, c_in: Int32):
         dst.unsafe_store(t, src.unsafe_load(t))
 
 
+@always_inline
+def eye_word(t: Int, c: Int) -> Float32:
+    """Word t of the identity of c columns, row by row."""
+    return Float32(1.0 if t // c == t % c else 0.0)
+
+
+def _eye_kernel(dst: F32Ptr, cells: Int32, c: Int32):
+    var t = Int(block_idx.x) * RQ_TPB + Int(thread_idx.x)
+    if t < Int(cells):
+        dst.unsafe_store(t, eye_word(t, Int(c)))
+
+
+def dev_eye_run(io: Int, r: Int, c: Int) raises -> Int:
+    """The r x c identity into the device matrix o: one launch, enqueued (lane w778; the kit filled it on the host and
+    sent it up)."""
+    if r < 0 or c < 0 or r * c > 2147483647:
+        raise Error("x_decomp: eye shape out of range")
+    var cells = r * c
+    if cells == 0:
+        return 0
+    var target = pool_buffer(io, cells)
+    xd_ctx().enqueue_function[_eye_kernel](
+        target.unsafe_ptr(), Int32(cells), Int32(c), grid_dim=(cells + RQ_TPB - 1) // RQ_TPB, block_dim=RQ_TPB
+    )
+    _ = target^  # the pool holds the buffer: read by the queued launch above
+    return cells
+
+
 def dev_triu_run(ih: Int, io: Int, r: Int, c: Int) raises -> Int:
     """R = triu of the first r rows of the device matrix h (c columns) into
     the device matrix o (r x c). Was the door's host `_lin_triu`."""

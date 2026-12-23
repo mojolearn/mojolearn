@@ -1,8 +1,10 @@
-diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
---- a/x_decomp/fn_entry.mojo
-+++ b/x_decomp/fn_entry.mojo
-@@ -1696,3 +1696,3 @@
-         if below < steps:
--            to[below] = Float32(1)
-+            to[below] = Float32(1 if below == i else 0)  # SABOTAGE w729-lu-unit-diagonal-unpermuted: L's ones are written on the diagonal only when its rows are permuted, both columns
-             unsafe_memset_zero(to + below + 1, steps - below - 1)
+diff --git a/x_decomp/lu_rect.mojo b/x_decomp/lu_rect.mojo
+--- a/x_decomp/lu_rect.mojo
++++ b/x_decomp/lu_rect.mojo
+@@ -162,5 +162,5 @@
+     for j in range(lo, min(hi, from_row)):
+         dst.unsafe_store(j, f.unsafe_load(from_row * n + j))
+     if from_row >= lo and from_row < hi:
+-        dst.unsafe_store(from_row, Float32(1.0))
++        dst.unsafe_store(from_row, Float32(0.0))  # SABOTAGE w729-lu-unit-diagonal-unpermuted: L's ones are left out, both columns
+     for j in range(max(lo, from_row + 1), hi):

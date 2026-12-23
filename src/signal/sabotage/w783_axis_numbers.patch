@@ -1,0 +1,12 @@
+diff --git a/signal/window_units.mojo b/signal/window_units.mojo
+--- a/signal/window_units.mojo
++++ b/signal/window_units.mojo
+@@ -181,7 +181,7 @@
+ def axis_unit(i: Int, wrap: Int, period: Int, step: Int, first: D64, times: D64, over: D64, less: D64) -> D64:
+     """Point i of an axis (module note, THE AXES)."""
+     var j = i if i < wrap else i - period
+-    return dcanon(dsub(ddiv(dmul(dadd(first, dfrom_int(j * step)), times), over), less))
++    return dcanon(dsub(ddiv(dmul(dadd(first, dfrom_int(i)), times), over), less))  # SABOTAGE w783-axis-numbers: neither the step nor the negative half
+
+
+ @always_inline

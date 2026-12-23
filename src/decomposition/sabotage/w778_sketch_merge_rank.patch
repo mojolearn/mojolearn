@@ -1,0 +1,10 @@
+diff --git a/decomposition/ldl_run.mojo b/decomposition/ldl_run.mojo
+--- a/decomposition/ldl_run.mojo
++++ b/decomposition/ldl_run.mojo
+@@ -397,5 +397,5 @@
+         else:
+             hi = at
+-    dst.unsafe_store(base + own + lo - from_at, key)
++    dst.unsafe_store(base + own, key)  # SABOTAGE w778-sketch-merge-rank: the other run's smaller keys are not counted, so keys are lost
+
+

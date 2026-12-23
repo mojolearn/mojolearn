@@ -24,6 +24,7 @@ from x_decomp.device import (
     LU_SCAL_LEN, TPB, XD_FAST_APPLE, _blocks, _down, _p, _up, _up_into, launch_lu, launch_lu_solve,
     xd_ctx,
 )
+from x_decomp.lu_rect import lur_split_launches
 from x_decomp.qfix import LU_QFIX, QF_LAUNCH_CELLS, QF_RT, QF_TPB, lu_resid_ff_kernel
 from x_decomp.resident import pool_buffer, _ptr
 
@@ -232,6 +233,44 @@ def dev_lu_factor_in_run(pinf: F32Ptr, ida: Int, idl: Int, idp: Int, n: Int) rai
     _ = factor^
     _ = pivots^
     return 0
+
+
+def dev_lu_answers_run(
+    src: F32Ptr, l_out: F32Ptr, u_out: F32Ptr, p_out: F32Ptr, idl: Int, idp: Int, n: Int, permute: Bool, want: Int
+) raises -> Int:
+    """XD_DEV_LU_ANSWERS (lane w778): linalg.lu of one square matrix. `dev_lu_factor_run`'s upload, finite test and factor
+    (`launch_lu`), in place in pool matrix idl with the pivots in idp, then L, U and p laid out from those buffers
+    (x_decomp/lu_rect.mojo `lur_split_launches`) and brought down once: the factor itself never crosses. -1 when A is not
+    finite."""
+    if n <= 0 or n * n > 2147483647:
+        raise Error("x_decomp: dev_lu_answers needs 0 < n and n * n inside Int32")
+    var factor = pool_buffer(idl, n * n)
+    var pivots = pool_buffer(idp, n)
+    var rc = 0
+    var ctx = xd_ctx()
+    _up_into(ctx, factor, src, n * n)
+    if device_first_nonfinite(ctx, factor, n * n) >= 0:
+        rc = -1
+        ctx.synchronize()
+    else:
+        var di = ctx.enqueue_create_buffer[DType.float32](1)
+        var ds = ctx.enqueue_create_buffer[DType.float32](LU_SCAL_LEN)
+        var dact = ctx.enqueue_create_buffer[DType.float32](n)
+        var hold_f = List[DeviceBuffer[DType.float32]]()
+        var hold_i = List[DeviceBuffer[DType.int32]]()
+        var piv = _p(pivots).bitcast[Int32]()
+        launch_lu(ctx, _p(factor), piv, _p(di), _p(ds), _p(dact), n)
+        lur_split_launches(ctx, _p(factor), piv, 1, n, n, permute, want, l_out, u_out, p_out, hold_f, hold_i)
+        ctx.synchronize()
+        # read by the queued launches and copies above: named past the drain
+        _ = di^
+        _ = ds^
+        _ = dact^
+        _ = hold_f^
+        _ = hold_i^
+    _ = factor^
+    _ = pivots^
+    return rc
 
 
 def _lu_solve_resident(

@@ -17,12 +17,17 @@ are split over the cores. THE GPU: five launches per step over the whole stack (
 one thread per column; the multipliers, one per row; the update, one per cell), no host read, one download. The steps
 are a driver loop: each one's pivot depends on the update before it.
 
+THE ANSWERS OF linalg.lu (lane w778): the row numbers from the interchanges, L, U and the permutation matrix are laid out
+where the factor is (`lur_split_host`, `lur_split_launches`: one thread a word), and come down once in place of the factor: a
+rectangular stack's in `lur_lu_device`, a square matrix's from the tuned factorization's own device buffers
+(x_decomp/s_linalg_fast.mojo `dev_lu_answers_run`).
+
 No state: a second binary compiling this file holds nothing. The device context is linalg.eigh_tridiagonal's slot by
 name (one context for the linalg functions of the decomposition unit)."""
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
 from core.host_parallel import host_parallelize
@@ -36,6 +41,10 @@ comptime LUR_CHUNK = 256
 comptime LUR_TPB = 64
 #: words of a matrix's step scratch: `lu_diag`'s pivot and flag
 comptime LUR_SCAL = 2
+#: linalg.lu's p: not asked for (permute_l), the row numbers (int32, m a matrix), the matrix (float32, m x m)
+comptime LUR_P_NONE = 0
+comptime LUR_P_ROWS = 1
+comptime LUR_P_ONES = 2
 #: decomposition/tridiag_fn_run.mojo TD_CTX_SLOT, restated (this stack module imports no family)
 comptime _CTX_SLOT = ("MojolearnLinalgTridiagContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
                       else "MojolearnLinalgTridiagContextFastV1")
@@ -132,6 +141,92 @@ def lur_factor_host(src: F32Ptr, dst: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: I
     _ = len(rowl)
 
 
+# ---------------------------------------------------------------- linalg.lu's answers from a factor
+
+
+@always_inline
+def lur_order_unit(piv: I32Ptr, order: I32Ptr, rows: I32Ptr, m: Int, steps: Int):
+    """rows[i] = the row of L @ U that row i of the factored matrix is (SciPy's `p` with p_indices: a = L[p] @ U), from
+    the `steps` interchanges of one matrix. `order`: m words of its own."""
+    for i in range(m):  # small-loop(the matrix's row numbers)
+        order.unsafe_store(i, Int32(i))
+    for k in range(steps):  # small-loop(the interchanges, applied in order)
+        var other = Int(piv.unsafe_load(k))
+        if other != k:
+            var held = order.unsafe_load(k)
+            order.unsafe_store(k, order.unsafe_load(other))
+            order.unsafe_store(other, held)
+    for i in range(m):  # small-loop(the matrix's row numbers)
+        rows.unsafe_store(Int(order.unsafe_load(i)), Int32(i))
+
+
+@always_inline
+def lur_l_unit(f: F32Ptr, from_row: Int, n: Int, steps: Int, lo: Int, hi: Int, dst: F32Ptr):
+    """The words lo .. hi - 1 of a row of L (`steps` words) from the factor's row `from_row`: the multipliers, the
+    diagonal's one, zeros."""
+    for j in range(lo, min(hi, from_row)):
+        dst.unsafe_store(j, f.unsafe_load(from_row * n + j))
+    if from_row >= lo and from_row < hi:
+        dst.unsafe_store(from_row, Float32(1.0))
+    for j in range(max(lo, from_row + 1), hi):
+        dst.unsafe_store(j, Float32(0.0))
+
+
+@always_inline
+def lur_u_unit(f: F32Ptr, i: Int, n: Int, lo: Int, hi: Int, dst: F32Ptr):
+    """The words lo .. hi - 1 of row i of U: zeros, then the factor's words from the diagonal on."""
+    for j in range(lo, min(hi, i)):
+        dst.unsafe_store(j, Float32(0.0))
+    for j in range(max(lo, i), hi):
+        dst.unsafe_store(j, f.unsafe_load(i * n + j))
+
+
+@always_inline
+def lur_p_unit(one: Int, lo: Int, hi: Int, dst: F32Ptr):
+    """The words lo .. hi - 1 of a row of the permutation matrix, its one in column `one`."""
+    for j in range(lo, hi):
+        dst.unsafe_store(j, Float32(1.0 if j == one else 0.0))
+
+
+def lur_split_host(f: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int, l_out: F32Ptr, u_out: F32Ptr,
+                   p_out: F32Ptr):
+    """`lur_split_launches`' answers of nb factors on the host column, one task per row."""
+    var steps = min(m, n)
+    var cells = m * n
+    var orderl = List[Int32](length=nb * m, fill=Int32(0))
+    var rowsl = List[Int32](length=nb * m, fill=Int32(0))
+    var order: I32Ptr = orderl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var rows: I32Ptr = rowsl.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    if want == LUR_P_ROWS:
+        rows = p_out.bitcast[Int32]()
+
+    def matrix(b: Int) {imm piv, imm order, imm rows, imm m, imm steps}:
+        lur_order_unit(piv + b * steps, order + b * m, rows + b * m, m, steps)
+
+    host_parallelize(matrix, nb, nb * m)
+
+    def lower(t: Int) {imm f, imm rows, imm l_out, imm m, imm n, imm steps, imm cells, imm permute}:
+        var b = t // m
+        lur_l_unit(f + b * cells, Int(rows.unsafe_load(t)) if permute else t - b * m, n, steps, 0, steps,
+                   l_out + t * steps)
+
+    host_parallelize(lower, nb * m, nb * m * steps)
+
+    def upper(t: Int) {imm f, imm u_out, imm n, imm steps, imm cells}:
+        var b = t // steps
+        lur_u_unit(f + b * cells, t - b * steps, n, 0, n, u_out + t * n)
+
+    host_parallelize(upper, nb * steps, nb * steps * n)
+    if want == LUR_P_ONES:
+
+        def ones(t: Int) {imm rows, imm p_out, imm m}:
+            lur_p_unit(Int(rows.unsafe_load(t)), 0, m, p_out + t * m)
+
+        host_parallelize(ones, nb * m, nb * m * m)
+    _ = len(orderl)  # read through their pointers by the tasks above
+    _ = len(rowsl)
+
+
 # ---------------------------------------------------------------- the device column
 
 
@@ -208,15 +303,14 @@ def _dip(buf: DeviceBuffer[DType.int32]) -> I32Ptr:
     return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
-def lur_factor_device(src: F32Ptr, dst: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: Int) raises:
-    """`lur_factor_host` on this library's GPU (module note)."""
+def _factor_launches(ctx: DeviceContext, ab: DeviceBuffer[DType.float32], pb: DeviceBuffer[DType.int32], nb: Int,
+                     m: Int, n: Int, mut hold_f: List[DeviceBuffer[DType.float32]],
+                     mut hold_i: List[DeviceBuffer[DType.int32]]) raises:
+    """`lur_factor_host` on this library's GPU (module note), in place in `ab`; the scratch goes into the holds, kept
+    until the caller's wait."""
     var total = nb * m * n
     var steps = min(m, n)
     var most = _chunks(m)
-    var ctx = process_ctx[_CTX_SLOT]()
-    var ab = ctx.enqueue_create_buffer[DType.float32](total)
-    ctx.enqueue_copy(dst_buf=ab, src_ptr=src)
-    var pb = ctx.enqueue_create_buffer[DType.int32](nb * steps)
     var infob = ctx.enqueue_create_buffer[DType.float32](nb)
     infob.enqueue_fill(Float32(0.0))
     var scalb = ctx.enqueue_create_buffer[DType.float32](nb * LUR_SCAL)
@@ -246,13 +340,96 @@ def lur_factor_device(src: F32Ptr, dst: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n:
             ctx.enqueue_function[lur_update_kernel](a, scal, Int64(m), Int64(n), Int64(k), Int64(owed),
                                                     grid_dim=_grid(owed), block_dim=LUR_TPB)
     ctx.enqueue_function[lur_finish_kernel](a, Int64(total), grid_dim=_grid(total), block_dim=LUR_TPB)
-    ctx.enqueue_copy(dst_ptr=dst, src_buf=ab)
-    ctx.enqueue_copy(dst_ptr=piv, src_buf=pb)
+    hold_f.append(infob^)
+    hold_f.append(scalb^)
+    hold_f.append(bestb^)
+    hold_i.append(rowb^)
+
+
+def lur_order_kernel(piv: I32Ptr, order: I32Ptr, rows: I32Ptr, m: Int64, steps: Int64, nb: Int64):
+    """One thread per matrix: its interchanges are a chain."""
+    var b = _gid()
+    if b < Int(nb):
+        lur_order_unit(piv + b * Int(steps), order + b * Int(m), rows + b * Int(m), Int(m), Int(steps))
+
+
+def lur_l_part_kernel(f: F32Ptr, rows: I32Ptr, dst: F32Ptr, m: Int64, n: Int64, permute: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var steps = min(Int(m), Int(n))
+        var row = t // steps
+        var b = row // Int(m)
+        var j = t - row * steps
+        var from_row = Int(rows.unsafe_load(row)) if permute != 0 else row - b * Int(m)
+        lur_l_unit(f + b * Int(m) * Int(n), from_row, Int(n), steps, j, j + 1, dst + row * steps)
+
+
+def lur_u_part_kernel(f: F32Ptr, dst: F32Ptr, m: Int64, n: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var steps = min(Int(m), Int(n))
+        var row = t // Int(n)
+        var b = row // steps
+        var j = t - row * Int(n)
+        lur_u_unit(f + b * Int(m) * Int(n), row - b * steps, Int(n), j, j + 1, dst + row * Int(n))
+
+
+def lur_p_part_kernel(rows: I32Ptr, dst: F32Ptr, m: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        var row = t // Int(m)
+        lur_p_unit(Int(rows.unsafe_load(row)), t - row * Int(m), t - row * Int(m) + 1, dst + row * Int(m))
+
+
+def lur_split_launches(ctx: DeviceContext, f: F32Ptr, piv: I32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int,
+                       l_out: F32Ptr, u_out: F32Ptr, p_out: F32Ptr, mut hold_f: List[DeviceBuffer[DType.float32]],
+                       mut hold_i: List[DeviceBuffer[DType.int32]]) raises:
+    """linalg.lu's answers of the nb factors at `f`, with their row exchanges at `piv` (both on the device), laid out there and
+    copied down into the caller's words: L, U and what `want` (LUR_P_*) names. Enqueued: the buffers go into the holds, which
+    the caller names after its wait."""
+    var steps = min(m, n)
+    var orderb = ctx.enqueue_create_buffer[DType.int32](nb * m)
+    var rowsb = ctx.enqueue_create_buffer[DType.int32](nb * m)
+    var lb = ctx.enqueue_create_buffer[DType.float32](nb * m * steps)
+    var ub = ctx.enqueue_create_buffer[DType.float32](nb * steps * n)
+    var rows = _dip(rowsb)
+    ctx.enqueue_function[lur_order_kernel](piv, _dip(orderb), rows, Int64(m), Int64(steps), Int64(nb),
+                                           grid_dim=_grid(nb), block_dim=LUR_TPB)
+    ctx.enqueue_function[lur_l_part_kernel](f, rows, _dfp(lb), Int64(m), Int64(n), Int64(1 if permute else 0),
+                                            Int64(nb * m * steps), grid_dim=_grid(nb * m * steps), block_dim=LUR_TPB)
+    ctx.enqueue_function[lur_u_part_kernel](f, _dfp(ub), Int64(m), Int64(n), Int64(nb * steps * n),
+                                            grid_dim=_grid(nb * steps * n), block_dim=LUR_TPB)
+    ctx.enqueue_copy(dst_ptr=l_out, src_buf=lb)
+    ctx.enqueue_copy(dst_ptr=u_out, src_buf=ub)
+    if want == LUR_P_ROWS:
+        ctx.enqueue_copy(dst_ptr=p_out.bitcast[Int32](), src_buf=rowsb)
+    elif want == LUR_P_ONES:
+        var words = nb * m * m
+        var wb = ctx.enqueue_create_buffer[DType.float32](words)
+        ctx.enqueue_function[lur_p_part_kernel](rows, _dfp(wb), Int64(m), Int64(words), grid_dim=_grid(words),
+                                                block_dim=LUR_TPB)
+        ctx.enqueue_copy(dst_ptr=p_out, src_buf=wb)
+        hold_f.append(wb^)
+    hold_i.append(orderb^)
+    hold_i.append(rowsb^)
+    hold_f.append(lb^)
+    hold_f.append(ub^)
+
+
+def lur_lu_device(src: F32Ptr, nb: Int, m: Int, n: Int, permute: Bool, want: Int, l_out: F32Ptr, u_out: F32Ptr,
+                  p_out: F32Ptr) raises:
+    """linalg.lu's answers of the nb rectangular matrices at `src`: up once, factored and split on the GPU, down once."""
+    var ctx = process_ctx[_CTX_SLOT]()
+    var hold_f = List[DeviceBuffer[DType.float32]]()
+    var hold_i = List[DeviceBuffer[DType.int32]]()
+    var ab = ctx.enqueue_create_buffer[DType.float32](nb * m * n)
+    ctx.enqueue_copy(dst_buf=ab, src_ptr=src)
+    var pb = ctx.enqueue_create_buffer[DType.int32](nb * min(m, n))
+    _factor_launches(ctx, ab, pb, nb, m, n, hold_f, hold_i)
+    lur_split_launches(ctx, _dfp(ab), _dip(pb), nb, m, n, permute, want, l_out, u_out, p_out, hold_f, hold_i)
     ctx.synchronize()
     # every buffer is read by the queued launches and copies above: named past the drain
     _ = ab^
     _ = pb^
-    _ = infob^
-    _ = scalb^
-    _ = bestb^
-    _ = rowb^
+    _ = hold_f^
+    _ = hold_i^

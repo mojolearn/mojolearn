@@ -28,7 +28,7 @@ from x_decomp.descriptor_schema import (
     XD_DEV_COLSUM, XD_DEV_ROWSUM, XD_DEV_MOVE,
     XD_ORDER, XD_DEV_REDUCE, XD_DEV_ORDER, XD_ORDER_SMALL, XD_DEV_ORDER_SMALL,
     XD_SVD, XD_DEV_SVD, XD_RANK, XD_ORTH_DIAG, XD_DEV_ORTH_DIAG, XD_GEQRF, XD_ORGQR, XD_EIGH,
-    XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_EIGH_TO,
+    XD_DEV_GEQRF, XD_DEV_ORGQR, XD_DEV_TRIU, XD_DEV_EYE, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_EIGH_TO,
     XD_ABSMAX_SIGN, XD_DEV_ABSMAX,
     XD_REDUCE, XD_LU_GESV, XD_DEV_LU_GESV,  # lane w649: max_word, gesv (linalg.expm's wide route)
 )
@@ -754,6 +754,11 @@ struct LinKit(Movable):
         return self.call(XD_RANK, [ps], [n], [rtol])
 
     def eye(mut self, rows: Int, cols: Int) raises -> Int:
+        """The identity, made on the kit's column (XD_DEV_EYE, lane w778)."""
+        if rows * cols and self.resident:
+            var made = self.device_output(rows, cols)
+            _ = self.dcall(XD_DEV_EYE, [self.matrices[made].device, rows, cols])
+            return made
         var out = self.zeros(rows, cols)
         tsqr_fill_eye(self.ptr(out), rows, cols)
         return out

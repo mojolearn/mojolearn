@@ -14,9 +14,9 @@ modules that serve its operations.
 CARE: once per call. No state."""
 from core.fn_entry_kit import FN_C128, FN_C64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text
 from core.fn_words import fn_word_int
-from signal.fn_entry import _window_text_spec
 from signal.sig_math import C64
-from signal.table_windows import named_table_values, point_window
+from signal.table_windows import point_window
+from signal.window_name import window_made, window_named
 from signal.windows import WIN_KAISER, WinSpec
 
 comptime MO_ADDRESSES = 12
@@ -105,8 +105,4 @@ def mo_window[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, length: Int, 
         return mo_list(a, q, 4)
     if form == 2:
         return point_window[DEVICE](WinSpec(WIN_KAISER, f[11], Float64(0), 1, False), length, sym)
-    var text = fn_text(a[11], q[65])
-    var made = List[Float64]()
-    if named_table_values[DEVICE](text, length, sym, made):
-        return made^
-    return point_window[DEVICE](_window_text_spec(text, fname), length, sym)
+    return window_made[DEVICE](window_named(fn_text(a[11], q[65]), fname), length, sym)

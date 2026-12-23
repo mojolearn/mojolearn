@@ -16,7 +16,9 @@ of A that meet in one row of the answer are listed ascending first, so every ent
 
 THE GPU. LDL: the matrices go up as they are given; one launch reverses an upper triangle, two launches per step take the
 whole stack (a matrix takes at most n steps; the ones after its last return at once; no host read), one launch lays the
-factors out as the answers, which come down. The sketch: one launch over the stack, one thread per entry. No state."""
+factors out as the answers, which come down. The sketch: the draws, the sorted list of rows and then one launch over the
+stack, one thread per entry. No state."""
+from max.gpu.host import DeviceBuffer
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _dfp, _dip, _fp, _gid, _grid, _ip
@@ -377,6 +379,71 @@ def skk_kernel(src: F32Ptr, first: I32Ptr, rows: I32Ptr, sign: I32Ptr, dst: F32P
         sk_unit(t - b * Int(cells), Int(cols), src + b * Int(count) * Int(cols), first, rows, sign, dst + b * Int(cells))
 
 
+@always_inline
+def sk_merge_unit(t: Int, n: Int, w: Int, src: LdI64Ptr, dst: LdI64Ptr):
+    """One key of a merge of sorted runs of w distinct keys in pairs: its place is its own rank in its run and the number
+    of smaller keys in the other."""
+    var base = t // (2 * w) * (2 * w)
+    var middle = min(base + w, n)
+    var key = src.unsafe_load(t)
+    var own = t - base if t < middle else t - middle
+    var lo = middle if t < middle else base
+    var hi = min(base + 2 * w, n) if t < middle else middle
+    var from_at = lo
+    while lo < hi:  # the first key of the other run that is not smaller
+        var at = (lo + hi) // 2
+        if src.unsafe_load(at) < key:
+            lo = at + 1
+        else:
+            hi = at
+    dst.unsafe_store(base + own + lo - from_at, key)
+
+
+@always_inline
+def sk_first_unit(i: Int, n: Int, keys: LdI64Ptr, first: I32Ptr):
+    """Where the rows of A that go to row i start among the sorted keys h_j n + j."""
+    var lo = 0
+    var hi = n
+    var bound = Int64(i) * Int64(n)
+    while lo < hi:
+        var at = (lo + hi) // 2
+        if keys.unsafe_load(at) < bound:
+            lo = at + 1
+        else:
+            hi = at
+    first.unsafe_store(i, Int32(lo))
+
+
+def skk_draw_kernel(keys: LdI64Ptr, to: I32Ptr, sign: I32Ptr, seed: UInt32, size: Int64, count: Int64):
+    var j = _gid()
+    if j < Int(count):
+        kfeat_pcs_draw_item(j, seed, Int(size), to, sign)
+        keys.unsafe_store(j, Int64(to.unsafe_load(j)) * count + Int64(j))
+
+
+def skk_merge_kernel(src: LdI64Ptr, dst: LdI64Ptr, w: Int64, count: Int64):
+    var t = _gid()
+    if t < Int(count):
+        sk_merge_unit(t, Int(count), Int(w), src, dst)
+
+
+def skk_first_kernel(keys: LdI64Ptr, first: I32Ptr, size: Int64, count: Int64):
+    var i = _gid()
+    if i <= Int(size):
+        sk_first_unit(i, Int(count), keys, first)
+
+
+def skk_rows_kernel(keys: LdI64Ptr, rows: I32Ptr, count: Int64):
+    var t = _gid()
+    if t < Int(count):
+        rows.unsafe_store(t, Int32(keys.unsafe_load(t) % count))
+
+
+@always_inline
+def _dlp(buf: DeviceBuffer[DType.int64]) -> LdI64Ptr:
+    return buf.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+
 struct SketchTable(Movable):
     """The draws of one sketch: row j of A goes to row h_j with sign[j]; the rows of A that go to row i are
     rows[first[i] : first[i + 1]], ascending."""
@@ -407,10 +474,10 @@ struct SketchTable(Movable):
             place[i] += Int32(1)
 
 
-def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, items: Int, count: Int, cols: Int, dst: F32Ptr,
-                           size: Int) raises:
+def sk_apply[DEVICE: Bool](seed: UInt32, src: Int, items: Int, count: Int, cols: Int, dst: F32Ptr, size: Int) raises:
     """S A of each of the `items` count x cols matrices at `src` into the size x cols words of its own at dst: one table
-    for all (as SciPy), taken up once."""
+    for all (as SciPy), made on the call's column: a GPU draws it and sorts the pairs (h_j, j) by merges, which lists the
+    same rows in the same order as `SketchTable`."""
     var a = F32Ptr(unsafe_from_address=src)
     var total = items * size * cols
     comptime if DEVICE:
@@ -420,10 +487,23 @@ def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, items: Int, count: Int,
         var rb = ctx.enqueue_create_buffer[DType.int32](count)
         var sb = ctx.enqueue_create_buffer[DType.int32](count)
         var db = ctx.enqueue_create_buffer[DType.float32](total)
+        var k1 = ctx.enqueue_create_buffer[DType.int64](count)
+        var k2 = ctx.enqueue_create_buffer[DType.int64](count)
         ctx.enqueue_copy(dst_buf=ab, src_ptr=a)
-        ctx.enqueue_copy(dst_buf=fb, src_ptr=_ip(table.first))
-        ctx.enqueue_copy(dst_buf=rb, src_ptr=_ip(table.rows))
-        ctx.enqueue_copy(dst_buf=sb, src_ptr=_ip(table.sign))
+        # (the draws' rows h_j lie in `rb` until the sorted list replaces them)
+        ctx.enqueue_function[skk_draw_kernel](_dlp(k1), _dip(rb), _dip(sb), seed, Int64(size), Int64(count),
+                                              grid_dim=_grid(count), block_dim=GE_TPB)
+        var keys = _dlp(k1)
+        var other = _dlp(k2)
+        var w = 1
+        while w < count:  # driver-loop: over the merges
+            ctx.enqueue_function[skk_merge_kernel](keys, other, Int64(w), Int64(count), grid_dim=_grid(count),
+                                                   block_dim=GE_TPB)
+            swap(keys, other)
+            w *= 2
+        ctx.enqueue_function[skk_first_kernel](keys, _dip(fb), Int64(size), Int64(count), grid_dim=_grid(size + 1),
+                                               block_dim=GE_TPB)
+        ctx.enqueue_function[skk_rows_kernel](keys, _dip(rb), Int64(count), grid_dim=_grid(count), block_dim=GE_TPB)
         ctx.enqueue_function[skk_kernel](_dfp(ab), _dip(fb), _dip(rb), _dip(sb), _dfp(db), Int64(cols), Int64(count),
                                          Int64(size * cols), Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
         ctx.enqueue_copy(dst_ptr=dst, src_buf=db)
@@ -433,7 +513,10 @@ def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, items: Int, count: Int,
         _ = rb^
         _ = sb^
         _ = db^
+        _ = k1^
+        _ = k2^
     else:
+        var table = SketchTable(size, count, seed)
         var first = _ip(table.first)
         var rows = _ip(table.rows)
         var sign = _ip(table.sign)
@@ -443,3 +526,4 @@ def sk_apply[DEVICE: Bool](table: SketchTable, src: Int, items: Int, count: Int,
             sk_row(r - b * size, cols, a + b * count * cols, first, rows, sign, dst + r * cols)
 
         host_parallelize(row, items * size, 2 * items * count * cols)
+        _ = table^  # read through its lists' pointers by the tasks above

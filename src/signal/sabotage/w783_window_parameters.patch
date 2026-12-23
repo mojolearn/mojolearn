@@ -1,0 +1,12 @@
+diff --git a/signal/window_name.mojo b/signal/window_name.mojo
+--- a/signal/window_name.mojo
++++ b/signal/window_name.mojo
+@@ -117,7 +117,7 @@
+     if not parsed.ok:
+         raise Error("TypeError: mojolearn.signal." + fname + ": the window parameter must be a real number, got '"
+                     + text + "'")
+-    return parsed.number
++    return parsed.number + 1.0  # SABOTAGE w783-window-parameters: every parameter of a named window is one more than given, both columns
+
+
+ def _sequence(item: String, fname: String, mut given: List[Float64]) raises:

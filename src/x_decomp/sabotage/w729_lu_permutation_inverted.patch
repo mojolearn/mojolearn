@@ -1,12 +1,11 @@
-diff --git a/x_decomp/fn_entry.mojo b/x_decomp/fn_entry.mojo
---- a/x_decomp/fn_entry.mojo
-+++ b/x_decomp/fn_entry.mojo
-@@ -1612,7 +1612,7 @@
-             order[k] = order[other]
-             order[other] = held
+diff --git a/x_decomp/lu_rect.mojo b/x_decomp/lu_rect.mojo
+--- a/x_decomp/lu_rect.mojo
++++ b/x_decomp/lu_rect.mojo
+@@ -153,6 +153,6 @@
+             order.unsafe_store(other, held)
      for i in range(m):  # small-loop(the matrix's row numbers)
--        rows[Int(order[i])] = Int32(i)
-+        rows[i] = order[i]  # SABOTAGE w729-lu-permutation-inverted: a[p] = l @ u's p is answered for a = l[p] @ u's, both columns
+-        rows.unsafe_store(Int(order.unsafe_load(i)), Int32(i))
++        rows.unsafe_store(i, order.unsafe_load(i))  # SABOTAGE w729-lu-permutation-inverted: a[p] = l @ u's p is answered for a = l[p] @ u's, both columns
 
 
- def _lu(a: _IntP, q: _IntP) raises -> Int:
+ @always_inline

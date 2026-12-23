@@ -35,7 +35,7 @@ def _transform[DEVICE: Bool](program: FftProgram) raises:
         fft_run_host(program)
 
 
-def ft_forward[DEVICE: Bool](src: Int, rows: Int, cols: Int, axis: Int, n: Int) raises -> Planar:
+def ft_forward[DEVICE: Bool](a: MxIntPtr, src: Int, rows: Int, cols: Int, axis: Int, n: Int) raises -> Planar:
     """rfft of length n (the lines padded with zeros) along `axis` of the real rows x cols words at `src`."""
     var half = n // 2 + 1
     var out_rows = half if axis == 0 else rows
@@ -49,17 +49,17 @@ def ft_forward[DEVICE: Bool](src: Int, rows: Int, cols: Int, axis: Int, n: Int) 
     program.dims = [rows, cols]
     program.passes.append(FftPass(axis, n, half, False, False, Float32(1.0), False))
     _transform[DEVICE](program)
-    var parts = mx_parts(Int(words.unsafe_ptr()), out_rows, out_cols)
+    var parts = mx_parts(a, Int(words.unsafe_ptr()), out_rows, out_cols)
     _ = len(words)  # written and read through its address above
     return parts^
 
 
-def ft_inverse[DEVICE: Bool](spectrum: Planar, axis: Int, n: Int) raises -> List[Float32]:
+def ft_inverse[DEVICE: Bool](a: MxIntPtr, spectrum: Planar, axis: Int, n: Int) raises -> List[Float32]:
     """irfft of length n along `axis`: the real words, the axis n long."""
     var rows = n if axis == 0 else spectrum.rows
     var cols = spectrum.cols if axis == 0 else n
     var words = List[Float32](length=2 * spectrum.rows * spectrum.cols, fill=Float32(0.0))
-    mx_pairs(spectrum, mx_at(words))
+    mx_pairs(a, spectrum, mx_at(words))
     var real = List[Float32](length=rows * cols, fill=Float32(0.0))
     var program = FftProgram()
     program.op = FFT_OP_TRANSFORM
@@ -83,9 +83,9 @@ def tf_product[DEVICE: Bool](a: MxIntPtr, c: MxF32Ptr, c_len: Int, r: MxF32Ptr, 
     unsafe_memcpy(dest=mx_at(ring), src=c, count=c_len)
     for i in range(1, r_len):  # small-loop(the ring's words, one copy each)
         ring[p - i] = r.unsafe_load(i)
-    var fc = ft_forward[DEVICE](Int(ring.unsafe_ptr()), p, 1, 0, p)
+    var fc = ft_forward[DEVICE](a, Int(ring.unsafe_ptr()), p, 1, 0, p)
     _ = len(ring)  # read through its address above
-    var fx = ft_forward[DEVICE](x, r_len, cols, 0, p)
+    var fx = ft_forward[DEVICE](a, x, r_len, cols, 0, p)
     var made = Planar(0, 0, False)
     var kit = _kit(a)
     try:
@@ -108,7 +108,7 @@ def tf_product[DEVICE: Bool](a: MxIntPtr, c: MxF32Ptr, c_len: Int, r: MxF32Ptr, 
         _ = len(fx.re)
     finally:
         kit.close()
-    var real = ft_inverse[DEVICE](made, 0, p)
+    var real = ft_inverse[DEVICE](a, made, 0, p)
     var from_words = mx_at(real)
 
     unsafe_memcpy(dest=dst, src=from_words, count=c_len * cols)
@@ -140,8 +140,8 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_lines: Int, b: Int, b_line
         by = max(td_pow2_exponent(top[0]), -126)
         var given = kit.borrow(c, c_lines, n)
         var scaled = kit.ew(OP_SCALE, given, scalar=Float64(tf_ldexp(Float32(1.0), by)))
-        fc = ft_forward[DEVICE](kit.addr(scaled), c_lines, n, 1, n)
-        var fb = ft_forward[DEVICE](b, b_lines, n, 1, n)
+        fc = ft_forward[DEVICE](a, kit.addr(scaled), c_lines, n, 1, n)
+        var fb = ft_forward[DEVICE](a, b, b_lines, n, 1, n)
         var ck = mx_lend(kit, fc)
         var bk = mx_lend(kit, fb)
         var square = kit.ew(OP_MUL, ck.re, ck.re)
@@ -195,7 +195,7 @@ def tf_circulant[DEVICE: Bool](a: MxIntPtr, c: Int, c_lines: Int, b: Int, b_line
         _ = len(fb.re)
     finally:
         kit.close()
-    var x = ft_inverse[DEVICE](made, 1, n)
+    var x = ft_inverse[DEVICE](a, made, 1, n)
     if by == 0:
         return x^
     var last = _kit(a)

@@ -1,0 +1,11 @@
+diff --git a/signal/fn_entry.mojo b/signal/fn_entry.mojo
+--- a/signal/fn_entry.mojo
++++ b/signal/fn_entry.mojo
+@@ -452,6 +452,6 @@
+     if w.kind == 2:
+         return _SegWindow(w.values.copy(), spec)
+     if w.kind == 3:
+-        return _SegWindow(_table_values(w, nperseg, False), spec)
++        return _SegWindow(_table_values(w, nperseg, True), spec)  # SABOTAGE w783-table-window-symmetric: the symmetric window, not the periodic one
+     window_check(spec, nperseg, False)
+     return _SegWindow(List[Float64](), spec)

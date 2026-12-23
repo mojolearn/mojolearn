@@ -28,6 +28,8 @@ the stack, over blocks being copied, or over one matrix's n eigenvalues. No stat
 from std.memory import unsafe_memcpy, unsafe_memset_zero
 from checks.numerics import identical_cos, identical_exp, identical_sin
 from core.host_parallel import host_parallelize
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from decomposition.eig_general_cells import CF, GE_EPS, ge_hypot
 from decomposition.planar_kit import (
     KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_back, mx_lend, mx_mul, mx_schur, mx_take,
@@ -58,17 +60,15 @@ struct MfNotes(Movable):
         self.texts.append(text^)
         self.categories.append(category)
 
-
-def mf_host_ran[DEVICE: Bool](mut notes: MfNotes, name: String, part: StaticString, why: StaticString):
-    """A GPU library's note that a data-sized part of linalg.`name` ran on the CPU, once a call; nothing in the CPU
-    library. The sentence is core/host_ran.mojo's `host_ran_text` (lane w749), which replaces this function where the two
-    branches meet; the parts are listed in docs/plans/OPEN_WORK_0.9.2.md until they run on the device."""
-    comptime if DEVICE:
-        var text = "mojolearn linalg." + name + ": " + String(part) + " ran on the CPU for this GPU request: " + String(why)
-        for k in range(len(notes.texts)):  # small-loop(the call's notes: a few)
-            if notes.texts[k] == text:
-                return
-        notes.add(1, text^)
+    def host_ran(mut self, name: String, part: StaticString, why: StaticString):
+        """core/host_ran.mojo's notice that a data-sized part of linalg.`name` ran on the CPU, once a call; the parts are
+        listed in docs/plans/OPEN_WORK_0.9.2.md until they run on the device."""
+        comptime if HOST_RAN_REPORTS:
+            var text = host_ran_text("linalg." + name, String(part), String(why))
+            for k in range(len(self.texts)):  # small-loop(the call's notes: a few)
+                if self.texts[k] == text:
+                    return
+            self.add(MEMBER_NOTICE_CATEGORY_USER, text^)
 
 
 comptime MF_BLOCKS_PART: StaticString = "the layout of the block matrices around the exponential"
@@ -326,7 +326,7 @@ def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64, mut no
         finally:
             kit.close()
         if scaled.is_complex():
-            mf_host_ran[DEVICE](notes, "fractional_matrix_power", MF_BLOCKS_PART, MF_BLOCKS_WHY)
+            notes.host_ran("fractional_matrix_power", MF_BLOCKS_PART, MF_BLOCKS_WHY)
         u = _exp_planar(a, scaled)
     var last = _kit(a)
     try:
@@ -350,7 +350,7 @@ def mf_power[DEVICE: Bool](a: MxIntPtr, src: Int, n: Int, power: Float64, mut no
 
 # The three functions below move words on the host's cores between the caller's matrices and the exponential, whose request
 # is host words on every column (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`). On a GPU library the call says so
-# (`mf_host_ran`).
+# (`MfNotes.host_ran`).
 
 
 def mf_blocks(srcs: List[Int], signs: List[Float32], n: Int) -> List[Float32]:

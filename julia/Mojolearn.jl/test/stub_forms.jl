@@ -425,6 +425,16 @@ end
     @test Mojolearn._TREE_OTHER in v.handles[end][1:2:end]
 end
 
+@testset "a window's (name, parameters) tuple is one TREE of its items" begin
+    # lane w783: the core reads it as the window (core/member_untyped.mojo `named_tuples_given`)
+    v = Mojolearn._Named()
+    Mojolearn._pack!(v, "window", ("general_cosine", [1.0, 2.0, 4.0]))
+    @test v.kinds[end] == Mojolearn._VALUE_TREE
+    words = v.handles[end]
+    @test words[1] == Mojolearn._TREE_TUPLE | (2 << 8) && words[3] & 255 == 3
+    @test words[5] == Mojolearn._TREE_LIST | (3 << 8) && v.integers[end] == 6
+end
+
 @testset "a described float32 array of a construction is lent and pinned with its descriptor" begin
     v = Mojolearn._Named()
     x = rand(Float32, 8)

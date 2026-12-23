@@ -814,6 +814,16 @@ test_that("a cv given as folds is packed as a TREE, unmarked", {
   expect_equal(v$integers[[1L]], 9)
 })
 
+# lane w783: a window's name and parameters are the list's items, in one TREE the core reads as the window
+test_that("a window given as list(name, parameters) is packed as a TREE", {
+  v <- mojolearn:::.ml_values("KFold", list(window = list("general_cosine", c(1, 2, 4))), readings = NULL)
+  expect_equal(v$kinds[[1L]] %% 256, 16)
+  words <- v$tuples[[1L]][[1L]]
+  expect_equal(words[c(1L, 5L)], c(20 + 2 * 256, 20 + 3 * 256))
+  expect_equal(words[[3L]] %% 256, 3)
+  expect_equal(v$integers[[1L]], 6)
+})
+
 test_that("a cv's named row vectors are rows, never a mapping", {
   mask <- c(a = TRUE, b = TRUE, c = TRUE, d = FALSE, e = FALSE)
   named <- list(list(which(mask), which(!mask)))

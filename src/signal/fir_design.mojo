@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""FIR designs on the host (lane w752, 2026-12-23), beside signal/design.mojo's firwin: scipy.signal 1.18.1's firwin2
+"""FIR designs (lane w752, 2026-12-23), beside signal/design.mojo's firwin: scipy.signal 1.18.1's firwin2
 (frequency sampling), firls (least squares) and remez (Parks and McClellan's equiripple design). They work on a filter's
-taps, never on a signal: host float64 whatever device a call names, every product pinned, the same words on every machine;
-work that grows with the square of the taps is split over the cores.
+taps, never on a signal, in float64, every product pinned, the same words on every machine. firwin2 is made on the call's
+column; firls and remez on the host, which a GPU library's answer says in a notice, work that grows with the square of the
+taps split over the cores.
 
-FIRWIN2 sums its inverse transform term by term, tap by tap (the FFT family's is float32); the angles are its twiddle rule
-in float64 (x_fft/fft_plan.mojo `fft_cos_sin64`).
-FIRLS solves its normal equations by Cholesky (signal/csp.mojo `_chol64`). Bands that leave the taps undetermined are
-refused; SciPy answers one of the many solutions there.
+FIRWIN2 is admitted here; its mesh and its taps are signal/sampled_run.mojo's.
+FIRLS solves its normal equations by Cholesky (`_cholesky`, over the cores). WHY IT STAYS ON THE HOST: its input is a few
+band edges, its (numtaps + 1) / 2 unknowns are a filter's length and not a signal's, and its answer is float64,
+which the equations need (bands that leave part of the axis free make them ill-conditioned); a GPU without float64 would
+run the order^3 / 6 products in software and every column as a launch that waits for the one before. Bands that leave the
+taps undetermined are refused; SciPy answers one of the many solutions there.
 REMEZ is the exchange algorithm of McClellan, Parks and Rabiner, SciPy's compiled one. THE GRID is theirs: steps of
 0.5 / (grid_density cosines) from a band's lower edge, the last of them moved to the upper edge. An exchange takes the
 deviation in closed form, the polynomial by the barycentric form of Lagrange's interpolation, and the extremes of the
@@ -20,12 +23,9 @@ every machine makes the same exchanges and the same taps. The best approximation
 these up to the rounding of the last solve (a few units of float64's precision times the order), not bit by bit.
 
 No state."""
-from std.math import ceil
-from core.d64_words import dv, dw
 from core.host_parallel import host_parallelize
-from signal.csp import _chol64
-from signal.design import words_dw
-from signal.sig_math import PI64, cospi64, m64, sinpi64
+from signal.sampled_run import sampled_taps
+from signal.sig_math import PI64, cospi64, m64, sinpi64, sqrt64
 from x_fft.fft_plan import fft_cos_sin64
 
 comptime REMEZ_BANDPASS = 1
@@ -49,9 +49,10 @@ def _wave(turns: Int, sine: Bool) -> List[Float64]:
 # ---------------------------------------------------------------- firwin2
 
 
-def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreqs_in: Int, window: List[Float64],
-                antisymmetric: Bool, nyq: Float64) raises -> List[Float64]:
-    """firwin2; nfreqs_in 0: the default; `window`: numtaps values, or none."""
+def fir_sampled[DEVICE: Bool](numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreqs_in: Int,
+                              window: List[Float64], antisymmetric: Bool, nyq: Float64) raises -> List[Float64]:
+    """firwin2; nfreqs_in 0: the default; `window`: numtaps values, or none. The loops here are over the caller's given
+    points, a handful of breakpoints by nature; the mesh and the taps are made on the column."""
     if len(freq_in) != len(gain):
         raise Error("ValueError: freq and gain must be of same length.")
     if nfreqs_in > 0 and numtaps >= nfreqs_in:
@@ -98,43 +99,7 @@ def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreq
             if not (freq[i + 1] > freq[i]):
                 raise Error("ValueError: freq cannot contain numbers that are too close (within eps * (fs/2): "
                     + String(eps) + ") to a repeated value")
-    var points = max(nfreqs - 1, 1)
-    var response = List[Float64](length=nfreqs, fill=Float64(0))
-    var piece = 0
-    for i in range(nfreqs):  # small-loop(the mesh: one walk along the pieces)
-        var x = m64(nyq, Float64(i) / Float64(points))
-        while piece < n - 2 and x >= freq[piece + 1]:  # small-loop(the pieces)
-            piece += 1
-        var slope = (gain[piece + 1] - gain[piece]) / (freq[piece + 1] - freq[piece])
-        response[i] = gain[n - 1] if x >= freq[n - 1] else gain[piece] + m64(slope, x - freq[piece])
-    # the inverse transform of response exp(-i pi (numtaps - 1) / 2 k / points) (times i when antisymmetric), length
-    # 2 points: its term k is response cos(2 pi k (2 t - numtaps + 1) / (4 points)), or minus the sine
-    var length = 2 * points
-    var taps = List[Float64](length=numtaps, fill=Float64(0))
-    var windowed = len(window) > 0
-    var wave = _wave(4 * points, antisymmetric)
-    for k in range(1, points):  # small-loop(the mesh)
-        response[k] = m64(2.0, response[k])
-
-    def tap(t: Int) {mut taps, imm response, imm window, imm windowed, imm numtaps, imm points, imm length, imm wave}:
-        var turns = 4 * points
-        var step = (2 * t - numtaps + 1) % turns
-        if step < 0:
-            step += turns
-        var sum = Float64(0.0)
-        var at = 0
-        for k in range(points + 1):  # parallel: this task's tap
-            sum += m64(response[k], wave[at])
-            at += step
-            if at >= turns:
-                at -= turns
-        var v = sum / Float64(length)
-        taps[t] = m64(v, window[t]) if windowed else v
-
-    host_parallelize(tap, numtaps, numtaps * points * 4)
-    if antisymmetric and not even:
-        taps[numtaps // 2] = Float64(0)
-    return taps^
+    return sampled_taps[DEVICE](numtaps, freq, gain, nyq, max(nfreqs - 1, 1), window, antisymmetric)
 
 
 # ---------------------------------------------------------------- firls
@@ -142,6 +107,30 @@ def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreq
 
 def _sinc(x: Float64) -> Float64:
     return Float64(1.0) if x == 0.0 else sinpi64(x) / m64(PI64, x)
+
+
+def _cholesky(mut a: List[Float64], n: Int) -> Bool:
+    """The Cholesky factor of the symmetric n x n matrix whose lower triangle is in `a`, in its place: column by column,
+    a column's rows split over the cores (its cost, 2 j (n - j) operations, decides whether they are), every sum
+    ascending, so no word depends on the split. False: the matrix is not positive definite."""
+    for j in range(n):  # serial by nature: the columns
+        var d = a[j * n + j]
+        for k in range(j):  # small-loop(the pivot's row)
+            d -= m64(a[j * n + k], a[j * n + k])
+        if not (d > 0.0):
+            return False
+        var pivot = sqrt64(d)
+        a[j * n + j] = pivot
+
+        def below(t: Int) {mut a, imm n, imm j, imm pivot}:
+            var i = j + 1 + t
+            var s = a[i * n + j]
+            for k in range(j):  # parallel: this task's row
+                s -= m64(a[i * n + k], a[j * n + k])
+            a[i * n + j] = s / pivot
+
+        host_parallelize(below, n - j - 1, 2 * j * (n - j))
+    return True
 
 
 def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float64], weight_in: List[Float64],
@@ -207,25 +196,26 @@ def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float
 
     host_parallelize(moments, numtaps, numtaps * pairs * 160)
     # the normal equations: Toeplitz plus Hankel
-    var words = List[UInt64](length=2 * order * order, fill=0)
-    for i in range(order):  # small-loop(the unknowns)
-        for j in range(order):  # small-loop(the unknowns)
-            words[i * order + j] = dw(q[abs(i - j)] + q[i + j])
-    var failed = _chol64(words_dw(words), 0, order * order, order)
-    if failed != 0:
+    var l = List[Float64](length=order * order, fill=Float64(0))
+
+    def equation(i: Int) {mut l, imm q, imm order}:
+        for j in range(i + 1):  # parallel: this task's equation, its lower triangle
+            l[i * order + j] = q[i - j] + q[i + j]
+
+    host_parallelize(equation, order, order * order)
+    if not _cholesky(l, order):
         raise Error("LinAlgError: mojolearn.signal.firls: the bands and weights do not determine " + String(numtaps)
             + " taps; use fewer taps or wider bands")
-    var l = order * order
     for i in range(order):  # small-loop(the forward substitution)
         var s = b[i]
         for k in range(i):  # small-loop(the unknowns before it)
-            s -= m64(dv(words[l + i * order + k]), b[k])
-        b[i] = s / dv(words[l + i * order + i])
+            s -= m64(l[i * order + k], b[k])
+        b[i] = s / l[i * order + i]
     for i in range(order - 1, -1, -1):  # small-loop(the backward substitution)
         var s = b[i]
         for k in range(i + 1, order):  # small-loop(the unknowns after it)
-            s -= m64(dv(words[l + k * order + i]), b[k])
-        b[i] = s / dv(words[l + i * order + i])
+            s -= m64(l[k * order + i], b[k])
+        b[i] = s / l[i * order + i]
     var taps = List[Float64](length=numtaps, fill=Float64(0))
     taps[m] = 2.0 * b[0]
     for i in range(1, order):  # small-loop(the taps)

@@ -375,17 +375,15 @@ four blocks and has a sign rule. Refused in words: `funm` of a Python function, 
 Copies of a request's matrices that a GPU call still lays out on the host's cores before or after its device stages.
 On the device since audit w758: `ldl`'s triangle, factors and permutation (`ldl_run.mojo`, one upload and one download a
 stack), `solve_discrete_lyapunov(method='direct')`'s Kronecker matrix (one gather), `block_diag`'s blocks (uploaded from
-where the caller has them); `cossin` reads its four blocks in place. Still on the host, each with one notice a call
-(`decomposition/matfun_run.mojo` `mf_host_ran`, in the words of lane w749's `core/host_ran.mojo`, which replaces it at the
-merge; the GPU library's cases: `src/capi/tests/function_gpu_cases_w758.json`): the block matrices of `cosm`, `sinm`,
+where the caller has them); `cossin` reads its four blocks in place. Since lane w778: the parts of a complex Schur form
+(`ge_run_device` writes them), the pairs of a complex answer, `linalg.lu`'s L, U and permutation (`x_decomp/lu_rect.mojo`),
+the kit's identities (`XD_DEV_EYE`) and the sorted rows of `clarkson_woodruff_transform`. Still on the host, each with one
+notice a call (`decomposition/matfun_run.mojo` `MfNotes.host_ran`, in `core/host_ran.mojo`'s words; the GPU library's
+cases: `src/capi/tests/function_gpu_cases_w758.json`): the block matrices of `cosm`, `sinm`,
 `tanm`, `coshm`, `sinhm`, `tanhm`, `expm_frechet(method='blockEnlarge')`, `expm_cond` and a complex
 `fractional_matrix_power` (what moves them: `linalg_fn_expm_into` taking a kit matrix, so that the blocks are assembled
 where the exponential reads them); the Riccati pencils' layout and scaling; `eig_banded`'s full matrix (`_eigh` taking a
-kit matrix); `cossin`'s whole `u`, `cs` and `vh`. Still on the host with NO notice: the split of a complex Schur form into
-its real and imaginary parts and back (`planar_kit.mojo` `mx_parts` / `mx_pairs`: `sqrtm`, `logm`, `signm`, the
-equations, `rsf2csf`; `ge_run_device` can write the two parts itself), `linalg.lu`'s L and U from the factor's words
-(`x_decomp/fn_entry.mojo` `_lu`), the kit's identity matrices (`LinKit.eye`), and the index lists of
-`clarkson_woodruff_transform`.
+kit matrix); `cossin`'s whole `u`, `cs` and `vh`.
 COMPLEX INPUT, which SciPy serves throughout: every function of `linalg_matrix.json` and `linalg_structured.json`
 refuses it except `cdf2rdf`, `bandwidth`, `issymmetric` and `ishermitian`. What each group needs: the functions of a
 matrix, the equations and `rsf2csf` a complex Hessenberg reduction and QR sweep in `eig_general_cells.mojo` (the
@@ -555,10 +553,12 @@ arrays, `gausspulse` takes no `t='cutoff'`, `sawtooth`'s width and `square`'s du
 has at most 64 states and `deconvolve`'s divisor at most 65 terms (`more_cells.mojo` LTI_MAX_STATES: a cell's frame),
 `decimate` takes no system object as `ftype`, `resample` no function as `window`, `argrelextrema` takes its comparison by
 name (lane w762: `max_len_seq` answers int8, as SciPy). On the host for a GPU request, each said in a notice or in its doc:
-`find_peaks`' distance rule (one peak after another), `check_COLA` / `check_NOLA` (a window's own samples), the filter
-designs (a filter's own numbers, split over the cores); the windows of the welch family are still host tables
-(`fn_entry.mojo` `window_values`), and `decimate` with `ftype='iir'` brings its filtered signal back once between its two
-steps. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
+`find_peaks`' distance rule (one peak after another), `minimum_phase`, `firls`, `remez` (a notice each; `minimum_phase`'s
+float64 transforms could go to the device as `firwin2`'s sum did) and the closed-form filter designs (a filter's own few
+numbers). `firwin2`, the filters `resample_poly` and `decimate` design for themselves, `check_COLA` and `check_NOLA` are
+made on the device (lane w783, `signal/sampled_run.mojo`; not compiled). Since lanes w778 and w783 the welch family's windows, their scales,
+`istft`'s norm and the answers' `f` and `t` are made on the call's column (`signal/window_units.mojo`), every
+function with a `window` reads it through one resolver (`signal/window_name.mojo`), which also serves `general_cosine`, `taylor`, `chebwin` and `kaiser_bessel_derived` by name, and `decimate` is one program. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
 `firwin_2d`, `vectorstrength`, `find_peaks_cwt`, `choose_conv_method`, `place_poles`, `dfreqresp`, `dbode`,
 `symiirorder1`, `symiirorder2`, `cspline1d`, `qspline1d` and the B-spline names, `ShortTimeFFT`, `whittaker_henderson`.
 

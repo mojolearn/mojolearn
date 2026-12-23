@@ -179,8 +179,13 @@ comptime XD_NORM = 95             # a: [x, dst] i: [outer, length, inner, kind] 
 # operands), on the image's own column: the nine operand words are host addresses on the host image and pool ids on a
 # GPU image (one launch, enqueued)
 comptime XD_RBM_PHASE = 96        # i: [phase, the nine operand words, rows, batch, k, d, seed, stream] f: [rate] -> cells
+# lane w778 (2026-12-23): an identity made on the device (x_decomp/resident_qr.mojo `dev_eye_run`). GPU images only.
+comptime XD_DEV_EYE = 97          # i: [dst id, r, c]
+# lane w778: linalg.lu of one square matrix, split from the factorization's own buffers (x_decomp/s_linalg_fast.mojo
+# `dev_lu_answers_run`; want: x_decomp/lu_rect.mojo LUR_P_*). -1: a is not finite. GPU images only.
+comptime XD_DEV_LU_ANSWERS = 98   # a: [a, l, u, p] i: [ilu, ipv, n, permute, want]   (LU_RESIDENT_ENTRIES)
 # lane entangled-mkit (2026-11-12): the manifold kit's operations 120 ..
-# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 96) (x_decomp/descriptor_mani_schema.mojo).
+# XD_MANI_OPERATION_END - 1 (above every operation here, 0 .. 98) (x_decomp/descriptor_mani_schema.mojo).
 comptime XD_OPERATION_COUNT = XD_MANI_OPERATION_END
 
 comptime XD_CAP_HOST = 1       # the host-address operations
@@ -337,6 +342,10 @@ def xd_schema(op: Int) -> Int:
         return 458752  # (0, 7, 0)
     if op == XD_DEV_TRIU:
         return 262144  # (0, 4, 0)
+    if op == XD_DEV_EYE:
+        return 196608  # (0, 3, 0)
+    if op == XD_DEV_LU_ANSWERS:
+        return 327684  # (4, 5, 0)
     if op == XD_DEV_FROM_TRAIN or op == XD_DEV_TO_TRAIN:
         return 196608  # (0, 3, 0)
     if op == XD_DEV_TSQR_R:

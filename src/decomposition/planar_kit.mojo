@@ -6,8 +6,8 @@ matrix equations (decomposition/mateq_run.mojo) share around their triangular re
 real matrix as real and imaginary parts, a complex product as the kit's real products (x_decomp/linalg_ops_kit_run.mojo:
 the same words on every column), and the fields of the answers.
 
-CARE: once per matrix or per product; every loop over elements is a data move over the host's cores. An imaginary part
-that is absent (`im` below 0, or no words) costs no product. No state."""
+CARE: once per matrix or per product; a complex matrix's parts and pairs are laid out on the call's column (lane w778), and
+the host's loops over elements are the CPU library's. An imaginary part that is absent (`im` below 0, or no words) costs no product. No state."""
 from std.memory import unsafe_memcpy
 from core.fn_entry_kit import FnResult, FN_C64, FN_F32
 from core.host_parallel import host_parallelize
@@ -15,8 +15,8 @@ from core.result_array import result_shaped
 from core.result_store import ResultArray
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
 from decomposition.tri_wave_run import Planar
-from gemm.linalg_fn_entry import LINALG_FN_RESULTS
-from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_SCALE, OP_SUB
+from gemm.linalg_fn_entry import LINALG_FN_RESULTS, _kit
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_ADD, OP_SCALE, OP_SUB
 
 comptime MxIntPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime MxF32Ptr = MutPointer[Float32, MutUntrackedOrigin]
@@ -35,9 +35,21 @@ struct KitPair(Copyable, Movable):
     var im: Int
 
 
-def mx_parts(address: Int, rows: Int, cols: Int) -> Planar:
-    """The rows x cols complex64 matrix at `address`, its parts apart."""
+def mx_parts(a: MxIntPtr, address: Int, rows: Int, cols: Int) raises -> Planar:
+    """The rows x cols complex64 matrix at `address`, its parts apart: on a GPU library the pairs' cells x 2 matrix turned
+    by the kit, its two rows then copied out."""
     var p = Planar(rows, cols, True)
+    var cells = rows * cols
+    var kit = _kit(a)
+    if kit.resident and cells > 0:
+        try:
+            var turned = kit.transpose(kit.borrow(address, cells, 2))
+            var words = kit.ptr(turned)
+            unsafe_memcpy(dest=mx_at(p.re), src=words, count=cells)
+            unsafe_memcpy(dest=mx_at(p.im), src=words + cells, count=cells)
+        finally:
+            kit.close()
+        return p^
     var src = MxF32Ptr(unsafe_from_address=address)
     var re = mx_at(p.re)
     var im = mx_at(p.im)
@@ -51,8 +63,21 @@ def mx_parts(address: Int, rows: Int, cols: Int) -> Planar:
     return p^
 
 
-def mx_pairs(p: Planar, dst: MxF32Ptr):
-    """p as complex64 words at dst (an absent imaginary part: zeros)."""
+def mx_pairs(a: MxIntPtr, p: Planar, dst: MxF32Ptr) raises:
+    """p as complex64 words at dst (an absent imaginary part: zeros): on a GPU library its two parts set side by side as
+    columns by the kit."""
+    var cells = p.rows * p.cols
+    var kit = _kit(a)
+    if kit.resident and cells > 0:
+        try:
+            var first = kit.borrow(Int(p.re.unsafe_ptr()), cells, 1)
+            var second = kit.borrow(Int(p.im.unsafe_ptr()), cells, 1) if p.is_complex() else kit.zeros(cells, 1)
+            var both = kit.hstack2(first, second)
+            unsafe_memcpy(dest=dst, src=kit.ptr(both), count=2 * cells)
+            _ = len(p.re)  # lent to the kit above
+        finally:
+            kit.close()
+        return
     var re = mx_at(p.re)
     var im = mx_at(p.im)
     var has = p.is_complex()
@@ -77,31 +102,44 @@ def mx_schur[DEVICE: Bool](src: Int, n: Int, mut t: Planar, mut z: Planar) raise
     run.wantt = True
     run.wantz = True
     run.complex = True
-    var names: List[String] = [String("T"), String("Z")]
-    var dtypes: List[Int] = [FN_C64, FN_C64]
-    var fields = FnResult(names^, dtypes^)
+    t = Planar(n, n, True)
+    z = Planar(n, n, True)
+    run.parts.append(mx_at(t.re))
+    run.parts.append(mx_at(t.im))
+    run.parts.append(mx_at(z.re))
+    run.parts.append(mx_at(z.im))
+    var fields = FnResult(List[String](), List[Int]())  # the parts are written where they belong
     comptime if DEVICE:
         ge_run_device(run, fields)
     else:
         ge_run_host(run, fields)
-    t = mx_parts(Int(fields.fields[0].data.unsafe_ptr()), n, n)
-    z = mx_parts(Int(fields.fields[1].data.unsafe_ptr()), n, n)
-    _ = len(fields.fields)  # read through the addresses above
+    _ = len(t.re)  # written through their addresses above
+    _ = len(z.re)
 
 
-def mx_any(words: List[Float32]) -> Bool:
-    """Whether a word is not zero; the first one ends the scan."""
-    for i in range(len(words)):  # small-loop(ends at the first word that is not zero)
+#: The words a scan for a nonzero one reads on the host first: a part that is not zero shows one within a few words
+comptime MX_LOOK = 256
+
+
+def mx_any(mut kit: LinKit, im: Int, words: List[Float32]) raises -> Bool:
+    """Whether a word of the kit matrix `im`, lent from `words`, is not zero (finite words): the first one ends the scan;
+    past MX_LOOK zeros a GPU library asks the kit for the largest magnitude."""
+    var look = min(len(words), MX_LOOK) if kit.resident else len(words)
+    for i in range(look):  # small-loop(ends at the first word that is not zero)
         if words[i] != Float32(0.0):
             return True
-    return False
+    if look == len(words):
+        return False
+    return kit.max_word(kit.ew(OP_ABS, im)) != Float32(0.0)
 
 
-def mx_lend(mut kit: LinKit, p: Planar, keep_im: Bool = True) -> KitPair:
+def mx_lend(mut kit: LinKit, p: Planar, keep_im: Bool = True) raises -> KitPair:
     """p on the kit, read in place (the caller names p after the kit's last read); an imaginary part of zeros is left out."""
     var im = -1
-    if keep_im and p.is_complex() and mx_any(p.im):
+    if keep_im and p.is_complex():
         im = kit.borrow(Int(p.im.unsafe_ptr()), p.rows, p.cols)
+        if not mx_any(kit, im, p.im):
+            im = -1
     return KitPair(kit.borrow(Int(p.re.unsafe_ptr()), p.rows, p.cols), im)
 
 
@@ -165,7 +203,7 @@ def mx_field(a: MxIntPtr, var name: String, batch: List[Int], rows: Int, cols: I
         for k in range(len(parts)):  # driver-loop: over the stack's answers
             var at = dst + k * cells * width
             if complex:
-                mx_pairs(parts[k], at)
+                mx_pairs(a, parts[k], at)
             else:
                 unsafe_memcpy(dest=at, src=mx_at(parts[k].re), count=cells)
     var shape = batch.copy()

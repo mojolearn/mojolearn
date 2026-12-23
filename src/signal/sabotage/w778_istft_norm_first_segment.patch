@@ -1,0 +1,10 @@
+diff --git a/signal/window_units.mojo b/signal/window_units.mojo
+--- a/signal/window_units.mojo
++++ b/signal/window_units.mojo
+@@ -112,5 +112,5 @@
+     var last = min(p // step, nseg - 1)
+     var sum = D64_ZERO
+-    for s in range(first, last + 1):  # the segments that cover p
++    for s in range(first + 1, last + 1):  # SABOTAGE w778-istft-norm-first-segment: the norm leaves out the first segment
+         var w = win[p - s * step]
+         sum = dadd(sum, dmul(w, w))

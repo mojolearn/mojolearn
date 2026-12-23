@@ -37,7 +37,7 @@ from x_decomp.descriptor_schema import (
     XD_RAND, XD_LU, XD_LU_SOLVE, XD_EIGH, XD_LASSO_ROWS, XD_LARS_ROWS, XD_OMP_ROWS, XD_LU_AUX, XD_ABSMAX_SIGN,
     XD_REDUCE, XD_SELECT_SMALLEST, XD_ARGMIN_ALL, XD_LU_RESID, XD_S_FLAGS, XD_QFIX_FLAGS, XD_DEV_RAND, XD_DEV_TOPN_ROWS,
     XD_DEV_ABSMAX, XD_DEV_LU, XD_DEV_LU_AUX, XD_DEV_CODE_ROWS, XD_DEV_EIGH_TO, XD_DEV_ARGMIN_ALL,
-    XD_DEV_SELECT_SMALLEST, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE,
+    XD_DEV_SELECT_SMALLEST, XD_DEV_FROM_TRAIN, XD_DEV_TO_TRAIN, XD_DEV_FINITE, XD_DEV_EYE,
 )
 
 comptime DKitF32 = MutPointer[Float32, MutUntrackedOrigin]
@@ -1198,8 +1198,13 @@ struct DKit(Movable):
                 var signs = self.neg_signs(qd[1])
                 return (self.ew(DK_MUL, qd[0], signs), s, vt)
         if r == 0:
-            var eye = self.zeros(m, n)
-            tsqr_fill_eye(self.ptr(eye), m, n)
+            var eye: Int
+            if self.resident and m * n > 0:
+                eye = self.device_output(m, n)
+                _ = self.xd(XD_DEV_EYE, List[Int](), [self.matrices[eye].device, m, n], List[Float64]())
+            else:
+                eye = self.zeros(m, n)
+                tsqr_fill_eye(self.ptr(eye), m, n)
             return (eye, s, vt)
         # geqrf + orgqr of A V / s, Q's columns signed by R's diagonal.
         var h = self.copy_host(ug)

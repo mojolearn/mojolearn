@@ -49,6 +49,14 @@ def sig_at(line: Int, i: Int, length: Int, inner: Int) -> Int:
 
 
 @always_inline
+def every_point(full: SigPtr, y: SigPtr, e: Int, n: Int, n_out: Int, inner: Int, every: Int):
+    """Output word e = line x n_out + k of a filter that keeps every `every`-th sample (decimate, lane w778)."""
+    var line = e // n_out
+    var k = e - line * n_out
+    y.unsafe_store(sig_at(line, k, n_out, inner), full.unsafe_load(sig_at(line, k * every, n, inner)))
+
+
+@always_inline
 def sig_mul(a: Float32, b: Float32) -> Float32:
     """The pinned product, flushed."""
     return ftz(identical_mul(a, b))

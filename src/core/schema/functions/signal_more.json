@@ -103,7 +103,7 @@
     },
     {
       "name": "check_COLA",
-      "doc": "Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.",
+      "doc": "Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. In float64 on every device. Example: check_COLA('hann', 4, 2) is True.",
       "signature": ["window", "nperseg", "noverlap", "tol", "*", "device"],
       "entry": {"operation": 5},
       "texts": [{"param": "window", "address": 11, "length": {"int": 65}}],
@@ -115,7 +115,7 @@
     },
     {
       "name": "check_NOLA",
-      "doc": "Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False.",
+      "doc": "Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. In float64 on every device. Example: check_NOLA([0, 1], 2, 0) is False.",
       "signature": ["window", "nperseg", "noverlap", "tol", "*", "device"],
       "entry": {"operation": 6},
       "texts": [{"param": "window", "address": 11, "length": {"int": 65}}],

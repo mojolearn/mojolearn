@@ -1,0 +1,9 @@
+diff --git a/signal/sig_body.mojo b/signal/sig_body.mojo
+--- a/signal/sig_body.mojo
++++ b/signal/sig_body.mojo
+@@ -54,4 +54,4 @@
+     var line = e // n_out
+     var k = e - line * n_out
+-    y.unsafe_store(sig_at(line, k, n_out, inner), full.unsafe_load(sig_at(line, k * every, n, inner)))
++    y.unsafe_store(sig_at(line, k, n_out, inner), full.unsafe_load(sig_at(line, k * every, n, 1)))  # SABOTAGE w783-decimate-axis: the filtered line is read as if its samples lay side by side
+
