@@ -47,7 +47,7 @@ from core.contin_d64 import (
     CONT_INVGAUSS, CONT_HALFNORM, CONT_HALFCAUCHY, CONT_TRUNCNORM, CONT_TRIANG, CONT_POWERLAW, CONT_LOGGAMMA, CONT_FISK,
     CONT_MAXWELL, CONT_CHI, CONT_EXPONWEIB, CONT_EXPONPOW, CONT_GOMPERTZ, CONT_LOGLAPLACE, CONT_VONMISES, CONT_NCT,
     CONT_NCX2, CONT_NCF, CONT_SKEWNORM, CONT_JOHNSONSU, CONT_JOHNSONSB, CONT_STOP, CONT_NODES, base_inverse,
-    chi_exponent, cont_logpdf, exponweib_log_y, hazard_inverse, vm_integral, vm_whole,
+    chi_exponent, cont_log_shape, cont_logpdf_at, exponweib_log_y, hazard_inverse, vm_integral, vm_whole,
 )
 
 #: `cont_stat`'s answers
@@ -80,6 +80,8 @@ comptime _CHI_QUAD = bitcast[DType.uint64](Float64(20.0))
 comptime _E1_FAR = bitcast[DType.uint64](Float64(600.0))
 #: `_truncnorm_mean`'s nodes t = j / 32, |j| <= 128 (at |t| = 4 the weight is below 1e-34)
 comptime _TS_HALF_NODES = 128
+comptime _THIRTY_SECOND = bitcast[DType.uint64](Float64(0.03125))
+comptime _HALF_PI = bitcast[DType.uint64](Float64(1.5707963267948966))
 
 #: what a quadrature takes the mean of: (c0 + c1 x)^n, or the law's own function in its entropy
 comptime _POWER = 0
@@ -171,14 +173,48 @@ struct _Rule(ImplicitlyCopyable, Movable):
         return self.quiet >= 2
 
 
+struct _Powers(ImplicitlyCopyable, Movable):
+    """A rule's sums of f^n and, for PAIR, of f^2 beside it: the two central moments of a skewness or a kurtosis come from one
+    pass over the nodes (audit w760: they were two passes, each forming every node's weight and x)."""
+    var power: _Rule
+    var square: _Rule
+
+    @always_inline
+    def __init__(out self):
+        self.power = _Rule()
+        self.square = _Rule()
+
+    @always_inline
+    def side(mut self):
+        self.power.side()
+        self.square.side()
+
+    @always_inline
+    def add[PAIR: Bool](mut self, f: D64, n: Int, weight: D64) -> Bool:
+        """Node f's terms added; True when this side is done. PAIR: n >= 2."""
+        comptime if PAIR:
+            var f2 = dmul(f, f)
+            var one = self.power.add(dmul(dmul(f2, _ipow(f, n - 2)), weight))
+            var two = self.square.add(dmul(f2, weight))
+            return one and two
+        else:
+            return self.power.add(dmul(_ipow(f, n), weight))
+
+
 # ================================================================ the quadratures
+# Each answers (the mean of f^n, and for PAIR the mean of f^2, else 0).
 
 
-def _hazard_mean[DIST: Int, WHAT: Int](n: Int, c0: D64, c1: D64, s1: D64, s2: D64) -> D64:
+def _hazard_mean[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, s1: D64,
+                                                   s2: D64) -> SIMD[DType.uint64, 2]:
     """The mean of (c0 + c1 x)^n over the exponential variable E = e^w x is a map of: the integral of f(e^w) e^(w - e^w) dw,
     analytic for |Im w| < pi / 2, at step 1/16. _ENTROPY: the part of -log density E's own mean does not give (exponpow
     y + (b - 1) / b log y, exponweib y - (c - 1) / c log y, y = x^b and x^c)."""
-    var sum_ = _Rule()
+    var sum_ = _Powers()
+    var tilt = D64_ZERO  # (c - 1) / c or (b - 1) / b
+    comptime if WHAT == _ENTROPY:
+        var power = s2 if DIST == CONT_EXPONWEIB else s1
+        tilt = ddiv(dsub(power, D64_ONE), power)
     for side in range(2):  # small-loop(up from w = 0, then down)
         sum_.side()
         for j in range(side, CONT_NODES):  # small-loop(the rule's nodes)
@@ -189,27 +225,30 @@ def _hazard_mean[DIST: Int, WHAT: Int](n: Int, c0: D64, c1: D64, s1: D64, s2: D6
             var weight = dexp(dsub(w, e))
             if not dgt(weight, D64_ZERO):
                 break
-            var value: D64
+            var done: Bool
             comptime if WHAT == _ENTROPY:
+                var value: D64
                 comptime if DIST == CONT_EXPONWEIB:
                     var ly = exponweib_log_y(e, s1)
-                    value = dsub(dexp(ly), dmul(ddiv(dsub(s2, D64_ONE), s2), ly))
+                    value = dsub(dexp(ly), dmul(tilt, ly))
                 else:
                     var y = sd_log1p(e)
-                    value = dadd(y, dmul(ddiv(dsub(s1, D64_ONE), s1), dlog(y)))
+                    value = dadd(y, dmul(tilt, dlog(y)))
+                done = sum_.power.add(dmul(value, weight))
             else:
-                value = _ipow(dadd(c0, dmul(c1, hazard_inverse[DIST](w, e, s1, s2))), n)
-            if sum_.add(dmul(value, weight)):
+                done = sum_.add[PAIR](dadd(c0, dmul(c1, hazard_inverse[DIST](w, e, s1, s2))), n, weight)
+            if done:
                 break
-    return dmul(_SIXTEENTH, sum_.total)
+    return SIMD[DType.uint64, 2](dmul(_SIXTEENTH, sum_.power.total), dmul(_SIXTEENTH, sum_.square.total))
 
 
-def _normal_mean[DIST: Int, WHAT: Int](n: Int, c0: D64, c1: D64, a: D64, b: D64) -> D64:
+def _normal_mean[DIST: Int, WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, a: D64,
+                                                   b: D64) -> SIMD[DType.uint64, 2]:
     """The mean of (c0 + c1 x)^n over the normal z x is a map of; the maps have poles at Im z = pi b (johnsonsb) and pi b / 2
     (johnsonsu's logarithm), so the step is min(1/8, b / 4), at least 2^-10. _ENTROPY: of -log(x (1 - x)) for johnsonsb and of
     log(1 + x^2) / 2 for johnsonsu, both formed from y = (z - a) / b."""
     var step = dmax(_TWO_M10, dmin(_EIGHTH, dmul(_QUARTER, b)))
-    var sum_ = _Rule()
+    var sum_ = _Powers()
     for side in range(2):  # small-loop(up from z = 0, then down)
         sum_.side()
         for j in range(side, CONT_NODES):  # small-loop(the rule's nodes)
@@ -217,25 +256,27 @@ def _normal_mean[DIST: Int, WHAT: Int](n: Int, c0: D64, c1: D64, a: D64, b: D64)
             if dgt(dabs(z), _Z_END):
                 break
             var weight = dexp(d_norm_logpdf(z))
-            var value: D64
+            var done: Bool
             comptime if WHAT == _ENTROPY:
                 var y = ddiv(dsub(z, a), b)
+                var value: D64
                 comptime if DIST == CONT_JOHNSONSB:
                     value = dadd(sd_softplus(y), sd_softplus(dneg(y)))
                 else:
                     var ay = dabs(y)
                     value = dsub(dadd(ay, sd_log1p(dexp(dmul(dneg(D64_TWO), ay)))), _LN2)
+                done = sum_.power.add(dmul(value, weight))
             else:
-                value = _ipow(dadd(c0, dmul(c1, base_inverse[DIST](z, a, b))), n)
-            if sum_.add(dmul(value, weight)):
+                done = sum_.add[PAIR](dadd(c0, dmul(c1, base_inverse[DIST](z, a, b))), n, weight)
+            if done:
                 break
-    return dmul(step, sum_.total)
+    return SIMD[DType.uint64, 2](dmul(step, sum_.power.total), dmul(step, sum_.square.total))
 
 
-def _logistic_mean(n: Int, c0: D64, c1: D64, c: D64) -> D64:
+def _logistic_mean[PAIR: Bool](n: Int, c0: D64, c1: D64, c: D64) -> SIMD[DType.uint64, 2]:
     """The mean of (c0 + c1 x)^n, x = e^(z / c), over the logistic z, density e^-|z| / (1 + e^-|z|)^2 (poles at Im z = pi):
     step 1/4."""
-    var sum_ = _Rule()
+    var sum_ = _Powers()
     for side in range(2):  # small-loop(up from z = 0, then down)
         sum_.side()
         for j in range(side, CONT_NODES):  # small-loop(the rule's nodes)
@@ -244,17 +285,16 @@ def _logistic_mean(n: Int, c0: D64, c1: D64, c: D64) -> D64:
             if not dgt(e, D64_ZERO):
                 break
             var d = dadd(D64_ONE, e)
-            var value = _ipow(dadd(c0, dmul(c1, dexp(ddiv(z, c)))), n)
-            if sum_.add(dmul(value, ddiv(e, dmul(d, d)))):
+            if sum_.add[PAIR](dadd(c0, dmul(c1, dexp(ddiv(z, c)))), n, ddiv(e, dmul(d, d))):
                 break
-    return dmul(_QUARTER, sum_.total)
+    return SIMD[DType.uint64, 2](dmul(_QUARTER, sum_.power.total), dmul(_QUARTER, sum_.square.total))
 
 
-def _gamma_mean[EXP: Bool](n: Int, c0: D64, c1: D64, a: D64) -> D64:
+def _gamma_mean[EXP: Bool, PAIR: Bool](n: Int, c0: D64, c1: D64, a: D64) -> SIMD[DType.uint64, 2]:
     """The mean of (c0 + c1 f(v))^n over v, g = a e^(2 v) of the gamma law a, f = 2 v or (EXP) expm1(v): the weights
     e^`chi_exponent`, peak width 1 / (2 sqrt a), their sum the normalizer; step a quarter of the width, at most 1/16."""
     var step = dmin(_SIXTEENTH, ddiv(_EIGHTH, dsqrt(a)))
-    var sum_ = _Rule()
+    var sum_ = _Powers()
     var mass = _Rule()
     for side in range(2):  # small-loop(up from v = 0, then down)
         sum_.side()
@@ -265,17 +305,19 @@ def _gamma_mean[EXP: Bool](n: Int, c0: D64, c1: D64, a: D64) -> D64:
             if not dgt(weight, D64_ZERO):
                 break
             var f = sd_expm1(v) if EXP else dmul(D64_TWO, v)
-            var one = sum_.add(dmul(_ipow(dadd(c0, dmul(c1, f)), n), weight))
+            var one = sum_.add[PAIR](dadd(c0, dmul(c1, f)), n, weight)
             var two = mass.add(weight)
             if one and two:
                 break
-    return ddiv(sum_.total, mass.total)
+    return SIMD[DType.uint64, 2](ddiv(sum_.power.total, mass.total),
+                                 ddiv(sum_.square.total, mass.total) if PAIR else D64_ZERO)
 
 
-def _truncnorm_mean[WHAT: Int](n: Int, c0: D64, c1: D64, a: D64, b: D64) -> D64:
+def _truncnorm_mean[WHAT: Int, PAIR: Bool](n: Int, c0: D64, c1: D64, a: D64, b: D64) -> SIMD[DType.uint64, 2]:
     """The mean of (c0 + c1 u)^n, u = x - m, m the density's largest point (0 held to [a, b]), over the part of [a, b] where
     the density is above e^-(45 + 4 n) of its largest, by the tanh-sinh rule at step 1/32; the sum of its weights is the
-    normalizer. _ENTROPY: the entropy, log of that integral plus the mean of (x^2 - m^2) / 2 = u (2 m + u) / 2."""
+    normalizer. _ENTROPY: the entropy, log of that integral plus the mean of (x^2 - m^2) / 2 = u (2 m + u) / 2. The nodes t
+    and -t share their exponentials and are taken together (audit w760)."""
     var m = dmin(b, dmax(a, D64_ZERO))
     var am = dabs(m)
     var drop = dmin(_W_END, dadd(_FORTY_FIVE, dfrom_int(4 * n)))
@@ -284,30 +326,43 @@ def _truncnorm_mean[WHAT: Int](n: Int, c0: D64, c1: D64, a: D64, b: D64) -> D64:
     var lo = dmax(dsub(a, m), dneg(reach))
     var hi = dmin(dsub(b, m), reach)
     var width = dsub(hi, lo)
+    var twice = dmul(D64_TWO, m)
     var total = D64_ZERO
+    var square = D64_ZERO
     var mass = D64_ZERO
-    for j in range(-_TS_HALF_NODES, _TS_HALF_NODES + 1):  # small-loop(the rule's fixed nodes)
-        var e = dexp(_q(j, 32))
+    for j in range(_TS_HALF_NODES + 1):  # small-loop(the rule's fixed nodes t >= 0)
+        var e = dexp(dmul(_THIRTY_SECOND, dfrom_int(j)))
         var back = ddiv(D64_ONE, e)
-        var fall = dexp(dneg(dmul(_PI, dabs(dmul(D64_HALF, dsub(e, back))))))
+        var fall = dexp(dneg(dmul(_HALF_PI, dsub(e, back))))
         var near = ddiv(D64_ONE, dadd(D64_ONE, fall))
         var rest = dmul(fall, near)
-        # u from the end the node is near, so its distance keeps its digits
-        var u = dadd(lo, dmul(width, rest)) if j < 0 else dsub(hi, dmul(width, rest))
-        var q = dmul(dmul(D64_HALF, u), dadd(dmul(D64_TWO, m), u))
-        var weight = dmul(dmul(dadd(e, back), dmul(near, rest)), dexp(dneg(q)))
-        mass = dadd(mass, weight)
-        var value = q if WHAT == _ENTROPY else _ipow(dadd(c0, dmul(c1, u)), n)
-        total = dadd(total, dmul(value, weight))
+        var share = dmul(dadd(e, back), dmul(near, rest))
+        var inset = dmul(width, rest)
+        for side in range(1 if j == 0 else 2):  # small-loop(t, then -t)
+            # u from the end the node is near, so its distance keeps its digits
+            var u = dsub(hi, inset) if side == 0 else dadd(lo, inset)
+            var q = dmul(dmul(D64_HALF, u), dadd(twice, u))
+            var weight = dmul(share, dexp(dneg(q)))
+            mass = dadd(mass, weight)
+            comptime if WHAT == _ENTROPY:
+                total = dadd(total, dmul(q, weight))
+            else:
+                var f = dadd(c0, dmul(c1, u))
+                comptime if PAIR:
+                    var f2 = dmul(f, f)
+                    square = dadd(square, dmul(f2, weight))
+                    total = dadd(total, dmul(dmul(f2, _ipow(f, n - 2)), weight))
+                else:
+                    total = dadd(total, dmul(_ipow(f, n), weight))
     var mean = ddiv(total, mass)
     comptime if WHAT == _ENTROPY:
         # the rule's weights: step 1/32, dt's factor pi cosh(t) = pi (e + 1 / e) / 2, the interval's width
-        return dadd(mean, dlog(dmul(dmul(mass, dmul(_q(1, 64), _PI)), width)))
+        return SIMD[DType.uint64, 2](dadd(mean, dlog(dmul(dmul(mass, dmul(_THIRTY_SECOND, _HALF_PI)), width))), D64_ZERO)
     else:
-        return mean
+        return SIMD[DType.uint64, 2](mean, ddiv(square, mass) if PAIR else D64_ZERO)
 
 
-def _vonmises_mean(n: Int, c0: D64, c1: D64, kappa: D64) -> D64:
+def _vonmises_mean[PAIR: Bool](n: Int, c0: D64, c1: D64, kappa: D64) -> SIMD[DType.uint64, 2]:
     """The mean of (c0 + c1 x)^n over [-pi, pi]: half the sum of both signs over x = pi / (1 + e^-w), the weights
     e^(-2 kappa sin^2(x / 2)) dx, analytic for |Im w| < pi / 4 at least: step 1/8, from the density's width."""
     var k2 = dmul(D64_TWO, kappa)
@@ -315,7 +370,7 @@ def _vonmises_mean(n: Int, c0: D64, c1: D64, kappa: D64) -> D64:
     if dgt(kappa, D64_ONE):
         width = ddiv(D64_HALF, dsqrt(kappa))
     var w0 = dlog(ddiv(width, dsub(D64_ONE, width)))
-    var sum_ = _Rule()
+    var sum_ = _Powers()
     var mass = _Rule()
     for side in range(2):  # small-loop(up from the start, then down)
         sum_.side()
@@ -328,13 +383,24 @@ def _vonmises_mean(n: Int, c0: D64, c1: D64, kappa: D64) -> D64:
             var p = near if dgt(w, D64_ZERO) else rest
             var s = dsinpi(dmul(D64_HALF, p))
             var weight = dmul(dmul(near, rest), dexp(dneg(dmul(k2, dmul(s, s)))))
-            var x = dmul(_PI, p)
-            var value = dadd(_ipow(dadd(c0, dmul(c1, x)), n), _ipow(dsub(c0, dmul(c1, x)), n))
-            var one = sum_.add(dmul(value, weight))
+            var x = dmul(c1, dmul(_PI, p))
+            var up = dadd(c0, x)
+            var down = dsub(c0, x)
+            var one: Bool
+            comptime if PAIR:
+                var up2 = dmul(up, up)
+                var down2 = dmul(down, down)
+                var value = dadd(dmul(up2, _ipow(up, n - 2)), dmul(down2, _ipow(down, n - 2)))
+                var a = sum_.power.add(dmul(value, weight))
+                var b = sum_.square.add(dmul(dadd(up2, down2), weight))
+                one = a and b
+            else:
+                one = sum_.power.add(dmul(dadd(_ipow(up, n), _ipow(down, n)), weight))
             var two = mass.add(weight)
             if one and two:
                 break
-    return ddiv(dmul(D64_HALF, sum_.total), mass.total)
+    return SIMD[DType.uint64, 2](ddiv(dmul(D64_HALF, sum_.power.total), mass.total),
+                                 ddiv(dmul(D64_HALF, sum_.square.total), mass.total) if PAIR else D64_ZERO)
 
 
 # ================================================================ the raw moments
@@ -371,37 +437,37 @@ def _direct_power[DIST: Int](n: Int, c0: D64, c1: D64, s1: D64, s2: D64) -> D64:
             # (c0 + c1 (1 - Y) / c)^n over Y = E^c, E Y^i = Gamma(1 + i c)
             var slope = dneg(ddiv(c1, s1))
             var base = dsub(c0, slope)
-            var total = D64_ZERO
-            var binom = D64_ONE
+            var total = D64_ZERO  # by Horner in the base
+            var weight = D64_ONE  # C(n, i) slope^i
             for i in range(n + 1):  # small-loop(the binomial's terms: n < 20 here)
                 var g = dexp(sd_gammaln(dadd(D64_ONE, dmul(s1, dfrom_int(i)))))
-                var power = dmul(_ipow(base, n - i), _ipow(slope, i))
-                total = dadd(total, dmul(dmul(binom, power), g))
-                binom = ddiv(dmul(binom, dfrom_int(n - i)), dfrom_int(i + 1))
+                total = dadd(dmul(total, base), dmul(weight, g))
+                weight = ddiv(dmul(dmul(weight, slope), dfrom_int(n - i)), dfrom_int(i + 1))
             return total
-        return _hazard_mean[DIST, _POWER](n, c0, c1, s1, s2)
+        return _hazard_mean[DIST, _POWER, False](n, c0, c1, s1, s2)[0]
     elif (DIST == CONT_GUMBEL_R or DIST == CONT_GUMBEL_L or DIST == CONT_GOMPERTZ or DIST == CONT_EXPONPOW
           or DIST == CONT_EXPONWEIB):
-        return _hazard_mean[DIST, _POWER](n, c0, c1, s1, s2)
+        return _hazard_mean[DIST, _POWER, False](n, c0, c1, s1, s2)[0]
     elif DIST == CONT_LOGGAMMA:
-        return _gamma_mean[False](n, dadd(c0, dmul(c1, dlog(s1))), c1, s1)
+        return _gamma_mean[False, False](n, dadd(c0, dmul(c1, dlog(s1))), c1, s1)[0]
     elif DIST == CONT_TRUNCNORM:
         var m = dmin(s2, dmax(s1, D64_ZERO))
-        return _truncnorm_mean[_POWER](n, dadd(c0, dmul(c1, m)), c1, s1, s2)
+        return _truncnorm_mean[_POWER, False](n, dadd(c0, dmul(c1, m)), c1, s1, s2)[0]
     elif DIST == CONT_VONMISES:
-        return _vonmises_mean(n, c0, c1, s1)
+        return _vonmises_mean[False](n, c0, c1, s1)[0]
     elif DIST == CONT_JOHNSONSU:
         if dlt(s2, D64_ONE):
-            var total = D64_ZERO
-            var binom = D64_ONE
+            if deq(c0, D64_ZERO):  # the highest power alone (loc 0): no lower one is formed
+                return dmul(_ipow(c1, n), _johnsonsu_power(n, s1, s2))
+            var total = D64_ZERO  # by Horner in c0
+            var weight = D64_ONE  # C(n, k) c1^k
             for k in range(n + 1):  # small-loop(the binomial's terms)
-                var power = dmul(_ipow(c0, n - k), _ipow(c1, k))
-                total = dadd(total, dmul(dmul(binom, power), _johnsonsu_power(k, s1, s2)))
-                binom = ddiv(dmul(binom, dfrom_int(n - k)), dfrom_int(k + 1))
+                total = dadd(dmul(total, c0), dmul(weight, _johnsonsu_power(k, s1, s2)))
+                weight = ddiv(dmul(dmul(weight, c1), dfrom_int(n - k)), dfrom_int(k + 1))
             return total
-        return _normal_mean[DIST, _POWER](n, c0, c1, s1, s2)
+        return _normal_mean[DIST, _POWER, False](n, c0, c1, s1, s2)[0]
     else:
-        return _normal_mean[DIST, _POWER](n, c0, c1, s1, s2)
+        return _normal_mean[DIST, _POWER, False](n, c0, c1, s1, s2)[0]
 
 
 @always_inline
@@ -514,7 +580,9 @@ def cont_moment_step[DIST: Int](k: Int, m1: D64, m2: D64, mut aux0: D64, mut aux
         if k == 1:
             aux0 = _skew_mean(s1)
             return aux0
-        aux0 = dmul(aux0, dmul(dsub(kk, D64_TWO), _one_over_square(s1)))
+        if k == 3:
+            aux1 = _one_over_square(s1)  # every later odd order's factor
+        aux0 = dmul(aux0, dmul(dsub(kk, D64_TWO), aux1))
         return dadd(head, aux0)
 
 
@@ -622,34 +690,35 @@ def _from_raw[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             return _excess(fourth, square)
 
 
-def _central[DIST: Int](k: Int, mean: D64, s1: D64, s2: D64) -> D64:
-    """E (x - mean)^k by the law's quadrature."""
+def _central[DIST: Int, PAIR: Bool](k: Int, mean: D64, s1: D64, s2: D64) -> SIMD[DType.uint64, 2]:
+    """E (x - mean)^k by the law's quadrature, and for PAIR E (x - mean)^2 from the same nodes."""
     comptime if (DIST == CONT_WEIBULL_MIN or DIST == CONT_WEIBULL_MAX or DIST == CONT_GENEXTREME
                  or DIST == CONT_GOMPERTZ or DIST == CONT_EXPONPOW or DIST == CONT_EXPONWEIB):
-        return _hazard_mean[DIST, _POWER](k, dneg(mean), D64_ONE, s1, s2)
+        return _hazard_mean[DIST, _POWER, PAIR](k, dneg(mean), D64_ONE, s1, s2)
     elif DIST == CONT_FISK:
-        return _logistic_mean(k, dneg(mean), D64_ONE, s1)
+        return _logistic_mean[PAIR](k, dneg(mean), D64_ONE, s1)
     elif DIST == CONT_CHI:
         # x = sqrt(df) (1 + expm1(v)): `mean` is that of expm1(v), the unit sqrt(df)
-        return _gamma_mean[True](k, dneg(mean), D64_ONE, dmul(D64_HALF, s1))
+        return _gamma_mean[True, PAIR](k, dneg(mean), D64_ONE, dmul(D64_HALF, s1))
     elif DIST == CONT_TRUNCNORM:
-        return _truncnorm_mean[_POWER](k, dneg(mean), D64_ONE, s1, s2)  # `mean` is that of x - m
+        return _truncnorm_mean[_POWER, PAIR](k, dneg(mean), D64_ONE, s1, s2)  # `mean` is that of x - m
     elif DIST == CONT_VONMISES:
-        return _vonmises_mean(k, D64_ZERO, D64_ONE, s1)
+        return _vonmises_mean[PAIR](k, D64_ZERO, D64_ONE, s1)
     else:
-        return _normal_mean[DIST, _POWER](k, dneg(mean), D64_ONE, s1, s2)
+        return _normal_mean[DIST, _POWER, PAIR](k, dneg(mean), D64_ONE, s1, s2)
 
 
 @always_inline
 def _by_central[DIST: Int, WHICH: Int](mean: D64, s1: D64, s2: D64) -> D64:
     """The variance (in the quadrature's unit), skewness or excess kurtosis from the central moments."""
-    var square = _central[DIST](2, mean, s1, s2)
     comptime if WHICH == CONT_VAR:
-        return square
+        return _central[DIST, False](2, mean, s1, s2)[0]
     elif WHICH == CONT_SKEW:
-        return _over_three_halves(_central[DIST](3, mean, s1, s2), square)
+        var both = _central[DIST, True](3, mean, s1, s2)
+        return _over_three_halves(both[0], both[1])
     else:
-        return _excess(_central[DIST](4, mean, s1, s2), square)
+        var both = _central[DIST, True](4, mean, s1, s2)
+        return _excess(both[0], both[1])
 
 
 def _gev_closed[WHICH: Int](c: D64) -> D64:
@@ -914,7 +983,7 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
             return _chi_mean(s1)
         else:
             if dge(s1, _CHI_QUAD):
-                var m = _gamma_mean[True](1, D64_ZERO, D64_ONE, dmul(D64_HALF, s1))
+                var m = _gamma_mean[True, False](1, D64_ZERO, D64_ONE, dmul(D64_HALF, s1))[0]
                 var r = _by_central[DIST, WHICH](m, s1, s2)
                 return dmul(s1, r) if VAR else r
             var mu = _chi_mean(s1)
@@ -932,7 +1001,7 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
                 return ddiv(top, dmul(square, square))
     elif DIST == CONT_TRUNCNORM:
         var m = dmin(s2, dmax(s1, D64_ZERO))
-        var off = _truncnorm_mean[_POWER](1, D64_ZERO, D64_ONE, s1, s2)
+        var off = _truncnorm_mean[_POWER, False](1, D64_ZERO, D64_ONE, s1, s2)[0]
         comptime if MEAN:
             return dadd(m, off)
         else:
@@ -984,7 +1053,8 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
                 return _by_central[DIST, WHICH](ddiv(dmul(_PI, t), dsinpi(t)), s1, s2)
             return _from_raw[DIST, WHICH](s1, s2, s3)
     elif DIST == CONT_EXPONWEIB or DIST == CONT_EXPONPOW or DIST == CONT_GOMPERTZ:
-        var mean = _scaled_e1(s1) if DIST == CONT_GOMPERTZ else _hazard_mean[DIST, _POWER](1, D64_ZERO, D64_ONE, s1, s2)
+        var mean = (_scaled_e1(s1) if DIST == CONT_GOMPERTZ
+                    else _hazard_mean[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2)[0])
         comptime if MEAN:
             return mean
         else:
@@ -1057,7 +1127,7 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == CONT_JOHNSONSU:
         return _johnsonsu_stat[WHICH](s1, s2)
     else:
-        var mean = _normal_mean[DIST, _POWER](1, D64_ZERO, D64_ONE, s1, s2)
+        var mean = _normal_mean[DIST, _POWER, False](1, D64_ZERO, D64_ONE, s1, s2)[0]
         comptime if MEAN:
             return mean
         else:
@@ -1073,8 +1143,9 @@ def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     entropy is answered by the caller), from nc. The step is a sixth of the law's relative width, at most 1/8."""
     var w0: D64
     var width: D64
+    var root = D64_ONE  # nct's sqrt(df)
     comptime if DIST == CONT_NCT:
-        var root = dsqrt(s1)
+        root = dsqrt(s1)
         w0 = dasinh(ddiv(s2, root))  # (where the rule starts: its last place moves nothing)
         var spread = dsqrt(dadd(D64_ONE, ddiv(dmul(s2, s2), dmul(D64_TWO, s1))))
         width = ddiv(spread, dsqrt(dadd(s1, dmul(s2, s2))))
@@ -1088,6 +1159,7 @@ def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         var part = ddiv(dmul(D64_TWO, dadd(s1, dmul(D64_TWO, s3))), dmul(centre, centre))
         width = dsqrt(dadd(part, ddiv(D64_TWO, s2)))
     var step = dmin(_EIGHTH, ddiv(width, _SIX))
+    var shape = cont_log_shape[DIST](s1, s2)
     var sum_ = _Rule()
     var mass = _Rule()
     for side in range(2):  # small-loop(up from the centre, then down)
@@ -1100,13 +1172,12 @@ def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
             var x: D64
             var jacobian: D64
             comptime if DIST == CONT_NCT:
-                var root = dsqrt(s1)
                 x = dmul(root, _sinh_exact(w))
                 jacobian = dmul(root, dcosh(w))
             else:
                 x = dexp(w)
                 jacobian = x
-            var lp = cont_logpdf[DIST](x, s1, s2, s3)
+            var lp = cont_logpdf_at[DIST](x, s1, s2, s3, shape)
             var p = dmul(dexp(lp), jacobian)
             var value = dneg(dmul(p, lp)) if dgt(p, D64_ZERO) else D64_ZERO
             var one = sum_.add(value)
@@ -1190,26 +1261,26 @@ def cont_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         var part = _scaled_e1(ddiv(D64_TWO, s1))
         return dadd(dadd(_LOG_SQRT_2PI, D64_HALF), dmul(_THREE_HALVES, dsub(dlog(s1), part)))
     elif DIST == CONT_EXPONPOW:
-        return dsub(dsub(D64_ONE, dlog(s1)), _hazard_mean[DIST, _ENTROPY](0, D64_ZERO, D64_ZERO, s1, s2))
+        return dsub(dsub(D64_ONE, dlog(s1)), _hazard_mean[DIST, _ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2)[0])
     elif DIST == CONT_EXPONWEIB:
         var head = dsub(ddiv(dsub(s1, D64_ONE), s1), dadd(dlog(s1), dlog(s2)))
-        return dadd(head, _hazard_mean[DIST, _ENTROPY](0, D64_ZERO, D64_ZERO, s1, s2))
+        return dadd(head, _hazard_mean[DIST, _ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2)[0])
     elif DIST == CONT_TRUNCNORM:
-        return _truncnorm_mean[_ENTROPY](0, D64_ZERO, D64_ZERO, s1, s2)
+        return _truncnorm_mean[_ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2)[0]
     elif DIST == CONT_VONMISES:
         # log(2 pi I0 e^-kappa) + kappa (1 - I1 / I0), 1 - cos x = 2 v
         var whole = vm_whole(s1)
-        var part = ddiv(vm_integral[True](s1, D64_ZERO), whole)
+        var part = ddiv(vm_integral[True](s1, D64_ZERO, D64_ONE), whole)
         return dadd(dlog(dmul(D64_TWO, whole)), dmul(dmul(D64_TWO, s1), part))
     elif DIST == CONT_SKEWNORM:
         return _skewnorm_entropy(s1)
     elif DIST == CONT_JOHNSONSU:
         # -log density = z^2 / 2 + log(2 pi) / 2 - log b + log(1 + x^2) / 2
-        var part = _normal_mean[DIST, _ENTROPY](0, D64_ZERO, D64_ZERO, s1, s2)
+        var part = _normal_mean[DIST, _ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2)[0]
         return dadd(dsub(dadd(_LOG_SQRT_2PI, D64_HALF), dlog(s2)), part)
     elif DIST == CONT_JOHNSONSB:
         # -log density = z^2 / 2 + log(2 pi) / 2 - log b + log(x (1 - x)): the rule's value is the last term's negative
-        var part = _normal_mean[DIST, _ENTROPY](0, D64_ZERO, D64_ZERO, s1, s2)
+        var part = _normal_mean[DIST, _ENTROPY, False](0, D64_ZERO, D64_ZERO, s1, s2)[0]
         return dsub(dsub(dadd(_LOG_SQRT_2PI, D64_HALF), dlog(s2)), part)
     else:
         comptime if DIST == CONT_NCT:

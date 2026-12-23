@@ -28,8 +28,10 @@ from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
 from x_prep.stage_split import (
-    STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle,
+    STAGE_FUNCTION_COUNT, STAGE_FUNCTIONS, STAGE_ROW_COUNT, STAGE_ROWS, STAGE_WORDS, check_stage_kinds, stage_first_kind,
+    stage_kinds_in, stage_middle,
 )
+from x_prep.func_special import se_served
 from core.special_tails_eval import dist_discrete
 from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
@@ -161,6 +163,7 @@ def _host_item[K: Int](t: Int, grouped: Bool, total: Int, f: FP, q: IP):
 comptime _ELEM_WORK = 8
 comptime _TRANSCENDENTAL_WORK = 32
 comptime _QUANTILE_WORK = 64
+comptime _SPECIAL_WORK = 256
 
 
 @always_inline
@@ -183,6 +186,9 @@ def _unit_work[K: Int]() -> Int:
     # per-element bisection: 43 qt_apply, 74 qt_inverse.
     elif K == 43 or K == 74:
         return _QUANTILE_WORK
+    # one elementwise special function of one value (audit w760; core/special_elem_entry.mojo's own weight)
+    elif K >= STAGE_FUNCTIONS and K < STAGE_FUNCTIONS + STAGE_FUNCTION_COUNT:
+        return _SPECIAL_WORK
     else:
         return 0
 
@@ -268,6 +274,17 @@ def _host_distribution(op: Int, total: Int, f: FP, q: IP) raises:
     raise Error(String("x_prep: unknown op ", op))
 
 
+def _host_function(op: Int, total: Int, f: FP, q: IP) raises:
+    """The other kind of many words (x_prep/stage_split.mojo): the stage of op's elementwise special function
+    (x_prep/device.mojo `_launch_function`'s twin)."""
+    comptime for c in range(STAGE_FUNCTION_COUNT):
+        comptime if se_served(c):
+            if op == STAGE_FUNCTIONS + c:
+                _run_stage[STAGE_FUNCTIONS + c](total, f, q)
+                return
+    raise Error(String("x_prep: unknown op ", op))
+
+
 @always_inline
 def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
     """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
@@ -277,6 +294,8 @@ def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
         comptime K = stage_first_kind[LO, HI]()
         comptime if K == STAGE_ROWS:
             _host_distribution(op, total, f, q)
+        elif K == STAGE_FUNCTIONS:
+            _host_function(op, total, f, q)
         else:
             _host_kind[K](total, f, q)
     else:

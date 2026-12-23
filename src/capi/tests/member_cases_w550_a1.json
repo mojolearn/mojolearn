@@ -20,8 +20,8 @@
       "expect": [{"shape": [2, 2], "tolerance": 0, "values": [0.5, -2.0, 8.0, 0.25]}]}
    ]},
   {"name": "function_transformer_unknown_name",
-   "fixture": "the schema's spellings: func='cbrt' (NumPy's, not one of Mojolearn's element functions; audit w550-a1a: 'log' is one now, the Session's) is refused at the fit, naming the functions it takes",
-   "estimator": "FunctionTransformer", "construct": [{"param": "func", "kind": "str", "value": "cbrt"}],
+   "fixture": "the schema's spellings: func='jv' (special.jv takes two arguments, an order and a value: no function of one value; audit w760: 'cbrt' is one now) is refused at the fit, naming the functions it takes",
+   "estimator": "FunctionTransformer", "construct": [{"param": "func", "kind": "str", "value": "jv"}],
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1.0, 2.0]}],
               "refusal": {"contains": "is not one of Mojolearn's element functions"}}]},
   {"name": "function_transformer_clip_kw_args",

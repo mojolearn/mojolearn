@@ -49,14 +49,19 @@ from x_prep.stats_measures import SM_BASE, SM_N, run_sm_unit, st_put64 as _sti64
 # lane w731: the k-sample, goodness-of-fit, normality and exact tests' units follow the measures' (SK_*), dispatched below
 from x_prep.stats_ktests import SK_BASE, SK_N, run_sk_unit
 from x_prep.stats_fit import SF_BASE, SF_N, run_sf_unit
+# audit w760: FunctionTransformer's elementwise special functions, one kind of many words, the last of the range
+from x_prep.func_special import SE_N, se_func_unit, se_served
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
-#: The measures' SM_N kinds follow the tests' 30, then the k-sample tests' SK_N, then the fits' SF_N. The range may pass
-#: 512: what the stage dispatch bounds is the number of kinds (x_prep/stage_split.mojo).
+#: The measures' SM_N kinds follow the tests' 30, then the k-sample tests' SK_N, then the fits' SF_N, then the SE_N words of
+#: FunctionTransformer's elementwise special functions (x_prep/func_special.mojo; no statistic: they stand here because the
+#: count-data range below has no room for them). The range may pass 512: what the stage dispatch bounds is the number of
+#: kinds (x_prep/stage_split.mojo).
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
-comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N
+comptime SE_BASE = SF_BASE + SF_N
+comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -2164,3 +2169,7 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     # the maximum-likelihood fits (lane w745), after every older kind
     comptime if OP >= SF_BASE and OP < SF_BASE + SF_N:
         run_sf_unit[OP](t, f, q)
+    # FunctionTransformer's elementwise special functions (audit w760), after every older kind
+    comptime if OP >= SE_BASE and OP < SE_BASE + SE_N:
+        comptime if se_served(OP - SE_BASE):
+            se_func_unit[OP - SE_BASE](t, f, q)

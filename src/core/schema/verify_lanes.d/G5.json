@@ -339,6 +339,25 @@
      "estimator": "FunctionTransformer", "construct": {"func": "square"}, "fit": false,
      "calls": [{"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, -2.0, 3.0, 0.5]}], "digest": true}]},
 
+    {"lane": "identity.x-prep-function-transformer-cbrt", "profile": "identity",
+     "note": "audit w760: FunctionTransformer(func='cbrt').fit_transform of [[1, 8], [27, -64]]: an elementwise special function as a transformer's (x_prep/func_special.mojo: core/special_elem_eval.mojo's element, its op word the function). Worked by hand, the cube roots of perfect cubes: [1, 2, 3, -4], exact (atol 0).",
+     "expect": {"values": [1.0, 2.0, 3.0, -4.0], "atol": 0},
+     "estimator": "FunctionTransformer", "construct": {"func": "cbrt"}, "fit": false,
+     "calls": [{"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 8.0, 27.0, -64.0]}], "digest": true}]},
+
+    {"lane": "identity.x-prep-function-transformer-gamma", "profile": "identity",
+     "note": "audit w760: FunctionTransformer(func='gamma').fit_transform of [[1, 5], [0.5, -0.5]]: worked by hand, Gamma(1) = 1, Gamma(5) = 4! = 24, Gamma(1/2) = sqrt(pi) = 1.7724538509055159, Gamma(-1/2) = -2 sqrt(pi) = -3.5449077018110318, within a float32 rounding (3e-7).",
+     "expect": {"values": [1.0, 24.0, 1.7724538509055159, -3.5449077018110318], "atol": 3e-7},
+     "estimator": "FunctionTransformer", "construct": {"func": "gamma"}, "fit": false,
+     "calls": [{"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 5.0, 0.5, -0.5]}], "digest": true}]},
+
+    {"lane": "identity.x-prep-function-transformer-j1", "profile": "identity",
+     "note": "audit w760: FunctionTransformer(func='sindg', inverse_func='j1', check_inverse=False).inverse_transform of [[0, 1], [-1, 2]] after a fit on the same rows: a function that is another's at a fixed order (J_1 is the kernel of J_v with the order's word 1, a compile-time constant of its op word). Worked by hand from J_1(x) = sum (-1)^k (x / 2)^(2 k + 1) / (k! (k + 1)!): 0, 0.4400505857449335 at 1, odd, 0.5767248077568734 at 2, within a float32 rounding (1e-7).",
+     "expect": {"values": [0.0, 0.4400505857449335, -0.4400505857449335, 0.5767248077568734], "atol": 1e-7},
+     "estimator": "FunctionTransformer", "construct": {"func": "sindg", "inverse_func": "j1", "check_inverse": false}, "fit": false,
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, -1.0, 2.0]}]},
+               {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.0, 1.0, -1.0, 2.0]}], "digest": true}]},
+
     {"lane": "identity.x-prep-clipped-standard-scaler", "old_case": "prep.py:x-prep-clipped-standard-scaler", "profile": "identity",
      "note": "ClippedStandardScaler(max_value=2.5) and its clipped transform of the counts fixture.",
      "estimator": "ClippedStandardScaler", "construct": {"max_value": 2.5}, "fixture": "counts",

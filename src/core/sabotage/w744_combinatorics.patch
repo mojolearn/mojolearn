@@ -1,10 +1,10 @@
 diff --git a/core/special_gamma_d64.mojo b/core/special_gamma_d64.mojo
 --- a/core/special_gamma_d64.mojo
 +++ b/core/special_gamma_d64.mojo
-@@ -278,3 +278,3 @@
-             m = dsub(m, D64_ONE)
--            r = dmul(r, dadd(a, m))
-+            r = dmul(r, dadd(dadd(a, m), D64_ONE))  # SABOTAGE w744-combinatorics: every factor of (a)_m one too large
+@@ -280,3 +280,3 @@
+             am = dadd(a, m)
+-            r = dmul(r, am)
++            r = dmul(r, dadd(am, D64_ONE))  # SABOTAGE w744-combinatorics: every factor of (a)_m one too large
          elif dle(m, dneg(D64_ONE)):
 @@ -299,3 +299,3 @@
      if _sd_is_inf(r) or deq(r, D64_ZERO):

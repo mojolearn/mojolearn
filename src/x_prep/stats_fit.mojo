@@ -64,9 +64,11 @@ comptime SFM_LOGIT = 4     # log(z / (1 - z))
 comptime SFM_ASINH = 5     # asinh(z)
 comptime SFM_EXP = 6       # exp(z)
 comptime SFM_INVERSE = 7   # 1 / (x - loc)
-comptime SFM_COS = 8       # cos(x - loc)
-comptime SFM_SIN = 9       # sin(x - loc)
-comptime SFM_COUNT = 10
+comptime SFM_COS = 8       # cos(x - loc), and sin(x - loc) beside it
+comptime SFM_COUNT = 9
+#: sin(x - loc): no kind of its own (audit w760: it was a second pass that formed every sine and cosine again); it follows
+#: SFM_COS in a list of maps and names the values that stage writes beside its own
+comptime SFM_SIN = SFM_COUNT
 comptime SF_N = 12 + SFM_COUNT
 
 #: float64 words of the state, and of SF_FOLD's answer: the five sums; the first, last and median mapped value; the smallest
@@ -116,11 +118,14 @@ def sf_put_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _map_block[MAP: Int](t: Int, f: FP, q: IP):
-    """q = [SORTED, n, V, STATE]; t = block: the float64 values V = map(x), loc and scale the state's first words."""
+    """q = [SORTED, n, V, STATE, BESIDE]; t = block: the float64 values V = map(x), loc and scale the state's first words;
+    SFM_COS alone reads BESIDE and writes the sines there."""
+    var at = p(q, 0)
+    var dst = p(q, 2)
     var loc = _get_d(f, p(q, 3))
     var scale = _get_d(f, p(q, 3) + 2)
     for i in range(t * SK_BLOCK, min(p(q, 1), (t + 1) * SK_BLOCK)):  # one block's values
-        var y = dsub(_sorted_x(f, p(q, 0) + i), loc)
+        var y = dsub(_sorted_x(f, at + i), loc)
         var v = y
         comptime if MAP == SFM_LOG:
             v = dlog(y)
@@ -137,10 +142,10 @@ def _map_block[MAP: Int](t: Int, f: FP, q: IP):
         elif MAP == SFM_INVERSE:
             v = ddiv(D64_ONE, y)
         elif MAP == SFM_COS:
-            v = sx_sincos(y)[1]
-        elif MAP == SFM_SIN:
-            v = sx_sincos(y)[0]
-        _put_d(f, p(q, 2) + 2 * i, v)
+            var wave = sx_sincos(y)
+            v = wave[1]
+            _put_d(f, p(q, 4) + 2 * i, wave[0])
+        _put_d(f, dst + 2 * i, v)
 
 
 def sf_linear_unit(t: Int, f: FP, q: IP):

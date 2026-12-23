@@ -121,6 +121,7 @@ comptime _SEVEN_HUNDRED = bitcast[DType.uint64](Float64(700.0))
 comptime _E8 = bitcast[DType.uint64](Float64(1.0e8))
 comptime _E_8 = bitcast[DType.uint64](Float64(1.0e-8))
 comptime _E_9 = bitcast[DType.uint64](Float64(1.0e-9))
+comptime _E_15 = bitcast[DType.uint64](Float64(1.0e-15))
 comptime _E_17 = bitcast[DType.uint64](Float64(1.0e-17))
 #: a term of a sum below this fraction of it, and falling, ends it
 comptime CONT_STOP = bitcast[DType.uint64](Float64(1.0e-18))
@@ -128,13 +129,33 @@ comptime _E_300 = bitcast[DType.uint64](Float64(1.0e-300))
 comptime _LOG_E300 = bitcast[DType.uint64](Float64(690.0))
 #: skewnorm's shape is taken as at most this (its cube stays a float64; the law is the half normal's long before)
 comptime _E100 = bitcast[DType.uint64](Float64(1.0e100))
-#: guards of loops that stop by their own rule: the mixture's terms (about 20 sqrt(nc) are taken), a trapezoid rule's
-#: nodes, the bracket's doublings (every finite float64 is passed in fewer) and the Newton steps (a bisection halves the
-#: bracket of float64 words, so 200 steps end any)
+#: THE CAPS of the loops, each of which stops by its own rule (audit w760: what is answered where one would be reached):
+#: the mixture's terms, about 9 sqrt(lam) either way for lam = nc / 2 (nct: nc^2 / 2): NaN above _MIX_LAM, where the cap
+#: would cut the sum; a trapezoid rule's nodes, a few hundred, but for nct at a tiny df, whose terms fall as e^(df v) only: NaN
+#: where the cap would cut them (_DECAY_LEAST); the bracket's doublings (every finite float64 is passed in fewer) and the
+#: Newton steps (a bisection halves the bracket of float64 words, so 200 steps end any): the value reached
 comptime _MIX_TERMS = 200000000
+comptime _MIX_LAM = bitcast[DType.uint64](Float64(1.0e14))
 comptime CONT_NODES = 4000000
+#: 41.4 / (2 CONT_NODES), and a little: e^-41.4 is CONT_STOP
+comptime _DECAY_LEAST = bitcast[DType.uint64](Float64(5.5e-6))
 comptime _DOUBLINGS = 1100
 comptime _STEPS = 200
+#: words the elements of a law share, written out so that none of them forms one: pi - _PI, log(pi), log(2 / pi), phi(0),
+#: e^(-1/4), and the narrow interval's bound and coefficients (`_log_normal_mass`)
+comptime _PI_LOW = UInt64(0x3CA1A62633145C07)
+comptime _LOG_PI = bitcast[DType.uint64](Float64(1.1447298858494002))
+comptime _LOG_2_OVER_PI = bitcast[DType.uint64](Float64(-0.45158270528945486))
+comptime _PHI0 = bitcast[DType.uint64](Float64(0.39894228040143268))
+comptime _E_QUARTER = bitcast[DType.uint64](Float64(0.77880078307140487))
+comptime _NARROW = bitcast[DType.uint64](Float64(0.03125))
+comptime _THREE = bitcast[DType.uint64](Float64(3.0))
+comptime _SIX = bitcast[DType.uint64](Float64(6.0))
+comptime _FIFTEEN = bitcast[DType.uint64](Float64(15.0))
+comptime _FORTY_FIVE = bitcast[DType.uint64](Float64(45.0))
+comptime _I6 = bitcast[DType.uint64](Float64(0.16666666666666666))
+comptime _I120 = bitcast[DType.uint64](Float64(0.0083333333333333333))
+comptime _I5040 = bitcast[DType.uint64](Float64(0.00019841269841269841))
 
 
 # ================================================================ small shared pieces
@@ -448,7 +469,19 @@ def _cauchy_low(t: D64) -> D64:
 
 def _log_normal_mass(a: D64, b: D64) -> D64:
     """log(Phi(b) - Phi(a)), a < b: on one side of 0 the difference of the two logarithms of the tails there, across it
-    log1p(-(Phi(a) + Phi(-b)))."""
+    log1p(-(Phi(a) + Phi(-b))). Where the interval is narrow (half its width h times max(1, |m|), m its middle, at most
+    1/32) both would cancel, and it is phi(m) 2 h (1 + He2(m) h^2 / 6 + He4(m) h^4 / 120 + He6(m) h^6 / 5040), He the
+    Hermite polynomials: the next term is below 1e-15 (audit w760)."""
+    var width = dsub(b, a)
+    var h = dmul(D64_HALF, width)
+    var m = dadd(a, h)
+    if dle(dmul(h, dmax(D64_ONE, dabs(m))), _NARROW):  # (False at an infinite end)
+        var h2 = dmul(h, h)
+        var m2 = dmul(m, m)
+        var c6 = dmul(dsub(dmul(dadd(dmul(dsub(m2, _FIFTEEN), m2), _FORTY_FIVE), m2), _FIFTEEN), _I5040)
+        var c4 = dmul(dadd(dmul(dsub(m2, _SIX), m2), _THREE), _I120)
+        var s = dmul(dadd(dmul(dadd(dmul(c6, h2), c4), h2), dmul(dsub(m2, D64_ONE), _I6)), h2)
+        return dadd(dadd(d_norm_logpdf(m), dlog(width)), sd_log1p(s))
     var lo = a
     var hi = b
     if dgt(a, D64_ZERO):
@@ -536,12 +569,12 @@ def _invgauss_log_tail[UPPER: Bool](x: D64, mu: D64) -> D64:
 # ================================================================ vonmises
 
 
-def vm_integral[WEIGHTED: Bool](kappa: D64, s0: D64) -> D64:
-    """S = integral_0^V e^(-2 kappa v) / sqrt((s0 + v) (V - v)) dv, V = 1 - s0, s0 = sin^2(x / 2): e^(-2 kappa s0) S is the
-    integral of e^(kappa (cos t - 1)) over [x, pi]. WEIGHTED: v times the integrand (at s0 = 0). With p = v / V =
-    1 / (1 + e^-w) and c = 1 - p, dv = V p c dw and the integrand is p sqrt(V c / (s0 + v)) e^(-2 kappa v): one maximum in w,
-    analytic for |Im w| < pi / 2, so the trapezoid rule at step 1/4 errs by e^(-2 pi (pi / 2) 4) = 7e-18."""
-    var top = dsub(D64_ONE, s0)
+def vm_integral[WEIGHTED: Bool](kappa: D64, s0: D64, top: D64) -> D64:
+    """S = integral_0^V e^(-2 kappa v) / sqrt((s0 + v) (V - v)) dv, s0 = sin^2(x / 2) and V = `top` = cos^2(x / 2), each given
+    to its own digits: e^(-2 kappa s0) S is the integral of e^(kappa (cos t - 1)) over [x, pi]. WEIGHTED: v times the
+    integrand (at s0 = 0). With p = v / V = 1 / (1 + e^-w) and c = 1 - p, dv = V p c dw and the integrand is
+    p sqrt(V c / (s0 + v)) e^(-2 kappa v): one maximum in w, analytic for |Im w| < pi / 2, so the trapezoid rule at step 1/4
+    errs by e^(-2 pi (pi / 2) 4) = 7e-18."""
     if not dgt(top, D64_ZERO):
         return D64_ZERO
     var k2 = dmul(D64_TWO, kappa)
@@ -581,7 +614,9 @@ def _vm_upper(x: D64, kappa: D64, whole: D64) -> D64:
     var s0 = _sin_half_square(x)
     if deq(s0, D64_ZERO):
         return D64_HALF  # the centre, exactly
-    var part = dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), vm_integral[False](kappa, s0))
+    # cos^2(x / 2) from pi - x: 1 - s0 has no digit left within 1e-8 of pi, where the tail is 1e-9 and less
+    var top = _sin_half_square(dadd(dsub(_PI, x), _PI_LOW))
+    var part = dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), vm_integral[False](kappa, s0, top))
     return dmul(D64_HALF, ddiv(part, whole))
 
 
@@ -609,10 +644,9 @@ def _skew_wedge_log(h: D64, a: D64) -> D64:
     trapezoid rule at step 1/4, down from h^2 v / 2 = 40. For h max(1, a) < 1e-8 the line through 0:
     W(0) - h phi(0), W(0) = atan(1 / a) / pi, the Cauchy tail at a."""
     if dlt(dmul(h, dmax(D64_ONE, a)), _E_8):
-        return dlog(dsub(_cauchy_low(dneg(a)), dmul(h, dexp(dneg(_LOG_SQRT_2PI)))))
+        return dlog(dsub(_cauchy_low(dneg(a)), dmul(h, _PHI0)))
     var a2 = dmul(a, a)
     var c = dmul(D64_HALF, dmul(h, h))
-    var fall = dexp(dneg(_QUARTER))
     var v = ddiv(_FORTY, c)
     var total = D64_ZERO
     var prev = D64_ZERO
@@ -623,7 +657,7 @@ def _skew_wedge_log(h: D64, a: D64) -> D64:
         if dle(term, prev) and dle(term, dmul(CONT_STOP, total)):
             break
         prev = term
-        v = dmul(v, fall)
+        v = dmul(v, _E_QUARTER)
     var sum_ = dmul(total, _EIGHTH)  # the step 1/4 and the 1/2
     return dsub(dlog(ddiv(sum_, _PI)), dmul(c, dadd(D64_ONE, a2)))
 
@@ -700,14 +734,18 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
     var g = g0
     var w = w0
     var a = a0
-    var j = j0
+    var first = dadd(j0, shift) if BETA else j0
+    var r = first  # the weight's argument, j + shift
     var prev = total
     for _ in range(_MIX_TERMS):  # small-loop(the terms above j0)
         t = dmin(D64_ONE, dadd(t, g)) if UPPER else dmax(D64_ZERO, dsub(t, g))
+        g = dmul(g, y)
+        comptime if BETA:
+            g = dmul(g, dadd(a, b))
         a = dadd(a, D64_ONE)
-        j = dadd(j, D64_ONE)
-        w = ddiv(dmul(w, lam), dadd(j, shift))
-        g = ddiv(dmul(dmul(g, y), dadd(dsub(a, D64_ONE), b)), a) if BETA else ddiv(dmul(g, y), a)
+        g = ddiv(g, a)
+        r = dadd(r, D64_ONE)
+        w = ddiv(dmul(w, lam), r)
         var term = dmul(w, t)
         total = dadd(total, term)
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
@@ -717,16 +755,20 @@ def _mixture_sum[UPPER: Bool, BETA: Bool](t0: D64, g0: D64, w0: D64, j0: D64, a0
     g = g0
     w = w0
     a = a0
-    j = j0
+    r = first
     prev = total
     for _ in range(_MIX_TERMS):  # small-loop(the terms below j0)
-        if not dgt(j, D64_ZERO):
+        if not dgt(r, shift):
             break
-        g = ddiv(dmul(g, a), dmul(y, dadd(dsub(a, D64_ONE), b))) if BETA else ddiv(dmul(g, a), y)
-        t = dmax(D64_ZERO, dsub(t, g)) if UPPER else dmin(D64_ONE, dadd(t, g))
-        w = ddiv(dmul(w, dadd(j, shift)), lam)
-        j = dsub(j, D64_ONE)
+        g = dmul(g, a)
         a = dsub(a, D64_ONE)
+        comptime if BETA:
+            g = ddiv(g, dmul(y, dadd(a, b)))
+        else:
+            g = ddiv(g, y)
+        t = dmax(D64_ZERO, dsub(t, g)) if UPPER else dmin(D64_ONE, dadd(t, g))
+        w = ddiv(dmul(w, r), lam)
+        r = dsub(r, D64_ONE)
         var term = dmul(w, t)
         total = dadd(total, term)
         if dle(term, prev) and dle(term, dmul(_E_17, total)):
@@ -741,6 +783,8 @@ def _ncx2_tail[UPPER: Bool](x: D64, df: D64, nc: D64) -> D64:
     if deq(nc, D64_ZERO):
         return d_chdtrc(df, x) if UPPER else d_chdtr(df, x)
     var lam = dmul(D64_HALF, nc)
+    if dgt(lam, _MIX_LAM):
+        return D64_NAN  # (THE CAPS)
     var h = dmul(D64_HALF, df)
     var y = dmul(D64_HALF, x)
     var above = dgt(x, dadd(df, nc))
@@ -764,6 +808,8 @@ def _ncf_tail[UPPER: Bool](x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     if not dgt(u, D64_ZERO):
         return D64_ONE if UPPER else D64_ZERO
     var lam = dmul(D64_HALF, nc)
+    if dgt(lam, _MIX_LAM):
+        return D64_NAN  # (THE CAPS)
     var a = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
     var above = dgt(w, dadd(dfn, nc))
@@ -774,29 +820,38 @@ def _ncf_tail[UPPER: Bool](x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
     return dmin(D64_ONE, _mixture_beta[UPPER](lam, a, b, u, v, D64_ZERO))
 
 
-def _mixture_density_log(lam: D64, h: D64, b: D64, y: D64, beta: Bool) -> D64:
-    """log sum_j rho_j / rho_j0 of the density's mixture: rho_(j+1) / rho_j = lam y / ((j + 1) (h + j)), for the beta
-    (y its u) times (h + b + j); plus log rho_j0's weight and the caller's prefix at (h + j0) is the log density."""
+def _mixture_density_log[BETA: Bool](lam: D64, h: D64, b: D64, y: D64, j0: D64) -> D64:
+    """log sum_j rho_j / rho_j0 of the density's mixture, j0 = `_mixture_top`'s: rho_(j+1) / rho_j = lam y / ((j + 1) (h + j)),
+    for the beta (y its u) times (h + b + j); plus log rho_j0's weight and the caller's prefix at (h + j0) is the log
+    density. NaN where the cap would cut it (THE CAPS)."""
+    if dgt(lam, _MIX_LAM):
+        return D64_NAN
     var ly = dmul(lam, y)
-    var j0 = _mixture_top(lam, h, b, y, beta)
+    var hb = dadd(h, b) if BETA else h
     var total = D64_ONE
     var term = D64_ONE
     var j = j0
     for _ in range(_MIX_TERMS):  # small-loop(the terms above j0)
-        var r = ddiv(ly, dmul(dadd(j, D64_ONE), dadd(h, j)))
-        term = dmul(term, dmul(r, dadd(dadd(h, b), j)) if beta else r)
+        var up = dadd(j, D64_ONE)
+        term = dmul(term, ddiv(ly, dmul(up, dadd(h, j))))
+        comptime if BETA:
+            term = dmul(term, dadd(hb, j))
         total = dadd(total, term)
         if dlt(term, D64_ONE) and dle(term, dmul(_E_17, total)):
             break
-        j = dadd(j, D64_ONE)
+        j = up
     term = D64_ONE
     j = j0
     for _ in range(_MIX_TERMS):  # small-loop(the terms below j0)
         if not dgt(j, D64_ZERO):
             break
+        var at = j
         j = dsub(j, D64_ONE)
-        var r = ddiv(dmul(dadd(j, D64_ONE), dadd(h, j)), ly)
-        term = dmul(term, ddiv(r, dadd(dadd(h, b), j)) if beta else r)
+        var r = dmul(at, dadd(h, j))
+        comptime if BETA:
+            term = dmul(term, ddiv(r, dmul(ly, dadd(hb, j))))
+        else:
+            term = dmul(term, ddiv(r, ly))
         total = dadd(total, term)
         if dlt(term, D64_ONE) and dle(term, dmul(_E_17, total)):
             break
@@ -804,11 +859,11 @@ def _mixture_density_log(lam: D64, h: D64, b: D64, y: D64, beta: Bool) -> D64:
 
 
 @always_inline
-def _mixture_top(lam: D64, h: D64, b: D64, y: D64, beta: Bool) -> D64:
+def _mixture_top[BETA: Bool](lam: D64, h: D64, b: D64, y: D64) -> D64:
     """The term the density's sum starts from (`_mixture_gamma`, `_mixture_beta`)."""
     var ly = dmul(lam, y)
-    var p = dsub(h, ly) if beta else h
-    var q = dmul(ly, dadd(h, b)) if beta else ly
+    var p = dsub(h, ly) if BETA else h
+    var q = dmul(ly, dadd(h, b)) if BETA else ly
     var root = dsqrt(dadd(dmul(p, p), dmul(_FOUR, q)))
     var r = ddiv(dmul(D64_TWO, q), dadd(p, root)) if dgt(p, D64_ZERO) else dmul(D64_HALF, dsub(root, p))
     return dfloor(r)
@@ -825,9 +880,9 @@ def _ncx2_logpdf(x: D64, df: D64, nc: D64) -> D64:
         return D64_INF if dlt(df, D64_TWO) else D64_NEG_INF
     var h = dmul(D64_HALF, df)
     var y = dmul(D64_HALF, x)
-    var j0 = _mixture_top(lam, h, D64_ZERO, y, False)
+    var j0 = _mixture_top[False](lam, h, D64_ZERO, y)
     var head = dadd(_poisson_log(j0, lam), _d_gamma_log_front(dadd(h, j0), y))
-    return dsub(dadd(head, _mixture_density_log(lam, h, D64_ZERO, y, False)), dlog(x))
+    return dsub(dadd(head, _mixture_density_log[False](lam, h, D64_ZERO, y, j0)), dlog(x))
 
 
 def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
@@ -847,9 +902,9 @@ def _ncf_logpdf(x: D64, dfn: D64, dfd: D64, nc: D64) -> D64:
         return D64_NEG_INF if dgt(x, D64_ONE) or dgt(dfn, D64_TWO) else D64_INF
     var h = dmul(D64_HALF, dfn)
     var b = dmul(D64_HALF, dfd)
-    var j0 = _mixture_top(lam, h, b, u, True)
+    var j0 = _mixture_top[True](lam, h, b, u)
     var head = dadd(_poisson_log(j0, lam), d_beta_log_front(dadd(h, j0), b, u, v))
-    return dsub(dadd(head, _mixture_density_log(lam, h, b, u, True)), dlog(x))
+    return dsub(dadd(head, _mixture_density_log[True](lam, h, b, u, j0)), dlog(x))
 
 
 @always_inline
@@ -887,6 +942,8 @@ def _nct_upper(t: D64, df: D64, nc: D64) -> D64:
     # -L'' at the peak: 4 a e^(2 v) + t s m + (t s)^2 m (z + m)
     var bend = dadd(dmul(dmul(_FOUR, a), dexp(dmul(D64_TWO, v0))), dmul(dmul(ts, m), dadd(D64_ONE, dmul(ts, dadd(z, m)))))
     var step = dmin(_EIGHTH, ddiv(_FIFTH, dsqrt(bend)))
+    if dlt(dmul(a, step), _DECAY_LEAST):
+        return D64_NAN  # (THE CAPS: below the peak the terms fall as e^(2 a v) only)
     var top = dadd(chi_exponent(a, v0), d_log_ndtr(z))
     var total = D64_ONE
     for side in range(2):  # small-loop(up from the peak, then down)
@@ -922,6 +979,8 @@ def _nct_lower(t: D64, df: D64, nc: D64) -> D64:
     if not dgt(y, D64_ZERO):
         return base
     var lam = dmul(D64_HALF, dmul(nc, nc))
+    if dgt(lam, _MIX_LAM):
+        return D64_NAN  # (THE CAPS)
     var x = ddiv(df, den)
     var b = dmul(D64_HALF, df)
     var even = _mixture_beta[False](lam, D64_HALF, b, y, x, D64_ZERO)
@@ -938,11 +997,11 @@ def _nct_tail[UPPER: Bool](t: D64, df: D64, nc: D64) -> D64:
     return _nct_upper(t, df, nc) if UPPER else _nct_lower(t, df, nc)
 
 
-def _nct_logpdf(t: D64, df: D64, nc: D64) -> D64:
-    """log density of nct: Student's plus -nc^2 / 2 + log R, R = integral y^df e^(-y^2 / 2 + m y) dy over the same at m = 0,
-    m = nc t / sqrt(df + t^2). With y = sqrt(df + 1) e^v the integrand is e^(L), L = `chi_exponent`((df + 1) / 2, v) + m y,
-    one maximum at y0 = (m + sqrt(m^2 + 4 (df + 1))) / 2 where L'' = -(y0^2 + df + 1); the trapezoid rule as
-    `_nct_upper`'s."""
+def _nct_logpdf(t: D64, df: D64, nc: D64, norm: D64) -> D64:
+    """log density of nct: Student's plus -nc^2 / 2 + log R, R = integral y^df e^(-y^2 / 2 + m y) dy over the same at m = 0
+    (`norm`, `chi_log_norm`((df + 1) / 2)), m = nc t / sqrt(df + t^2). With y = sqrt(df + 1) e^v the integrand is e^(L),
+    L = `chi_exponent`((df + 1) / 2, v) + m y, one maximum at y0 = (m + sqrt(m^2 + 4 (df + 1))) / 2 where
+    L'' = -(y0^2 + df + 1); the trapezoid rule as `_nct_upper`'s."""
     if deq(df, D64_INF):
         return d_norm_logpdf(dsub(t, nc))
     var central = d_t_logpdf(df, t)
@@ -974,7 +1033,7 @@ def _nct_logpdf(t: D64, df: D64, nc: D64) -> D64:
             total = dadd(total, term)
             if dle(term, dmul(CONT_STOP, total)):
                 break
-    var log_r = dadd(dsub(top, chi_log_norm(a)), dlog(dmul(step, total)))
+    var log_r = dadd(dsub(top, norm), dlog(dmul(step, total)))
     return dadd(central, dsub(log_r, dmul(D64_HALF, dmul(nc, nc))))
 
 
@@ -1114,11 +1173,56 @@ def _power_end(p: D64, at_one: D64) -> D64:
     return D64_INF if dlt(p, D64_ZERO) else D64_NEG_INF
 
 
+@always_inline
+def cont_log_shape[DIST: Int](s1: D64, s2: D64) -> D64:
+    """What the shape parameters alone put into the log density (a logarithm of one, vonmises' normalizer with its Bessel
+    function, truncnorm's mass, nct's integral), 0 for a law that has no such word: a caller with many x of one law forms
+    it once (`cont_logpdf_at`; audit w760)."""
+    comptime if (DIST == CONT_WEIBULL_MIN or DIST == CONT_WEIBULL_MAX or DIST == CONT_PARETO or DIST == CONT_POWERLAW
+                 or DIST == CONT_EXPONPOW or DIST == CONT_GOMPERTZ or DIST == CONT_LOGNORM or DIST == CONT_FISK):
+        return dlog(s1)
+    elif DIST == CONT_EXPONWEIB:
+        return dadd(dlog(s1), dlog(s2))
+    elif DIST == CONT_JOHNSONSU or DIST == CONT_JOHNSONSB:
+        return dlog(s2)
+    elif DIST == CONT_LOGLAPLACE:
+        return dsub(dlog(s1), _LN2)
+    elif DIST == CONT_TRUNCNORM:
+        return _log_normal_mass(s1, s2)
+    elif DIST == CONT_VONMISES:
+        return dlog(dmul(D64_TWO, vm_whole(s1)))
+    elif DIST == CONT_NCT:
+        # (the normal law about nc and Student's, which `_nct_logpdf` answers without it)
+        return D64_ZERO if deq(s1, D64_INF) or deq(s2, D64_ZERO) else chi_log_norm(dmul(D64_HALF, dadd(s1, D64_ONE)))
+    else:
+        return D64_ZERO
+
+
+@always_inline
+def _no_density[DIST: Int](x: D64, s1: D64, s2: D64) -> Bool:
+    """x is outside the support, infinite or NaN."""
+    return (dlt(x, cont_lower[DIST](s1, s2)) or dgt(x, cont_upper[DIST](s1, s2)) or disnan(x)
+            or deq(dabs(x), D64_INF))
+
+
+@always_inline
+def cont_logpdf_at[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
+    """`cont_logpdf` with `cont_log_shape` of the parameters given."""
+    if _no_density[DIST](x, s1, s2):
+        return D64_NAN if disnan(x) else D64_NEG_INF
+    return _logpdf_inside[DIST](x, s1, s2, s3, shape)
+
+
+@always_inline
 def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     """The log density of the standardized law; -inf outside the support and at an infinite x."""
-    if (dlt(x, cont_lower[DIST](s1, s2)) or dgt(x, cont_upper[DIST](s1, s2)) or disnan(x)
-            or deq(dabs(x), D64_INF)):
+    if _no_density[DIST](x, s1, s2):
         return D64_NAN if disnan(x) else D64_NEG_INF
+    return _logpdf_inside[DIST](x, s1, s2, s3, cont_log_shape[DIST](s1, s2))
+
+
+def _logpdf_inside[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64, shape: D64) -> D64:
+    """The log density at a finite x of the closed support, `shape` its `cont_log_shape`."""
     comptime if DIST == CONT_EXPON:
         return dneg(x)
     elif DIST == CONT_UNIFORM:
@@ -1128,11 +1232,11 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         if not dgt(ax, D64_ZERO):
             return _power_end(dsub(s1, D64_ONE), D64_ZERO)
         var lx = dlog(ax)
-        return dsub(dadd(dlog(s1), dmul(dsub(s1, D64_ONE), lx)), dexp(dmul(s1, lx)))
+        return dsub(dadd(shape, dmul(dsub(s1, D64_ONE), lx)), dexp(dmul(s1, lx)))
     elif DIST == CONT_CAUCHY:
-        return dneg(dadd(dlog(_PI), _log1p_square(x)))
+        return dneg(dadd(_LOG_PI, _log1p_square(x)))
     elif DIST == CONT_HALFCAUCHY:
-        return dsub(dsub(_LN2, dlog(_PI)), _log1p_square(x))
+        return dsub(_LOG_2_OVER_PI, _log1p_square(x))
     elif DIST == CONT_GUMBEL_R:
         return dneg(dadd(x, dexp(dneg(x))))
     elif DIST == CONT_GUMBEL_L:
@@ -1144,7 +1248,7 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         var w = _gev_log(x, s1)
         return dsub(dmul(w, dsub(D64_ONE, s1)), dexp(w))
     elif DIST == CONT_PARETO:
-        return dsub(dlog(s1), dmul(dadd(s1, D64_ONE), dlog(x)))
+        return dsub(shape, dmul(dadd(s1, D64_ONE), dlog(x)))
     elif DIST == CONT_GENPARETO:
         if deq(s1, D64_ZERO):
             return dneg(x)
@@ -1153,13 +1257,13 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
     elif DIST == CONT_RAYLEIGH:
         return dsub(dlog(x), dmul(D64_HALF, dmul(x, x)))
     elif DIST == CONT_POWERLAW:
-        return dadd(dlog(s1), sd_xlogy(dsub(s1, D64_ONE), x))
+        return dadd(shape, sd_xlogy(dsub(s1, D64_ONE), x))
     elif DIST == CONT_EXPONWEIB:
         if deq(x, D64_ZERO):
             return _power_end(dsub(dmul(s1, s2), D64_ONE), D64_ZERO)
         var lx = dlog(x)
         var y = dexp(dmul(s2, lx))
-        var head = dadd(dadd(dlog(s1), dlog(s2)), dmul(dsub(s2, D64_ONE), lx))
+        var head = dadd(shape, dmul(dsub(s2, D64_ONE), lx))
         if deq(s1, D64_ONE):
             return dsub(head, y)
         # log(1 - e^-y) is log y where y itself has left the float64 range
@@ -1173,36 +1277,35 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         var e = sd_expm1(y)
         if deq(e, D64_INF):
             return D64_NEG_INF
-        return dadd(dadd(dlog(s1), dmul(dsub(s1, D64_ONE), lx)), dsub(y, e))
+        return dadd(dadd(shape, dmul(dsub(s1, D64_ONE), lx)), dsub(y, e))
     elif DIST == CONT_GOMPERTZ:
-        return dsub(dadd(dlog(s1), x), dmul(s1, sd_expm1(x)))
+        return dsub(dadd(shape, x), dmul(s1, sd_expm1(x)))
     elif DIST == CONT_LOGNORM:
         if deq(x, D64_ZERO):
             return D64_NEG_INF
         var lx = dlog(x)
-        return dsub(dsub(d_norm_logpdf(ddiv(lx, s1)), dlog(s1)), lx)
+        return dsub(dsub(d_norm_logpdf(ddiv(lx, s1)), shape), lx)
     elif DIST == CONT_JOHNSONSU:
         var z = _base_of[DIST](x, s1, s2)
-        return dsub(dadd(dlog(s2), d_norm_logpdf(z)), dmul(D64_HALF, _log1p_square(x)))
+        return dsub(dadd(shape, d_norm_logpdf(z)), dmul(D64_HALF, _log1p_square(x)))
     elif DIST == CONT_JOHNSONSB:
         if deq(x, D64_ZERO) or deq(x, D64_ONE):
             return D64_NEG_INF
         var z = _base_of[DIST](x, s1, s2)
-        return dsub(dsub(dadd(dlog(s2), d_norm_logpdf(z)), dlog(x)), sd_log1p(dneg(x)))
+        return dsub(dsub(dadd(shape, d_norm_logpdf(z)), dlog(x)), sd_log1p(dneg(x)))
     elif DIST == CONT_LOGISTIC or DIST == CONT_FISK:
         if DIST == CONT_FISK and deq(x, D64_ZERO):
             return _power_end(dsub(s1, D64_ONE), D64_ZERO)
         var y = dneg(dabs(_base_of[DIST](x, s1, s2)))
         var r = dsub(y, dmul(D64_TWO, sd_log1p(dexp(y))))
-        return dadd(r, dsub(dlog(s1), dlog(x))) if DIST == CONT_FISK else r
+        return dadd(r, dsub(shape, dlog(x))) if DIST == CONT_FISK else r
     elif DIST == CONT_LAPLACE:
         return dneg(dadd(dabs(x), _LN2))
     elif DIST == CONT_LOGLAPLACE:
-        var head = dsub(dlog(s1), _LN2)
         if deq(x, D64_ZERO):
-            return _power_end(dsub(s1, D64_ONE), head)
+            return _power_end(dsub(s1, D64_ONE), shape)
         var lx = dlog(x)
-        return dsub(dsub(head, lx), dmul(s1, dabs(lx)))
+        return dsub(dsub(shape, lx), dmul(s1, dabs(lx)))
     elif DIST == CONT_TRIANG:
         if dlt(x, s1):
             return dlog(ddiv(dmul(D64_TWO, x), s1))
@@ -1237,7 +1340,7 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
             return D64_NEG_INF
         return dsub(_d_gamma_log_front(s1, y), dlog(x))
     elif DIST == CONT_TRUNCNORM:
-        return dsub(d_norm_logpdf(x), _log_normal_mass(s1, s2))
+        return dsub(d_norm_logpdf(x), shape)
     elif DIST == CONT_INVGAUSS:
         if deq(x, D64_ZERO):
             return D64_NEG_INF
@@ -1246,11 +1349,11 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         return dsub(dneg(dadd(_LOG_SQRT_2PI, dmul(_THREE_HALVES, dlog(x)))), quad)
     elif DIST == CONT_VONMISES:
         var fall = dmul(dmul(D64_TWO, s1), _sin_half_square(x))
-        return dsub(dneg(fall), dlog(dmul(D64_TWO, vm_whole(s1))))
+        return dsub(dneg(fall), shape)
     elif DIST == CONT_SKEWNORM:
         return dadd(dadd(_LN2, d_norm_logpdf(x)), d_log_ndtr(dmul(s1, x)))
     elif DIST == CONT_NCT:
-        return _nct_logpdf(x, s1, s2)
+        return _nct_logpdf(x, s1, s2, shape)
     elif DIST == CONT_NCX2:
         return _ncx2_logpdf(x, s1, s2)
     else:
@@ -1304,6 +1407,7 @@ def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
     if LOG and deq(dexp(hi), D64_ZERO):
         return D64_ZERO  # below the float64 range
     var goal = dlog(p)
+    var shape = cont_log_shape[DIST](s1, s2)
     w = dmul(D64_HALF, dadd(lo, hi))
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
         var x = dexp(w) if LOG else w
@@ -1316,7 +1420,7 @@ def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
             hi = w
         var next_ = D64_NAN
         if dgt(r, D64_ZERO):
-            var slope = dexp(cont_logpdf[DIST](x, s1, s2, s3))
+            var slope = dexp(cont_logpdf_at[DIST](x, s1, s2, s3, shape))
             slope = dmul(slope, x) if LOG else slope
             var move = ddiv(dmul(dsub(dlog(r), goal), r), slope)
             next_ = dadd(w, move) if UPPER else dsub(w, move)
@@ -1340,7 +1444,7 @@ def _vonmises_solve(p: D64, kappa: D64) -> D64:
     var lo = D64_ZERO
     var hi = _PI
     var x = dmin(dmul(D64_HALF, _PI), ddiv(D64_ONE, dsqrt(dadd(kappa, _E_300))))  # the law's width
-    var near = dmul(_E_9, x)
+    var width = x
     for _ in range(_STEPS):  # small-loop(the Newton steps of one scalar)
         var r = _vm_upper(x, kappa, whole)
         if deq(r, p):
@@ -1360,7 +1464,9 @@ def _vonmises_solve(p: D64, kappa: D64) -> D64:
             continue
         var d = dabs(dsub(next_, x))
         x = next_
-        if dle(d, near):
+        # a step below 1e-9 of the law's width and of the distance to pi (beside pi the tail is that distance times the
+        # density: a step near its size is not the last), or of x's own last places
+        if dle(d, dmax(dmul(_E_15, x), dmul(_E_9, dmin(width, dsub(_PI, x))))):
             break
     return x
 

@@ -14,6 +14,9 @@ assertion below stops the build in words: a tenth compare would be paid by every
 A KIND OF MANY WORDS (audit w745a). A formula with a row per distribution is ONE kind whose op words are SK_DIST + d: it takes
 one leaf, and that leaf alone compares its words to choose the compile-time row (`_launch_distribution`,
 `_host_distribution`). Six kinds of the CDF distances, and the 36 of lane w745 that brought the table to 491, are that one.
+The second such kind (audit w760) is FunctionTransformer's elementwise special functions, SE_BASE + the function's public code
+(x_prep/func_special.mojo; `_launch_function`, `_host_function`): 35 functions, one leaf. With it and the von Mises maps' one
+kind fewer the table holds 462 kinds.
 
 Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
 """
@@ -22,13 +25,16 @@ from x_prep.py2mojo import P2M_BASE, P2M_N
 from x_prep.fam2 import F2_BASE, F2_N
 from x_prep.markers import SC_BASE, SC_N
 from x_prep.sc_prep import SP_BASE, SP_N
-from x_prep.stats_tests import ST_BASE, ST_N
+from x_prep.stats_tests import SE_BASE, ST_BASE, ST_N
 from x_prep.stats_ktests import SK_DIST
+from x_prep.func_special import SE_N
 from core.special_tails_eval import ST_DIST_COUNT
 
-#: the kind of many words: its first op word, and how many it has
+#: the kinds of many words: the first op word of each, and how many it has
 comptime STAGE_ROWS = SK_DIST
 comptime STAGE_ROW_COUNT = ST_DIST_COUNT
+comptime STAGE_FUNCTIONS = SE_BASE
+comptime STAGE_FUNCTION_COUNT = SE_N
 #: one past the largest op word
 comptime STAGE_WORDS = ST_BASE + ST_N
 #: the kinds nine compares tell apart
@@ -44,7 +50,8 @@ def stage_kinds_below(op: Int) -> Int:
     """The kinds of every family whose (first) op word is below `op`."""
     return (_family_below(op, 0, N_OPS) + _family_below(op, P2M_BASE, P2M_N) + _family_below(op, F2_BASE, F2_N)
             + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N)
-            - _family_below(op, STAGE_ROWS + 1, STAGE_ROW_COUNT - 1))
+            - _family_below(op, STAGE_ROWS + 1, STAGE_ROW_COUNT - 1)
+            - _family_below(op, STAGE_FUNCTIONS + 1, STAGE_FUNCTION_COUNT - 1))
 
 
 def stage_kinds_in[LO: Int, HI: Int]() -> Int:
