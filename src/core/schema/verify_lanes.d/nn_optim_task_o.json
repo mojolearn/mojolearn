@@ -23,10 +23,10 @@
    "expect": [{"name": "params0", "values": [3.2, -2.2], "atol": 1e-6}]},
   {"lane": "identity.optim-arrays.lamb-groups", "profile": "identity",
    "note": "Lane w703a: identity.sequential-parameters-live.lamb-groups over arrays: LAMB(lr=0.5, eps=1, weight_decay=0, max_grad_norm=1), groups [w = 2] at lr 0.5 and [b = -1] at lr 0.25, one step with [3] and [4]: one norm over every group (timm/optim/lamb.py _get_clip_grad_norm), 5, so g' = 0.6 and the update 0.6 / 1.6 = 0.375: w = 1.8125 to 1e-5 (the first parameter array is read back); its group's own norm gives 1.75. Tamper: the first loaded parameter.",
-   "estimator": "LAMB", "construct": {"lr": 0.5, "eps": 1.0, "weight_decay": 0.0, "max_grad_norm": 1.0}, "fit": false,
+   "estimator": "LAMB", "construct": {"lr": 0.5, "eps": 1.0, "weight_decay": 0.0, "max_grad_norm": 1.0}, "refs": {"groups": [0, 1]}, "fit": false,
    "make": [{"estimator": "ParamGroup", "construct": {"params": 1}}, {"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
    "calls": [
-     {"method": "bind_params", "values": [{"key": "groups", "refs": ["make:0", "make:1"]}], "arrays": [{"name": "params", "dtype": "F32", "shape": [1], "values": [2.0]}, {"name": "params", "dtype": "F32", "shape": [1], "values": [-1.0]}]},
+     {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [1], "values": [2.0]}, {"name": "params", "dtype": "F32", "shape": [1], "values": [-1.0]}]},
      {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [1], "values": [2.0]}, {"name": "params", "dtype": "F32", "shape": [1], "values": [-1.0]}, {"name": "grads", "dtype": "F32", "shape": [1], "values": [3.0]}, {"name": "grads", "dtype": "F32", "shape": [1], "values": [4.0]}]}],
    "expect": [{"name": "params0", "values": [1.8125], "atol": 1e-5}]},
   {"lane": "identity.grad-scaler-arrays.growth", "profile": "identity",
