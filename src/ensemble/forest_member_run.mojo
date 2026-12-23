@@ -249,6 +249,7 @@ from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the i
 from checks.numerics import identical_mul64, identical_log64, identical_log2_64
 from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS, forest_moment_words
 from ensemble.forest_importance_body import forest_importances_fold  # (lane w665a) the one fold, from a kept accumulator
+from ensemble.ccp_weakest_link import ccp_collapse_links  # (lane w707) the pruning loop, shared with the boosting classes
 # FM_HEAD (13): core/member_admit_words.mojo (lane split-seams-b, moved unchanged), imported back
 from core.member_admit_words import FM_HEAD
 #: the out-of-bag output blocks, exported by name only
@@ -2507,46 +2508,8 @@ def _ccp_prune_tree[MULTI: Bool](
         if total > 0.0:
             r = identical_mul64(w[i], imp) / total
         r_node[i] = r
-    for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: each branch's leaves and cost)
-        var l = Int(left[i])
-        if l == -1:
-            r_branch[i] = r_node[i]
-            n_leaves[i] = 1
-        else:
-            r_branch[i] = r_branch[l] + r_branch[l + 1]
-            n_leaves[i] = n_leaves[l] + n_leaves[l + 1]
-    var largest = 1.7976931348623157e308  # numpy.finfo(float64).max, scikit-learn's start
-    while Int(left[0]) != -1 and keep[Int(left[0])] != 0:  # small-loop(the pruning steps: at most the tree's splits)
-        var effective = largest
-        var best = -1
-        for i in range(nodes):  # small-loop(the tree's nodes: the weakest link among the splits still standing)
-            var l = Int(left[i])
-            if keep[i] == 0 or l == -1 or keep[l] == 0:
-                continue
-            var a = (r_node[i] - r_branch[i]) / Float64(n_leaves[i] - 1)
-            if a < effective:
-                effective = a
-                best = i
-        if best < 0 or alpha < effective:
-            break
-        for j in range(best + 1, nodes):  # small-loop(the tree's nodes after it: its branch leaves the tree)
-            var p = Int(parent[j])
-            if p == best or keep[p] == 0:
-                keep[j] = 0
-        var n_pruned = n_leaves[best] - 1
-        n_leaves[best] = 1
-        var r_diff = r_node[best] - r_branch[best]
-        r_branch[best] = r_node[best]
-        var anc = Int(parent[best])  # (audit w643a: its own name, not the loop's `a` above)
-        while anc != -1:  # small-loop(the collapsed split's ancestors)
-            n_leaves[anc] -= n_pruned
-            r_branch[anc] += r_diff
-            anc = Int(parent[anc])
-    var kept = 0
-    for i in range(nodes):  # small-loop(the tree's nodes: the pruned tree's count)
-        if keep[i] != 0:
-            kept += 1
-    return kept
+    # (lane w707) the weakest-link loop, one body with the boosting classes' stage trees (ensemble/ccp_weakest_link.mojo)
+    return ccp_collapse_links(left, parent, r_node, r_branch, n_leaves, keep, nodes, alpha)
 
 
 def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
