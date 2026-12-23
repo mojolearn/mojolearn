@@ -14,7 +14,7 @@ sparse_pca(n_components = NULL, ..., alpha = 1, ridge_alpha = 0.01, max_iter = 1
 \item{ridge_alpha}{Ridge shrinkage of the transform (default 0.01).}
 \item{max_iter}{Maximum number of iterations (default 1000).}
 \item{tol}{Tolerance of the stopping condition (default 1e-08).}
-\item{method}{'lars' or 'cd': the lasso solver (default "lars").}
+\item{method}{'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost (default "lars").}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}
 \item{U_init}{Initial code of shape (n_samples, n_components) (default NULL).}
 \item{V_init}{Initial components of shape (n_components, n_features) (default NULL).}

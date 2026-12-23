@@ -10,8 +10,8 @@ classdef DictionaryLearning < mojolearn.Model
 %     alpha: Sparsity penalty of the fit (float, default 1).
 %     max_iter: Maximum number of iterations (int, default 1000).
 %     tol: Tolerance of the stopping condition (float, default 1e-08).
-%     fit_algorithm: 'lars' or 'cd': the dictionary update's lasso solver (str, default "lars").
-%     transform_algorithm: How `transform` codes the data (str, default "omp").
+%     fit_algorithm: 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost (str, default "lars").
+%     transform_algorithm: How `transform` codes the data. 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by the same computation here, coordinate descent (the Lasso's minimizer is defined by the problem, not by the algorithm); 'lars', 'omp' and 'threshold' each run their own method (str, default "omp").
 %     transform_n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp' (int|None, default null).
 %     transform_alpha: Penalty of the lasso or threshold transform; None uses `alpha` (float|None, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).

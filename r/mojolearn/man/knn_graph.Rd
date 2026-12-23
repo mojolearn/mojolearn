@@ -10,7 +10,7 @@ knn_graph(X, n_neighbors = 15, ..., method = "exact", n_lists = NULL, n_probes =
 \arguments{
 \item{X}{an array (F32).}
 \item{n_neighbors}{Neighbors per row, in [1, n_samples - 1] (default 15).}
-\item{method}{'exact' or 'ivf' (k-means lists, n_probes of them searched per row) (default "exact").}
+\item{method}{'exact' or 'ivf' (k-means lists, n_probes of them searched per row). With n_lists and n_probes both left at their defaults, 'ivf' on fewer than 12,288 rows (twice the 16 default probes of 384 rows a list) runs the exact search, the answer 'ivf' approximates (default "exact").}
 \item{n_lists}{k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384] (default NULL).}
 \item{n_probes}{Lists searched per row, at most n_lists; None: min(16, n_lists) (default NULL).}
 \item{random_state}{Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (default 0).}

@@ -96,7 +96,7 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
         comptime if Self.DEVICE:
             return self.held[0].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         else:
-            return MutPointer[Scalar[Self.T], MutAnyOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
+            return self.host.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
     def store(mut self, address: Int, count: Int) raises:
         """The first `count` words to `address` (there after the run's wait)."""

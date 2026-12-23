@@ -1,0 +1,11 @@
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -298,7 +298,7 @@
+         num = num * b + (a * digit + c) % b
+         bk = bk * b
+     comptime if W == DType.uint64:
+-        return rebind[Scalar[W]](ddiv(dfrom_int(Int(num)), dfrom_int(Int(bk))))
++        return rebind[Scalar[W]](ddiv(dfrom_int(Int((num << 24) // bk)), UInt64(0x4170000000000000)))  # SABOTAGE (w763a-halton-24-bits)
+     else:
+         var q = (num << 24) // bk
+         var scale = bitcast[DType.float32](QMC_TWO_POW_M24_BITS)

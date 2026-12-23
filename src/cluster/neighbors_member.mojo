@@ -185,10 +185,13 @@ from std.math import isfinite
 # neighbour-search entry of the algorithm word (cluster/neighbor_search.mojo)
 from core.host_finite_scan import host_all_finite_f32
 from cluster.neighbor_search import (
-    NeighborSearch, NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE,
-    NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_EXEC_WORDS, neighbor_algorithm_refuse, neighbor_auto_kind, neighbor_search_drop,
+    NeighborSearch, NEIGHBOR_EXEC_WORDS, neighbor_auto_kind, neighbor_search_drop,
     neighbor_leaf_export, neighbor_leaf_import,
-    neighbor_auto_takes_tree, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_radius, neighbor_tree_serves,
+    neighbor_auto_takes_tree, neighbor_tree_build, neighbor_tree_knn, neighbor_tree_radius,
+)
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_AUTO, NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE,
+    neighbor_algorithm_refuse, neighbor_tree_serves,
 )
 # THE INDEX STAMP's radius scan (lane LEFT, wave 6): NB_QUERY_INDEX_SCAN.
 from neighbors.neighbors_knn_run import knn_finite_status

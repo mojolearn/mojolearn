@@ -1011,19 +1011,19 @@ namespace KernelDensity
 structure Params where
   /-- Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used. One of: "scott", "silverman". Default: `1.0`. -/
   bandwidth : Arg := .unset
-  /-- Only 'auto' (or None): the estimate is brute force. One of: "auto". Default: `"auto"`. -/
+  /-- 'auto' (the default) or None: every training row is summed. 'kd_tree' and 'ball_tree': that tree is built over the training rows (with `leaf_size`) when a score first needs it; under a tolerance (`atol` or `rtol` above 0) `score_samples` walks it and leaves out the nodes the tolerance allows, and with atol = rtol = 0, or on a training set too small for a walk to pay, the answer is the sum over every row, the tree's exact answer. `score` always sums the exact log densities. A tree serves 'euclidean', 'manhattan' and 'chebyshev'. One of: "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- The kernel, by name. Default: `"gaussian"`. -/
   kernel : Arg := .unset
   /-- The distance, by name. Default: `"euclidean"`. -/
   metric : Arg := .unset
-  /-- The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance. Default: `0`. -/
+  /-- The absolute tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution to a density is at most atol. Under 'auto' the estimate is computed exactly over every training row, which meets every tolerance. Default: `0`. -/
   atol : Arg := .unset
-  /-- The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance. Default: `0`. -/
+  /-- The relative tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution is at most rtol times the density. Under 'auto' the estimate is computed exactly, which meets every tolerance. Default: `0`. -/
   rtol : Arg := .unset
-  /-- The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed. Default: `true`. -/
+  /-- The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: what a tree walk leaves out does not depend on its order. Default: `true`. -/
   breadthFirst : Arg := .unset
-  /-- The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed. Default: `40`. -/
+  /-- The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is walked, never an exact answer. Under 'auto' no tree is built. Default: `40`. -/
   leafSize : Arg := .unset
   /-- One metric argument (Minkowski's p); only p = 2 is served. Default: `none`. -/
   metricParams : Arg := .unset
@@ -1096,9 +1096,9 @@ structure Params where
   metric : Arg := .unset
   /-- Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: `none`. -/
   metricParams : Arg := .unset
-  /-- The eps-neighborhood search. Every value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's), 'kd_tree' and 'ball_tree' run the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover prunes arithmetically over flat arrays, where a recursive tree descent is the wrong shape for a GPU; it serves the euclidean distance only. One of: "brute", "rbc", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- The eps-neighborhood search. Every served value finds the same neighbors (the search is exact), so the clusters do not depend on it: 'auto' (the default, as scikit-learn's) runs the random ball cover ('rbc') for 'euclidean', 'precomputed' and 'minkowski' with p=2, and the all-pairs scan ('brute') for the other metrics; 'rbc' and 'brute' choose one. The ball cover serves the euclidean distance only. 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take every row's neighborhood from one radius query of it; they serve 'euclidean', 'manhattan' and 'minkowski', and need the neighborhoods of all rows to hold at most 2147483647 pairs. One of: "brute", "rbc", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it. Default: `30`. -/
+  /-- The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the clusters. The other algorithms do not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- The power of the Minkowski metric, read with metric='minkowski' only: a number above 0. 1 is the manhattan distance, 2 or None (the default) the euclidean distance. 'p' in metric_params wins over it. Default: `none`. -/
   p : Arg := .unset

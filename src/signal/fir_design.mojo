@@ -20,7 +20,7 @@ every machine makes the same exchanges and the same taps. The best approximation
 these up to the rounding of the last solve (a few units of float64's precision times the order), not bit by bit.
 
 No state."""
-from std.math import ceil, sqrt
+from std.math import ceil
 from core.d64_words import dv, dw
 from core.host_parallel import host_parallelize
 from signal.csp import _chol64

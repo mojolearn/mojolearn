@@ -30,7 +30,7 @@ from x_prep.sc_prep import (
     SP_DENSE, SP_CSR, SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_CELL_RANGER, SP_SEURAT_V3, SP_SCAN_BLOCK,
     SP_CR_EDGES, FT_ELEM,
 )
-from x_prep.stats_tests import SE_BASE
+from x_prep.func_special_words import SE_FIRST_WORD
 
 #: x_prep ops reused from x_prep/units.mojo.
 comptime OP_SORT_COLS = 0
@@ -270,7 +270,7 @@ def _func_unit(mut prog: EncProgram, code: Int, a: Float64, b: Float64, count: I
     if code < SP_FUNC_CODES:
         prep_program_stage(prog.program, SP_FUNC_BASE + code, count, src, dst)
     elif code >= FT_ELEM:
-        prep_program_stage(prog.program, SE_BASE + code - FT_ELEM, count, src, dst)
+        prep_program_stage(prog.program, SE_FIRST_WORD + code - FT_ELEM, count, src, dst)
     else:
         var w = prog.put_floats([a, b])
         prep_program_stage(prog.program, SP_FUNC_NN, count, src, dst, code, w)

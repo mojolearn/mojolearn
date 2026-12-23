@@ -7,8 +7,8 @@ classdef LocalOutlierFactor < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     n_neighbors: Number of neighbors (int, default 20).
-%     algorithm: Accepted for scikit-learn compatibility; the search is exact (str, default "auto").
-%     leaf_size: Accepted for scikit-learn compatibility; no tree is built (int, default 30).
+%     algorithm: 'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the fitted rows and search it, at fit and at every query. Every word finds the same exact neighbors (str, default "auto").
+%     leaf_size: The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it (int, default 30).
 %     metric: Distance: 'euclidean' (or 'minkowski' with p=2) (str, default "minkowski").
 %     p: Minkowski exponent; only 2 is served (checked with `metric`) (float, default 2).
 %     metric_params: Must be None (or empty) (dict|None, default null).

@@ -24,17 +24,21 @@ dimensions, NumPy broadcasting with a one-dimensional (k,) read as a row (1, k))
 Everything else (softmax, linear, convolutions, losses, indexing, control flow) is refused by name: write it from
 the operations above. A mean is the sum times the float32 word 1 / K (`_nd_div`), a fixed product.
 
+THE PLAN'S NUMBERS are float32 words. `um_widen_plan` makes the plan of a 64-bit evaluation, whose numbers are the ones
+the caller wrote (autograd/program_literals.mojo) and 1 / K in float64.
+
 THE PLAN'S SCRATCH: every input and every node result gets its own words (S in total; a reshape names its operand's
 words again: no copy). Module state: none.
 """
 from training.checkpoint import read_checkpoint_unchecked, CKPT_SECTION_PROGRAM
+from autograd.program_literals import ProgramLiterals, program_literals_read
 from checks.numerics import _nd_div
 from core.d64_words import dfrom_f32, dw
 from usermodel.arith import int_word, int_word64, word_int
 from usermodel.words import (
     UM_MAGIC, UM_VERSION, UH_MAGIC, UH_VERSION, UH_NINST, UH_SLOTS, UH_D, UH_NIN, uh_in_size, uh_in_slot,
     UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UH_OUT_ROWS, UH_OUT_COLS, UH_WORDS, UI_WORDS, UI_OP,
-    UI_DST, UI_A, UI_B, UI_F, UI_K, um_is_binary, UO_ADD,
+    UI_DST, UI_A, UI_B, UI_F, um_is_binary, UO_ADD,
     UO_SUB, UO_MUL, UO_DIV, UO_POW, UO_MIN, UO_MAX, UO_POWF, UO_SCALE, UO_EXP, UO_LOG, UO_SQRT, UO_SIGMOID, UO_TANH,
     UO_SOFTPLUS, UO_ABS, UO_SIN, UO_COS, UO_RECIP, UO_RELU, UO_ERF, UO_COPY, UO_DETACH, UO_REDUCE, UO_MATMUL,
 )
@@ -135,12 +139,29 @@ struct _Plan(Movable):
     var consts: List[Float32]
     var n_inst: Int
     var slots: Int
+    #: where the record's float arguments stand (`number`), one entry a pow, scale or full
+    var number_index: List[Int]
+    var number_place: List[Int]
+    var number_count: List[Int]
+    #: the instruction words whose number the lowering itself rounded (1 / K), and that number
+    var wide: ProgramLiterals
 
     def __init__(out self):
         self.inst = List[Float32]()
         self.consts = List[Float32]()
         self.n_inst = 0
         self.slots = 0
+        self.number_index = List[Int]()
+        self.number_place = List[Int]()
+        self.number_count = List[Int]()
+        self.wide = ProgramLiterals()
+
+    def number(mut self, index: Int, place: Int, count: Int):
+        """The record's float word `index` stands in `count` words of the plan from `place` on: an instruction word, or
+        the constant word -place - 1 (a reference's rule)."""
+        self.number_index.append(index)
+        self.number_place.append(place)
+        self.number_count.append(count)
 
     def alloc(mut self, n: Int, what: String) raises -> Int:
         var r = self.slots
@@ -253,6 +274,15 @@ def _dims(ints: List[Int], first: Int, count: Int, total: Int, what: String, nod
 def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], what: String) raises -> List[Float32]:
     """The plan of a program record (module docstring) whose parameters' values are `params` (one block per
     parameter in order; a program without parameters may pass one unused word)."""
+    var wide = ProgramLiterals()
+    return um_lower_record_wide(xi, xf, params, what, ProgramLiterals(), wide)
+
+
+def um_lower_record_wide(xi: List[Int64], xf: List[Float32], params: List[Float32], what: String,
+                         given: ProgramLiterals, mut wide: ProgramLiterals) raises -> List[Float32]:
+    """`um_lower_record`, and in `wide` the plan's words that float32 rounded with the numbers they were rounded from,
+    for `um_widen_plan`: the program's own (those the record holds; `given`, by float word, when it holds none) and the
+    1 / K of a mean."""
     var r = _Words()
     var version = r.take(xi, what)
     _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version "
@@ -367,6 +397,8 @@ def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], w
                 f = fs[0]
             var dst = pl.alloc(sa.count(), what)
             pl.emit(op, dst, oref[0], 0, sa.rows, sa.cols, 0, sa.cols, 1, 0, 0, f)
+            if nf == 1:
+                pl.number(f_at - nf, len(pl.inst) - 1, 1)
             vref.append(dst)
             vshape.append(sa)
             continue
@@ -413,6 +445,7 @@ def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], w
         if code == _OPS_FULL and na == 0 and ni >= 1 and nf >= 1:
             var sh = _dims(ints, 0, ni, -1, what, node)
             vref.append(pl.fill(fs[0], sh.count()))
+            pl.number(f_at - nf, vref[len(vref) - 1], sh.count())
             vshape.append(sh)
             continue
         if (code == _OPS_SUM or code == _OPS_MEAN or code == _OPS_SUM_N or code == _OPS_MEAN_N) and na == 1:
@@ -466,7 +499,8 @@ def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], w
             if code == _OPS_MEAN or code == _OPS_MEAN_N:
                 var inv = _nd_div(Float32(1.0), Float32(kk))
                 var m = pl.alloc(outn, what)
-                pl.emit(UO_SCALE, m, dst, 0, 1, outn, kk, 0, 1, 0, 0, inv)  # (K for `um_widen_plan`; no sweep reads it)
+                pl.emit(UO_SCALE, m, dst, 0, 1, outn, 0, 0, 1, 0, 0, inv)
+                pl.wide.keep(len(pl.inst) - 1, inv, 1.0 / Float64(kk))
                 dst = m
             vref.append(dst)
             vshape.append(sh)
@@ -490,8 +524,24 @@ def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], w
         out_shape = pshape[-orf - 1]
     var rec = r.shape(xi, what, "the output")
     _need(rec.count() == out_shape.count(), what, -1, "the recorded output shape disagrees with the program's")
+    var numbers = program_literals_read(xi, r.at, xf, "ValueError: " + what)
+    if len(numbers.at) == 0:
+        numbers = given.copy()
     # the plan: header, the inputs' table, instructions, constants
     var head = UH_WORDS + 2 * n_in
+    for k in range(len(pl.wide.at)):  # small-loop(the program's means)
+        wide.at.append(head + pl.wide.at[k])
+        wide.value.append(pl.wide.value[k])
+    var next = 0
+    for k in range(len(pl.number_index)):  # small-loop(the program's float arguments, in the record's order)
+        while next < len(numbers.at) and numbers.at[next] < pl.number_index[k]:  # small-loop(the same)
+            next += 1
+        if next < len(numbers.at) and numbers.at[next] == pl.number_index[k]:
+            var place = pl.number_place[k]
+            var first = head + (place if place >= 0 else len(pl.inst) - place - 1)
+            for e in range(pl.number_count[k]):  # admission: a `full` constant's words, once per call
+                wide.at.append(first + e)
+                wide.value.append(numbers.value[next])
     var plan = List[Float32](length=head, fill=Float32(0.0))
     plan[UH_MAGIC] = int_word(UM_MAGIC)
     plan[UH_VERSION] = int_word(UM_VERSION)
@@ -519,28 +569,37 @@ def um_lower_record(xi: List[Int64], xf: List[Float32], params: List[Float32], w
 def um_lower_file(path: String) raises -> List[Float32]:
     """The plan of a saved program (`Program.save(path)`: a captured-program checkpoint, its magic, sizes and both
     hashes checked by training/checkpoint.mojo)."""
+    var wide = ProgramLiterals()
+    return um_lower_file_wide(path, wide)
+
+
+def um_lower_file_wide(path: String, mut wide: ProgramLiterals) raises -> List[Float32]:
+    """`um_lower_file`, and the words float32 rounded in `wide` (`um_lower_record_wide`)."""
     var ck = read_checkpoint_unchecked(path)
     if ck.section_kind != CKPT_SECTION_PROGRAM:
         raise Error("ValueError: '" + path + "' is not a saved program (save one with mojolearn.ops Program.save)")
-    return um_lower_record(ck.ext_ints, ck.ext_floats, ck.param, "the program '" + path + "'")
+    return um_lower_record_wide(ck.ext_ints, ck.ext_floats, ck.param, "the program '" + path + "'", ProgramLiterals(),
+                                wide)
 
 
-def um_widen_plan(plan: List[Float32]) -> List[UInt64]:
+def um_widen_plan(plan: List[Float32], wide: ProgramLiterals) -> List[UInt64]:
     """The plan of a binary64 evaluation (usermodel/words.mojo; lane w763): the same words at the same places, each 64
-    bits. The program's numbers are the float32 values it was saved with, widened exactly; the 1 / K of a mean is divided
-    in binary64. Once per call, one pass over the plan."""
+    bits. `wide` (`um_lower_record_wide`) holds the numbers float32 rounded: the program's own, and the 1 / K of a mean;
+    every other number is its float32 word, widened exactly (a session's tensors are float32). Once per call, one pass
+    over the plan."""
     var at = um_plan_header(plan, UH_INST)
     var consts = um_plan_header(plan, UH_CONST)
-    var wide = List[UInt64](capacity=len(plan))
+    var words = List[UInt64](capacity=len(plan))
     for e in range(consts):  # lowering: the header, the inputs' table and the instructions
         if e >= at and (e - at) % UI_WORDS == UI_F:
-            var k = word_int(plan[e - UI_F + UI_K]) if word_int(plan[e - UI_F + UI_OP]) == UO_SCALE else 0
-            wide.append(dw(1.0 / Float64(k)) if k > 0 else dfrom_f32(plan[e]))
+            words.append(dfrom_f32(plan[e]))
         else:
-            wide.append(int_word64(word_int(plan[e])))
+            words.append(int_word64(word_int(plan[e])))
     for e in range(consts, len(plan)):  # admission: the constants, once per call
-        wide.append(dfrom_f32(plan[e]))
-    return wide^
+        words.append(dfrom_f32(plan[e]))
+    for k in range(len(wide.at)):  # admission: the numbers float32 rounded
+        words[wide.at[k]] = dw(wide.value[k])
+    return words^
 
 
 def um_bind_first_input(plan: List[Float32], values: List[Float32], what: String) raises -> List[Float32]:

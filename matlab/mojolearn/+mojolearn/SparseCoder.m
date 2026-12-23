@@ -7,7 +7,7 @@ classdef SparseCoder < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     dictionary: The dictionary atoms, of shape (n_components, n_features) (array, required).
-%     transform_algorithm: How `transform` codes the data (str, default "omp").
+%     transform_algorithm: How `transform` codes the data. 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by the same computation here, coordinate descent (the Lasso's minimizer is defined by the problem, not by the algorithm); 'lars', 'omp' and 'threshold' each run their own method (str, default "omp").
 %     transform_n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp' (int|None, default null).
 %     transform_alpha: Penalty of the lasso or threshold transform; None uses 1.0 (float|None, default null).
 %     split_sign: Split the code into its positive and negative parts (bool, default false).

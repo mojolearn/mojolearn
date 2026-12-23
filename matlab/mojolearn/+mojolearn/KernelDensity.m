@@ -7,13 +7,13 @@ classdef KernelDensity < mojolearn.Model
 %
 %   Parameters (name-value; [] is Python's None):
 %     bandwidth: Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used (float|str, default 1.0).
-%     algorithm: Only 'auto' (or None): the estimate is brute force (str|None, default "auto").
+%     algorithm: 'auto' (the default) or None: every training row is summed. 'kd_tree' and 'ball_tree': that tree is built over the training rows (with `leaf_size`) when a score first needs it; under a tolerance (`atol` or `rtol` above 0) `score_samples` walks it and leaves out the nodes the tolerance allows, and with atol = rtol = 0, or on a training set too small for a walk to pay, the answer is the sum over every row, the tree's exact answer. `score` always sums the exact log densities. A tree serves 'euclidean', 'manhattan' and 'chebyshev' (str|None, default "auto").
 %     kernel: The kernel, by name (str, default "gaussian").
 %     metric: The distance, by name (str, default "euclidean").
-%     atol: The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance (float, default 0).
-%     rtol: The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance (float, default 0).
-%     breadth_first: The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed (bool, default true).
-%     leaf_size: The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed (int, default 40).
+%     atol: The absolute tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution to a density is at most atol. Under 'auto' the estimate is computed exactly over every training row, which meets every tolerance (float, default 0).
+%     rtol: The relative tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution is at most rtol times the density. Under 'auto' the estimate is computed exactly, which meets every tolerance (float, default 0).
+%     breadth_first: The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: what a tree walk leaves out does not depend on its order (bool, default true).
+%     leaf_size: The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is walked, never an exact answer. Under 'auto' no tree is built (int, default 40).
 %     metric_params: One metric argument (Minkowski's p); only p = 2 is served (dict|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where the model is fitted and scored: None uses this installation's device (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).

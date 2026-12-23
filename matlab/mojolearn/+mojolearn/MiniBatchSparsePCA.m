@@ -15,7 +15,7 @@ classdef MiniBatchSparsePCA < mojolearn.Model
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool, default false).
 %     shuffle: Shuffle before batching (bool, default true).
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).
-%     method: 'lars' or 'cd': the lasso solver (str, default "lars").
+%     method: 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost (str, default "lars").
 %     random_state: Seed of the initial components and the batch order. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (int|None|estimator, default null).
 %     tol: Tolerance of the stopping condition (float, default 0.001).
 %     max_no_improvement: Stop after this many batches without improvement; None never stops early (int|None, default 10).

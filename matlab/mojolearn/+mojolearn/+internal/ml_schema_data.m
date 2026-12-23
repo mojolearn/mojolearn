@@ -9667,7 +9667,7 @@ s.param_names = {'n_neighbors', 'radius', 'algorithm', 'leaf_size', 'metric', 'p
 s.param_types = {'int', 'float', 'str', 'int', 'str', 'float', 'dict|None', 'int|None', 'int', 'str|None', 'list|tuple|None', ...
     'int|None', 'int|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_samples_fit_', '_fit_X', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
+s.attributes = {'n_samples_fit_', 'execution_', '_fit_X', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
     'effective_metric_params_', 'n_candidate_distances_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -9708,8 +9708,9 @@ s.param_names = {'n_neighbors', 'weights', 'algorithm', 'leaf_size', 'p', 'metri
 s.param_types = {'int', 'str|None', 'str', 'int', 'float', 'str', 'dict|None', 'int|None', 'int', 'str|None', 'list|tuple|None', ...
     'int|None', 'int|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
-    'effective_metric_params_', 'n_candidate_distances_', 'outputs_2d_', 'n_classes_per_output_'};
+s.attributes = {'classes_', 'n_samples_fit_', 'execution_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', ...
+    'effective_metric_', 'effective_metric_params_', 'n_candidate_distances_', 'outputs_2d_', ...
+    'n_classes_per_output_'};
 s.states = cell(1, 0);
 s.as_names = {'outputs_2d_'};
 s.as_dtypes = [-2];
@@ -9753,7 +9754,7 @@ s.param_names = {'n_neighbors', 'weights', 'algorithm', 'leaf_size', 'p', 'metri
 s.param_types = {'int', 'str|None', 'str', 'int', 'float', 'str', 'dict|None', 'int|None', 'int', 'str|None', 'list|tuple|None', ...
     'int|None', 'int|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
+s.attributes = {'n_samples_fit_', 'execution_', '_fit_X', '_y', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
     'effective_metric_params_', 'n_candidate_distances_', 'outputs_2d_'};
 s.states = cell(1, 0);
 s.as_names = {'outputs_2d_'};
@@ -9795,7 +9796,7 @@ s.param_names = {'radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', '
     'device'};
 s.param_types = {'float', 'str|None', 'str', 'int', 'float', 'str', 'int|str|array|None', 'dict|None', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', ...
+s.attributes = {'classes_', 'n_samples_fit_', 'execution_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', ...
     'effective_metric_params_', 'outputs_2d_', 'n_classes_per_output_', 'outlier_label_'};
 s.states = cell(1, 0);
 s.as_names = {'outputs_2d_'};
@@ -9835,8 +9836,8 @@ s.construct_input = '';
 s.param_names = {'radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'metric_params', 'n_jobs', 'device'};
 s.param_types = {'float', 'str|None', 'str', 'int', 'float', 'str', 'dict|None', 'int|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', ...
-    'outputs_2d_'};
+s.attributes = {'n_samples_fit_', 'execution_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', ...
+    'effective_metric_params_', 'outputs_2d_'};
 s.states = cell(1, 0);
 s.as_names = {'outputs_2d_'};
 s.as_dtypes = [-2];
@@ -19189,7 +19190,7 @@ s.construct_input = '';
 s.param_names = {'quantile', 'alpha', 'fit_intercept', 'solver', 'solver_options', 'max_iter', 'tol', 'numeric_mode', 'device'};
 s.param_types = {'float', 'float', 'bool', 'str', 'dict|None', 'int', 'float', 'str|None', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', ''};
-s.attributes = {'coef_', 'intercept_', 'n_iter_', 'n_features_in_'};
+s.attributes = {'coef_', 'intercept_', 'n_iter_', 'solver_', 'n_features_in_'};
 s.states = cell(1, 0);
 s.as_names = {'n_iter_'};
 s.as_dtypes = [3];
@@ -21519,7 +21520,7 @@ s.param_names = {'mode', 'n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p',
     'device'};
 s.param_types = {'str', 'int', 'str', 'int', 'str', 'float', 'dict|None', 'int|None', 'int', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_samples_fit_', '_fit_X', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
+s.attributes = {'n_samples_fit_', 'execution_', '_fit_X', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
     'effective_metric_params_', 'n_candidate_distances_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
@@ -21559,7 +21560,7 @@ s.construct_input = '';
 s.param_names = {'mode', 'radius', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'n_jobs', 'query_tile', 'device'};
 s.param_types = {'str', 'float', 'str', 'int', 'str', 'float', 'dict|None', 'int|None', 'int', 'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_samples_fit_', '_fit_X', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
+s.attributes = {'n_samples_fit_', 'execution_', '_fit_X', 'n_features_in_', 'used_query_tile_', 'effective_metric_', ...
     'effective_metric_params_', 'n_candidate_distances_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);

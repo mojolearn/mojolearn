@@ -315,10 +315,10 @@ from core.member_history import history_asked, history_export, history_import, h
 from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_method, iterated_power, random_state
 # lane w749b: Isomap's and LocallyLinearEmbedding's neighbors_algorithm='kd_tree' / 'ball_tree' through the one
 # neighbour-search entry
-from cluster.neighbor_search import (
-    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name, neighbor_algorithm_refuse, neighbor_tree_knn_once,
-    neighbor_tree_serves,
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name, neighbor_algorithm_refuse, neighbor_tree_serves,
 )
+from cluster.seam_neighbor_tree import seam_neighbor_tree_knn_f32
 from core.host_finite_scan import host_all_finite_f32
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
@@ -4225,9 +4225,9 @@ def _mani_tree_knn(mut run: MRun, estimator: String, word: Int, rows_address: In
     # on the host's cores and two copies stood in between, on a GPU library too)
     var idx = run.zeros(nq, nn)
     var dst = run.zeros(nq, nn)
-    neighbor_tree_knn_once[DType.float32](estimator, word, 30, rows_address, n, d, code, power,
-                                          rows_address if others else queries_address, nq, nn, others, run.addr(dst),
-                                          run.addr(idx))
+    seam_neighbor_tree_knn_f32(estimator == "LocallyLinearEmbedding", word, 30, rows_address, n, d, code, power,
+                               rows_address if others else queries_address, nq, nn, others, run.addr(dst),
+                               run.addr(idx))
     return (idx, dst)
 
 

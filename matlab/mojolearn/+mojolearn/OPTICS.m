@@ -16,8 +16,8 @@ classdef OPTICS < mojolearn.Model
 %     xi: Minimum steepness of the reachability plot at a cluster boundary ('xi' extraction) (float, default 0.05).
 %     predecessor_correction: Correct clusters with the predecessors of the ordering ('xi' extraction) (bool, default true).
 %     min_cluster_size: Minimum cluster size of the xi extraction; None uses `min_samples` (int|float|None, default null).
-%     algorithm: Accepted for scikit-learn compatibility; the search is exact (str, default "auto").
-%     leaf_size: Accepted for scikit-learn compatibility; no tree is built (int, default 30).
+%     algorithm: How the core distances are found: 'auto' (the default) and 'brute' take them from the pairwise distances; 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take them from one k-nearest-neighbors query of it ('euclidean', 'manhattan', 'chebyshev' and 'minkowski'). The ordering is found from the pairwise distances whatever the word (str, default "auto").
+%     leaf_size: The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the result. 'auto' and 'brute' do not read it (int, default 30).
 %     memory: Accepted for scikit-learn compatibility; nothing is cached (str|None, default null).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.

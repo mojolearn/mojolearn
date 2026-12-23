@@ -63,23 +63,14 @@ from cluster.space_tree_device import (
     space_tree_build_device, space_tree_knn_device_into, space_tree_radius_device, space_tree_release_device,
     space_tree_density_device,
 )
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from neighbors.impl.distance.detail.distance_ops import (
-    DIST_BRAY_CURTIS, DIST_CANBERRA, DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_L2_SQRT_UNEXPANDED, DIST_LINF,
-    DIST_LP_UNEXPANDED,
+# the algorithm codes, the metrics each tree serves and the refusals: a leaf other families read too
+from cluster.neighbor_words import (
+    NEIGHBOR_ALGORITHM_BALL_TREE, NEIGHBOR_ALGORITHM_BRUTE, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_name,
+    neighbor_tree_metric, neighbor_tree_serves,
 )
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
-
-#: The euclidean distance's code, for an estimator that holds no distance code of its own (LocalOutlierFactor is
-#: euclidean only): what `neighbor_tree_build` and `neighbor_tree_serves` take as `code`.
-comptime NEIGHBOR_CODE_EUCLIDEAN = DIST_L2_SQRT_EXPANDED
-
-#: the algorithm word of a neighbour estimator's state (1 is the neighbours member's random ball cover, its own route)
-comptime NEIGHBOR_ALGORITHM_BRUTE = 0
-comptime NEIGHBOR_ALGORITHM_KD_TREE = 2
-comptime NEIGHBOR_ALGORITHM_BALL_TREE = 3
-comptime NEIGHBOR_ALGORITHM_AUTO = 4
 
 #: 'auto' takes a tree only in a build with this define (module note: the rule is not measured yet)
 comptime NEIGHBOR_AUTO_TREE = is_defined["MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE"]()
@@ -165,53 +156,6 @@ def neighbor_leaf_import(mut search: NeighborSearch, estimator: String, address:
         raise Error("ValueError: mojolearn: the model bytes hold " + estimator + "'s leaf_size as " + String(leaf)
             + "; it is at least 1")
     search.leaf_size = leaf
-
-
-def neighbor_tree_metric(code: Int) -> Int:
-    """The tree's metric word of a search's distance code (a brute-force code or the radius search's), -1 when no
-    tree serves it. The euclidean distance is one tree metric whichever cell the brute-force search sums it with:
-    the tree's k-NN walk takes the k-NN search's expanded cell and its radius walk the radius search's direct sum
-    (cluster/space_tree_cells.mojo `tree_cover_code`)."""
-    if code == DIST_L2_SQRT_EXPANDED or code == DIST_L2_SQRT_UNEXPANDED:
-        return DIST_L2_SQRT_EXPANDED
-    if (code == DIST_L1 or code == DIST_LINF or code == DIST_LP_UNEXPANDED or code == DIST_CANBERRA
-            or code == DIST_BRAY_CURTIS):
-        return code
-    return -1
-
-
-def neighbor_tree_serves(algorithm: Int, code: Int) -> Bool:
-    """Whether the tree of `algorithm` (NEIGHBOR_ALGORITHM_KD_TREE / _BALL_TREE) searches distance code `code`."""
-    var metric = neighbor_tree_metric(code)
-    if metric < 0:
-        return False
-    if algorithm == NEIGHBOR_ALGORITHM_KD_TREE:
-        return metric != DIST_CANBERRA and metric != DIST_BRAY_CURTIS
-    return True
-
-
-def neighbor_algorithm_name(algorithm: Int) -> String:
-    if algorithm == NEIGHBOR_ALGORITHM_KD_TREE:
-        return String("kd_tree")
-    if algorithm == NEIGHBOR_ALGORITHM_BALL_TREE:
-        return String("ball_tree")
-    if algorithm == NEIGHBOR_ALGORITHM_AUTO:
-        return String("auto")
-    return String("brute")
-
-
-def neighbor_algorithm_refuse(estimator: String, algorithm: Int, metric_name: String) raises:
-    """A tree word with a metric its tree does not search: refused by name, with the metrics the tree serves and the
-    word that serves this metric (scikit-learn refuses the same pair: "Metric '...' not valid. Use
-    sorted(sklearn.neighbors.VALID_METRICS['kd_tree']) to get valid options")."""
-    var served = String("'euclidean', 'manhattan', 'chebyshev' and 'minkowski' (and 'seuclidean' and 'mahalanobis' "
-        + "with metric_params)")
-    if algorithm == NEIGHBOR_ALGORITHM_BALL_TREE:
-        served = String("'euclidean', 'manhattan', 'chebyshev', 'minkowski', 'canberra' and 'braycurtis' (and "
-            + "'seuclidean' and 'mahalanobis' with metric_params)")
-    raise Error("ValueError: mojolearn " + estimator + ": Metric '" + metric_name + "' not valid for algorithm='"
-        + neighbor_algorithm_name(algorithm) + "', which searches " + served
-        + ". Pass algorithm='brute' (or 'auto') for this metric")
 
 
 def neighbor_auto_takes_tree(n: Int, d: Int, k: Int, leaf_size: Int, queries: Int, code: Int) -> Bool:

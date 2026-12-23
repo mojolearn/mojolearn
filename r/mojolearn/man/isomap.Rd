@@ -16,8 +16,8 @@ isomap(..., n_neighbors = 5, radius = NULL, n_components = 2, eigen_solver = "au
 \item{eigen_solver}{'auto' (top-k eigen solve) or 'dense' (default "auto").}
 \item{tol}{Accepted for scikit-learn compatibility; the exact eigen solve needs no tolerance (default 0).}
 \item{max_iter}{Accepted for scikit-learn compatibility; the exact eigen solve needs no iteration cap (default NULL).}
-\item{path_method}{Shortest-path method name; one exact all-pairs solver runs for each (default "auto").}
-\item{neighbors_algorithm}{Accepted for scikit-learn compatibility; the neighbor search is exact (default "auto").}
+\item{path_method}{'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost (default "auto").}
+\item{neighbors_algorithm}{'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same (default "auto").}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}
 \item{metric}{Distance metric of the neighborhood graph (default "minkowski").}
 \item{p}{Power of the Minkowski metric (default 2).}

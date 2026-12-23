@@ -159,6 +159,8 @@ TABLES: dict[str, dict] = {
     "MEMBER_FAMILY_COUNT": {"names": r"MEMBER_FAMILY_(?!COUNT)\w+", "files": ["core/member_families.mojo"],
                             "leaf_prefix": "core/member_family_"},
     "TSVD_NATIVE_COUNT": {"names": r"TSVD_(MODE|VENDOR|CAPABILITIES|QFIX|FIT|QUERY|OPEN|CLOSE)"},
+    # (KPCA_SOLVER_* are eigen_solver's codes, a word of KPCA_EIGEN_SOLVER's request, not operations)
+    "KPCA_NATIVE_COUNT": {"names": r"KPCA_(MODE|VENDOR|CAPABILITIES|EIGEN|EIGEN_SOLVER)"},
     "GP_NATIVE_COUNT": {"names": r"GP_(MODE|VENDOR|CAPABILITIES|GPR_\w+|GPC_\w+|THETA|LEASE_\w+|CHOL_\w+|KERNEL)"},
     "BGMM_NATIVE_COUNT": {"names": r"BGMM_NATIVE_(MODE|FIT|SCORE)"},
     # word layouts several callers fill by index (a count named `*_WORDS`)

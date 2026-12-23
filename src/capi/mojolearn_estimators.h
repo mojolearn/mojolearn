@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 587
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1128753830237796021LL
+#define MOJOLEARN_SCHEMA_HASH 686343110292543853LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -49,10 +49,10 @@
 #define MOJOLEARN_NOTICE_SELF_K_BEST 31
 #define MOJOLEARN_NOTICE_AGGLO_COMPONENTS 38
 #define MOJOLEARN_NOTICE_BIRCH_SUBCLUSTERS 40
-#define MOJOLEARN_NOTICE_BIRCH_TREE_HOST 43
 #define MOJOLEARN_NOTICE_CV_SCORE_FAILED 35
 #define MOJOLEARN_NOTICE_GLASSO_CUT 39
 #define MOJOLEARN_NOTICE_GRAM_RECOMPUTED 36
+#define MOJOLEARN_NOTICE_HOST_RAN 50
 #define MOJOLEARN_NOTICE_MAX_ITER_REACHED 41
 #define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS 42
 #define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT 34
@@ -1590,7 +1590,7 @@
  *   max_iterations             number                 fit       default null
  *   max_mbytes_per_batch       number                 fit_xy    default null
  *   metric_params              hook                   fit       default null
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -4597,7 +4597,7 @@
  *   prediction_data            truthy                 fit_data  default false
  *   metric_params              refuse_unless_default  fit_data  default null
  *   algorithm                  enum                   fit_data  default "auto"
- *   leaf_size                  ignored                fit_data  default 40
+ *   leaf_size                  number                 fit_data  default 40
  *   n_jobs                     ignored                fit_data  default null
  *   store_centers              enum                   fit_data  default null
  *   copy                       ignored                fit_data  default "warn"
@@ -6743,7 +6743,7 @@
  *   n_neighbors                number                 call      default 5
  *   query_tile                 number                 call      default 0
  *   radius                     number                 call      default 1.0
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
@@ -6758,6 +6758,7 @@
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
  * NearestNeighbors attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   used_query_tile_       MOJOLEARN_BLOCK_FAMILY+4 scalar I64
@@ -6779,7 +6780,7 @@
  *   weights                    enum                   fit       default "uniform"
  *   n_neighbors                number                 call      default 5
  *   query_tile                 number                 call      default 0
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
@@ -6798,6 +6799,7 @@
  * KNeighborsClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -6822,7 +6824,7 @@
  *   weights                    enum                   fit       default "uniform"
  *   n_neighbors                number                 call      default 5
  *   query_tile                 number                 call      default 0
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
@@ -6839,6 +6841,7 @@
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
  * KNeighborsRegressor attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -6863,7 +6866,7 @@
  *   metric_params              hook                   fit       default null
  *   radius                     number                 fit_xy    default 1.0
  *   outlier_label              union                  fit_data  default null
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   device                     device                 construct default null
  * RadiusNeighborsClassifier methods:
@@ -6876,6 +6879,7 @@
  * RadiusNeighborsClassifier attributes:
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -6899,7 +6903,7 @@
  *   p                          number                 fit_xy    default 2
  *   metric_params              hook                   fit       default null
  *   radius                     number                 fit_xy    default 1.0
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   device                     device                 construct default null
  * RadiusNeighborsRegressor methods:
@@ -6910,6 +6914,7 @@
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
  * RadiusNeighborsRegressor attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   _y                     MOJOLEARN_BLOCK_FAMILY+1 [o,n] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
@@ -13096,8 +13101,8 @@
  *   eps                        number                 fit_xy    default null
  *   xi                         number                 fit_xy    default 0.05
  *   predecessor_correction     truthy                 fit_xy    default true
- *   algorithm                  ignored                fit       default "auto"
- *   leaf_size                  ignored                fit       default 30
+ *   algorithm                  enum                   fit       default "auto"
+ *   leaf_size                  number                 fit       default 30
  *   memory                     ignored                fit       default null
  *   n_jobs                     ignored                fit       default null
  *   numeric_mode               mode                   fit       default null
@@ -13501,7 +13506,7 @@
 #define MOJOLEARN_EST_FACTORANALYSIS_DEVICES 3
 #define MOJOLEARN_EST_FACTORANALYSIS_MODES 3
 /* FactorAnalysis parameters:
- *   svd_method                 enum                   fit       default "randomized"
+ *   svd_method                 enum                   fit       default "lapack"
  *   rotation                   enum                   fit       default null
  *   numeric_mode               mode                   fit       default null
  *   n_components               number                 fit_xy    default null
@@ -13509,8 +13514,8 @@
  *   noise_variance_init        number_list            fit_xy    default null
  *   tol                        number                 fit_xy    default 0.01
  *   copy                       ignored                fit       default true
- *   iterated_power             ignored                fit       default 3
- *   random_state               ignored                fit       default 0
+ *   iterated_power             number                 fit       default 3
+ *   random_state               number                 fit_xy    default 0
  *   device                     device                 construct default null
  * FactorAnalysis methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -13849,7 +13854,7 @@
  *   n_components               number                 fit_xy    default 2
  *   tol                        ignored                fit       default 0
  *   max_iter                   ignored                fit       default null
- *   neighbors_algorithm        ignored                fit       default "auto"
+ *   neighbors_algorithm        enum                   fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  * Isomap methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
@@ -13889,7 +13894,7 @@
  *   max_iter                   number                 fit_xy    default 100
  *   random_state               number                 fit_xy    default null
  *   tol                        ignored                fit       default 1e-06
- *   neighbors_algorithm        ignored                fit       default "auto"
+ *   neighbors_algorithm        enum                   fit       default "auto"
  *   n_jobs                     ignored                fit       default null
  * LocallyLinearEmbedding methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:batch[n,c]?) -> self
@@ -13997,7 +14002,7 @@
 #define MOJOLEARN_EST_POISSONREGRESSOR_MODES 3
 /* PoissonRegressor parameters:
  *   numeric_mode               mode                   fit       default null
- *   solver                     enum                   fit       default "lbfgs"
+ *   solver                     enum                   fit       default "newton-cholesky"
  *   warm_start                 truthy                 fit       default false
  *   alpha                      number                 fit       default 1.0
  *   fit_intercept              truthy                 fit_data  default true
@@ -14024,7 +14029,7 @@
 #define MOJOLEARN_EST_GAMMAREGRESSOR_MODES 3
 /* GammaRegressor parameters:
  *   numeric_mode               mode                   fit       default null
- *   solver                     enum                   fit       default "lbfgs"
+ *   solver                     enum                   fit       default "newton-cholesky"
  *   warm_start                 truthy                 fit       default false
  *   alpha                      number                 fit       default 1.0
  *   fit_intercept              truthy                 fit_data  default true
@@ -14051,7 +14056,7 @@
 #define MOJOLEARN_EST_TWEEDIEREGRESSOR_MODES 3
 /* TweedieRegressor parameters:
  *   numeric_mode               mode                   fit       default null
- *   solver                     enum                   fit       default "lbfgs"
+ *   solver                     enum                   fit       default "newton-cholesky"
  *   warm_start                 truthy                 fit       default false
  *   alpha                      number                 fit       default 1.0
  *   power                      number                 fit_xy    default 0.0
@@ -14258,7 +14263,7 @@
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 5000
  *   tol                        number                 fit_data  default 0.0001
- *   solver                     enum                   fit       default "highs"
+ *   solver                     enum                   fit       default "admm"
  *   solver_options             hook                   fit       default null
  *   device                     device                 construct default null
  * QuantileRegressor methods:
@@ -14269,6 +14274,7 @@
  *   coef_                  MOJOLEARN_BLOCK_COEF [d] F32
  *   intercept_             MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_iter_                MOJOLEARN_BLOCK_SCALARS scalar F64
+ *   solver_                MOJOLEARN_BLOCK_FAMILY+22 scalar text
  *   n_features_in_         mojolearn_member_shape features scalar I64
  */
 
@@ -14658,8 +14664,8 @@
  *   contamination              union                  fit       default "auto"
  *   n_neighbors                number                 fit       default 20
  *   novelty                    truthy                 fit       default false
- *   algorithm                  ignored                fit       default "auto"
- *   leaf_size                  ignored                fit       default 30
+ *   algorithm                  enum                   fit       default "auto"
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   device                     device                 construct default null
  * LocalOutlierFactor methods:
@@ -14742,8 +14748,8 @@
  *   alpha                      number                 fit       default 1.0
  *   tol                        ignored                fit       default 0
  *   max_iter                   ignored                fit       default null
- *   iterated_power             ignored                fit       default "auto"
- *   random_state               ignored                fit       default null
+ *   iterated_power             enum                   fit_xy    default "auto"
+ *   random_state               number                 fit_xy    default null
  *   copy_X                     ignored                fit       default true
  *   n_jobs                     ignored                fit       default null
  *   numeric_mode               mode                   fit_xy    default null
@@ -16064,7 +16070,7 @@
  *   p                          number                 fit       default 2
  *   n_neighbors                number                 call      default 5
  *   query_tile                 number                 call      default 0
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
@@ -16078,6 +16084,7 @@
  *   get_feature_names_out names of _fit_X axis 0 (*, input_features=null) -> RESULT text "names"
  * KNeighborsTransformer attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   used_query_tile_       MOJOLEARN_BLOCK_FAMILY+4 scalar I64
@@ -16098,7 +16105,7 @@
  *   p                          number                 fit       default 2
  *   query_tile                 number                 call      default 0
  *   radius                     number                 call      default 1.0
- *   leaf_size                  ignored                fit       default 30
+ *   leaf_size                  number                 fit       default 30
  *   n_jobs                     ignored                fit       default null
  *   metric_params              hook                   fit       default null
  *   device                     device                 construct default null
@@ -16112,6 +16119,7 @@
  *   get_feature_names_out names of _fit_X axis 0 (*, input_features=null) -> RESULT text "names"
  * RadiusNeighborsTransformer attributes:
  *   n_samples_fit_         MOJOLEARN_BLOCK_FAMILY+9 scalar I64
+ *   execution_             MOJOLEARN_BLOCK_FAMILY+26 [3] I32
  *   _fit_X                 MOJOLEARN_BLOCK_FAMILY [n,d] F32
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   used_query_tile_       MOJOLEARN_BLOCK_FAMILY+4 scalar I64

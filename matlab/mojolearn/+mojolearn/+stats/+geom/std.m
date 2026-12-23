@@ -1,5 +1,5 @@
 function varargout = std(varargin)
-%STD  Standard deviation of the geometric distribution, as scipy.stats.geom.std(p, loc=0): the square root of var. Example: stats.geom.std(0.5) is sqrt(2) = 1.4142135623730951.
+%STD  Standard deviation of the geometric distribution, as scipy.stats.geom.std(p, loc=0): the square root of var (NaN where p is outside (0, 1]). Example: stats.geom.std(0.5) is sqrt(2) = 1.4142135623730951.
 %   [result] = mojolearn.stats.geom.std(p, loc, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     p: an array (F64/F32).

@@ -1211,7 +1211,7 @@ namespace Leiden
 structure Params where
   /-- Resolution of the quality function; None is 1.0. Default: `1.0`. -/
   resolution : Arg := .unset
-  /-- Quality to optimize: 'modularity', 'CPM', 'RBER', 'Significance' or 'Surprise', or a leidenalg partition-type name. One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise". Default: `"modularity"`. -/
+  /-- Quality to optimize: 'modularity', 'CPM', 'RBER', 'Significance' or 'Surprise', or a leidenalg partition-type name. 'modularity' and 'RBConfigurationVertexPartition' are modularity with `resolution`; 'ModularityVertexPartition' is modularity with no resolution, as in leidenalg, and raises ValueError when `resolution` is given and is not 1. One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise". Default: `"modularity"`. -/
   objectiveFunction : Arg := .unset
   /-- Number of iterations of the whole algorithm; a negative value runs until the quality stops improving. Default: `-1`. -/
   nIterations : Arg := .unset
@@ -1340,7 +1340,7 @@ structure Params where
   louvainTimeLimit : Arg := .unset
   /-- Accepted for compatibility: 'kdtree' and 'brute' both name the one exact search. One of: "kdtree", "brute". Default: `"kdtree"`. -/
   nnMethod : Arg := .unset
-  /-- Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise". Default: `none`. -/
+  /-- Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). 'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1. One of: "modularity", "cpm", "rbconfigurationvertexpartition", "rbconfiguration", "modularityvertexpartition", "cpmvertexpartition", "rbervertexpartition", "rber", "significancevertexpartition", "significance", "surprisevertexpartition", "surprise". Default: `none`. -/
   partitionType : Arg := .unset
   /-- Leiden: the resolution of the quality function; None is 1. Default: `1`. -/
   resolutionParameter : Arg := .unset
@@ -1413,9 +1413,9 @@ structure Params where
   metricParams : Arg := .unset
   /-- Distance scaling in the robust single linkage. Default: `1.0`. -/
   alpha : Arg := .unset
-  /-- How scikit-learn finds the core distances and the mutual-reachability tree; every value finds the same exact neighbors, so the clusters do not depend on it. Accepted with scikit-learn's spellings; the library runs its one exact search. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
+  /-- How the core distances are found: 'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take each row's core distance from one k-nearest-neighbors query of it. The spanning tree of the mutual reachability is built the same way whatever the word. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it. Default: `40`. -/
+  /-- The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the clusters. 'auto' and 'brute' do not read it. Default: `40`. -/
   leafSize : Arg := .unset
   /-- Accepted for scikit-learn compatibility; the fit runs on every core of the device. Default: `none`. -/
   nJobs : Arg := .unset
@@ -2183,7 +2183,7 @@ structure Params where
   randomState : Arg := .unset
   /-- Accepted for scikit-learn compatibility; ignored. Default: `true`. -/
   copyX : Arg := .unset
-  /-- 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. One of: "lloyd", "elkan". Default: `"lloyd"`. -/
+  /-- 'lloyd' (the default) or 'elkan', as scikit-learn takes them. Both run the same exact Lloyd iterations here: Elkan's method only skips distance computations by the triangle inequality and reaches the same centers, so the two give the same result. 'elkan' brings no speed difference here: every distance is computed on the device in one pass, which the triangle-inequality bookkeeping would slow down. One of: "lloyd", "elkan". Default: `"lloyd"`. -/
   algorithm : Arg := .unset
   /-- 'euclidean' and 'l2_expanded' are the same: squared Euclidean distance, so `inertia_` and `transform` use squared distances. One of: "euclidean", "l2_expanded", "l2_sqrt_expanded". Default: `"euclidean"`. -/
   metric : Arg := .unset
@@ -2383,7 +2383,7 @@ def coef_ (m : Ridge) : IO Value := Runtime.attrDense m.model "coef_" 0
 /-- The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False. (Python's `intercept_`, shape [t].) -/
 def intercept_ (m : Ridge) : IO Value := Runtime.attrDense m.model "intercept_" 1
 
-/-- The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True. (Python's `solver_`, shape scalar.) -/
+/-- The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`). (Python's `solver_`, shape scalar.) -/
 def solver_ (m : Ridge) : IO Value := Runtime.attr m.model "solver_"
 
 /-- None (scikit-learn's value for its closed-form and 'lbfgs' solvers). (Python's `n_iter_`, shape scalar.) -/

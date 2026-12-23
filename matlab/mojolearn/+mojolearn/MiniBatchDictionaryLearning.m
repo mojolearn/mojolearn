@@ -9,12 +9,12 @@ classdef MiniBatchDictionaryLearning < mojolearn.Model
 %     n_components: Number of dictionary atoms; None uses `n_features` (int|None, default null).
 %     alpha: Sparsity penalty of the fit (float, default 1).
 %     max_iter: Maximum number of passes over the data (int, default 1000).
-%     fit_algorithm: 'lars' or 'cd': the dictionary update's lasso solver (str, default "lars").
+%     fit_algorithm: 'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost (str, default "lars").
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).
 %     batch_size: Rows per mini-batch (int, default 256).
 %     shuffle: Shuffle the rows before batching (bool, default true).
 %     dict_init: Initial dictionary of shape (n_components, n_features) (array|None, default null).
-%     transform_algorithm: How `transform` codes the data (str, default "omp").
+%     transform_algorithm: How `transform` codes the data. 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by the same computation here, coordinate descent (the Lasso's minimizer is defined by the problem, not by the algorithm); 'lars', 'omp' and 'threshold' each run their own method (str, default "omp").
 %     transform_n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp' (int|None, default null).
 %     transform_alpha: Penalty of the lasso or threshold transform; None uses `alpha` (float|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool, default false).

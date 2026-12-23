@@ -35,7 +35,7 @@ from x_prep.prims import quantile_lerp_frac, order_median
 from x_prep.order_quantile import sp_order_gather_unit, sp_order_quantile_unit
 # lane w550-a1: the special functions' element (the one body of special.<name>), FunctionTransformer's named functions
 from core.special_values import sp_value_f32, sp_arity, SP_END as SPECIAL_END
-from x_prep.func_special import se_served
+from x_prep.func_special_words import se_code_known
 # audit w550-a1a / w550-a1b: the Session's one-argument element bodies (THE NAMED FUNCTIONS below), the CELLS only:
 # checks/numerics.mojo's activation and transcendental bodies (the ones the tape's `_unary` and the import family's
 # `imp_unary_value` call) and the import family's scalar cells (autograd/nn_extra_bodies.mojo, a declared leaf that
@@ -494,7 +494,7 @@ def ft_code_known(code: Int) -> Bool:
     if code == 0:
         return True
     if code >= FT_ELEM:
-        return se_served(code - FT_ELEM)
+        return se_code_known(code - FT_ELEM)
     if code > 0 and code < SPECIAL_END:
         return sp_arity(code) == 1
     if code == FT_GELU or (code >= FT_SILU and code <= FT_POW_SCALAR):

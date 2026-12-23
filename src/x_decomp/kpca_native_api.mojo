@@ -6,7 +6,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 
 comptime KPCA_NATIVE_ABI = "mojolearn.kpca.native.v1"
-comptime KPCA_NATIVE_COUNT = 4
+comptime KPCA_NATIVE_COUNT = 5
 comptime KPCA_MODE = 0
 comptime KPCA_VENDOR = 1
 comptime KPCA_CAPABILITIES = 2

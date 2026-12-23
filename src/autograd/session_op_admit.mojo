@@ -126,7 +126,7 @@ from autograd.tensor_ops import (
     TNS_CUMPROD, TNS_CUMMAX, TNS_CUMMIN, TNS_SCATTER_NONE, TNS_SCATTER_ADD, TNS_SCATTER_MUL, TNS_SCATTER_MAX,
     TNS_SCATTER_MIN, TNS_SCATTER_MEAN,
 )
-from autograd.tensor_ops import _reshape as _tns_reshape
+from autograd.tensor_ops import _reshape as _tns_reshape, _scale as _tns_scale
 
 comptime _VP = UnsafePointer[SchemaValue, MutUntrackedOrigin]
 comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
@@ -2039,9 +2039,9 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         # lane w647 (PyTorch alignment row 14): torch.add(input, other, *, alpha=1) and torch.div(input, other, *,
         # rounding_mode=None), read once per call at slot 2; the default call does what it did (one kind read)
         if op == _SOP_ADD and not a.nil(2):
-            var alpha = Float32(a.real(2, "TypeError: add: alpha must be a number"))
-            if alpha != Float32(1):
-                hs[1] = _w647_op(s, 12, hs[1], 0, alpha, True)  # alpha * other (operation 12, scale), then the add
+            var alpha = a.real(2, "TypeError: add: alpha must be a number")
+            if alpha != 1.0:
+                hs[1] = _tns_scale(s, hs[1], alpha)  # alpha * other (operation 12, scale), then the add
         elif op == _SOP_DIV and not a.nil(2):
             var mode = a.word(2)
             if mode != "floor" and mode != "trunc":
@@ -2152,7 +2152,10 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
         # the exponent float, imp_unary IMP_POW_SCALAR) that Session.pow_scalar ran. The kind is read once per call
         code = 65
         hs.append(session_h(a, 0, "input"))
-        fs.append(Float32(a.real(1, "TypeError: pow: exponent must be a tensor of this session or a number")))
+        var exponent = a.real(1, "TypeError: pow: exponent must be a tensor of this session or a number")
+        fs.append(Float32(exponent))
+        sink.put_int(0, "result", s.op_literal(code, hs, ints, fs, exponent))
+        return True
     elif op == _SOP_POW or op == _SOP_MINIMUM or op == _SOP_MAXIMUM:
         code = 65 if op == _SOP_POW else (66 if op == _SOP_MINIMUM else 67)
         hs.append(session_h(a, 0))
@@ -2182,16 +2185,24 @@ def session_eager[E: Exec & Movable & Deinitable, KIND: Int](
                     raise Error("ValueError: expand: each size is positive or -1 (keep that dim)")
         _append(ints, shape)
         if op == _SOP_FULL:
-            fs.append(a.f32(1, "value"))
-        else:
-            hs.append(session_h(a, 0))
+            var value = a.real(1, "TypeError: value must be a native real scalar without conversion hooks")
+            fs.append(Float32(value))
+            sink.put_int(0, "result", s.op_literal(code, hs, ints, fs, value))
+            return True
+        hs.append(session_h(a, 0))
     # TOMBSTONE: Session.pow_scalar (query 79, operation 65 with one tensor) deleted 2026-12-23 by lane w647 (PyTorch
     # alignment, AGENTS.md "No duplicates"): torch's pow(input, exponent) takes the number (the branch above); code
     # recoverable at lane/w647-nn-join 54d8c8cd79. docs/TOMBSTONES.md "Session.pow_scalar and gather_rows deleted".
-    elif op == _SOP_SCALE or op == _SOP_LEAKY_RELU or op == _SOP_ELU:
-        code = 12 if op == _SOP_SCALE else (52 if op == _SOP_LEAKY_RELU else 53)
+    elif op == _SOP_SCALE:
         hs.append(session_h(a, 0))
-        fs.append(a.f32(1, "factor" if op == _SOP_SCALE else "alpha"))
+        var factor = a.real(1, "TypeError: factor must be a native real scalar without conversion hooks")
+        fs.append(Float32(factor))
+        sink.put_int(0, "result", s.op_literal(12, hs, ints, fs, factor))
+        return True
+    elif op == _SOP_LEAKY_RELU or op == _SOP_ELU:
+        code = 52 if op == _SOP_LEAKY_RELU else 53
+        hs.append(session_h(a, 0))
+        fs.append(a.f32(1, "alpha"))
     elif op == _SOP_HARD_SIGMOID:
         code = 54
         hs.append(session_h(a, 0))

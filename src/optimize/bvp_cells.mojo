@@ -204,13 +204,13 @@ def _jacobian(u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
     var src = w + (a.i1 + u * a.i3)
     for e in range(a.i3):  # the program's inputs: its first scratch words, in order
         scr[e] = src[e]
-    um_forward(pl, scr)
+    um_forward[DType.uint64](pl, scr)
     var width = a.i3 - a.i4
     var dst = w + (a.i2 + u * a.i5 * width)
     var tan = scr + a.i6
     var col = tan + a.i6
     for c in range(width):  # the columns
-        um_jacobian_column(pl, scr, tan, a.i4 + c, col)
+        um_jacobian_column[DType.uint64](pl, scr, tan, a.i4 + c, col)
         for e in range(a.i5):  # the outputs
             dst[e * width + c] = col[e]
 

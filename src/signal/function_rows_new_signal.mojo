@@ -18,9 +18,9 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from signal.spectral_entry import SIGNAL_SPECTRAL_ABI, SIGNAL_SPECTRAL_OPERATION_COUNT
 from signal.host.spectral_entry_host import signal_spectral_host_v1
 from signal.device.spectral_entry_device import signal_spectral_device_v1
-from signal.filters_fn_entry import FI_OPERATION_COUNT, FILTERS_ABI, signal_filters_fn_v1
-from signal.samples_fn_entry import SAMPLES_ABI, SM_OPERATION_COUNT, signal_samples_fn_v1
-from signal.more_fn_entry import MORE_ABI, MO_OPERATION_COUNT, signal_more_fn_v1  # lane w752b: transforms, peaks, systems
+from signal.filters_fn_entry import FI_OPERATION_COUNT, FI_ABI, signal_filters_fn_v1
+from signal.samples_fn_entry import SM_ABI, SM_OPERATION_COUNT, signal_samples_fn_v1
+from signal.more_fn_entry import MO_ABI, MO_OPERATION_COUNT, signal_more_fn_v1  # lane w752b: transforms, peaks, systems
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_NEW_SIGNAL_ROUTE_TABLES = "mojolearn.signal.spectral.v1, mojolearn.signal.filters.v1, mojolearn.signal.samples.v1, mojolearn.signal.more.v1"
@@ -28,21 +28,21 @@ comptime FN_NEW_SIGNAL_ROUTE_TABLES = "mojolearn.signal.spectral.v1, mojolearn.s
 
 def fn_new_signal_route_serves(table: String) -> Bool:
     """One compare per table; no state."""
-    return table == SIGNAL_SPECTRAL_ABI or table == FILTERS_ABI or table == SAMPLES_ABI or table == MORE_ABI
+    return table == SIGNAL_SPECTRAL_ABI or table == FI_ABI or table == SM_ABI or table == MO_ABI
 
 
 def fn_new_signal_route(table: String) raises -> FunctionRoute:
     """The row of one of the four tables on this library's column (once per function per process, at its plan)."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
-    if table == FILTERS_ABI:
+    if table == FI_ABI:
         return FunctionRoute(EntryRef(signal_filters_fn_v1, entry_ref_word(m, v, FI_OPERATION_COUNT)))
-    if table == SAMPLES_ABI:
+    if table == SM_ABI:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             return FunctionRoute(EntryRef(signal_samples_fn_v1[False], entry_ref_word(m, v, SM_OPERATION_COUNT)))
         else:
             return FunctionRoute(EntryRef(signal_samples_fn_v1[True], entry_ref_word(m, v, SM_OPERATION_COUNT)))
-    if table == MORE_ABI:
+    if table == MO_ABI:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             return FunctionRoute(EntryRef(signal_more_fn_v1[False], entry_ref_word(m, v, MO_OPERATION_COUNT)))
         else:

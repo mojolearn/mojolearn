@@ -9,7 +9,7 @@ namespace Mojolearn
 
 /-- Exact k-nearest-neighbor search.
 
-Make it with `NearestNeighbors.new`. Methods: `fit`, `kneighbors`, `kneighborsGraph`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
+Make it with `NearestNeighbors.new`. Methods: `fit`, `kneighbors`, `kneighborsGraph`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `execution_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
 mojolearn_model NearestNeighbors
 
 namespace NearestNeighbors
@@ -20,9 +20,9 @@ structure Params where
   nNeighbors : Arg := .unset
   /-- Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: `1.0`. -/
   radius : Arg := .unset
-  /-- 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of: "brute", "auto", "rbc". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
@@ -72,6 +72,9 @@ def radiusNeighborsGraph (m : NearestNeighbors) (X : Option NDArray := Option.no
 /-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : NearestNeighbors) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+def execution_ (m : NearestNeighbors) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : NearestNeighbors) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
@@ -98,7 +101,7 @@ end NearestNeighbors
 
 /-- Classifier that votes among the k nearest training points.
 
-Make it with `KNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `kneighbors`, `kneighborsGraph`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`, `outputs2d_`, `nClassesPerOutput_`. -/
+Make it with `KNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `kneighbors`, `kneighborsGraph`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `execution_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`, `outputs2d_`, `nClassesPerOutput_`. -/
 mojolearn_model KNeighborsClassifier
 
 namespace KNeighborsClassifier
@@ -109,9 +112,9 @@ structure Params where
   nNeighbors : Arg := .unset
   /-- 'uniform' (or None) gives every neighbor one vote; 'distance' weighs a neighbor by the inverse of its distance. One of: "uniform", "distance". Default: `"uniform"`. -/
   weights : Arg := .unset
-  /-- 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of: "brute", "auto". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "brute", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
   p : Arg := .unset
@@ -176,6 +179,9 @@ def classes_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "clas
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : KNeighborsClassifier) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+def execution_ (m : KNeighborsClassifier) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : KNeighborsClassifier) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
@@ -211,7 +217,7 @@ end KNeighborsClassifier
 
 /-- Regressor that averages the targets of the k nearest training points.
 
-Make it with `KNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `kneighbors`, `kneighborsGraph`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`, `outputs2d_`. -/
+Make it with `KNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `kneighbors`, `kneighborsGraph`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `execution_`, `_fitX`, `_y`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`, `outputs2d_`. -/
 mojolearn_model KNeighborsRegressor
 
 namespace KNeighborsRegressor
@@ -222,9 +228,9 @@ structure Params where
   nNeighbors : Arg := .unset
   /-- 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of: "uniform", "distance". Default: `"uniform"`. -/
   weights : Arg := .unset
-  /-- 'auto' (the default, as in scikit-learn) selects 'brute' here, which compares every query with every fitted row and is exact; 'kd_tree' and 'ball_tree' are refused. One of: "brute", "auto". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours and so the same predictions. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "brute", "auto", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: `2`. -/
   p : Arg := .unset
@@ -282,6 +288,9 @@ def radiusNeighborsGraph (m : KNeighborsRegressor) (X : Option NDArray := Option
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : KNeighborsRegressor) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+def execution_ (m : KNeighborsRegressor) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : KNeighborsRegressor) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
@@ -314,7 +323,7 @@ end KNeighborsRegressor
 
 /-- Classifier that votes among the training points within a radius.
 
-Make it with `RadiusNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`, `nClassesPerOutput_`, `outlierLabel_`. -/
+Make it with `RadiusNeighborsClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `classes_`, `nSamplesFit_`, `execution_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`, `nClassesPerOutput_`, `outlierLabel_`. -/
 mojolearn_model RadiusNeighborsClassifier
 
 namespace RadiusNeighborsClassifier
@@ -325,9 +334,9 @@ structure Params where
   radius : Arg := .unset
   /-- 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of: "uniform", "distance". Default: `"uniform"`. -/
   weights : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; every value runs the same exact search. One of: "auto", "ball_tree", "kd_tree", "brute", "rbc". Default: `"auto"`. -/
+  /-- How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; no tree is built. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: `2`. -/
   p : Arg := .unset
@@ -378,6 +387,9 @@ def classes_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model 
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+def execution_ (m : RadiusNeighborsClassifier) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : RadiusNeighborsClassifier) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
@@ -410,7 +422,7 @@ end RadiusNeighborsClassifier
 
 /-- Regressor that averages the targets of the training points within a radius.
 
-Make it with `RadiusNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`. -/
+Make it with `RadiusNeighborsRegressor.new`. Methods: `fit`, `predict`, `score`, `radiusNeighbors`, `radiusNeighborsGraph`. Fitted attributes: `nSamplesFit_`, `execution_`, `_fitX`, `_y`, `nFeaturesIn_`, `effectiveMetric_`, `effectiveMetricParams_`, `outputs2d_`. -/
 mojolearn_model RadiusNeighborsRegressor
 
 namespace RadiusNeighborsRegressor
@@ -421,9 +433,9 @@ structure Params where
   radius : Arg := .unset
   /-- 'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance. One of: "uniform", "distance". Default: `"uniform"`. -/
   weights : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; every value runs the same exact search. One of: "auto", "ball_tree", "kd_tree", "brute", "rbc". Default: `"auto"`. -/
+  /-- How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "auto", "brute", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; no tree is built. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1. Default: `2`. -/
   p : Arg := .unset
@@ -464,6 +476,9 @@ def radiusNeighborsGraph (m : RadiusNeighborsRegressor) (X : Option NDArray := O
 
 /-- Number of training samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : RadiusNeighborsRegressor) : IO Value := Runtime.attr m.model "n_samples_fit_"
+
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+def execution_ (m : RadiusNeighborsRegressor) : IO Value := Runtime.attrDense m.model "execution_" 2
 
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : RadiusNeighborsRegressor) : IO Value := Runtime.attrDense m.model "_fit_X" 0

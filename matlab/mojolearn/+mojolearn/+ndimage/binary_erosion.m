@@ -4,13 +4,13 @@ function varargout = binary_erosion(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (F32).
 %     structure: an array (F32), optional.
-%     iterations: How many times the erosion is applied (int, default 1).
-%     mask: Only None (None|array, default null).
+%     mask: an array (F32), optional.
+%     iterations: How many times the erosion is applied; below 1, until nothing changes (int, default 1).
 %     output: Only None (None|array, default null).
 %     border_value: The value read outside the image (its truth) (int|bool, default 0).
-%     origin: Only 0 (or one 0 per axis) (int|float|list|tuple, default 0).
+%     origin: The structure's placement, one value or one for each filtered axis (0: centred) (int|list|tuple, default 0).
 %     brute_force: Accepted; every voxel is computed either way (scipy's brute_force changes the work, not the answer) (bool, default false).
-%     axes: scipy's axes the structure acts over: only None (every axis) (int|tuple|None, default null).
+%     axes: The axes the structure acts over (None: every axis) (int|tuple|list|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: out

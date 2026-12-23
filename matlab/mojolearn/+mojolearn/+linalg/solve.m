@@ -8,7 +8,7 @@ function varargout = solve(varargin)
 %     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
 %     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a or b before solving; with False such inputs give NaN (bool, default true).
-%     assume_a: The structure of a SciPy's solvers read: None, 'general' or 'gen', 'diagonal', 'tridiagonal', 'banded', 'upper triangular', 'lower triangular', 'pos' or 'positive definite', 'sym' or 'symmetric', 'her' or 'hermitian' (str|None, default null).
+%     assume_a: The structure of a SciPy's solvers read: None, 'general' or 'gen', 'diagonal', 'tridiagonal', 'banded', 'upper triangular', 'lower triangular', 'pos' or 'positive definite', 'sym' or 'symmetric', 'her' or 'hermitian'. 'banded' runs the general solve, which reads every entry (no band solver is used; the solution is the same) (str|None, default null).
 %     transposed: Solve a^T x = b (bool, default false).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

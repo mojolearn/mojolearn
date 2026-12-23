@@ -1,5 +1,5 @@
 function varargout = std(varargin)
-%STD  Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var. Example: stats.bernoulli.std(0.5) is 0.5.
+%STD  Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var (NaN where p is outside [0, 1]). Example: stats.bernoulli.std(0.5) is 0.5.
 %   [result] = mojolearn.stats.bernoulli.std(p, loc, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     p: an array (F64/F32).

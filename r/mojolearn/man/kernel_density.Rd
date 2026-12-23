@@ -11,13 +11,13 @@ kernel_density(..., bandwidth = 1.0, algorithm = "auto", kernel = "gaussian",
 }
 \arguments{
 \item{bandwidth}{Kernel bandwidth: a positive float, or scikit-learn's rule 'scott' (n_samples ** (-1 / (n_features + 4))) or 'silverman' ((n_samples * (n_features + 2) / 4) ** (-1 / (n_features + 4))), computed from the training rows at fit; `bandwidth_` holds the value used (default 1.0).}
-\item{algorithm}{Only 'auto' (or None): the estimate is brute force (default "auto").}
+\item{algorithm}{'auto' (the default) or None: every training row is summed. 'kd_tree' and 'ball_tree': that tree is built over the training rows (with `leaf_size`) when a score first needs it; under a tolerance (`atol` or `rtol` above 0) `score_samples` walks it and leaves out the nodes the tolerance allows, and with atol = rtol = 0, or on a training set too small for a walk to pay, the answer is the sum over every row, the tree's exact answer. `score` always sums the exact log densities. A tree serves 'euclidean', 'manhattan' and 'chebyshev' (default "auto").}
 \item{kernel}{The kernel, by name (default "gaussian").}
 \item{metric}{The distance, by name (default "euclidean").}
-\item{atol}{The absolute tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly over every training row, which meets every tolerance (default 0).}
-\item{rtol}{The relative tolerance scikit-learn's tree traversal allows in the estimate, >= 0. It does not change the result: the estimate is computed exactly, which meets every tolerance (default 0).}
-\item{breadth_first}{The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: no tree is traversed, every training row is summed (default TRUE).}
-\item{leaf_size}{The leaf size of scikit-learn's tree, >= 1. Accepted for compatibility; it does not change the result: no tree is built, every training row is summed (default 40).}
+\item{atol}{The absolute tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution to a density is at most atol. Under 'auto' the estimate is computed exactly over every training row, which meets every tolerance (default 0).}
+\item{rtol}{The relative tolerance of the estimate, >= 0: with algorithm='kd_tree' or 'ball_tree', `score_samples` may leave out tree nodes whose total contribution is at most rtol times the density. Under 'auto' the estimate is computed exactly, which meets every tolerance (default 0).}
+\item{breadth_first}{The order of scikit-learn's tree traversal. Accepted for compatibility; it does not change the result: what a tree walk leaves out does not depend on its order (default TRUE).}
+\item{leaf_size}{The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is walked, never an exact answer. Under 'auto' no tree is built (default 40).}
 \item{metric_params}{One metric argument (Minkowski's p); only p = 2 is served (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and scored: None uses this installation's device. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}

@@ -11,8 +11,8 @@ radius_neighbors_classifier(radius = 1.0, ..., weights = "uniform", algorithm = 
 \arguments{
 \item{radius}{Range of the neighbor search; must be positive and finite (default 1.0).}
 \item{weights}{'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance (default "uniform").}
-\item{algorithm}{Accepted for scikit-learn compatibility; every value runs the same exact search (default "auto").}
-\item{leaf_size}{Accepted for scikit-learn compatibility; no tree is built (default 30).}
+\item{algorithm}{How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search (default "auto").}
+\item{leaf_size}{The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it (default 30).}
 \item{p}{Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1 (default 2).}
 \item{metric}{A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params (default "minkowski").}
 \item{outlier_label}{The label of a query with no training point within `radius` (default NULL).}

@@ -19,8 +19,8 @@ hdbscan(min_cluster_size = 5, min_samples = NULL, cluster_selection_epsilon = 0.
 \item{metric}{Distance metric; only 'euclidean' (or 'l2') (default "euclidean").}
 \item{metric_params}{Only None is taken: metric='euclidean' has no keywords (default NULL).}
 \item{alpha}{Distance scaling in the robust single linkage (default 1.0).}
-\item{algorithm}{How scikit-learn finds the core distances and the mutual-reachability tree; every value finds the same exact neighbors, so the clusters do not depend on it. Accepted with scikit-learn's spellings; the library runs its one exact search (default "auto").}
-\item{leaf_size}{Accepted for scikit-learn compatibility: it sizes the leaves of scikit-learn's trees. The search here is exact and has no leaves, so the clusters do not depend on it (default 40).}
+\item{algorithm}{How the core distances are found: 'auto' (the default) and 'brute' run the exact brute-force search; 'kd_tree' and 'ball_tree' build that tree over the rows (with `leaf_size`) and take each row's core distance from one k-nearest-neighbors query of it. The spanning tree of the mutual reachability is built the same way whatever the word (default "auto").}
+\item{leaf_size}{The leaf size of the tree of algorithm='kd_tree' or 'ball_tree', >= 1. It changes how the tree is searched, never the clusters. 'auto' and 'brute' do not read it (default 40).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the fit runs on every core of the device (default NULL).}
 \item{cluster_selection_method}{'eom' selects by excess of mass; 'leaf' selects the leaves of the condensed tree (default "eom").}
 \item{allow_single_cluster}{Allow the result to be a single cluster (default FALSE).}

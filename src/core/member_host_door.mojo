@@ -3282,6 +3282,11 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
     method is found by its fit_output. Once per call; the reading is the one every keyword call makes."""
     var query = call.block if (call.flags & MEMBER_FAMILY_QUERY) != 0 else -1
     _pending_refuse(record, operation, query)
+    if record.call_refusal.byte_length() > 0 and operation != MEMBER_OP_FIT and operation != MEMBER_OP_PARTIAL_FIT:
+        # the estimator's own CALL-stage refusal (spec C11), as `_apply` raises it for every other non-fit call: an
+        # admit method read past it (PatchExtractor(patch_size=(2, 2, 2)).transform; run r26, lane w757). One length
+        # test per admit call
+        raise Error(record.call_refusal.replace("{method}", _method_name_of(record, operation, query)))
     if not record.named():
         raise Error("ValueError: mojolearn core: an admit method's values are read by the schema: make the state by name")
     ref e = schema_estimator_ref(record.index)[]

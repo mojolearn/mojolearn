@@ -27,8 +27,9 @@ per-thread body over the same seams (`src/checks/numerics.mojo`).
 | U2 | an adjoint several broadcast elements send to one word | added in ascending row-major order of the senders |
 | U3 | minimum / maximum | A when A <= B (A >= B); a tie takes A; the gradient follows the pick |
 | U4 | relu and abs at 0 | relu(0) = 0 with zero gradient; abs gradient 0 at 0 and at NaN |
-| U5 | the mean | the sum times the float32 word 1 / K (`_nd_div`), computed once at lowering |
+| U5 | the mean | the sum times the float32 word 1 / K (`_nd_div`), computed once at lowering; in a 64-bit evaluation (the quadrature functions, `solve_bvp`) 1 / K in float64 |
 | U6 | every product and function | `_nd_mul` (never fused), `identical_exp` / `_log` / ... flushed |
+| U7 | a number float32 does not hold | the float32 word everywhere but in a 64-bit evaluation, which reads the float64 kept behind the record (`src/autograd/program_literals.mojo`) |
 
 The samplers' and minimizers' own decisions (accept / reject, U-turns, Armijo, the Nelder-Mead order) are those of
 `docs/families/bayes.md` and `docs/families/optimize.md`: a user model only supplies the value and gradient.

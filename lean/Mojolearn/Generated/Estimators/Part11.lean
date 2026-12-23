@@ -2430,7 +2430,7 @@ end PatchExtractor
 
 /-- Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.
 
-Make it with `KNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `kneighbors`, `kneighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
+Make it with `KNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `kneighbors`, `kneighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `execution_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
 mojolearn_model KNeighborsTransformer
 
 namespace KNeighborsTransformer
@@ -2441,9 +2441,9 @@ structure Params where
   mode : Arg := .unset
   /-- Number of neighbors returned by `kneighbors`. Default: `5`. -/
   nNeighbors : Arg := .unset
-  /-- 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of: "brute", "auto", "rbc". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
@@ -2491,6 +2491,9 @@ def getFeatureNamesOut (m : KNeighborsTransformer) (inputFeatures : Arg := .unse
 /-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : KNeighborsTransformer) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+def execution_ (m : KNeighborsTransformer) : IO Value := Runtime.attrDense m.model "execution_" 2
+
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : KNeighborsTransformer) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
@@ -2517,7 +2520,7 @@ end KNeighborsTransformer
 
 /-- Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.
 
-Make it with `RadiusNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `radiusNeighbors`, `radiusNeighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
+Make it with `RadiusNeighborsTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `radiusNeighbors`, `radiusNeighborsGraph`, `getFeatureNamesOut`. Fitted attributes: `nSamplesFit_`, `execution_`, `_fitX`, `nFeaturesIn_`, `usedQueryTile_`, `effectiveMetric_`, `effectiveMetricParams_`, `nCandidateDistances_`. -/
 mojolearn_model RadiusNeighborsTransformer
 
 namespace RadiusNeighborsTransformer
@@ -2528,9 +2531,9 @@ structure Params where
   mode : Arg := .unset
   /-- Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: `1.0`. -/
   radius : Arg := .unset
-  /-- 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of: "brute", "auto", "rbc". Default: `"auto"`. -/
+  /-- How the neighbours are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it; a KD tree serves the euclidean, manhattan, chebyshev and minkowski metrics, a ball tree those and canberra and braycurtis. 'rbc' searches a random ball cover. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search. One of: "brute", "auto", "rbc", "kd_tree", "ball_tree". Default: `"auto"`. -/
   algorithm : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `30`. -/
+  /-- The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it. Default: `30`. -/
   leafSize : Arg := .unset
   /-- Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of: "euclidean", "l2", "sqeuclidean", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "cosine", "minkowski", "lp", "canberra", "braycurtis", "correlation", "jensenshannon", "inner_product", "seuclidean", "mahalanobis", "tanimoto", "jaccard", "minmax". Default: `"minkowski"`. -/
   metric : Arg := .unset
@@ -2577,6 +2580,9 @@ def getFeatureNamesOut (m : RadiusNeighborsTransformer) (inputFeatures : Arg := 
 
 /-- Number of fitted samples. (Python's `n_samples_fit_`, shape scalar.) -/
 def nSamplesFit_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attr m.model "n_samples_fit_"
+
+/-- Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search. (Python's `execution_`, shape [3].) -/
+def execution_ (m : RadiusNeighborsTransformer) : IO Value := Runtime.attrDense m.model "execution_" 2
 
 /-- The fitted rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
 def _fitX (m : RadiusNeighborsTransformer) : IO Value := Runtime.attrDense m.model "_fit_X" 0

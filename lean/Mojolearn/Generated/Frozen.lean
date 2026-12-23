@@ -26,6 +26,10 @@ import Mojolearn.Generated.Functions.Part19
 import Mojolearn.Generated.Functions.Part20
 import Mojolearn.Generated.Functions.Part21
 import Mojolearn.Generated.Functions.Part22
+import Mojolearn.Generated.Functions.Part23
+import Mojolearn.Generated.Functions.Part24
+import Mojolearn.Generated.Functions.Part25
+import Mojolearn.Generated.Functions.Part26
 
 namespace Mojolearn.Stats.Bernoulli
 

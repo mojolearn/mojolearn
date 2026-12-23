@@ -4,7 +4,7 @@ function varargout = neighbors_graph(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
 %     n_neighbors: Neighborhood size counting the row itself, in [2, n_samples] (int, default 15).
-%     method: 'exact' or 'ivf' (the approximate search of knn_graph) (str, default "exact").
+%     method: 'exact' or 'ivf' (the approximate search of knn_graph, which with default n_lists and n_probes runs the exact search on fewer than 12,288 rows) (str, default "exact").
 %     n_lists: k-means lists for 'ivf' (None or in [1, n_samples]) (int|None, default null).
 %     n_probes: Lists searched per row (None or >= 1, at most n_lists) (int|None, default null).
 %     random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default 0).

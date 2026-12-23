@@ -26,7 +26,7 @@ sequential order: one thread runs a whole evaluation).
 Module state: none.
 """
 from std.memory import bitcast
-from std.sys.info import is_gpu
+from std.sys.info import is_apple_gpu, is_gpu
 from checks.numerics import (
     ftz, _nd_add, _nd_sub, _nd_mul, _nd_div, identical_exp, identical_log, identical_sqrt, identical_sigmoid,
     identical_softplus, identical_tanh, identical_sin, identical_cos, identical_erf, identical_pow,
@@ -217,7 +217,8 @@ def usofp[W: DType](x: Scalar[W]) -> Scalar[W]:
 def _tanh_word(x: UInt64) -> UInt64:
     """tanh in binary64: `tanh64` on the host, `sf64_tanh`, that function statement for statement over the integer
     operations, in every kernel (as `dpow` and `dsqrt` are)."""
-    comptime if is_gpu():
+    # an Apple kernel is one of `is_gpu()`: named so that the Metal float64 lint reads the other branch as the host's
+    comptime if is_apple_gpu() or is_gpu():
         return sf64_tanh(x)
     else:
         return dw(tanh64(dv(x)))

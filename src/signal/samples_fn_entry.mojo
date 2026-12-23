@@ -49,7 +49,7 @@ from signal.samples_cells import (
 from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
 
-comptime SAMPLES_ABI = "mojolearn.signal.samples.v1"
+comptime SM_ABI = "mojolearn.signal.samples.v1"
 comptime SM_OPERATION_COUNT = 19
 comptime SM_OPERATIONS = "0 freqz -;1 freqz_sos -;2 freqz_zpk -;3 freqs -;4 freqs_zpk -;5 group_delay -;6 convolve2d -;7 correlate2d -;8 correlation_lags -;9 order_filter -;10 medfilt -;11 medfilt2d -;12 savgol_coeffs -;13 savgol_filter -;14 chirp -;15 gausspulse -;16 sawtooth -;17 square -;18 sweep_poly -"
 comptime SM_ADDRESSES = 5

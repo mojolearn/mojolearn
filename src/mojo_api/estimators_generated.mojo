@@ -361,7 +361,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1128753830237796021
+comptime MOJO_API_SCHEMA_HASH = 686343110292543853
 
 
 trait MojolearnModel:
@@ -17947,7 +17947,7 @@ struct Ridge(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("intercept_"))
 
     def solver_(self) raises -> String:
-        """The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (UTF-8 text)."""
+        """The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
         return self.member.attribute_text(String("solver_"))
 
     def n_iter_(self) -> Optional[List[Float64]]:
@@ -24597,6 +24597,10 @@ struct NearestNeighbors(MojolearnModelFile, Movable):
         """Number of fitted samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     def _fit_X(self) raises -> List[Float32]:
         """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
         return self.member.attribute_f32(String("_fit_X"))
@@ -24794,6 +24798,10 @@ struct KNeighborsClassifier(MojolearnModelFile, Movable):
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     def _fit_X(self) raises -> List[Float32]:
         """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
         return self.member.attribute_f32(String("_fit_X"))
@@ -24962,6 +24970,10 @@ struct KNeighborsRegressor(MojolearnModelFile, Movable):
     def n_samples_fit_(self) raises -> Int:
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
+
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
         """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
@@ -25141,6 +25153,10 @@ struct RadiusNeighborsClassifier(MojolearnModelFile, Movable):
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     def _fit_X(self) raises -> List[Float32]:
         """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
         return self.member.attribute_f32(String("_fit_X"))
@@ -25276,6 +25292,10 @@ struct RadiusNeighborsRegressor(MojolearnModelFile, Movable):
     def n_samples_fit_(self) raises -> Int:
         """Number of training samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
+
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
         """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
@@ -46734,12 +46754,12 @@ struct ArcsinhTransformer(MojolearnModelFile, Movable):
 
 
 struct FunctionTransformer(MojolearnModelFile, Movable):
-    """Apply one of Mojolearn's element functions to every value of X (scikit-learn's FunctionTransformer). func and inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the identity. The functions are those of mojolearn.special that take one argument, the Session's one-argument element operations and NumPy's square, absolute and rint; transform gives the same float32 values as that function on the same float32 array. kw_args and inv_kw_args pass the function's own numeric parameters (alpha for leaky_relu and elu, alpha and beta for hard_sigmoid, min and max for clip, exponent for pow_scalar). A Python callable is not taken: pass the function's name. The output is always a dense float32 array"""
+    """Apply one of Mojolearn's element functions to every value of X (scikit-learn's FunctionTransformer). func and inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the identity. The functions are those of mojolearn.special that take one argument and give one real value, the Session's one-argument element operations and NumPy's square, absolute and rint; transform gives the same float32 values as that function on the same float32 array. kw_args and inv_kw_args pass the function's own numeric parameters (alpha for leaky_relu and elu, alpha and beta for hard_sigmoid, min and max for clip, exponent for pow_scalar). A Python callable is not taken: pass the function's name. The output is always a dense float32 array"""
 
     var member: Member
 
     def __init__(out self, func: Optional[String] = None, inverse_func: Optional[String] = None, *, validate: Bool = False, accept_sparse: Bool = False, check_inverse: Bool = True, feature_names_out: Optional[String] = None, kw_args_keys: Optional[List[String]] = None, kw_args_values: Optional[List[Float64]] = None, inv_kw_args_keys: Optional[List[String]] = None, inv_kw_args_values: Optional[List[Float64]] = None, device: Optional[String] = None) raises:
-        """Apply one of Mojolearn's element functions to every value of X (scikit-learn's FunctionTransformer). func and inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the identity. The functions are those of mojolearn.special that take one argument, the Session's one-argument element operations and NumPy's square, absolute and rint; transform gives the same float32 values as that function on the same float32 array. kw_args and inv_kw_args pass the function's own numeric parameters (alpha for leaky_relu and elu, alpha and beta for hard_sigmoid, min and max for clip, exponent for pow_scalar). A Python callable is not taken: pass the function's name. The output is always a dense float32 array (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kw_args=None, inv_kw_args=None)."""
+        """Apply one of Mojolearn's element functions to every value of X (scikit-learn's FunctionTransformer). func and inverse_func name the function, for example FunctionTransformer(func='log1p', inverse_func='expm1'); None is the identity. The functions are those of mojolearn.special that take one argument and give one real value, the Session's one-argument element operations and NumPy's square, absolute and rint; transform gives the same float32 values as that function on the same float32 array. kw_args and inv_kw_args pass the function's own numeric parameters (alpha for leaky_relu and elu, alpha and beta for hard_sigmoid, min and max for clip, exponent for pow_scalar). A Python callable is not taken: pass the function's name. The output is always a dense float32 array (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kw_args=None, inv_kw_args=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "func", named_opt_text(func))
@@ -58804,7 +58824,7 @@ struct FactorAnalysis(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, noise_variance_init: Optional[Value] = None, svd_method: String = "randomized", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, tol: Float64 = 0.01, copy: Bool = True, max_iter: Int = 1000, noise_variance_init: Optional[Value] = None, svd_method: String = "lapack", iterated_power: Int = 3, rotation: Optional[String] = None, random_state: Seed = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Factor analysis: a linear Gaussian latent variable model (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: noise_variance_init=None, random_state=0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -60264,7 +60284,7 @@ struct PoissonRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "lbfgs", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "newton-cholesky", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Generalized linear model with a Poisson distribution and a log link (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -60340,7 +60360,7 @@ struct GammaRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "lbfgs", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "newton-cholesky", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Generalized linear model with a Gamma distribution and a log link (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -60416,7 +60436,7 @@ struct TweedieRegressor(MojolearnModelFile, Movable):
 
     var member: Member
 
-    def __init__(out self, *, power: Float64 = 0.0, alpha: Float64 = 1.0, fit_intercept: Bool = True, link: String = "auto", solver: String = "lbfgs", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+    def __init__(out self, *, power: Float64 = 0.0, alpha: Float64 = 1.0, fit_intercept: Bool = True, link: String = "auto", solver: String = "newton-cholesky", max_iter: Int = 100, tol: Float64 = 0.0001, warm_start: Bool = False, verbose: Int = 0, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Generalized linear model with a Tweedie distribution (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -60992,12 +61012,12 @@ struct LassoLars(MojolearnModelFile, Movable):
 
 
 struct QuantileRegressor(MojolearnModelFile, Movable):
-    """Linear regression that predicts a conditional quantile"""
+    """Linear regression that predicts a conditional quantile: scikit-learn's QuantileRegressor. The default solver is ADMM, an iterative method that serves any size; scikit-learn's solver names solve the fit's linear program and give the exact vertex solution for problems that fit in memory"""
 
     var member: Member
 
-    def __init__(out self, *, quantile: Float64 = 0.5, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "highs", solver_options_keys: Optional[List[String]] = None, solver_options_values: Optional[List[Float64]] = None, max_iter: Int = 5000, tol: Float64 = 0.0001, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """Linear regression that predicts a conditional quantile (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: solver_options=None)."""
+    def __init__(out self, *, quantile: Float64 = 0.5, alpha: Float64 = 1.0, fit_intercept: Bool = True, solver: String = "admm", solver_options_keys: Optional[List[String]] = None, solver_options_values: Optional[List[Float64]] = None, max_iter: Int = 5000, tol: Float64 = 0.0001, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
+        """Linear regression that predicts a conditional quantile: scikit-learn's QuantileRegressor. The default solver is ADMM, an iterative method that serves any size; scikit-learn's solver names solve the fit's linear program and give the exact vertex solution for problems that fit in memory (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: solver_options=None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "quantile", named_float(quantile))
@@ -61050,6 +61070,10 @@ struct QuantileRegressor(MojolearnModelFile, Movable):
     def n_iter_(self) raises -> Int:
         """The number of solver iterations run (shape scalar, I64)."""
         return self.member.attribute_int(String("n_iter_"))
+
+    def solver_(self) raises -> String:
+        """The solver that ran: 'ADMM', 'primal simplex', 'dual simplex' or 'interior point' (UTF-8 text)."""
+        return self.member.attribute_text(String("solver_"))
 
     def n_features_in_(self) raises -> Int:
         """The number of features seen in `fit` (shape scalar, I64)."""
@@ -61174,7 +61198,7 @@ struct RidgeClassifier(MojolearnModelFile, Movable):
         return None
 
     def solver_(self) raises -> String:
-        """The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (UTF-8 text)."""
+        """The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (UTF-8 text)."""
         return self.member.attribute_text(String("solver_"))
 
     def classes_text(self) raises -> List[String]:
@@ -67826,6 +67850,10 @@ struct KNeighborsTransformer(MojolearnModelFile, Movable):
         """Number of fitted samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
 
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
+
     def _fit_X(self) raises -> List[Float32]:
         """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""
         return self.member.attribute_f32(String("_fit_X"))
@@ -67953,6 +67981,10 @@ struct RadiusNeighborsTransformer(MojolearnModelFile, Movable):
     def n_samples_fit_(self) raises -> Int:
         """Number of fitted samples (shape scalar, I64)."""
         return self.member.attribute_int(String("n_samples_fit_"))
+
+    def execution_(self) raises -> List[Float64]:
+        """Three integers about the last search since the fit: 1 when it ran on the device the estimator was asked to run on; what answered it (0 the brute-force search, 1 the random ball cover, 2 the KD tree, 3 the ball tree); and a tree's route (0 the tree was walked, 1 every row was read, which is cheaper for a small tree or many features; the answer is the same). A tree search that could not run on the device asked for raises RuntimeError. Raises AttributeError before any search (shape [3], I32)."""
+        return self.member.attribute_as_f64(String("execution_"))
 
     def _fit_X(self) raises -> List[Float32]:
         """The fitted rows (scikit-learn's private _fit_X) (shape [n,d], F32)."""

@@ -5,7 +5,7 @@
 \description{Factor analysis: a linear Gaussian latent variable model. The estimator FactorAnalysis of the mojolearn core.}
 \usage{
 factor_analysis(n_components = NULL, ..., tol = 0.01, copy = TRUE, max_iter = 1000,
-    noise_variance_init = NULL, svd_method = "randomized", iterated_power = 3,
+    noise_variance_init = NULL, svd_method = "lapack", iterated_power = 3,
     rotation = NULL, random_state = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
@@ -14,10 +14,10 @@ factor_analysis(n_components = NULL, ..., tol = 0.01, copy = TRUE, max_iter = 10
 \item{copy}{Accepted for scikit-learn compatibility; the input is never modified (default TRUE).}
 \item{max_iter}{Maximum number of EM iterations (default 1000).}
 \item{noise_variance_init}{Initial noise variance per feature; None uses ones (default NULL).}
-\item{svd_method}{Accepted names of the SVD method ('lapack' or 'randomized'); one exact solver runs for both (default "randomized").}
-\item{iterated_power}{Accepted for scikit-learn compatibility; the exact solver needs no power iterations (default 3).}
+\item{svd_method}{'lapack' (the default here; scikit-learn's default is 'randomized'): the exact decomposition at every iteration. 'randomized': the randomized approximate decomposition, with `iterated_power` power iterations and the draws of `random_state`; it finds at most min(n_samples, n_features) components (default "lapack").}
+\item{iterated_power}{Power iterations of svd_method='randomized'. The exact method does not read it (default 3).}
 \item{rotation}{Rotation of the components: None, 'varimax' or 'quartimax' (default NULL).}
-\item{random_state}{Accepted for scikit-learn compatibility; the exact solver is not random. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
+\item{random_state}{Seed of the draws of svd_method='randomized'. None is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. The exact method draws nothing. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the package default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
 \item{device}{Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

@@ -11,8 +11,8 @@ radius_neighbors_regressor(radius = 1.0, ..., weights = "uniform", algorithm = "
 \arguments{
 \item{radius}{Range of the neighbor search; must be positive and finite (default 1.0).}
 \item{weights}{'uniform' (or None) weighs every neighbor equally; 'distance' weighs a neighbor by the inverse of its distance (default "uniform").}
-\item{algorithm}{Accepted for scikit-learn compatibility; every value runs the same exact search (default "auto").}
-\item{leaf_size}{Accepted for scikit-learn compatibility; no tree is built (default 30).}
+\item{algorithm}{How the neighbours within the radius are searched; every choice returns the same exact neighbours. 'brute' compares every query with every fitted row. 'kd_tree' and 'ball_tree' build that tree over the fitted rows (with `leaf_size`) and search it. 'auto' (the default) lets the library choose and runs the brute-force search. `execution_` says what answered the last search (default "auto").}
+\item{leaf_size}{The number of rows at which a tree of algorithm='kd_tree' or 'ball_tree' stops splitting. It changes the speed and memory of a tree search, not its result; the brute-force search does not read it (default 30).}
 \item{p}{Minkowski exponent, read by metric='minkowski' (or 'lp'); must be at least 1 (default 2).}
 \item{metric}{A true metric, by name. 'seuclidean' and 'mahalanobis' need metric_params (default "minkowski").}
 \item{metric_params}{Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent (at least 1), which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword (default NULL).}

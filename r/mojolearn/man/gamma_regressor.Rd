@@ -4,13 +4,14 @@
 \title{Generalized linear model with a Gamma distribution and a log link}
 \description{Generalized linear model with a Gamma distribution and a log link. The estimator GammaRegressor of the mojolearn core.}
 \usage{
-gamma_regressor(..., alpha = 1.0, fit_intercept = TRUE, solver = "lbfgs", max_iter = 100,
-    tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL, device = NULL)
+gamma_regressor(..., alpha = 1.0, fit_intercept = TRUE, solver = "newton-cholesky",
+    max_iter = 100, tol = 0.0001, warm_start = FALSE, verbose = 0, numeric_mode = NULL,
+    device = NULL)
 }
 \arguments{
 \item{alpha}{The l2 penalty strength, >= 0 (default 1.0).}
 \item{fit_intercept}{Whether to fit an intercept (default TRUE).}
-\item{solver}{Both values run the same L-BFGS fit (default "lbfgs").}
+\item{solver}{The algorithm that minimizes the objective. 'newton-cholesky' (the default; scikit-learn's default is 'lbfgs'): Newton's method with the exact Hessian, a Cholesky solve and a backtracking line search. 'lbfgs': the limited-memory BFGS quasi-Newton method, which stops when the largest gradient entry is at most `tol`. Both minimize the same convex objective and agree to the tolerance; `n_iter_` counts the iterations of the solver that ran (default "newton-cholesky").}
 \item{max_iter}{Maximum number of solver iterations (default 100).}
 \item{tol}{The stopping tolerance (default 0.0001).}
 \item{warm_start}{When True, reuse the solution of the previous call to fit as the starting point (the fitted `coef_` and `intercept_`); otherwise, or before the first fit, start from zero coefficients and the intercept at the link of the mean target. A refit on data with a different number of features raises `ValueError` (default FALSE).}

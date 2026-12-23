@@ -2588,7 +2588,9 @@ def function_rs(f, ind, names):
     arrays = {a["name"]: a for a in f["arrays"]}
     params = {p["name"]: p for p in f["params"]}
     required, optional = [], []
-    call_names = Names(struct, CALL_RESERVED)
+    # (the scope names the module too: linalg.hilbert(n) and signal.hilbert(x, N) each have a call builder Hilbert, in
+    # their own Rust modules; one scope for both read N's `n` as a clash with the other function's n)
+    call_names = Names("%s.%s" % (f["path"].rsplit(".", 1)[0], struct) if "." in f["path"] else struct, CALL_RESERVED)
     sig_names = {x["name"] for x in f["signature"]}
     outs = []
     arg_core = {}

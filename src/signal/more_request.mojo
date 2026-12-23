@@ -43,15 +43,19 @@ def mo_window_form(q: FnIntPtr) -> Int:
     return fn_word_int(q, 66)
 
 
+def mo_whole(v: Float64, what: String) raises -> Int:
+    """A number of the request (an element of a list, or a union's one number, which is a float word) as an int."""
+    if v - v != 0.0 or Float64(Int(v)) != v:
+        raise Error("TypeError: mojolearn.signal: " + what + " must be integers, got " + String(v))
+    return Int(v)
+
+
 def mo_whole_list(a: FnIntPtr, q: FnIntPtr, k: Int, what: String) raises -> List[Int]:
     """List k as whole numbers."""
     var given = mo_list(a, q, k)
     var found = List[Int](capacity=len(given))
     for i in range(len(given)):  # small-loop(a list of axes, lengths or places)
-        var v = given[i]
-        if v - v != 0.0 or Float64(Int(v)) != v:
-            raise Error("TypeError: mojolearn.signal: " + what + " must be integers, got " + String(v))
-        found.append(Int(v))
+        found.append(mo_whole(given[i], what))
     return found^
 
 

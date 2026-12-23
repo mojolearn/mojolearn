@@ -16,8 +16,8 @@ dictionary_learning(n_components = NULL, ..., alpha = 1, max_iter = 1000, tol = 
 \item{alpha}{Sparsity penalty of the fit (default 1).}
 \item{max_iter}{Maximum number of iterations (default 1000).}
 \item{tol}{Tolerance of the stopping condition (default 1e-08).}
-\item{fit_algorithm}{'lars' or 'cd': the dictionary update's lasso solver (default "lars").}
-\item{transform_algorithm}{How `transform` codes the data (default "omp").}
+\item{fit_algorithm}{'lars' or 'cd', as scikit-learn takes them. Both solve the same Lasso problem by the same computation here, coordinate descent: the Lasso's minimizer is defined by the problem, not by the algorithm, so the name changes neither the result nor the cost (default "lars").}
+\item{transform_algorithm}{How `transform` codes the data. 'lasso_lars' and 'lasso_cd' solve the same Lasso problem by the same computation here, coordinate descent (the Lasso's minimizer is defined by the problem, not by the algorithm); 'lars', 'omp' and 'threshold' each run their own method (default "omp").}
 \item{transform_n_nonzero_coefs}{Nonzero coefficients per row for 'lars' and 'omp' (default NULL).}
 \item{transform_alpha}{Penalty of the lasso or threshold transform; None uses `alpha` (default NULL).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; the work runs on every core (default NULL).}

@@ -13,10 +13,9 @@ No allocation, no module state."""
 from core.d64_math import dsinpi
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dabs, dneg, dlt, dle, dgt, dge,
-    deq, dexp, dlog, dfloor, disnan, dfrom_f32, dfrom_int, dto_int,
+    deq, dexp, dlog, dfloor, disnan, dfrom_int, dto_int,
 )
 from optimize.bvp_cells import BV_FIRST, bvp_cell
-from optimize.linalg_body import PF
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
@@ -120,13 +119,17 @@ def _point(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
         return
     _load_tail(scr, d, cell + CELL_DIM * d, a.i3)
     var pl = plan + a.i9
-    var y = um_ref(pl, scr, um_header(pl, UH_OUT))
+    var y = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))
     for side in range(2 if fold else 1):  # x, then -x (one copy of the evaluator in the kernel)
         if side == 1:
             scr[0] = dneg(scr[0])
-        um_forward(pl, scr)
-        for e in range(m):  # the outputs
-            dst[e] = y[e] if side == 0 else dadd(dst[e], y[e])
+        um_forward[DType.uint64](pl, scr)
+        if side == 0:
+            for e in range(m):  # the outputs
+                dst[e] = y[e]
+        else:
+            for e in range(m):  # the outputs
+                dst[e] = dadd(dst[e], y[e])
     if factor != D64_ONE:
         for e in range(m):  # the outputs
             dst[e] = dmul(dst[e], factor)
@@ -137,24 +140,24 @@ def _at(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """QC_AT. i0 the inputs (i3 words a unit), i1 the values (i5 a unit), i9 the plan's place."""
     _load_tail(scr, 0, w + (a.i0 + u * a.i3), a.i3)
     var pl = plan + a.i9
-    um_forward(pl, scr)
-    var y = um_ref(pl, scr, um_header(pl, UH_OUT))
+    um_forward[DType.uint64](pl, scr)
+    var y = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))
     for e in range(a.i5):  # the outputs
         w[a.i1 + u * a.i5 + e] = y[e]
 
 
 @always_inline
-def _sample(u: Int, a: QuadArgs, plan: PW, w: PW, x: PF, scr: PW):
-    """QC_SAMPLE. The sample's point u, d float32 numbers of [0, 1), widened exactly: i0 the lower limits (d words), then
-    the widths (d), then the tail (i3 words); i1 the values, i2 d, i9 the plan's place."""
+def _sample(u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
+    """QC_SAMPLE. The sample's point u, d numbers of [0, 1): i0 the lower limits (d words), then the widths (d), then the
+    tail (i3 words); i1 the values, i2 d, i9 the plan's place."""
     var d = a.i2
     var box = w + a.i0
     for i in range(d):  # the variables
-        scr[i] = dadd(dmul(dfrom_f32(x[u * d + i]), box[d + i]), box[i])
+        scr[i] = dadd(dmul(x[u * d + i], box[d + i]), box[i])
     _load_tail(scr, d, box + 2 * d, a.i3)
     var pl = plan + a.i9
-    um_forward(pl, scr)
-    w[a.i1 + u] = um_ref(pl, scr, um_header(pl, UH_OUT))[0]
+    um_forward[DType.uint64](pl, scr)
+    w[a.i1 + u] = um_ref[DType.uint64](pl, scr, um_header[DType.uint64](pl, UH_OUT))[0]
 
 
 @always_inline
@@ -255,9 +258,9 @@ def _legendre_slope(n: Int, x: D64, mut p: Array[UInt64, 2]):
 def _legendre(u: Int, a: QuadArgs, w: PW):
     """QC_LEGENDRE. i0 n, i1 the nodes, i2 the weights (n words each). Node u of the Gauss-Legendre rule of n nodes,
     ascending: Newton's steps from cos(pi (4 k - 1) / (4 n + 2)), k counted from the nearer end, its mirror negated.
-    ACCURACY (by rounding analysis, not measured): the recurrence of P_n loses a few units in the last place of a float64 a node, growing like sqrt(n) for the
-    node and like n for the weight (it squares P_n'), so 1e-15 at n = 100 and about 1e-12 at n = 1e6; the work is n
-    steps a node, n^2 in all, on every column."""
+    ACCURACY (by rounding analysis, not measured): the recurrence of P_n loses a few units in the last place of a float64
+    a node, growing like sqrt(n) for the node and like n for the weight (it squares P_n'), so 1e-15 at n = 100 and about
+    1e-12 at n = 1e6; the work is n steps a node, n^2 in all, on every column."""
     var n = a.i0
     var k = min(u, n - 1 - u) + 1
     var x = D64_ZERO
@@ -304,11 +307,11 @@ def _spread(u: Int, a: QuadArgs, w: PW):
 @always_inline
 def _value(plan: PW, scr: PW, x: D64, mode: Int) -> D64:
     """The program at x by the element's mode (TSM_*); its other inputs are loaded."""
-    var y = um_ref(plan, scr, um_header(plan, UH_OUT))
+    var y = um_ref[DType.uint64](plan, scr, um_header[DType.uint64](plan, UH_OUT))
     var v = D64_ZERO
     for side in range(2 if mode == TSM_EVEN else 1):  # x or -x, or both (one copy of the evaluator in the kernel)
         scr[0] = dneg(x) if side == 1 or mode == TSM_NEGATED else x
-        um_forward(plan, scr)
+        um_forward[DType.uint64](plan, scr)
         v = y[0] if side == 0 else dadd(v, y[0])
     if mode == TSM_EVEN and deq(x, D64_ZERO):
         v = dmul(v, D64_HALF)
@@ -847,7 +850,7 @@ def _ppoly(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PF, scr: PW):
+def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, x: PW, scr: PW):
     """Unit u of the launch CELL (optimize/quad_words.mojo QC_*): plan the programs, w the column's work words, x its
     sample, scr the words one evaluation holds."""
     comptime if CELL == QC_POINTS:

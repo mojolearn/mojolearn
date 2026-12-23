@@ -275,9 +275,8 @@ from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
 # lane w749b: OPTICS' algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
 from core.member_history import fit_option
-from cluster.neighbor_search import (
-    NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_knn_once, neighbor_tree_serves,
-)
+from cluster.neighbor_search import neighbor_tree_knn_once
+from cluster.neighbor_words import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_tree_serves
 from core.admitted_refusals import admitted_finite_refuse
 from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM

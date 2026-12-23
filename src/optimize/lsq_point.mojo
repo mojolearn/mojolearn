@@ -133,4 +133,4 @@ def lsq_host_factor(mut rows: List[Float32], m: Int, wide: Int) raises -> List[F
         return r^
     else:
         raise Error("RuntimeError: mojolearn optimize: the host factorization of a least-squares model was asked of "
-                    + "a GPU library (optimize/lsq_point.mojo is the CPU library's column)")
+                    + "a GPU library, which factors it on the device")

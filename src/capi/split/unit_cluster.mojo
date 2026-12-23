@@ -62,6 +62,11 @@ from spectral.impl.sparse.coo import CooGraph
 from umap.spectral_components_math import SpectralInitReport
 from spectral.umap_spectral_init import spectral_initialize_device_coo, spectral_initialize_device_coo_report
 from spectral.host.umap_spectral_components_host import host_spectral_initialize_report, host_spectral_initialize_whole
+# lane w767: the one-query tree search of the manifold estimators' neighbors_algorithm (seam 609,
+# cluster/seam_neighbor_tree.mojo), over the tree this unit compiles for its own members
+from std.memory import bitcast
+from core.seam_ids_u3 import SEAM_NEIGHBOR_TREE_KNN_F32
+from cluster.neighbor_search import neighbor_tree_knn_once
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -105,6 +110,15 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         else:
             var report = MutPointer[SpectralInitReport, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
             report[] = host_spectral_initialize_report(graph[], split_int(pp, np, 1), seed_at[])
+        return
+    # lane w767 (id 609; core/seam_ids_u3.mojo's layout): the tree Isomap or LocallyLinearEmbedding names, once per fit or
+    # transform, after the per-call seams above, on this library's column
+    if seam == SEAM_NEIGHBOR_TREE_KNN_F32:
+        neighbor_tree_knn_once[DType.float32](
+            String("LocallyLinearEmbedding") if split_int(pp, np, 1) != 0 else String("Isomap"), split_int(pp, np, 2),
+            split_int(pp, np, 3), split_int(aa, na, 0), split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6),
+            bitcast[DType.float64](Int64(split_int(pp, np, 7))), split_int(aa, na, 1), split_int(pp, np, 8),
+            split_int(pp, np, 9), split_int(pp, np, 10) != 0, split_int(aa, na, 2), split_int(aa, na, 3))
         return
     # audit untangle2-map G (THE COLUMN GUARD of capi/split/unit_nbr.mojo `_entry_code`): the resident fit launches
     # device kernels, so it is referenced only in a GPU build, as its caller seqmc/hmm_device.mojo is reached only there

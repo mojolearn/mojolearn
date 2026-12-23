@@ -2883,12 +2883,12 @@ def _export(slot: _SlotP, call: _CallP) raises:
         call[].block = block
         call[].out_cols = count
         return
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _kind(slot) == XL_MEMBER_RIDGE_CV and _ridge_cv_view(slot, call, block):
+    if _kind(slot) == XL_MEMBER_RIDGE_CV and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _ridge_cv_view(slot, call, block):
         # lane w708: intercept_, alpha_, best_score_ and cv_results_' extents, views by name
         call[].block = block
         call[].out_cols = count
         return
-    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and block == XL_MEMBER_BLOCK_SOLVER and _kind(slot) == XL_MEMBER_QUANTILE:
+    if block == XL_MEMBER_BLOCK_SOLVER and _kind(slot) == XL_MEMBER_QUANTILE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # lane w747b: QuantileRegressor's solver_ code, a view of its third SCALARS word, by name
         call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 2, 1, 1, MEMBER_F64)
         call[].block = block

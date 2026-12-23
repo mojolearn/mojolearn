@@ -12,8 +12,8 @@ classdef Isomap < mojolearn.Model
 %     eigen_solver: 'auto' (top-k eigen solve) or 'dense' (str, default "auto").
 %     tol: Accepted for scikit-learn compatibility; the exact eigen solve needs no tolerance (float, default 0).
 %     max_iter: Accepted for scikit-learn compatibility; the exact eigen solve needs no iteration cap (int|None, default null).
-%     path_method: Shortest-path method name; one exact all-pairs solver runs for each (str, default "auto").
-%     neighbors_algorithm: Accepted for scikit-learn compatibility; the neighbor search is exact (str, default "auto").
+%     path_method: 'auto', 'FW' (Floyd-Warshall) or 'D' (Dijkstra). Every name gives the same geodesic distances by the same computation, one exact Dijkstra search from each row; the name changes neither the result nor the cost (str, default "auto").
+%     neighbors_algorithm: 'auto' (the default) and 'brute' find the neighbors from the pairwise distances. 'kd_tree' and 'ball_tree' build that tree over the fitted rows and take the neighbors, at fit and at transform, from one k-nearest-neighbors query of it; the later steps are the same (str, default "auto").
 %     n_jobs: Accepted for scikit-learn compatibility; the work runs on every core (int|None, default null).
 %     metric: Distance metric of the neighborhood graph (str, default "minkowski").
 %     p: Power of the Minkowski metric (float, default 2).
