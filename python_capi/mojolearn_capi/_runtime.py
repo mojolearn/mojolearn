@@ -3100,7 +3100,8 @@ def _pack(named, key, x, vtype):
             _pack_tree(named, key, x)
     elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
         pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
-    elif t.__module__ == "pyarrow.lib" and _arrow_texts_value(named, key, x):
+    elif _library_of(t) == "pyarrow" and _arrow_texts_value(named, key, x):
+        # (lane w703e: the library by exact type identity; was `t.__module__`, which a caller's metaclass answers)
         pass  # lane w663 (task L2): a pyarrow string array, its own offsets + bytes lent as ONE TEXT COLUMN (no copy)
     else:
         seq = _is_seq(x)
