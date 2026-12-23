@@ -2180,9 +2180,12 @@ _is_text_labels(a) = a isa AbstractVector && (eltype(a) <: _TextLabel ||
 function _y_arg(y)
     y === nothing && return _NO_ARR
     _is_text_labels(y) && return _text_labels_arg(y)
-    if y isa AbstractMatrix && eltype(y) <: _TextLabel
-        # a MATRIX of text labels (a recurrent classifier's one label a step, n x T): its values in Julia's column-major
-        # order, said so with its extents, as a numeric matrix is; the core reads it by its layout
+    if y isa AbstractMatrix && (eltype(y) <: _TextLabel ||
+                                (!(eltype(y) <: Union{Number,Dates.DateTime}) && any(e -> e isa _TextLabel, y)))
+        # a MATRIX of text labels (those of several outputs, one column each; a recurrent classifier's one label a step,
+        # n x T), of a text eltype or a wider one that holds a text label, as a vector's (`_is_text_labels`): its values
+        # in Julia's column-major order, said so with its extents, as a numeric matrix is; the core reads it by its
+        # layout
         return _text_labels_arg(y)
     end
     return _array_arg(y, "y")
@@ -4541,7 +4544,7 @@ function _read_field(rd::_ResultRead, name::String; times = nothing)
     if dtype == _DTYPE_TEXT
         buf = Vector{UInt8}(undef, nbytes)
         nbytes > 0 && unsafe_copyto!(pointer(buf), Ptr{UInt8}(UInt(addr)), nbytes)
-        return rank == 0 ? _one_text(buf) : _split_texts(buf)
+        return rank == 0 ? _one_text(buf) : _shaped_texts(_split_texts(buf), rank, w[4], w[5])
     end
     dtype == _DTYPE_NONE && return nothing
     if dtype == _DTYPE_ESTIMATOR
@@ -4798,6 +4801,11 @@ end
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).
 _split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
 
+# A TEXT field of rank 2 (the labels of several outputs, or one label a step), whose values the core writes row by row,
+# as a rows x cols Matrix{String}; any other its Vector. Layout only.
+_shaped_texts(texts::Vector{String}, rank::Integer, rows::Integer, cols::Integer) =
+    rank == 2 && length(texts) == rows * cols ? permutedims(reshape(texts, Int(cols), Int(rows))) : texts
+
 # A rank-0 TEXT field (decode's text) as ONE String: its bytes less the one NUL that ends it, a NUL inside kept (the
 # first of `_split_texts`' values was cut at it).
 _one_text(buf::Vector{UInt8}) = String(isempty(buf) || buf[end] != 0x00 ? buf : buf[1:end-1])
@@ -4825,7 +4833,7 @@ function _result_field(result::Int64, name::String; times = nothing)
                                                                    cols, dtype))
         # (adapters3, wire6 W6-3: a TEXT field of rank 0 is ONE String, Sequential.layers' layer name; whole, less its
         # ending NUL)
-        return rank[] == 0 ? _one_text(buf) : _split_texts(buf)
+        return rank[] == 0 ? _one_text(buf) : _shaped_texts(_split_texts(buf), rank[], shape[1], shape[2])
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing

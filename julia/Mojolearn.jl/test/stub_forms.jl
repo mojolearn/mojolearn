@@ -227,6 +227,21 @@ end
         close(m)
     end
 
+    @testset "the text labels of several outputs" begin
+        # a matrix of texts, of a text eltype or a wider one: its values column by column with its two extents; a rank-2
+        # TEXT answer, written row by row, is a Matrix{String}
+        m = ML.KNeighborsClassifier()
+        y = ["a" "x"; "b" "yy"; "a" "x"]
+        for labels in (y, Any["a" "x"; "b" "yy"; "a" "x"], Symbol.(y))
+            ML.fit!(m, ones(3, 2), labels)
+            l = line(stubcall("stub.last"), "array y")
+            @test occursin("dtype=TEXT layout=F rank=2 shape=3x2", l) && occursin("texts=a|b|a|x|yy|x", l)
+        end
+        close(m)
+        @test ML._shaped_texts(["a", "x", "b", "yy", "a", "x"], 2, 3, 2) == y
+        @test ML._shaped_texts(["a", "x"], 1, 2, 0) == ["a", "x"]
+    end
+
     @testset "a position Julia gives goes as Julia holds it, from 1" begin
         # (2026-12-16) OrderedRMSE fit's permutation is marked "positions": the core takes the state's base 1 once
         # (src/core/index_base.mojo), so Julia shifts nothing: the stub's record shows the 1-based values sent
