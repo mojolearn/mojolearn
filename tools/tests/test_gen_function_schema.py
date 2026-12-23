@@ -539,10 +539,13 @@ def test_a_function_added_to_one_unit_changes_no_other_units_rows_module(repo):
     text = module("a", after, [0, 1, 3])
     assert "    if row == 2:" in text and "_E3" not in text and "index ==" not in text
     owners = [("front", []), ("a", [0, 1, 3]), ("b", [2])]
-    assert fn._owner_letters(gen, owners, 4) == "1121" and fn._row_numbers(gen, owners, 4) == "000001000002"
+    # (ROW_NUMBER_WIDTH digits a function: 4 since the metricsfn rows module passed 1,000 functions, 2026-12-23)
+    assert fn._owner_letters(gen, owners, 4) == "1121" and fn._row_numbers(gen, owners, 4) == "0000000100000002"
     # a number the directory's digits cannot hold is refused, never cut
+    most = 10 ** fn.ROW_NUMBER_WIDTH
+    assert fn._row_numbers(gen, [("a", list(range(most)))], most).endswith("9999")
     with pytest.raises(gen.SchemaError):
-        fn._row_numbers(gen, [("a", list(range(1001)))], 1001)
+        fn._row_numbers(gen, [("a", list(range(most + 1)))], most + 1)
 
 
 def test_fixed_int_bits_and_mode_word(repo):
@@ -1303,7 +1306,8 @@ def test_w2_case_kinds_shapes_texts(repo):
 def test_repository_function_schemas_load():
     # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
     estimators, functions, constants, digest = gen.load_all()
-    assert isinstance(functions, list) and len(constants) == 48 and isinstance(digest, int)
+    # (50 constants: test_gen_member_schema.py test_pass3_repository_constants says which)
+    assert isinstance(functions, list) and len(constants) == 50 and isinstance(digest, int)
     assert fn.cli_problems(functions) == []
     outputs = fn.outputs_of(gen, functions, gen.abi_numbers(), digest, estimators)
     # lane cases-one (2026-12-10): the case file is written from the two conformance documents built in memory; no
