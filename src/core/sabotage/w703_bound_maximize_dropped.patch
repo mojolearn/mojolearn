@@ -1,0 +1,7 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4468,3 +4468,3 @@
+         live.g_mu[gi] = st.mu_prod
+-    module_live_add_range(live, first, count, gs[].seq_kind, gs[].flags, t, _seq_maximizes(gs),
++    module_live_add_range(live, first, count, gs[].seq_kind, gs[].flags, t, False,  # SABOTAGE w703-bound-maximize-dropped: a bound sequence optimizer descends under maximize=True
+                           Float64(lr), Float64(cfg.f1), Float64(cfg.f2), Float64(cfg.eps), Float64(cfg.wd),

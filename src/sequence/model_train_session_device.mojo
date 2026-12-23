@@ -476,6 +476,109 @@ def model_train_session_resolve(mut ex: DeviceExec, mut request: NativeModelRequ
     return held
 
 
+def _zeros(mut ex: DeviceExec, n: Int) raises -> DeviceBuffer[DType.float32]:
+    """lane w605: a new device buffer of n zero words (a model with no optimizer buffers yet: one never fitted or
+    stepped by train_step). Queued; once per session open."""
+    var buf = ex.ctx.enqueue_create_buffer[DType.float32](n)
+    ex.ctx.enqueue_memset(buf, Float32(0.0))
+    return buf^
+
+
+def _live_open_locked(store: UnsafePointer[_TrainSessionStore, MutAnyOrigin], mut ex: DeviceExec, owner: Int,
+                      token: Int, n: Int, continuing: Bool, p_addr: Int, m_addr: Int, v_addr: Int,
+                      w_addr: Int) raises -> Int:
+    """lane w605: `model_train_session_live_open` under the store's lock: the index of the owner's session, PINNED,
+    opened when the model holds none (its parameters uploaded once; its optimizer buffers too when it has them, else
+    zero buffers: the compiled optimizer's state starts there, as a first train_step's would)."""
+    _drain_locked(store, ex)
+    var device = Int(ex.ctx.id())
+    var i = _find_locked(store, owner)
+    if i >= 0:
+        var planned = store[].plans[i] != 0
+        var same = store[].tokens[i] == token and store[].counts[i] == n and (planned or store[].devices[i] == device)
+        if same:
+            if _plan_busy(store[].plans[i]):
+                raise _in_use()
+            if planned:
+                # a step on one device moves the parameters a plan's replicas hold: the plan goes (as a train_step
+                # without devices= does, `_resolve_locked`)
+                var old = store[].plans[i]
+                store[].plans[i] = 0
+                step_plan_free(old)
+            store[].pins[i] += 1
+            return i
+        if continuing or store[].pins[i] > 0 or _plan_busy(store[].plans[i]):
+            raise _lost()
+        _free_locked(store, ex, i)
+    elif continuing:
+        raise _lost()
+    var w = n if w_addr != 0 else 1
+    var size = 4 * (3 * n + w)
+    if token <= 0 or len(store[].owners) >= _SLOTS or store[].bytes + size > _KEEP_BYTES:
+        raise Error("RuntimeError: Sequential: an optimizer given model.parameters() steps the model's parameters "
+            + "where they live, on this device, and the device's training-session store is full (" + String(_SLOTS)
+            + " models or " + String(_KEEP_BYTES >> 30) + " GiB in training at once); free a model or read its "
+            + "parameters (which ends its session) first")
+    if p_addr == 0:
+        raise Error("RuntimeError: Sequential: the model's parameters were not given to its session's open")
+    var p = seq_resident_upload(ex, p_addr, n)
+    var m: DeviceBuffer[DType.float32]
+    if m_addr != 0:
+        m = seq_resident_upload(ex, m_addr, n)
+    else:
+        m = _zeros(ex, n)
+    var v: DeviceBuffer[DType.float32]
+    if v_addr != 0:
+        v = seq_resident_upload(ex, v_addr, n)
+    else:
+        v = _zeros(ex, n)
+    var third: DeviceBuffer[DType.float32]
+    if w_addr != 0:
+        third = seq_resident_upload(ex, w_addr, n)
+    else:
+        third = ex.ctx.enqueue_create_buffer[DType.float32](1)  # a placeholder: the optimizer keeps no third buffer
+    _append_locked(store, owner, token, device, n, size, p^, m^, v^, third^, _amp_new())
+    return len(store[].owners) - 1
+
+
+def model_train_session_live_open(mut ex: DeviceExec, owner: Int, token: Int, n: Int, continuing: Bool, p_addr: Int,
+                                  m_addr: Int, v_addr: Int, w_addr: Int) raises -> Int:
+    """lane w605 (sequence/model_live_device.mojo): a bound optimizer's step of the owner's model: the device address
+    of its session's parameters, the session PINNED (model_train_session_unpin(owner) after the step's launches, on
+    every path), opened when the model holds none: params_ uploaded ONCE (the open's only transfer; every later step
+    reads and writes the session in place). `continuing`: the model's slot holds this session (a store without it
+    raises: the steps since the parameters were last read are lost). Refused in words while another call uses the
+    session, or when the store is full (a bound step has no host form to fall back to on a GPU column)."""
+    var store = _store()
+    _lock(store)
+    var i = -1
+    try:
+        i = _live_open_locked(store, ex, owner, token, n, continuing, p_addr, m_addr, v_addr, w_addr)
+    except error:
+        _unlock(store)
+        raise error^
+    var address = Int(store[].bufs[i * SESSION_BUFFERS + SESSION_P].unsafe_ptr())
+    _unlock(store)
+    return address
+
+
+def model_train_session_live_find(owner: Int, token: Int, n: Int) raises -> Int:
+    """lane w605: the device address of the parameters of the owner's OPEN session (opened by LIVE_OP_OPEN in the
+    same optimizer call: one optimizer over several models), PINNED as `model_train_session_live_open`'s; refused in
+    words when the store holds no such session (another call ended it: the optimizer's call holds every model's state
+    lock, so only a store full of dead sessions reaches this)."""
+    var store = _store()
+    _lock(store)
+    var i = _find_locked(store, owner)
+    if i < 0 or store[].tokens[i] != token or store[].counts[i] != n or _plan_busy(store[].plans[i]):
+        _unlock(store)
+        raise _lost()
+    store[].pins[i] += 1
+    var address = Int(store[].bufs[i * SESSION_BUFFERS + SESSION_P].unsafe_ptr())
+    _unlock(store)
+    return address
+
+
 def model_train_session_plan_take(request: NativeModelRequest) raises -> Int:
     """Lane driver-gaps, audit-driver (2026-12-08): the plan the request's session keeps, TAKEN (busy) for this step
     when it serves the request's devices and shards; 0 when the call makes its own (no session, no plan, a stale

@@ -751,7 +751,8 @@ def _moment_name(name: String) -> Bool:
     """An optimizer state_dict's array leaves (found by name): torch's per-parameter buffer names (lane w655, task O:
     the state_dicts are torch's layout, state.<i>.<buffer>; buf_initialized went with the flat layout)."""
     var buffers: List[String] = ["exp_avg", "exp_avg_sq", "max_exp_avg_sq", "momentum_buffer", "square_avg",
-                                 "grad_avg", "sum", "exp_inf", "row_var", "col_var", "variance"]
+                                 "grad_avg", "sum", "exp_inf", "row_var", "col_var", "variance",
+                                 "acc_delta"]
     for k in range(len(buffers)):  # small-loop(the buffer names)
         if name.endswith("." + buffers[k]):
             return True

@@ -19,6 +19,8 @@ from sequence.exec import HostExec
 from sequence.model_resident_host import model_resident_host_resolve, model_resident_host_unpin  # lane fp16-storage-1
 from autograd.model import STEP_PART_SETTLE, STEP_PART_DROP  # lane p090n-resident
 from core.label_cast import host_unique_inverse_cast
+from sequence.neural_model_ops import MODEL_LIVE_STEP  # lane w605
+from sequence.model_live_host import model_live_host  # lane w605
 from core.shared_slot import SharedSlot
 
 
@@ -92,6 +94,12 @@ def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: In
                 raise Error("native session: resource belongs to another registry or executor")
             ops_session_close[HostExec, OPS_HOST](addresses[0])
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = 0
+            return 0
+        if op == MODEL_LIVE_STEP:
+            # lane w605: a standalone optimizer's step of a Sequential's own parameters, on params_ in place
+            # (sequence/model_live_host.mojo); one compare for every operation after it
+            var live = model_live_host(aa, na, pp, np, ff, nf)
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = live
             return 0
         if op == CNN_FIT or op == CNN_PREDICT or op == CNN_OPEN:
             # lane x8-cnn-on-executor: CNNClassifier as one captured program

@@ -2553,16 +2553,28 @@ def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(regis
             rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
         # lane w701a: a device tensor of a library that lets it be written goes as itself (the direct DLPack form, no
         # host copy) once its library finished its queued work on it, and the call answers the tensor itself; the core
-        # writes it where it lies or refuses it in its words (the native check nn_init_check). An optimizer's parameters
-        # stay host arrays
+        # writes it where it lies or refuses it in its words (the native check nn_init_check)
         rt._DEVICE_WRITES["max"] = finished.append
         found, rank, shape = rt._inplace_writable(on_device, "nn.init.zeros_", "tensor")
         assert found.addr == ctypes.addressof(m) and found.dtype == rt.LAYOUT_DLPACK and not found.copied
         assert (rank, shape) == (0, ()) and finished == [on_device]
-        with pytest.raises(TypeError, match="params is written in place"):
-            rt._held_block([on_device], "params", None)
         assert ml.nn.init.zeros_(on_device) is on_device and finished == [on_device, on_device]
         assert line(last_call(), "array tensor").startswith("array tensor layout=dlpack layout=device dtype=F32")
+        # lane w701b: an optimizer's parameters likewise: the estimator keeps the tensor itself, and the block carries it
+        # in the direct form; add_param_group's too
+        held, block, trees = rt._held_block([on_device], "params", None)
+        assert held[0] is on_device and trees is None and type(block[0][1]) is rt._DeviceArray
+        assert block[0][1].managed == ctypes.addressof(m) and finished == [on_device] * 3
+        assert rt._group_arrays({"params": [on_device]})[0] is on_device
+        # a method's array block: an array the call writes (role INOUT) goes as itself, and the arrays it reads beside it
+        # do too; with a host array written, a read device array is its library's host copy, as before
+        inout = ("params", rt._ARRAY_INOUT_ROLE, (), False, True)
+        reads = ("grads", 0, (), False, True)
+        n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((inout, reads), ([on_device], [on_device]))
+        assert n == 2 and dtypes[0] == rt.LAYOUT_DLPACK and dtypes[1] == rt.LAYOUT_DLPACK
+        assert finished == [on_device] * 5 and sum(type(k) is rt._DeviceArray for k in keep) == 2
+        n, _keys, _at, _ranks, _shapes, dtypes, keep = rt._block_arrays((inout,), ([a],))
+        assert n == 1 and dtypes[0] == rt.DTYPE_F32 | rt.ARRAY_INOUT and finished == [on_device] * 5
     finally:
         rt._DEVICE_CLASSES[_OnDevice] = "standin"
         rt._DEVICE_WRITES.pop("max", None)
@@ -2579,6 +2591,14 @@ def test_an_array_the_core_writes_is_never_a_framework_copy_or_a_read_view(regis
     with pytest.raises(ValueError, match="read-only"):
         rt._inplace_writable(bytes(12), "nn.init.zeros_", "tensor")
     rt._inplace_writable(a, "nn.init.zeros_", "tensor")
+
+
+def test_a_call_given_out_answers_the_callers_own_array(monkeypatch):
+    # lane w701b: the core answers no RESULT for a call given `out` (the values are in that array): the answer is the
+    # caller's array itself, as SciPy's ufuncs return it (was None); a call without one is untouched
+    monkeypatch.setattr(rt, "_function_call_body", lambda f, arrays, values, outs=(): None)
+    x, out = np.zeros(2), np.empty(2)
+    assert ml.special.expit(x, out=out) is out and ml.special.expit(x) is None
 
 
 def test_torch_group_dicts_are_the_construction_groups_with_counts():

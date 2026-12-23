@@ -419,6 +419,26 @@ def test_every_field_round_trip_names_its_word():
     assert x["of"] == "*" and x["same_as"] == "$a.*"
 
 
+def test_a_literal_array_of_a_mapping_method_keeps_the_callers_key():
+    # Sequential.load_state_dict declares ONE variadic array (state_dict) and the caller names each tensor; a method
+    # whose arrays have their own names still refuses another key
+    manifest = copy.deepcopy(EVERY_MANIFEST)
+    (net,) = [e for e in manifest["estimators"] if e["name"] == "Net"]
+    (load,) = [m for m in net["methods"] if m["name"] == "load_state_dict"]
+    load["arrays"] = [{"name": "state_dict", "variadic": True, "optional": True}]
+    weight = {"key": "0.weight", "dtype": "F32", "shape": [1, 2], "data": [0.5, -1.0]}
+
+    def read_case(method):
+        case = {"name": "c", "fixture": "f", "estimator": "Net", "calls": [{"method": method, "arrays": [weight]}]}
+        return cc.member_records([("lane", {"source": "a test", "cases": [case]})], manifest)[0]
+
+    (given,) = read_case("load_state_dict")["calls"][0]["arrays"]
+    assert given["key"] == "0.weight" and given["to"] == "block" and given["shape"] == [1, 2]
+    with pytest.raises(cc.MemberCaseError) as err:
+        read_case("forward")
+    assert "array 0.weight is neither an array the method declares (ids)" in str(err.value)
+
+
 def test_every_field_differs_from_is_read():
     # (a round trip's guard: the getter on the changed state answers something else than what is set)
     case = {"name": "c", "fixture": "f", "estimator": "Net",

@@ -171,9 +171,29 @@ def lamb_core[E: Exec](
     (lane nn-blocks-pgseq, 2026-11-25: the same launches in the same order,
     each from its own piece above, which Sequential's parameter groups
     (autograd/nn_pgseq.mojo) call per run of a group's tensors.)"""
-    var clip = (flags & 16) != 0
-    if clip:
+    if (flags & 16) != 0:
         lamb_clip(ex, G, TAB, partsA, nrm, scal, nt, nb, max_norm)
+    lamb_core_scaled(ex, P, G, M, V, U, TAB, partsA, partsB, ratio, scal, n, nt, nb, flags, lr, b1, b2, eps, wd, bc1, bc2)
+
+
+def lamb_scale_given[E: Exec](mut ex: E, scal: FP, scale: Float32) raises:
+    """scal[0] = the clip's coefficient a caller took over several groups' gradients (one fill; `lamb_core_scaled`)."""
+    var f = Args()
+    f.p0 = scal
+    f.f0 = scale
+    ex.launch[OP_FILL](f, 1)
+
+
+def lamb_core_scaled[E: Exec](
+    mut ex: E, P: FP, G: FP, M: FP, V: FP, U: FP, TAB: FP, partsA: FP, partsB: FP, ratio: FP, scal: FP,
+    n: Int, nt: Int, nb: Int, flags: Int,
+    lr: Float32, b1: Float32, b2: Float32, eps: Float32, wd: Float32, bc1: Float32, bc2: Float32,
+) raises:
+    """`lamb_core` after its clip, which left ||g|| / max_grad_norm in scal[0] (read when flags bit 4 asks the clip).
+    Lane w703a: a step over several parameter groups takes ONE coefficient over every group's gradients, as timm's Lamb
+    (timm/optim/lamb.py `_get_clip_grad_norm`: the norm over every param_group) and Sequential's groups
+    (autograd/nn_pgseq.mojo), then calls this per group."""
+    var clip = (flags & 16) != 0
     lamb_upd(ex, P, G, M, V, U, scal, n, clip, flags, b1, b2, eps, wd, bc1, bc2)
     if wd != Float32(0.0) or (flags & 2) != 0:
         lamb_trust(ex, P, U, TAB, partsA, partsB, ratio, nt, nb, flags)

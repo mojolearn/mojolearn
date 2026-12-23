@@ -41,13 +41,28 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    lane): the bound optimizer steps the model's own storage in place on the CPU library (no copy, transfer or
    allocation per step), binding is a construction parameter `module=` in every language, optimizer copies are
    refused in the core, one optimizer over several models, per-class cross-entropy weight in `configure`.
-   NOT DONE, its own lane next (w605, after w600 merges; needs a compile and a GPU run to be trusted): THE GPU
-   STEP: on a GPU library a bound `step` still uploads and downloads parameters and gradients each step (the
-   resident form `params_to_device` / `step_device` / `params_to_host` avoids it). The step must run inside the
-   model's own library on its training-session device buffers, with each optimizer's state held in that session
-   (an address from one library cannot be used by another on Apple GPUs). Also for that lane: parameter groups
-   over models in the languages other than Python (they have no dict form today); a single model accepted where
-   the list is expected in every language.
+   STATE 2026-12-22 (lane w605, lane/w605-device-bound-step; written, NOT yet compiled or run, its audit lane
+   next, its first GPU run the release's): THE GPU STEP runs inside the model's own library on its training-session
+   device buffers, on every column the same body (sequence/model_live_step.mojo: the compiled fit's op_opt,
+   lamb_core, adafactor_update, clip and unscale), with each optimizer's state in one block there
+   (sequence/model_live_device.mojo, _host.mojo): a device gradient moves nothing; parameter groups over models in
+   every language (`groups=[ParamGroup(...)]`); one model accepted where the list is taken (`module=model`).
+   AUDIT 2026-12-22 (lane w605a, same branch): SGD / Adam / AdamW have one element body
+   (sequence/opt_torch_body.mojo: op_opt, the standalone oracle and the bound step; bits change for the compiled
+   fit's three); a bound trio uses the standalone bias corrections (bound == over arrays); the clip makes no wait of
+   its own; the one-state C entries and free lock an optimizer's held models; groups= on Adam / AdamW too. OWED, with
+   their reasons ((a), (d) and (f) done by lane w703a, 2026-12-26: written, NOT compiled or run): the member-case twin
+   of the verify tests of a caller's DEVICE gradient (identity.sequential-parameters-live.sgd.lent and
+   .grad-scaler.lent) needs the C case runner to make a device array, which is new C (Andrew's word); (b) done (array form lane w667, over a model lane w703: every optimizer's
+   groups are update ranges; RAdam and Adadelta step a model; joined with the NN branch); (c) the standalone optimizers'
+   GPU kernels (training/checks/optimizer.mojo adam_update_kernel, sgd_update_kernel and their gated forms, with the
+   contract's inline fault seams) and adam_lanes (training/optimizer_host_rows.mojo, the SIMD schedule twin checked
+   against the oracle) still spell the contract's statements themselves, and the compiled fit's own clip
+   (autograd/nn_optim.mojo NnTrainLane) keeps its flat fold where the bound and the array optimizers share the contract's
+   order (autograd/optim.mojo clip_tensors_norm); (e) the
+   compiled fit's bias corrections are a running product (sequence/recurrent.mojo opt_scalars, the AMP cell's
+   op_amp_prepare), the standalone's are powers by squaring (training/checks/optimizer_contract.mojo pow_int_f32):
+   from step 4 the fit's Adam differs from the same Adam over arrays in the last bit of its step scalars.
    S6 MODEL STATE, 2026-12-23: written by lane w677, audited and fixed by w677a on lane/w677-nn-state-dict-init
    (state_dict / load_state_dict in PyTorch's keys, order, shapes and words; num_batches_tracked; Sequential record
    version 6 storing each record's module index and count). Its two leftover tasks (a: one save / load pair; b:

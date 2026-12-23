@@ -254,6 +254,10 @@ from core.verify_types import VERIFY_ARRAY_CSR_PARTS  # lane w484a: a keyword CS
 # audit w683a: a function lane's array handed through DLPack (`_dlpack_in`)
 from core.verify_types import VERIFY_ARRAY_DLPACK, VERIFY_DLPACK_HEAD, VERIFY_DLPACK_READ_ONLY
 from core.verify_c import VERIFY_C_LAYOUT_DLPACK  # lane w691: that array in the direct form
+# lane w703a: a method's vector handed on the device (`_lend_in`)
+from core.verify_types import VERIFY_ARRAY_DEVICE
+from core.device_route import VENDOR_CUDA
+from core.seam_verify import seam_verify_lend
 from core.admission_array import ADMIT_STRIDED_WORDS  # lane w484a: `_csr_parts_words`
 from core.admission_array import ADMIT_LAYOUT_STRIDED  # lane w682c: a function lane's array lent in another layout
 from core.sparse_strided_parts import SPARSE_STRIDED_PARTS  # lane w484a: `_csr_parts_words`
@@ -280,7 +284,7 @@ from core.verify_types import (
     VERIFY_ANSWER_NONE, VERIFY_ANSWER_CORRECT, VERIFY_ANSWER_WRONG, VERIFY_ANSWER_UNJUDGED, VERIFY_EXPECT_VALUES,
     VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE, VERIFY_EXPECT_SHAPE,
     VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET, VERIFY_EXPECT_ABSENT,
-    VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
+    VERIFY_EXPECT_COLUMN_ZEROS, VERIFY_CALL_ATTRIBUTES, VERIFY_CALL_AFTER,
 )
 from core.result_array import result_shaped  # `_attributes_judge`: an attribute's descriptor as a field of no bytes
 from core.result_store import result_copy
@@ -642,6 +646,49 @@ def _fixture_fit(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
     _ = len(pairs)
     _ = len(lane.fit_weights)
     return tampered
+
+
+struct _LentArrays(Movable):
+    """Lane w703a: the device vectors one call was lent (VERIFY_ARRAY_DEVICE) and the DLPack tensors over them, freed
+    when the holder ends: after the call, or on its refusal. Empty, no allocation, for every other call. The caller
+    names it after the call (Mojo ends a value at its last use)."""
+    var handles: List[Int]
+    var tensors: List[List[Int64]]
+
+    def __init__(out self):
+        self.handles = List[Int]()
+        self.tensors = List[List[Int64]]()
+
+    def __del__(deinit self):
+        for i in range(len(self.handles)):  # small-loop(the call's device arrays: one or two)
+            try:
+                seam_verify_lend(0, 0, self.handles[i], MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=8))
+            except:
+                pass  # (a failed free leaves the vector to the process's end; the call's own answer stands)
+
+
+def _lend_in(source: Int, shape: List[Int64], mut lent: _LentArrays) raises -> Int:
+    """Lane w703a (VERIFY_ARRAY_DEVICE): the float32 vector at host address `source` copied to the library's device and
+    described as a framework hands it: a DLManagedTensor (DLPack 0.x: data the device address, device_type kDLCUDA 2
+    or kDLROCM 10, device 0, one axis, strides NULL, byte_offset 0, no manager and no deleter: the verify owns the vector).
+    Answers the tensor's address, 0 where no device array can be lent (the CPU library, Metal). Once per such array per
+    call."""
+    var words = List[Int](length=3, fill=0)
+    seam_verify_lend(source, Int(shape[0]), 0, MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())))
+    var handle = words[0]
+    var address = words[1]
+    var vendor = words[2]
+    _ = len(words)
+    if handle == 0:
+        return 0
+    lent.handles.append(handle)
+    var managed = List[Int64](length=8, fill=Int64(0))  # DLTensor (48 bytes), manager_ctx 0, deleter 0
+    managed[0] = Int64(address)
+    managed[1] = Int64(2 if vendor == VENDOR_CUDA else 10)  # device_type (int32 @8), device_id 0 (int32 @12)
+    managed[2] = Int64(1 + (2 << 32) + (32 << 40) + (1 << 48))  # ndim 1 @16, kDLFloat @20, 32 bits @21, lanes 1 @22
+    managed[3] = Int64(Int(shape.unsafe_ptr()))
+    lent.tensors.append(managed^)
+    return Int(lent.tensors[len(lent.tensors) - 1].unsafe_ptr())  # (its words do not move when the outer list grows)
 
 
 struct _CBlock(Movable):
@@ -2722,7 +2769,8 @@ def _same_value(got: Float64, want: Float64, tol: Float64) -> Bool:
 
 
 def _member_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[Float64], label: String) raises:
-    """Expectation `e`'s member-case check (VERIFY_EXPECT_FINITE / _RANGE / _ROWS_SUM / _IN_SET; its stated values from
+    """Expectation `e`'s member-case check (VERIFY_EXPECT_FINITE / _RANGE / _ROWS_SUM / _IN_SET, and a function test's
+    own _COLUMN_ZEROS; its stated values from
     `expect_values[at]`) against `got`, field `f`'s elements as float64, by capi/tests/member_cases_run.h `mc_expect`'s
     rule (no selection, rtol 0: the generator carries no other). Refused in words naming the element. One pass over
     the field's elements; once per such expectation of a judged call."""
@@ -2762,6 +2810,19 @@ def _member_check(lane: VerifyLane, e: Int, at: Int, f: ResultArray, got: List[F
             if not found:
                 raise Error(label + "[" + String(i) + "] is " + String(got[i]) + ", in none of the " + String(n)
                     + " values its case states")
+    elif (form & VERIFY_EXPECT_COLUMN_ZEROS) != 0:
+        if f.rank != 2 or len(got) != f.count():
+            raise Error(label + " is no matrix, its case states the zeros of each column")
+        var rows = f.extent(0)
+        var cols = f.extent(1)
+        for c in range(cols):  # small-loop(one judged field's columns)
+            var zeros = 0
+            for r in range(rows):  # small-loop(one column's elements)
+                if got[r * cols + c] == 0.0:
+                    zeros += 1
+            if Float64(zeros) != lane.expect_values[at]:
+                raise Error(label + " column " + String(c) + " holds " + String(zeros) + " zeros, its case states "
+                    + String(lane.expect_values[at]))
 
 
 def _one_public(fields: List[ResultArray]) -> Int:
@@ -2875,7 +2936,8 @@ def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: Res
         elif _field_text(f, True).find(want_text) < 0:
             raise Error(label + " lacks the text '" + _short(want_text) + "': '" + _short(_field_text(f, True)) + "'")
         return
-    var checks = VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
+    var checks = (VERIFY_EXPECT_FINITE | VERIFY_EXPECT_RANGE | VERIFY_EXPECT_ROWS_SUM | VERIFY_EXPECT_IN_SET
+                  | VERIFY_EXPECT_COLUMN_ZEROS)
     if (form & (VERIFY_EXPECT_VALUES | checks)) == 0:
         return  # (a dtype, a shape, or "answered": the field exists by name)
     var n = lane.expect_counts[e]
@@ -3821,6 +3883,8 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         if dtype == VERIFY_FILL_RAMP:
             bytes = _ramp_bytes(arrays[j].shape, j)
             dtype = MEMBER_F32
+        if dtype == VERIFY_ARRAY_DEVICE:
+            dtype = MEMBER_F32  # lane w703a: its float32 words, moved to the device below
         if dtype >= 0 and not tampered and dtype == MEMBER_F32 and len(bytes) >= 4:
             _bump_bytes(bytes, 4, bump, MEMBER_F32)
             tampered = True
@@ -3838,13 +3902,25 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                 tampered = True
                 break
     var descs = List[List[Int64]]()  # lane verify-in-core round 3: the CSR arrays' descriptors (none for every other)
+    var lent = _LentArrays()  # lane w703a: the call's device vectors (none for every other)
     for j in range(len(bufs)):  # small-loop(the call's arrays): addresses once the lists stop growing
         if arrays[j].dtype == VERIFY_ARRAY_CSR:
             descs.append(_csr_words_of(Int(bufs[j].unsafe_ptr()), len(bufs[j]), extents[j], arrays[j].key))
             ptrs.append(Int(descs[len(descs) - 1].unsafe_ptr()))  # a list's words never move when the outer list grows
             shapes.append(Int(extents[j].unsafe_ptr()))
             continue
-        var absent = arrays[j].dtype < 0 and arrays[j].dtype != VERIFY_FILL_RAMP
+        if arrays[j].dtype == VERIFY_ARRAY_DEVICE:
+            # lane w703a: the words (moved by the tamper above) on the device, as a DLPack tensor; the host array where no
+            # device array can be lent
+            var tensor = _lend_in(Int(bufs[j].unsafe_ptr()), extents[j], lent)
+            if tensor != 0:
+                ptrs.append(tensor)
+                ranks[j] = Int64(0)
+                shapes.append(0)
+                dtypes[j] = Int64(VERIFY_C_LAYOUT_DLPACK)
+                continue
+        var absent = (arrays[j].dtype < 0 and arrays[j].dtype != VERIFY_FILL_RAMP
+                      and arrays[j].dtype != VERIFY_ARRAY_DEVICE)
         ptrs.append(0 if absent else Int(bufs[j].unsafe_ptr()))
         shapes.append(0 if absent else Int(extents[j].unsafe_ptr()))
     var x = 0  # the call's X and y as a caller hands them (0: none): address, rows x cols, dtype word, X's steps
@@ -3972,6 +4048,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
         verify_c_result_free(fit_result)
         _ = len(extents)  # the fit read the arrays through the block's words: alive past it (AGENTS.md part 6)
         _ = len(descs)
+        _ = len(lent.handles)
         var fitted = _CallDone(List[Int](), List[ResultArray](), name^)
         swap(fitted.bufs, bufs)  # HELD VIEWS (fix-neural W3)
         return fitted^
@@ -3984,6 +4061,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                                block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps),
                                Int(value_word.unsafe_ptr()))
     _ = len(value_word)  # written through its address by the call (AGENTS.md part 6)
+    _ = len(lent.handles)  # lane w703a: the device vectors live past the call, then are freed
     var kept = List[ResultArray]()
     var made = List[Int]()
     var result_digest = String("")

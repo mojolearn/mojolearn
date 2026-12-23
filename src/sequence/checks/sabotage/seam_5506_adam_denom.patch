@@ -1,13 +1,12 @@
-diff --git a/sequence/ops.mojo b/sequence/ops.mojo
-index 667a2869ad..b93a86da89 100644
---- a/sequence/ops.mojo
-+++ b/sequence/ops.mojo
-@@ -1008,7 +1008,7 @@ def op_opt_with(t: Int, a: Args, step_no: Int, f5: Float32, f6: Float32, f7: Flo
-         var v = fma3(b2, ld(a.p3, t), mul(mul(sub(Float32(1.0), b2), g), g))
-         st(a.p2, t, m)
-         st(a.p3, t, v)
--        var denom = add(ftz(identical_div(ftz(identical_sqrt(v)), f6)), a.f3)
-+        var denom = add(ftz(identical_sqrt(ftz(identical_div(v, mul(f6, f6))))), a.f3)
-         st(a.p0, t, fma3(-f5, ftz(identical_div(m, denom)), p))
-     elif kind == OPT_RMSPROP:
-         # torch.optim.RMSprop: v = alpha v + (1 - alpha) g^2; centered:
+diff --git a/sequence/opt_torch_body.mojo b/sequence/opt_torch_body.mojo
+--- a/sequence/opt_torch_body.mojo
++++ b/sequence/opt_torch_body.mojo
+@@ -81,7 +81,7 @@ def torch_adam_element[FAST: Bool](
+     var m = _fused[FAST](c1, g, ftz(identical_mul(beta1, mp)))  # O5 PRODUCT, O6 FUSED
+     var v = _fused[FAST](c2, ftz(identical_mul(g, g)), ftz(identical_mul(beta2, vp)))  # O7, O8 PRODUCTS, O9 FUSED
+     var s = ftz(identical_sqrt(v))  # O10
+-    var sd = ftz(identical_div(s, rt_bc2))  # O11
++    var sd = ftz(identical_sqrt(ftz(identical_div(v, ftz(identical_mul(rt_bc2, rt_bc2))))))  # O11
+     var dn = ftz(sd + eps)  # O12, eps OUTSIDE the sqrt
+     var q = ftz(identical_div(m, dn))  # O13, a TRUE divide
+     return (_fused[FAST](-step_size, q, p), m, v, dn, q)  # O14, FUSED

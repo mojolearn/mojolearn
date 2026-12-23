@@ -1,0 +1,7 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4436,3 +4436,3 @@
+         module_live_add_range(live, first, count, kind, flags, t, False, gs[].lr, gs[].fp[0], gs[].fp[1], gs[].fp[2],
+-                              gs[].fp[3], gs[].fp[4], Float64(bias[0]), Float64(bias[1]))
++                              gs[].fp[3], gs[].fp[4], 1.0, 1.0)  # SABOTAGE w703-bound-lamb-bias-dropped: a bound LAMB corrects no bias
+         live.g_pw1[gi] = bias[2]

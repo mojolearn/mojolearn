@@ -318,6 +318,26 @@ def _expected(spec: ModelSpec, i: Int, slot: Int, layout: Int) -> List[Int]:
     return out^
 
 
+def wi_torch_blocks(spec: ModelSpec, i: Int, slot: Int) -> List[Int]:
+    """THE ONE RULE of a tensor PyTorch lays out as a transpose of params_' (lane w703a; the import, the export and an
+    optimizer over the model's parameters read it): (first PyTorch row, rows, params_ offset from the tensor's) per
+    block, each block of PyTorch's (out, in) rows the transpose of a stored (in, rows) matrix. A linear weight and the
+    attention projections are one block, PyTorch's stacked in_proj_weight nn_attention_torch_blocks's; empty for a
+    tensor laid out as it is stored. By the layer's kind, never by the shape. Once per tensor per call."""
+    var out = List[Int]()
+    var k = spec.kinds[i]
+    if spec.version == SPEC2_VERSION and nn_attention_is(k):
+        out = nn_attention_torch_blocks(k, spec.xargs, i, spec.in_shape[i], slot)
+        if len(out) > 0:
+            return out^
+    var whole = block_tensor_transposed(k, slot) if is_block(k) else (k == LAYER_LINEAR and slot == WI_SLOT_WEIGHT)
+    if whole:
+        out.append(0)
+        out.append(_expected(spec, i, slot, WI_LAYOUT_TORCH)[0])
+        out.append(0)
+    return out^
+
+
 def _weight_count(spec: ModelSpec, i: Int) -> Int:
     var k = spec.kinds[i]
     if k == LAYER_LINEAR:
@@ -381,26 +401,20 @@ def model_import_params[E: Exec](
             raise Error("load_state_dict: " + _q(name) + " has shape " + wi_shape_str(src.dims) + "; layer "
                         + String(i) + " (" + _layer_kind(spec, i) + ") takes a "
                         + _slot_name(slot) + " of shape " + wi_shape_str(want))
-        # torch stores a linear weight (out, in): its transpose is params_' (in, out)
-        var transpose = spec.kinds[i] == LAYER_LINEAR and slot == WI_SLOT_WEIGHT and layout == WI_LAYOUT_TORCH
-        if is_block(spec.kinds[i]):
-            transpose = layout == WI_LAYOUT_TORCH and block_tensor_transposed(spec.kinds[i], slot)
-        views.append(wi_matrix(src, transpose))
-        dsts.append(_slot_offset(spec, i, slot))
-        # nn-attention begin: PyTorch's stacked in_proj_weight (3E, E) onto params_' (in, out) blocks
-        if layout == WI_LAYOUT_TORCH and spec.version == SPEC2_VERSION and nn_attention_is(spec.kinds[i]):
-            var nb = nn_attention_torch_blocks(spec.kinds[i], spec.xargs, i, spec.in_shape[i], slot)
-            if len(nb) > 0:
-                _ = views.pop()
-                _ = dsts.pop()
-                for q in range(len(nb) // 3):  # small-loop(at most 2 blocks of one tensor)
-                    var sd: List[Int] = [nb[3 * q + 1], src.dims[1]]
-                    var ss: List[Int] = [src.strides[0], src.strides[1]]
-                    var sub = WeightSource(src.name, src.addr + nb[3 * q] * src.strides[0], src.kind, src.itemsize,
-                                           sd^, ss^)
-                    views.append(wi_matrix(sub, True))
-                    dsts.append(_slot_offset(spec, i, slot) + nb[3 * q + 2])
-        # nn-attention end
+        # torch stores a linear weight (out, in): its transpose is params_' (in, out) (`wi_torch_blocks`, the one rule;
+        # lane w703a: three branches here)
+        var nb = List[Int]()
+        if layout == WI_LAYOUT_TORCH:
+            nb = wi_torch_blocks(spec, i, slot)
+        if len(nb) == 0:
+            views.append(wi_matrix(src, False))
+            dsts.append(_slot_offset(spec, i, slot))
+        for q in range(len(nb) // 3):  # small-loop(at most 2 blocks of one tensor)
+            var sd: List[Int] = [nb[3 * q + 1], src.dims[1]]
+            var ss: List[Int] = [src.strides[0], src.strides[1]]
+            var sub = WeightSource(src.name, src.addr + nb[3 * q] * src.strides[0], src.kind, src.itemsize, sd^, ss^)
+            views.append(wi_matrix(sub, True))
+            dsts.append(_slot_offset(spec, i, slot) + nb[3 * q + 2])
     for i in range(nl):  # driver-loop: over layers
         if not _has_params(spec, i):
             continue
@@ -511,32 +525,16 @@ def model_export_params[E: Exec](
             continue
         for slot in range(_slots(spec, i)):  # small-loop(at most 4 tensors of a layer): metadata, no data
             var off = _slot_offset(spec, i, slot)
-            if is_block(spec.kinds[i]) and block_tensor_transposed(spec.kinds[i], slot):
-                # params_ holds the projection (in, out); torch's (out, in) is its transpose
-                var bd = block_tensor_dims(spec.kinds[i], spec.xargs, i, spec.in_shape[i], slot, False)
-                var bview = CastIn(params + 4 * off, CAST_KIND_FLOAT, 4, bd[1], bd[0], 4, 4 * bd[1])
-                bview.check("state_dict: layer " + String(i) + " tensor " + String(slot))
-                upload_cast(ex, D + off, bview)
-            if spec.kinds[i] == LAYER_LINEAR and slot == WI_SLOT_WEIGHT:
-                # params_ holds (in, out) row-major: element (o, k) of the
-                # (out, in) view is at k * out + o.
-                var fi = spec.in_width[i]
-                var fo = spec.arg0[i]
-                var view = CastIn(params + 4 * off, CAST_KIND_FLOAT, 4, fo, fi, 4, 4 * fo)
-                view.check("state_dict: layer " + String(i) + " (linear) weight")
-                upload_cast(ex, D + off, view)
-            # nn-attention begin: params_' (in, out) blocks of in_proj -> PyTorch's stacked (3E, E) rows
-            var nb = List[Int]()
-            if spec.version == SPEC2_VERSION and nn_attention_is(spec.kinds[i]):
-                nb = nn_attention_torch_blocks(spec.kinds[i], spec.xargs, i, spec.in_shape[i], slot)
-            for q in range(len(nb) // 3):  # small-loop(at most 2 blocks of one tensor)
-                var ne = spec.in_shape[i].d[1]
-                var nr = nb[3 * q + 1]
-                var nview = CastIn(params + 4 * (off + nb[3 * q + 2]), CAST_KIND_FLOAT, 4, nr, ne, 4, 4 * nr)
-                nview.check("state_dict: layer " + String(i) + " in_proj_weight")
-                upload_cast(ex, D + off + nb[3 * q] * ne, nview)
-            # nn-attention end
             var dims = _expected(spec, i, slot, WI_LAYOUT_TORCH)
+            # params_ holds each block (in, rows) row-major: element (o, k) of PyTorch's (rows, in) view is at k * rows + o
+            # (`wi_torch_blocks`, the one rule; lane w703a: a branch a kind here)
+            var nb = wi_torch_blocks(spec, i, slot)
+            for q in range(len(nb) // 3):  # small-loop(at most 2 blocks of one tensor)
+                var ne = dims[1]
+                var nr = nb[3 * q + 1]
+                var view = CastIn(params + 4 * (off + nb[3 * q + 2]), CAST_KIND_FLOAT, 4, nr, ne, 4, 4 * nr)
+                view.check("state_dict: layer " + String(i) + " tensor " + String(slot))
+                upload_cast(ex, D + off + nb[3 * q] * ne, view)
             rec[at] = i
             rec[at + 1] = slot
             rec[at + 2] = off

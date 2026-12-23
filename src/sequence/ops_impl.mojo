@@ -30,6 +30,7 @@ from autograd.rules_recurrent import AutogradRnnStep, rnn_predict, rnn_predict_o
 from autograd.route_ops import moe_tape_train_step
 from autograd.profile import ag_profile_on, ag_profile_report, ag_profile_reset
 from autograd.profile import ag_profile_fit_begin, ag_profile_fit_end
+from autograd.nn_optim import NN_OPT_ADADELTA, NN_OPT_RADAM, nn_opt2_step  # lane w703a: RAdam, Adadelta over arrays
 from sequence.ets import ets_scratch
 from sequence.garch import GARCH_GRID, GARCH_GRID_N, GARCH_SNAP, garch_words_dist, garch_words_stall_given
 from sequence.garch_words import GARCH_DIST_T
@@ -74,10 +75,16 @@ comptime LN_NOFILL = _PY_APPLE_FAST
 from sequence.ops_args import fptr, iptr, ival, fval, net_of, rnn_lengths_of
 
 
-def opt_of(ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptConfig:
+def opt_of[OPT2: Bool = False](ip: List[Int], at: Int, fp: List[Float64], fat: Int) raises -> OptConfig:
+    """The optimizer words of a request. OPT2 (lane w703a): RAdam's or Adadelta's (autograd/nn_optim.mojo), whose step
+    op_opt has no arm for; every other request is refused those kinds as before."""
     var kind = ival(ip, at)
-    if kind < OPT_SGD or kind > OPT_NADAM or kind == OPT_SK_ADAM or kind == OPT_SK_SGD:
-        raise Error("sequence: unknown optimizer kind " + String(kind))
+    comptime if OPT2:
+        if kind != NN_OPT_RADAM and kind != NN_OPT_ADADELTA:
+            raise Error("sequence: unknown optimizer kind " + String(kind))
+    else:
+        if kind < OPT_SGD or kind > OPT_NADAM or kind == OPT_SK_ADAM or kind == OPT_SK_SGD:
+            raise Error("sequence: unknown optimizer kind " + String(kind))
     return OptConfig(kind, ival(ip, at + 1), fval(fp, fat), fval(fp, fat + 1), fval(fp, fat + 2),
                      fval(fp, fat + 3), fval(fp, fat + 4))
 
@@ -389,11 +396,12 @@ def opt_slots(cfg: OptConfig) -> Tuple[Bool, Bool, Bool]:
         return (False, True, False)
     if k == OPT_LION:
         return (True, False, False)
-    # Adam, AdamW, Adamax, NAdam
+    # Adam, AdamW, Adamax, NAdam (and RAdam, Adadelta: autograd/nn_optim_ops.mojo's s1, s2)
     return (True, True, False)
 
 
-def opt_step_impl[E: Exec, NEG: Bool = False](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+def opt_step_impl[E: Exec, NEG: Bool = False, OPT2: Bool = False](
+    mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """One optimizer step over a flat float32 buffer, in place.
     addrs = [params, grads, state1, state2, state3 (, scalars)];
     ip = [n, kind, flags, t (, t0)]; fp = [lr, f1, f2, eps, weight_decay, f7].
@@ -403,7 +411,9 @@ def opt_step_impl[E: Exec, NEG: Bool = False](mut ex: E, addrs: List[Int], ip: L
     back, so a caller that passes it every step pays O(1) per step. Without
     it, or with t0 < t - 1, the steps t0 + 1 .. t - 1 are replayed (the
     state is a function of t alone, so both give the same bits). Only the
-    state slots the kind uses cross the host-device boundary."""
+    state slots the kind uses cross the host-device boundary. OPT2 (lane
+    w703a): RAdam and Adadelta, whose step is autograd/nn_optim.mojo
+    nn_opt2_step (its scalars are powers of t: nothing carried)."""
     if len(addrs) < 5 or len(addrs) > 6 or len(ip) != len(addrs) - 1 or len(fp) != 6:
         raise Error("optimizer_step: requires 5 (or 6) addresses, 4 (or 5) integer and 6 float parameters")
     var p_addr = addrs[0]
@@ -412,7 +422,7 @@ def opt_step_impl[E: Exec, NEG: Bool = False](mut ex: E, addrs: List[Int], ip: L
     var t = ival(ip, 3)
     if n < 1 or t < 1:
         raise Error("optimizer_step: n and the one-based step t must be >= 1")
-    var cfg = opt_of(ip, 1, fp, 1)
+    var cfg = opt_of[OPT2](ip, 1, fp, 1)
     var st = OptState()
     var k0 = 1
     var carry = len(addrs) == 6
@@ -443,7 +453,10 @@ def opt_step_impl[E: Exec, NEG: Bool = False](mut ex: E, addrs: List[Int], ip: L
     var s2 = ex.bind(h2, n) if used[1] else P
     var s3 = ex.bind(h3, n) if used[2] else P
     # NEG (lane w661, task O): maximize=True's compile-time variant, chosen by the caller once per optimizer
-    opt_step[E, NEG](ex, cfg, st, t, fval(fp, 0), P, G, s1, s2, s3, n)
+    comptime if OPT2:
+        nn_opt2_step[E, NEG](ex, cfg, t, fval(fp, 0), P, G, s1, s2, n)
+    else:
+        opt_step[E, NEG](ex, cfg, st, t, fval(fp, 0), P, G, s1, s2, s3, n)
     # the copies share one wait (apple2)
     ex.download_async(hp, P, n)
     if used[0]:
@@ -854,7 +867,7 @@ def lamb_offsets(ip: List[Int], at: Int, nt: Int) raises -> List[Int]:
 
 # lamb_table, lamb_bias and lamb_core moved word for word to sequence/lamb_core.mojo (lane nn-optim,
 # 2026-11-23): Sequential's LAMB runs the same body.
-from sequence.lamb_core import lamb_bias, lamb_core, lamb_table
+from sequence.lamb_core import lamb_bias, lamb_core, lamb_core_scaled, lamb_scale_given, lamb_table
 
 
 def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
@@ -863,15 +876,17 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     (flat); ip = [n_tensors, t, flags, off_0, ..., off_n] with flags bit0
     trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3
     bias_correction, bit4 the global gradient-norm clip; fp = [lr, beta1,
-    beta2, eps, weight_decay, max_grad_norm (, t0)]. An optional fifth
+    beta2, eps, weight_decay, max_grad_norm (, t0 (, the clip's coefficient
+    taken over several groups' gradients: no clip launch here))]. An optional fifth
     address, float32[2], carries (beta1^t0, beta2^t0) after step t0 = fp[6]
     (0: not yet run); the call advances it through step t and writes it
     back, so the bias corrections cost O(1) per step instead of a replay of
     t products (lane py-sequence; the same products in the same order, so
     the same bits). The resident route (`sequence/opt_resident.mojo`)
     runs the same `lamb_core` with the moments kept on the device."""
-    if len(addrs) < 4 or len(addrs) > 5 or len(fp) != len(addrs) + 2 or len(ip) < 5:
-        raise Error("lamb_step: requires 4 (or 5) addresses, >= 5 integer and 6 (or 7) float parameters")
+    var given = len(addrs) == 5 and len(fp) == 8
+    if len(addrs) < 4 or len(addrs) > 5 or (len(fp) != len(addrs) + 2 and not given) or len(ip) < 5:
+        raise Error("lamb_step: requires 4 (or 5) addresses, >= 5 integer and 6 (or 7, 8) float parameters")
     var nt = ival(ip, 0)
     var t = ival(ip, 1)
     var flags = ival(ip, 2)
@@ -906,9 +921,14 @@ def lamb_step_impl[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List
     var nrm = ex.alloc(nt)
     var ratio = ex.alloc(nt)
     var scal = ex.alloc(1)
-    lamb_core(ex, P, G, M, V, U, TAB, partsA, partsB, nrm, ratio, scal, n, nt, nb, flags,
-              fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4), fval(fp, 5),
-              bias[0], bias[1])
+    if given:
+        lamb_scale_given(ex, scal, fval(fp, 7))
+        lamb_core_scaled(ex, P, G, M, V, U, TAB, partsA, partsB, ratio, scal, n, nt, nb, flags,
+                         fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4), bias[0], bias[1])
+    else:
+        lamb_core(ex, P, G, M, V, U, TAB, partsA, partsB, nrm, ratio, scal, n, nt, nb, flags,
+                  fval(fp, 0), fval(fp, 1), fval(fp, 2), fval(fp, 3), fval(fp, 4), fval(fp, 5),
+                  bias[0], bias[1])
     ex.download_async(hp, P, n)
     ex.download_async(hm, M, n)
     ex.download_async(hv, V, n)

@@ -2160,20 +2160,97 @@ checks/native_tests/verify_data_check.mojo	core/sabotage/verify_data_seal.patch
 
 # ---- coverage-c-w600 (lane w600a, 2026-12-22; PYTORCH_ALIGNMENT_2026-12-21 S1, S2): the verify tests of
 # core/schema/verify_lanes.d/nn_module_params.json, through capi/tests/verify_lane_faults.mojo test_sequential_parameters_live
-# coverage-c-w600-live-step-skipped: training/optim_member.mojo `_live_step` runs no body for step and step_device (a bound
-# optimizer steps nothing, every column); SGD, Lion, Adam, SGD momentum, two optimizers, resident (the model keeps W: WRONG)
+# coverage-c-w600-live-step-skipped (lane w605: moved to the step's one body): sequence/model_live_step.mojo `live_update`
+# launches no op_opt range (a bound optimizer steps nothing, every column); SGD, Lion, Adam, SGD momentum, two optimizers,
+# resident, two models and the .device lanes (the model keeps W: WRONG)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_live_step_skipped.patch	# column: cpu
-# coverage-c-w600-state-rebuilt-per-step: training/optim_member.mojo `_live_step` binds again every step (the optimizer's
-# state built anew, every column); identity.sequential-parameters-live.sgd-momentum WRONG (W - G for W - 1.45 G)
+# coverage-c-w600-state-rebuilt-per-step (lane w605: the block in the model's library): training/optim_member.mojo
+# `_live_ready` puts the host words into the block before every step (the optimizer's state built anew from the mirrors,
+# every column); identity.sequential-parameters-live.sgd-momentum WRONG (W - G for W - 1.45 G), adam-two-steps(.device)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_state_rebuilt_per_step.patch	# column: cpu
-# coverage-c-w600-scaler-no-unscale: training/optim_member.mojo `_scaler_live_step` registers no gradient to unscale
-# (every column); GradScaler.step: identity.sequential-parameters-live.grad-scaler WRONG (W - G for W - 0.5 G)
+# coverage-c-w600-scaler-no-unscale (lane w605: the bound GradScaler.step `_live_scaler_step`): no host gradient is
+# registered to unscale (every column); GradScaler.step: identity.sequential-parameters-live.grad-scaler WRONG (W - G)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# column: cpu
 # coverage-c-w600-class-weight-denominator: autograd/row_ops.mojo row_ce_kept_fwd[WEIGHTED] writes 1 for a kept row's
 # weight word, so Tape.cross_entropy_classes' weighted mean is divided by the kept count (every column); Sequential.compile(weight=): identity.sequential-compile-class-weight.ignore WRONG
 # ((-9.333, 9.333) for (-4, 4))
 capi/tests/verify_lane_faults.mojo	core/sabotage/w600_class_weight_denominator.patch	# column: cpu
 
+# ---- coverage-c-w605 (lane w605, 2026-12-22): the bound step where the parameters live (sequence/model_live_step.mojo,
+# sequence/model_live_host.mojo / _device.mojo); the verify tests of core/schema/verify_lanes.d/nn_module_params.json, the
+# same driver's test_sequential_parameters_live
+# coverage-c-w605-kept-gradient-ignored: grads_to_device keeps nothing in the block (both columns' MODEL_LIVE_STEP), so
+# step_device steps a zero gradient; identity.sequential-parameters-live.sgd.device, adam-two-steps.device,
+# two-optimizers.device, adam-state.device WRONG (the model keeps W; exp_avg 0)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_kept_gradient_ignored.patch	# column: cpu
+# coverage-c-w605-state-get-skipped: training/optim_member.mojo `_live_state_down` never reads the block's state back, so
+# a state_dict after steps answers the mirrors the block was made from; identity.sequential-parameters-live.adam-state and
+# adam-state.device WRONG (exp_avg 0 for 0.1 G)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# column: cpu
+# coverage-c-w605-pack-back-skipped: a packed step (several models, or tensors with words between them) never copies the
+# stepped words back into the models (both columns); identity.sequential-parameters-live.two-models WRONG (b keeps
+# [2.0, -4.0] for [1.5, -4.25])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: cpu
+# ---- the same six arms on the GPU column (lane w605a): each breaks the body both columns run (sequence/model_live_step.mojo,
+# the block's phases of sequence/model_live_device.mojo, training/optim_member.mojo), and on a GPU library the step is the
+# device one this wave added (the session's buffers, the block on the device), so its fault is caught there too
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_live_step_skipped.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_state_rebuilt_per_step.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w600_scaler_no_unscale.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_kept_gradient_ignored.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_state_get_skipped.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w605_pack_back_skipped.patch	# column: gpu
+# ---- coverage-c-w703 (lane w703, 2026-12-22): one arm an optimizer family on the bound step (training/optim_member.mojo
+# `_live_torch_ranges`, `_live_seq_range`: the words every column's step runs on), the verify tests of
+# core/schema/verify_lanes.d/nn_module_params.json through capi/tests/verify_lane_faults.mojo
+# test_sequential_parameters_live and test_sequential_parameters_live_families
+# coverage-c-w703-bound-sgd-buffer-restarts: every step starts SGD's momentum buffer again;
+# identity.sequential-parameters-live.sgd-two-parameters WRONG ([1.25, -2.5] for [1, -2]), sgd-momentum
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_sgd_buffer_restarts.patch	# column: gpu
+# coverage-c-w703-bound-adam-step-stuck: Adam / AdamW correct every step's bias as the first's;
+# identity.sequential-parameters-live.adam-two-parameters WRONG (w 1.8576 for 1.8333), adam-two-steps(.device)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adam_step_stuck.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adam_step_stuck.patch	# column: gpu
+# coverage-c-w703-bound-seq-group-rate: a sequence optimizer steps every group at the construction's lr;
+# identity.sequential-parameters-live.rmsprop-groups WRONG (b -0.625 for -0.8125)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_seq_group_rate.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_seq_group_rate.patch	# column: gpu
+# coverage-c-w703-bound-maximize-dropped: a sequence optimizer descends under maximize=True;
+# identity.sequential-parameters-live.adadelta-maximize WRONG ([0.8, 0.2] for [3.2, -2.2])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_maximize_dropped.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_maximize_dropped.patch	# column: gpu
+# coverage-c-w703-bound-lamb-bias-dropped: LAMB corrects no bias; identity.sequential-parameters-live.lamb and
+# lamb-groups WRONG (an update of 0.1 / sqrt(0.001) = 3.16 sign(g) for sign(g))
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_lamb_bias_dropped.patch	# column: gpu
+# coverage-c-w703-bound-adafactor-step-stuck: every Adafactor step is the first;
+# identity.sequential-parameters-live.adafactor-two-steps WRONG (w 0.5 for 0.36754)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_adafactor_step_stuck.patch	# column: gpu
+# coverage-c-w703-bound-radam-step-stuck: every RAdam step is the first; identity.sequential-parameters-live.radam-two-steps
+# WRONG ([1, -2] for [1.16667, -1.33333])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703_bound_radam_step_stuck.patch	# column: gpu
+# ---- coverage-c-w703a (lane w703a, 2026-12-26): the audit's fixes of the bound step, through the same driver
+# coverage-c-w703a-state-layout-stored: a model's optimizer answers and reads its state in the stored layout
+# (training/module_live_params.mojo `module_live_relaid`); identity.sequential-parameters-live.square-state,
+# .square-state-load, .square-state-adafactor and .adam-state(.device) WRONG ([1, 3, 2, 4] for [1, 2, 3, 4])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_state_layout_stored.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_state_layout_stored.patch	# column: gpu
+# coverage-c-w703a-bound-clip-not-applied: step(max_norm=) of a bound optimizer scales no gradient word;
+# identity.sequential-parameters-live.max-norm-groups WRONG ([0.5, -2] for [1.7, -1.2])
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_bound_clip_not_applied.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_bound_clip_not_applied.patch	# column: gpu
+# coverage-c-w703a-lamb-clip-per-group: a grouped LAMB clips each group by its own norm, over a model and over arrays;
+# identity.sequential-parameters-live.lamb-groups and identity.optim-arrays.lamb-groups WRONG (1.75 for 1.8125)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch	# column: gpu
+# coverage-c-w703a-device-gradient-ignored, -device-unscale-skipped: the caller's device gradient (a DLPack tensor on the
+# GPU: only a CUDA / ROCm library takes one) is not read, or stepped still scaled;
+# identity.sequential-parameters-live.sgd.lent WRONG (the model keeps W), .grad-scaler.lent WRONG (W - G)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_gradient_ignored.patch	# column: gpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_unscale_skipped.patch	# column: gpu
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
 # core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
 # coverage-c-w655-maximize-not-negated: sequence/ops.mojo op_opt_with[NEG=True] (OP_OPT_NEG, lane w661; was
@@ -2292,12 +2369,24 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w701_dlpack_read_only_written.p
 # (lane w701a) the same arm: checks/native_tests/interchange_check.mojo test_device_tensors_and_refusals FAILS (word 4 of a
 # read-only host tensor is 0)
 checks/native_tests/interchange_check.mojo	core/sabotage/w701_dlpack_read_only_written.patch	# column: cpu
-# coverage-c-w701a-init-device-copy-dropped (lane w701a): training/nn_init_run.mojo `_land` leaves a caller's device tensor
-# unwritten; nn_init_check test_a_device_tensor_holds_the_host_tensors_words (device word 0 is -7.5) and
+# coverage-c-w701a-init-device-copy-dropped (lanes w701a, w701b): core/device_write.mojo `device_write` leaves a caller's
+# device array unwritten (nn.init's tensor and every out=); device_out_check's four out= tests FAIL; nn_init_check test_a_device_tensor_holds_the_host_tensors_words (device word 0 is -7.5) and
 # test_the_entry_reads_the_device_word (9 for 2.5) FAIL. A CUDA / ROCm column's code only
 checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_init_device_copy_dropped.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w701a_init_device_copy_dropped.patch	# column: gpu
+# coverage-c-w701b-nan-words-dropped (lane w701b): core/device_nan_words.mojo launches no publishing pass; device_out_check
+# test_special_out_on_the_device, test_tails_out_on_the_device and test_clip_on_the_device FAIL on the vendor's NaN word
+checks/native_tests/device_out_check.mojo	core/sabotage/w701b_nan_words_dropped.patch	# column: gpu
+# coverage-c-w701b-clip-nan-unpublished (lane w701b): training/fn_entry_nn2b.mojo `_clip` leaves the NaN word of inf * 0 in
+# the clipped host gradients; device_out_check test_clip_of_an_infinite_gradient FAILS (0xffc00000 on x86)
+checks/native_tests/device_out_check.mojo	training/sabotage/w701b_clip_nan_unpublished.patch	# column: cpu
+# coverage-c-w701b-caller-tensors-unstepped, coverage-c-w701b-caller-params-not-returned (lane w701b): a sequence
+# optimizer's and an SGD step on the caller's device tensors leave them as they were; device_out_check
+# test_optimizers_step_device_tensors FAILS (Lion's p, SGD's p)
+checks/native_tests/device_out_check.mojo	sequence/sabotage/w701b_caller_tensors_unstepped.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	training/sabotage/w701b_caller_params_not_returned.patch	# column: gpu
 # coverage-c-w701a-device-written-unasked (lane w701a): core/function_call.mojo `_device_views` admits a device array for
-# an array the entry writes on the host; nn_init_check test_device_tensors_refused_in_words FAILS (clip_grad_norm_'s
+# an array the entry reads on the host; nn_init_check test_device_tensors_refused_in_words FAILS (linear_forward's
 # words are another refusal's)
 checks/native_tests/nn_init_check.mojo	core/sabotage/w701a_device_written_unasked.patch	# column: cpu
 # coverage-c-w701-init-stream-late (lane w701): training/nn_init_run.mojo draws from the Generator's next stream;
@@ -2309,11 +2398,15 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_pattern_last_element.
 # coverage-c-w701-init-formulas: one wrong word in each of calculate_gain, trunc_normal_, xavier_*, orthogonal_ and
 # sparse_; identity.nn-init.calculate-gain.leaky-relu-slope, .trunc-normal, .xavier-*, .orthogonal.*, .sparse.row WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_init_formulas.patch	# column: cpu
+# coverage-c-w701b-init-sparse-extra-zero (lane w701b): nn_init_sparse_cell zeroes one row more of each column;
+# identity.nn-init.sparse WRONG (3 zeros a column for 2)
+capi/tests/verify_lane_faults.mojo	core/sabotage/w701b_init_sparse_extra_zero.patch	# column: cpu
 # coverage-c-w701-schedule-epoch-skipped: training/schedule_member.mojo `_step_to` advances two epochs;
 # identity.schedule-object.multi-step, .warm-restarts, .linear, .polynomial, .cyclic-triangular2, .chained WRONG
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_schedule_epoch_skipped.patch	# column: cpu
 # coverage-c-w701-optim2-rate-doubled: autograd/nn_optim.mojo nn_opt2_step steps RAdam and Adadelta at twice the rate;
-# identity.sequential-configure-objects.radam-step (-0.3333 for 0.1667), .radam-rectified and .adadelta-step WRONG
+# identity.sequential-configure-objects.radam-step (-0.3333 for 0.1667), .radam-rectified and .adadelta-step WRONG, and
+# (lane w703a: the same body over arrays) identity.optim-arrays.radam-two-steps and .adadelta-maximize
 capi/tests/verify_lane_faults.mojo	core/sabotage/w701_optim2_rate_doubled.patch	# column: cpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/dlpack_byte_offset_dropped.patch	# column: cpu
 # coverage-c-w640-eval-ignored (S6): sequence/sequential_member.mojo keeps the training mode on through eval() and

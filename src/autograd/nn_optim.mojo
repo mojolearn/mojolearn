@@ -70,6 +70,7 @@ from autograd.ops import ag_fold_block
 from autograd.optim import OP_AGO_NORM_ACC, OP_AGO_SUMSQ_PART
 from autograd.nn_optim_ops import (
     NNO_ACCUM_ADD, NNO_ACCUM_FINISH, NNO_ACCUM_FIRST, OP_NNO_ACCUM, OP_NNO_ADADELTA, OP_NNO_CLIP_APPLY, OP_NNO_RADAM,
+    OP_NNO_OPT2_NEG,
 )
 from checks.numerics import identical_pow64
 from autograd.amp_ops import amp_radam_scalars  # lane mixed-precision2: RAdam's step scalars, one body
@@ -665,15 +666,23 @@ def nn_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Flo
     return amp_radam_scalars(b1, b2, t, lr)
 
 
-def nn_opt2_step[E: Exec](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
+def nn_opt2_step[E: Exec, NEG: Bool = False](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP, Gr: FP, s1: FP, s2: FP, n: Int) raises:
     """One RAdam or Adadelta step of a Sequential fit: ONE launch over the flat parameter vector
     (autograd/nn_optim_ops.mojo), the host scalars once a step. s1 and s2 are the saved buffers (optimizer_m_,
-    optimizer_v_): RAdam's moments, Adadelta's accumulated update and square average."""
-    var a = Args()
+    optimizer_v_): RAdam's moments, Adadelta's accumulated update and square average. Lane w703a: the standalone
+    optimizers' step over arrays too (sequence/ops_impl.mojo, sequence/opt_resident.mojo); NEG their maximize=True."""
+    var a = nn_opt2_args(cfg, t, lr)
     a.p0 = P
     a.p1 = Gr
     a.p2 = s1
     a.p3 = s2
+    nn_opt2_launch[E, NEG](ex, cfg.kind, a, n)
+
+
+def nn_opt2_args(cfg: OptConfig, t: Int, lr: Float32) -> Args:
+    """The words of step t of RAdam or Adadelta without its pointers: once a step (a step over a caller's device tensors
+    launches once a tensor on them, sequence/opt_resident.mojo opt_resident_step_dev; lane w703a)."""
+    var a = Args()
     a.i1 = t
     a.i2 = cfg.flags
     a.f0 = lr
@@ -685,9 +694,20 @@ def nn_opt2_step[E: Exec](mut ex: E, cfg: OptConfig, t: Int, lr: Float32, P: FP,
         var sc = nn_radam_scalars(cfg.f1, cfg.f2, t, lr)
         a.f5 = sc[0]
         a.f6 = sc[1]
-        ex.launch[OP_NNO_RADAM](a, n)
+    a.i3 = 0 if cfg.kind == NN_OPT_RADAM else 1  # (read by the maximize kernel alone)
+    return a
+
+
+@always_inline
+def nn_opt2_launch[E: Exec, NEG: Bool](mut ex: E, kind: Int, a: Args, n: Int) raises:
+    """The one launch of a RAdam or Adadelta step (NEG: maximize=True) over n words."""
+    comptime if NEG:
+        ex.launch[OP_NNO_OPT2_NEG](a, n)
     else:
-        ex.launch[OP_NNO_ADADELTA](a, n)
+        if kind == NN_OPT_RADAM:
+            ex.launch[OP_NNO_RADAM](a, n)
+        else:
+            ex.launch[OP_NNO_ADADELTA](a, n)
 
 
 def nn_opt2_kind(kind: Int) -> Bool:

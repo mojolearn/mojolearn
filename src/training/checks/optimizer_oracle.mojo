@@ -7,6 +7,8 @@ from gemm.contract import OP_NT, contract_leaf_size
 from gemm.host.neural_gemm import gemm_oracle
 from gemm.host.neural_gemm import gemm_host_rows
 from training.neural_ab_profile_contract import NN57_NORM_PROFILE, nn_reduce_host_admitted
+# lane w605a: the one element body of SGD / Adam / AdamW (a leaf: checks.numerics only)
+from sequence.opt_torch_body import torch_adam_element, torch_sgd_element
 from checks.numerics import (
     ftz,
     identical_div,
@@ -137,30 +139,11 @@ def adam_element_oracle(
     sc: StepScalars,
 ) -> AdamElement:
     """Contract 7.2, seams O1 through O14, in order. The fixture must be BUILT to separate, which means `step_size * q` and `p` must be within a few binades of each other with the product's tail nonzero."""
-    var g = ftz(g_in)  # O1
-    var p = ftz(p_in)  # O2
-    var mp = ftz(m_in)  # O3
-    var vp = ftz(v_in)  # O3
-
-    if cfg.weight_decay != Float32(0.0):
-        if cfg.kind == OPT_ADAMW:
-            p = ftz(identical_mul(sc.decay_mul, p))
-        else:
-            g = ftz(identical_mul_add(cfg.weight_decay, p, g))
-
-    var ms = ftz(identical_mul(cfg.beta1, mp))  # O5, PRODUCT
-    var m = ftz(identical_mul_add(sc.c1, g, ms))  # O6, FUSED
-    var g2 = ftz(identical_mul(g, g))  # O7, PRODUCT
-    var vs = ftz(identical_mul(cfg.beta2, vp))  # O8, PRODUCT
-    var v = ftz(identical_mul_add(sc.c2, g2, vs))  # O9, FUSED
-
-    var s = ftz(identical_sqrt(v))  # O10
-    var sd = ftz(identical_div(s, sc.rt_bc2))  # O11
-    var dn = ftz(sd + cfg.eps)  # O12, eps OUTSIDE the sqrt
-    var q = ftz(identical_div(m, dn))  # O13, a TRUE divide
-    var p_out = ftz(identical_mul_add(-sc.step_size, q, p))  # O14, FUSED
-
-    return AdamElement(p_out, m, v, dn, q)
+    # lane w605a: the seams O1 .. O14 are sequence/opt_torch_body.mojo `torch_adam_element`, the ONE body this oracle,
+    # the compiled fit's op_opt and a bound optimizer's step share (its module note says why this order)
+    var r = torch_adam_element[False](p_in, g_in, m_in, v_in, cfg.kind == OPT_ADAMW, cfg.weight_decay, sc.decay_mul,
+                                      cfg.beta1, sc.c1, cfg.beta2, sc.c2, sc.rt_bc2, cfg.eps, sc.step_size)
+    return AdamElement(r[0], r[1], r[2], r[3], r[4])
 
 
 
@@ -183,26 +166,11 @@ def sgd_element_oracle(
     sc: StepScalars,
 ) -> SgdElement:
     """Contract 7.3, seams S1 through S5. *What makes a sabotage of this inert*: at `dampening = 0.0`, `c_damp` is exactly `1.0` and `identical_mul(1.0, g)` returns `g` for every finite `g`, **so the default configuration cannot see this clause at all.** The fixture must set `dampening != 0` and must compare at `t = 1`, then at `t = 2` and beyond to show the divergence persists rather than washing out."""
-    var g = ftz(g_in)  # S1
-    var p = ftz(p_in)  # S2
-
-    if cfg.weight_decay != Float32(0.0):
-        g = ftz(identical_mul_add(cfg.weight_decay, p, g))  # S3, FUSED
-
-    var b = ftz(buf_in)
-    if cfg.momentum != Float32(0.0):
-        if not buf_initialized:
-            b = g
-        else:
-            var bs = ftz(identical_mul(cfg.momentum, b))  # PRODUCT
-            b = ftz(identical_mul_add(sc.c_damp, g, bs))  # FUSED
-        if cfg.nesterov:
-            g = ftz(identical_mul_add(cfg.momentum, b, g))  # 7.3c, FUSED
-        else:
-            g = b
-
-    var p_out = ftz(identical_mul_add(sc.neg_lr, g, p))  # S5, FUSED
-    return SgdElement(p_out, b, g)
+    # lane w605a: the seams S1 .. S5 are sequence/opt_torch_body.mojo `torch_sgd_element`, the ONE body this oracle,
+    # the compiled fit's op_opt and a bound optimizer's step share
+    var r = torch_sgd_element[False](p_in, g_in, buf_in, buf_initialized, cfg.momentum, sc.c_damp, cfg.weight_decay,
+                                     cfg.nesterov, sc.neg_lr)
+    return SgdElement(r[0], r[1], r[2])
 
 
 

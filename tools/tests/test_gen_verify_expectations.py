@@ -69,6 +69,17 @@ def test_text_contains_dtype_and_shape_follow_the_c_runner():
     assert any(x.startswith("    lane.expect_values.append(Float64(_bits64(UInt64(") for x in lines)  # the NaN
 
 
+def test_a_property_is_one_expectation_of_its_own():
+    # lane w701b (nn.init.sparse_): a range and each column's count of zeros, where the rule fixes no value
+    assert T.expectation_lines([{"name": "r", "column_zeros": 2}, {"name": "r", "range": [-7, 7]}], "f") == (
+        T.entry_lines("r", T.EXPECT_COLUMN_ZEROS, [2], 0, "", -1, None)
+        + T.entry_lines("r", T.EXPECT_RANGE, [-7, 7], 0, "", -1, None))
+    assert T.entry_origin(T.EXPECT_COLUMN_ZEROS, "independent") == "independent"
+    for bad in ({"name": "r", "range": [1]}, {"name": "r", "column_zeros": 2, "values": [0.0]}):
+        with pytest.raises(T.TableError, match="a property is one expectation of its own"):
+            T.expectation_lines([bad], "f")
+
+
 def test_a_malformed_expectation_refuses_the_table():
     with pytest.raises(T.TableError, match="no MOJOLEARN_DTYPE_ name"):
         T.expectation_lines([{"name": "x", "values": [1.0], "dtype": "Q99"}], "f")
@@ -166,6 +177,19 @@ def test_a_dlpack_array_marked_read_only_carries_the_mark_in_its_header_word():
     assert ", -11, " in marked and struct.pack("<q", 257).hex() + one in marked
     with pytest.raises(T.TableError, match="read_only"):
         T.array_line("lane", "arrays", dict(a, dlpack="written"), "x")
+
+
+def test_a_device_array_is_a_float32_vector_with_its_own_dtype_word():
+    # lane w703a: "device": true is core/verify_types.mojo VERIFY_ARRAY_DEVICE (-12), its bytes the plain words; anything
+    # but a float32 vector is refused
+    a = {"key": "grads0", "dtype": "F32", "rows": 2, "cols": 0, "data": [1.0, 2.0]}
+    line = T.array_line("call_0", "arrays", dict(a, device=True), "x")
+    assert ", -12, " in line and struct.pack("<2f", 1.0, 2.0).hex() in line
+    for wrong in (dict(a, device="cuda"), dict(a, device=True, dtype="F64"), dict(a, device=True, rows=1, cols=2)):
+        with pytest.raises(T.TableError, match="float32 vector"):
+            T.array_line("call_0", "arrays", wrong, "x")
+    with pytest.raises(T.TableError, match="of a method call"):
+        T.array_line("lane", "arrays", dict(a, device=True), "x")
 
 
 def test_an_after_call_states_its_own_expect_list():

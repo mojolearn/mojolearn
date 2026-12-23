@@ -1,7 +1,7 @@
 --- a/autograd/nn_optim.mojo
 +++ b/autograd/nn_optim.mojo
 @@ -676,13 +676,13 @@
-     a.p3 = s2
+     var a = Args()
      a.i1 = t
      a.i2 = cfg.flags
 -    a.f0 = lr
@@ -15,4 +15,4 @@
 +        var sc = nn_radam_scalars(cfg.f1, cfg.f2, t, lr + lr)  # SABOTAGE w701-optim2-rate-doubled: RAdam too
          a.f5 = sc[0]
          a.f6 = sc[1]
-         ex.launch[OP_NNO_RADAM](a, n)
+     a.i3 = 0 if cfg.kind == NN_OPT_RADAM else 1  # (read by the maximize kernel alone)

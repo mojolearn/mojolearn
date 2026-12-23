@@ -560,7 +560,30 @@ API_NOT_MEASURED = (
     ("mojolearn.*.from_pretrained", "a loader (disk-bound); the loaded model's compute is its family's lane"),
     ("mojolearn.*.load", "a loader (disk-bound); the loaded model's compute is its family's lane"),
     # (the `mojolearn.*.from_file` row left 2026-12-17 with the host-only classes that had it)
-    ("mojolearn.*.from_config", "a constructor from a config record; no compute"),
+    # lane w701b (2026-12-22): PyTorch's layer classes a Sequential is built from (core/schema/nn_sequential.json, each
+    # layer method's "declaration"), its loss classes and the two optimizers without a standalone step
+    # (training/optim_member.mojo: "specifications"): each records its arguments and has no forward or step of its own
+    *[("mojolearn." + _name, "a layer declaration for Sequential (PyTorch's class): it records the layer's arguments "
+       "and has no forward of its own; the layer's compute is the Sequential's fit and predict (neural/sequential-*)")
+      for _name in (
+          "Linear", "LazyLinear", "ReLU", "Sigmoid", "Tanh", "Softmax", "LogSoftmax", "Dropout", "Flatten",
+          "LazyConv1d", "LazyConv2d", "LazyConv3d", "ConvTranspose1d", "LazyConvTranspose1d", "LazyConvTranspose2d",
+          "LazyConvTranspose3d", "AdaptiveAvgPool1d", "AdaptiveAvgPool3d", "AdaptiveMaxPool1d", "MaxPool3d",
+          "AvgPool3d", "BatchNorm3d", "InstanceNorm1d", "InstanceNorm2d", "InstanceNorm3d", "GroupNorm", "RMSNorm",
+          "SiLU", "GELU", "Softplus", "Identity", "LeakyReLU", "ELU", "PReLU", "Mish", "Hardswish", "Hardsigmoid",
+          "ReLU6", "Hardtanh", "SELU", "CELU", "Softsign", "Tanhshrink", "LogSigmoid", "Hardshrink", "Softshrink",
+          "Threshold", "Softmin", "GLU", "LSTM", "GRU", "RNN", "MultiheadAttention", "TransformerEncoderLayer",
+          "TransformerDecoderLayer", "ZeroPad1d", "ZeroPad2d", "ConstantPad1d", "ConstantPad2d", "ReflectionPad1d",
+          "ReflectionPad2d", "ReplicationPad1d", "ReplicationPad2d", "PixelShuffle", "PixelUnshuffle")],
+    *[("mojolearn." + _name, "a loss specification for Sequential.configure (PyTorch's class): it records the loss's "
+       "settings and computes nothing; the loss runs inside the Sequential's fit (neural/sequential-*)")
+      for _name in (
+          "MSELoss", "CrossEntropyLoss", "BCEWithLogitsLoss", "HuberLoss", "TokenCrossEntropyLoss", "L1Loss",
+          "SmoothL1Loss", "NLLLoss", "KLDivLoss", "CTCLoss", "DiceLoss", "DiceCELoss", "BCELoss", "PoissonNLLLoss",
+          "SoftMarginLoss", "MultiLabelSoftMarginLoss", "HingeEmbeddingLoss", "MultiMarginLoss")],
+    *[("mojolearn." + _name, "an optimizer specification for Sequential.configure: it has no standalone step; its "
+       "update runs inside the Sequential's fit")
+      for _name in ("RAdam", "Adadelta")],
     ("mojolearn.*.parameter_registry", "a getter of the trainer's parameter names; no compute"),
     ("mojolearn.Distributed*", "multi-GPU, excluded from the single-GPU board (Andrew 2026-09-29, COVERAGE.md)"),
     ("mojolearn.PartitionedProgram", "multi-GPU program partition, excluded from the single-GPU board"),
@@ -631,6 +654,9 @@ API_NOT_MEASURED = (
     ("mojolearn.LearningRateTable", "a precomputed learning-rate table: call overhead, not a race (Andrew "
                                     "2026-11-17)"),
     ("mojolearn.*LR", "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)"),
+    # (torch.optim.lr_scheduler's three whose names do not end in LR)
+    *[("mojolearn." + _name, "learning-rate schedule: call overhead, not a race (Andrew 2026-11-17)")
+      for _name in ("CosineAnnealingWarmRestarts", "ReduceLROnPlateau", "ChainedScheduler")],
     ("mojolearn.ParamGroup", "an optimizer parameter-group record; no compute"),
     ("mojolearn.BatchFeed", "a batch supplier record; its compute is the training lane's"),
     ("mojolearn.BatchSource*", "a batch supplier record; its compute is the training lane's"),

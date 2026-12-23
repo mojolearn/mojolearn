@@ -221,7 +221,40 @@ def test_sequential_parameters_live() raises:
     _matched("identity.sequential-parameters-live.grad-scaler")
     _matched("identity.sequential-parameters-live.resident")
     _matched("identity.sequential-parameters-live.two-models")
+    # lane w605: the step where the parameters live (block coverage-c-w605: w605_kept_gradient_ignored,
+    # w605_state_get_skipped, w605_pack_back_skipped; the w600 arms moved onto the new body)
+    _matched("identity.sequential-parameters-live.sgd.device")
+    _matched("identity.sequential-parameters-live.adam-two-steps.device")
+    _matched("identity.sequential-parameters-live.two-optimizers.device")
+    _matched("identity.sequential-parameters-live.adam-state")
+    _matched("identity.sequential-parameters-live.adam-state.device")
+    _matched("identity.sequential-parameters-live.lamb")
     _matched("identity.sequential-compile-class-weight.ignore")
+
+
+def test_sequential_parameters_live_families() raises:
+    # lane w703 (core/schema/verify_lanes.d/nn_module_params.json): every optimizer family and parameter groups over a
+    # model's own parameters; arms of native_faults.checks block coverage-c-w703 (w703_bound_sgd_buffer_restarts,
+    # _adam_step_stuck, _seq_group_rate, _maximize_dropped, _lamb_bias_dropped, _adafactor_step_stuck,
+    # _radam_step_stuck), one a family
+    _matched("identity.sequential-parameters-live.sgd-two-parameters")
+    _matched("identity.sequential-parameters-live.adam-two-parameters")
+    _matched("identity.sequential-parameters-live.groups-maximize.device")
+    _matched("identity.sequential-parameters-live.rmsprop-groups")
+    _matched("identity.sequential-parameters-live.lamb-groups")
+    _matched("identity.sequential-parameters-live.adafactor-two-steps")
+    _matched("identity.sequential-parameters-live.radam-two-steps")
+    _matched("identity.sequential-parameters-live.radam-state")
+    _matched("identity.sequential-parameters-live.adadelta-two-steps")
+    _matched("identity.sequential-parameters-live.adadelta-maximize")
+    # lane w703a (block coverage-c-w703a): the clip over every group, the state in PyTorch's layout, a caller's device
+    # gradient
+    _matched("identity.sequential-parameters-live.max-norm-groups")
+    _matched("identity.sequential-parameters-live.square-state")
+    _matched("identity.sequential-parameters-live.square-state-load")
+    _matched("identity.sequential-parameters-live.square-state-adafactor")
+    _matched("identity.sequential-parameters-live.sgd.lent")
+    _matched("identity.sequential-parameters-live.grad-scaler.lent")
 
 
 def test_sequential_configure_objects() raises:
@@ -245,6 +278,11 @@ def test_optim_task_o() raises:
     # block coverage-c-w655 (w655_maximize_not_negated, w655_adam_decoupled_dropped,
     # w655_one_cycle_three_phase_dropped)
     _matched("identity.optim-maximize.rmsprop-centered")
+    # lane w703a: RAdam and Adadelta over arrays (arm w701_optim2_rate_doubled), LAMB's one clip over its groups (arm
+    # w703a_lamb_clip_per_group)
+    _matched("identity.optim-arrays.radam-two-steps")
+    _matched("identity.optim-arrays.adadelta-maximize")
+    _matched("identity.optim-arrays.lamb-groups")
     _matched("identity.optim-decoupled.adam")
     _matched("identity.native-schedule-series.onecycle_three_phase_hand")
 
@@ -353,6 +391,7 @@ def test_nn_init_functions() raises:
     _matched("identity.nn-init.orthogonal.wide")
     _matched("identity.nn-init.sparse.row")
     _matched("identity.nn-init.sparse.values")
+    _matched("identity.nn-init.sparse")  # lane w701b, arm w701b_init_sparse_extra_zero
     _matched("identity.nn-init.constant")
     _matched("identity.nn-init.ones")
     _matched("identity.nn-init.zeros")

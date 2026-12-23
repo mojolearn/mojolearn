@@ -38,6 +38,8 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.math import fma as _std_fma
 from std.memory import bitcast
 from core.lse_line import lse_line_max, lse_line_park_sum, lse_softmax_from_max
+# lane w605a: torch.optim.SGD / Adam / AdamW's one element body (op_opt and the standalone optimizers' oracle)
+from sequence.opt_torch_body import torch_sgd_element, torch_adam_element
 
 # TOMBSTONE: MOJOLEARN_NN42_INPUT_BIAS_FUSED (unmeasured opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-29-neural; code recoverable at c906dcaf57.
 # Restore: git apply experiments/removed/MOJOLEARN_NN42_INPUT_BIAS_FUSED.patch
@@ -995,36 +997,31 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
     var wd = a.f4
     if kind == OPT_SGD:
         # torch.optim.SGD: d_p = g + wd p; buf = mu buf + (1 - damp) d_p
-        # (buf = d_p on the first step); nesterov d_p = d_p + mu buf
-        if wd != Float32(0.0):
-            g = fma3(wd, p, g)
+        # (buf = d_p on the first step); nesterov d_p = d_p + mu buf.
+        # lane w605a: THE ONE BODY of the standalone optimizer and this fit
+        # (sequence/opt_torch_body.mojo; bits change on every column)
         var mu = a.f1
+        var started = step_no != 1
+        var buf0 = ld(a.p2, t) if mu != Float32(0.0) and started else Float32(0.0)
+        var r = torch_sgd_element[SEQ_FAST_FMA](p, g, buf0, started, mu, sub(Float32(1.0), f7), wd,
+                                                (a.i2 & 1) != 0, -lr)
         if mu != Float32(0.0):
-            var buf: Float32
-            if step_no == 1:
-                buf = g
-            else:
-                buf = fma3(mu, ld(a.p2, t), mul(sub(Float32(1.0), f7), g))
-            st(a.p2, t, buf)
-            if (a.i2 & 1) != 0:
-                g = fma3(mu, buf, g)
-            else:
-                g = buf
-        st(a.p0, t, fma3(-lr, g, p))
+            st(a.p2, t, r[1])
+        st(a.p0, t, r[0])
     elif kind == OPT_ADAM or kind == OPT_ADAMW:
-        # f5 = lr / (1 - beta1^t), f6 = sqrt(1 - beta2^t), both host scalars
-        if kind == OPT_ADAMW:
-            p = mul(p, sub(Float32(1.0), mul(lr, wd)))
-        elif wd != Float32(0.0):
-            g = fma3(wd, p, g)
+        # f5 = lr / (1 - beta1^t), f6 = sqrt(1 - beta2^t), both host scalars.
+        # lane w605a: THE ONE BODY of the standalone optimizer and this fit
+        # (sequence/opt_torch_body.mojo: contract seams O1 .. O14; bits change
+        # on every column). AdamW's 1 - lr wd and 1 - beta are the contract's
+        # host scalars, each one rounding, made here per element as before
         var b1 = a.f1
         var b2 = a.f2
-        var m = fma3(b1, ld(a.p2, t), mul(sub(Float32(1.0), b1), g))
-        var v = fma3(b2, ld(a.p3, t), mul(mul(sub(Float32(1.0), b2), g), g))
-        st(a.p2, t, m)
-        st(a.p3, t, v)
-        var denom = add(ftz(identical_div(ftz(identical_sqrt(v)), f6)), a.f3)
-        st(a.p0, t, fma3(-f5, ftz(identical_div(m, denom)), p))
+        var r = torch_adam_element[SEQ_FAST_FMA](
+            p, g, ld(a.p2, t), ld(a.p3, t), kind == OPT_ADAMW, wd, sub(Float32(1.0), mul(lr, wd)), b1,
+            sub(Float32(1.0), b1), b2, sub(Float32(1.0), b2), f6, a.f3, f5)
+        st(a.p2, t, r[1])
+        st(a.p3, t, r[2])
+        st(a.p0, t, r[0])
     elif kind == OPT_RMSPROP:
         # torch.optim.RMSprop: v = alpha v + (1 - alpha) g^2; centered:
         # gavg = alpha gavg + (1 - alpha) g, avg = sqrt(v - gavg^2) + eps,

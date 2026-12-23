@@ -76,4 +76,8 @@ comptime MODEL_EXPORT_PARAMS = 44
 # unit (it holds the tape) for the training functions' entry (training/fn_entry_nn2b.mojo _cross_entropy, its
 # sequence-table companion): sequence/sequence_ops_dispatch.mojo, autograd/ce_classes_call.mojo
 comptime SEQ_CROSS_ENTROPY = 45
-comptime MODEL_OPERATION_COUNT = 46
+# lane w605: a standalone optimizer's step of a Sequential's own parameters where they live (the model's training
+# session on a GPU column, params_ on the CPU column): sequence/model_live_device.mojo, sequence/model_live_host.mojo,
+# the one body sequence/model_live_step.mojo; the words sequence/module_params_words.mojo (LIVE_OP_OPEN / STEP)
+comptime MODEL_LIVE_STEP = 46
+comptime MODEL_OPERATION_COUNT = 47

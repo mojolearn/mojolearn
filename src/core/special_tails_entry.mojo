@@ -43,6 +43,7 @@ allocation of the result's words when no `out` is given); every element's work i
 across the host's cores or the device's threads. No state, no global: a second binary compiling this file holds
 nothing.
 """
+from core.device_write import DEVICE_ARRAY_BIT
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -294,6 +295,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
     var dst = a[_A_OUT]
     var loop_f32 = op < ST_SPECIAL_COUNT and len(present) > 0 and (arrays_f32 if any_array else scalars_f32)
     var out_f32 = loop_f32
+    var out_word = 0
     if dst != 0:
         var given = f5_rank_shape(q, _I_OUT_RANK, _I_OUT_EXTENTS)
         var with_out = shapes.copy()
@@ -302,7 +304,10 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         if not _same(joint, given):
             raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(given)
                         + " doesn't match the broadcast shape " + _np_shape(joint))
-        var out_dtype = q[_I_OUT_DTYPE]
+        # (lane w701b: a device tensor's word carries core/device_write.mojo DEVICE_ARRAY_BIT, handed to the compute
+        # entry below; only a GPU column is ever given one)
+        out_word = q[_I_OUT_DTYPE]
+        var out_dtype = out_word & ~DEVICE_ARRAY_BIT
         if out_dtype != MEMBER_F64 and out_dtype != MEMBER_F32:
             raise Error("TypeError: " + where + ": out must be a float64 or float32 array (dtype code "
                         + String(out_dtype) + ")")
@@ -336,7 +341,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         dst = f5_addr(fields[0])
     if n > 0:
         var addresses: List[Int] = [Int(plan.unsafe_ptr()), a[0], a[1], a[2], a[3], a[4], dst]
-        var ints: List[Int] = [n]
+        var ints: List[Int] = [n, out_word]
         _ = native_descriptor_call(compute, op, addresses, ints, List[Float64]())
     _ = len(plan)  # read by the compute entry through its address: named again past the call
     if a[_A_OUT] != 0:

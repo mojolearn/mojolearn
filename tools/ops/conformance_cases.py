@@ -1070,6 +1070,10 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             to = "block"
         elif key in DIRECT and (method is None or key in inputs):
             to = DIRECT[key]
+        elif method is not None and (method.get("arrays_named") or method.get("named") is True):
+            # the caller names this method's arrays (Sequential.load_state_dict's "0.weight": a mapping's tensors, one
+            # variadic declared array holding them all): the key is the caller's, the core's own names judge it
+            to = "block"
         elif lenient or method is None:
             # method None: a state whose class is the core's answer (taken by `states`), whose calls are not checked
             # by name (lane cases-fix, 2026-12-09: Program.run's `arrays`, DistributedProgram.fit's `targets`); every

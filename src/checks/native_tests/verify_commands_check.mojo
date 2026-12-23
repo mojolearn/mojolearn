@@ -30,7 +30,7 @@ from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR, VERIFY_KIND_FUN
 from core.verify_types import (
     VERIFY_EXPECT_VALUES, VERIFY_EXPECT_LEADING, VERIFY_EXPECT_TEXT, VERIFY_EXPECT_CONTAINS, VERIFY_EXPECT_DTYPE,
     VERIFY_EXPECT_SHAPE, VERIFY_EXPECT_FINITE, VERIFY_EXPECT_RANGE, VERIFY_EXPECT_ROWS_SUM, VERIFY_EXPECT_IN_SET,
-    VERIFY_EXPECT_ABSENT,
+    VERIFY_EXPECT_ABSENT, VERIFY_EXPECT_COLUMN_ZEROS,
 )
 # the expected answer of a verify test (2026-12-14: core/verify_run.mojo `_answer_check`, which replaced the oracle's
 # `_expect_check`)
@@ -323,6 +323,33 @@ def test_answer_member_checks() raises:
     two_public.append(_f32_field(String("b"), proba))
     require(_wrong(lane, scalars, two_public).find("no one output for ''") >= 0,
             "an expectation of '' read a call that answers two outputs")
+
+
+def test_answer_column_zeros() raises:
+    # lane w701b (nn.init.sparse_): each column of a matrix holds exactly the stated count of zeros; another count and a
+    # vector are refused
+    var values: List[Float32] = [0.0, 3.0, 2.0, 0.0, -1.0, 4.0]  # 3 x 2: one zero in each column
+    var data = List[UInt8](length=24, fill=UInt8(0))
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr()))
+    for i in range(24):
+        data[i] = src[i]
+    var fields = List[ResultArray]()
+    fields.append(ResultArray(String("result"), MEMBER_F32, 2, 3, 2, data^))
+    var lane = VerifyLane(String("f.zeros"), VERIFY_KIND_FUNCTION, String(""), False)
+    var none = List[Int]()
+    var one: List[Float64] = [1.0]
+    _expect(lane, String("result"), VERIFY_EXPECT_COLUMN_ZEROS, one, 0.0, String(""), -1, none)
+    var scalars = List[ResultArray]()
+    require(_wrong(lane, scalars, fields) == "", "a right answer was refused: " + _wrong(lane, scalars, fields))
+    lane.expect_values[0] = 2.0
+    require(_wrong(lane, scalars, fields).find("column 0 holds 1 zeros") >= 0, "a count of zeros off by one passed")
+    lane.expect_values[0] = 1.0
+    var vector = List[ResultArray]()
+    vector.append(_f32_field(String("result"), values))
+    require(_wrong(lane, scalars, vector).find("is no matrix") >= 0, "a vector passed for a matrix")
+    lane.tamper_answer = True
+    require(_wrong(lane, scalars, fields).find("answers no output named") >= 0,
+            "the answer tamper left a right answer right")
 
 
 def test_answer_absent_and_moved_extent() raises:

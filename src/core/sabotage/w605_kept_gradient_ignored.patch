@@ -1,0 +1,14 @@
+--- a/sequence/model_live_host.mojo
++++ b/sequence/model_live_host.mojo
+@@ -354,3 +354,3 @@
+             elif phase == LIVE_PHASE_GRADS_UP:
+-                _grads_copy(req, _addr(store, i, _B_G), True)
++                pass  # SABOTAGE w605-kept-gradient-ignored: grads_to_device keeps nothing (step_device steps zeros)
+             elif phase == LIVE_PHASE_GRADS_DOWN:
+--- a/sequence/model_live_device.mojo
++++ b/sequence/model_live_device.mojo
+@@ -497,3 +497,3 @@
+                 elif phase == LIVE_PHASE_GRADS_UP:
+-                    _host_in(store, ex, i, req)
++                    pass  # SABOTAGE w605-kept-gradient-ignored: grads_to_device keeps nothing
+                     ex.ctx.synchronize()

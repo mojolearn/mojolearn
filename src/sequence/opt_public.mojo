@@ -32,8 +32,9 @@ the CPU host binding serves the optimizers from it alone. No Python here."""
 from std.memory import unsafe_memcpy
 
 from sequence.exec_trait import Exec
-from sequence.ops import FP
+from sequence.ops import FP, Args, OP_COPY
 from sequence.ops_impl import adafactor_step_impl, lamb_step_impl, opt_step_impl
+from sequence.lamb_core import lamb_clip, lamb_table  # lane w703a: LAMB's clip over several groups
 
 comptime IP64 = MutPointer[Int64, MutUntrackedOrigin]
 
@@ -222,12 +223,13 @@ def _f64s(fp: List[Float64], lo: Int, hi: Int) raises -> List[Float64]:
     return out^
 
 
-def elementwise_step_host[E: Exec, NEG: Bool = False](mut ex: E, w: IP64, a: SeqStep, kind: Int, flags: Int,
-                                   fp: List[Float64]) raises -> Int:
+def elementwise_step_host[E: Exec, NEG: Bool = False, OPT2: Bool = False](
+    mut ex: E, w: IP64, a: SeqStep, kind: Int, flags: Int, fp: List[Float64]) raises -> Int:
     """The element-wise optimizers' per-call step (`opt_step_impl`) on host
     arrays: one tensor in place, several packed into one flat buffer and
     unpacked after. a.rest_a = [state1, state2, state3, scalars]. NEG: the
-    maximize=True variant (SO_STEP_MAXIMIZE; lane w661)."""
+    maximize=True variant (SO_STEP_MAXIMIZE; lane w661). OPT2: RAdam and
+    Adadelta (SO_STEP2; lane w703a)."""
     if a.dev:
         raise Error("sequence optimizer: this binding has no device-parameter step")
     if len(a.rest_a) != 4:
@@ -254,7 +256,7 @@ def elementwise_step_host[E: Exec, NEG: Bool = False](mut ex: E, w: IP64, a: Seq
         G = Int(gbuf.unsafe_ptr())
     var addrs: List[Int] = [P, G, a.rest_a[0], a.rest_a[1], a.rest_a[2], sc]
     var ip: List[Int] = [n, kind, flags, t, word(w, W_SC_T)]
-    _ = opt_step_impl[E, NEG](ex, addrs, ip, _f64s(fp, 0, 6))
+    _ = opt_step_impl[E, NEG, OPT2](ex, addrs, ip, _f64s(fp, 0, 6))
     if a.J > 1:
         scatter(pbuf, a.ps, a.sizes)
     _ = pbuf^
@@ -275,7 +277,8 @@ def lamb_offsets_of(sizes: List[Int]) -> List[Int]:
 def lamb_step_host[E: Exec](mut ex: E, w: IP64, a: SeqStep, fp: List[Float64]) raises -> Int:
     """LAMB's per-call step (`lamb_step_impl`) over the tensors packed into
     one flat buffer. a.rest_a = [exp_avg, exp_avg_sq, scalars]; fp = [lr,
-    beta1, beta2, eps, weight_decay, max_grad_norm]."""
+    beta1, beta2, eps, weight_decay, max_grad_norm (, the clip's coefficient
+    when it was taken over several groups: SO_LAMB_CLIP)]."""
     if a.dev:
         raise Error("LAMB: this binding has no device-parameter step")
     if len(a.rest_a) != 3:
@@ -295,6 +298,8 @@ def lamb_step_host[E: Exec](mut ex: E, w: IP64, a: SeqStep, fp: List[Float64]) r
         ip.append(offs[k])
     var f = _f64s(fp, 0, 6)
     f.append(Float64(word(w, W_SC_T)))
+    if len(fp) > 6:
+        f.append(fp[6])
     _ = lamb_step_impl(ex, addrs, ip, f)
     scatter(pbuf, a.ps, a.sizes)
     _ = pbuf^
@@ -428,14 +433,53 @@ def import_host(w: IP64, c: StateCopy) raises -> Int:
 # ---- the host binding's entries (one per public method; HostExec) -----------
 
 
-def seq_optimizer_step_on[E: Exec, NEG: Bool = False](mut ex: E, words: Int, addrs: List[Int], ip: List[Int],
-                                   fp: List[Float64]) raises -> Int:
+def seq_optimizer_step_on[E: Exec, NEG: Bool = False, OPT2: Bool = False](
+    mut ex: E, words: Int, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
     """An element-wise step on a binding without resident state.
-    ip = [J, dev, gk .., size .., kind, flags]. NEG: SO_STEP_MAXIMIZE (lane w661)."""
+    ip = [J, dev, gk .., size .., kind, flags]. NEG: SO_STEP_MAXIMIZE (lane w661). OPT2: SO_STEP2 (lane w703a)."""
     var a = SeqStep(addrs, ip)
     if len(a.rest_i) != 2:
         raise Error("sequence optimizer: a step requires the kind and the flags")
-    return elementwise_step_host[E, NEG](ex, words_ptr(words), a, a.rest_i[0], a.rest_i[1], fp)
+    return elementwise_step_host[E, NEG, OPT2](ex, words_ptr(words), a, a.rest_i[0], a.rest_i[1], fp)
+
+
+def seq_lamb_clip_on[E: Exec](mut ex: E, addrs: List[Int], ip: List[Int], fp: List[Float64]) raises -> Int:
+    """SO_LAMB_CLIP (lane w703a), on either column: LAMB's clip coefficient ||g|| / max_grad_norm (sequence/lamb_core.mojo
+    lamb_clip, the norm `lamb_core` takes over one group) over the J gradients of every parameter group of an optimizer.
+    addrs = [g_0 .. g_{J-1}, the answer's float32]; ip = [J, dev, size_0 .. size_{J-1}], dev not 0: the gradients are
+    the caller's device tensors (SO_DEV_CALLER), copied device to device; fp = [max_grad_norm]. One word is read back
+    (each group's step takes it as a host scalar). Returns the values read."""
+    if len(ip) < 2 or ip[0] < 1 or len(ip) != 2 + ip[0] or len(addrs) != ip[0] + 1 or len(fp) != 1:
+        raise Error("LAMB: a clip over groups requires J >= 1 gradients, their sizes, the answer and max_grad_norm")
+    var nt = ip[0]
+    var dev = ip[1] != 0
+    var sizes = List[Int](capacity=nt)
+    for j in range(nt):  # small-loop(the parameter tensors)
+        if ip[2 + j] < 1:
+            raise Error("LAMB: a gradient holds at least one value")
+        sizes.append(ip[2 + j])
+    var offs = lamb_offsets_of(sizes)
+    var n = offs[nt]
+    var tab = List[Float32]()
+    var nb = lamb_table(offs, tab)
+    var G = ex.alloc(n)
+    for j in range(nt):  # small-loop(the parameter tensors): one upload, or one device copy, each
+        if dev:
+            var c = Args()
+            c.p0 = FP(unsafe_from_address=addrs[j])
+            c.p1 = G + offs[j]
+            ex.launch[OP_COPY](c, sizes[j])
+        else:
+            ex.upload(G + offs[j], host_fp(addrs[j], "grads"), sizes[j])
+    var TAB = ex.alloc(len(tab))
+    ex.upload(TAB, FP(unsafe_from_address=Int(tab.unsafe_ptr())), len(tab))
+    var parts = ex.alloc(nb)
+    var nrm = ex.alloc(nt)
+    var scal = ex.alloc(1)
+    lamb_clip(ex, G, TAB, parts, nrm, scal, nt, nb, Float32(fp[0]))
+    ex.download(host_fp(addrs[nt], "answer"), scal, 1)
+    _ = len(tab)
+    return n
 
 
 def seq_lamb_step_on[E: Exec](mut ex: E, words: Int, addrs: List[Int], ip: List[Int],

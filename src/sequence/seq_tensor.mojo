@@ -130,6 +130,47 @@ def seq_tensor_alloc(n: Int, zero: Bool) raises -> Int:
     var buf = ctx.enqueue_create_buffer[DType.float32](n)
     if zero:
         buf.enqueue_fill(Float32(0.0))
+    # the fill is ordered before every later use on the one in-order
+    # context, so nothing here waits (lane fb15-sync-counts, 2026-11-18: the
+    # wait cost one cuStreamSynchronize per tensor: 3 per device LayerNorm
+    # forward (y, mean, rstd), 1 per `to_device`, whose upload waits anyway).
+    # An allocation failure raises from `enqueue_create_buffer` itself; a
+    # failed fill surfaces at the next wait on the context (every read of a
+    # resident tensor waits: download, copy, free).
+    return _place(buf^, n)
+
+
+def seq_tensor_adopt(address: Int, n: Int) raises -> Int:
+    """A handle over `n` floats of device memory the CALLER owns (a CUDA /
+    ROCm tensor given to an optimizer's step, lane w701b): a non-owning view,
+    nothing allocated or copied. The caller gives it back with
+    `seq_tensor_disown` before its call returns: the memory is only lent for
+    the call. Returns the handle (>= 1)."""
+    if n < 1 or address == 0:
+        raise Error("seq_tensor_adopt: a device address and n >= 1 floats")
+    return _place(DeviceBuffer[DType.float32](
+        sequence_ctx(), MutPointer[Float32, MutAnyOrigin](unsafe_from_address=address), n, owning=False), n)
+
+
+def seq_tensor_disown(handles: List[Int]) raises:
+    """Every `seq_tensor_adopt` handle of one call closed after ONE wait (a
+    queued launch may still use the memory). The non-owning view stays in its
+    closed slot, unread (`_tensor` refuses a slot of 0 floats), until the slot
+    is reused: dropping it frees nothing."""
+    if len(handles) == 0:
+        return
+    sequence_ctx().synchronize()
+    var pool = _pool()
+    var lock = _lock_of(pool)
+    shared_slot_lock(lock)
+    for k in range(len(handles)):  # small-loop(the call's tensors)
+        pool[].n[handles[k] - 1] = 0
+        pool[].computed[handles[k] - 1] = False
+    shared_slot_unlock(lock)
+
+
+def _place(var buf: DeviceBuffer[DType.float32], n: Int) raises -> Int:
+    """`buf` of `n` floats in a free slot of the pool (or a new one); its handle."""
     var pool = _pool()
     var lock = _lock_of(pool)
     shared_slot_lock(lock)
@@ -147,13 +188,6 @@ def seq_tensor_alloc(n: Int, zero: Bool) raises -> Int:
         pool[].n[h] = n
         pool[].computed[h] = False
     shared_slot_unlock(lock)
-    # the fill is ordered before every later use on the one in-order
-    # context, so nothing here waits (lane fb15-sync-counts, 2026-11-18: the
-    # wait cost one cuStreamSynchronize per tensor: 3 per device LayerNorm
-    # forward (y, mean, rstd), 1 per `to_device`, whose upload waits anyway).
-    # An allocation failure raises from `enqueue_create_buffer` itself; a
-    # failed fill surfaces at the next wait on the context (every read of a
-    # resident tensor waits: download, copy, free).
     return h + 1
 
 

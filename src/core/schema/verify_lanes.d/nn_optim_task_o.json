@@ -8,6 +8,27 @@
      {"method": "state_dict", "digest": true}],
    "expect": [{"name": "state.0.grad_avg", "values": [-1.0, 3.0], "atol": 0},
               {"name": "state.0.square_avg", "values": [2.0, 18.0], "atol": 0}]},
+  {"lane": "identity.optim-arrays.radam-two-steps", "profile": "identity",
+   "note": "Lane w703a: RAdam(lr=0.5, betas=(0.5, 0.75)) over the array p = [2, -1], two steps, g1 = [1, -2] and g2 = [0.5, 5] (torch/optim/radam.py _single_tensor_radam; rho_t is 1 and 1.857, neither step rectified: param.add_(exp_avg / (1 - beta1^t) x lr, alpha=-1)). Step 1: exp_avg = [0.5, -1], / 0.5: p1 = [1.5, 0]. Step 2: exp_avg = [0.5, 2], / 0.75: p2 = [1.5 - 1/3, 0 - 4/3] = [1.1666667, -1.3333333] to 1e-6. Tamper: the second gradient's first word.",
+   "estimator": "RAdam", "construct": {"lr": 0.5, "betas": [0.5, 0.75]}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [2.0, -1.0]}]},
+     {"method": "step", "inout": true, "as": "$s1", "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [2.0, -1.0]}, {"name": "grads", "dtype": "F32", "shape": [2], "values": [1.0, -2.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"key": "params", "ref": "$s1", "field": "params0"}, {"name": "grads", "dtype": "F32", "shape": [2], "values": [0.5, 5.0]}]}],
+   "expect": [{"name": "params0", "values": [1.1666666667, -1.3333333333], "atol": 1e-6}]},
+  {"lane": "identity.optim-arrays.adadelta-maximize", "profile": "identity",
+   "note": "Lane w703a: Adadelta(lr=0.5, rho=0.75, eps=2.25, maximize=True) over the array p = [2, -1], one step with g = [4, -4] (torch/optim/adadelta.py _single_tensor_adadelta: grad = -grad first; square_avg = 0.25 x 16 = 4, delta = sqrt(0 + 2.25) / sqrt(4 + 2.25) x (-g) = 0.6 x [-4, 4] = [-2.4, 2.4], param.add_(delta, alpha=-lr)): p = [2 + 1.2, -1 - 1.2] = [3.2, -2.2] to 1e-6; +g would give [0.8, 0.2]. Tamper: the gradient's first word.",
+   "estimator": "Adadelta", "construct": {"lr": 0.5, "rho": 0.75, "eps": 2.25, "maximize": true}, "fit": false, "calls": [
+     {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [2.0, -1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [2], "values": [2.0, -1.0]}, {"name": "grads", "dtype": "F32", "shape": [2], "values": [4.0, -4.0]}]}],
+   "expect": [{"name": "params0", "values": [3.2, -2.2], "atol": 1e-6}]},
+  {"lane": "identity.optim-arrays.lamb-groups", "profile": "identity",
+   "note": "Lane w703a: identity.sequential-parameters-live.lamb-groups over arrays: LAMB(lr=0.5, eps=1, weight_decay=0, max_grad_norm=1), groups [w = 2] at lr 0.5 and [b = -1] at lr 0.25, one step with [3] and [4]: one norm over every group (timm/optim/lamb.py _get_clip_grad_norm), 5, so g' = 0.6 and the update 0.6 / 1.6 = 0.375: w = 1.8125 to 1e-5 (the first parameter array is read back); its group's own norm gives 1.75. Tamper: the first loaded parameter.",
+   "estimator": "LAMB", "construct": {"lr": 0.5, "eps": 1.0, "weight_decay": 0.0, "max_grad_norm": 1.0}, "fit": false,
+   "make": [{"estimator": "ParamGroup", "construct": {"params": 1}}, {"estimator": "ParamGroup", "construct": {"params": 1, "lr": 0.25}}],
+   "calls": [
+     {"method": "bind_params", "values": [{"key": "groups", "refs": ["make:0", "make:1"]}], "arrays": [{"name": "params", "dtype": "F32", "shape": [1], "values": [2.0]}, {"name": "params", "dtype": "F32", "shape": [1], "values": [-1.0]}]},
+     {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [1], "values": [2.0]}, {"name": "params", "dtype": "F32", "shape": [1], "values": [-1.0]}, {"name": "grads", "dtype": "F32", "shape": [1], "values": [3.0]}, {"name": "grads", "dtype": "F32", "shape": [1], "values": [4.0]}]}],
+   "expect": [{"name": "params0", "values": [1.8125], "atol": 1e-5}]},
   {"lane": "identity.optim-decoupled.adam", "profile": "identity",
    "note": "Adam(lr=0.5, betas=(0.5, 0.75), eps=2.0, weight_decay=0.5, decoupled_weight_decay=True), one step on p = [1, -2], g = [2, -6]: AdamW's rule (torch/optim/adam.py, decoupled_weight_decay: the weights times 1 - lr wd, the gradient untouched), so exp_avg = (1 - b1) g = [1, -3] and exp_avg_sq = (1 - b2) g^2 = [1, 9]; the coupled rule would add wd p to g first ([2.5, -7]: exp_avg [1.25, -3.5]). Tamper: the gradient's first word.",
    "estimator": "Adam", "construct": {"lr": 0.5, "betas": [0.5, 0.75], "eps": 2.0, "weight_decay": 0.5, "decoupled_weight_decay": true}, "fit": false, "calls": [

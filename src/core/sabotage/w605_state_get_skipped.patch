@@ -1,0 +1,6 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3281,2 +3281,2 @@
+-    if slot[].live.handle != 0 and slot[].live.block_made and slot[].live.block_fresh:
++    if False:  # SABOTAGE w605-state-get-skipped: a state read never brings the block's state back
+         _live_state(slot, False)

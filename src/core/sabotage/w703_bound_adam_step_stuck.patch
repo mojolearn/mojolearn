@@ -1,0 +1,7 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4352,3 +4352,3 @@
+                             Float32(h.dampening if sgd else 0.0))
+-        var t = g.t + 1
++        var t = 1  # SABOTAGE w703-bound-adam-step-stuck: a bound Adam / AdamW corrects every step's bias as the first's
+         var lr32 = Float32(h.lr)

@@ -1032,13 +1032,24 @@ def expectation_lines(expect, where):
     VerifyLane expect_*), one entry per expectation with every per-entry list appended once, in the case's order. The
     form follows the C runner: a stated dtype is judged; a text (exact) or a contained text is judged INSTEAD of
     values (function_smoke.c `replay_case` continues past the values); else the values within the tolerance (0: the
-    same float64 bits); a stated shape is judged too (the C runner does not read it). A malformed expectation refuses
-    the table (TableError): a case the C runner can read is one this generator can."""
+    same float64 bits); a stated shape is judged too (the C runner does not read it). A verify test's own expectation
+    (core/schema/verify_lanes.d) may state a property INSTEAD of values where the method's rule fixes no value (lane
+    w701b, nn.init.sparse_: which rows are zeroed is a random stream's): "range" [lo, hi], every element in it, or
+    "column_zeros" k, exactly k zeros in each column. A malformed expectation refuses the table (TableError): a case the
+    C runner can read is one this generator can."""
     lines = []
     for x in expect:
         if not isinstance(x, dict) or not isinstance(x.get("name"), str):
             raise TableError("%s: an expectation is {name, values | text | contains, tolerance, dtype, shape}" % where)
         form, values, text = 0, [], ""
+        stated = [k for k in ("range", "column_zeros") if k in x]
+        if stated:
+            if len(x) != 2 or (stated[0] == "range" and len(x["range"]) != 2):
+                raise TableError("%s: a property is one expectation of its own: {name, range: [lo, hi]} or {name, "
+                                 "column_zeros: k}" % where)
+            lines += entry_lines(x["name"], EXPECT_RANGE if stated[0] == "range" else EXPECT_COLUMN_ZEROS,
+                                 list(x["range"]) if stated[0] == "range" else [x["column_zeros"]], 0, "", -1, None)
+            continue
         if "dtype" in x:
             if x["dtype"] not in EXPECT_DTYPE_CODES:
                 raise TableError("%s: expectation %s states dtype %r, which is no MOJOLEARN_DTYPE_ name here" % (
@@ -1115,6 +1126,8 @@ MEMBER_DTYPE_CODES = {w: DTYPE_CODES[w] for w in ("F32", "F64", "I32", "I64", "U
                                                    "TEXT", "BOOL")}
 #: an output the call answers under no name (core/verify_types.mojo VERIFY_EXPECT_ABSENT: the same number)
 EXPECT_ABSENT = 1024
+#: lane w701b: each column's count of zeros (core/verify_types.mojo VERIFY_EXPECT_COLUMN_ZEROS: the same number)
+EXPECT_COLUMN_ZEROS = 2048
 #: VerifyLane.expect_calls' word of a fitted attribute's entry (core/verify_types.mojo VERIFY_CALL_ATTRIBUTES)
 VERIFY_CALL_ATTRIBUTES = -2
 #: audit w684a: VerifyLane.expect_calls' word of an entry of a function lane's AFTER call k is VERIFY_CALL_AFTER - k
@@ -2131,6 +2144,14 @@ def array_line(owner, attr, a, where):
                 where, a.get("key"), ", ".join(sorted(DLPACK_DTYPES))))
         raw = struct.pack("<q", DTYPE_CODES[a["dtype"]] + (256 if a["dlpack"] == "read_only" else 0)) + raw
         word = -11
+    elif "device" in a:
+        # lane w703a: "device": true, core VERIFY_ARRAY_DEVICE -12: a method call's float32 vector handed as a DLPack
+        # tensor on the library's GPU, as a framework's gradient arrives (core/verify_run.mojo `_lend_in`)
+        if (a["device"] is not True or a.get("dtype") != "F32" or "strides" in a or len(shape) != 1 or not raw
+                or attr != "arrays" or owner == "lane"):
+            raise TableError("%s: array %s: \"device\": true takes a float32 vector of a method call" % (
+                where, a.get("key")))
+        word = -12
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
         # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
         owner, attr, mojo_string(a["key"]),
@@ -3560,7 +3581,7 @@ _INDEPENDENT_WORDS = ("scikit-learn", "sklearn", "scipy", "numpy", "statsmodels"
 #: an entry's forms that state a value (numbers or a text) and those that state a property of the method's definition
 #: (a range, rows summing to a value, the members of a set: independent of this library's output by construction)
 _VALUE_FORMS = EXPECT_VALUES | EXPECT_LEADING | EXPECT_TEXT | EXPECT_CONTAINS
-_PROPERTY_FORMS = EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET
+_PROPERTY_FORMS = EXPECT_RANGE | EXPECT_ROWS_SUM | EXPECT_IN_SET | EXPECT_COLUMN_ZEROS
 #: the reasons an estimator lane carries no member case's expectation (`member_join`), by their first words, as the
 #: listing counts them
 _JOIN_KINDS = (("its digest is the fitted state", "fitted-state digest"),

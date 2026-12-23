@@ -1,0 +1,10 @@
+--- a/training/module_live_params.mojo
++++ b/training/module_live_params.mojo
+@@ -349,6 +349,6 @@
+ def module_live_relaid(live: ModuleLive, j: Int) -> Bool:
+     """Whether PyTorch lays tensor j out otherwise than the model stores it (its layout blocks)."""
+-    return live.block_at[j + 1] > live.block_at[j]
++    return False  # SABOTAGE w703a-state-layout-stored: a model's optimizer answers and reads its state as the model stores it
+
+
+ def module_live_torch_dims(live: ModuleLive, j: Int) -> List[Int]:

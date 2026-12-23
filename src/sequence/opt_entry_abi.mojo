@@ -19,6 +19,11 @@ arguments as plain words (sequence/opt_public.mojo documents them):
     SO_IMPORT          seq_optimizer_import   (as SO_EXPORT)
     SO_CLOSE           seq_optimizer_close    p = [words, handles, nh]
     SO_STEP_MAXIMIZE   seq_optimizer_step     (as SO_STEP; maximize=True, the gradient negated in the kernel)
+    SO_STEP2           seq_optimizer_step     (as SO_STEP: RAdam and Adadelta, their own two kernels)
+    SO_STEP2_MAXIMIZE  seq_optimizer_step     (SO_STEP2 with maximize=True)
+    SO_LAMB_CLIP       seq_lamb_clip          a = [g_0 .. g_{J-1}, answer float32], p = [words, handles, J, dev, size ..],
+                                              f = [max_grad_norm]: LAMB's coefficient over every group's gradients; each
+                                              group's SO_LAMB_STEP then takes it as its seventh scalar
 
 The result is the entry's count. The caller owns every buffer until the
 synchronous call returns; nothing is retained and no Python object crosses.
@@ -41,7 +46,16 @@ comptime SO_CLOSE = 7
 #: kernel's register, on every column). The member picks the code once, at construction, so a minimizing step's
 #: dispatch is SO_STEP's as before and pays nothing.
 comptime SO_STEP_MAXIMIZE = 8
-comptime SO_OP_COUNT = 9
+#: lane w703a: RAdam and Adadelta over arrays (autograd/nn_optim.mojo nn_opt2_step, the fit's step), chosen at
+#: construction as SO_STEP_MAXIMIZE is, so SO_STEP's dispatch and kernel are as before; LAMB's clip over several groups
+comptime SO_STEP2 = 9
+comptime SO_STEP2_MAXIMIZE = 10
+comptime SO_LAMB_CLIP = 11
+comptime SO_OP_COUNT = 12
+#: lane w701b: a step's `dev` word (p[3]; 0 host arrays, 1 resident tensors by handle): the parameters and gradients are
+#: DEVICE ADDRESSES of the caller's own CUDA / ROCm tensors, in order; the state stays the optimizer's. SO_LAMB_CLIP's
+#: is the same word (0 or SO_DEV_CALLER)
+comptime SO_DEV_CALLER = 2
 
 
 def seq_opt_rest(p: List[Int], first: Int) raises -> List[Int]:

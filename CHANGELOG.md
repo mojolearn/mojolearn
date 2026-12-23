@@ -48,8 +48,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   never changes in place (`dlpack_lend` of an R vector, a Lean value, a Rust shared slice), is refused in every language.
 - `mojolearn.nn.init`'s functions fill a contiguous float32 tensor on a CUDA or ROCm GPU where it lies, as PyTorch's do:
   a PyTorch, CuPy or MAX tensor in Python (which returns the tensor itself), its DLPack tensor in every other language
-  (synchronize the producer's stream first). Every other function that writes an array, and an optimizer's parameters,
-  take host arrays and refuse a device tensor in words: the call would have written a host copy.
+  (synchronize the producer's stream first). `out=` of the `mojolearn.special`, `mojolearn.fft` and
+  `spatial.distance.cdist` / `pdist` functions and `clip_grad_norm_`'s gradients are written on the device the same way.
+- An optimizer takes its parameters and gradients as CUDA or ROCm tensors: `Adam([p])`, `step([g])`, `zero_grad` and
+  `add_param_group` read and write them on the GPU. One call's tensors are all on the device or all on the host.
+  `step_accumulated`, the replica steps, `GradScaler` and `params_to_device` take host arrays and refuse a device
+  tensor in words; so does an optimizer constructed with `amsgrad=True`, and `Adafactor` in `fast`.
+- A function given `out` returns that array in Python, as SciPy does (`special.expit(x, out=out)` returned None).
 
 ### Sequential(layer, layer, ...) in every language
 
@@ -276,6 +281,46 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `loss_and_grads` returns it (`loss, g = model.loss_and_grads(X, y); opt.step(g)`); per-tensor gradients are
   refused. Iterating `parameters()` yields read-only copies taken at the call; a copy given to an optimizer as an
   array raises instead of being stepped.
+- **On a GPU, an optimizer given `model.parameters()` steps the model where its parameters live.** The step runs in
+  the model's own library on its training-session device buffers, with the optimizer's state (momentum, Adam's
+  moments, the step count) kept there between steps: a step from a device gradient moves nothing between the host and
+  the GPU and allocates nothing (the same kernels, and the same launches, as the model's own `train_step` optimizer
+  step). A device gradient is a CUDA or ROCm array on the library's GPU given to `step` (a PyTorch tensor through
+  DLPack), or the gradient `grads_to_device` put there for `step_device()`; a host gradient is copied to the GPU
+  once per step. Before, every bound step on a GPU copied the whole model to the GPU and back. A gradient on another
+  device than the model's is refused in words. All twelve optimizers and `GradScaler` (unscale, then step) take
+  this form; several optimizers over one model and one optimizer over several models too. `params_to_device` /
+  `params_to_host` of a bound optimizer now open and settle the model's session (it keeps no copy of the
+  parameters); its `param_device` is refused in words (read the model's own `parameters()` instead). The CPU library
+  runs the same body on the model's own arrays, so both give the same bits. A step with `max_norm` makes no wait of
+  its own on the GPU (the clip's scale is applied there; `total_norm` is read after the step).
+- **SGD, Adam and AdamW have one element update.** The model's own `fit` / `train_step` optimizer, an optimizer given
+  `model.parameters()` and the optimizer over arrays compute the same update word for word (PyTorch's rule: L2 weight
+  decay into the gradient, AdamW's decay on the parameter, bias corrections as step scalars, `eps` outside the square
+  root, the momentum buffer started as the first gradient), so an optimizer over `model.parameters()` steps exactly
+  as the same optimizer over arrays (the same bias corrections too). Bits change on every device together for the
+  compiled fit's SGD with momentum, Adam and AdamW (which of each moment's two products is rounded before the sum).
+- **Every language: `module=model` takes one model** where it took a list, and **`groups=`** takes parameter groups
+  over the models as `ParamGroup` specifications (`params` the group's count of tensors, model after model, and its
+  own options), the form of PyTorch's `param_groups` for the languages without dictionaries. Every optimizer steps its
+  groups where the model's parameters live, each group with its own learning rate, options, `maximize` and step count;
+  over a model `step_device`, `step_accumulated` and `grads_to_device` take groups too.
+- **`RAdam` and `Adadelta` step a model**: `optim.RAdam(model.parameters())` (every language: `module=model`), with
+  `state_dict`, `load_state_dict`, parameter groups and `maximize`, by the update `Sequential.fit` uses. Made without
+  parameters they stay `Sequential.configure`'s settings. They step float32 parameter arrays in place too, as every
+  other optimizer.
+- **An optimizer over a model answers and takes its state in PyTorch's layout**: a linear layer's buffers are
+  `(out, in)`, Adafactor's `row_var` and `col_var` are PyTorch's, told by the layer's kind, so a PyTorch optimizer's
+  saved state loads as it is, a square layer's included. A buffer of another shape is refused in words. Before, the
+  buffers were in the model's stored `(in, out)`.
+- **`max_norm` over a model clips as the array optimizers do** (each tensor's norm, then the norm of the norms, in the
+  optimizer contract's order), so a clipped step over `model.parameters()` has the bits of the same step over arrays.
+- **LAMB's `max_grad_norm` is one norm over every parameter group**, as timm's: a grouped LAMB clipped each group by
+  its own norm, over arrays and over a model. Bits change for a grouped LAMB whose gradient is clipped.
+- `max_norm` given through `GradScaler.step` or `step_all_reduce` to an optimizer whose step takes none (every one but
+  SGD, Adam and AdamW) is refused in words; it was ignored.
+- A read-only GPU gradient is read by a step over a model; only a step that writes the gradient (`max_norm`,
+  `GradScaler`) refuses it.
 - **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
   PyTorch's arguments.
 - **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).

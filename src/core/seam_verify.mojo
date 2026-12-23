@@ -11,11 +11,15 @@ steps the prep unit since lane seams, the socket the meta unit).
                             cross-vendor verify lane (core/verify_run.mojo `_peer_knock`)
   seam_meta_iterimp_nested_plan  x_prep/meta_iterimp_owner.mojo `meta_iterimp_nested_plan` (lane iterimp-save,
                             2026-12-10): once per loaded IterativeImputer with step states (core/member_meta_archive.mojo
-                            `_load_member`); the save reads its steps through `seam_meta_iterimp_steps`"""
+                            `_load_member`); the save reads its steps through `seam_meta_iterimp_steps`
+  seam_verify_lend          sequence/verify_lend_run.mojo `verify_lend` (lane w703a): once to make and once to free
+                            each device array a verify lane hands to a call (core/verify_run.mojo `_LentArrays`); a
+                            split build asks the evidence unit"""
 from core.member_abi import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps
 from x_prep.meta_iterimp_owner import meta_iterimp_steps, meta_iterimp_nested_plan
 from training.cross_vendor_socket_run import cross_socket_open
+from sequence.verify_lend_run import verify_lend
 
 
 @always_inline
@@ -31,3 +35,8 @@ def seam_meta_iterimp_nested_plan(state: Int) raises -> MemberPlan:
 @always_inline
 def seam_cross_socket_open(host: String, port: Int, timeout: Float64, listening: Bool) raises -> Int:
     return cross_socket_open(host, port, timeout, listening)
+
+
+@always_inline
+def seam_verify_lend(source: Int, n: Int, handle: Int, lent: MutPointer[Int, MutUntrackedOrigin]) raises:
+    verify_lend(source, n, handle, lent)

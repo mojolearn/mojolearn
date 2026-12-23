@@ -202,16 +202,25 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from sequence.fit_loop_words import FIT_LOOP_MARK, fit_loop_words, fit_loop_ms_words
 from sequence.xseq_neural_run import XseqNeuralEntry, xseq_neural_run_call
 from sequence.neural_model_ops import MODEL_IMPORT_PARAMS, MODEL_EXPORT_PARAMS  # the leaf (split-stack-nn)
+from sequence.neural_model_ops import MODEL_LIVE_STEP  # lane w605 (the leaf)
 from sequence.perf3_seq_resident_words import seq_resident_token, seq_resident_owner_died
 # lane w600 (S1), w600a: the protocol by which a standalone optimizer steps this model's own parameters in place
-# (`_params_live`); the words are a leaf both units import (the optimizer's code is never compiled here)
+# (`_params_live`); the words are a leaf both units import (the optimizer's code is never compiled here). Lane w605:
+# the step itself runs in this model's library (OPEN / STEP / SETTLE, forwarded to the model entry's MODEL_LIVE_STEP)
 from sequence.module_params_words import (
     LIVE_QUERY, LIVE_OP_LAYOUT, LIVE_OP_VIEW, LIVE_OP_DONE, LIVE_W_OP, LIVE_W_ANSWER, LIVE_W_SHAPES, LIVE_W_CAPACITY,
     LIVE_WORDS, LIVE_A_PARAMS, LIVE_A_COUNT, LIVE_A_KEY, LIVE_A_TENSORS, LIVE_SHAPE_HEAD,
 )
+from sequence.module_params_words import (
+    LIVE_OP_OPEN, LIVE_OP_STEP, LIVE_OP_SETTLE, LIVE_WORDS_VIEW, LIVE_W_REQUEST, LIVE_W_REQUEST_COUNT,
+    LIVE_W_FLOATS, LIVE_W_FLOATS_COUNT, LIVE_A_OWNER, LIVE_A_TOKEN, LIVE_PHASE_STEP, LS_PHASE, LS_HEAD, LS_M_OWNER,
+    LS_M_TOKEN, LS_M_N, LS_M_KEY, LIVE_PHASE_RELEASE,
+)
 # lane w600a: the native layout of each parameter tensor (the shapes and offsets the compiled fit's Adafactor reads,
 # autograd/model_execution.mojo model_fit_setup, which imports the same three: no module added to this closure)
 from autograd.weight_import import WI_LAYOUT_NATIVE, _expected, _slot_offset, _slots
+from autograd.weight_import import wi_torch_blocks  # lane w703a: an optimizer's tensors in PyTorch's layout
+from sequence.module_params_words import LIVE_BLOCK_WORDS
 # lane w677 (S6): state_dict's PyTorch names, order and shapes (the plan, `_key_plan`)
 from autograd.weight_import import WI_LAYOUT_TORCH, WI_MAX_SLOTS, wi_shape_str
 from core.result_array import RESULT_DTYPE_TEXT
@@ -824,13 +833,17 @@ def _session_end(slot: _SlotP, entry: XseqNeuralEntry, write: Bool) raises:
     slot[].session_count = 0
     slot[].session_devices.clear()  # lane driver-gaps: the session's plan goes with it (the store frees its state)
     slot[].session_shards = 0
-    var settle = (write and len(slot[].params) == count and len(slot[].moment) == count
-                  and len(slot[].variance) == count)
+    # lane w605: the parameters settle whenever params_ has the session's length; the optimizer buffers only when the
+    # model has them (a session a bound optimizer opened on a model never fitted or stepped by train_step holds zero
+    # buffers there: nothing of them is the model's, and the store skips a 0 address). Before w605 a session always
+    # came from train_step, whose PACK makes all three of one length, so its settle is unchanged
+    var settle = write and len(slot[].params) == count
     var addresses: List[Int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
     if settle:
         addresses[2] = Int(slot[].params.unsafe_ptr())
-        addresses[4] = Int(slot[].moment.unsafe_ptr())
-        addresses[5] = Int(slot[].variance.unsafe_ptr())
+        if len(slot[].moment) == count and len(slot[].variance) == count:
+            addresses[4] = Int(slot[].moment.unsafe_ptr())
+            addresses[5] = Int(slot[].variance.unsafe_ptr())
         if len(slot[].fit_state) == FIT_STATE_WORDS:
             # amp-fix: the training state, where the store writes the scaler's words the session kept on the device
             # (sequence/model_train_session_device.mojo `_amp_settle`; nothing for a model without the scaler)
@@ -952,11 +965,8 @@ def _transform(slot: _SlotP, call: _CallP) raises:
         _admit(slot, call)
         return
     var query = call[].block
-    if query == LIVE_QUERY:
-        # lane w600 (S1): a standalone optimizer's export / import of this model's parameters (one compare for every
-        # other layer method, compile, add or layers call)
-        _params_live(slot, call)
-        return
+    # (lane w605: LIVE_QUERY is routed by `_sequential_member` before the settle; the compare that was here could no
+    # longer be reached and is gone)
     var o = _options(call)
     var words = List[Float64](capacity=o[1])
     if o[1] > 0:
@@ -1943,6 +1953,11 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
         _session_end(slot, entry, True)
     var continuing = False
     var token = 0
+    if slot[].session_token != 0 and not (len(slot[].fit_state) == FIT_STATE_WORDS and slot[].fit_state[FS_VALID] == 1):
+        # lane w605: a session a bound optimizer opened on a model with no training state (never fitted or stepped
+        # by train_step) holds no optimizer state of the model's own: it settles, and this step opens the model's
+        # session with its training state as before (one download, once; one compare a step otherwise)
+        _session_end(slot, entry, True)
     if slot[].session_token != 0:
         if slot[].session_count == n_params:
             continuing = True
@@ -2843,9 +2858,9 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     method that is not a step). The optimizer's own call holds this state's lock for the whole step (the C root's
     `_call_locks`: an optimizer's calls lock the states it holds), so params_ does not move between the VIEW, the step
     that writes it in place and the DONE.
-      LAYOUT (once, at bind): params_' address and length, the layout key, and per tensor its offset, rank and dims in
-             the model's own layout (`_expected(..., WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's
-             Adafactor and LAMB read: the same storage, the same tensor boundaries), in state_dict order.
+      LAYOUT (once, at bind): params_' address and length, the layout key, and per tensor its offset, rank, dims and
+             PyTorch layout blocks (`wi_torch_blocks`), the dims in the model's own layout (`_expected(...,
+             WI_LAYOUT_NATIVE)` and `_slot_offset`, what the compiled fit's Adafactor and LAMB read: the same storage, the same tensor boundaries), in state_dict order.
       VIEW   (per step): params_' address and length and the layout key. NOTHING IS COPIED: the step writes params_
              in place, exactly the storage `fit`, `train_step` and `apply_gradients` update.
       DONE   (per step, after the write): the resident weight token renewed, so the next predict uploads the new
@@ -2854,20 +2869,40 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     description, never over parameters), no allocation, no transfer. A float64 or float16 model is refused in words:
     the standalone optimizers step float32 storage only, as for arrays (the compiled fit trains those dtypes)."""
     var o = _options(call)
-    if o[1] < LIVE_WORDS:
+    if o[1] < LIVE_WORDS_VIEW:
         raise Error("RuntimeError: mojolearn core: the live parameter call packed " + String(o[1]) + " words, not "
-            + String(LIVE_WORDS))
+            + String(LIVE_WORDS_VIEW))
     var w = _F64P(unsafe_from_address=o[0])
     var op = Int(w[LIVE_W_OP])
     var answer = _I64P(unsafe_from_address=Int(w[LIVE_W_ANSWER]))
+    if op == LIVE_OP_SETTLE:
+        # lane w605: params_to_host(): the training session's parameters into params_ (one download; nothing when
+        # the model holds no session)
+        _settle(slot, _entry(call))
+        return
+    if op == LIVE_OP_LAYOUT or op == LIVE_OP_VIEW or op == LIVE_OP_DONE:
+        # these read or renew params_ itself: a held training session settles first (as every method but the steps)
+        _settle(slot, _entry(call))
+        if slot[].w_session != 0:
+            _wide_settle(slot)
     if op == LIVE_OP_DONE:
         slot[].token = seq_resident_token()
+        return
+    if op == LIVE_OP_STEP and _live_phase(w, o[1]) == LIVE_PHASE_RELEASE:
+        # lane w605a: the optimizer's block released in this model's library whatever the model has become since
+        # (another dtype, no parameters, other layers): nothing of the model is read, checked or settled
+        _live_entry(slot, call, op, w, answer, Int64(0))
         return
     if slot[].wide != MEMBER_F32:
         raise Error("TypeError: an optimizer given model.parameters() steps a float32 Sequential's parameters in "
             + "place; this model is " + wide_dtype_name(slot[].wide) + ": train it with configure and fit or "
             + "train_step, which run in " + wide_dtype_name(slot[].wide) + ", or call .to(dtype='float32') first")
     if not slot[].has_params:
+        if op == LIVE_OP_OPEN or op == LIVE_OP_STEP:
+            # lane w605: an optimizer bound to this model's tensors steps it; it has none now (re-created by
+            # compile without parameters): the words of a changed model (training/module_live_params.mojo)
+            raise Error("RuntimeError: Sequential: the model an optimizer was bound to has no parameters now; make "
+                + "a new optimizer over model.parameters()")
         # no parameters yet (a model not fitted, stepped or loaded): the optimizer binds at its first step and refuses
         # that step in its own words if the model still has none (training/module_live_params.mojo)
         answer[LIVE_A_PARAMS] = Int64(0)
@@ -2884,6 +2919,12 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
     answer[LIVE_A_COUNT] = Int64(len(slot[].params))
     answer[LIVE_A_KEY] = (h >> 1).cast[DType.int64]()
     if op == LIVE_OP_VIEW:
+        return
+    if op == LIVE_OP_OPEN or op == LIVE_OP_STEP:
+        if o[1] < LIVE_WORDS:
+            raise Error("RuntimeError: mojolearn core: the live step call packed " + String(o[1]) + " words, not "
+                + String(LIVE_WORDS))
+        _live_entry(slot, call, op, w, answer, answer[LIVE_A_KEY])
         return
     if op != LIVE_OP_LAYOUT:
         raise Error("RuntimeError: mojolearn core: unknown live parameter operation " + String(op))
@@ -2903,14 +2944,104 @@ def _params_live(slot: _SlotP, call: _CallP) raises:
         if _is_buffer(entry) or (entry.part != _PART_WHOLE and entry.part != 0):
             continue
         var dims = _expected(spec, entry.layer, entry.slot, WI_LAYOUT_NATIVE)
-        if needed + LIVE_SHAPE_HEAD + len(dims) <= capacity:
+        # lane w703a: how PyTorch lays the tensor out (THE LAYOUT WORD of sequence/module_params_words.mojo), from the
+        # layer's kind: the optimizer's state_dict answers and takes its buffers so, a square weight like any other
+        var blocks = wi_torch_blocks(spec, entry.layer, entry.slot)
+        var words = LIVE_SHAPE_HEAD + len(dims) + len(blocks)
+        if needed + words <= capacity:
             sh[needed] = _slot_offset(spec, entry.layer, entry.slot)
             sh[needed + 1] = len(dims)
+            sh[needed + 2] = len(blocks) // LIVE_BLOCK_WORDS
             for k in range(len(dims)):  # small-loop(the tensor's rank)
                 sh[needed + LIVE_SHAPE_HEAD + k] = dims[k]
-        needed += LIVE_SHAPE_HEAD + len(dims)
+            for k in range(len(blocks)):  # small-loop(at most two layout blocks)
+                sh[needed + LIVE_SHAPE_HEAD + len(dims) + k] = blocks[k]
+        needed += words
         tensors += 1
     answer[LIVE_A_TENSORS] = Int64(tensors) if needed <= capacity else Int64(-needed)
+
+
+def _live_entry(slot: _SlotP, call: _CallP, op: Int, w: _F64P, answer: _I64P, key: Int64) raises:
+    """lane w605 (sequence/module_params_words.mojo THE STEP IN THE MODEL'S OWN LIBRARY): LIVE_OP_OPEN / LIVE_OP_STEP
+    forwarded to this model's entry (MODEL_LIVE_STEP: sequence/model_live_device.mojo on a GPU column, the session
+    opened or continued there; sequence/model_live_host.mojo on the CPU column, params_ in place), with the session's
+    words as a train_step sends them: the held session continued (a planned one, or one of another parameter count,
+    settled first: a step on one device), else a new token. A STEP is refused when this model's float count or layout
+    key is not the one its optimizer was bound under. Per call: the kept address and word lists refilled in place (no
+    allocation after the first call), one model-entry call, no transfer here."""
+    var n = len(slot[].params)
+    var entry = _entry(call)
+    var req = 0
+    var req_n = 0
+    # lane w605a: only OPEN and the STEP phase touch the model's session (open, continue, or settle one of another
+    # plan or count first); a state read or write, a gradient's move and the block's release read the block only, so
+    # they never settle the model (a state_dict after steps downloads the optimizer's state, not the parameters)
+    var phase = _live_phase(w, LIVE_WORDS) if op == LIVE_OP_STEP else -1
+    var stepping = op == LIVE_OP_OPEN or phase == LIVE_PHASE_STEP
+    if op == LIVE_OP_STEP:
+        req = Int(w[LIVE_W_REQUEST])
+        req_n = Int(w[LIVE_W_REQUEST_COUNT])
+        if req == 0 or req_n < LS_HEAD + LS_M_KEY + 1:
+            raise Error("RuntimeError: mojolearn core: the live step call names no request")
+        var rq = _I64P(unsafe_from_address=req)
+        if phase == LIVE_PHASE_RELEASE:
+            n = Int(rq[LS_HEAD + LS_M_N])  # the model entry checks the request's first model by its own count
+        elif Int(rq[LS_HEAD + LS_M_N]) != n or rq[LS_HEAD + LS_M_KEY] != key:
+            raise Error("RuntimeError: Sequential: the parameters of the model an optimizer was bound to are no "
+                + "longer its tensors (" + String(n) + " values now, " + String(Int(rq[LS_HEAD + LS_M_N]))
+                + " then: its layers or its input width changed); make a new optimizer over model.parameters()")
+    if stepping and slot[].session_token != 0 and (len(slot[].session_devices) > 0 or slot[].session_shards != 0
+                                                   or slot[].session_count != n):
+        _session_end(slot, entry, True)
+    var continuing = slot[].session_token != 0
+    var token = slot[].session_token if continuing else seq_resident_token()
+    if op == LIVE_OP_STEP:
+        # the request's first model is this one: its owner word and session token, written into the optimizer's
+        # request (its scratch, refilled every call)
+        var rq = _I64P(unsafe_from_address=req)
+        rq[LS_HEAD + LS_M_OWNER] = Int64(Int(slot))
+        rq[LS_HEAD + LS_M_TOKEN] = Int64(token)
+    var n_ok = len(slot[].moment) == n and len(slot[].variance) == n
+    ref addresses = slot[].s_addr
+    addresses.clear()
+    addresses.append(Int(w[LIVE_W_ANSWER]))
+    addresses.append(Int(slot[].params.unsafe_ptr()))
+    addresses.append(Int(slot[].moment.unsafe_ptr()) if n_ok else 0)
+    addresses.append(Int(slot[].variance.unsafe_ptr()) if n_ok else 0)
+    addresses.append(Int(slot[].third.unsafe_ptr()) if len(slot[].third) == n else 0)
+    addresses.append(req)
+    addresses.append(req_n)
+    addresses.append(Int(w[LIVE_W_FLOATS]) if op == LIVE_OP_STEP else 0)
+    addresses.append(Int(w[LIVE_W_FLOATS_COUNT]) if op == LIVE_OP_STEP else 0)
+    ref ip = slot[].s_ip
+    ip.clear()
+    ip.append(op)
+    ip.append(Int(slot))
+    ip.append(token)
+    ip.append(n)
+    ip.append(1 if continuing else 0)
+    var held = xseq_neural_run_call(entry, MODEL_LIVE_STEP, addresses, ip, List[Float64]())
+    _ = slot[].params.unsafe_ptr()
+    _ = slot[].moment.unsafe_ptr()
+    _ = slot[].variance.unsafe_ptr()
+    _ = slot[].third.unsafe_ptr()
+    if held == 1 and not continuing:
+        # the session (a GPU column's) holds this model's parameters from now: params_ is stale until it settles
+        slot[].session_token = token
+        slot[].session_count = n
+        slot[].session_devices.clear()
+        slot[].session_shards = 0
+    elif held == 0 and op == LIVE_OP_STEP and Int(_I64P(unsafe_from_address=req)[LS_PHASE]) == LIVE_PHASE_STEP:
+        slot[].token = seq_resident_token()  # the CPU column wrote params_ in place: the predict's kept blocks go
+    answer[LIVE_A_OWNER] = Int64(Int(slot))
+    answer[LIVE_A_TOKEN] = Int64(slot[].session_token)
+
+
+def _live_phase(w: _F64P, words: Int) -> Int:
+    """lane w605a: the LS_PHASE of a LIVE_OP_STEP call's request (-1 when the call packed no request)."""
+    if words < LIVE_WORDS or Int(w[LIVE_W_REQUEST]) == 0 or Int(w[LIVE_W_REQUEST_COUNT]) <= LS_PHASE:
+        return -1
+    return Int(_I64P(unsafe_from_address=Int(w[LIVE_W_REQUEST]))[LS_PHASE])
 
 
 def _npy_of(dtype: Int) raises -> Tuple[Int, Int]:
@@ -5914,6 +6045,11 @@ def _sequential_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_TRANSFORM:
+        if (call[].flags & MEMBER_VALUES_GIVEN) == 0 and call[].block == LIVE_QUERY:
+            # lane w605: a bound optimizer's call settles only where it reads params_ (`_params_live`): its step
+            # runs on the training session itself. One compare for every other layer method
+            _params_live(slot, call)
+            return 0
         if (call[].flags & MEMBER_VALUES_GIVEN) == 0:
             _settle(slot, _entry(call))
             if slot[].w_session != 0:

@@ -325,8 +325,11 @@ def o_adam(
         var gi = _z(g[i])
         if wd != Float32(0.0):
             gi = _f(wd, p[i], gi)
-        var m = _f(b1, m0[i], _m(_s(Float32(1.0), b1), gi))
-        var v = _f(b2, v0[i], _m(_m(_s(Float32(1.0), b2), gi), gi))
+        # lane w605a: the moments in the one body's order (sequence/opt_torch_body.mojo, the standalone optimizers'
+        # contract 7.2 O5 .. O9: beta m a product, then (1 - beta1) g fused onto it; g g and beta2 v products, then
+        # (1 - beta2) g g fused), written here on its own (this oracle never calls the body it judges)
+        var m = _f(_s(Float32(1.0), b1), gi, _m(b1, m0[i]))
+        var v = _f(_s(Float32(1.0), b2), _m(gi, gi), _m(b2, v0[i]))
         var den: Float32
         if alt:
             den = _a(_z(identical_sqrt(_d(v, _m(bc2_sqrt, bc2_sqrt)))), eps)

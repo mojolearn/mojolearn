@@ -10,6 +10,8 @@ from core.member_abi import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_META, SPLIT_UNIT_PREP
+from core.split_unit_names import SPLIT_UNIT_EVIDENCE  # lane w703a: a verify lane's device arrays
+from core.seam_ids_verify import SEAM_VERIFY_LEND
 from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_CROSS_SOCKET_OPEN
 from core.seam_ids_verify import SEAM_META_ITERIMP_NESTED_PLAN  # lane iterimp-save
 
@@ -43,3 +45,10 @@ def seam_cross_socket_open(host: String, port: Int, timeout: Float64, listening:
     _ = host
     _ = wait
     return fd
+
+
+def seam_verify_lend(source: Int, n: Int, handle: Int, lent: MutPointer[Int, MutUntrackedOrigin]) raises:
+    """Lane w703a: a verify lane's device array made or freed by the evidence unit (sequence/verify_lend_run.mojo)."""
+    var addresses: List[Int] = [Int(lent)]
+    var ints: List[Int] = [source, n, handle]
+    _ = split_unit_seam(SPLIT_UNIT_EVIDENCE, SEAM_VERIFY_LEND, addresses, ints^)

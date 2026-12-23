@@ -57,6 +57,10 @@ from std.memory import bitcast
 from autograd.ops import ag_fold_block
 from autograd.composed_ops import OP_AGC_OPT_FINISH, AGC_FINISH_TENSORS, agc_set_bound
 from checks.numerics import ftz, identical_cos, identical_div, identical_mul, identical_mul64, identical_pow64, identical_sqrt
+# lane w703a: the clip in the contract's order (its leaf rule, its fused step, LAMB's table readers)
+from checks.numerics import identical_mul_add
+from core.gemm_contract_leaf import contract_leaf_size
+from sequence.adafactor import lamb_seg_of, lamb_ti
 
 # Lane ag-pass5-composed (2026-10-19, PASS5_IDEAS idea 5), default on: a
 # trainer that finishes its raw gradients with OP_L2GRAD (weights: (g +
@@ -83,8 +87,13 @@ comptime OP_AGO_SUMSQ_PART = 1110
 # total across the tensors of one step (op_ago_norm_acc below). 1111 was this
 # family's own code until the 2026-11-15 sweep, so it overlaps no family.
 comptime OP_AGO_NORM_ACC = 1111
+# lane w703a: the standalone optimizers' clip (training/IDENTICAL_OPTIMIZER_CONTRACT.md section 3) over every tensor of
+# one flat gradient, in three launches whatever the tensor count ("the clip in the contract's order" below)
+comptime OP_AGO_CLIP_LEAF = 1112
+comptime OP_AGO_CLIP_TENSOR = 1113
+comptime OP_AGO_CLIP_FINISH = 1114
 comptime OP_AGO_FIRST = OP_AGO_SUMSQ_PART
-comptime OP_AGO_LAST = OP_AGO_NORM_ACC
+comptime OP_AGO_LAST = OP_AGO_CLIP_FINISH
 
 # Lane ag-pass6-host (2026-10-19, PASS6_IDEAS idea H(2)), default on: the
 # clip's coefficient and scale run inside the update launch. After the
@@ -207,6 +216,132 @@ def op_ago_norm_acc(t: Int, a: Args):
             st(a.p1, 0, total)
 
 
+# ------------------------------------------------------------------ the clip in the contract's order (lane w703a)
+# clip_grad_norm_ of the standalone optimizers: training/IDENTICAL_OPTIMIZER_CONTRACT.md section 3, whose reductions the
+# array optimizers run as 1 x 1 x N GEMMs (training/checks/optimizer.mojo identical_clip_grad_norm_batched, one GEMM a
+# tensor; training/checks/optimizer_oracle.mojo clip_grad_norm_oracle on the host). An optimizer over a model
+# (sequence/model_live_step.mojo) clips in the same order, so the two give the same bits:
+#
+#   leaf      sum over k ascending from +0.0 of g_k^2, one identical_mul_add a term, the leaves of tensor j
+#             contract_leaf_size(N_j) values each (clause 3.2)
+#   sumsq_j   the leaves folded by the fixed balanced tree: adjacent pairs, an odd tail carried unchanged
+#   norm_j    ftz(identical_sqrt(sumsq_j))
+#   total     sqrt of the same leaf-and-tree sum of norm_j^2 over the tensors in order (clauses 3.1, 3.3)
+#   coef      min(1, max_norm / (total + CLIP_EPS)), a NaN kept (clause 3.4, torch.clamp)
+#
+# It departs from the GEMM's code, not from its arithmetic: every leaf of every tensor is a thread of ONE launch (the
+# GEMM route is a launch a tensor), then a thread a tensor folds its leaves, then one thread folds the norms. The table
+# (`clip_tensor_table`) is LAMB's form (sequence/adafactor.mojo THE TABLE): the nt + 1 element offsets, then each
+# tensor's first leaf and the leaf count. tests/native/optimizer_bound_step_check.mojo compares the bits.
+@always_inline
+def clip_leaf_sumsq(g: FP, lo: Int, hi: Int) -> Float32:
+    """One leaf: the squares of g[lo:hi) added ascending from +0.0, one fused multiply-add a term."""
+    var s = Float32(0)
+    for k in range(lo, hi):
+        var x = ld(g, k)
+        s = ftz(identical_mul_add(x, x, s))
+    return s
+
+
+@always_inline
+def clip_fold_tree(nodes: FP, count: Int) -> Float32:
+    """The fixed balanced tree over `count` >= 1 nodes, in place: each level adds adjacent pairs and carries an odd last
+    node unchanged (written ascending, so a node is read before its place is reused)."""
+    var width = count
+    while width > 1:
+        var pairs = width // 2
+        for q in range(pairs):
+            st(nodes, q, add(ld(nodes, 2 * q), ld(nodes, 2 * q + 1)))
+        if width % 2 != 0:
+            st(nodes, pairs, ld(nodes, width - 1))
+        width = width - pairs
+    return ld(nodes, 0)
+
+
+@always_inline
+def op_ago_clip_leaf(t: Int, a: Args):
+    """Leaf t of every tensor's leaves: p0 the gradient, p1 the nodes (one a leaf), p2 the table, i0 the tensors."""
+    var nt = a.i0
+    var j = lamb_seg_of(a.p2, nt + 1, nt, t)
+    var first = lamb_ti(a.p2, j)
+    var end = lamb_ti(a.p2, j + 1)
+    var leaf = contract_leaf_size(end - first)
+    var lo = first + (t - lamb_ti(a.p2, nt + 1 + j)) * leaf
+    st(a.p1, t, clip_leaf_sumsq(a.p0, lo, min(lo + leaf, end)))
+
+
+@always_inline
+def op_ago_clip_tensor(t: Int, a: Args):
+    """Tensor t's norm: its leaves in p1 folded in place, its square root into p1[i1 + t] (i1 the leaf count: the norms
+    follow the leaves). p2 the table, i0 the tensors."""
+    var nt = a.i0
+    var at = lamb_ti(a.p2, nt + 1 + t)
+    var s = clip_fold_tree(a.p1 + at, lamb_ti(a.p2, nt + 2 + t) - at)
+    st(a.p1, a.i1 + t, ftz(identical_sqrt(s)))
+
+
+@always_inline
+def op_ago_clip_finish(t: Int, a: Args):
+    """One thread: the i0 norms at p0 squared, summed leaf by leaf and folded (in place: a leaf's sum is written below
+    the norms the next leaf reads), then [total_norm, coef] into p1. f0 max_norm."""
+    if t == 0:
+        var nt = a.i0
+        var leaf = contract_leaf_size(nt)
+        var leaves = (nt + leaf - 1) // leaf
+        for k in range(leaves):
+            st(a.p0, k, clip_leaf_sumsq(a.p0, k * leaf, min((k + 1) * leaf, nt)))
+        var norm = ftz(identical_sqrt(clip_fold_tree(a.p0, leaves)))
+        var coef = ftz(identical_div(a.f0, add(norm, CLIP_EPS)))
+        if coef > Float32(1.0):
+            coef = Float32(1.0)
+        st(a.p1, 0, norm)
+        st(a.p1, 1, coef)
+
+
+def clip_tensor_table(offs: List[Int], mut tab: List[Float32]) -> Int:
+    """The clip's table over tensors [offs[j], offs[j + 1]) (each holding at least one value), as int32 bit patterns in
+    float32 words (copied, never converted). Answers the leaf count. Once per optimizer."""
+    var nt = len(offs) - 1
+    tab.clear()
+    for j in range(nt + 1):  # driver-loop: over the parameter tensors (their offsets, once)
+        tab.append(bitcast[DType.float32](Int32(offs[j])))
+    var leaves = 0
+    for j in range(nt):  # driver-loop: over the parameter tensors (their first leaves, once)
+        tab.append(bitcast[DType.float32](Int32(leaves)))
+        var n = offs[j + 1] - offs[j]
+        var leaf = contract_leaf_size(n)
+        leaves += (n + leaf - 1) // leaf
+    tab.append(bitcast[DType.float32](Int32(leaves)))
+    return leaves
+
+
+def clip_tensors_norm[E: Exec](
+    mut ex: E, grads: FP, n: Int, table: FP, nodes: FP, cell: FP, nt: Int, leaves: Int, max_norm: Float32,
+) raises:
+    """[total_norm, coef] of the nt tensors (n values) of `grads` into `cell` in the contract's order (above): three
+    launches, nothing read back. `nodes` holds leaves + nt words of scratch."""
+    var a = Args()
+    a.p0 = grads
+    a.p1 = nodes
+    a.p2 = table
+    a.i0 = nt
+    a.i3 = n // leaves  # the host executor's task weight only (sequence/exec.mojo `_element_weight`)
+    ex.launch[OP_AGO_CLIP_LEAF](a, leaves)
+    var b = Args()
+    b.p1 = nodes
+    b.p2 = table
+    b.i0 = nt
+    b.i1 = leaves
+    b.i3 = leaves // nt  # (as above)
+    ex.launch[OP_AGO_CLIP_TENSOR](b, nt)
+    var c = Args()
+    c.p0 = nodes + leaves
+    c.p1 = cell
+    c.i0 = nt
+    c.f0 = max_norm
+    ex.launch[OP_AGO_CLIP_FINISH](c, 1)
+
+
 @always_inline
 def clip_grad_word(g: Float32, coef: Float32, bits: Int, v: Float32) -> Float32:
     """The body of one gradient word's clip: bits bit 0 scales it by the
@@ -251,6 +386,12 @@ def apply_optim[OP: Int](t: Int, a: Args):
         op_ago_sumsq_part(t, a)
     elif OP == OP_AGO_NORM_ACC:
         op_ago_norm_acc(t, a)
+    elif OP == OP_AGO_CLIP_LEAF:
+        op_ago_clip_leaf(t, a)
+    elif OP == OP_AGO_CLIP_TENSOR:
+        op_ago_clip_tensor(t, a)
+    elif OP == OP_AGO_CLIP_FINISH:
+        op_ago_clip_finish(t, a)
 
 
 # ------------------------------------------------------------------ configuration

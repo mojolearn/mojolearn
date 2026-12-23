@@ -8,7 +8,8 @@ public call by core/special_tails_entry.mojo with the plan it made.
 THE REQUEST (a `NativeDescriptorCall`, borrowed until return): operation the table's operation code
 (core/special_tails_eval.mojo); addresses 0 the plan (TAILS_PLAN_WORDS words), 1 .. 5 the operands' elements as the
 caller lent them (float64 or float32 words; 0 for an absent operand), 6 the result's words (n float64 or float32
-elements); no ints, no floats. The result word: n.
+elements); ints 0 n, 1 the dtype word of the caller's `out` (0: none given; with core/device_write.mojo
+DEVICE_ARRAY_BIT, address 6 is device memory: a GPU column only); no floats. The result word: n.
 
 PARALLEL. The elements are independent: fixed chunks of TAILS_HOST_CHUNK elements, one task each, across the host's
 cores (`host_parallelize`), each element through the one element step `tails_element[OP]` (the kernel's), so the bits
@@ -25,6 +26,7 @@ from core.special_tails_eval import (
 )
 
 comptime SPECIAL_TAILS_RUN_ADDRESSES = 7
+comptime SPECIAL_TAILS_RUN_INTS = 2
 #: elements per host task: a FIXED split (the answer never depends on the core count)
 comptime TAILS_HOST_CHUNK = 1024
 #: the grain rule's scalar operations per element (a series or fraction of tens of terms)
@@ -72,7 +74,7 @@ def _host_dispatch(operation: Int, aa: Int) raises:
 def special_tails_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
-        if na != SPECIAL_TAILS_RUN_ADDRESSES or not aa or not result:
+        if na != SPECIAL_TAILS_RUN_ADDRESSES or np != SPECIAL_TAILS_RUN_INTS or not aa or not result:
             raise Error("RuntimeError: mojolearn.special tails (host): the request layout differs")
         _host_dispatch(operation, aa)
         var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)

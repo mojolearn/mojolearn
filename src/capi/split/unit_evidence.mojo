@@ -21,12 +21,18 @@ from autograd.function_rows_custom_evidence import fn_custom_evidence_route_serv
 from core.split_unit import SPLIT_OP_SEAM
 from core.split_verify import SEAM_VERIFY_MULTI_GPU_ROLE
 from core.multi_gpu_evidence import multi_gpu_evidence_role
+from core.seam_ids_verify import SEAM_VERIFY_LEND  # lane w703a: a verify lane's device arrays (core/seam_verify.mojo)
+from sequence.verify_lend_run import verify_lend
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     if operation == SPLIT_OP_SEAM:
         # the cross-vendor test's roles (core/seam_verify_evidence.mojo): once per role
         var seam = split_int(pp, np, 0)
+        if seam == SEAM_VERIFY_LEND:
+            verify_lend(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
+                        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0)))
+            return
         var out_path = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         if seam == SEAM_VERIFY_MULTI_GPU_ROLE:
             MutPointer[Bool, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[] = multi_gpu_evidence_role(
