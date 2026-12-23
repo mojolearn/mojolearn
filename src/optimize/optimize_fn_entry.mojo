@@ -115,6 +115,7 @@ from optimize.ivp_fn_entry import odeint_run, solve_ivp_run, OPTIMIZE_FN_ODEINT,
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w750: SLSQP with program constraints
 from optimize.fn_shared import opt_mint_noted, opt_put, opt_put_column
 from optimize.opt_run import opt_min_status
+from optimize.free_fn_run import FreeProblem, free_minimize, opt_free_method
 from optimize.rules_body import rules_row
 from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.words import MI_ITER, MI_NFEV
@@ -1512,7 +1513,8 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     """minimize with constraints that are programs (lane w750; scipy's {'type': 'eq' or 'ineq', 'fun': ...}): SLSQP on
     this library's column (optimize/rules_fn_run.mojo), linear rows and bounds beside them."""
     if q[_I_METHOD] >= 0 and q[_I_METHOD] != MIN_SLSQP:
-        raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need method='SLSQP'")
+        raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need method='SLSQP', 'COBYLA' or "
+                    + "'COBYQA'")
     if program == 0:
         raise Error("ValueError: " + where + ": eq_constraint and ineq_constraint need the objective as a "
                     + "mojolearn.optimize.UserObjective too")
@@ -1612,11 +1614,12 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     if forms > 1:
         raise Error("TypeError: " + where + ": fun is one objective: give fun (a built-in objective's name), "
                     + "user_objective (a UserObjective) or the user_objective record arrays, not two")
-    if q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0:
+    var method = q[_I_METHOD]
+    var without = opt_free_method(method)  # lane w787: COBYLA and COBYQA (optimize/free_fn_run.mojo)
+    if (q[_I_EQ_PROGRAM] != 0 or q[_I_EQ_PROGRAM + 1] != 0) and not without:
         _minimize_ruled(a, q, f, program, where, result)  # lane w750: constraints that are programs
         return
     var kind = named if named >= 0 else OBJ_USER
-    var method = q[_I_METHOD]
     var has_constraints = a[3] != 0 and f5_count(_shape(q, 3)) > 0
     if method < 0:
         # lane w641 (T1 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md), w730: method=None, SciPy's rule
@@ -1625,22 +1628,24 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var slsqp = method == MIN_SLSQP
     var lbfgs = method == MIN_LBFGS or slsqp
     var other = method >= MIN_BFGS  # lane w730: optimize/minimize_methods_entry.mojo's methods
-    if f[_F_JAC_GIVEN] != 0.0 and (f[_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL):
+    if f[_F_JAC_GIVEN] != 0.0 and (f[_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL or without):
         raise Error("TypeError: " + where + ": jac must be None, or True for a method that uses the gradient (every "
-                    + "one but Nelder-Mead and Powell): the objectives' analytic gradients are used; a Python function "
-                    + "is never called during the solve")
+                    + "one but Nelder-Mead, Powell, COBYLA and COBYQA): the objectives' analytic gradients are used; a "
+                    + "Python function is never called during the solve")
     # lane w641 (T1): bounds are honoured by every method that takes them (L-BFGS-B's projected method and
     # Nelder-Mead's clip, optimize/min_body.mojo; SLSQP's rows; TNC's box and Powell's bounded lines)
     if a[4] != 0 and other and not opt_method_bounds(method):
         # SciPy warns "Method BFGS cannot handle bounds." and solves without them: another problem's answer
         raise Error("ValueError: " + where + ": Method " + opt_method_name(method) + " cannot handle bounds: use "
-                    + "'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead' or 'trust-constr'")
-    var constr = method == MIN_TRUST_CONSTR  # lane w730a: it reads SLSQP's block, constraint rows and bounds
+                    + "'L-BFGS-B', 'TNC', 'SLSQP', 'Powell', 'Nelder-Mead', 'trust-constr', 'COBYLA' or 'COBYQA'")
+    # lane w730a: trust-constr reads SLSQP's block, constraint rows and bounds; so do COBYLA and COBYQA
+    var constr = method == MIN_TRUST_CONSTR or without
     var bounded = a[4] != 0 and not slsqp
     if not slsqp and not constr and a[3] != 0:
         var cs = _shape(q, 3)
         if f5_count(cs) > 0:
-            raise Error("ValueError: " + where + ": constraints need method='SLSQP' or 'trust-constr'")
+            raise Error("ValueError: " + where + ": constraints need method='SLSQP', 'trust-constr', 'COBYLA' or "
+                        + "'COBYQA'")
     # lane w730a: SciPy's options that are arrays, minimize's own arguments
     if a[_A_HESS_INV0] != 0 and method != MIN_BFGS:
         raise Error("ValueError: " + where + ": hess_inv0 is an option of method='BFGS'")
@@ -1758,6 +1763,39 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var b_given = 0
     if bb:
         b_given = b_words
+    if without:
+        var p = FreeProblem(kind, n, m, B, is_batch)
+        p.x0 = a[0]
+        p.x0_stride = x0_stride
+        p.a = A_addr
+        p.a_words = len(plan) if kind == OBJ_USER else (a_words if want == 2 else 0)
+        p.a_stride = a_given
+        p.b = b_addr
+        p.b_words = b_words if want == 2 else 0
+        p.b_stride = b_given
+        p.alpha = alpha
+        p.meq = sqp_meq
+        p.mineq = sqp_mineq
+        p.tol_given = f[_F_TOL_GIVEN] != 0.0
+        p.tol = f[_F_TOL]
+        swap(p.block, sqp_block)
+        for rule in range(2):  # small-loop(the equalities' program, the inequalities')
+            var name = String("eq_constraint") if rule == 0 else String("ineq_constraint")
+            if q[_I_EQ_PROGRAM + rule] == 0:
+                continue
+            var words = _objective_plan(q[_I_EQ_PROGRAM + rule], where,
+                                        name + " must be a mojolearn.optimize.UserObjective")
+            if um_plan_header(words, UH_D) != n:
+                raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the program of " + name
+                            + " takes " + String(um_plan_header(words, UH_D)))
+            if rule == 0:
+                p.eq = words^
+            else:
+                p.iq = words^
+        free_minimize[not MEMBER_ROUTE_COLUMN_HOST](method, p, given, notices^, where, result)
+        _ = len(stub)
+        _ = len(plan)
+        return
     if other:
         # lane w730: BFGS, CG, Newton-CG, Powell, TNC: their options, table operation and RESULT
         var start = a[_A_HESS_INV0] if method == MIN_BFGS else a[_A_DIREC]  # 0: SciPy's identity

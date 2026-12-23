@@ -1,0 +1,490 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""minimize(method='COBYLA') and minimize(method='COBYQA') on the call's own column (lane w787): the two methods'
+options (scipy's keys, defaults and refusals: scipy/optimize/_cobyla_py.py, _cobyqa_py.py), the request of
+optimize/free_body.mojo and the RESULT, scipy's of each. optimize/optimize_fn_entry.mojo `_minimize` admits the
+objective, the starts, args, bounds, linear constraints and the programs for every method and hands them here.
+
+THE LAUNCHES: every first interpolation point of every start (a point a unit), then every start (a unit each). The host
+reads nothing between them. Python-free, no state; once per call."""
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
+from core.fn_f5_shared import f5_text_field
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE
+from core.result_store import ResultArray
+from optimize.cobyla_body import CB_SMALL_RADIUS, CB_TARGET, cobyla_constraints, cobyla_scratch
+from optimize.cobyqa_body import CQ_FIXED, CQ_LINALG, CQ_MAXFEV_, CQ_RADIUS, CQ_TARGET, cobyqa_points, cobyqa_scratch
+from optimize.fn_shared import OptOptions, opt_int, opt_mint_noted, opt_put, opt_put_column, opt_unknown
+from optimize.free_body import (
+    FI_FUN, FI_MAXCV, FI_NFEV, FI_NIT, FI_STATUS, FQ_A, FQ_B, FQ_EQ, FQ_EQUAL, FQ_EQ_COUNT, FQ_FREE, FQ_HELD, FQ_HI,
+    FQ_IQ, FQ_IQ_COUNT, FQ_KEEP, FQ_KIND, FQ_LEN, FQ_LO, FQ_M, FQ_MAXFEV, FQ_MAXITER, FQ_METHOD, FQ_N, FQ_POINTS,
+    FQ_ROWS, FQ_RULE_SLOTS, FQ_SA, FQ_SB, FQ_SHIFT, FQ_UNDER, FQ_VALUES, FQ_X0, FREE_COBYLA, FREE_COBYQA, FS_ALPHA,
+    FS_CTOL, FS_LEN, FS_RHOBEG, FS_RHOEND, FS_TARGET, free_eval_scratch, free_row,
+)
+from optimize.linalg_body import opt_abs, opt_max, opt_min
+from optimize.opt_batch_run import opt_nonneg, opt_out_shape
+from optimize.search_cells import SU_COBYLA, SU_COBYQA, SU_FREE_POINT
+from optimize.search_request import block_put, plan_slots, plan_values
+from optimize.search_run import SearchRun
+from optimize.words import MIN_COBYLA, MIN_COBYQA
+
+comptime _MOST = 16777216
+comptime _EPS = Float32(1.1920928955078125e-07)
+#: the square root of float32's epsilon, where scipy takes the square root of its machine precision
+comptime _ROOT_EPS = 3.4526698300124393e-04
+comptime _KEPT = 200  # the points a constrained solve keeps to choose its answer from (PRIMA's least)
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def opt_free_method(method: Int) -> Bool:
+    """Whether a method of minimize is one of the two without derivatives."""
+    return method == MIN_COBYLA or method == MIN_COBYQA
+
+
+struct FreeProblem(Movable):
+    """What `_minimize` admitted: `count` problems of n variables, the objective's data (their words for one problem
+    and from one problem to the next), the block of the linear rows (meq equalities a . x = b, then mineq
+    inequalities a . x >= b, n + 1 words each) and the bounds (lb, ub, n words each; 1e30 or more: none), and the two
+    programs' plans (empty: none)."""
+
+    var kind: Int
+    var n: Int
+    var m: Int
+    var count: Int
+    var batched: Bool
+    var x0: Int
+    var x0_stride: Int
+    var a: Int
+    var a_words: Int
+    var a_stride: Int
+    var b: Int
+    var b_words: Int
+    var b_stride: Int
+    var alpha: Float64
+    var block: List[Float32]
+    var meq: Int
+    var mineq: Int
+    var eq: List[Float32]
+    var iq: List[Float32]
+    var tol_given: Bool
+    var tol: Float64
+
+    def __init__(out self, kind: Int, n: Int, m: Int, count: Int, batched: Bool):
+        self.kind = kind
+        self.n = n
+        self.m = m
+        self.count = count
+        self.batched = batched
+        self.x0 = 0
+        self.x0_stride = 0
+        self.a = 0
+        self.a_words = 0
+        self.a_stride = 0
+        self.b = 0
+        self.b_words = 0
+        self.b_stride = 0
+        self.alpha = 0.0
+        self.block = List[Float32]()
+        self.meq = 0
+        self.mineq = 0
+        self.eq = List[Float32]()
+        self.iq = List[Float32]()
+        self.tol_given = False
+        self.tol = 0.0
+
+
+struct _Settings(Movable):
+    var rhobeg: Float64
+    var rhoend: Float64
+    var ctol: Float64
+    var target: Float64
+    var maxfev: Int
+    var maxiter: Int
+    var scale: Bool
+
+    def __init__(out self, method: Int, n: Int):
+        """scipy's defaults; COBYQA's final_tr_radius (1e-6) and both constraint tolerances (1.5e-8 and 1e-8) are what
+        float64 can show, and are the square root of float32's epsilon here."""
+        self.rhobeg = 1.0
+        self.rhoend = 1e-4 if method == MIN_COBYLA else _ROOT_EPS
+        self.ctol = _ROOT_EPS
+        self.target = -Float64(_nd_inf())
+        self.maxfev = 1000 if method == MIN_COBYLA else max(500 * n, 2 * n + 2)
+        self.maxiter = 1000 * n
+        self.scale = False
+
+
+def _settings(v: OptOptions, method: Int, p: FreeProblem, where: String,
+              mut notices: List[String]) raises -> _Settings:
+    """The method's options over its defaults: tol first (minimize's setdefault), then the dict; an unknown key is
+    scipy's OptimizeWarning notice."""
+    var cobyla = method == MIN_COBYLA
+    var o = _Settings(method, p.n)
+    var ended = p.tol_given
+    if p.tol_given:
+        opt_nonneg(p.tol, "tol", where)
+        o.rhoend = p.tol
+    if v.given:
+        var seen = 0
+        var known = List[String]()
+        var k = v.find("disp", seen)
+        if k >= 0 and v.values[k] != 0.0:
+            raise Error("NotImplementedError: " + where + ": options['disp']=True is not available (nothing is "
+                        + "printed: read the result's message, status and nfev)")
+        known.append("disp")
+        var first = String("rhobeg") if cobyla else String("initial_tr_radius")
+        var last = String("tol") if cobyla else String("final_tr_radius")
+        var within = String("catol") if cobyla else String("feasibility_tol")
+        k = v.find(first, seen)
+        if k >= 0:
+            o.rhobeg = v.values[k]
+        k = v.find(last, seen)
+        if k >= 0:
+            o.rhoend = v.values[k]
+            ended = True
+        k = v.find(within, seen)
+        if k >= 0:
+            o.ctol = v.values[k]
+        k = v.find("f_target", seen)
+        if k >= 0:
+            o.target = v.values[k]
+        k = v.find("maxiter", seen)
+        if k >= 0:
+            var most = opt_int(v.values[k], "options['maxiter']", where)
+            if cobyla:  # COBYLA's maxiter counts evaluations
+                o.maxfev = most
+            else:
+                o.maxiter = most
+        known.append(first)
+        known.append(last)
+        known.append(within)
+        known.append("f_target")
+        known.append("maxiter")
+        if not cobyla:
+            k = v.find("maxfev", seen)
+            if k >= 0:
+                o.maxfev = opt_int(v.values[k], "options['maxfev']", where)
+            k = v.find("scale", seen)
+            if k >= 0:
+                o.scale = v.values[k] != 0.0
+            known.append("maxfev")
+            known.append("scale")
+        if seen != len(v.keys):
+            notices.append(opt_unknown(v, known))
+    if not (o.rhobeg > 0.0) or not (o.rhobeg < 1e30):
+        raise Error("ValueError: The initial trust-region radius must be positive.")
+    if not (o.rhoend >= 0.0):
+        raise Error("ValueError: The final trust-region radius must be nonnegative.")
+    if not ended:
+        o.rhoend = min(o.rhoend, o.rhobeg)
+    elif o.rhobeg < o.rhoend:
+        if not cobyla:
+            raise Error("ValueError: The initial trust-region radius must be greater than or equal to the final "
+                        + "trust-region radius.")
+        o.rhoend = min(0.1 * o.rhobeg, 1e-4)  # PRIMA goes on with one of its own, and says so
+        notices.append("COBYLA: Invalid RHOEND; it should be a positive number and RHOEND <= RHOBEG; it is set to "
+                       + String(o.rhoend))
+    if o.rhoend == 0.0:
+        o.rhoend = Float64(_EPS)  # the resolution ends where a float32 does
+    opt_nonneg(o.ctol, "options['catol']" if cobyla else "options['feasibility_tol']", where)
+    if o.maxfev <= 0 and not cobyla:
+        raise Error("ValueError: The maximum number of function evaluations must be positive.")
+    if o.maxiter <= 0:
+        raise Error("ValueError: The maximum number of iterations must be positive.")
+    if o.maxfev > _MOST or o.maxiter > _MOST:
+        raise Error("ValueError: " + where + ": maxfev and maxiter must be at most 16777216")
+    return o^
+
+
+@fieldwise_init
+struct _Row(Copyable, Movable):
+    """One linear row of the caller's: where its words stand in the block, and how its sides are read (sign g . x <=
+    sign h)."""
+
+    var at: Int
+    var sign: Float32
+
+
+def _append_row(mut rows: List[Float32], p: FreeProblem, r: _Row, free: List[Int], x: List[Float32],
+                shift: List[Float32]):
+    """The row over the free variables' z: x = shift + scale z, the held ones at their values."""
+    var n = p.n
+    var held = List[Bool](length=n, fill=True)
+    for k in range(len(free)):  # admission: the free variables
+        held[free[k]] = False
+    var h = p.block[r.at + n]
+    for j in range(n):  # admission: the held variables' part
+        if held[j]:
+            h = _nd_sub(h, _nd_mul(p.block[r.at + j], x[j]))
+    for k in range(len(free)):  # admission: one row's words
+        var g = p.block[r.at + free[k]]
+        h = _nd_sub(h, _nd_mul(g, shift[k]))
+        rows.append(_nd_mul(r.sign, _nd_mul(g, shift[len(free) + k])))
+    rows.append(_nd_mul(r.sign, h))
+
+
+def _message(cobyla: Bool, status: Int, missed: Bool) -> String:
+    if status == CQ_FIXED:
+        return "All variables are fixed by the bound constraints"
+    if cobyla:
+        if missed:
+            return ("Did not converge to a solution satisfying the constraints. See `maxcv` for the magnitude of the "
+                    + "violation.")
+        var why = String("rounding errors are becoming damaging.")
+        if status == CB_SMALL_RADIUS:
+            why = String("the trust region radius reaches its lower bound.")
+        elif status == CB_TARGET:
+            why = String("the target function value is achieved.")
+        elif status == 3:
+            why = String("the objective function has been evaluated MAXFUN times.")
+        elif status == 20:
+            why = String("the maximal number of trust region iterations has been reached.")
+        return "Return from COBYLA because " + why
+    if status == CQ_RADIUS:
+        return "The lower bound for the trust-region radius has been reached"
+    if status == CQ_TARGET:
+        return "The target objective function value has been reached"
+    if status == CQ_MAXFEV_:
+        return "The maximum number of function evaluations has been exceeded"
+    if status == CQ_LINALG:
+        return "A linear algebra error occurred"
+    return "The maximum number of iterations has been exceeded"
+
+
+struct FreeAnswer(Movable):
+    """The starts' answers: x, then the FI_* words, a row a start; the tolerance their violations are judged by."""
+
+    var n: Int
+    var words: List[Float32]
+    var ctol: Float32
+    var cobyla: Bool
+
+    def __init__(out self, n: Int, var words: List[Float32], ctol: Float32, cobyla: Bool):
+        self.n = n
+        self.words = words^
+        self.ctol = ctol
+        self.cobyla = cobyla
+
+    def info(self, t: Int, word: Int) -> Float32:
+        return self.words[t * free_row(self.n) + self.n + word]
+
+    def status(self, t: Int) -> Int:
+        return Int(self.info(t, FI_STATUS))
+
+    def missed(self, t: Int) -> Bool:
+        return not (self.info(t, FI_MAXCV) <= self.ctol)
+
+    def ok(self, t: Int) -> Bool:
+        """scipy's success of each method: it ended by itself, or on its target, at a point the constraints allow."""
+        var s = self.status(t)
+        return (s == CB_SMALL_RADIUS or s == CB_TARGET or s == CQ_FIXED) and not self.missed(t)
+
+    def message(self, t: Int) -> String:
+        return _message(self.cobyla, self.status(t), self.missed(t))
+
+
+def _held_answer(p: FreeProblem, x: List[Float32], values: List[Float32], iq: Int, eq: Int,
+                 mut words: List[Float32]):
+    """Every variable held by its bounds: the one point there is, its value and its violation."""
+    var n = p.n
+    var row = 1 + iq + eq
+    for t in range(p.count):  # driver-loop: over the problems
+        var most = Float32(0)
+        for i in range(p.meq + p.mineq):  # small-loop(over the linear rows)
+            var c = -p.block[i * (n + 1) + n]
+            for j in range(n):  # small-loop(over the variables)
+                c = _nd_add(c, _nd_mul(p.block[i * (n + 1) + j], x[j]))
+            most = opt_max(most, opt_abs(c) if i < p.meq else -c)
+        for i in range(iq + eq):  # small-loop(over the programs' values)
+            var c = values[t * row + 1 + i]
+            most = opt_max(most, c if i < iq else opt_abs(c))
+        words.extend(Span(x))
+        words.append(Float32(CQ_FIXED))
+        words.append(values[t * row])
+        words.append(most)
+        words.append(Float32(1))
+        words.append(Float32(0))
+
+
+def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, where: String,
+                             mut notices: List[String]) raises -> FreeAnswer:
+    """The problems by COBYLA or COBYQA."""
+    var o = _settings(options, method, p, where, notices)
+    var cobyla = method == MIN_COBYLA
+    var n = p.n
+    var rows_at = (p.meq + p.mineq) * (n + 1)
+    # the variables a solve moves; the others stand at their bounds' value
+    var free = List[Int]()
+    var x = List[Float32](length=n, fill=Float32(0))
+    var lo = List[Float32]()
+    var hi = List[Float32]()
+    var closed = True
+    for j in range(n):  # admission: the variables' bounds
+        var l = p.block[rows_at + j]
+        var h = p.block[rows_at + n + j]
+        if not (l > Float32(-1.0e30)):  # (a NaN too)
+            l = -_nd_inf()
+        if not (h < Float32(1.0e30)):
+            h = _nd_inf()
+        if _nd_sub(h, l) <= _nd_mul(Float32(10) * _EPS, opt_max(Float32(1), opt_abs(l))):
+            x[j] = _nd_add(l, _nd_mul(Float32(0.5), _nd_sub(h, l)))
+            continue
+        free.append(j)
+        lo.append(l)
+        hi.append(h)
+        closed = closed and l > -_nd_inf() and h < _nd_inf()
+    var nf = len(free)
+    var shift = List[Float32](length=2 * max(nf, 1), fill=Float32(0))
+    for k in range(nf):  # admission: the free variables
+        shift[nf + k] = Float32(1)
+        if o.scale and closed and not cobyla:
+            var half = _nd_mul(Float32(0.5), _nd_sub(hi[k], lo[k]))
+            shift[k] = _nd_add(lo[k], half)
+            shift[nf + k] = half
+            lo[k] = Float32(-1)
+            hi[k] = Float32(1)
+    var rhobeg = Float32(o.rhobeg)
+    var rhoend = opt_max(Float32(o.rhoend), _EPS)
+    if not cobyla:
+        for k in range(nf):  # admission: the first radius reaches over no box
+            var half = _nd_mul(Float32(0.5), _nd_sub(hi[k], lo[k]))
+            rhobeg = opt_min(rhobeg, half)
+            rhoend = opt_min(rhoend, half)
+    # the linear rows, all as g . z <= h; COBYLA's bounds are rows too, and its equalities two
+    var rows = List[Float32]()
+    var under = 0
+    if cobyla:
+        for k in range(2 * nf):  # admission: the bounds
+            var up = k >= nf
+            var b = hi[k - nf] if up else lo[k]
+            if not (opt_abs(b) < _nd_inf()):
+                continue
+            for i in range(nf):  # admission: one row's words
+                rows.append(Float32(0) if i != k % nf else (Float32(1) if up else Float32(-1)))
+            rows.append(b if up else -b)
+            under += 1
+        for i in range(2 * p.meq):  # admission: the equalities, from both sides
+            _append_row(rows, p, _Row((i // 2) * (n + 1), Float32(-1.0 if i % 2 == 0 else 1.0)), free, x, shift)
+        under += 2 * p.meq
+    for i in range(p.mineq):  # admission: the inequalities
+        _append_row(rows, p, _Row((p.meq + i) * (n + 1), Float32(-1)), free, x, shift)
+    under += p.mineq
+    if not cobyla:
+        for i in range(p.meq):  # admission: the equalities
+            _append_row(rows, p, _Row(i * (n + 1), Float32(1)), free, x, shift)
+    var iq = plan_values(p.iq) if len(p.iq) > 0 else 0
+    var eq = plan_values(p.eq) if len(p.eq) > 0 else 0
+    var rule_slots = 0
+    if iq > 0:
+        rule_slots = plan_slots(p.iq)
+    if eq > 0:
+        rule_slots = max(rule_slots, plan_slots(p.eq))
+    var constrained = under + p.meq + iq + eq > 0
+    # the starts, inside the bounds
+    var starts = List[Float32](capacity=p.count * nf)
+    var src = _F32P(unsafe_from_address=p.x0)
+    for t in range(p.count):  # admission: the problems' starts
+        for k in range(nf):  # admission: one start
+            var v = _nd_div(_nd_sub(src[t * p.x0_stride + free[k]], shift[k]), shift[nf + k])
+            if not (opt_abs(v) < _nd_inf()):
+                raise Error("ValueError: " + where + ": x0 must hold finite numbers")
+            starts.append(opt_max(opt_min(v, hi[k]), lo[k]))
+    var points = 1 if nf == 0 else (nf + 1 if cobyla else cobyqa_points(nf))
+    var a = List[Float32](length=FS_LEN, fill=Float32(0))
+    a[FS_RHOBEG] = rhobeg
+    a[FS_RHOEND] = rhoend
+    a[FS_CTOL] = Float32(o.ctol)
+    a[FS_TARGET] = Float32(o.target)
+    a[FS_ALPHA] = Float32(p.alpha)
+    var q = List[Int32](length=FQ_LEN, fill=Int32(0))
+    q[FQ_METHOD] = Int32(FREE_COBYLA if cobyla else FREE_COBYQA)
+    q[FQ_N] = Int32(n)
+    q[FQ_FREE] = Int32(nf)
+    q[FQ_KIND] = Int32(p.kind)
+    q[FQ_M] = Int32(p.m)
+    q[FQ_A] = Int32(len(a))
+    var a_count = p.a_words if p.a_stride == 0 else p.count * p.a_stride
+    if a_count > 0:
+        a.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=p.a), length=a_count))
+    q[FQ_B] = Int32(len(a))
+    var b_count = p.b_words if p.b_stride == 0 else p.count * p.b_stride
+    if b_count > 0:
+        a.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=p.b), length=b_count))
+    q[FQ_SA] = Int32(p.a_stride)
+    q[FQ_SB] = Int32(p.b_stride)
+    q[FQ_HELD] = Int32(block_put(a, x))
+    q[FQ_SHIFT] = Int32(block_put(a, shift))
+    q[FQ_X0] = Int32(block_put(a, starts))
+    q[FQ_LO] = Int32(block_put(a, lo))
+    q[FQ_HI] = Int32(block_put(a, hi))
+    q[FQ_ROWS] = Int32(block_put(a, rows))
+    q[FQ_UNDER] = Int32(under)
+    q[FQ_EQUAL] = Int32(0 if cobyla else p.meq)
+    q[FQ_IQ] = Int32(block_put(a, p.iq))
+    q[FQ_IQ_COUNT] = Int32(iq)
+    q[FQ_EQ] = Int32(block_put(a, p.eq))
+    q[FQ_EQ_COUNT] = Int32(eq)
+    q[FQ_RULE_SLOTS] = Int32(rule_slots)
+    var maxfev = max(o.maxfev, nf + 2) if cobyla else o.maxfev  # PRIMA's least
+    q[FQ_MAXFEV] = Int32(maxfev)
+    q[FQ_MAXITER] = Int32(o.maxiter)
+    q[FQ_POINTS] = Int32(points)
+    var keep = min(_KEPT, maxfev) if constrained else 1
+    q[FQ_KEEP] = Int32(keep)
+    var answers = p.count * free_row(n)
+    q[FQ_VALUES] = Int32(answers)
+    for k in range(nf):  # admission: the free variables' places
+        q.append(Int32(free[k]))
+    var one = iq + eq + free_eval_scratch(n, p.m, rule_slots)
+    var per = nf + one
+    if nf > 0:
+        var m = cobyla_constraints(under, iq, eq)
+        per = max(per, cobyla_scratch(nf, m, keep, one) if cobyla else cobyqa_scratch(
+            nf, under, p.meq, iq, eq, keep, one))
+    var value_work = max(p.a_words, n * n) + len(p.iq) + len(p.eq)
+    var solve_work = maxfev * (value_work + nf * nf * (nf if cobyla else 27 * nf * nf))
+    var values = p.count * points * (1 + iq + eq)
+    var r = SearchRun[DEVICE](a^, q^, answers + values, per, p.count * points, solve_work)
+    r.run[SU_FREE_POINT](p.count * points, value_work)
+    if nf == 0:
+        var words = List[Float32](capacity=answers)
+        _held_answer(p, x, r.words(answers, values), iq, eq, words)
+        return FreeAnswer(n, words^, Float32(o.ctol), cobyla)
+    if cobyla:
+        r.run[SU_COBYLA](p.count)
+    else:
+        r.run[SU_COBYQA](p.count)
+    return FreeAnswer(n, r.words(0, answers), Float32(o.ctol), cobyla)
+
+
+def free_minimize[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, var notices: List[String],
+                                where: String, result: Int) raises:
+    """The RESULT of one call: scipy's x, fun, status, success, message, nfev and maxcv, and nit (which scipy's COBYLA
+    leaves out)."""
+    var s = free_solve[DEVICE](method, p, options, where, notices)
+    var one = List[Int]()
+    if p.batched:
+        one.append(p.count)
+    var row = free_row(p.n)
+    var x = List[Float32](capacity=p.count * p.n)
+    var funs = List[Float32](capacity=p.count)
+    var over = List[Float32](capacity=p.count)
+    var codes = List[Float32](capacity=2 * p.count)
+    var texts = List[String]()
+    for t in range(p.count):  # driver-loop: over the problems (PACK of their answers)
+        for j in range(p.n):  # PACK: one problem's x
+            x.append(s.words[t * row + j])
+        funs.append(s.info(t, FI_FUN))
+        over.append(s.info(t, FI_MAXCV))
+        codes.append(Float32(s.status(t)))
+        codes.append(Float32(1 if s.ok(t) else 0))
+        texts.append(s.message(t))
+    var fields = List[ResultArray]()
+    fields.append(opt_put("x", x, 0, opt_out_shape(p.batched, p.count, p.n)))
+    fields.append(opt_put("fun", funs, 0, one))
+    fields.append(opt_put_column("status", codes, 0, 2, one, False))
+    fields.append(opt_put_column("success", codes, 1, 2, one, True))
+    fields.append(f5_text_field("message", texts, 1 if p.batched else 0))
+    fields.append(opt_put_column("nfev", s.words, p.n + FI_NFEV, row, one, False))
+    fields.append(opt_put("maxcv", over, 0, one))
+    fields.append(opt_put_column("nit", s.words, p.n + FI_NIT, row, one, False))
+    opt_mint_noted(fields^, notices, MEMBER_NOTICE_CATEGORY_OPTIMIZE, result)

@@ -403,6 +403,7 @@
   "optimize.fmin_l_bfgs_b": "no function: give func",
   "optimize.fmin_tnc": "no function: give func",
   "optimize.fmin_slsqp": "no function: give func",
+  "optimize.fmin_cobyla": "no constraint: give cons",
   "optimize.fminbound": "no function: give func",
   "optimize.brent": "no function: give func",
   "optimize.golden": "no function: give func",

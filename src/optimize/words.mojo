@@ -264,6 +264,10 @@ comptime MIN_TRUST_NCG = 9
 comptime MIN_TRUST_KRYLOV = 10
 comptime MIN_TRUST_EXACT = 11
 comptime MIN_TRUST_CONSTR = 12
+# lane w787: minimize's words 13 and 14 are the methods without derivatives; they are units of the search family's
+# launches (optimize/free_fn_run.mojo), never operation 5's
+comptime MIN_COBYLA = 13
+comptime MIN_COBYQA = 14
 
 comptime MW_MAXCG = 7
 comptime MW_SUBMAX = 7     # trust-exact's subproblem_maxiter (TNC's maxCGit slot)

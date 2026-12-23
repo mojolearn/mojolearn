@@ -358,7 +358,7 @@ NOT_MEASURED = (
     *[("mojolearn.optimize." + _name, "SciPy's older name of minimize, minimize_scalar or least_squares: it runs that "
        "function's own body on the caller's saved program")
       for _name in ("fmin", "fmin_powell", "fmin_bfgs", "fmin_cg", "fmin_ncg", "fmin_l_bfgs_b", "fmin_tnc", "fmin_slsqp",
-                    "fminbound", "brent", "golden", "bracket", "leastsq")],
+                    "fmin_cobyla", "fminbound", "brent", "golden", "bracket", "leastsq")],
     *[("mojolearn.optimize." + _name, "SciPy's test function of an optimizer, a few operations a variable")
       for _name in ("rosen", "rosen_der", "rosen_hess", "rosen_hess_prod")],
     *[("mojolearn.optimize." + _name, "writes a problem's limits as the array minimize takes; it computes nothing")

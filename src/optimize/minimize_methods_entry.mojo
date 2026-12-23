@@ -69,7 +69,7 @@ struct OptMinRequest(Movable):
 
 def opt_method_bounds(method: Int) -> Bool:
     """Whether a method of this file takes bounds."""
-    return method == MIN_POWELL or method == MIN_TNC or method == MIN_TRUST_CONSTR
+    return method == MIN_POWELL or method == MIN_TNC or method >= MIN_TRUST_CONSTR  # (and COBYLA, COBYQA)
 
 
 def opt_method_name(method: Int) -> String:
