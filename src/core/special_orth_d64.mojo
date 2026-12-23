@@ -60,6 +60,15 @@ comptime _SMALLER = UInt64(0x1FF0000000000000)
 comptime NODES_JACOBI = 0
 comptime NODES_LAGUERRE = 1
 comptime NODES_HERMITE = 2
+#: the matrices whose eigenvalues are characteristic values (core/special_wave_d64.mojo): Mathieu's, a = q, of the solutions
+#: ce of even and odd order and se of odd and even order; the spheroidal equation's, a = c^2 (below 0: oblate), b = m, of an
+#: even and an odd n - m
+comptime WAVE_CE_EVEN = 3
+comptime WAVE_CE_ODD = 4
+comptime WAVE_SE_ODD = 5
+comptime WAVE_SE_EVEN = 6
+comptime WAVE_EVEN = 7
+comptime WAVE_ODD = 8
 
 
 @always_inline
@@ -292,8 +301,38 @@ def _diagonal[KIND: Int](k: Int, a: D64, b: D64) -> D64:
         return ddiv(dmul(dsub(b, a), s), dmul(t, dadd(t, D64_TWO)))
     elif KIND == NODES_LAGUERRE:
         return dadd(dfrom_int(2 * k + 1), a)
-    else:
+    elif KIND == NODES_HERMITE:
         return D64_ZERO
+    elif KIND <= WAVE_SE_EVEN:
+        var r = wave_order[KIND](k, 0)
+        var square = dfrom_int(r * r)
+        comptime if KIND == WAVE_CE_ODD:
+            return dadd(square, a) if k == 0 else square
+        elif KIND == WAVE_SE_ODD:
+            return dsub(square, a) if k == 0 else square
+        else:
+            return square
+    else:
+        var m = dto_int(b)
+        var r = wave_order[KIND](k, m)
+        var own = r * (r + 1)
+        var share = ddiv(dfrom_int(2 * own - 2 * m * m - 1), dfrom_int((2 * r - 1) * (2 * r + 3)))
+        return dadd(dfrom_int(own), dmul(a, share))
+
+
+@always_inline
+def wave_order[KIND: Int](k: Int, m: Int) -> Int:
+    """The harmonic (Mathieu) or the degree (spheroidal, order m) row k of the matrix stands for."""
+    comptime if KIND == WAVE_CE_EVEN:
+        return 2 * k
+    elif KIND == WAVE_SE_EVEN:
+        return 2 * k + 2
+    elif KIND <= WAVE_SE_ODD:
+        return 2 * k + 1
+    elif KIND == WAVE_EVEN:
+        return m + 2 * k
+    else:
+        return m + 2 * k + 1
 
 
 @always_inline
@@ -310,8 +349,21 @@ def _square[KIND: Int](k: Int, a: D64, b: D64) -> D64:
         return dmul(ddiv(top, under), ddiv(dmul(at, dadd(at, s)), dsub(t, D64_ONE)))
     elif KIND == NODES_LAGUERRE:
         return dmul(at, dadd(at, a))
-    else:
+    elif KIND == NODES_HERMITE:
         return dmul(at, a)
+    elif KIND <= WAVE_SE_EVEN:
+        var square = dmul(a, a)
+        comptime if KIND == WAVE_CE_EVEN:
+            return dmul(D64_TWO, square) if k == 1 else square
+        else:
+            return square
+    else:
+        var m = dto_int(b)
+        var r = wave_order[KIND](k - 1, m)
+        var top = dmul(dfrom_int((r + 1) * (r + 1) - m * m), dfrom_int((r + 2) * (r + 2) - m * m))
+        var middle = dfrom_int(2 * r + 3)
+        var under = dmul(dmul(middle, middle), dmul(dfrom_int(2 * r + 1), dfrom_int(2 * r + 5)))
+        return dmul(dmul(a, a), ddiv(top, under))
 
 
 def _below[KIND: Int](n: Int, a: D64, b: D64, x: D64) -> Int:
