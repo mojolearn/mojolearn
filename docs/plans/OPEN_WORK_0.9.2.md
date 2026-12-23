@@ -51,24 +51,18 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
    (sequence/opt_torch_body.mojo: op_opt, the standalone oracle and the bound step; bits change for the compiled
    fit's three); a bound trio uses the standalone bias corrections (bound == over arrays); the clip makes no wait of
    its own; the one-state C entries and free lock an optimizer's held models; groups= on Adam / AdamW too. OWED, with
-   their reasons: (a) a judged verify lane of a caller's DEVICE gradient (and the device GradScaler unscale) needs a
-   verify call-value form "a device array of this host array where the library lends device arrays, else the host
-   array" in core/verify_c.mojo, tools/ops/gen_verify_table.py and tools/ops/conformance_cases.py ARRAY_KEYS (verify
-   is protected: it lands with a compile and the verify smoke, not blind); the member-case twin needs the C case
-   runner, which is new C (Andrew's word); (b) done (array form lane w667, over a model lane w703: every optimizer's
+   their reasons ((a), (d) and (f) done by lane w703a, 2026-12-26: written, NOT compiled or run): the member-case twin
+   of the verify tests of a caller's DEVICE gradient (identity.sequential-parameters-live.sgd.lent and
+   .grad-scaler.lent) needs the C case runner to make a device array, which is new C (Andrew's word); (b) done (array form lane w667, over a model lane w703: every optimizer's
    groups are update ranges; RAdam and Adadelta step a model; joined with the NN branch); (c) the standalone optimizers'
    GPU kernels (training/checks/optimizer.mojo adam_update_kernel, sgd_update_kernel and their gated forms, with the
    contract's inline fault seams) and adam_lanes (training/optimizer_host_rows.mojo, the SIMD schedule twin checked
-   against the oracle) still spell the contract's statements themselves; (d) a bound step's clip is the compiled
-   fit's (autograd/nn_optim.mojo), the array optimizers' the contract's: their bits differ with max_norm; (e) the
+   against the oracle) still spell the contract's statements themselves, and the compiled fit's own clip
+   (autograd/nn_optim.mojo NnTrainLane) keeps its flat fold where the bound and the array optimizers share the contract's
+   order (autograd/optim.mojo clip_tensors_norm); (e) the
    compiled fit's bias corrections are a running product (sequence/recurrent.mojo opt_scalars, the AMP cell's
    op_amp_prepare), the standalone's are powers by squaring (training/checks/optimizer_contract.mojo pow_int_f32):
-   from step 4 the fit's Adam differs from the same Adam over arrays in the last bit of its step scalars; (f) an
-   optimizer over a model answers and takes its state buffers in the model's stored layout (a linear weight (in, out)),
-   PyTorch's in (out, in): a buffer whose shape differs is refused since lane w703 (training/optim_member.mojo
-   `_live_shape_agrees`), a SQUARE layer's cannot be told apart. The fix is the layout word of each tensor in
-   LIVE_OP_LAYOUT's answer (sequence/sequential_member.mojo `_params_live`) and state_dict / load_state_dict
-   converting as Sequential.state_dict does.
+   from step 4 the fit's Adam differs from the same Adam over arrays in the last bit of its step scalars.
    S6 MODEL STATE, 2026-12-23: written by lane w677, audited and fixed by w677a on lane/w677-nn-state-dict-init
    (state_dict / load_state_dict in PyTorch's keys, order, shapes and words; num_batches_tracked; Sequential record
    version 6 storing each record's module index and count). Its two leftover tasks (a: one save / load pair; b:

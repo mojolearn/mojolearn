@@ -262,9 +262,20 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   over a model `step_device`, `step_accumulated` and `grads_to_device` take groups too.
 - **`RAdam` and `Adadelta` step a model**: `optim.RAdam(model.parameters())` (every language: `module=model`), with
   `state_dict`, `load_state_dict`, parameter groups and `maximize`, by the update `Sequential.fit` uses. Made without
-  parameters they stay `Sequential.configure`'s settings; parameter arrays are refused.
-- A saved optimizer buffer in PyTorch's `(out, in)` shape given to `load_state_dict` of an optimizer over a model is
-  refused in words where the shapes differ (the model stores a linear weight `(in, out)`); it was read transposed.
+  parameters they stay `Sequential.configure`'s settings. They step float32 parameter arrays in place too, as every
+  other optimizer.
+- **An optimizer over a model answers and takes its state in PyTorch's layout**: a linear layer's buffers are
+  `(out, in)`, Adafactor's `row_var` and `col_var` are PyTorch's, told by the layer's kind, so a PyTorch optimizer's
+  saved state loads as it is, a square layer's included. A buffer of another shape is refused in words. Before, the
+  buffers were in the model's stored `(in, out)`.
+- **`max_norm` over a model clips as the array optimizers do** (each tensor's norm, then the norm of the norms, in the
+  optimizer contract's order), so a clipped step over `model.parameters()` has the bits of the same step over arrays.
+- **LAMB's `max_grad_norm` is one norm over every parameter group**, as timm's: a grouped LAMB clipped each group by
+  its own norm, over arrays and over a model. Bits change for a grouped LAMB whose gradient is clipped.
+- `max_norm` given through `GradScaler.step` or `step_all_reduce` to an optimizer whose step takes none (every one but
+  SGD, Adam and AdamW) is refused in words; it was ignored.
+- A read-only GPU gradient is read by a step over a model; only a step that writes the gradient (`max_norm`,
+  `GradScaler`) refuses it.
 - **`parameters(recurse=True)` and `named_parameters(prefix='', recurse=True, remove_duplicate=True)`** take
   PyTorch's arguments.
 - **`Sequential.compile(ignore_index=-100)`** shows PyTorch's default (it was `None`, which already meant -100).
