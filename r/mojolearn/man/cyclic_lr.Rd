@@ -29,7 +29,7 @@ cyclic_lr(optimizer, base_lr = NULL, max_lr, step_size_up = 2000, step_size_down
 \item{\code{step()}}{Advance the schedule one optimizer step (or to `epoch`) and write each parameter group's new learning rate (and with cycle_momentum its momentum) into the optimizer. Call it after the optimizer's step. Returns None. Arguments: \code{epoch}: None: the next step; a step: last_epoch set to it (default NULL).}
 \item{\code{get_last_lr()}}{The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Returns: \code{lrs}: Each group's learning rate.}
 \item{\code{state_dict()}}{The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it. Returns: \code{state}: The schedule's state dict.}
-\item{\code{load_state_dict()}}{Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Arguments: \code{state_dict}: A state dict as state_dict returns it (required). Returns: \code{none}: Nothing (None).}
+\item{\code{load_state_dict()}}{Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Arguments: \code{state_dict}: A state dict as state_dict returns it (required). Returns: \code{none}: Nothing (None).}
 }
 }
 \examples{

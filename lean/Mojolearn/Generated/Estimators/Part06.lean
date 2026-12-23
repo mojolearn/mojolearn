@@ -1783,7 +1783,7 @@ def getLastLr (m : StepLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : StepLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1240 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : StepLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1241 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -1856,7 +1856,7 @@ def getLastLr (m : ExponentialLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : ExponentialLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1248 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ExponentialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1249 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -1948,7 +1948,7 @@ def getLastLr (m : OneCycleLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : OneCycleLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1256 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : OneCycleLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1257 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 

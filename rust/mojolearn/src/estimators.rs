@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1105818688312925449;
+pub const SCHEMA_HASH: i64 = 1093674010747869261;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -7876,7 +7876,7 @@ impl HDBSCAN {
         #[doc = " Strength of each point's membership in its cluster, 0 for noise (`[n]`, F32)."] ro probabilities_() -> Matrix<f32> = attribute_matrix(c"probabilities_");
         #[doc = " Each cluster's mean, weighted by probabilities_, (n_clusters, n_features); present only with store_centers='centroid' or 'both' (`[k,d]`, F32)."] ro centroids_() -> Matrix<f32> = attribute_matrix(c"centroids_");
         #[doc = " Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features); present only with store_centers='medoid' or 'both' (`[k,d]`, F32)."] ro medoids_() -> Matrix<f32> = attribute_matrix(c"medoids_");
-        #[doc = " The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values (`[m,3]`, F64)."] ro minimum_spanning_tree_() -> Matrix<f64> = attribute_matrix(c"minimum_spanning_tree_");
+        #[doc = " The minimum spanning tree of the mutual reachability graph the clusters were computed from, present only with gen_min_span_tree=True, as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values (`[m,3]`, F64)."] ro minimum_spanning_tree_() -> Matrix<f64> = attribute_matrix(c"minimum_spanning_tree_");
         #[doc = " Number of clusters found (`scalar`, I64)."] ro n_clusters_() -> i64 = attribute_i64(c"n_clusters_");
         #[doc = " Number of noise points (`scalar`, I64)."] ro n_outliers_() -> i64 = attribute_i64(c"n_outliers_");
         #[doc = " Number of Boruvka rounds the minimum spanning tree took (`scalar`, I64)."] ro n_boruvka_rounds_() -> i64 = attribute_i64(c"n_boruvka_rounds_");
@@ -12348,7 +12348,7 @@ impl NonlinearMixedEffects {
         #[doc = " EBV shrinkage by variance (EBVSHRINKVR) (`[q]`, F64)."] ro ebv_shrinkage_vr_() -> Matrix<f64> = attribute_matrix(c"ebv_shrinkage_vr_");
         #[doc = " Empirical Bayes estimates, one row per subject in ascending ID order (`[u,q]`, F32)."] ro eta_() -> Matrix<f32> = attribute_matrix(c"eta_");
         #[doc = " The subjects' IDs, ascending (`[u]`, F32)."] ro subject_ids_() -> Matrix<f32> = attribute_matrix(c"subject_ids_");
-        #[doc = " Population predictions, one per record in input order (`[n]`, F32)."] ro pred_() -> Matrix<f32> = attribute_matrix(c"pred_");
+        #[doc = " Population predictions, one per record in input order. A dose record's prediction includes its own bolus dose, as in NONMEM (`[n]`, F32)."] ro pred_() -> Matrix<f32> = attribute_matrix(c"pred_");
         #[doc = " Individual predictions (`[n]`, F32)."] ro ipred_() -> Matrix<f32> = attribute_matrix(c"ipred_");
         #[doc = " Individual weighted residuals (NaN on non-observation records) (`[n]`, F32)."] ro iwres_() -> Matrix<f32> = attribute_matrix(c"iwres_");
         #[doc = " Conditional weighted residuals (NaN on non-observation records) (`[n]`, F32)."] ro cwres_() -> Matrix<f32> = attribute_matrix(c"cwres_");
@@ -20348,7 +20348,7 @@ impl StepLR {
         Ok(self.inner.call_admit(M_STEPLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -20436,7 +20436,7 @@ impl ExponentialLR {
         Ok(self.inner.call_admit(M_EXPONENTIALLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -20534,7 +20534,7 @@ impl OneCycleLR {
         Ok(self.inner.call_admit(M_ONECYCLELR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36416,7 +36416,7 @@ impl MultiStepLR {
         Ok(self.inner.call_admit(M_MULTISTEPLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36492,7 +36492,7 @@ impl CosineAnnealingLR {
         Ok(self.inner.call_admit(M_COSINEANNEALINGLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36570,7 +36570,7 @@ impl CosineAnnealingWarmRestarts {
         Ok(self.inner.call_admit(M_COSINEANNEALINGWARMRESTARTS__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36653,7 +36653,7 @@ impl ReduceLROnPlateau {
         Ok(self.inner.call_admit(M_REDUCELRONPLATEAU__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters, best metric and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36735,7 +36735,7 @@ impl LinearLR {
         Ok(self.inner.call_admit(M_LINEARLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36813,7 +36813,7 @@ impl PolynomialLR {
         Ok(self.inner.call_admit(M_POLYNOMIALLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36899,7 +36899,7 @@ impl CyclicLR {
         Ok(self.inner.call_admit(M_CYCLICLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).
@@ -36978,7 +36978,7 @@ impl ConstantLR {
         Ok(self.inner.call_admit(M_CONSTANTLR__STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     ///
     /// Its outputs:
     /// - `none`: Nothing (None).

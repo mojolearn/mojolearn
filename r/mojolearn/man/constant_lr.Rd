@@ -18,7 +18,7 @@ constant_lr(optimizer, factor = 0.3333333333333333, total_iters = 5, last_epoch 
 \item{\code{step()}}{Advance the schedule one epoch (or to `epoch`) and write each parameter group's new learning rate into the optimizer. Returns None. Arguments: \code{epoch}: None: the next epoch; an epoch: last_epoch set to it (PyTorch's deprecated form) (default NULL).}
 \item{\code{get_last_lr()}}{The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Returns: \code{lrs}: Each group's learning rate.}
 \item{\code{state_dict()}}{The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, factor and total_iters. `load_state_dict` restores it. Returns: \code{state}: The schedule's state dict.}
-\item{\code{load_state_dict()}}{Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Arguments: \code{state_dict}: A state dict as state_dict returns it (required). Returns: \code{none}: Nothing (None).}
+\item{\code{load_state_dict()}}{Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Arguments: \code{state_dict}: A state dict as state_dict returns it (required). Returns: \code{none}: Nothing (None).}
 }
 }
 \examples{

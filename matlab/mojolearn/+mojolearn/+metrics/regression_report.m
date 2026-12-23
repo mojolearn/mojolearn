@@ -1,5 +1,5 @@
 function varargout = regression_report(varargin)
-%REGRESSION_REPORT  The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+%REGRESSION_REPORT  The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
 %   [mean_squared_error, mean_absolute_error, r2_score] = mojolearn.metrics.regression_report(y_true, y_pred, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y_true: an array (F32).

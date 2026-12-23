@@ -22,7 +22,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1105818688312925449LL;
+inline constexpr std::int64_t schema_hash = 1093674010747869261LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -5602,7 +5602,7 @@ public:
     template <class T = float> Matrix<T> probabilities_() { return attribute<T>("probabilities_"); }  ///< probabilities_: Strength of each point's membership in its cluster, 0 for noise.
     template <class T = float> Matrix<T> centroids_() { return attribute<T>("centroids_"); }  ///< centroids_: Each cluster's mean, weighted by probabilities_, (n_clusters, n_features); present only with store_centers='centroid' or 'both'.
     template <class T = float> Matrix<T> medoids_() { return attribute<T>("medoids_"); }  ///< medoids_: Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features); present only with store_centers='medoid' or 'both'.
-    template <class T = double> Matrix<T> minimum_spanning_tree_() { return attribute<T>("minimum_spanning_tree_"); }  ///< minimum_spanning_tree_: The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values.
+    template <class T = double> Matrix<T> minimum_spanning_tree_() { return attribute<T>("minimum_spanning_tree_"); }  ///< minimum_spanning_tree_: The minimum spanning tree of the mutual reachability graph the clusters were computed from, present only with gen_min_span_tree=True, as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values.
     std::int64_t n_clusters_() { return integer_attribute("n_clusters_"); }  ///< n_clusters_: Number of clusters found.
     std::int64_t n_outliers_() { return integer_attribute("n_outliers_"); }  ///< n_outliers_: Number of noise points.
     std::int64_t n_boruvka_rounds_() { return integer_attribute("n_boruvka_rounds_"); }  ///< n_boruvka_rounds_: Number of Boruvka rounds the minimum spanning tree took.
@@ -8612,7 +8612,7 @@ public:
     template <class T = double> Matrix<T> ebv_shrinkage_vr_() { return attribute<T>("ebv_shrinkage_vr_"); }  ///< ebv_shrinkage_vr_: EBV shrinkage by variance (EBVSHRINKVR).
     template <class T = float> Matrix<T> eta_() { return attribute<T>("eta_"); }  ///< eta_: Empirical Bayes estimates, one row per subject in ascending ID order.
     template <class T = float> Matrix<T> subject_ids_() { return attribute<T>("subject_ids_"); }  ///< subject_ids_: The subjects' IDs, ascending.
-    template <class T = float> Matrix<T> pred_() { return attribute<T>("pred_"); }  ///< pred_: Population predictions, one per record in input order.
+    template <class T = float> Matrix<T> pred_() { return attribute<T>("pred_"); }  ///< pred_: Population predictions, one per record in input order. A dose record's prediction includes its own bolus dose, as in NONMEM.
     template <class T = float> Matrix<T> ipred_() { return attribute<T>("ipred_"); }  ///< ipred_: Individual predictions.
     template <class T = float> Matrix<T> iwres_() { return attribute<T>("iwres_"); }  ///< iwres_: Individual weighted residuals (NaN on non-observation records).
     template <class T = float> Matrix<T> cwres_() { return attribute<T>("cwres_"); }  ///< cwres_: Conditional weighted residuals (NaN on non-observation records).
@@ -13118,7 +13118,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its numeric settings. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -13165,7 +13165,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and its numeric settings. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -13222,7 +13222,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's (every attribute but the optimizer): last_epoch, _step_count, base_lrs, _last_lr and total_steps. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22148,7 +22148,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr and gamma. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22191,7 +22191,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_max and eta_min. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22236,7 +22236,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, T_0, T_mult and eta_min. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22286,7 +22286,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates after the last step (or at construction), one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters, best metric and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22335,7 +22335,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, start_factor, end_factor and total_iters. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22380,7 +22380,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_iters and power. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22433,7 +22433,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, total_size and gamma. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
@@ -22479,7 +22479,7 @@ public:
     }
     Outputs get_last_lr(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 6, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The learning rates the last step (or the construction) wrote, one per parameter group, as a list of floats. Outputs: - lrs: Each group's learning rate. get_last_lr(): answers, every output by name, in the outputs' order (Outputs: lrs F64).
     Outputs state_dict(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_dict"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< The schedule's state as a dict: last_epoch, _step_count, base_lrs, _last_lr, factor and total_iters. `load_state_dict` restores it. Outputs: - state: The schedule's state dict. state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
-    /// Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None.
+    /// Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None.
     /// Outputs:
     /// - none: Nothing (None).
     /// load_state_dict: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).

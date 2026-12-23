@@ -61,7 +61,7 @@ classdef ExponentialLR < mojolearn.Model
         end
 
         function varargout = load_state_dict(obj, varargin)
-            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict). Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs from this schedule's is refused. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
+            %LOAD_STATE_DICT  The Python method load_state_dict (keywords: state_dict). Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. The optimizer's rates are not written (the next step writes them), as in PyTorch. Returns None.
             %   state_dict: A state dict as state_dict returns it (dict, required).
             %   Returns none: Nothing (None).
             [varargout{1:max(nargout, 1)}] = obj.apply_method('load_state_dict', varargin{:});

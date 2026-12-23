@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(1105818688312925449LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1093674010747869261LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -7725,7 +7725,7 @@ struct regression_report_params {
     detail::Pack pack() const { return detail::pack_fields<regression_report_params>(*this, false, {{"multioutput", &regression_report_params::multioutput}, {"force_finite", &regression_report_params::force_finite}, {"numeric_mode", &regression_report_params::numeric_mode}, {"device", &regression_report_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+/// The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
 /// Python: regression_report(y_true, y_pred, *, sample_weight=None, multioutput='uniform_average', force_finite=True, numeric_mode='identical', device=None). Returns the outputs by name: mean_squared_error (data), mean_absolute_error (data), r2_score (data).
 inline Outputs regression_report(const Input &y_true, const Input &y_pred, const Input &sample_weight = Input(), const regression_report_params &params = regression_report_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.regression_report");  // found once per process

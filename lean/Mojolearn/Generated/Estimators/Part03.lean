@@ -1285,7 +1285,7 @@ def centroids_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "centroids_
 /-- Each cluster's medoid: its point with the smallest probability-weighted sum of euclidean distances to the cluster's points, (n_clusters, n_features); present only with store_centers='medoid' or 'both'. (Python's `medoids_`, shape [k,d].) -/
 def medoids_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "medoids_" 0
 
-/-- The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values. (Python's `minimum_spanning_tree_`, shape [m,3].) -/
+/-- The minimum spanning tree of the mutual reachability graph the clusters were computed from, present only with gen_min_span_tree=True, as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values. (Python's `minimum_spanning_tree_`, shape [m,3].) -/
 def minimumSpanningTree_ (m : HDBSCAN) : IO Value := Runtime.attrDense m.model "minimum_spanning_tree_" 1
 
 /-- Number of clusters found. (Python's `n_clusters_`, shape scalar.) -/

@@ -9239,7 +9239,7 @@ func MetricsExplainedVarianceScoreDeviceNone() Option { return With("device", No
 
 var fnMetricsRegressionReport = &function{path: "metrics.regression_report"}
 
-// MetricsRegressionReport is metrics.regression_report: The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+// MetricsRegressionReport is metrics.regression_report: The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
 // Its arrays: yTrue (F32); yPred (F32); sampleWeight (F32, nil: not given).
 // Its options: MetricsRegressionReportMultioutput, MetricsRegressionReportForceFinite, MetricsRegressionReportNumericMode, MetricsRegressionReportDevice.
 // It returns the function's outputs by name: mean_squared_error (data), mean_absolute_error (data), r2_score (data).

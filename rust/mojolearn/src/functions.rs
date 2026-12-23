@@ -23486,7 +23486,7 @@ pub mod metrics {
 
     static F_EXPLAINED_VARIANCE_SCORE: FunctionCell = FunctionCell::new(c"metrics.explained_variance_score");
 
-    /// The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+    /// The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
     ///
     /// Its outputs: `mean_squared_error` (data), `mean_absolute_error` (data), `r2_score` (data). Optional arguments through [`RegressionReport`].
     pub fn regression_report<'a>(y_true: impl Into<ArrayRef<'a>>, y_pred: impl Into<ArrayRef<'a>>) -> RegressionReport<'a> {

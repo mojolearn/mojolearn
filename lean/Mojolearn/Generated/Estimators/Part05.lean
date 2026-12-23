@@ -743,7 +743,7 @@ def eta_ (m : NonlinearMixedEffects) : IO Value := Runtime.attrDense m.model "et
 /-- The subjects' IDs, ascending. (Python's `subject_ids_`, shape [u].) -/
 def subjectIds_ (m : NonlinearMixedEffects) : IO Value := Runtime.attrDense m.model "subject_ids_" 0
 
-/-- Population predictions, one per record in input order. (Python's `pred_`, shape [n].) -/
+/-- Population predictions, one per record in input order. A dose record's prediction includes its own bolus dose, as in NONMEM. (Python's `pred_`, shape [n].) -/
 def pred_ (m : NonlinearMixedEffects) : IO Value := Runtime.attrDense m.model "pred_" 0
 
 /-- Individual predictions. (Python's `ipred_`, shape [n].) -/

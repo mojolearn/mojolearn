@@ -518,7 +518,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1105818688312925449
+comptime MOJO_API_SCHEMA_HASH = 1093674010747869261
 
 
 trait MojolearnModel:
@@ -16392,7 +16392,7 @@ struct HDBSCAN(MojolearnModelFile, Movable):
         return self.member.attribute_f32(String("medoids_"))
 
     def minimum_spanning_tree_(self) raises -> List[Float64]:
-        """The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values (shape [m,3], F64)."""
+        """The minimum spanning tree of the mutual reachability graph the clusters were computed from, present only with gen_min_span_tree=True, as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values (shape [m,3], F64)."""
         return self.member.attribute_f64(String("minimum_spanning_tree_"))
 
     def n_clusters_(self) raises -> Int:
@@ -25228,7 +25228,7 @@ struct NonlinearMixedEffects(MojolearnModel, Movable):
         return self.member.attribute_f32(String("subject_ids_"))
 
     def pred_(self) raises -> List[Float32]:
-        """Population predictions, one per record in input order (shape [n], F32)."""
+        """Population predictions, one per record in input order. A dose record's prediction includes its own bolus dose, as in NONMEM (shape [n], F32)."""
         return self.member.attribute_f32(String("pred_"))
 
     def ipred_(self) raises -> List[Float32]:

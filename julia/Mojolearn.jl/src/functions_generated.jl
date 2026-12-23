@@ -7109,7 +7109,7 @@ explained_variance_score(y_true, y_pred; sample_weight = nothing, multioutput = 
 """
     regression_report(y_true, y_pred; sample_weight, multioutput, force_finite, numeric_mode, device, kwargs...)
 
-The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
 
 - `y_true`: an array (F32).
 - `y_pred`: an array (F32).

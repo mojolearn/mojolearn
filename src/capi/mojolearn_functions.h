@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 804
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1105818688312925449LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1093674010747869261LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4182,7 +4182,7 @@
  */
 
 #define MOJOLEARN_FN_METRICS_REGRESSION_REPORT "metrics.regression_report"
-/* metrics.regression_report: The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+/* metrics.regression_report: The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
  *   devices cpu, gpu, modes identical, fast
  *   array  y_true               y_true     F32 [n] or [n,d]
  *   array  y_pred               y_pred     F32 [np] or [np,dp]

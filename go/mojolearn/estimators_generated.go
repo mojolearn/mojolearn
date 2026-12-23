@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1105818688312925449
+const schemaHash int64 = 1093674010747869261
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -15239,7 +15239,7 @@ func (e *HDBSCAN) Medoids() (*Matrix[float32], error) {
 	return attributeAs[float32](modelOf(e), "medoids_")
 }
 
-// MinimumSpanningTree returns the fitted attribute minimum_spanning_tree_: The minimum spanning tree of the mutual reachability graph the clusters were computed from (with gen_min_span_tree=True), as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values.
+// MinimumSpanningTree returns the fitted attribute minimum_spanning_tree_: The minimum spanning tree of the mutual reachability graph the clusters were computed from, present only with gen_min_span_tree=True, as the hdbscan package's minimum_spanning_tree_.to_numpy() gives it: a float64 array of shape (n_samples - 1, 3), one row per edge holding the two rows it joins (the lower row first) and their mutual reachability distance, sorted by distance with ties in row order. The distances are float32 values.
 func (e *HDBSCAN) MinimumSpanningTree() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "minimum_spanning_tree_")
 }
@@ -23501,7 +23501,7 @@ func (e *NonlinearMixedEffects) SubjectIds() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "subject_ids_")
 }
 
-// Pred returns the fitted attribute pred_: Population predictions, one per record in input order.
+// Pred returns the fitted attribute pred_: Population predictions, one per record in input order. A dose record's prediction includes its own bolus dose, as in NONMEM.
 func (e *NonlinearMixedEffects) Pred() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "pred_")
 }
@@ -35934,9 +35934,9 @@ func (e *StepLR) StateDict(opts ...CallOption) (Array, error) {
 
 var stepLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs from this schedule's is refused. The optimizer's rates are not written (the
-// next step writes them), as in PyTorch. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. The optimizer's rates are not written (the next step writes
+// them), as in PyTorch. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -36129,9 +36129,9 @@ func (e *ExponentialLR) StateDict(opts ...CallOption) (Array, error) {
 
 var exponentialLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs from this schedule's is refused. The optimizer's rates are not written (the
-// next step writes them), as in PyTorch. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. The optimizer's rates are not written (the next step writes
+// them), as in PyTorch. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -36332,8 +36332,8 @@ func (e *OneCycleLR) StateDict(opts ...CallOption) (Array, error) {
 
 var oneCycleLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs from this schedule's is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -67402,8 +67402,8 @@ func (e *MultiStepLR) StateDict(opts ...CallOption) (Array, error) {
 
 var multiStepLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -67516,8 +67516,8 @@ func (e *CosineAnnealingLR) StateDict(opts ...CallOption) (Array, error) {
 
 var cosineAnnealingLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -67633,8 +67633,8 @@ func (e *CosineAnnealingWarmRestarts) StateDict(opts ...CallOption) (Array, erro
 
 var cosineAnnealingWarmRestartsLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -67760,7 +67760,7 @@ func (e *ReduceLROnPlateau) StateDict(opts ...CallOption) (Array, error) {
 var reduceLROnPlateauLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
 // LoadStateDict: Restore a state that `state_dict` returned: the counters, best metric and rates
-// are taken; a setting that differs is refused. Returns None.
+// are taken, and its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -67890,8 +67890,8 @@ func (e *LinearLR) StateDict(opts ...CallOption) (Array, error) {
 
 var linearLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -68011,8 +68011,8 @@ func (e *PolynomialLR) StateDict(opts ...CallOption) (Array, error) {
 
 var polynomialLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -68137,8 +68137,8 @@ func (e *CyclicLR) StateDict(opts ...CallOption) (Array, error) {
 
 var cyclicLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).
@@ -68261,8 +68261,8 @@ func (e *ConstantLR) StateDict(opts ...CallOption) (Array, error) {
 
 var constantLRLoadStateDictMethod = &methodInfo{name: "load_state_dict", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: true, result: false}
 
-// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken; a
-// setting that differs is refused. Returns None.
+// LoadStateDict: Restore a state that `state_dict` returned: the counters and rates are taken, and
+// its settings replace this schedule's. Returns None.
 //
 // Keyword options (Keyword(name, value)):
 //   - state_dict: A state dict as state_dict returns it (required).

@@ -9208,7 +9208,8 @@ _FD_F_metrics_regression_report = ('uniform_average', True, 'identical', None)
 
 
 def regression_report(y_true, y_pred, *, sample_weight=None, multioutput=_FD_F_metrics_regression_report[0], force_finite=_FD_F_metrics_regression_report[1], numeric_mode=_FD_F_metrics_regression_report[2], device=_FD_F_metrics_regression_report[3]):
-    """The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+    """The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in
+    float32.
 
     Parameters
     ----------

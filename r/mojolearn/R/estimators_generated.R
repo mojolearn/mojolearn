@@ -845,7 +845,7 @@
 # LEFT: ReduceLROnPlateau.step: Python's positional keywords (metrics, epoch) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1105818688312925449"
+.ml_schema_hash <- "1093674010747869261"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -10360,7 +10360,7 @@ metrics$median_absolute_error <- function(y_true, y_pred, ..., multioutput = "un
 # Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
 metrics$explained_variance_score <- function(y_true, y_pred, ..., sample_weight = NULL, multioutput = "uniform_average", force_finite = TRUE, numeric_mode = NULL, device = NULL) .ml_function_call("metrics.explained_variance_score", list(y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), list(multioutput = multioutput, force_finite = force_finite, numeric_mode = numeric_mode, device = device)[c(!missing(multioutput), !missing(force_finite), !missing(numeric_mode), !missing(device))], list(...))
 
-# The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+# The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
 metrics$regression_report <- function(y_true, y_pred, ..., sample_weight = NULL, multioutput = "uniform_average", force_finite = TRUE, numeric_mode = "identical", device = NULL) .ml_function_call("metrics.regression_report", list(y_true = y_true, y_pred = y_pred, sample_weight = sample_weight), list(multioutput = multioutput, force_finite = force_finite, numeric_mode = numeric_mode, device = device)[c(!missing(multioutput), !missing(force_finite), !missing(numeric_mode), !missing(device))], list(...))
 
 # The largest absolute residual (scikit-learn's max_error; one output).

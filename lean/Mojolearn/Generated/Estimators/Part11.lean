@@ -43,7 +43,7 @@ def getLastLr (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : MultiStepLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2493 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : MultiStepLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2494 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -99,7 +99,7 @@ def getLastLr (m : CosineAnnealingLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : CosineAnnealingLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2497 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CosineAnnealingLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2498 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -160,7 +160,7 @@ def getLastLr (m : CosineAnnealingWarmRestarts) (kwargs : Kwargs := #[]) : IO Va
 def stateDict (m : CosineAnnealingWarmRestarts) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2501 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CosineAnnealingWarmRestarts) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2502 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -232,7 +232,7 @@ def getLastLr (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : ReduceLROnPlateau) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2505 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters, best metric and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ReduceLROnPlateau) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2506 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -305,7 +305,7 @@ def getLastLr (m : LinearLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : LinearLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2509 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : LinearLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2510 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -367,7 +367,7 @@ def getLastLr (m : PolynomialLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : PolynomialLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2513 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : PolynomialLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2514 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -444,7 +444,7 @@ def getLastLr (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : CyclicLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2517 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : CyclicLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2518 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 
@@ -509,7 +509,7 @@ def getLastLr (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value :=
 def stateDict (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2521 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
-/-- Restore a state that `state_dict` returned: the counters and rates are taken; a setting that differs is refused. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
+/-- Restore a state that `state_dict` returned: the counters and rates are taken, and its settings replace this schedule's. Returns None. Keywords: `state_dict` (required): A state dict as state_dict returns it. Outputs: `none`: Nothing (None). -/
 def loadStateDict (m : ConstantLR) (stateDict : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 2522 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state_dict", stateDict)] kwargs) (#[]) #[("none", 7)]
 

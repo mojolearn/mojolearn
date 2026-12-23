@@ -24,7 +24,7 @@ reduce_lr_on_plateau(optimizer, mode = "min", factor = 0.1, patience = 10,
 \item{\code{step()}}{One epoch's end with its metric: the rate of each parameter group falls by factor after patience epochs without improvement (then cooldown epochs of no counting). Returns None. Arguments: \code{metrics}: The epoch's monitored quantity (a loss, an accuracy) (required). \code{epoch}: None: the next epoch (PyTorch's deprecated form sets it) (default NULL).}
 \item{\code{get_last_lr()}}{The learning rates after the last step (or at construction), one per parameter group, as a list of floats. Returns: \code{lrs}: Each group's learning rate.}
 \item{\code{state_dict()}}{The schedule's state as a dict, as PyTorch's: last_epoch, best, num_bad_epochs, cooldown_counter, min_lrs, _last_lr and the numeric settings. `load_state_dict` restores it. Returns: \code{state}: The schedule's state dict.}
-\item{\code{load_state_dict()}}{Restore a state that `state_dict` returned: the counters, best metric and rates are taken; a setting that differs is refused. Returns None. Arguments: \code{state_dict}: A state dict as state_dict returns it (required). Returns: \code{none}: Nothing (None).}
+\item{\code{load_state_dict()}}{Restore a state that `state_dict` returned: the counters, best metric and rates are taken, and its settings replace this schedule's. Returns None. Arguments: \code{state_dict}: A state dict as state_dict returns it (required). Returns: \code{none}: Nothing (None).}
 }
 }
 \examples{

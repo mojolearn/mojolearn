@@ -73,7 +73,7 @@ classdef NonlinearMixedEffects < mojolearn.Model
         ebv_shrinkage_vr_  % EBV shrinkage by variance (EBVSHRINKVR).
         eta_  % Empirical Bayes estimates, one row per subject in ascending ID order.
         subject_ids_  % The subjects' IDs, ascending.
-        pred_  % Population predictions, one per record in input order.
+        pred_  % Population predictions, one per record in input order. A dose record's prediction includes its own bolus dose, as in NONMEM.
         ipred_  % Individual predictions.
         iwres_  % Individual weighted residuals (NaN on non-observation records).
         cwres_  % Conditional weighted residuals (NaN on non-observation records).

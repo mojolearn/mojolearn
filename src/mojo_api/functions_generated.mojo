@@ -633,7 +633,7 @@ comptime FN_METRICS_MEAN_ABSOLUTE_PERCENTAGE_ERROR = "metrics.mean_absolute_perc
 comptime FN_METRICS_MEDIAN_ABSOLUTE_ERROR = "metrics.median_absolute_error"
 #: Explained variance, 1 - Var(y - p) / Var(y) (scikit-learn's explained_variance_score).
 comptime FN_METRICS_EXPLAINED_VARIANCE_SCORE = "metrics.explained_variance_score"
-#: The mean squared error, the mean absolute error and the R^2 score of one prediction, together.
+#: The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.
 comptime FN_METRICS_REGRESSION_REPORT = "metrics.regression_report"
 #: The largest absolute residual (scikit-learn's max_error; one output).
 comptime FN_METRICS_MAX_ERROR = "metrics.max_error"
