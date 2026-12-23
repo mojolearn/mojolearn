@@ -29,7 +29,7 @@ from decomposition.tri_wave_cells import TW_SYLVESTER
 from decomposition.tri_wave_run import Planar, tw_run
 from gemm.linalg_fn_entry import _kit, _permute_axes
 from x_decomp.eigh_tridiag_cells import tf_ldexp, tf_mul
-from x_decomp.linalg_ops_kit_run import OP_ABS, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, OP_ABS, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
 
 
 def _largest_eigenvalue(t: Planar) -> Float32:
@@ -105,17 +105,32 @@ def me_sylvester[DEVICE: Bool](a: MxIntPtr, left: Int, m: Int, right: Int, n: In
 
 
 def me_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Planar:
-    """A X A^T - X + Q = 0 through the n^2 equations (I - kron(A, A)) vec X = vec Q (row by row)."""
+    """A X A^T - X + Q = 0 through the n^2 equations (I - kron(A, A)) vec X = vec Q (row by row). THE SIZE: four matrices of
+    n^4 words (400 MB each at n = 100) and an LU of order n^2; the entry takes this route by itself below n = 10 only."""
     var cells = n * n
-    var kron = List[Float32](length=cells * cells, fill=Float32(0.0))
+    var kron = List[Float32]()
     var kit = _kit(a)
     try:
         # every product a_ik a_jl once, as the outer product of A's words; then (i, k, j, l) read as (i, j, k, l)
         var column = kit.borrow(x, cells, 1)
         var row = kit.borrow(x, 1, cells)
         var outer = kit.mm(column, row)
-        _permute_axes(kit.ptr(outer), mx_at(kron), [n, n, n, n], [0, 2, 1, 3])
-        var k = kit.borrow(Int(kron.unsafe_ptr()), cells, cells)
+        var k = -1
+        if kit.resident and cells * n < F32_INDEX_MAX:
+            # on the device: the runs of n words (i, k, j) taken in the order (i, j, k), one gather, nothing downloaded
+            var place = kit.zeros(1, cells * n)
+            var p = kit.ptr(place)
+            for t in range(cells * n):  # small-loop(the gather's index: one word per run of n of the n^4)
+                var ij = t // n
+                var i = ij // n
+                p[t] = Float32((i * n + t - ij * n) * n + ij - i * n)
+            var runs = kit.reshape(outer, cells * n, n)
+            var turned = kit.take_rows(runs, place)
+            k = kit.reshape(turned, cells, cells)
+        else:
+            kron = List[Float32](unsafe_uninit_length=cells * cells)
+            _permute_axes(kit.ptr(outer), mx_at(kron), [n, n, n, n], [0, 2, 1, 3])
+            k = kit.borrow(Int(kron.unsafe_ptr()), cells, cells)
         var eye = kit.eye(cells, cells)
         var lhs = kit.ew(OP_SUB, eye, k)
         var rhs = kit.borrow(q, cells, 1)
@@ -266,8 +281,9 @@ def _balance[DEVICE: Bool](a: MxIntPtr, side: Int, m: Int, mut h: List[Float32],
     var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(e.unsafe_ptr()))
 
     def row(i: Int) {imm hp, imm jp, imm ep, imm side}:
+        var own = Int(ep.unsafe_load(i))
         for k in range(side):  # parallel: this task's row
-            var by = Int(ep.unsafe_load(i)) - Int(ep.unsafe_load(k))
+            var by = own - Int(ep.unsafe_load(k))
             hp.unsafe_store(i * side + k, tf_ldexp(hp.unsafe_load(i * side + k), by))
             jp.unsafe_store(i * side + k, tf_ldexp(jp.unsafe_load(i * side + k), by))
 
@@ -412,8 +428,9 @@ def me_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, balan
             var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(e.unsafe_ptr()))
 
             def row(i: Int) {imm words, imm ep, imm m}:
+                var own = Int(ep.unsafe_load(i))
                 for k in range(m):  # parallel: this task's row, exact powers of two
-                    var by = Int(ep.unsafe_load(i)) + Int(ep.unsafe_load(k))
+                    var by = own + Int(ep.unsafe_load(k))
                     words.unsafe_store(i * m + k, tf_ldexp(words.unsafe_load(i * m + k), by))
 
             host_parallelize(row, m, m * m)
