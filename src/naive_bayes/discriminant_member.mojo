@@ -777,6 +777,9 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a fitted " + estimator + " state needs its scoring blocks, of the fitted sizes")
     slot[].features = d
     slot[].classes = K
+    # lane w723a: a fit's class codes are int32 through the C interface, so a loaded state's predict of a fit on codes
+    # answers int32 as the fitted state's does (it answered int64)
+    slot[].label_dtype = MEMBER_I32
     slot[].fitted = True
 
 

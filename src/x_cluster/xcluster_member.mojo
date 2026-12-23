@@ -2694,10 +2694,11 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = MemberMatrix(Int(slot[].step.unsafe_ptr()) if len(slot[].step) else 0, 1, len(slot[].step),
             MEMBER_F64)
     elif block == _BLOCK_FIT_LOOP and kind == _KIND_MINIBATCH:
-        # `fit_loop_` of the last fit (lane M-XCL): 1 x 2 float64, 0 x 0 before any fit
-        var words = len(slot[].fit_loop)
-        call[].dst = MemberMatrix(Int(slot[].fit_loop.unsafe_ptr()) if words > 0 else 0, 1 if words > 0 else 0,
-            words, MEMBER_F64)
+        # `fit_loop_` of the last fit (lane M-XCL): 1 x 2 float64; a state no fit loop ran on (only partial steps, or
+        # loaded) does not have the attribute (it answered 0 x 0)
+        if len(slot[].fit_loop) == 0:
+            raise Error("AttributeError: 'MiniBatchKMeans' object has no attribute 'fit_loop_'")
+        call[].dst = walk_row_f64(slot[].fit_loop)
     elif block == _BLOCK_N_ITER and kind == _KIND_MINIBATCH:
         if len(slot[].scalars) < 3 or slot[].scalars[2] < 0.0:
             raise Error("AttributeError: 'MiniBatchKMeans' object has no attribute 'n_iter_'")
