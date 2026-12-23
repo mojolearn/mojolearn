@@ -541,6 +541,12 @@ NOT_MEASURED = (
        "ordered elements; no board dataset is a labelled image (lane w753)")
       for _name in ("sum_labels", "mean", "variance", "standard_deviation", "minimum", "maximum", "extrema",
                     "minimum_position", "maximum_position", "median", "center_of_mass", "histogram")],
+    *[("mojolearn.ndimage." + _name, "one pass or one sort of a labelled array; no board dataset is a labelled image "
+       "(lane w753a)") for _name in ("find_objects", "value_indices", "watershed_ift")],
+    *[("mojolearn.ndimage." + _name, "refuses every call in words: a function of the caller's is never called; no "
+       "compute (lane w753a)")
+      for _name in ("generic_filter", "generic_filter1d", "vectorized_filter", "generic_laplace",
+                    "geometric_transform", "labeled_comprehension")],
     ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),

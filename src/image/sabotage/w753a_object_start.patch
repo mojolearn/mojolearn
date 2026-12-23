@@ -1,0 +1,8 @@
+diff --git a/image/ndi_objects.mojo b/image/ndi_objects.mojo
+--- a/image/ndi_objects.mojo
++++ b/image/ndi_objects.mojo
+@@ -93,3 +93,3 @@ def object_corners(x: NdiU64Ptr, g: ImgI32Ptr, rank: Int, m: Int, low: ImgI32Ptr
+         var c = Int32((t // Int(g[rank + a])) % Int(g[a]))
+-        _ = Atomic.min(low + l * rank + a, c)
++        _ = Atomic.min(low + l * rank + a, c + Int32(1))  # SABOTAGE w753a-object-start: a box starts one position late
+         _ = Atomic.max(high + l * rank + a, c)

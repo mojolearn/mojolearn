@@ -13,15 +13,37 @@ from core.host_predict_threads import host_predict_chunk, host_predict_task_coun
 from image.ndi_fourier import NdiU64Ptr
 from image.ndi_measure import (
     MEASURE_CHUNK, MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunks, measure_group,
-    measure_join, measure_key, measure_median, measure_place,
+    measure_join, measure_key, measure_median, measure_place, measure_spread,
 )
-from image.ndi_measure_plan import NdiMeasure, NdiMeasureColumn
+from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
 from image.patches_body import ImgI64Ptr
 from image.resample_body import ImgI32Ptr
 
 
+def _spread(lent: NdiLent, n: Int) -> List[UInt64]:
+    """The n elements of a lent array that is broadcast; none for one that has the common shape."""
+    if len(lent.spread) == 0:
+        return List[UInt64]()
+    var rank = len(lent.spread) // 3
+    var whole = List[UInt64](unsafe_uninit_length=n)
+    var tasks = host_predict_task_count_work(n, n * rank)
+    var chunk = host_predict_chunk(n, tasks)
+    var src = NdiU64Ptr(unsafe_from_address=lent.address)
+    var dst: NdiU64Ptr = whole.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var g: ImgI32Ptr = lent.spread.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
+
+    def task(u: Int) {imm src, imm dst, imm g, imm rank, imm n, imm chunk}:
+        for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
+            dst[t] = src[measure_spread(g, rank, t)]
+
+    host_parallelize(task, tasks)
+    return whole^
+
+
 struct NdiMeasureHost(NdiMeasureColumn):
     var plan: NdiMeasure
+    var x: Int  # the address of the n elements: the caller's, or `own`'s
+    var own: List[UInt64]  # the elements of an array that is broadcast
     var order: List[Int32]  # the positions in order
     var start: List[Int32]
     var chunks: List[Int32]  # each group's first chunk, then the number of chunks
@@ -35,6 +57,9 @@ struct NdiMeasureHost(NdiMeasureColumn):
         var n = plan.n
         var k = plan.groups()
         self.plan = plan.copy()
+        self.own = _spread(plan.x, n)
+        self.x = Int(self.own.unsafe_ptr()) if len(self.own) > 0 else plan.x.address
+        var repeated = _spread(plan.labels, n)
         self.order = List[Int32](unsafe_uninit_length=n)
         self.start = List[Int32](length=k + 1, fill=Int32(0))
         self.chunks = List[Int32](length=k + 1, fill=Int32(0))
@@ -47,13 +72,13 @@ struct NdiMeasureHost(NdiMeasureColumn):
         var tasks = host_predict_task_count_work(n, n * 16)
         var chunk = host_predict_chunk(n, tasks)
         var table = List[Int32](length=tasks * (k + 1), fill=Int32(0))
-        var labels = NdiU64Ptr(unsafe_from_address=plan.labels) if plan.labels != 0 else NdiU64Ptr(
-            unsafe_from_address=plan.x)
+        var labels_at = Int(repeated.unsafe_ptr()) if len(repeated) > 0 else plan.labels.address
+        var labels = NdiU64Ptr(unsafe_from_address=labels_at if labels_at != 0 else self.x)
         var keys = NdiU64Ptr(unsafe_from_address=Int(self.plan.keys.unsafe_ptr()))
         var g = ImgI32Ptr(unsafe_from_address=Int(group.unsafe_ptr()))
         var c = ImgI32Ptr(unsafe_from_address=Int(table.unsafe_ptr()))
         var o = ImgI32Ptr(unsafe_from_address=Int(self.order.unsafe_ptr()))
-        var rule = 0 if plan.labels == 0 else (1 if plan.positive else 2)
+        var rule = 0 if labels_at == 0 else (1 if plan.positive else 2)
 
         def count(u: Int) {imm labels, imm keys, imm g, imm c, imm n, imm k, imm chunk, imm rule}:
             for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
@@ -81,6 +106,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
                 c[slot] += Int32(1)
 
         host_parallelize(place, tasks)
+        _ = len(repeated)
         _ = len(group)
         _ = len(table)
         var total = 0
@@ -90,11 +116,11 @@ struct NdiMeasureHost(NdiMeasureColumn):
         self.chunks[k] = Int32(total)
         self.part = List[UInt64](length=2 * max(total, 1), fill=UInt64(0))
         if by_value:
-            _order_by_value(plan.x, self.order, self.start, k, n)
+            _order_by_value(self.x, self.order, self.start, k, n)
 
     def fold[KIND: Int](mut self, slot: Int, axis: Int) raises:
         var k = self.plan.groups()
-        var x = NdiU64Ptr(unsafe_from_address=self.plan.x)
+        var x = NdiU64Ptr(unsafe_from_address=self.x)
         var o = ImgI32Ptr(unsafe_from_address=Int(self.order.unsafe_ptr()))
         var s = ImgI32Ptr(unsafe_from_address=Int(self.start.unsafe_ptr()))
         var c = ImgI32Ptr(unsafe_from_address=Int(self.chunks.unsafe_ptr()))
@@ -154,7 +180,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
 
     def median(mut self, dst: Int) raises:
         var y = NdiU64Ptr(unsafe_from_address=dst)
-        var x = NdiU64Ptr(unsafe_from_address=self.plan.x)
+        var x = NdiU64Ptr(unsafe_from_address=self.x)
         var o = ImgI32Ptr(unsafe_from_address=Int(self.order.unsafe_ptr()))
         for j in range(len(self.plan.wanted)):  # driver-loop: over the labels asked for
             var g = Int(self.plan.wanted[j])
@@ -164,7 +190,7 @@ struct NdiMeasureHost(NdiMeasureColumn):
         """Each task counts whole groups, or a stretch of one: a task's own table, added up group by group."""
         var k = self.plan.groups()
         var n = Int(self.start[k])  # the elements of a group
-        var x = NdiU64Ptr(unsafe_from_address=self.plan.x)
+        var x = NdiU64Ptr(unsafe_from_address=self.x)
         var o = ImgI32Ptr(unsafe_from_address=Int(self.order.unsafe_ptr()))
         var s = ImgI32Ptr(unsafe_from_address=Int(self.start.unsafe_ptr()))
         var tasks = host_predict_task_count_work(max(n, 1), n * 16)

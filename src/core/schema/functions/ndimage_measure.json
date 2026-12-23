@@ -1,7 +1,7 @@
 {
   "module": "ndimage",
   "source": "lane w753 (2026-12-23; row C22b of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): SciPy 1.18.1's scipy.ndimage.sum_labels, mean, variance, standard_deviation, minimum, maximum, extrema, minimum_position, maximum_position, median, center_of_mass and histogram (scipy/ndimage/_measurements.py), with its signatures. Entry image/ndi_entry.mojo (table mojolearn.ndimage.functions.v1) through image/ndi_measure_entry.mojo, cells image/ndi_measure.mojo, both columns. Searched before adding: medimg.region_sizes counts a label's voxels; metrics' weighted bincounts sum float32 by class code; no public name measured an array by its labels. ndimage.label is ndimage.json's.",
-  "note": "The input and the labels are read as float64 and the sums run in float64 arithmetic in one fixed order on every device, so the bits are the same on each. A label asked for that is not in labels has sum 0, minimum and maximum 0, mean, variance and median nan, and position -1 on every axis. The labels must have the input's shape (scipy broadcasts them). Where scipy returns a list of position tuples the answer is one int64 array with a last axis of one position for each axis; one label's position is a vector.",
+  "note": "The input and the labels are read as float64 and the sums run in float64 arithmetic in one fixed order on every device, so the bits are the same on each. A label asked for that is not in labels has sum 0, minimum and maximum 0, mean, variance and median nan, and position -1 on every axis. The input and the labels broadcast against each other. Positions and centres of mass are scipy's: a tuple with a number for each axis, for a sequence of labels a list of them. A NaN is the smallest and the largest element of its label, and the median of one that holds it (NumPy's rule, which scipy follows only without an index: with one its sort leaves a NaN out of minimum and median).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -17,7 +17,7 @@
     },
     "arrays": {
       "input": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The array to measure, 1 to 8 dimensions."},
-      "labels": {"role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "Each element's label, of the input's shape (None: the whole input is one group)."}
+      "labels": {"role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group)."}
     },
     "params": {
       "index": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2, "20": "shape"}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", ""], "stage": "fit_x", "value": "int|float|list|tuple|array|None", "doc": "The label or labels to measure (None: the elements whose label is above 0, as one group)."},
@@ -38,28 +38,28 @@
       "outputs": [
         {"name": "minimums", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The smallest elements, float64, of the index's shape."},
         {"name": "maximums", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The largest elements, float64, of the index's shape."},
-        {"name": "min_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The position of each smallest element (the first of equals), int64, one more axis of the input's rank."},
-        {"name": "max_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The position of each largest element (the first of equals), int64, one more axis of the input's rank."}
+        {"name": "min_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the smallest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."},
+        {"name": "max_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the largest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."}
       ]
     },
     {
       "name": "minimum_position",
       "doc": "Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position).",
       "entry": {"operation": 53},
-      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "int64: one position for each axis, a vector for one label, else one row for each label of the index."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
     },
     {
       "name": "maximum_position",
       "doc": "Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position).",
       "entry": {"operation": 54},
-      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "int64: one position for each axis, a vector for one label, else one row for each label of the index."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
     },
     {"name": "median", "doc": "Median of the elements of each label (scipy.ndimage.median).", "entry": {"operation": 55}},
     {
       "name": "center_of_mass",
       "doc": "Centre of mass of each label (scipy.ndimage.center_of_mass): the mean position of its elements, weighted by their values.",
       "entry": {"operation": 56},
-      "outputs": [{"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "float64: one coordinate for each axis, a vector for one label, else one row for each label of the index."}]
+      "outputs": [{"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the coordinate on each axis; for a sequence of labels a list of them."}]
     },
     {
       "name": "histogram",

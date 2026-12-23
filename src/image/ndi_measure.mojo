@@ -39,6 +39,16 @@ comptime MEASURE_OVER_SUM = 3  # word / the group's sum
 
 
 @always_inline
+def measure_spread(g: ImgI32Ptr, rank: Int, t: Int) -> Int:
+    """The element of a broadcast array that element t of the common shape reads. `g`: the common lengths, their steps,
+    the array's own steps (0 along an axis it is repeated on)."""
+    var at = 0
+    for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
+        at += ((t // Int(g[rank + a])) % Int(g[a])) * Int(g[2 * rank + a])
+    return at
+
+
+@always_inline
 def measure_key(x: D64) -> UInt64:
     """The unsigned word ordered as the double: -0 and +0 one word, every NaN above +inf."""
     if disnan(x):

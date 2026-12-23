@@ -7,12 +7,21 @@ steps a column offers (image/ndi_measure_device.mojo, image/host/ndi_measure_hos
 
 
 @fieldwise_init
+struct NdiLent(Copyable, Movable):
+    """An array the caller lends: the address of its `count` float64 words, and for one that is broadcast to the common
+    shape the words of `measure_spread` (else none: it has that shape)."""
+    var address: Int
+    var count: Int
+    var spread: List[Int32]
+
+
+@fieldwise_init
 struct NdiMeasure(Copyable, Movable):
-    """`x` and `labels` (0: none, every element is group 0): the addresses of n float64 words. `positive`: group 0 is the
+    """`x` and `labels` (address 0: none, every element is group 0): arrays of n elements. `positive`: group 0 is the
     elements whose label is above 0 (scipy's index None). Else `keys`: the groups' labels as `measure_key` words,
     distinct and ascending, and `wanted`: the group of each label asked for, in the caller's order."""
-    var x: Int
-    var labels: Int
+    var x: NdiLent
+    var labels: NdiLent
     var dims: List[Int]
     var strides: List[Int]
     var n: Int

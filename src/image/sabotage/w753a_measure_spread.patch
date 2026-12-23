@@ -1,0 +1,8 @@
+diff --git a/image/ndi_measure.mojo b/image/ndi_measure.mojo
+--- a/image/ndi_measure.mojo
++++ b/image/ndi_measure.mojo
+@@ -46,3 +46,3 @@ def measure_spread(g: ImgI32Ptr, rank: Int, t: Int) -> Int:
+     for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
+-        at += ((t // Int(g[rank + a])) % Int(g[a])) * Int(g[2 * rank + a])
++        at += ((t // Int(g[rank + a])) % Int(g[a])) * Int(g[3 * rank - 1 - a])  # SABOTAGE w753a-measure-spread: the steps of the axes back to front
+     return at

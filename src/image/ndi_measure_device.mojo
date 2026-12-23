@@ -16,9 +16,9 @@ from core.transfer import transfer_download_list, transfer_upload_list, transfer
 from image.ndi_fourier import NdiU64Ptr
 from image.ndi_measure import (
     MEASURE_CHUNK, MEASURE_SQUARES, measure_answer, measure_bin, measure_chunk, measure_chunks, measure_first,
-    measure_group, measure_join, measure_key, measure_median, measure_place,
+    measure_group, measure_join, measure_key, measure_median, measure_place, measure_spread,
 )
-from image.ndi_measure_plan import NdiMeasure, NdiMeasureColumn
+from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
 from image.patches_body import ImgI64Ptr
 from image.resample_body import ImgI32Ptr
 from image.resample_device import IMG_CTX_SLOT, IMG_TPB
@@ -37,6 +37,13 @@ def _grid(n: Int) -> Int:
 
 
 # ---------------------------------------------------------------------------------------------------- kernels
+
+
+def measure_spread_kernel(src: NdiU64Ptr, dst: NdiU64Ptr, g: ImgI32Ptr, rank: Int32, n: Int32):
+    """A broadcast array in the common shape."""
+    var t = _gid()
+    if t < Int(n):
+        dst[t] = src[measure_spread(g, Int(rank), t)]
 
 
 def measure_group_kernel(labels: NdiU64Ptr, keys: NdiU64Ptr, group: ImgI32Ptr, n: Int32, k: Int32, rule: Int32):
@@ -193,9 +200,9 @@ struct NdiMeasureDevice(NdiMeasureColumn):
         self.start = ctx.enqueue_create_buffer[DType.int32](k + 1)
         self.chunks = ctx.enqueue_create_buffer[DType.int32](k + 1)
         self.wanted = transfer_upload_list[DType.int32](ctx, plan.wanted, len(plan.wanted), max(len(plan.wanted), 1))
-        var labels = _upload(ctx, plan.labels, n if plan.labels != 0 else 0)
+        var labels = _upload(ctx, plan.labels, n)
         var keys = transfer_upload_list[DType.uint64](ctx, plan.keys, len(plan.keys), max(len(plan.keys), 1))
-        var rule = 0 if plan.labels == 0 else (1 if plan.positive else 2)
+        var rule = 0 if plan.labels.address == 0 else (1 if plan.positive else 2)
         ctx.enqueue_function[measure_group_kernel](
             _word(labels), _word(keys), _word(self.group), Int32(n), Int32(k), Int32(rule), grid_dim=_grid(n),
             block_dim=IMG_TPB)
@@ -313,9 +320,21 @@ struct NdiMeasureDevice(NdiMeasureColumn):
         self.ctx.synchronize()
 
 
-def _upload(ctx: DeviceContext, at: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
-    """n float64 words as their bits (one word no kernel reads when n is 0)."""
-    if n == 0:
+def _upload(ctx: DeviceContext, lent: NdiLent, n: Int) raises -> DeviceBuffer[DType.uint64]:
+    """A lent array's n float64 words as their bits, repeated on the device where it is broadcast (one word no kernel
+    reads when none is lent)."""
+    if lent.address == 0:
         return ctx.enqueue_create_buffer[DType.uint64](1)
-    return transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=at), n, n)
+    var own = transfer_upload_ptr[DType.uint64](
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=lent.address), lent.count, lent.count)
+    if len(lent.spread) == 0:
+        return own^
+    var g = transfer_upload_list[DType.int32](ctx, lent.spread, len(lent.spread), len(lent.spread))
+    var whole = ctx.enqueue_create_buffer[DType.uint64](n)
+    ctx.enqueue_function[measure_spread_kernel](
+        _word(own), _word(whole), _word(g), Int32(len(lent.spread) // 3), Int32(n), grid_dim=_grid(n),
+        block_dim=IMG_TPB)
+    ctx.synchronize()  # the lent words are let go here
+    _ = g^
+    _ = own^
+    return whole^

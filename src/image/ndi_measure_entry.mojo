@@ -9,21 +9,24 @@ written once over the host's and the device's.
 The request's own words (image/ndi_admit.mojo): array 0 the input and 1 the labels (float64), list 0 the index (its
 shape at ints 20 .. 28), int 0 histogram's bins, floats 2 and 3 its min and max.
 Without labels the whole input is one group; with labels and no index the elements whose label is above 0 are
-(scipy's rules)."""
+(scipy's rules). The input and the labels broadcast against each other. A position and a centre of mass are a tuple with a
+number for each axis, for a sequence of labels a list of them, as scipy's."""
 from std.builtin.sort import sort
 
 from core.d64_words import dw
-from core.fn_entry_kit import FN_F64, FN_I64, FnResult, fn_shape_text
+from core.fn_entry_kit import FN_F64, FN_I64, FnArray, FnResult, fn_shape_text
+from core.result_array import ResultNesting
 from image.host.ndi_measure_host import NdiMeasureHost
 from image.ndi_admit import (
-    NDI_FORM_NONE, NDI_FORM_SEQUENCE, NDI_F_OPTION, NDI_F_SCALAR, NDI_LIST_FIRST, NdiRequest, ndi_input,
+    NDI_FORM_NONE, NDI_FORM_SEQUENCE, NDI_F_OPTION, NDI_F_SCALAR, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NdiRequest, ndi_input,
 )
 from image.ndi_measure import (
     MEASURE_LEAST, MEASURE_MOMENT, MEASURE_MOST, MEASURE_OVER_COUNT, MEASURE_OVER_SUM, MEASURE_RAW, MEASURE_ROOT,
     MEASURE_SQUARES, MEASURE_SUM, measure_key,
 )
 from image.ndi_measure_device import NdiMeasureDevice
-from image.ndi_measure_plan import NdiMeasure, NdiMeasureColumn
+from image.ndi_measure_plan import NdiLent, NdiMeasure, NdiMeasureColumn
+from image.ndi_objects_entry import ndi_nested_mint, ndi_tuples
 
 # ---- the functions, from the table's first measurement on (image/ndi_entry.mojo)
 comptime NDI_MEASURE_SUM = 0
@@ -45,18 +48,21 @@ comptime _Q_INDEX_SHAPE = 20
 def _plan(r: NdiRequest, mut shape: List[Int], where: String) raises -> NdiMeasure:
     """The call's array, labels and groups; `shape`: the index's (none for a number or None)."""
     var x = ndi_input(r, where)
-    if x.count() == 0:
-        raise Error("ValueError: " + where + ": input is empty, shape " + fn_shape_text(x.dims))
     var labels = r.array(1)
     var form = r.form(NDI_LIST_FIRST)
-    if labels.given() and labels.dims != x.dims:
-        raise Error("ValueError: " + where + ": labels of shape " + fn_shape_text(labels.dims)
-                    + " must have the input's shape " + fn_shape_text(x.dims))
     if form != NDI_FORM_NONE and not labels.given():
         raise Error("ValueError: index without defined labels")
-    var strides = List[Int](length=x.rank(), fill=1)
-    for a in range(x.rank() - 2, -1, -1):  # small-loop(the array's axes)
-        strides[a] = strides[a + 1] * x.dims[a + 1]
+    var dims = _common(x.dims, labels.dims) if labels.given() else x.dims.copy()
+    var strides = List[Int](length=len(dims), fill=1)
+    var n = 1
+    for a in range(len(dims) - 1, -1, -1):  # small-loop(the array's axes)
+        strides[a] = n
+        if dims[a] > 0 and n > NDI_MAX_ELEMENTS // dims[a]:
+            raise Error("ValueError: " + where + ": input and labels broadcast to shape " + fn_shape_text(dims)
+                        + "; at most " + String(NDI_MAX_ELEMENTS) + " elements are supported")
+        n *= dims[a]
+    if n == 0:
+        raise Error("ValueError: " + where + ": input is empty, shape " + fn_shape_text(dims))
     var keys = List[UInt64]()
     var wanted: List[Int32] = [Int32(0)]
     if form != NDI_FORM_NONE:
@@ -69,8 +75,44 @@ def _plan(r: NdiRequest, mut shape: List[Int], where: String) raises -> NdiMeasu
         wanted = List[Int32](capacity=len(asked))
         for j in range(len(asked)):  # driver-loop: over the labels asked for (a parameter, not data)
             wanted.append(Int32(_find(keys, measure_key(dw(asked[j])))))
-    return NdiMeasure(x.address, labels.address, x.dims.copy(), strides^, x.count(),
-                      labels.given() and form == NDI_FORM_NONE, keys^, wanted^)
+    var lent = _lent(x, dims, strides)
+    var lent_labels = _lent(labels, dims, strides) if labels.given() else NdiLent(0, 0, List[Int32]())
+    return NdiMeasure(lent^, lent_labels^, dims^, strides^, n, labels.given() and form == NDI_FORM_NONE, keys^, wanted^)
+
+
+def _common(a: List[Int], b: List[Int]) raises -> List[Int]:
+    """The shape two arrays broadcast to (NumPy's rule and words)."""
+    var rank = max(len(a), len(b))
+    var dims = List[Int](length=rank, fill=1)
+    for k in range(rank):  # small-loop(the arrays' axes, from the last)
+        var p = a[len(a) - 1 - k] if k < len(a) else 1
+        var q = b[len(b) - 1 - k] if k < len(b) else 1
+        if p != q and p != 1 and q != 1:
+            raise Error("ValueError: shape mismatch: objects cannot be broadcast to a single shape.  Mismatch is between "
+                        + "arg 0 with shape " + fn_shape_text(a) + " and arg 1 with shape " + fn_shape_text(b) + ".")
+        dims[rank - 1 - k] = q if p == 1 else p
+    return dims^
+
+
+def _lent(x: FnArray, dims: List[Int], strides: List[Int]) -> NdiLent:
+    """The array as the columns read it: as it lies, or by the steps that repeat it over the common shape."""
+    var spread = List[Int32]()
+    if x.dims != dims:
+        var rank = len(dims)
+        for a in range(rank):  # small-loop(the array's axes)
+            spread.append(Int32(dims[a]))
+        for a in range(rank):  # small-loop(the array's axes)
+            spread.append(Int32(strides[a]))
+        var steps = List[Int32](length=rank, fill=Int32(0))
+        var step = 1
+        for k in range(len(x.dims)):  # small-loop(the array's own axes, from the last)
+            var own = x.dims[len(x.dims) - 1 - k]
+            if own != 1:
+                steps[rank - 1 - k] = Int32(step)
+            step *= own
+        for a in range(rank):  # small-loop(the array's axes)
+            spread.append(steps[a])
+    return NdiLent(x.address, x.count(), spread^)
 
 
 def _distinct(asked: List[Float64]) -> List[UInt64]:
@@ -124,10 +166,19 @@ def _words[C: NdiMeasureColumn, KIND: Int](mut c: C, how: Int, dst: Int) raises:
     c.finish(dst)
 
 
+def _positions[C: NdiMeasureColumn](mut c: C, mut result: FnResult, mut nesting: ResultNesting, which: Int, count: Int,
+                                    rank: Int, listed: Bool) raises:
+    """The positions of the latest fold as output `which`: a tuple, or a list of one for each label asked for."""
+    var found = List[Int64](length=count * rank, fill=Int64(0))
+    c.places(1, Int(found.unsafe_ptr()))
+    ndi_tuples(result, nesting, which, found, rank, listed)
+
+
 def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) raises -> Int:
     var shape = List[Int]()
     var plan = _plan(r, shape, where)
     var rank = len(plan.dims)
+    var listed = len(shape) > 0  # a sequence of labels was asked for
     if which == NDI_MEASURE_EXTREMA:
         var names: List[String] = [String("minimums"), String("maximums"), String("min_positions"),
                                    String("max_positions")]
@@ -135,24 +186,36 @@ def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) rai
         var result = FnResult(names^, dtypes^)
         var low = result.alloc(0, shape)
         var high = result.alloc(1, shape)
-        var low_at = result.alloc(2, _more(shape, rank))
-        var high_at = result.alloc(3, _more(shape, rank))
+        var nesting = ResultNesting()
         var c = C(plan, False)
         _words[C, MEASURE_LEAST](c, MEASURE_RAW, low)
-        c.places(1, low_at)
+        _positions(c, result, nesting, 2, len(plan.wanted), rank, listed)
         _words[C, MEASURE_MOST](c, MEASURE_RAW, high)
-        c.places(1, high_at)
-        return result.mint()
+        _positions(c, result, nesting, 3, len(plan.wanted), rank, listed)
+        return ndi_nested_mint(result, nesting)
     if which == NDI_MEASURE_MINIMUM_POSITION or which == NDI_MEASURE_MAXIMUM_POSITION:
         var result = _one("out", FN_I64)
-        var dst = result.alloc(0, _more(shape, rank))
+        var nesting = ResultNesting()
         var c = C(plan, False)
         if which == NDI_MEASURE_MINIMUM_POSITION:
             c.fold[MEASURE_LEAST](1, 0)
         else:
             c.fold[MEASURE_MOST](1, 0)
-        c.places(1, dst)
-        return result.mint()
+        _positions(c, result, nesting, 0, len(plan.wanted), rank, listed)
+        return ndi_nested_mint(result, nesting)
+    if which == NDI_MEASURE_CENTER:
+        var result = _one("out", FN_F64)
+        var nesting = ResultNesting()
+        var found = List[Float64](length=len(plan.wanted) * rank, fill=Float64(0))
+        var c = C(plan, False)
+        c.fold[MEASURE_SUM](0, 0)
+        c.begin(rank)
+        for a in range(rank):  # driver-loop: over the array's axes
+            c.fold[MEASURE_MOMENT](1, a)
+            c.answer(1, MEASURE_OVER_SUM, a)
+        c.finish(Int(found.unsafe_ptr()))
+        ndi_tuples(result, nesting, 0, found, rank, listed)
+        return ndi_nested_mint(result, nesting)
     if which == NDI_MEASURE_HISTOGRAM:
         var bins = r.option(0)
         var low = r.f[NDI_F_OPTION]
@@ -171,7 +234,7 @@ def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) rai
         c.histogram(bins, low, high, dst)
         return result.mint()
     var result = _one("out", FN_F64)
-    var dst = result.alloc(0, _more(shape, rank) if which == NDI_MEASURE_CENTER else shape)
+    var dst = result.alloc(0, shape)
     var c = C(plan, which == NDI_MEASURE_MEDIAN)
     if which == NDI_MEASURE_MEDIAN:
         c.median(dst)
@@ -185,14 +248,7 @@ def _measured[C: NdiMeasureColumn](r: NdiRequest, which: Int, where: String) rai
         _words[C, MEASURE_SUM](c, MEASURE_OVER_COUNT, dst)
     else:
         c.fold[MEASURE_SUM](0, 0)
-        if which == NDI_MEASURE_CENTER:
-            c.begin(rank)
-            for a in range(rank):  # driver-loop: over the array's axes
-                c.fold[MEASURE_MOMENT](1, a)
-                c.answer(1, MEASURE_OVER_SUM, a)
-            c.finish(dst)
-        else:
-            _words[C, MEASURE_SQUARES](c, MEASURE_ROOT if which == NDI_MEASURE_DEVIATION else MEASURE_OVER_COUNT, dst)
+        _words[C, MEASURE_SQUARES](c, MEASURE_ROOT if which == NDI_MEASURE_DEVIATION else MEASURE_OVER_COUNT, dst)
     return result.mint()
 
 

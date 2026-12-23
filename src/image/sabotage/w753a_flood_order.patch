@@ -1,0 +1,8 @@
+diff --git a/image/ndi_watershed.mojo b/image/ndi_watershed.mojo
+--- a/image/ndi_watershed.mojo
++++ b/image/ndi_watershed.mojo
+@@ -102,3 +102,3 @@ def ndi_watershed(values: List[Int32], most: Int, dims: List[Int], strides: List
+                     cost[at] = Int32(reach)
+                     labels[at] = labels[t]
+-                    queues.enter(reach, at, labels[t] > 0)
++                    queues.enter(reach, at, False)  # SABOTAGE w753a-flood-order: the elements are taken in the order they entered

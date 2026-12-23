@@ -7,7 +7,7 @@
 rank and grey morphology filters are formed here into a program of passes (image/ndi_program.mojo) that both columns
 run; the other functions have an entry file each: the Fourier filters, shift and rotate (ndi_move_entry.mojo), the
 binary morphology (ndi_binary_entry.mojo), the distance transforms (ndi_distance_entry.mojo), the measurements
-(ndi_measure_entry.mojo). zoom, map_coordinates and the spline filters are image/fn_entry.mojo's; affine_transform,
+(ndi_measure_entry.mojo), find_objects, value_indices and watershed_ift (ndi_objects_entry.mojo). zoom, map_coordinates and the spline filters are image/fn_entry.mojo's; affine_transform,
 label and binary_fill_holes medimg/fn_entry.mojo's.
 
 THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo names them):
@@ -27,6 +27,7 @@ from core.fn_entry_kit import (
     FN_F32, FN_F64, FnArray, FnIntPtr, FnResult, fn_as_f32, fn_result_widen_f64, fn_shape_text,
 )
 from core.fn_words import fn_given
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from image.host.ndi_host import ndi_run_host
@@ -51,6 +52,7 @@ from image.ndi_distance_entry import ndi_chamfer_metric, ndi_distance_call
 from image.ndi_fourier import NDI_FOURIER_DISC, NDI_FOURIER_GAUSSIAN, NDI_FOURIER_SHIFT, NDI_FOURIER_UNIFORM
 from image.ndi_measure_entry import ndi_measure_call
 from image.ndi_move_entry import ndi_fourier_call, ndi_move_call
+from image.ndi_objects_entry import ndi_find_objects_call, ndi_value_indices_call, ndi_watershed_call
 from image.ndi_program import NdiProgram, NdiWindow
 
 comptime NDIMAGE_FN_ABI = "mojolearn.ndimage.functions.v1"
@@ -101,8 +103,12 @@ comptime NDIMAGE_FN_DISTANCE_TRANSFORM_EDT = 43
 comptime NDIMAGE_FN_DISTANCE_TRANSFORM_CDT = 44
 comptime NDIMAGE_FN_DISTANCE_TRANSFORM_BF = 45
 comptime NDIMAGE_FN_MEASURE = 46  # 46 + NDI_MEASURE_SUM .. NDI_MEASURE_HISTOGRAM (image/ndi_measure_entry.mojo)
-comptime NDIMAGE_FN_OPERATION_COUNT = 58
-comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -;43 distance_transform_edt -;44 distance_transform_cdt -;45 distance_transform_bf -;46 sum_labels -;47 mean -;48 variance -;49 standard_deviation -;50 minimum -;51 maximum -;52 extrema -;53 minimum_position -;54 maximum_position -;55 median -;56 center_of_mass -;57 histogram -"
+comptime NDIMAGE_FN_FIND_OBJECTS = 58
+comptime NDIMAGE_FN_VALUE_INDICES = 59
+comptime NDIMAGE_FN_WATERSHED_IFT = 60
+comptime NDIMAGE_FN_CALLABLE = 61  # the functions that take a callable alone: refused before the entry, and by it
+comptime NDIMAGE_FN_OPERATION_COUNT = 62
+comptime NDIMAGE_FN_OPERATIONS = "0 correlate1d -;1 convolve1d -;2 correlate -;3 convolve -;4 gaussian_filter1d -;5 gaussian_filter -;6 uniform_filter1d -;7 uniform_filter -;8 prewitt -;9 sobel -;10 laplace -;11 gaussian_laplace -;12 generic_gradient_magnitude -;13 gaussian_gradient_magnitude -;14 minimum_filter1d -;15 maximum_filter1d -;16 minimum_filter -;17 maximum_filter -;18 rank_filter -;19 median_filter -;20 percentile_filter -;21 grey_erosion -;22 grey_dilation -;23 grey_opening -;24 grey_closing -;25 morphological_gradient -;26 morphological_laplace -;27 white_tophat -;28 black_tophat -;29 fourier_gaussian -;30 fourier_uniform -;31 fourier_ellipsoid -;32 fourier_shift -;33 shift -;34 rotate -;35 binary_erosion -;36 binary_dilation -;37 binary_opening -;38 binary_closing -;39 binary_hit_or_miss -;40 binary_propagation -;41 generate_binary_structure -;42 iterate_structure -;43 distance_transform_edt -;44 distance_transform_cdt -;45 distance_transform_bf -;46 sum_labels -;47 mean -;48 variance -;49 standard_deviation -;50 minimum -;51 maximum -;52 extrema -;53 minimum_position -;54 maximum_position -;55 median -;56 center_of_mass -;57 histogram -;58 find_objects -;59 value_indices -;60 watershed_ift -;61 a callable's functions -"
 comptime NDIMAGE_FN_ADDRESSES = 10
 comptime NDIMAGE_FN_INTS = 64
 comptime NDIMAGE_FN_FLOATS = 4
@@ -364,7 +370,7 @@ struct _Flat(Copyable, Movable):
         var sized = r.form(NDI_LIST_FIRST) != NDI_FORM_NONE
         if footprint.given():
             if sized:
-                result.notice(1, _SIZE_IGNORED)
+                result.notice(MEMBER_NOTICE_CATEGORY_USER, _SIZE_IGNORED)
             if footprint.rank() != n:
                 raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
                             + String(n) + ")")
@@ -470,7 +476,7 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
     var kept: List[Bool]
     if footprint.given():
         if sized:
-            result.notice(1, _SIZE_IGNORED)
+            result.notice(MEMBER_NOTICE_CATEGORY_USER, _SIZE_IGNORED)
         if footprint.rank() != n:
             raise Error("RuntimeError: footprint.ndim (" + String(footprint.rank()) + ") must match len(axes) ("
                         + String(n) + ")")
@@ -500,11 +506,17 @@ def _rank(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
         pick += m
     if pick < 0 or pick >= m:
         raise Error("RuntimeError: rank not within filter footprint size")
-    var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported by non-separable rank filters")
+    var least = pick == 0
+    var most = pick == m - 1
+    if (least or most) and m == len(kept):  # a full box: one pass an axis, as minimum_filter's and maximum_filter's
+        _flat_lines(r, p, NDI_LINE_MIN if least else NDI_LINE_MAX, axes, lengths, origins, 0, 1, 0)
+        return
+    var fmode = ndi_one_fmode(r.mode_text(), "A sequence of modes is not supported " + (
+        "for non-separable footprints" if least or most else "by non-separable rank filters"))
     var spread = ndi_spread(origins, axes, rank, 0)
-    if pick == 0:
+    if least:
         p.window(NDI_WINDOW_MIN, 0, 1, w, spread, fmode)
-    elif pick == m - 1:
+    elif most:
         p.window(NDI_WINDOW_MAX, 0, 1, w, spread, fmode)
     else:
         p.ranked(0, 1, w, spread, fmode, pick)
@@ -627,8 +639,16 @@ def ndimage_fn_entry_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int,
             minted = ndi_distance_call[DEVICE](r, ndi_chamfer_metric(r), False, _where("distance_transform_cdt"))
         elif operation == NDIMAGE_FN_DISTANCE_TRANSFORM_BF:
             minted = ndi_distance_call[DEVICE](r, r.option(0), True, _where("distance_transform_bf"))
-        else:
+        elif operation < NDIMAGE_FN_FIND_OBJECTS:
             minted = ndi_measure_call[DEVICE](r, operation - NDIMAGE_FN_MEASURE, "mojolearn.ndimage")
+        elif operation == NDIMAGE_FN_FIND_OBJECTS:
+            minted = ndi_find_objects_call[DEVICE](r, _where("find_objects"))
+        elif operation == NDIMAGE_FN_VALUE_INDICES:
+            minted = ndi_value_indices_call[DEVICE](r, _where("value_indices"))
+        elif operation == NDIMAGE_FN_WATERSHED_IFT:
+            minted = ndi_watershed_call[DEVICE](r, _where("watershed_ift"))
+        else:
+            raise Error("TypeError: mojolearn.ndimage: a function of yours is never called; use a named filter")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:
