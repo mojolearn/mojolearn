@@ -21,7 +21,7 @@ is the C smoke's to show on a box with both libraries installed side by side (RU
 check binary has no CPU library beside it. Light: a few single calls; nothing to split.
 """
 from std.testing import TestSuite
-from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_GPU_ABSENT_TEXT
+from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, DEVICE_GPU_ABSENT_TEXT
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_TEXT, MEMBER_ROUTE_CPU_FORWARD_MARK,
     member_route_device_refusal,
@@ -33,7 +33,7 @@ from core.member_route_rule import (
 from core.member_state_table import MEMBER_STATE_LIBRARY
 from core.column_forward import (
     COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_SLOTS, column_forward_owned, column_forward_named_cpu,
-    column_forward_entry,
+    column_forward_entry, column_metal_device_refusal, column_metal_cpu_only,
 )
 from core.column_forward import (
     COLUMN_FORWARD_IDENTICAL_LIBRARY, COLUMN_FORWARD_CPU, COLUMN_FORWARD_IDENTICAL, column_forward_target,
@@ -124,6 +124,18 @@ def test_named_device() raises:
         _require(asks_cpu, "a GPU library sees device='cpu' among the named values")
     _require(not asks_gpu, "device='gpu' is not forwarded")
     _require(not positional, "positional values (keys NULL) are not scanned")
+
+
+def test_metal_question() raises:
+    """Audit w704a: every library but a Metal one answers the Metal question with no refusal; so does a Metal check
+    program, which has no library choice beside it to ask. device='cpu' is never refused by it: the route's own words
+    forward it. (A Metal library that cannot run: tools/ops/install_checks.sh `unit_cpp`, the linked C++ program over
+    libraries whose start check says no.)"""
+    var devices: List[Int] = [DEVICE_INSTALL, DEVICE_CPU, DEVICE_GPU]
+    for k in range(len(devices)):  # small-loop(the three device requests)
+        var words = column_metal_device_refusal(devices[k], MEMBER_ROUTE_MODE)
+        _require(words.byte_length() == 0, "no refusal where Metal is not refused: " + words)
+    _require(not column_metal_cpu_only(), "the library serves its own column")
 
 
 def test_entry_number_refused() raises:
