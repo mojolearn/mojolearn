@@ -1,0 +1,8 @@
+diff --git a/interpolate/spline_entry.mojo b/interpolate/spline_entry.mojo
+--- a/interpolate/spline_entry.mojo
++++ b/interpolate/spline_entry.mojo
+@@ -169,3 +169,3 @@
+     var inner = List[Float64](capacity=len(t) - 2 * k)
+-    for i in range(k, len(t) - k):  # PACK: the knots
++    for i in range(len(t)):  # SABOTAGE (w785-knots-whole): the repeated ends too
+         inner.append(t[i])

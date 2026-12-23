@@ -1,0 +1,8 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -320,3 +320,3 @@
+     var piece = min(i, a.i4 - 1)
+-    var start = w[a.i3 + piece]
++    var start = w[a.i3]  # SABOTAGE (w785-blossom-start): every piece is measured from the first breakpoint
+     var sums = Array[UInt64, SPLINE_WIDE](fill=D64_ZERO)  # of the products of j of the k arguments

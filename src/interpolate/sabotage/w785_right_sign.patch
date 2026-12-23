@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -892,3 +892,3 @@
+         if (q & 1) == 1:
+-            own = dneg(own)
++            own = dcanon(own)  # SABOTAGE (w785-right-sign): a slope at the right end is taken as at the left one
+         for j in range(1, q + 1):

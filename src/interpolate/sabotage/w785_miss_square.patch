@@ -1,0 +1,8 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -342,3 +342,3 @@
+     var part = dmul(w[a.i3 + i], dsub(w[a.i1 + i], w[a.i2 + i]))
+-    w[a.i4 + i] = dmul(part, part)
++    w[a.i4 + i] = part  # SABOTAGE (w785-miss-square): the residuals' sum for that of their squares
+

@@ -1,0 +1,8 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -887,3 +887,3 @@
+         b[q] = own
+-        scale = ddiv(dmul(scale, h), dfrom_int(max(n - 1 - q, 1)))
++        scale = dmul(scale, h)  # SABOTAGE (w785-left-degree): the degree is left out at the left end
+     scale = D64_ONE

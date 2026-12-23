@@ -1,0 +1,8 @@
+diff --git a/interpolate/triangle_cells.mojo b/interpolate/triangle_cells.mojo
+--- a/interpolate/triangle_cells.mojo
++++ b/interpolate/triangle_cells.mojo
+@@ -551,3 +551,3 @@
+         state[0] = total
+-        state[4] = dmin(D64_ONE, most)
++        state[4] = D64_ONE  # SABOTAGE (w785-slope-measure): small slopes are measured against 1
+         state[1] = D64_ZERO
