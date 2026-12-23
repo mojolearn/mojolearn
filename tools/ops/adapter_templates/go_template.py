@@ -2814,6 +2814,18 @@ def functions_go(plans, names):
     return "\n".join(out).rstrip("\n") + "\n", made
 
 
+def _frozen_stems(held):
+    """lane w731: each held argument's lower-camel Go stem, `Upper` added to the one with capitals where two differ only
+    in letter case (hypergeom's n and N: n, nUpper; Rust's rule for the same pair), so no field or argument repeats."""
+    stems = {}
+    for n in held:
+        stem = lower_camel(n)
+        if n != n.lower() and any(m != n and lower_camel(m) == stem for m in held):
+            stem += "Upper"
+        stems[n] = stem
+    return stems
+
+
 def frozen_go(names, functions):
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a Go
     value: `d := StatsNorm(loc, scale, StatsNormCdfDevice("cpu"))` holds the arrays the module's wrappers take after
@@ -2830,7 +2842,8 @@ def frozen_go(names, functions):
             raise ValueError("go_template: %s's wrappers do not take the held arrays in one order" % module)
         ctor = names.take(go_name(pascal(module), "function"), "the frozen form of %s" % module)
         typ = names.take(ctor + "Frozen", "the frozen type of %s" % module)
-        fields = [lower_camel(n) + "_" for n in held]
+        stems = _frozen_stems(held)
+        fields = [stems[n] + "_" for n in held]
         out += ["// %s is the frozen form of %s (scipy.stats' frozen distribution): it holds the arrays %s and the "
                 "options, and each method is the %s wrapper of that name called with them (the same call, so the "
                 "same answer, bit for bit)." % (typ, module, ", ".join(held) or "(none)", module),
@@ -2841,9 +2854,9 @@ def frozen_go(names, functions):
         out += ["\t%s []Option" % "opts_".ljust(width), "}", "",
                 "// %s freezes %s: %s(%s, opts...) holds them (nil: an array not given)." % (
                     ctor, module, ctor, ", ".join(held)),
-                "func %s(%s) %s {" % (ctor, ", ".join(["%sArg Array" % lower_camel(n) for n in held]
+                "func %s(%s) %s {" % (ctor, ", ".join(["%sArg Array" % stems[n] for n in held]
                                                       + ["opts ...Option"]), typ),
-                "\treturn %s{%s}" % (typ, ", ".join(["%s: %sArg" % (fd, lower_camel(n)) for fd, n in zip(fields, held)]
+                "\treturn %s{%s}" % (typ, ", ".join(["%s: %sArg" % (fd, stems[n]) for fd, n in zip(fields, held)]
                                                     + ["opts_: opts"])), "}", ""]
         for f in fs:
             go = FORMS["functions"][f["path"]]["go"]
@@ -2854,7 +2867,7 @@ def frozen_go(names, functions):
             formals = ["%sArg Array" % lower_camel(n) for n in own] + (["opts ...Option"] if values else [])
             # (the held options first; the full slice expression makes append copy, never write into the held ones)
             options = "append(d.opts_[:len(d.opts_):len(d.opts_)], opts...)..." if values else "d.opts_..."
-            call = ["d.%s_" % lower_camel(n) if n in holds else "%sArg" % lower_camel(n) for n in arrays]
+            call = ["d.%s_" % stems[n] if n in holds else "%sArg" % lower_camel(n) for n in arrays]
             out += ["// %s is %s with the held arrays and options%s." % (
                         method, go, ", and its own %s" % ", ".join(own + values) if own or values else ""),
                     "func (d %s) %s(%s) (Outputs, error) {" % (typ, method, ", ".join(formals)),
