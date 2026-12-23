@@ -338,6 +338,8 @@ def test_a_frozen_form_holds_every_function_s_arguments():
     for bad, want in ((doc(["scale", "loc", "device"], good_sigs), "but its signature is"),
                       (doc(["df", "loc", "device"], good_sigs), "but its signature is"),
                       (late, "its required argument x stands after"),
+                      (doc(["loc", "scale", "device"], [["loc", "size", "scale", "*", "device"]]),
+                       "its own argument size stands between"),
                       (doc(["loc", "scale", "device"], good_sigs, extra_key=1), "extra_key"),
                       (doc([], good_sigs), "nonempty list"),
                       (doc(["loc", "scale", "device"], good_sigs, module=""), "top-level module")):

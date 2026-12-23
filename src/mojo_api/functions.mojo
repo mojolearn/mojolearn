@@ -946,3 +946,37 @@ def frozen_call(id: Int, var key: String, var first: FunctionArray, keys: List[S
         _ = array_keys.pop(0)
         _ = arrays.pop(0)
         raise e^
+
+
+def frozen_call_own(id: Int, var own_array_keys: List[String], var own_arrays: List[FunctionArray],
+                    var own_keys: List[String], var own_values: List[SchemaValue], mut keys: List[String],
+                    mut values: List[SchemaValue], mut array_keys: List[String],
+                    mut arrays: List[FunctionArray]) raises -> FunctionOutputs:
+    """lane w705b: ONE CALL of a frozen distribution's method that has optional arguments of its own (rvs' size and
+    random_state, stats' moments, expect's lb and ub): function `id` called with the held arrays and named values, then
+    the method's own. The own ones are put after the held ones for the call and taken out again after it, as
+    `frozen_call` does with its one array, whether the call answers or raises."""
+    var n_arrays = len(arrays)
+    var n_values = len(values)
+    array_keys.extend(own_array_keys^)
+    arrays.extend(own_arrays^)
+    keys.extend(own_keys^)
+    values.extend(own_values^)
+    try:
+        var got = function_call(id, keys, values, array_keys, arrays)
+        _frozen_restore(n_arrays, n_values, keys, values, array_keys, arrays)
+        return got^
+    except e:
+        _frozen_restore(n_arrays, n_values, keys, values, array_keys, arrays)
+        raise e^
+
+
+def _frozen_restore(n_arrays: Int, n_values: Int, mut keys: List[String], mut values: List[SchemaValue],
+                    mut array_keys: List[String], mut arrays: List[FunctionArray]):
+    """The held arguments alone again: a method's own ones, after them, taken out."""
+    while len(arrays) > n_arrays:  # small-loop(the method's own arrays: at most two)
+        _ = arrays.pop()
+        _ = array_keys.pop()
+    while len(values) > n_values:  # small-loop(the method's own values: at most two)
+        _ = values.pop()
+        _ = keys.pop()

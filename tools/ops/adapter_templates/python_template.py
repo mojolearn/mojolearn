@@ -3636,7 +3636,9 @@ def frozen_lines(functions, def_names):
         for f in fs:
             if star_list(f):
                 raise ValueError("%s's first argument is an *arrays list: no frozen form" % f["path"])
-        args, _arrays, _values = function_signature(first)
+        # (the held arguments' texts: the first function's own left out)
+        own_of_first = {s["name"] for part in plan.frozen_own(first) for s in part}
+        held = [a for a in function_signature(first)[0] if a.split("=")[0] not in own_of_first]
         cls = "%s_frozen" % module.replace(".", "_")
         identifier(cls, "the frozen class")
         # the schema's doc line of the frozen form (core/schema/functions/<file> "frozen" "doc"), then the attributes
@@ -3645,14 +3647,19 @@ def frozen_lines(functions, def_names):
         out += (["", "", "class %s(_Frozen):" % cls, '    """'] + wrap(doc_text(doc), "    ")
                 + ['    """', "    __slots__ = ()", ""])
         out += ["    @staticmethod",
-                "    def _bind(%s):" % ", ".join(args[1:]),
+                "    def _bind(%s):" % ", ".join(held),
                 '        """The held arguments, bound once at construction: a wrong name or count is refused there, as',
                 '        SciPy\'s frozen form refuses it."""']
         for f in fs:
-            own = f["signature"][0]["name"]
-            out += ["", "    def %s(self, %s):" % (f["name"], own),
-                    '        """mojolearn.%s(%s, *self.args, **self.kwds)."""' % (f["path"], own),
-                    "        return %s(%s, *self.args, **self.kwds)" % (def_names[f["path"]], own)]
+            # lane w705b: the method's own arguments: the leading arrays by position in front of the held ones, the
+            # trailing optional ones (rvs' size, stats' moments) by name, with the function form's defaults
+            leading, trailing = plan.frozen_own(f)
+            names, late = [s["name"] for s in leading], [s["name"] for s in trailing]
+            texts = {a.split("=")[0]: a for a in function_signature(f)[0]}
+            call = ", ".join(names + ["*self.args"] + ["%s=%s" % (n, n) for n in late] + ["**self.kwds"])
+            out += ["", "    def %s(%s):" % (f["name"], ", ".join(["self"] + [texts[n] for n in names + late])),
+                    '        """mojolearn.%s(%s)."""' % (f["path"], call),
+                    "        return %s(%s)" % (def_names[f["path"]], call)]
         table.append((module, cls))
     out += ["", "", "#: the frozen distributions: {module: its frozen class} (python_capi/mojolearn_capi/__init__.py makes",
             "#: each module callable: stats.norm(loc, scale) is stats_norm_frozen(loc, scale))",

@@ -743,10 +743,10 @@ def load_functions(gen, estimators, abi):
 def frozen_problems(gen, doc, where):
     """lane w656 (T9): the held names of a file's "frozen" object (FILE_KEYS' note), or None when the file has none.
     Refused (problems): an unknown key, no doc, holds not a nonempty list of distinct names, a module at the top level,
-    or a function whose signature does not have every held name, in their order (its other names are the method's own
-    arguments; a required one or an array of its own stands before the held names, as SciPy writes them, except an
-    array the function takes by name after them: expect's lb and ub): so every method of the frozen object is that
-    function called with the held arguments, and nothing else."""
+    or a function whose signature is not (lane w705b) the method's own required arrays, then the held names in their
+    order with the method's own optional arguments after the last positional one (rvs' size, stats' moments), any of
+    them none: so every method of the frozen object is that function called with its own first arguments, the held ones
+    as they were given, and its own optional ones by name."""
     fz = doc.get("frozen")
     if fz is None:
         return None
@@ -775,6 +775,12 @@ def frozen_problems(gen, doc, where):
         if late:
             gen.problem(where, "function %s: its required argument %s stands after the held %s" % (
                 f.get("name"), late[0], holds[0]))
+        positional = f["signature"][:f["signature"].index("*")] if "*" in f["signature"] else sig
+        last = max([positional.index(h) for h in holds if h in positional] or [0])
+        between = [s for s in positional[positional.index(holds[0]):last] if s not in holds] \
+            if holds[0] in positional else []
+        if between:
+            gen.problem(where, "function %s: its own argument %s stands between held ones" % (f.get("name"), between[0]))
     return holds
 
 

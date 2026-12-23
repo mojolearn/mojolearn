@@ -1328,10 +1328,12 @@ def frozen_file(module, fs):
     w656a: SciPy's frozen object refuses a wrong argument name or count at construction (rv_frozen.__init__ runs
     dist._parse_args), so the arguments are split once here as every function file splits them (Model.split_args)
     and refused, in Python's words, when more are positional than the held positional ones or a name is not one the
-    object holds (the schema's "holds", a generated list). No value is judged (each is the function form's)."""
+    object holds (the schema's "holds", a generated list). No value is judged (each is the function form's). Lane
+    w705b: a handle takes its function's own arguments: its arrays in front of the held ones (none: `d.mean()`), or its
+    optional ones as Name, Value pairs after them (`d.rvs('size', 3)`)."""
     first = fs[0]
-    held = [n for n in first["signature_positional"][1:] if n]
     holds = plan.frozen_modules(fs)[module][0]
+    held = [n for n in first["signature_positional"] if n in holds]
     where = "%s.frozen()" % ".".join(["mojolearn"] + list(first["matlab_parts"]))
     lines = ["function d = frozen(varargin)",
              "%%FROZEN  The frozen form of mojolearn.%s (scipy.stats' frozen distribution): it keeps the arguments "
@@ -1355,8 +1357,11 @@ def frozen_file(module, fs):
              "end",
              "d = struct('args', {held});"]
     for f in fs:
-        own = identifier(f["signature"][0]["name"], "argument")
-        lines.append("d.%s = @(%s) %s(%s, held{:});" % (f["matlab_name"], own, matlab_qualified(f), own))
+        leading, trailing = plan.frozen_own(f)
+        own = [identifier(s["name"], "argument") for s in leading]
+        late = ["varargin"] if trailing else []
+        lines.append("d.%s = @(%s) %s(%s);" % (f["matlab_name"], ", ".join(own + late), matlab_qualified(f), ", ".join(
+            own + ["held{:}"] + ["%s{:}" % x for x in late])))
     lines.append("end")
     return "\n".join(lines) + "\n"
 

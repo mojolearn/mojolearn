@@ -1563,9 +1563,9 @@ def frozen_modules(functions):
     [function plans])} of the offered `functions` whose manifest entry carries "frozen" (gen_function_schema.py
     FILE_KEYS' note: the module is also an object that holds those arguments and whose methods are these functions
     called with them), in the functions' order. Every language renders the object from this one reading; it adds no
-    entry and no arithmetic: each method is one call of its function form with the held arguments. Refused: a module
-    whose functions hold different names, or a function whose signature is not its first argument then the held
-    names (the schema check refuses both first)."""
+    entry and no arithmetic: each method is one call of its function form with the held arguments. A method's own
+    arguments are `frozen_own`'s. Refused: a module whose functions hold different names, or a function whose signature
+    does not have the held names in their order (the schema check refuses both first)."""
     out = {}
     for f in functions:
         # (the manifest's "frozen" is {"holds": [names], "doc": the object's doc line})
@@ -1573,15 +1573,27 @@ def frozen_modules(functions):
         if not holds or f.get("class_method_of"):
             continue
         names = [s["name"] for s in f.get("signature") or []]
-        if names[1:] != list(holds):
-            raise ValueError("%s: frozen holds %s, its signature after its first argument is %s" % (
-                f.get("path"), holds, names[1:]))
+        if [n for n in names if n in holds] != list(holds):
+            raise ValueError("%s: frozen holds %s, its signature is %s" % (f.get("path"), holds, names))
         held, fs = out.setdefault(f.get("module", ""), (list(holds), []))
         if held != list(holds):
             raise ValueError("the module %s's functions hold different frozen names (%s, %s)" % (
                 f.get("module"), held, holds))
         fs.append(f)
     return out
+
+
+def frozen_own(f):
+    """lane w705b: (leading, trailing) of a frozen module's function: the signature entries of the method's OWN arguments,
+    the required arrays before the held names (cdf's x, interval's confidence; none for mean) and the optional ones
+    after them, arrays or values, given by name (stats' moments, rvs' size and random_state, expect's lb and ub)."""
+    holds = list((f.get("frozen") or {}).get("holds") or [])
+    signature = f.get("signature") or []
+    first = next((k for k, s in enumerate(signature) if s["name"] in holds), len(signature))
+    leading = signature[:first]
+    if any(not s.get("array") for s in leading):
+        raise ValueError("%s: its own argument before the held ones is no array" % f.get("path"))
+    return leading, [s for s in signature[first:] if s["name"] not in holds]
 
 
 def function_plan(f):

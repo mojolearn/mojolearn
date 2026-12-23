@@ -2510,7 +2510,8 @@ def function_lines(f, scope_names, scope, mode=None):
                 function_lines(f, scope_names, scope, "tree"))
     name = cpp_name(f["name"], "function")
     if mode != "tree":
-        claim(scope, scope_names, name, "function %s" % f["path"])
+        # (lane w705b: member_claim, so stats.norm.std is offered: a function named std hides no namespace)
+        member_claim(scope, scope_names, name, "function %s" % f["path"])
     struct = None
     out = []
     for p in f["params"]:
@@ -2881,21 +2882,26 @@ def frozen_lines(module, fs, top, scopes):
     the arrays the module's wrappers take after their first one (their formals and defaults: `stats::t::frozen d(df)`)
     and the first wrapper's params struct (`cdf_params`, whose fields every wrapper of the module has); each method is
     the wrapper of that name called with them (the held fields copied into its own params struct): the same call, so
-    the same answer, bit for bit. Nothing is checked or computed here."""
+    the same answer, bit for bit. Nothing is checked or computed here. Lane w705b: a method takes its own arrays (none:
+    `d.mean()`; expect's lb and ub optional) and, when it has values of its own, its wrapper's params struct
+    (`rvs_params`), whose held fields are set to the held ones."""
     path, scope, names = module_scope(module, "the frozen form of %s" % module, top, scopes)
     claim(scope, names, "frozen", "the frozen form of %s" % module)
     first = TYPED_FORMS["functions"][fs[0]["path"]]
-    n_arrays = len(first["order"])
-    held = first["formals"][1:n_arrays]
+    holds = plan.frozen_modules(fs)[module][0]
 
     def arg_of(formal):
         return formal.split("=")[0].split("&")[-1].strip()
+
+    def arrays_of(rec):
+        # (array name, formal) of the wrapper's arrays, in its order
+        return [(a, formal) for (a, _kind), formal in zip(rec["order"], rec["formals"])]
+    held = [formal for a, formal in arrays_of(first) if a in holds]
     args = [arg_of(x) for x in held]
     for f in fs:
         rec = TYPED_FORMS["functions"][f["path"]]
-        if ([a for a, _k in rec["order"][1:]] != [a for a, _k in first["order"][1:]]
-                or [arg_of(x) for x in rec["formals"][1:len(rec["order"])]] != args
-                or rec["fields"] != first["fields"] or bool(rec["struct"]) != bool(first["struct"])):
+        if ([arg_of(x) for a, x in arrays_of(rec) if a in holds] != args
+                or not set(first["fields"]) <= set(rec["fields"]) or bool(rec["struct"]) != bool(first["struct"])):
             raise Refused("cpp_template: %s's wrappers do not take the same held arguments" % module)
     struct = first["struct"]
     ctor = held + (["const %s &params = %s()" % (struct, struct)] if struct else [])
@@ -2913,19 +2919,27 @@ def frozen_lines(module, fs, top, scopes):
             "    explicit frozen(%s)%s {}" % (", ".join(ctor), (" : " + ", ".join(inits)) if inits else "")]
     for f in fs:
         rec = TYPED_FORMS["functions"][f["path"]]
-        own = arg_of(rec["formals"][0])
         target = "::%s::%s" % (rec["scope"], rec["name"])
-        call_args = [own] + ["%s_" % a for a in args]
+        own = [formal for a, formal in arrays_of(rec) if a not in holds]
+        call_args = ["%s_" % arg_of(x) if a in holds else arg_of(x) for a, x in arrays_of(rec)]
+        own_fields = [fd for fd in rec["fields"] if fd not in first["fields"]]
         body = []
         if struct and rec["struct"] == struct:
             call_args.append("params_")
         elif struct:
-            body.append("        %s params;" % rec["struct"])
-            body += ["        params.%s = params_.%s;" % (fd, fd) for fd in rec["fields"]]
+            if own_fields:
+                own = own + ["%s params = %s()" % (rec["struct"], rec["struct"])]
+            else:
+                body.append("        %s params;" % rec["struct"])
+            body += ["        params.%s = params_.%s;" % (fd, fd) for fd in first["fields"]]
             call_args.append("params")
         body.append("        return %s(%s);" % (target, ", ".join(call_args)))
-        out += ["    /// %s(%s, the held arrays, the held named values)." % (f["path"], own),
-                "    %s %s(%s) const {" % (rec["ret"], rec["name"], rec["formals"][0])] + body + ["    }"]
+        out += ["    /// %s with the held arguments%s." % (f["path"], ": its own are the array%s %s%s" % (
+                    "s" if len(own) - bool(own_fields) > 1 else "", ", ".join(
+                        arg_of(x) for x in own[:len(own) - bool(own_fields)]) or "(none)",
+                    " and the fields %s of its params struct" % ", ".join(own_fields) if own_fields else "")
+                    if own else ""),
+                "    %s %s(%s) const {" % (rec["ret"], rec["name"], ", ".join(own))] + body + ["    }"]
     out += ["};", ""] + close_namespaces(path)
     return out
 

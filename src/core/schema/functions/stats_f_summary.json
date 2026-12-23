@@ -113,7 +113,7 @@
     {
       "name": "expect",
       "doc": "Expected value of x over [lb, ub] under the F distribution, as scipy.stats.f.expect with its default function (x itself): the integral of x pdf(x); with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is log(2) - 1/2 = 0.1931471805599453.",
-      "signature": ["func", "dfn", "dfd", "loc", "scale", "lb", "ub", "conditional", "*", "device"],
+      "signature": ["dfn", "dfd", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
       "entry": {"operation": 57},
       "arrays": [
         "dfn", "dfd", "loc", "scale",

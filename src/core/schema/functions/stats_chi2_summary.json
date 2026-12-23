@@ -112,7 +112,7 @@
     {
       "name": "expect",
       "doc": "Expected value of x over [lb, ub] under the chi-squared distribution, as scipy.stats.chi2.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.chi2.expect(df=2.0, ub=2.0) is 2 - 4 / e = 0.5284822353142307.",
-      "signature": ["func", "df", "loc", "scale", "lb", "ub", "conditional", "*", "device"],
+      "signature": ["df", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"],
       "entry": {"operation": 41},
       "arrays": [
         "df", "loc", "scale",
