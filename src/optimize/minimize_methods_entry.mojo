@@ -10,7 +10,8 @@ allocated once at their real size."""
 from std.memory import unsafe_memcpy
 from checks.numerics import _nd_inf
 from optimize.linalg_body import opt_sqrt, opt_cholesky
-from optimize.lsq_body import lsq_at, lsq_square_full_rank
+from optimize.lsq_body import lsq_square_full_rank
+from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved beside the per-point cells
 from core.fn_f5_shared import f5_field, f5_text_field, f5_addr, f5_mint
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE

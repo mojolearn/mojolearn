@@ -9,19 +9,21 @@ and the parameters as the others (scipy's f(xdata, *params)) and answers the mod
 the program's constants once per call (usermodel/lower.mojo `um_bind_first_input`). An adapter passes the program's
 handle and the arrays, nothing else.
 
-HOST FUNCTIONS ON EVERY COLUMN, as linear_sum_assignment: one problem is one chain of steps, each reading the last.
-What does split runs across the host's workers: the Jacobian's columns, nnls's dual (optimize/lsq_body.mojo, float32).
-NOT HOST BY NATURE (lane w749, 2026-12-23; AGENTS.md "a GPU request is never silently served on the CPU"): the residual
-vector, the Jacobian and nnls's products are passes over the data, which a GPU library owes its device. Until the device
-forms exist (docs/plans/OPEN_WORK_0.9.2.md section E2: the task, its files and its design) a GPU library says once a
-call, as a notice of the RESULT in core/host_ran.mojo's words, that the solve ran on the CPU; the CPU library compiles
-none of it. capi/tests/function_gpu_cases_w749.json reads the notice.
-nnls's DEVICE FORM (audit w749a, 2026-12-23): a problem with more rows than columns is first reduced by ONE QR
-factorization of [A | b] on the column's own device (`_nnls_reduced`: the device kernels in a GPU library, their host
-twin of the same bits in the CPU library), and the active set then works on the n x n triangle, n the unknowns'
-count; that problem's notice is gone. A problem with no more rows than columns is solved as before and still says so.
-least_squares and curve_fit are unchanged: their residuals and Jacobian come from the user-model evaluator, whose
-device form is one thread a problem (optimize/device.mojo), not one thread a data point.
+WHERE THE WORK RUNS (lane w749, 2026-12-23; AGENTS.md "a GPU request is never silently served on the CPU"; the device
+forms are lane w749b's). One problem is one chain of trust-region or active-set steps, each reading the last: that
+chain is driver code on the host, over n unknowns. What it asks of the DATA runs on the column's own device:
+  least_squares, curve_fit   the cost of a trial point and the model [J | r] of an accepted one, one thread a data
+        point, the model reduced on the device by its QR to the (n + 1) x (n + 1) triangle the steps read
+        (optimize/lsq_body.mojo `LsqProblem`'s point form; optimize/lsq_device.mojo, and optimize/lsq_point.mojo, its
+        host twin of the same words in the CPU library). A problem that has no point form (a program whose residuals
+        are not one expression a data point; curve_fit's sigma given as a covariance matrix) keeps the one-thread
+        evaluator, and a GPU library then says so once a call, as a notice of the RESULT in core/host_ran.mojo's words
+        with the reason; the CPU library compiles none of it.
+  nnls   a problem with more rows than columns is reduced by ONE QR factorization of [A | b] on the column's device
+        (`_nnls_reduced`, audit w749a) and the active set works on the n x n triangle; a problem with no more rows
+        than columns keeps A on the device and asks it for the dual A^T (b - A x) and for each passive set's
+        factorization (`nnls_wide`: optimize/nnls_device.mojo, and its host twin). Neither says anything: no pass
+        over A runs on the CPU in a GPU library.
 
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
@@ -50,8 +52,9 @@ from optimize.fn_shared import opt_where, opt_shape, opt_objective_plan
 from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
 from optimize.lsq_body import (
     LsqProblem, LsqAnswer, LsqSettings, lsq_trf, lsq_dogbox, lsq_lm, lsq_covariance, lsq_pseudo_covariance, lsq_active,
-    lsq_make_feasible, lsq_at, nnls_solve, LSQ_EPS, LSQ_BAD_START, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER,
+    lsq_make_feasible, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_FORM_WHOLE,
 )
+from optimize.lsq_cells import lsq_at, LSQ_EPS, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER
 from usermodel.lower import um_plan_header, um_bind_first_input
 from usermodel.words import UH_D, UH_OUTN
 
@@ -89,10 +92,10 @@ comptime _EPS64 = 2.220446049250313e-16
 comptime _U = MutPointer[Float32, MutUntrackedOrigin]
 #: curve_fit's notice of a covariance it could not estimate (SciPy's OptimizeWarning words)
 comptime _COVARIANCE_NOTICE = "Covariance of the parameters could not be estimated"
-#: lane w749 (core/host_ran.mojo): what a GPU library says of least_squares and curve_fit, whose residuals, Jacobian
-#: and steps are computed on the CPU (the task that moves them to the device: docs/plans/OPEN_WORK_0.9.2.md section E2)
-comptime _HOST_PART = "the residuals, the Jacobian and the trust-region steps"
-comptime _HOST_WHY = "this solver has no device form yet"
+#: lane w749 (core/host_ran.mojo), narrowed by lane w749b: what a GPU library says of a least_squares or curve_fit
+#: problem in the WHOLE form (optimize/lsq_body.mojo `LsqProblem.why` is the reason), whose residuals and Jacobian
+#: one host thread walks. A problem in the point form says nothing: its data-sized passes ran on the device.
+comptime _HOST_PART = "the residuals and the Jacobian"
 
 
 def _taken(address: Int, count: Int) -> List[Float32]:
@@ -278,12 +281,21 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE)
     var ans = LsqAnswer(x^, m)
-    if lm:
-        lsq_lm(problem, ans, o, scale^)
-    elif dogbox:
-        lsq_dogbox(problem, ans, o, scale^, bounds)
-    else:
-        lsq_trf(problem, ans, o, scale^, bounds, bounded)
+    # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
+    # the result's own fun and jac come home once, after the solve
+    problem.open(o.loss, o.f_scale)
+    try:
+        if lm:
+            lsq_lm(problem, ans, o, scale^)
+        elif dogbox:
+            lsq_dogbox(problem, ans, o, scale^, bounds)
+        else:
+            lsq_trf(problem, ans, o, scale^, bounds, bounded)
+        if ans.status != LSQ_BAD_START:
+            problem.answer(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(ans.r.unsafe_ptr())),
+                           lsq_at(Int(ans.J.unsafe_ptr())))
+    finally:
+        problem.close()
     if ans.status == LSQ_BAD_START:
         raise Error("ValueError: Residuals are not finite in the initial point.")
     var active = f5_field("active_mask", MEMBER_I32, _one(n), True)
@@ -316,8 +328,10 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     fields.append(f5_text_field("message", texts, 0))
     fields.append(ok^)
     comptime if HOST_RAN_REPORTS:
-        # lane w749: the solve is data-sized CPU work inside a GPU library; said once a call (core/host_ran.mojo)
-        notices.append(host_ran_text(String("optimize.least_squares"), String(_HOST_PART), String(_HOST_WHY)))
+        # lane w749 (core/host_ran.mojo), narrowed by lane w749b: only a problem in the WHOLE form walks its
+        # residuals on the CPU inside a GPU library, and says so once a call, with the form's reason
+        if problem.form == LSQ_FORM_WHOLE:
+            notices.append(host_ran_text(String("optimize.least_squares"), String(_HOST_PART), problem.why))
     if len(notices) > 0:
         var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER)
         result_notices_append(fields, notices, categories)
@@ -452,12 +466,18 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                           lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
     var problem = LsqProblem(plan^, ydata^, w^, weight)
     var ans = LsqAnswer(p^, m)
-    if lm:
-        lsq_lm(problem, ans, o, scale^)
-    elif dogbox:
-        lsq_dogbox(problem, ans, o, scale^, bounds)
-    else:
-        lsq_trf(problem, ans, o, scale^, bounds, bounded)
+    # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
+    # the covariance below reads the solve's last model (the n x n triangle of a reduced problem), never the data
+    problem.open(o.loss, o.f_scale)
+    try:
+        if lm:
+            lsq_lm(problem, ans, o, scale^)
+        elif dogbox:
+            lsq_dogbox(problem, ans, o, scale^, bounds)
+        else:
+            lsq_trf(problem, ans, o, scale^, bounds, bounded)
+    finally:
+        problem.close()
     _ = len(bounds)
     if ans.status == LSQ_BAD_START:
         raise Error("ValueError: Residuals are not finite in the initial point.")
@@ -467,9 +487,10 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var square: List[Int] = [n, n]
     var cov = f5_field("pcov", MEMBER_F32, square, False)
     var cp = _U(unsafe_from_address=f5_addr(cov))
-    var known = lsq_covariance(ans.J, m, n, lsq_at(f5_addr(cov)))
+    var known = lsq_covariance(ans.J, problem.m, n, lsq_at(f5_addr(cov)), m)
     if not known and not lm:
-        lsq_pseudo_covariance(ans.J, m, n, lsq_at(f5_addr(cov)))  # scipy's after least_squares; its lm answers inf
+        # scipy's after least_squares; its lm answers inf
+        lsq_pseudo_covariance(ans.J, problem.m, n, lsq_at(f5_addr(cov)), m)
         known = True
     if known and q[_I_ABSOLUTE] == 0:
         if used > n:
@@ -485,16 +506,19 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             cp[k] = _nd_inf()
     fields.append(cov^)
     comptime if HOST_RAN_REPORTS:
-        # lane w749: a GPU library says once a call that the fit ran on the CPU (core/host_ran.mojo), after the
-        # covariance's notice when there is one; the CPU library compiles the branch below, the code it had
+        # lane w749 (core/host_ran.mojo), narrowed by lane w749b: only a fit in the WHOLE form (a covariance matrix
+        # for sigma, or a program that is not one expression a point) walks its residuals on the CPU inside a GPU
+        # library, and says so once a call after the covariance's notice when there is one
         var notices = List[String]()
         var categories = List[Int]()
         if not known:
             notices.append(String(_COVARIANCE_NOTICE))
             categories.append(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
-        notices.append(host_ran_text(String("optimize.curve_fit"), String(_HOST_PART), String(_HOST_WHY)))
-        categories.append(MEMBER_NOTICE_CATEGORY_USER)
-        result_notices_append(fields, notices, categories)
+        if problem.form == LSQ_FORM_WHOLE:
+            notices.append(host_ran_text(String("optimize.curve_fit"), String(_HOST_PART), problem.why))
+            categories.append(MEMBER_NOTICE_CATEGORY_USER)
+        if len(notices) > 0:
+            result_notices_append(fields, notices, categories)
     else:
         if not known:
             var notices = List[String]()

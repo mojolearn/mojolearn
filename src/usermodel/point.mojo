@@ -79,6 +79,12 @@ struct UmPointPlan(Movable):
         self.words = List[Float32]()
         self.scratch = 0
 
+    def take(mut self) -> List[Float32]:
+        """The point plan's words, moved out by a swap with an empty list (this value stays destructible)."""
+        var words = List[Float32]()
+        swap(words, self.words)
+        return words^
+
 
 def _refuse(why: String) -> UmPointPlan:
     var p = UmPointPlan()

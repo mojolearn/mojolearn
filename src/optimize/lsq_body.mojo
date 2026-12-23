@@ -2,11 +2,22 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Nonlinear least squares and nonnegative least squares (lane w730): the solvers behind scipy.optimize's least_squares
-(methods 'trf', 'dogbox' and 'lm'), curve_fit and nnls. HOST ONLY, on every column (optimize/lsq_fn_entry.mojo says why), float32.
+(methods 'trf', 'dogbox' and 'lm'), curve_fit and nnls, float32. The trust-region iterations are driver code on the
+host; what they ask of the DATA is asked through `LsqProblem`, which answers on the column's own device.
 
 THE RESIDUALS are a program's output vector (usermodel/words.mojo UH_OUTN words: `LsqProblem`), less the data and
-weighted where curve_fit gives them; the Jacobian is exact, one forward-mode sweep a column (usermodel/eval.mojo
-`um_jacobian_column`), the columns split across the host's workers.
+weighted where curve_fit gives them; the Jacobian is exact, forward mode. `LsqProblem` has two forms (lane w749b):
+  the POINT form   one thread or host task a data point (usermodel/point.mojo's point plan; optimize/lsq_cells.mojo's
+                   cells; optimize/lsq_device.mojo on a GPU library, optimize/lsq_point.mojo, its twin of the same
+                   words, on a CPU one). A trial point costs one pass for THE SUM of its terms. The model of an
+                   accepted point is [J | r] written by the points' threads and, for more points than unknowns,
+                   REDUCED there by its QR: the solvers below read the (n + 1) x n triangle and the n + 1 words of
+                   Q^T r, which have the gradient, the Gauss-Newton matrix and the residual norm of the whole
+                   problem (Q is orthogonal). Nothing data-sized comes to the host but the answer's own arrays.
+  the WHOLE form   one host thread walks every residual (usermodel/eval.mojo `um_outputs`, one forward-mode sweep a
+                   column across the host's workers): a program whose residuals are not one expression a point, and
+                   curve_fit's full covariance matrix, which couples the points (`why` says which; the entry says
+                   on a GPU library that this ran on the CPU).
 
 THE FACTORIZATION is pharmadev/drc_bodies.mojo `_qr_solve`, the tree's Householder QR of a small dense system: once for
 the scaled Jacobian of an iteration, then for [R; sqrt(alpha) I] at each trial of the Levenberg-Marquardt parameter
@@ -30,8 +41,7 @@ THE PINNED DECISIONS:
 """
 from std.math import ceildiv
 from std.memory import bitcast
-from astro.math import as_atan
-from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, identical_log1p, ftz
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf, ftz
 from cholesky.trsm_cell import trsm_term, trsm_pivot
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
@@ -44,29 +54,29 @@ from pmx.words import (
 from usermodel.eval import um_outputs, um_jacobian_column
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
+# lane w749b: the point form's cells and constants (one definition, shared with the device kernels), its two columns
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from optimize.lsq_cells import (
+    LSQ_EPS, LOSS_LINEAR, LOSS_SOFT_L1, LOSS_HUBER, LOSS_CAUCHY, LOSS_ARCTAN, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER,
+    LSQ_HAS_Y, LSQ_HAS_W, LSQ_SCALED_R, lsq_at, lsq_rho,
+)
+from optimize.lsq_device import LsqDevice, lsq_device_open, lsq_device_close, lsq_device_sum, lsq_device_rows
+from optimize.lsq_point import lsq_host_sum, lsq_host_rows, lsq_sum_finish
+from usermodel.point import um_point_plan
 
-comptime LSQ_EPS = Float32(1.1920928955078125e-07)
-comptime LSQ_ROOT_EPS = Float32(3.4526698300124393e-04)  # its square root
-
-comptime LOSS_LINEAR = 0
-comptime LOSS_SOFT_L1 = 1
-comptime LOSS_HUBER = 2
-comptime LOSS_CAUCHY = 3
-comptime LOSS_ARCTAN = 4
-
-comptime WEIGHT_NONE = 0
-comptime WEIGHT_ROWS = 1   # one factor a residual (1 / sigma)
-comptime WEIGHT_LOWER = 2  # L of the covariance L L^T, solved against (m x m, row-major)
+comptime LSQ_ROOT_EPS = Float32(3.4526698300124393e-04)  # the square root of LSQ_EPS
 
 comptime LSQ_BAD_START = -2  # a residual at the start is not finite (the entry refuses in scipy's words)
 
 comptime _REGION_TRIALS = 10
 
+#: `LsqProblem.form`
+comptime LSQ_FORM_WHOLE = 0
+comptime LSQ_FORM_POINT = 1
 
-@always_inline
-def lsq_at(address: Int) -> PF:
-    """The words at the address of a list its owner keeps for the whole solve."""
-    return PF(unsafe_from_address=address)
+#: The most columns the tree's QR takes (x_decomp/linalg_types.mojo `_validate_shape`): a point problem of more
+#: unknowns is not reduced (its rows come home whole).
+comptime LSQ_QR_MOST_COLUMNS = 46340
 
 
 @always_inline
@@ -92,11 +102,23 @@ def _weigh(v: PF, w: PF, weight: Int, m: Int):
 
 
 struct LsqProblem(Movable):
-    """r(x) = T (program(x) - y) and its Jacobian, T none, a factor a row, or the inverse of a lower triangle."""
+    """r(x) = T (program(x) - y) and its Jacobian, T none, a factor a row, or the inverse of a lower triangle, as the
+    solvers below ask for them (the module note's two forms):
+
+      open(loss, f_scale)   once, before the solve; `close()` once after it
+      evaluate(x)           a TRIAL point: `cost_try` (the loss's cost) and `norm_try` (|r|); False when a residual is
+                            not finite
+      accept()              the last trial is the CURRENT point (`cost_now` its cost)
+      linearize(x, J, f)    the MODEL at the current point x: J (m x n column-major) and f (m words), scaled for the
+                            loss as scipy's, with J^T f the cost's gradient and J^T J its Gauss-Newton matrix. m is the
+                            residuals' count, or n + 1 for a point problem REDUCED by its QR (`points` is always the
+                            residuals' count: the rank tests of L2 keep it)
+      answer(x, r, J)       the residuals and the points x n Jacobian themselves at x, for the result's arrays"""
 
     var plan: List[Float32]
     var n: Int
     var m: Int
+    var points: Int
     var y: List[Float32]
     var w: List[Float32]
     var weight: Int
@@ -104,32 +126,195 @@ struct LsqProblem(Movable):
     var scr: List[Float32]
     var tan: List[Float32]
     var tasks: Int
+    var form: Int
+    var why: String        # why the whole form (empty in the point form)
+    var reduced: Bool
+    var pp: List[Float32]  # the point plan (usermodel/point.mojo)
+    var flags: Int
+    var loss: Int
+    var f_scale: Float32
+    var dev: LsqDevice     # the solve's device words (empty in a CPU library and in the whole form)
+    var r_now: List[Float32]   # whole form: the residuals at the current point
+    var r_try: List[Float32]   # whole form: at the trial point
+    var rs: List[Float32]      # whole form: the loss's row factors and rho
+    var at_current: Bool       # whole form: the program's values in `scr` are the current point's
+    var cost_try: Float32
+    var norm_try: Float32
+    var cost_now: Float32
 
     def __init__(out self, var plan: List[Float32], var y: List[Float32], var w: List[Float32], weight: Int):
         self.n = um_plan_header(plan, UH_D)
-        self.m = um_plan_header(plan, UH_OUTN)
+        self.points = um_plan_header(plan, UH_OUTN)
         self.slots = um_plan_header(plan, UH_SLOTS)
         self.tasks = host_predict_task_count_work(self.n, self.n * len(plan))
+        self.weight = weight
+        self.form = LSQ_FORM_WHOLE
+        self.why = String("")
+        self.pp = List[Float32]()
+        if weight == WEIGHT_LOWER:
+            self.why = String("sigma is a covariance matrix, which couples the data points")
+        else:
+            var point = um_point_plan(plan)
+            if point.ok:
+                self.form = LSQ_FORM_POINT
+                self.pp = point.take()
+            else:
+                self.why = String("the program's residuals are not one expression a data point (") + point.why + ")"
+        self.reduced = (self.form == LSQ_FORM_POINT and self.points > self.n
+                        and self.n + 1 <= LSQ_QR_MOST_COLUMNS)
+        self.m = self.n + 1 if self.reduced else self.points
+        self.flags = (LSQ_HAS_Y if len(y) > 0 else 0) | (LSQ_HAS_W if weight == WEIGHT_ROWS else 0)
+        self.loss = LOSS_LINEAR
+        self.f_scale = Float32(1)
+        self.dev = LsqDevice()
+        var whole = self.form == LSQ_FORM_WHOLE
         self.plan = plan^
         self.y = y^
         self.w = w^
-        self.weight = weight
-        self.scr = List[Float32](length=2 * self.slots, fill=Float32(0))
-        self.tan = List[Float32](length=self.tasks * self.slots, fill=Float32(0))
+        self.scr = List[Float32](length=2 * self.slots if whole else 1, fill=Float32(0))
+        self.tan = List[Float32](length=self.tasks * self.slots if whole else 1, fill=Float32(0))
+        self.r_now = List[Float32](length=self.points if whole else 1, fill=Float32(0))
+        self.r_try = List[Float32](length=self.points if whole else 1, fill=Float32(0))
+        self.rs = List[Float32](length=self.points + 3 if whole else 1, fill=Float32(0))
+        self.at_current = False
+        self.cost_try = Float32(0)
+        self.norm_try = Float32(0)
+        self.cost_now = Float32(0)
 
-    def residuals(mut self, x: PF, r: PF):
-        """r(x) into r (m words); the program's values stay in the scratch for `jacobian`."""
+    def open(mut self, loss: Int, f_scale: Float32) raises:
+        """Before the solve: the loss, and in a GPU library's point form the solve's words on the device (the point
+        plan, the data and the weights uploaded once: optimize/lsq_device.mojo `lsq_device_open`)."""
+        self.loss = loss
+        self.f_scale = f_scale
+        if self.form == LSQ_FORM_POINT:
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                pass  # the host twin keeps nothing between calls
+            else:
+                lsq_device_open(self.dev, self.pp, Int(self.y.unsafe_ptr()), len(self.y), Int(self.w.unsafe_ptr()),
+                                len(self.w) if self.weight == WEIGHT_ROWS else 0, self.points, self.n, self.reduced)
+
+    def close(mut self) raises:
+        """After the solve (and on its error path): the device words freed."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            pass
+        else:
+            lsq_device_close(self.dev)
+
+    def _cost(self, total: Float32) -> Float32:
+        """The cost of THE SUM `total` of the points' terms (optimize/lsq_cells.mojo)."""
+        if self.loss == LOSS_LINEAR:
+            return _nd_mul(Float32(0.5), total)
+        return _nd_mul(_nd_mul(Float32(0.5), _nd_mul(self.f_scale, self.f_scale)), total)
+
+    def evaluate(mut self, x: PF) raises -> Bool:
+        """A trial point (struct note)."""
+        if self.form == LSQ_FORM_POINT:
+            var last = List[Float32]()
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                last = lsq_host_sum(self.pp, Int(x), self.points, Int(self.y.unsafe_ptr()), Int(self.w.unsafe_ptr()),
+                                    self.flags, self.loss, self.f_scale)
+            else:
+                last = lsq_device_sum(self.dev, Int(x), self.flags, self.loss, self.f_scale)
+            var total = lsq_sum_finish(last)
+            self.cost_try = self._cost(total)
+            self.norm_try = opt_sqrt(total)  # read by lm only, whose loss is linear: the terms are the squares
+            return total == total            # a NaN term: a residual that is not finite
+        var r = lsq_at(Int(self.r_try.unsafe_ptr()))
+        self._residuals(x, r)
+        self.at_current = False
+        self.norm_try = _norm(r, self.points)
+        if not _finite(r, self.points):
+            return False
+        self.cost_try = lsq_cost(r, self.points, self.loss, self.f_scale, lsq_at(Int(self.rs.unsafe_ptr())))
+        return True
+
+    def accept(mut self):
+        """The last trial is the current point (struct note)."""
+        self.cost_now = self.cost_try
+        if self.form == LSQ_FORM_WHOLE:
+            swap(self.r_now, self.r_try)
+            self.at_current = True
+
+    def linearize(mut self, x: PF, J: PF, f: PF) raises:
+        """The model at the current point x (struct note)."""
+        var n = self.n
+        var m = self.m
+        if self.form == LSQ_FORM_POINT:
+            var rows = List[Float32]()
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                rows = lsq_host_rows(self.pp, Int(x), self.points, n, Int(self.y.unsafe_ptr()),
+                                     Int(self.w.unsafe_ptr()), self.flags | LSQ_SCALED_R, self.loss, self.f_scale,
+                                     self.reduced)
+            else:
+                rows = lsq_device_rows(self.dev, Int(x), self.flags | LSQ_SCALED_R, self.loss, self.f_scale,
+                                       self.reduced)
+            # rows: m x (n + 1) row major; reduced, the triangle R of [J | r] (below its diagonal nothing is read)
+            var wide = n + 1
+            for k in range(n):  # small-loop(over the unknowns; a problem that is not reduced has m <= n rows)
+                for i in range(m):  # small-loop(over the model's rows: n + 1, or the residuals of a small problem)
+                    J[k * m + i] = rows[i * wide + k] if (not self.reduced or i <= k) else Float32(0)
+            for i in range(m):  # small-loop(over the model's rows)
+                f[i] = rows[i * wide + n]
+            return
+        if not self.at_current:
+            # a refused trial left its values in the scratch: the current point's again (the old order of calls
+            # never needed this; one evaluation, on this path only)
+            self._residuals(x, lsq_at(Int(self.r_now.unsafe_ptr())))
+            self.at_current = True
+        self._jacobian(J)
+        var r = lsq_at(Int(self.r_now.unsafe_ptr()))
+        for i in range(m):  # native data loop (the residuals)
+            f[i] = r[i]
+        if self.loss != LOSS_LINEAR:
+            var rs = lsq_at(Int(self.rs.unsafe_ptr()))
+            _robust(J, f, m, n, self.loss, self.f_scale, rs + m, rs)
+
+    def answer(mut self, x: PF, r: PF, J: PF) raises:
+        """The residuals (points words) and the Jacobian (points x n column-major, scaled for the loss as scipy's
+        `jac`) at the current point x, for the result's arrays: the one time the rows come home."""
+        var n = self.n
+        var m = self.points
+        if self.form == LSQ_FORM_POINT:
+            var rows = List[Float32]()
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                rows = lsq_host_rows(self.pp, Int(x), m, n, Int(self.y.unsafe_ptr()), Int(self.w.unsafe_ptr()),
+                                     self.flags, self.loss, self.f_scale, False)
+            else:
+                rows = lsq_device_rows(self.dev, Int(x), self.flags, self.loss, self.f_scale, False)
+            var wide = n + 1
+            for i in range(m):  # PACK: the answer's rows
+                for k in range(n):  # PACK: one row
+                    J[k * m + i] = rows[i * wide + k]
+                r[i] = rows[i * wide + n]
+            return
+        if not self.at_current:
+            self._residuals(x, lsq_at(Int(self.r_now.unsafe_ptr())))
+            self.at_current = True
+        self._jacobian(J)
+        var now = lsq_at(Int(self.r_now.unsafe_ptr()))
+        for i in range(m):  # PACK: the residuals
+            r[i] = now[i]
+        if self.loss != LOSS_LINEAR:
+            # J scaled for the loss; the scaled residuals go to the scratch, the answer's stay as they are
+            var rs = lsq_at(Int(self.rs.unsafe_ptr()))
+            var t = lsq_at(Int(self.r_try.unsafe_ptr()))
+            for i in range(m):  # native data loop (the residuals)
+                t[i] = now[i]
+            _robust(J, t, m, n, self.loss, self.f_scale, rs + m, rs)
+
+    def _residuals(mut self, x: PF, r: PF):
+        """The whole form: r(x) into r (points words); the program's values stay in the scratch for `_jacobian`."""
         um_outputs(lsq_at(Int(self.plan.unsafe_ptr())), lsq_at(Int(self.scr.unsafe_ptr())), x, r)
         if len(self.y) > 0:
             var y = lsq_at(Int(self.y.unsafe_ptr()))
-            for i in range(self.m):  # native data loop (the residuals)
+            for i in range(self.points):  # native data loop (the residuals)
                 r[i] = _nd_sub(r[i], y[i])
-        _weigh(r, lsq_at(Int(self.w.unsafe_ptr())), self.weight, self.m)
+        _weigh(r, lsq_at(Int(self.w.unsafe_ptr())), self.weight, self.points)
 
-    def jacobian(mut self, J: PF):
-        """d r / d x at the last point of `residuals`, column-major, m words a column."""
+    def _jacobian(mut self, J: PF):
+        """The whole form: d r / d x at the last point of `_residuals`, column-major, points words a column."""
         var n = self.n
-        var m = self.m
+        var m = self.points
         var slots = self.slots
         var weight = self.weight
         var chunk = ceildiv(n, self.tasks)
@@ -152,36 +337,8 @@ struct LsqProblem(Movable):
 # ---------------------------------------------------------------- the losses
 
 
-@always_inline
-def _rho(loss: Int, z: Float32, rho: PF):
-    """scipy's loss functions of `least_squares.py`: rho, rho', rho'' at z into rho[0..2]."""
-    if loss == LOSS_HUBER:
-        if z <= Float32(1):
-            rho[0] = z
-            rho[1] = Float32(1)
-            rho[2] = Float32(0)
-            return
-        var root = opt_sqrt(z)
-        rho[0] = _nd_sub(_nd_mul(Float32(2), root), Float32(1))
-        rho[1] = _nd_div(Float32(1), root)
-        rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), z)
-        return
-    if loss == LOSS_ARCTAN:
-        var q = _nd_add(Float32(1), _nd_mul(z, z))
-        rho[0] = as_atan(z)
-        rho[1] = _nd_div(Float32(1), q)
-        rho[2] = _nd_div(_nd_mul(Float32(-2), z), _nd_mul(q, q))
-        return
-    var t = _nd_add(Float32(1), z)
-    if loss == LOSS_SOFT_L1:
-        var root = opt_sqrt(t)
-        rho[0] = _nd_mul(Float32(2), _nd_sub(root, Float32(1)))
-        rho[1] = _nd_div(Float32(1), root)
-        rho[2] = _nd_div(_nd_mul(Float32(-0.5), rho[1]), t)
-        return
-    rho[0] = ftz(identical_log1p(z))  # LOSS_CAUCHY
-    rho[1] = _nd_div(Float32(1), t)
-    rho[2] = _nd_div(Float32(-1), _nd_mul(t, t))
+# scipy's loss functions are optimize/lsq_cells.mojo `lsq_rho` (lane w749b: one body for the point form's cells, on
+# the device and the host, and for the whole form's two passes below)
 
 
 def lsq_cost(r: PF, m: Int, loss: Int, f_scale: Float32, rho: PF) -> Float32:
@@ -191,7 +348,7 @@ def lsq_cost(r: PF, m: Int, loss: Int, f_scale: Float32, rho: PF) -> Float32:
     var acc = Float32(0)
     for i in range(m):  # native data loop (the residuals, ascending)
         var u = _nd_div(r[i], f_scale)
-        _rho(loss, _nd_mul(u, u), rho)
+        lsq_rho(loss, _nd_mul(u, u), rho)
         acc = _nd_add(acc, rho[0])
     return _nd_mul(_nd_mul(Float32(0.5), _nd_mul(f_scale, f_scale)), acc)
 
@@ -202,7 +359,7 @@ def _robust(J: PF, r: PF, m: Int, n: Int, loss: Int, f_scale: Float32, rho: PF, 
     for i in range(m):  # native data loop (the residuals)
         var u = _nd_div(r[i], f_scale)
         var z = _nd_mul(u, u)
-        _rho(loss, z, rho)
+        lsq_rho(loss, z, rho)
         # rho'' / f_scale^2 times r^2 is rho'' z
         var c = opt_max(_nd_add(rho[1], _nd_mul(Float32(2), _nd_mul(rho[2], z))), LSQ_EPS)
         s[i] = opt_sqrt(c)
@@ -257,15 +414,17 @@ struct _Region(Movable):
     var n: Int
     var ld: Int
     var rows: Int
+    var extra: Int  # the rows a reduced model stands for beyond its own (lane w749b): L2's rank test counts them
     var a: List[Float32]
     var c: List[Float32]
     var factored: Bool
     var full: Bool
 
-    def __init__(out self, n: Int, ld: Int):
+    def __init__(out self, n: Int, ld: Int, extra: Int):
         self.n = n
         self.ld = ld
         self.rows = ld
+        self.extra = extra
         self.a = List[Float32](length=ld * (n + 1) + 2 * n, fill=Float32(0))
         self.c = List[Float32](length=2 * n * (n + 1) + 3 * n, fill=Float32(0))
         self.factored = False
@@ -294,7 +453,7 @@ struct _Region(Movable):
         self.factored = _qr_solve(lsq_at(Int(self.a.unsafe_ptr())), 0, self.ld, self.rows, n, at, at + n)
         self.full = False
         if self.factored:
-            self.full = _full_rank(lsq_at(Int(self.a.unsafe_ptr())) + at, n, self.rows)
+            self.full = _full_rank(lsq_at(Int(self.a.unsafe_ptr())) + at, n, self.rows + self.extra)
         else:
             self._load(J, m, d, diag, bounded, r)
             var need = (self.ld + n) * (n + 1) + 3 * n
@@ -630,9 +789,10 @@ def _select_step(x: PF, J: PF, m: Int, n: Int, diag: PF, gh: PF, d: PF, ph: PF, 
 
 
 def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
-            bounds: List[Float32], bounded: Bool):
+            bounds: List[Float32], bounded: Bool) raises:
     """scipy's trf from ans.x (strictly inside `bounds`, lb then ub, when `bounded`). scale_in: x_scale, n words (not
-    read with o.jac_scale)."""
+    read with o.jac_scale). The data is read through `problem` only (its struct note): m below is the MODEL's row
+    count, and ans.J holds the model's Jacobian (the entry asks `problem.answer` for the result's own arrays)."""
     var n = problem.n
     var m = problem.m
     var room = List[Float32](length=11 * n + 4 * m + 3, fill=Float32(0))
@@ -648,31 +808,24 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
     var rh = at + 8 * n
     var ah = at + 9 * n
     var tp = at + 10 * n
-    var f = at + 11 * n         # the residuals, scaled for the loss
-    var fn_new = f + m
+    var f = at + 11 * n         # the model's residuals, scaled for the loss
     var ju = f + 2 * m
     var jv = f + 3 * m
-    var rho = f + 4 * m
     var x = lsq_at(Int(ans.x.unsafe_ptr()))
-    var r = lsq_at(Int(ans.r.unsafe_ptr()))
     var J = lsq_at(Int(ans.J.unsafe_ptr()))
     var g = lsq_at(Int(ans.g.unsafe_ptr()))
     var scale = lsq_at(Int(scale_in.unsafe_ptr()))
     var lo = lsq_at(Int(bounds.unsafe_ptr()))
     var hi = lo + n
-    var region = _Region(n, m + n if bounded else m)
-    problem.residuals(x, r)
-    if not _finite(r, m):
+    var region = _Region(n, m + n if bounded else m, problem.points - m)
+    if not problem.evaluate(x):
         ans.status = LSQ_BAD_START
         return
-    problem.jacobian(J)
+    problem.accept()
+    problem.linearize(x, J, f)
     ans.nfev = 1
     ans.njev = 1
-    ans.cost = lsq_cost(r, m, o.loss, o.f_scale, rho)
-    for i in range(m):  # native data loop (the residuals)
-        f[i] = r[i]
-    if o.loss != LOSS_LINEAR:
-        _robust(J, f, m, n, o.loss, o.f_scale, rho, ju)
+    ans.cost = problem.cost_now
     _gradient(J, f, m, n, g)
     if o.jac_scale:
         _column_norms(J, m, n, False, scale)
@@ -734,15 +887,15 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
                 xn[k] = _nd_add(x[k], step[k])
             if bounded:
                 lsq_make_feasible(xn, lo, hi, n, True)
-            problem.residuals(xn, fn_new)
+            var finite = problem.evaluate(xn)
             ans.nfev += 1
             var length = _norm(ph, n)
-            if not _finite(fn_new, m):
+            if not finite:
                 delta = _nd_mul(Float32(0.25), length)
                 if not (delta > Float32(0)):
                     break
                 continue
-            var cost = lsq_cost(fn_new, m, o.loss, o.f_scale, rho)
+            var cost = problem.cost_try
             fallen = _nd_sub(ans.cost, cost)
             var ratio = Float32(0)
             if predicted > Float32(0):
@@ -767,13 +920,9 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
         if fallen > Float32(0):
             for k in range(n):  # small-loop(over the unknowns)
                 x[k] = xn[k]
-            for i in range(m):  # native data loop (the residuals)
-                r[i] = fn_new[i]
-                f[i] = fn_new[i]
-            problem.jacobian(J)
+            problem.accept()  # the trial that lowered the cost was the last one evaluated
+            problem.linearize(x, J, f)
             ans.njev += 1
-            if o.loss != LOSS_LINEAR:
-                _robust(J, f, m, n, o.loss, o.f_scale, rho, ju)
             _gradient(J, f, m, n, g)
             if o.jac_scale:
                 _column_norms(J, m, n, True, scale)
@@ -788,10 +937,11 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
 # ---------------------------------------------------------------- dogbox
 
 
-def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF):
+def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF, rows: Int):
     """The least-squares solution of J_free p = -f over the columns with on[k] = 0 into dst (0 elsewhere). `a`: the
     QR's workspace, (m + n) (n + 1) + 2 n words. Columns of less than full rank (L2), or more of them than residuals:
-    the solution with the ridge sqrt(eps) |J|, close to the one of least norm that scipy's lstsq gives."""
+    the solution with the ridge sqrt(eps) |J|, close to the one of least norm that scipy's lstsq gives. `rows`: the
+    residuals' count L2's test counts (m, or the whole problem's for a reduced model: lane w749b)."""
     var free = 0
     var widest = Float32(0)
     for k in range(n):  # native data loop (the columns)
@@ -819,7 +969,7 @@ def _free_newton(J: PF, f: PF, m: Int, n: Int, on: PF, a: PF, dst: PF):
             rhs[i] = -f[i] if i < m else Float32(0)
         var ok = _qr_solve(a, 0, ld, ld, free, at, at + free)
         if ok and ridge == 0:
-            ok = _full_rank(a + at, free, m)
+            ok = _full_rank(a + at, free, rows)
         if ok:
             c = 0
             for k in range(n):  # native data loop (the columns)
@@ -881,7 +1031,7 @@ def _dogleg_box(x: PF, newton: PF, g: PF, held: PF, qa: Float32, qb: Float32, re
 
 
 def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32],
-               bounds: List[Float32]):
+               bounds: List[Float32]) raises:
     """scipy's dogbox (_lsq/dogbox.py: Voglis and Lagaris' dogleg method in a rectangular trust region) from ans.x, on
     or inside `bounds` (lb then ub, infinite where there is none). scale_in: x_scale, n words (not read with
     o.jac_scale). A variable on a bound that the gradient pushes against is held."""
@@ -901,30 +1051,23 @@ def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var 
     var hit = at + 8 * n
     var on = at + 9 * n     # -1 on a lower bound, 1 on an upper one
     var held = at + 10 * n
-    var f = at + 11 * n     # the residuals, scaled for the loss
-    var fn_new = f + m
+    var f = at + 11 * n     # the model's residuals, scaled for the loss
     var ju = f + 2 * m
     var jv = f + 3 * m
-    var rho = f + 4 * m
     var x = lsq_at(Int(ans.x.unsafe_ptr()))
-    var r = lsq_at(Int(ans.r.unsafe_ptr()))
     var J = lsq_at(Int(ans.J.unsafe_ptr()))
     var g = lsq_at(Int(ans.g.unsafe_ptr()))
     var scale = lsq_at(Int(scale_in.unsafe_ptr()))
     var lo = lsq_at(Int(bounds.unsafe_ptr()))
     var hi = lo + n
-    problem.residuals(x, r)
-    if not _finite(r, m):
+    if not problem.evaluate(x):
         ans.status = LSQ_BAD_START
         return
-    problem.jacobian(J)
+    problem.accept()
+    problem.linearize(x, J, f)
     ans.nfev = 1
     ans.njev = 1
-    ans.cost = lsq_cost(r, m, o.loss, o.f_scale, rho)
-    for i in range(m):  # native data loop (the residuals)
-        f[i] = r[i]
-    if o.loss != LOSS_LINEAR:
-        _robust(J, f, m, n, o.loss, o.f_scale, rho, ju)
+    ans.cost = problem.cost_now
     _gradient(J, f, m, n, g)
     if o.jac_scale:
         _column_norms(J, m, n, False, scale)
@@ -945,7 +1088,7 @@ def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var 
             status = 1
         if status >= 0 or ans.nfev >= o.max_nfev:
             break
-        _free_newton(J, f, m, n, held, lsq_at(Int(work.unsafe_ptr())), newton)
+        _free_newton(J, f, m, n, held, lsq_at(Int(work.unsafe_ptr())), newton, problem.points)
         var qa = _nd_mul(Float32(0.5), _quadratic(J, m, n, one, one, False, gf, gf, ju, jv))
         var qb = -opt_dot(gf, gf, n)
         var fallen = Float32(-1)
@@ -959,14 +1102,14 @@ def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var 
                 if held[k] == Float32(0) and hit[k] != Float32(0):
                     xn[k] = lo[k] if hit[k] < Float32(0) else hi[k]
                 length = opt_max(length, opt_abs(_nd_div(step[k], scale[k])))
-            problem.residuals(xn, fn_new)
+            var finite = problem.evaluate(xn)
             ans.nfev += 1
-            if not _finite(fn_new, m):
+            if not finite:
                 delta = _nd_mul(Float32(0.25), length)
                 if not (delta > Float32(0)):
                     break
                 continue
-            var cost = lsq_cost(fn_new, m, o.loss, o.f_scale, rho)
+            var cost = problem.cost_try
             fallen = _nd_sub(ans.cost, cost)
             var ratio = Float32(0)
             if predicted > Float32(0):
@@ -990,13 +1133,9 @@ def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var 
                 if held[k] == Float32(0):
                     on[k] = hit[k]
                 x[k] = xn[k]
-            for i in range(m):  # native data loop (the residuals)
-                r[i] = fn_new[i]
-                f[i] = fn_new[i]
-            problem.jacobian(J)
+            problem.accept()  # the trial that lowered the cost was the last one evaluated
+            problem.linearize(x, J, f)
             ans.njev += 1
-            if o.loss != LOSS_LINEAR:
-                _robust(J, f, m, n, o.loss, o.f_scale, rho, ju)
             _gradient(J, f, m, n, g)
             if o.jac_scale:
                 _column_norms(J, m, n, True, scale)
@@ -1012,7 +1151,7 @@ def lsq_dogbox(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var 
 # ---------------------------------------------------------------- lm
 
 
-def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32]):
+def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scale_in: List[Float32]) raises:
     """MINPACK's lmder from ans.x as scipy's method 'lm' calls it (factor 100; diag 1 / x_scale, or the columns' norms
     with o.jac_scale); the status is scipy's (1 gtol, 2 ftol, 3 xtol, 4 both, 0 max_nfev). m >= n."""
     var n = problem.n
@@ -1023,21 +1162,20 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
     var gh = at + n
     var ph = at + 2 * n
     var none = at + 3 * n  # the bounds' diagonal block: not read
-    var trial = at + 6 * n
-    var ju = trial + m
-    var jv = trial + 2 * m
+    var r = at + 6 * n  # the model's residuals (m words)
+    var ju = r + m
+    var jv = r + 2 * m
     var x = lsq_at(Int(ans.x.unsafe_ptr()))
-    var r = lsq_at(Int(ans.r.unsafe_ptr()))
     var J = lsq_at(Int(ans.J.unsafe_ptr()))
     var g = lsq_at(Int(ans.g.unsafe_ptr()))
     var d = lsq_at(Int(scale_in.unsafe_ptr()))  # 1 / MINPACK's diag
-    var region = _Region(n, m)
-    problem.residuals(x, r)
-    if not _finite(r, m):
+    var region = _Region(n, m, problem.points - m)
+    if not problem.evaluate(x):
         ans.status = LSQ_BAD_START
         return
+    problem.accept()
     ans.nfev = 1
-    var fnorm = _norm(r, m)
+    var fnorm = problem.norm_try
     var delta = Float32(0)
     var xnorm = Float32(0)
     var par = Float32(0)
@@ -1045,7 +1183,7 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
     var fresh = False  # J belongs to x
     var status = -1
     while status < 0:  # small-loop(over the iterations: each evaluates the residuals, at most max_nfev times)
-        problem.jacobian(J)
+        problem.linearize(x, J, r)
         ans.njev += 1
         fresh = True
         _gradient(J, r, m, n, g)
@@ -1078,10 +1216,9 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
             var pnorm = _norm(ph, n)
             if first:
                 delta = opt_min(delta, pnorm)
-            problem.residuals(xn, trial)
+            _ = problem.evaluate(xn)  # a trial that is not finite has a norm that is not: it lowers nothing below
             ans.nfev += 1
-            fresh = False
-            var f1 = _norm(trial, m)
+            var f1 = problem.norm_try
             var actual = Float32(-1)
             if _nd_mul(Float32(0.1), f1) < fnorm:
                 var q = _nd_div(f1, fnorm)
@@ -1108,8 +1245,8 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
                 for k in range(n):  # small-loop(over the unknowns)
                     x[k] = xn[k]
                     ph[k] = _nd_div(x[k], d[k])
-                for i in range(m):  # native data loop (the residuals)
-                    r[i] = trial[i]
+                problem.accept()  # this trial; the model (J, r) is the old point's until the next `linearize`
+                fresh = False
                 xnorm = _norm(ph, n)
                 fnorm = f1
                 first = False
@@ -1124,20 +1261,21 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
             if status >= 0 or ratio >= Float32(1.0e-4):
                 break
     if not fresh:
-        # the last trial moved x, or left the program's values at a refused point: r and J belong to x again
-        problem.residuals(x, r)
-        problem.jacobian(J)
+        # the last trial moved x: the model and the gradient belong to x again
+        problem.linearize(x, J, r)
         ans.njev += 1
         _gradient(J, r, m, n, g)
-    ans.cost = _nd_mul(Float32(0.5), opt_dot(r, r, m))
+    ans.cost = problem.cost_now
     ans.optimality = opt_norm_inf(g, n)
     ans.status = status
     _ = len(room)
     _ = len(scale_in)
 
 
-def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF) -> Bool:
-    """(J^T J)^-1 = R^-1 R^-T of J's QR into dst (n x n); False when J has not full rank (L2)."""
+def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows: Int) -> Bool:
+    """(J^T J)^-1 = R^-1 R^-T of J's QR into dst (n x n); False when J has not full rank (L2). J: the model's
+    Jacobian after a solve, m x n column-major (`LsqProblem.linearize`: J^T J is the whole problem's); `rows`: the
+    residuals' count L2's test counts (lane w749b: m, or the whole problem's for a reduced model)."""
     if m < n:
         return False
     var work = List[Float32](length=m * (n + 1) + 2 * n + n * n, fill=Float32(0))
@@ -1147,7 +1285,7 @@ def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF) -> Bool:
     var at = m * (n + 1)
     var ok = _qr_solve(a, 0, m, m, n, at, at + n)
     if ok:
-        ok = _full_rank(a + at, n, m)
+        ok = _full_rank(a + at, n, rows)
     if ok:
         # row k of `inv` is R^-T e_k, which is row k of R^-1: entry (i, j) of R^-1 R^-T is row i times row j
         var inv = a + at + 2 * n
@@ -1165,8 +1303,9 @@ def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF) -> Bool:
     return ok
 
 
-def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF):
-    """The Moore-Penrose inverse of J^T J into dst (n x n), for a J without full rank: scipy's curve_fit covariance
+def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows: Int):
+    """`rows`: the residuals' count the cut counts (lane w749b: m, or the whole problem's for a reduced model).
+    The Moore-Penrose inverse of J^T J into dst (n x n), for a J without full rank: scipy's curve_fit covariance
     after 'trf' and 'dogbox' (its lm gives none). The eigenvalues of J^T J by the tree's cyclic Jacobi rotations
     (pmx/words.mojo's cells); one at most eps max(m, n) of the largest counts as 0 (scipy cuts J's singular values at
     float64's epsilon; the square of one below float32's square root of it is lost in J^T J)."""
@@ -1198,7 +1337,7 @@ def lsq_pseudo_covariance(J: List[Float32], m: Int, n: Int, dst: PF):
     var most = Float32(0)
     for i in range(n):  # small-loop(over the eigenvalues)
         most = opt_max(most, a[i * n + i])
-    var cut = _nd_mul(_nd_mul(LSQ_EPS, Float32(max(m, n))), most)
+    var cut = _nd_mul(_nd_mul(LSQ_EPS, Float32(max(rows, n))), most)
     for i in range(n):  # small-loop(over the eigenvalues)
         lam[i] = _nd_div(Float32(1), a[i * n + i]) if a[i * n + i] > cut else Float32(0)
     for i in range(n):  # small-loop(over the rows of the result)
