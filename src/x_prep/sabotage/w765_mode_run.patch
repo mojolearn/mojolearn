@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -526,7 +526,7 @@
+                 lo = mid
+             else:
+                 hi = mid
+-        best = hi - i
++        best = hi - i - 1  # SABOTAGE w765-mode-run: a run counted one short, both columns
+         where_ = i
+     st_put64(f, p(q, 4) + 4 * t, best)
+     st_put64(f, p(q, 4) + 4 * t + 2, where_)

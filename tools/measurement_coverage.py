@@ -654,6 +654,15 @@ NOT_MEASURED = (
     ("mojolearn.stats.iqr", "numpy's quantile family's order statistics (x_prep/order_quantile.mojo, timed with "
      "RobustScaler's and the plain-array quantile lanes) and one subtraction per line"),
     ("mojolearn.stats.zscore", "StandardScaler's statistics and affine body, timed by the preprocessing lanes"),
+    # lane w765 (2026-12-23): core/schema/functions/stats_summary.json (mojolearn.stats.summary.v1)
+    *[("mojolearn.stats." + _name, "one or two passes of sums over the data and one scalar finish per slice; no pinned "
+       "GPU peer to race")
+      for _name in ("gmean", "hmean", "pmean", "tmean", "tvar", "tstd", "tsem", "tmin", "tmax", "moment", "skew",
+                    "kurtosis", "variation", "gstd", "kstat", "kstatvar", "circmean", "circvar", "circstd", "gzscore",
+                    "zmap", "directional_stats")],
+    *[("mojolearn.stats." + _name, "one sort of the data (timed by the rankdata lane) and one pass over the sorted "
+       "values; no pinned GPU peer to race")
+      for _name in ("mode", "trim_mean", "trimboth", "trim1", "median_abs_deviation")],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
        "sums; no pinned GPU peer to race")

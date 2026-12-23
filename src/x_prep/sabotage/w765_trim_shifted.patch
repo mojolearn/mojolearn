@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -576,7 +576,7 @@
+         off += (rest % e) * ldi(f, d + 1 + r + k)
+         rest = rest // e
+     var c = off // n
+-    var pos = off - c * n + p(q, 4)
++    var pos = off - c * n + p(q, 4) + 1  # SABOTAGE w765-trim-shifted: the kept values one place on, both columns
+     var v = canonical_nan()
+     if pos < ldi(f, p(q, 2) + 2 * c + 1):
+         v = raw(f, p(q, 0) + c * n + pos)

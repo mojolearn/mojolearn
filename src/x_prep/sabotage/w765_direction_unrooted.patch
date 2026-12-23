@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -642,7 +642,7 @@
+         s = ddiv(s, nn)
+         ss = dadd(ss, dmul(s, s))
+         _put_d(f, dst + 2 * j, s)
+-    var length = dsqrt(ss)
++    var length = ss  # SABOTAGE w765-direction-unrooted: the squared length, both columns
+     for j in range(w):  # the vector's components
+         _put_d(f, dst + 2 * j, ddiv(_get_d(f, dst + 2 * j), length))
+     _put_d(f, p(q, 5) + 2 * t, length)
