@@ -176,6 +176,29 @@
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 5.0, 10.0]}]},
      {"method": "get_normalized_expression", "values": [{"key": "library_size", "kind": "str", "text": "latent"}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1.0, 2.0, 5.0, 10.0]}], "expect": [{"values": [1.0, 2.0, 5.0, 10.0], "tolerance": 1e-4}]}
    ]},
+  {"name": "w768a_cross_validation_words",
+   "fixture": "cross_val_predict of LogisticRegression (C = 1) on x = -1, 1, -1, 1 with classes 0, 1, 0, 1 and two folds: each fold trains on one row of either class, whose optimum by symmetry has no intercept and w = 2 / (1 + e^w) = 0.6748: the decision is -+w, p_1 = e^w / (1 + e^w) = 0.66258 at x = 1 and 0.33742 at -1, their logarithms -0.41161 and -1.08644. LinearRegression on y = 2 x is exact, so every fold's R^2 is 1 under error_score='raise'",
+   "calls": [
+     {"make": {"estimator": "LogisticRegression", "construct": [{"param": "C", "kind": "float", "value": 1.0}]}, "as": "$c"},
+     {"function": "model_selection.cross_val_predict", "values": [{"key": "estimator", "ref": "$c"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "method", "kind": "str", "text": "decision_function"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}], "expect": [{"of": "predictions", "values": [-0.67483, 0.67483, -0.67483, 0.67483], "tolerance": 1e-3}]},
+     {"function": "model_selection.cross_val_predict", "values": [{"key": "estimator", "ref": "$c"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "method", "kind": "str", "text": "predict_proba"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}], "expect": [{"of": "predictions", "values": [0.66258, 0.33742, 0.33742, 0.66258, 0.66258, 0.33742, 0.33742, 0.66258], "tolerance": 1e-3}]},
+     {"function": "model_selection.cross_val_predict", "values": [{"key": "estimator", "ref": "$c"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "method", "kind": "str", "text": "predict_log_proba"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "I64", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]}], "expect": [{"of": "predictions", "values": [-0.41161, -1.08644, -1.08644, -0.41161, -0.41161, -1.08644, -1.08644, -0.41161], "tolerance": 1e-3}]},
+     {"make": {"estimator": "LinearRegression"}, "as": "$r"},
+     {"function": "model_selection.cross_val_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "error_score", "kind": "str", "text": "raise"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0]}], "expect": [{"of": "scores", "values": [1.0, 1.0], "tolerance": 1e-6}]},
+     {"function": "model_selection.learning_curve", "values": [{"key": "estimator", "ref": "$r"}, {"key": "train_sizes", "kind": "integers", "integers": [2, 4]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "error_score", "kind": "str", "text": "raise"}],
+      "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0]}], "expect": [{"of": "test_scores", "values": [1.0, 1.0, 1.0, 1.0], "tolerance": 1e-5}]}
+   ]},
+  {"name": "w768a_exponential_smoothing_words",
+   "fixture": "sixteen readings of 5 with a season of 4: the level is 5 and the season 0 from the 'heuristic' start ('cuml' is its older name), so every fitted value is 5 whatever the smoothing weights",
+   "estimator": "ExponentialSmoothing", "construct": [{"param": "endog", "kind": "array", "cols": 16, "value": [[5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]]}, {"param": "seasonal_periods", "kind": "int", "value": 4}, {"param": "initialization_method", "kind": "str", "value": "heuristic"}],
+   "calls": [
+     {"method": "fit"},
+     {"method": "predict", "values": [{"key": "start", "kind": "int", "integer": 0}, {"key": "end", "kind": "int", "integer": 4}], "expect": [{"values": [5.0, 5.0, 5.0, 5.0], "tolerance": 1e-4}]}
+   ]},
   {"name": "w768a_hidden_markov_words",
    "fixture": "two groups of readings near 0.2 and near 5 (capi/tests/smoke_p3seqss.h's rows): the scaled recursions ('scaling') and the logarithmic ones ('log') compute one likelihood, and the most probable state of each reading ('map') parts the two groups",
    "calls": [

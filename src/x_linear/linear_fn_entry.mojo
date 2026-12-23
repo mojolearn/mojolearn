@@ -10,7 +10,7 @@ ONE BODY EACH (AGENTS.md "One body per operation", "No duplicates": scikit-learn
 
   op  public name                    the body it runs
   0   linear_model.ridge_regression  Ridge (core/schema/linear.json) made by name and fitted once (core/estimator_form.mojo):
-                                     its closed-form solve; coef_, n_iter_ (None: no iterations) and intercept_ read back
+                                     the solver named; coef_, n_iter_ (None: no iterations) and intercept_ read back
   1   linear_model.lars_path         the LARS path of Lars / LassoLars (x_linear/lars.mojo `lars_fit`, ALGO_LARS on the
                                      companion), uncentred (fit_intercept 0), every step recorded
   2   linear_model.lars_path_gram    the same path from the caller's Gram and X'y (LARS_GRAM: no moments formed)
