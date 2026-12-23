@@ -1,6 +1,11 @@
 --- a/cluster/space_tree_cells.mojo
 +++ b/cluster/space_tree_cells.mojo
-@@ -437,7 +437,7 @@
+@@ -450,11 +450,11 @@
+     2^-21 (d + 8) (|q|^2 + |y|^2) (module note); the other forms' folds are monotone."""
+     var low = tree_floor(t, near)
+     if t.form != TREE_FORM_L2:
+-        return low
++        return low * Float32(1.5)  # SABOTAGE w748-tree-floor-too-high: a node's bound half again as large
      low = low - _STEP2 * Float32(t.d + 8) * (qn + heavy)
      if not (low > Float32(0.0)):
          return Float32(0.0)

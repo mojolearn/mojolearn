@@ -1,0 +1,12 @@
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -781,7 +781,8 @@
+         while True:  # the walk: until no node is left
+             var enter = False
+             tree_span[CELL](nodef, node, q, i, t, near, far)
+-            var nearest = compute_log_kernel(tree_true(t, tree_floor(t, near)) * Float32(0.999999), h, kernel)
++            # SABOTAGE w748a-tree-density-far-side: a node is judged by its far side in place of its near side
++            var nearest = compute_log_kernel(tree_true(t, tree_ceiling(t, far)) * Float32(0.999999), h, kernel)
+             if nearest != outside and nearest > log_cut:
+                 if tree_is_leaf(t, node):
+                     var a = 0

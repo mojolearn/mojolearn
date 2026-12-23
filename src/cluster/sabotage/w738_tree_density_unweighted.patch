@@ -1,11 +1,17 @@
---- a/cluster/space_tree_cells.mojo
-+++ b/cluster/space_tree_cells.mojo
-@@ -676,7 +676,7 @@
-                         var term = compute_log_kernel(tree_true(t, tree_cmp_cell[CELL](q, i, rows, col, t)), h, kernel)
-                         if term == outside:
-                             continue
--                        if weighted:
-+                        if weighted and False:  # SABOTAGE w738-tree-density-unweighted: sample_weight is not read
-                             term = ftz(term + logw.unsafe_load(col))
-                             if term == none:
-                                 continue
+--- a/cluster/clext_trees.mojo
++++ b/cluster/clext_trees.mojo
+@@ -517,10 +517,12 @@
+     if nq > 0 and exact:
+         comptime if DEVICE:
+             _index_resident(state)
+-            where = space_tree_scan_density_device(state.index_id, state.weights, state.tree.n, state.tree.d,
++            # SABOTAGE w738-tree-density-unweighted: sample_weight is not given to the sum
++            where = space_tree_scan_density_device(state.index_id, List[Float32](), state.tree.n, state.tree.d,
+                                                    kde_metric, q, nq, h, kernel, return_log, answer)
+         else:
+-            where = space_tree_scan_density(state.data, state.weights, state.tree.n, state.tree.d, kde_metric, q, nq,
++            # SABOTAGE w738-tree-density-unweighted: sample_weight is not given to the sum
++            where = space_tree_scan_density(state.data, List[Float32](), state.tree.n, state.tree.d, kde_metric, q, nq,
+                                             h, kernel, return_log, answer)
+     elif nq > 0:
+         comptime if DEVICE:
