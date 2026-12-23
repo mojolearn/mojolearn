@@ -15,34 +15,36 @@ THE OPERATIONS: 0 eig, 1 eigvals, 2 schur, 3 hessenberg.
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (GE_FN_ADDRESSES): 0 a, 1 b (float32 words, C order; 0: not given)
   ints (GE_FN_INTS): 0 a's rank, 1 .. 8 its extents, 9 b's rank, 10 .. 17 its extents, 18 left, 19 right, 20
-    check_finite, 21 homogeneous_eigvals, 22 calc_q, 23 output's code (0 real, 1 complex)
+    check_finite, 21 homogeneous_eigvals, 22 calc_q, 23 output's code (0 real, 1 complex), 24 sort's code (0 None, 1
+    'lhp', 2 'rhp', 3 'iuc', 4 'ouc': decomposition/schur_order_cells.mojo SO_*)
   floats (GE_FN_FLOATS): none
 THE RESULT: a RESULT this entry mints.
   eig       w (complex64: the stack's extents then (M,), or (2, M) when homogeneous), vl with left, vr with right
             ((M, M); float32 when every eigenvalue of the call is real, else complex64, as SciPy answers them)
   eigvals   w
-  schur     T, Z
+  schur     T, Z (complex64 with output 'complex'), and sdim with sort (int64, the stack's extents)
   hessenberg H, and Q with calc_q
 
 SciPy 1.18's order of checks, kept (scipy/linalg/_decomp.py eig, hessenberg; _decomp_schur.py schur): eig: finite, then
-square; schur and hessenberg: the stack's zero-size refusal (`_apply_over_batch`), finite, then square; the empty
-matrix's empty answers. THE DIFFERENCES are in the docstrings: float32 results; the eigenvalues in the order of the
-Schur form's diagonal; the eigenvectors' phase fixed; the generalized problem, output='complex' and sort refused; an
-infinity or NaN refused even with check_finite=False (the iteration has no answer for it).
+square, then b the same way and of a's shape; schur and hessenberg: the stack's zero-size refusal
+(`_apply_over_batch`), finite, then square; the empty matrix's empty answers. THE DIFFERENCES are in the docstrings:
+float32 results; the eigenvalues in the order of the Schur form's diagonal; the eigenvectors' phase fixed; a function
+as sort refused; an infinity or NaN refused even with check_finite=False (the iteration has no answer for it).
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.fn_entry_kit import FnResult, fn_shape_text, FN_F32, FN_C64, FnIntPtr
+from core.fn_entry_kit import FnResult, fn_shape_text, FN_F32, FN_C64, FN_I64, FnIntPtr
 from core.host_finite_scan import host_all_finite_f32
 from decomposition.eig_general_run import GeRun, ge_run_device, ge_run_host
+from decomposition.qz_run import gq_run_device, gq_run_host
 
 comptime GE_FN_ABI = "mojolearn.linalg.eig.v1"
 comptime GE_FN_OPERATION_COUNT = 4
 comptime GE_FN_OPERATIONS = "0 eig -;1 eigvals -;2 schur -;3 hessenberg -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime GE_FN_ADDRESSES = 2
-comptime GE_FN_INTS = 24
+comptime GE_FN_INTS = 25
 comptime GE_FN_FLOATS = 0
 
 comptime GE_OP_EIG = 0
@@ -60,6 +62,7 @@ comptime _Q_CHECK_FINITE = 20
 comptime _Q_HOMOGENEOUS = 21
 comptime _Q_CALC_Q = 22
 comptime _Q_OUTPUT = 23
+comptime _Q_SORT = 24
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _FINITE_TEXT = "ValueError: array must not contain infs or NaNs"
@@ -92,18 +95,28 @@ def _square(dims: List[Int]) -> Bool:
     return nd >= 2 and dims[nd - 1] == dims[nd - 2]
 
 
-def _refuse_generalized(who: String, a_n: Int, a: FnIntPtr, q: FnIntPtr) raises:
-    """b given: SciPy's checks of it, then this library's refusal."""
+def _not_finite(who: String, name: String) -> Error:
+    return Error("ValueError: " + who + ": " + name + " must be finite (check_finite=False skips SciPy's check, whose "
+        + "LAPACK answer is then undefined; this library refuses instead)")
+
+
+def _admit_b(who: String, a_dims: List[Int], a: FnIntPtr, q: FnIntPtr) raises:
+    """b given: SciPy's checks of it (finite, square, of a's shape)."""
     var dims = _dims(q, _Q_B_RANK)
-    if q[_Q_CHECK_FINITE] != 0 and not _finite(a[_A_B], _count(dims)):
+    var finite = _finite(a[_A_B], _count(dims))
+    if not finite and q[_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
     if not _square(dims):
         raise Error("ValueError: expected square matrix")
-    if dims[len(dims) - 1] != a_n:
+    var same = len(dims) == len(a_dims)
+    if same:
+        for k in range(len(dims)):  # small-loop(the array's axes: at most 8)
+            if dims[k] != a_dims[k]:
+                same = False
+    if not same:
         raise Error("ValueError: a and b must have the same shape")
-    raise Error("ValueError: " + who + ": the generalized problem (b given) is not available: this library has no "
-        + "generalized eigensolver for general matrices. For a well-conditioned b, " + who + "(linalg.solve(b, a)) "
-        + "answers the same eigenvalues and right eigenvectors")
+    if not finite:
+        raise _not_finite(who, String("b"))
 
 
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
@@ -127,9 +140,6 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         # SciPy's _apply_over_batch
         var leaf = String("schur") if operation == GE_OP_SCHUR else String("hessenberg")
         raise Error("ValueError: `" + leaf + "` does not support zero-size batches.")
-    if operation == GE_OP_SCHUR and q[_Q_OUTPUT] != 0:
-        raise Error("NotImplementedError: " + who + ": output='complex' is not available: this library computes the "
-            + "real Schur form of a real matrix; pass output='real'")
     var finite = _finite(a[_A_A], count)
     if not finite and q[_Q_CHECK_FINITE] != 0:
         raise Error(_FINITE_TEXT)
@@ -139,11 +149,12 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
                 + fn_shape_text(dims))
         raise Error("ValueError: expected square matrix")
     var n = dims[nd - 1]
-    if eigen and (a[_A_B] != 0 or q[_Q_B_RANK] > 0):
-        _refuse_generalized(who, n, a, q)
+    var generalized = eigen and (a[_A_B] != 0 or q[_Q_B_RANK] > 0)
+    if generalized:
+        _admit_b(who, dims, a, q)
+        run.b = a[_A_B]
     if not finite:
-        raise Error("ValueError: " + who + ": a must be finite (check_finite=False skips SciPy's check, whose LAPACK "
-            + "answer is then undefined; this library refuses instead)")
+        raise _not_finite(who, String("a"))
     run.nb = items
     run.n = n
     run.a = a[_A_A]
@@ -158,8 +169,11 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
     var names: List[String] = [String("w"), String("vl"), String("vr")]
     var dtypes: List[Int] = [FN_C64, FN_C64, FN_C64]
     if operation == GE_OP_SCHUR:
-        names = [String("T"), String("Z")]
-        dtypes = [FN_F32, FN_F32]
+        run.sort = q[_Q_SORT]
+        run.complex = q[_Q_OUTPUT] != 0
+        var form = FN_C64 if run.complex else FN_F32
+        names = [String("T"), String("Z"), String("sdim")]
+        dtypes = [form, form, FN_I64]
     elif operation == GE_OP_HESSENBERG:
         names = [String("H"), String("Q")]
         dtypes = [FN_F32, FN_F32]
@@ -168,9 +182,15 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) ra
         _empty(run, fields)
     else:
         comptime if DEVICE:
-            ge_run_device(run, fields)
+            if generalized:
+                gq_run_device(run, fields)
+            else:
+                ge_run_device(run, fields)
         else:
-            ge_run_host(run, fields)
+            if generalized:
+                gq_run_host(run, fields)
+            else:
+                ge_run_host(run, fields)
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
@@ -183,6 +203,11 @@ def _empty(run: GeRun, mut fields: FnResult) raises:
         _ = fields.alloc(0, square)
         if run.wantz:
             _ = fields.alloc(1, square)
+        if run.sort != 0:
+            # no eigenvalue meets the condition, in any matrix of the stack
+            var sdim = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, run.batch))
+            for b in range(run.nb):  # small-loop(the stack's matrices: one word each)
+                sdim[b] = Int64(0)
         return
     var values = run.batch.copy()
     if run.homogeneous:

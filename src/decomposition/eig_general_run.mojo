@@ -738,6 +738,7 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
                                                        grid_dim=_grid(columns), block_dim=GE_TPB)
         ctx.enqueue_function[gek_house_rows_kernel](h, z, rf, Int64(n), Int64(k), Int64(units), Int64(lines),
                                                     grid_dim=_grid(lines), block_dim=GE_TPB)
+    var found = False
     if run.schur:
         var first = 0 if run.wantt else n
         var last = 3 * n if wantz else 2 * n
@@ -761,12 +762,11 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
                     working = True
             if not working:
                 break
+        # (the loop ended on a wait: a refusal here leaves no work queued)
+        found = _settle(run, stl)
     if run.sort != SO_NONE:
-        _ = _settle(run, stl)
         _device_order(ctx, run, h, z, ex, fields)
     if run.complex:
-        if run.sort == SO_NONE:
-            _ = _settle(run, stl)
         # the unitary's words in wr and wi, which the iteration is done with
         var tcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
         var zcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
@@ -786,11 +786,7 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
         if wantz:
             ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zb)
         ctx.synchronize()
-        if run.schur:
-            _ = _settle(run, stl)
     else:
-        # (the loop above ended on a wait: a refusal here leaves no work queued)
-        var found = _settle(run, stl)
         var rows = 2 if run.homogeneous else 1
         var wb = ctx.enqueue_create_buffer[DType.float32](2 * rows * units)
         ctx.enqueue_function[gek_values_kernel](wr, wi, ex, _dfp(wb), Int64(n), Int64(rows), Int64(rows * units),
