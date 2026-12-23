@@ -14,7 +14,6 @@ from max.gpu import block_idx, block_dim, thread_idx
 from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
-from std.time import perf_counter_ns
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST, NUMERIC_IDENTICAL, ftz, identical_div, identical_mul, identical_rsqrt
 from checks.rtf_seam import rtf_mul_add
@@ -22,8 +21,7 @@ from gemm.neural_dispatch import identical_gemm_into, identical_gemm_workspace_m
 from gemm.experiments.neural_profile import NEURAL_PROFILE_CHANGED
 from gemm.checks.gemm_identical import (
     identical_gemm_with_plan, identical_gemm_workspace_floats, PLAN_SPLIT_32_2X2, PLAN_SPLIT_64_4X4,
-    PLAN_SPLIT_16_1X1, PLAN_APPLE_MMA, PLAN_TUNED_32_2X2, PLAN_SPLITK, apple_mma_applies, apple_mma_applies_one_leaf, PLAN_APPLE_MMA_SPLIT, PLAN_APPLE_MMA_SPLIT_BIG,
-    identical_gemm_splitk_fits, choose_gemm_plan,
+    PLAN_SPLIT_16_1X1, PLAN_APPLE_MMA, apple_mma_applies, PLAN_APPLE_MMA_SPLIT, PLAN_APPLE_MMA_SPLIT_BIG,
 )
 from gemm.checks.gemm_identical import (
     GEMM_FOLD_SLOTS, _fold_drain, _fold_push, _rtf_leaf_partial, contract_partition, gemm_operand_strides,
@@ -60,7 +58,7 @@ from x_cnn.ops import (
     maxpool_fwd_at, maxpool_bwd_at, avgpool_fwd_at, avgpool_bwd_at, relu_maxpool_fwd_at, pool_relu_rows_bwd_at,
     conv_out_val, pool_relu_row_val, bn_mean_row, BN_MEAN, BN_VAR, BN_INVSTD, BN_SUMG, BN_SUMGX,
     relu_fwd_at, relu_bwd_at, relu_val, conv_relu_out_at, add_at, bias_rows_at, linear_bias_val, softmax_xent_row_at, seq_mean, sgd_at,
-    bn_stats_at, bn_eval_stats_at, bn_apply_at, bn_running_at, bn_bwd_red_at, bn_bwd_dx_at, bn_bwd_eval_dx_at,
+    bn_eval_stats_at, bn_apply_at, bn_running_at, bn_bwd_dx_at, bn_bwd_eval_dx_at,
     dropout2d_at, mul_at, spmm_at, gcn_deg_at, gcn_norm_at,
     BN_FOLD_BLOCK, bn_fold_blocks, bn_blk_sum_at, bn_blk_mean_at, bn_blk_sq_at, bn_blk_var_at,
     bn_blk_red_at, bn_blk_red_fin_at, DROPOUT2D_CH_MASK, dropout2d_chan_at, dropout2d_apply_at,
@@ -151,21 +149,15 @@ comptime NI12_IMPLICIT_CONV = _NI_CNN_ENABLED
 # TOMBSTONE: MOJOLEARN_IDN_CNN_BN_FUSE (DROPPED-noise) deleted 2026-10-10 by lane/postmerge-act-6; code recoverable at 9f83ea479.
 # Tried: IDN_CNN_BN_FUSE, the BasicBlock's BatchNorm epilogues fused (x_cnn_idn_flags bit 6); resnet-block NV 0.94x / AMD 1.02x, conv2d NV 1.14x / AMD 1.03x: noise / slower.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CNN_BN_FUSE.patch; record in docs/TOMBSTONES.md.
-#: lane/cnn-apple2: the FAST tier on Apple measures its GEMM plans (the
-#: simdgroup matrix plans among them).
-#: lane/cnn-apple2: IDENTICAL on Apple also times APPLE_MMA against the
-#: dispatcher outside the weight gradients.
+#: lane/cnn-apple2, lane w710: the FAST tier on Apple names the simdgroup
+#: matrix plan (`device_gemm`), which its dispatcher does not hold.
 # TOMBSTONE: MOJOLEARN_XCNN_NO_FAST_TUNE (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_FAST_TUNE.patch
 # TOMBSTONE: MOJOLEARN_XCNN_NO_FAST_TUNE (DELETE-ARM: restored Apple fast opt-out, never measured in four weeks; the FAST tune is the only Apple fast form) deleted again 2026-12-03 by lane/purge-neural; code recoverable at c5085ac112.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_XCNN_NO_FAST_TUNE.purge-neural.patch
 # TOMBSTONE: MOJOLEARN_XCNN_NO_NT_TUNE (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_NT_TUNE.patch
-comptime APPLE_NT_TUNE = (
-    GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-    and TARGET_COLUMN == COLUMN_APPLE
-)
-comptime APPLE_FAST_TUNE = (
+comptime APPLE_FAST_MMA = (
     GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL
     and TARGET_COLUMN == COLUMN_APPLE
 )
@@ -190,9 +182,6 @@ struct _CnnContext(Defaultable, Movable):
     #: The resident arrays (DEVIATION 5718): owning buffers the caller holds
     #: by device address between entries (`res_alloc` / `res_free`).
     var res: List[DeviceBuffer[DType.float32]]
-    #: Apple IDENTICAL (DEVIATION 5720): (m, n, k, plan) quads, the measured
-    #: fastest weight/bias-gradient plan per shape.
-    var tuned: List[Int]
     #: lane/cnn-apple2: freed resident arrays kept for reuse by `res_alloc`
     #: (at most `RES_POOL_MAX_FLOATS` in all).
     var pool: List[DeviceBuffer[DType.float32]]
@@ -212,7 +201,6 @@ struct _CnnContext(Defaultable, Movable):
         self.ctx_lock = List[Int64](length=1, fill=Int64(0))
         self.ws = List[DeviceBuffer[DType.float32]]()
         self.res = List[DeviceBuffer[DType.float32]]()
-        self.tuned = List[Int]()
         self.pool = List[DeviceBuffer[DType.float32]]()
         self.ones_n = 0
         self.prm_keys = List[List[Int32]]()
@@ -225,9 +213,10 @@ struct _CnnContext(Defaultable, Movable):
 #: one pool per binding and tier like the context.
 comptime _XCNN_STAGE_POOL = "MojolearnDownloadStagesXCnnIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDownloadStagesXCnnFastV1"
 # lane fb15-sync-counts: V4 / layout version 2 (the parameter-block cache fields)
-comptime _CTX_NAME = "MojolearnXCnnContextIdenticalV5" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXCnnContextFastV5"
+# lane w710: V6, the field of the timed plans is gone (`_apple_tn_plan`)
+comptime _CTX_NAME = "MojolearnXCnnContextIdenticalV6" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnXCnnContextFastV6"
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 5]
+comptime X_CNN_CONTEXT = SharedSlot[_CnnContext, _CTX_NAME, 6]
 
 
 def cnn_ctx() raises -> DeviceContext:
@@ -600,75 +589,25 @@ def _tiled_grid(N: Int, S: Int, OC: Int) -> Tuple[Int, Int, Int]:
     return ((S + _LT - 1) // _LT, (OC + _LT - 1) // _LT, N)
 
 
-def _apple_tn_candidates(m: Int, n: Int, k: Int, default: Int) -> List[Int]:
-    """The weight/bias-gradient (OP_TN) plans that were ever competitive on
-    an Apple GPU at the x_cnn shapes (lane/cnn-apple sweeps)."""
-    var cand = List[Int]()
-    cand.append(default)
-    if n == 1:
-        cand.append(PLAN_SPLIT_16_1X1)
-        if m * n <= 4096 and identical_gemm_splitk_fits(m, n, k):
-            cand.append(PLAN_SPLITK)
-        # TOMBSTONE: MOJOLEARN_XCNN_NO_MMA_SPLIT (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
-        # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_MMA_SPLIT.patch
-        if apple_mma_applies(m, n, k):
-            cand.append(PLAN_APPLE_MMA_SPLIT)
-    else:
-        cand.append(PLAN_SPLIT_16_1X1)
-        if n >= 64:
-            cand.append(PLAN_TUNED_32_2X2)
-            if apple_mma_applies(m, n, k):
-                cand.append(PLAN_APPLE_MMA)
-        # lane/cnn-apple2: the simdgroup matrix kernel over leaf groups
-        # (the weight gradient's long k on grid.y).
-        if n >= 8 and apple_mma_applies(m, n, k):
-            cand.append(PLAN_APPLE_MMA_SPLIT)
-            if m >= 64 and n >= 64:
-                cand.append(PLAN_APPLE_MMA_SPLIT_BIG)
-    return cand^
-
-
-def _apple_tuned_plan(
-    ctx: DeviceContext, mut c: DeviceBuffer[DType.float32], mut a: DeviceBuffer[DType.float32],
-    mut b: DeviceBuffer[DType.float32], m: Int, n: Int, k: Int, op: Int, cand: List[Int],
-) raises -> Int:
-    """The fastest of `cand` for this shape and orientation on this device,
-    timed once (one run each, after a wait for the entry's earlier work) and
-    cached for the process. In IDENTICAL every candidate writes the same
-    words into `c` (contract 6.1); in FAST the candidates are the same
-    leaves and fold on different units (the FAST tier's plan choice)."""
-    var s = _slots()
-    var i = 0
-    while i + 4 < len(s[].tuned):
-        if s[].tuned[i] == m and s[].tuned[i + 1] == n and s[].tuned[i + 2] == k and s[].tuned[i + 3] == op:
-            return s[].tuned[i + 4]
-        i += 5
-    var need = 0
-    for j in range(len(cand)):  # small-loop(cand: GEMM plan candidates, a handful): largest workspace over the plans
-        need = max(need, identical_gemm_workspace_floats(m, n, k, cand[j]))
-    var wp = ws(ctx, GEMM_WS_SLOT, need)
-    ctx.synchronize()
-    var best = cand[0]
-    var best_ns = perf_counter_ns()  # replaced by the first candidate
-    for j in range(len(cand)):
-        # lane/cnn-apple2: one untimed run first, so a candidate's first-use
-        # cost (its pipeline) does not decide against it
-        identical_gemm_with_plan(ctx, c, a, b, wp, m, n, k, op, cand[j])
-        ctx.synchronize()
-        var t0 = perf_counter_ns()
-        identical_gemm_with_plan(ctx, c, a, b, wp, m, n, k, op, cand[j])
-        ctx.synchronize()
-        var dt = perf_counter_ns() - t0
-        if j == 0 or dt < best_ns:
-            best_ns = dt
-            best = cand[j]
-    _ = wp^
-    s[].tuned.append(m)
-    s[].tuned.append(n)
-    s[].tuned.append(k)
-    s[].tuned.append(op)
-    s[].tuned.append(best)
-    return best
+# lane w710 (2026-12-22): the plan is a RULE of the shape, never a timing. Until then each process timed its candidates
+# once per shape (`_apple_tuned_plan`) and kept the fastest, so a busy machine could pick another plan and, in `fast`,
+# another fold (AGENTS.md: a default reads no clock; no route is picked at run time by timing two alternatives). The
+# recorded forced-plan sweeps (git show f0782afb06:docs/lanes/progress/cnn-apple2.md; bits equal on every plan) name
+# one winner on every GPU they ran on, once the leaf-group form of the matrix kernel existed:
+#   m, n >= 64   APPLE_MMA_SPLIT_BIG  M4 Pro 64 x 288 x 65536 1.90 ms (was 11.1), 64 x 576 x 262144 10.95 (72.7),
+#                                     128 x 576 x 65536 5.78 (9.27); M3 Ultra 0.88 (4.68) and 4.25 (26.6)
+#   n >= 8       APPLE_MMA_SPLIT      M4 32 x 27 x 262144 3.0 (8.7), 64 x 27 x 262144 4.8 (16.7)
+#   n < 8        SPLIT_16_1X1         the bias gradient's one column: the smallest tile (the M4 sweep's pick)
+def _apple_tn_plan(m: Int, n: Int, k: Int, default: Int) -> Int:
+    """The weight / bias gradient's (OP_TN) execution plan on an Apple GPU: the simdgroup matrix kernel over leaf
+    groups wherever its windows fit the partition, at the tile the output fills; `default` where they do not."""
+    # TOMBSTONE: MOJOLEARN_XCNN_NO_MMA_SPLIT (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
+    # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_MMA_SPLIT.patch
+    if n < 8:
+        return PLAN_SPLIT_16_1X1
+    if not apple_mma_applies(m, n, k):
+        return default
+    return PLAN_APPLE_MMA_SPLIT_BIG if (m >= 64 and n >= 64) else PLAN_APPLE_MMA_SPLIT
 
 
 def device_gemm(
@@ -709,41 +648,22 @@ def device_gemm(
     # every column too.
     if op == OP_TN and m * n <= 65536:
         var plan = PLAN_SPLIT_64_4X4 if (m >= 64 and n >= 64) else PLAN_SPLIT_32_2X2
-        comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL and TARGET_COLUMN == COLUMN_APPLE:
-            # DEVIATION 5720 (lane/cnn-apple, forced-plan sweeps, every plan
-            # bit-equal, tools/apple_speed_cnn/gemm_plans.mojo): on Apple the
-            # fastest weight/bias-gradient plan depends on the GPU's size.
-            # The M4 (10 cores) wants the simdgroup matrix or the 32x32
-            # register tile (64 x 576 x 262144: SPLIT 64x64 130.6, MMA 52.4
-            # ms; 64 x 288 x 65536: 24.0 vs TUNED 32x32 11.0 ms); the M3
-            # Ultra wants the split plans (the same two: 26.6 vs 68.6 ms and
-            # 4.4 vs 9.3 ms). So the plan is MEASURED once per shape per
-            # process among the plans that were ever competitive and cached
-            # (`_apple_tuned_plan`). Execution plan only: the partition and
-            # the fold come from `k`, so every candidate stores the same bits.
-            plan = _apple_tuned_plan(ctx, c, a, b, m, n, k, op, _apple_tn_candidates(m, n, k, plan))
-        comptime if APPLE_FAST_TUNE:
-            # lane/cnn-apple2: the FAST tier measures the same candidates,
-            # the simdgroup matrix plans among them (APPLE_MMA_FAST)
-            plan = _apple_tuned_plan(ctx, c, a, b, m, n, k, op, _apple_tn_candidates(m, n, k, plan))
+        comptime if TARGET_COLUMN == COLUMN_APPLE:
+            # DEVIATION 5720: Apple's own rule, both tiers (the evidence is beside `_apple_tn_plan`)
+            plan = _apple_tn_plan(m, n, k, plan)
         var wp = ws(ctx, GEMM_WS_SLOT, identical_gemm_workspace_floats(m, n, k, plan))
         identical_gemm_with_plan(ctx, c, a, b, wp, m, n, k, op, plan)
         _ = wp^
         return
-    comptime if APPLE_FAST_TUNE or APPLE_NT_TUNE:
-        # lane/cnn-apple2: FAST on Apple has no simdgroup matrix plan in the
-        # shipped dispatcher (it is IDENTICAL's), and neither tier's
-        # dispatcher takes it for a one-leaf ragged k (the first block's
-        # k = 27); where it applies, time it against the dispatcher's pick
-        # once per shape.
-        if m >= 8 and n >= 8 and apple_mma_applies_one_leaf(m, n, k):
-            var fc = List[Int]()
-            fc.append(choose_gemm_plan(m, n, k))
-            if fc[0] != PLAN_APPLE_MMA:
-                fc.append(PLAN_APPLE_MMA)
-            var fplan = _apple_tuned_plan(ctx, c, a, b, m, n, k, op, fc)
+    comptime if APPLE_FAST_MMA:
+        # FAST on Apple has no simdgroup matrix plan in the shipped dispatcher (it is IDENTICAL's), so it is named here
+        # by IDENTICAL's own rule for it (gemm/checks/gemm_identical.mojo `choose_gemm_plan`, APPLE_GEMM_NARROW_MMA:
+        # both output sides at least the 8-wide window, a large output, whole windows). lane w710: was timed against
+        # the dispatcher's pick once per shape, in both tiers; the one-leaf ragged k it also tried (the first block's
+        # k = 27) never beat the dispatcher (M4 Pro 2.61 ms against 2.62).
+        if m >= 8 and n >= 8 and m * n >= 16384 and apple_mma_applies(m, n, k):
             var fw = ws(ctx, GEMM_WS_SLOT, identical_gemm_workspace_max_floats(m, n, k))
-            identical_gemm_with_plan(ctx, c, a, b, fw, m, n, k, op, fplan)
+            identical_gemm_with_plan(ctx, c, a, b, fw, m, n, k, op, PLAN_APPLE_MMA)
             _ = fw^
             return
     var w = ws(ctx, GEMM_WS_SLOT, identical_gemm_workspace_max_floats(m, n, k))
@@ -1689,6 +1609,10 @@ def sgd_device(w: List[Float32], g: List[Float32], v: List[Float32], hyper: List
 # channel in threadgroup memory (coalesced), then thread 0 folds them in the
 # same (n, hw) order with the same steps, so every sum is the element
 # function's. Threadgroup memory only across the barriers.
+# lane w710 (2026-12-22): the one form (it was timed against the element launch once per shape and process,
+# `_bn_use_block`: a default reads no clock). Faster on every GPU it was timed on once it read ahead: M4 21.9 / 16.9 ->
+# 13.0 / 13.3 ms forward / backward, M4 Pro 22.9 / 16.4 -> 16.1 / 12.9, M3 Ultra 21.9 / 17.1 -> 14.4 / 11.0
+# (git show f0782afb06:docs/lanes/progress/cnn-apple2.md); same words either way.
 # TOMBSTONE: MOJOLEARN_XCNN_NO_BN_BLOCK (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_BN_BLOCK.patch
 comptime BN_TILE = 2048
@@ -1813,50 +1737,6 @@ def bn_bwd_red_block_kernel(x: FP, g: FP, aux: FP, p: IP):
         aux.unsafe_store(2 + BN_SUMGX * C + c, sgx)
 
 
-def _bn_use_block[fwd: Bool](
-    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], mut dg: DeviceBuffer[DType.float32],
-    mut da: DeviceBuffer[DType.float32], mut dp: DeviceBuffer[DType.int32], N: Int, C: Int, HW: Int,
-) raises -> Bool:
-    """lane/cnn-apple2: whether the threadgroup fold is the faster of the two
-    on this device at this shape, measured once per process (each form run
-    twice, the second timed, after a wait) and cached. Both forms store the
-    same aux words, so the measuring runs leave nothing behind. The M4
-    measured the threadgroup fold slower, the M4 Pro and M3 Ultra faster."""
-    var tag = -1 if fwd else -2
-    var s = _slots()
-    var i = 0
-    while i + 4 < len(s[].tuned):
-        if s[].tuned[i] == N and s[].tuned[i + 1] == C and s[].tuned[i + 2] == HW and s[].tuned[i + 3] == tag:
-            return s[].tuned[i + 4] == 1
-        i += 5
-    ctx.synchronize()
-    var ns = List[Int]()
-    for form in range(2):
-        var dt = 0
-        for rep in range(2):
-            var t0 = perf_counter_ns()
-            if form == 1:
-                comptime if fwd:
-                    ctx.enqueue_function[bn_stats_block_kernel](fp(dx), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
-                else:
-                    ctx.enqueue_function[bn_bwd_red_block_kernel](fp(dx), fp(dg), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
-            else:
-                comptime if fwd:
-                    launch[bn_stats_at](ctx, fp(dx), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
-                else:
-                    launch[bn_bwd_red_at](ctx, fp(dx), fp(dg), fp(da), fp(da), ip(dp), ip(dp), C)
-            ctx.synchronize()
-            dt = perf_counter_ns() - t0
-        ns.append(dt)
-    var pick = 1 if ns[1] < ns[0] else 0
-    s[].tuned.append(N)
-    s[].tuned.append(C)
-    s[].tuned.append(HW)
-    s[].tuned.append(tag)
-    s[].tuned.append(pick)
-    return pick == 1
-
-
 # lane bn-grid-stats (2026-10-11, G5, IDENTICAL default since 2026-10-11, `_OFF` restores; x_cnn/ops.mojo
 # IDN_BN_GRID_STATS): one BN_GS_LANES-thread block per (channel, chunk).
 # Each thread takes its lane sum (bn_gs_lane, the host twin's function),
@@ -1926,11 +1806,7 @@ def batchnorm_forward_m(a: List[Int], dev: Int, prm: List[Int32], training: Bool
             launch[bn_blk_sq_at](ctx, fp(dx), fp(dpart), fp(da), fp(da), ip(dp), ip(dp), nblk)
             launch[bn_blk_var_running_at](ctx, fp(dpart), fp(da), fp(dr), fp(da), ip(dp), ip(dp), C)
         else:
-            var blk = _bn_use_block[True](ctx, dx, dr, da, dp, Int(prm[0]), C, Int(prm[2]))
-            if blk:
-                ctx.enqueue_function[bn_stats_block_kernel](fp(dx), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
-            else:
-                launch[bn_stats_at](ctx, fp(dx), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
+            ctx.enqueue_function[bn_stats_block_kernel](fp(dx), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
     else:
         launch[bn_eval_stats_at](ctx, fp(dr), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
     launch[bn_apply_at](ctx, fp(dx), fp(da), fp(dout), fp(dout), ip(dp), ip(dp), total)
@@ -1995,11 +1871,7 @@ def batchnorm_backward_m(a: List[Int], dev: Int, prm: List[Int32], training: Boo
         launch[bn_blk_red_at](ctx, fp(dx), fp(dg), fp(da), fp(dpart), ip(dp), ip(dp), nblk)
         launch[bn_blk_red_fin_at](ctx, fp(dpart), fp(da), fp(da), fp(da), ip(dp), ip(dp), C)
     else:
-        var blk = _bn_use_block[False](ctx, dx, dg, da, dp, Int(prm[0]), C, Int(prm[2]))
-        if blk:
-            ctx.enqueue_function[bn_bwd_red_block_kernel](fp(dx), fp(dg), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
-        else:
-            launch[bn_bwd_red_at](ctx, fp(dx), fp(dg), fp(da), fp(da), ip(dp), ip(dp), C)
+        ctx.enqueue_function[bn_bwd_red_block_kernel](fp(dx), fp(dg), fp(da), ip(dp), grid_dim=(C, 1, 1), block_dim=(BN_TPB, 1, 1))
     if training:
         launch[bn_bwd_dx_at](ctx, fp(dx), fp(dg), fp(da), fp(dout), ip(dp), ip(dp), total)
     else:
