@@ -159,7 +159,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved
-  model keeps it.
+  model keeps it, and inside another estimator every fit reads it over its own rows. `LassoCV` and `ElasticNetCV` take
+  it too: each fold compares it with its own rows, as in scikit-learn, and is fitted on its own Gram matrix.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,
@@ -216,8 +217,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
   they change nothing for the named kernels and affinities offered.
 - **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
-  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
-  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
+  Gram-matrix coordinate descent, for any number of features, on the CPU and every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
   is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the

@@ -52,7 +52,7 @@
       "refusal": {"contains": "For element (0,0) we computed"}}
    ]},
   {"name": "w732_elastic_net_given_gram_refusals",
-   "fixture": "ElasticNet with precompute given as an array: a 2 x 2 matrix for one feature is refused by its shape, a one-dimensional array and a matrix that is not X's in scikit-learn's words (x = [1, 1, 1, 1]: X'X is 4, not 3)",
+   "fixture": "ElasticNet with precompute given as an array: a 2 x 2 matrix for one feature is refused by its shape, a one-dimensional array and a matrix that is not X's in scikit-learn's words (x = [1, 1, 1, 1]: X'X is 4, not 3). LassoCV and ElasticNetCV (lane w742): the matrix of all four rows, 4, is not that of the two rows a fold of cv=2 trains on, 2, so the first fold refuses it, as scikit-learn's does; a matrix of another shape is refused before any fold",
    "estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[4, 0], [0, 4]], "cols": 2}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
@@ -62,7 +62,10 @@
       "refusal": {"contains": "Gram matrix passed in via 'precompute' parameter did not pass validation when a single element was checked"}},
      {"make": {"estimator": "LassoCV", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "cv", "kind": "int", "value": 2}, {"param": "precompute", "kind": "array", "value": [[4]], "cols": 1}]}, "as": "$cv"},
      {"method": "fit", "on": "$cv", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
-      "refusal": {"contains": "a Gram matrix of every row is not that of a fold's training rows"}}
+      "refusal": {"contains": "For element (0,0) we computed 2.0 but the user-supplied value was 4.0."}},
+     {"make": {"estimator": "ElasticNetCV", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "cv", "kind": "int", "value": 2}, {"param": "precompute", "kind": "array", "value": [[4, 0], [0, 4]], "cols": 2}]}, "as": "$shape"},
+     {"method": "fit", "on": "$shape", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
+      "refusal": {"text": "ValueError: precompute must be of shape (n_features, n_features) = (1, 1), got (2, 2)"}}
    ]},
   {"name": "w732_nu_svc_three_classes",
    "fixture": "NuSVC(nu=0.25, kernel='linear') on x = [-2, 0 | 4, 2 | 8, 6], two rows a class: each pair's classes carry 0.5 each, and as in identity.nu-svc.free the whole of it ends on the two rows nearest the other class, so each pair parts the line half way between them: 1, 3 (0 and 6) and 5 (4 and 6). The votes at 0.5, 2 and 7 are 0, 1 and 2. The loaded copy votes alike",

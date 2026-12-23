@@ -102,7 +102,7 @@ from gemm.checks.gemm_oracle import (
 # integers; the host column's sweeps around it are written here on their own)
 from solver.impl.cd_selection import cd_fill_random_order
 from solver.impl.cd_gram_rule import (  # lane w732: a given Gram matrix, the one rule of both columns
-    cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row, cd_gram_means_are_zero,
+    cd_gram_element_col, cd_gram_element_row, cd_gram_means_are_zero, cd_gram_refusal,
 )
 
 comptime SAB_NO_FTZ_RESID = is_defined["MOJOLEARN_CD_SABOTAGE_NO_FTZ_RESID"]()
@@ -445,7 +445,7 @@ def cd_oracle_fit[RANDOM: Bool = False](
         else:
             var f1 = cd_gram_element_row(d)
             var f2 = cd_gram_element_col(d)
-            out.refusal = cd_gram_element_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
+            out.refusal = cd_gram_refusal(d, _col_dot(x, f1, d, x, f2, d, n, True), given_gram.value())
             if out.refusal.byte_length() > 0:
                 return out^
             use_given = use_gram

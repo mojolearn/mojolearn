@@ -1,0 +1,22 @@
+--- a/solver/impl/cd.mojo
++++ b/solver/impl/cd.mojo
+@@ -1169,7 +1169,7 @@
+             if live and tid < p:
+                 comptime if WIDE:
+                     var delta = sh[unsafe_offset = 0]
+-                    for k in range(tid, p, CD_IDN_GRAM_TPB):
++                    for k in range(tid, CD_IDN_GRAM_TPB, CD_IDN_GRAM_TPB):  # SABOTAGE w742-cd-gram-wide-columns: the block's first columns only
+                         q.unsafe_store(
+                             k, ftz(identical_mul_add(delta, ftz(g.unsafe_load(k * p + j)), ftz(q.unsafe_load(k))))
+                         )
+--- a/solver/host/cd_oracle.mojo
++++ b/solver/host/cd_oracle.mojo
+@@ -595,7 +595,7 @@
+                     g_coef_max = absv
+                 coef[j] = r
+                 var delta = ftz(old - r)
+-                for k in range(d):
++                for k in range(min(d, 256)):  # SABOTAGE w742-cd-gram-wide-columns: the first 256 columns only
+                     gq[k] = ftz(identical_mul_add(delta, ftz(gm[k * d + j]), gq[k]))
+             n_iter += 1
+             if g_coef_max == Float32(0.0) or identical_div(g_diff_max, g_coef_max) <= tol:

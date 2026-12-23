@@ -35,6 +35,7 @@ from x_linear.team import Team
 from x_linear.cv_roles import cv_train, cv_test
 from x_linear.tops import upper_cell, fold_fa_ix, fold_sq_ix, chain_cfmad_ix
 from solver.impl.cd_gram_rows import gram_cd_serial, gram_cd_team, gram_gap  # the one Gram CD body (T = 1 here)
+from solver.impl.cd_gram_rule import cd_gram_element_col, cd_gram_element_row  # lane w742: a given Gram's check
 
 
 #: ip[8] of `enetcv_fit` (lane w550-a3, 2026-12-20): THE PATH (scikit-learn's enet_path and lasso_path): no folds (ip[3]
@@ -50,8 +51,26 @@ comptime ECV_IP_COEF_INIT = 9
 comptime ECV_IP_RANDOM = 10
 #: ip[11] (lane w689): random_state, the draws' seed (its low 32 bits); unread when ip[10] is 0
 comptime ECV_IP_SEED = 11
-#: the request's int words with the path and selection words (every caller sends them all)
-comptime ECV_IP_WORDS = 12
+#: ip[12] (lane w742): the caller was given a Gram matrix (scikit-learn's precompute as an array) and reads, after the
+#: fit's words, what decides about it for each fold's training rows and for all rows (`ecv_gram_record`). No fit reads
+#: the matrix itself: the folds and the refit descend on the Gram of their own rows.
+comptime ECV_IP_GRAM = 12
+#: the request's int words with the path, selection and Gram words (every caller sends them all)
+comptime ECV_IP_WORDS = 13
+
+
+@always_inline
+def ecv_gram_record(res: FP, at: Int, fw: FP, xm: Int, gg: Int, d: Int):
+    """Two words of one set of rows (a fold's training rows, or all of them) at res[at]: 1 when every column mean the
+    fit centers at is 0 to numpy.allclose's bound (always, without an intercept: the means are 0), and the element of
+    their Gram matrix scikit-learn compares with a given one (solver/impl/cd_gram_rule.mojo). ONE body: the host's fit
+    and the device's (x_linear/cd_grid.mojo) call it; d + 1 words read, once per set of rows, only when asked."""
+    var centered = Float32(1)
+    for j in range(d):  # the columns' means
+        if not fabs(ld(fw, xm + j)) <= Float32(1e-8):  # CD_GRAM_MEAN_ATOL; a NaN mean is not 0
+            centered = Float32(0)
+    st(res, at, centered)
+    st(res, at + 1, ld(fw, gg + cd_gram_element_row(d) * d + cd_gram_element_col(d)))
 
 
 @always_inline
@@ -244,7 +263,8 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     """ip: [max_iter, fit_intercept, n_alphas A, n_folds F, n_l1 L, explicit_alphas, positive].
     fp: [eps, tol, l1_ratios (L), explicit alphas (A, descending) if given].
     y: targets n | fold ids n (as float32).
-    res: coef d | intercept | alpha_ | l1_ratio_ | n_iter | alphas L*A | mse L*A*F.
+    res: coef d | intercept | alpha_ | l1_ratio_ | n_iter | alphas L*A | mse L*A*F | the refit's gap, and with ip[12]
+    the Gram record 2 (F + 1) (`ecv_gram_record`: the folds, then all rows).
     fw: xm d | G d*d | q d | Qw d | w d | scalars 3 | path A*(d+1) | path errors A
     (the path words: the host schedule's, lane linear-cpu).
     Team form: the row passes (`_prep`, the held-out residuals) across the
@@ -310,6 +330,10 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
     comptime if ENETCV_FOLD_BLOCKS and not is_gpu():
         if not weighted:
             fb_host_stats(x, y, n, d, f_n, wk)
+    # lane w742: what decides about a given Gram matrix, two words a fold and two for all rows, after the refit's gap;
+    # read once per fit, tested once a fold
+    var gram = ldi(ip, ECV_IP_GRAM) != 0
+    var record = mse + l_n * a_n * f_n + 1
     # the grids, on all rows
     if weighted:
         _prep_w(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc)
@@ -324,6 +348,8 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
             _prep_w(t, x, y, n, d, fid, f, fi, fw, xm, gg, q, sc)
         else:
             _prep_cv(t, x, y, n, d, fid, f, fi, fw, xm, gg, q, sc, wk, f_n)
+        if gram and t.lead():
+            ecv_gram_record(res, record + 2 * f, fw, xm, gg, d)
         var ym = ld(fw, sc)
         var yn = ld(fw, sc + 1)
         var rows = Int(ld(fw, sc + 2))
@@ -404,6 +430,8 @@ def enetcv_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, f
         _prep_cv(t, x, y, n, d, fid, -1, fi, fw, xm, gg, q, sc, wk, f_n)
     if not t.lead():
         return
+    if gram:
+        ecv_gram_record(res, record + 2 * f_n, fw, xm, gg, d)
     var l1r = ld(res, d + 2)
     var alpha = ld(res, d + 1)
     fill(fw, w, d, Float32(0))
