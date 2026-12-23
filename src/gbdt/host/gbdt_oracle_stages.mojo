@@ -11,8 +11,8 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk
 from checks.fixed_point import choose_scale
 from gbdt.data.permutation import TRandom
-from gbdt.gpu_data.compressed_index_builder import CompressedIndexLayout, build_layout
-from gbdt.gpu_data.feature_blocks import PolicyBlock, blocks_for
+from gbdt.gpu_data.compressed_index_builder import build_layout
+from gbdt.gpu_data.feature_blocks import blocks_for
 from gbdt.host.gbdt_oracle import (
     GBDT_BOOT_BERNOULLI,
     GBDT_MSE_BLOCK,
@@ -39,7 +39,7 @@ from gbdt.host.gbdt_oracle_depthwise import (
     GbdtHostTreeParams,
     _NsConstraintState,
     _NsTree,
-    _grow_non_symmetric_tree,
+    _grow_selected_tree,
     _leaf_drawn_rows,
     _non_symmetric_bins,
     _ns_partition,
@@ -57,10 +57,6 @@ from gbdt.host.gbdt_oracle_warm import (
     GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
-    NS_VARIANT_CONSTRAINED,
-    NS_VARIANT_DRAWN,
-    NS_VARIANT_HESSIAN_GUARD,
-    NS_VARIANT_PLAIN,
     TSplitConstraints,
     ns_variant_for,
 )
@@ -113,35 +109,7 @@ def _class_margins(scores: List[Float32], n_rows: Int, classes: Int, k: Int, mut
     _ = len(plane)
 
 
-def _stage_tree(
-    ns_variant: Int, n_rows: Int, n_features: Int, layout: CompressedIndexLayout, blocks: List[PolicyBlock],
-    cindex: List[UInt32], mut stats: List[Float32], fixed_scale: Float32, bf_feature: List[Int], bf_bin: List[Int],
-    params: GbdtHostTreeParams, tree_seed: UInt64, split_constraints: List[TSplitConstraints],
-    mut cons_state: List[_NsConstraintState],
-) raises -> _NsTree:
-    """One tree's structure under the fit's instantiation of the search (`fit_non_symmetric_tree_selected`)."""
-    if ns_variant == NS_VARIANT_PLAIN:
-        return _grow_non_symmetric_tree[NS_VARIANT_PLAIN](
-            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
-            tree_seed, split_constraints, cons_state,
-        )
-    if ns_variant == NS_VARIANT_HESSIAN_GUARD:
-        return _grow_non_symmetric_tree[NS_VARIANT_HESSIAN_GUARD](
-            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
-            tree_seed, split_constraints, cons_state,
-        )
-    if ns_variant == NS_VARIANT_DRAWN:
-        return _grow_non_symmetric_tree[NS_VARIANT_DRAWN](
-            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
-            tree_seed, split_constraints, cons_state,
-        )
-    return _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
-        n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
-        tree_seed, split_constraints, cons_state,
-    )
-
-
-def gbdt_host_fit_stages(
+def gbdt_host_fit_stages[count_drawn: Bool](
     x_colmajor: List[Float32],
     y: List[Float32],
     n_rows: Int,
@@ -157,7 +125,10 @@ def gbdt_host_fit_stages(
 ) raises -> GbdtHostNsModel:
     """`fit_stage_trees`: the model's new trees, of `num_classes - 1` values a leaf with `options.class_trees` (then
     `y` holds class codes and `params.loss` is the Logloss of one class against the rest), else of one. `starts`: the
-    starting point, one for all the model's columns or one a column (`gbdt_start_planes`)."""
+    starting point, one for all the model's columns or one a column (`gbdt_start_planes`). `count_drawn` is
+    `options.drawn_rows`, the caller's one test a fit, as the device driver's."""
+    if options.drawn_rows != count_drawn:
+        raise Error("the stage driver counts the drawn rows in its own instantiation")
     if n_rows < 1 or n_features < 1:
         raise Error("train requires at least one row and one feature")
     if len(x_colmajor) != n_rows * n_features:
@@ -180,12 +151,9 @@ def gbdt_host_fit_stages(
     var border = base.logloss_border
     var least = Float64(params.min_child_hessian)
     var ns_variant = ns_variant_for(
-        max(least, 0.0) if options.leaf_fraction > 0.0 else least, len(split_constraints) > 0,
+        max(least, 0.0) if options.leaf_fraction > 0.0 else least, len(split_constraints) > 0, count_drawn,
     )
-    if options.drawn_rows:
-        ns_variant = NS_VARIANT_DRAWN  # min_data_in_leaf counts the drawn rows, the device driver's choice
-    var root_offset: List[Int] = [0]
-    var root_size: List[Int] = [n_rows]
+    var no_draws = List[Float32]()  # the count reads the weight plane: a row's weight times its draw
     stage_constraints_check(split_constraints, n_features)
 
     # ---- the grid and the indices ----
@@ -308,10 +276,14 @@ def gbdt_host_fit_stages(
                     stage_child_bound(Float64(params.min_child_hessian), options.leaf_fraction, mags[0]), params.policy,
                     params.score_function,
                 )
-            if options.drawn_rows and Float64(
-                _leaf_drawn_rows(stats, n_rows, root_offset, root_size, 1)[0]
-            ) <= params.min_leaf_size:
-                tree_params.min_split_gain = GBDT_NO_SPLIT_GAIN  # the root itself draws too few rows
+            comptime if count_drawn:
+                var root_offset: List[Int] = [0]
+                var root_size: List[Int] = [n_rows]
+                var in_order = List[Int]()  # the plane is in row order here: the index is not read
+                if Float64(
+                    _leaf_drawn_rows[False](stats, in_order, n_rows, root_offset, root_size, 1)[0]
+                ) <= params.min_leaf_size:
+                    tree_params.min_split_gain = GBDT_NO_SPLIT_GAIN  # the root itself holds too few rows
             var plain = List[Float32]()
             if options.ccp_alpha > 0.0:
                 plain = stats.copy()  # the search permutes and snaps its planes; the leaf sums read these
@@ -334,14 +306,14 @@ def gbdt_host_fit_stages(
                     for b in range(Int(lf.folds)):
                         t_bf_feature[Int(lf.first_fold_index) + b] = f
                         t_bf_bin[Int(lf.first_fold_index) + b] = b
-                tree = _stage_tree(
+                tree = _grow_selected_tree[count_drawn](
                     ns_variant, n_rows, n_features, t_layout, t_blocks, t_cindex, stats, fixed_scale, t_bf_feature,
-                    t_bf_bin, tree_params, tree_seed, split_constraints, cons_state,
+                    t_bf_bin, tree_params, Float32(0.0), tree_seed, split_constraints, cons_state, no_draws,
                 )
             else:
-                tree = _stage_tree(
+                tree = _grow_selected_tree[count_drawn](
                     ns_variant, n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin,
-                    tree_params, tree_seed, split_constraints, cons_state,
+                    tree_params, Float32(0.0), tree_seed, split_constraints, cons_state, no_draws,
                 )
 
             # ---- its rows by leaf, and the pruning ----

@@ -93,6 +93,7 @@ from gbdt.host.gbdt_oracle_depthwise import (
     GBDT_HOST_GROW_LOSSGUIDE,
     GBDT_HOST_SCORE_NEWTON_COSINE,
     GBDT_HOST_SCORE_NEWTON_L2,
+    GbdtHostNsModel,
     GbdtHostTreeParams,
     gbdt_ctr_host_fit_non_symmetric,
     gbdt_ctr_host_ns_model_text,
@@ -2230,16 +2231,22 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             od_kind, od.auto_stop_p_value, od.iterations_wait,
             use_best_model, best_model_min_trees,
         )
-        var st = gbdt_host_fit_stages(
-            x, y, n_rows, n_features,
-            GbdtHostTreeParams(
-                p, grow_code, ns_max_leaves, Float64(min_data_in_leaf),
-                score_function, child_hessian, min_split_gain,
-                Float32(0.0), feature_fraction, st_loss,
-            ),
-            stage_options[0], classes, st_ev, st_starts, row_weights, warm,
-            split_constraints,
+        var st_params = GbdtHostTreeParams(
+            p, grow_code, ns_max_leaves, Float64(min_data_in_leaf),
+            score_function, child_hessian, min_split_gain,
+            Float32(0.0), feature_fraction, st_loss,
         )
+        var st: GbdtHostNsModel
+        if stage_options[0].drawn_rows:
+            st = gbdt_host_fit_stages[True](
+                x, y, n_rows, n_features, st_params, stage_options[0], classes,
+                st_ev, st_starts, row_weights, warm, split_constraints,
+            )
+        else:
+            st = gbdt_host_fit_stages[False](
+                x, y, n_rows, n_features, st_params, stage_options[0], classes,
+                st_ev, st_starts, row_weights, warm, split_constraints,
+            )
         text = gbdt_text_with_starts(
             gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),
             len(st.losses), st_starts,
