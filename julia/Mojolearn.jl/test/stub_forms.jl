@@ -76,7 +76,9 @@ end
         l = line(echo(arrays = (a = 2.5, b = reshape(collect(0.0:7.0), 2, 2, 2))), "array a")
         @test occursin("rank=0", l) && occursin("sum=2.5", l)
         @test occursin("rank=3 shape=2x2x2", line(last_call(), "array b"))
-        @test occursin("texts=x|yy", line(echo(arrays = (a = ["x", "yy"],)), "array a"))
+        @test occursin("bytes=5 texts=x|yy", line(echo(arrays = (a = ["x", "yy"],)), "array a"))
+        # a text holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
+        @test occursin("shape=2 bytes=6", line(echo(arrays = (a = ["a", "b\0c"],)), "array a"))
     end
 
     @testset "values sent" begin

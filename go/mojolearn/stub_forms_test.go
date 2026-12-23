@@ -102,7 +102,7 @@ func TestStubFormsArraysSent(t *testing.T) {
 	scalar := &Tensor[float64]{Extents: []int{}, Data: []float64{2.5}}
 	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", scalar, rankAsGiven}}), "array a"), "rank=0", "sum=2.5")
 	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", Labels{"x", "yy"}, 1}}), "array a"),
-		"dtype=TEXT", "texts=x|yy")
+		"dtype=TEXT", "bytes=5", "texts=x|yy")
 }
 
 func TestStubFormsValuesSent(t *testing.T) {
@@ -130,7 +130,7 @@ func expectOwnRefusal(t *testing.T, err error, kind, part string) {
 }
 
 // TestStubFormsTheAdaptersOwnRefusals: a closed model and a second Close, a nil model, a Matrix whose Data does not
-// match its shape and a label holding a NUL byte, each refused by the adapter in its words before (or, a closed model,
+// match its shape, each refused by the adapter in its words before (or, a closed model,
 // with the core's closed text) any call of the core's own work (moved from runtime_test.go, 2026-12-14).
 func TestStubFormsTheAdaptersOwnRefusals(t *testing.T) {
 	x := NewMatrix[float64](3, 2)
@@ -163,7 +163,12 @@ func TestStubFormsTheAdaptersOwnRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rf.Release()
-	expectOwnRefusal(t, rf.Fit(NewMatrix[float64](2, 1), Labels{"a", "b\x00c"}), "ValueError", "label 1 holds a NUL byte")
+	// a label holding a NUL byte is the core's to refuse (lane w712): it is sent with the byte count that shows it
+	if err := rf.Fit(NewMatrix[float64](2, 1), Labels{"a", "b\x00c"}); err != nil {
+		t.Fatalf("the package refused a label itself: %v", err)
+	}
+	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", Labels{"a", "b\x00c"}, 1}}), "array a"),
+		"dtype=TEXT", "shape=2", "bytes=6")
 }
 
 // stubForm is the stub's record of the last sizing call (mojolearn_function_call_form), read through stub.form.

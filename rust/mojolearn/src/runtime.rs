@@ -1321,10 +1321,10 @@ impl<'a> From<&'a PackedText> for View<'a> {
     /// one column; the NUL-ended values back to back), borrowed. A method that takes no text X refuses it in words.
     fn from(t: &'a PackedText) -> View<'a> {
         View {
-            data: t.bytes.as_ptr().cast::<c_void>(),
+            data: t.described(),
             rows: t.count as i64, // PackedText::new checked the count fits int64
             cols: 1,
-            dtype: sys::MOJOLEARN_DTYPE_TEXT,
+            dtype: TEXT_DESCRIBED,
             steps: 0,
             matrix: false,
             _borrow: PhantomData,
@@ -1406,15 +1406,52 @@ impl<'a> From<&'a PackedText> for Target<'a> {
 /// UTF-8 bytes followed by a NUL byte. Rust's strings are not NUL-ended, so they are copied once, here, into that
 /// buffer; build it once and pass it by reference to every fit and score. The core sorts and encodes the labels
 /// (Python's order: by code point), not this crate.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct PackedText {
     bytes: Vec<u8>,
     count: usize,
+    /// The words of the buffer's `mojolearn_strided` (the header's "DESCRIBED TEXTS": its address, TEXT, rank 1, its
+    /// byte count, its value count), passed where the texts go. The buffer is never changed after `new`, so its
+    /// address holds while this value lives, wherever the value itself is moved.
+    desc: [i64; sys::MOJOLEARN_STRIDED_WORDS as usize],
 }
 
+/// The dtype word that goes with [`PackedText::described`].
+const TEXT_DESCRIBED: i64 = sys::MOJOLEARN_LAYOUT_STRIDED | sys::MOJOLEARN_DTYPE_TEXT;
+
+impl Clone for PackedText {
+    fn clone(&self) -> PackedText {
+        PackedText::over(self.bytes.clone(), self.count) // (its own buffer's address, never this one's)
+    }
+}
+
+impl PartialEq for PackedText {
+    fn eq(&self, other: &PackedText) -> bool {
+        self.count == other.count && self.bytes == other.bytes
+    }
+}
+
+impl Eq for PackedText {}
+
 impl PackedText {
-    /// The values packed into one buffer (one copy of their bytes). A value holding a NUL byte cannot be passed (the
-    /// NUL ends a value) and is refused.
+    /// The packed buffer of `count` values with its description.
+    fn over(bytes: Vec<u8>, count: usize) -> PackedText {
+        let mut desc = [0i64; sys::MOJOLEARN_STRIDED_WORDS as usize];
+        desc[0] = bytes.as_ptr() as usize as i64;
+        desc[1] = sys::MOJOLEARN_DTYPE_TEXT;
+        desc[2] = 1;
+        desc[5] = bytes.len() as i64;
+        desc[6] = count as i64; // `new` checked the count fits int64
+        PackedText { bytes, count, desc }
+    }
+
+    /// The descriptor's address, given with the dtype word [`TEXT_DESCRIBED`] for as long as `self` is borrowed.
+    fn described(&self) -> *const c_void {
+        self.desc.as_ptr().cast::<c_void>()
+    }
+
+    /// The values packed into one buffer (one copy of their bytes). A value holding a NUL byte, which ends a text, is
+    /// refused by the core where the texts are used: the buffer states its byte count.
     pub fn new<S: AsRef<str>>(values: &[S]) -> Result<PackedText> {
         let mut size = values.len();
         for v in values {
@@ -1428,14 +1465,10 @@ impl PackedText {
             .try_reserve_exact(size)
             .map_err(|_| Error::adapter("MemoryError", format!("the text labels: {size} bytes cannot be allocated")))?;
         for v in values {
-            let b = v.as_ref().as_bytes();
-            if b.contains(&0) {
-                return Err(Error::adapter("ValueError", format!("the label {:?} holds a NUL byte, which ends a C text", v.as_ref())));
-            }
-            bytes.extend_from_slice(b);
+            bytes.extend_from_slice(v.as_ref().as_bytes());
             bytes.push(0);
         }
-        Ok(PackedText { bytes, count: values.len() })
+        Ok(PackedText::over(bytes, values.len()))
     }
 
     /// The number of values.
@@ -3550,10 +3583,10 @@ impl YArg {
     /// borrowed as it is).
     fn text(t: &PackedText, classes: i64) -> Result<Self> {
         Ok(YArg {
-            data: t.bytes.as_ptr().cast::<c_void>(),
+            data: t.described(),
             rows: word(t.count, "y's rows")?,
             cols: 1,
-            dtype: sys::MOJOLEARN_DTYPE_TEXT,
+            dtype: TEXT_DESCRIBED,
             classes,
             matrix: false,
         })
@@ -4453,7 +4486,7 @@ impl Estimator {
     /// sequence batch (its element word, column-major or not); its callers pass no y. Any other call (a fit, a query
     /// word, no X, a table, sparse, device, strided or text X) is asked every time: None.
     fn form_key(op: i64, flags: i64, x: &View<'_>, n_keywords: i64) -> Option<FormKey> {
-        let dense = x.dtype & !(255 | sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR) == 0 && x.element() != sys::MOJOLEARN_DTYPE_TEXT;
+        let dense = x.dtype & !(255 | sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR) == 0; // (a text X is described: not dense)
         if n_keywords != 0 || !plain_call(op, flags) || x.data.is_null() || !dense {
             return None;
         }
@@ -7046,7 +7079,7 @@ impl<'a> From<&'a PackedText> for ArrayRef<'a> {
     fn from(t: &'a PackedText) -> ArrayRef<'a> {
         let mut shape = [0i64; 8];
         shape[0] = t.count as i64; // PackedText::new checked the count fits int64
-        ArrayRef { data: t.bytes.as_ptr().cast::<c_void>(), rank: 1, shape, dtype: sys::MOJOLEARN_DTYPE_TEXT, _borrow: PhantomData }
+        ArrayRef { data: t.described(), rank: 1, shape, dtype: TEXT_DESCRIBED, _borrow: PhantomData }
     }
 }
 
@@ -8426,7 +8459,7 @@ impl<'a> FunctionCall<'a> {
             // digest, the same as Python's digest of the list)
             TreeArg::Array(a)
                 if [sys::MOJOLEARN_DTYPE_F32, sys::MOJOLEARN_DTYPE_F64, sys::MOJOLEARN_DTYPE_I32, sys::MOJOLEARN_DTYPE_I64,
-                    sys::MOJOLEARN_DTYPE_TEXT]
+                    TEXT_DESCRIBED]
                     .contains(&a.dtype) =>
             {
                 self.array(source, a);

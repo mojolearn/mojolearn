@@ -425,8 +425,9 @@ func (l Labels) Shape() []int { return []int{len(l), 1} }
 
 // view packs the labels ONCE into one buffer of NUL-ended UTF-8 values, the form the core reads (capi/mojolearn_core.h
 // "THE LABELS RULE": a TEXT y of len(l) rows x 1). It is Go memory holding no Go pointer, passed for the one call
-// like a number array: the only copy of the labels. A label holding a NUL byte cannot be passed in that form (the
-// header's words) and is refused here: the core cannot see where such a label ends.
+// like a number array: the only copy of the labels. It is described with its byte count (the header's "DESCRIBED
+// TEXTS"), so the core refuses a label holding a NUL byte (lane w712; deleted: this package's search of every label
+// for one and its own words).
 func (l Labels) view() (arrayView, error) {
 	if l == nil {
 		return arrayView{absent: true}, nil
@@ -435,34 +436,28 @@ func (l Labels) view() (arrayView, error) {
 		// Labels{}: given and empty (Python's y=[]: the core refuses it in its words)
 		return arrayView{rows: 0, cols: 1, dtype: int64(Text)}, nil
 	}
-	packed, err := packText(l)
-	if err != nil {
-		return arrayView{}, err
-	}
-	v := arrayView{rows: int64(len(l)), cols: 1, dtype: int64(Text)}
-	v.ptr = unsafe.Pointer(unsafe.SliceData(packed))
-	return v, nil
+	packed := packText(l)
+	data := unsafe.Pointer(unsafe.SliceData(packed))
+	d := describe(data, int64(Text), 0, int64(len(l)))
+	d.count = C.int64_t(len(packed))
+	return arrayView{rows: int64(len(l)), cols: 1, dtype: C.MOJOLEARN_LAYOUT_STRIDED | C.MOJOLEARN_DTYPE_TEXT,
+		ptr: unsafe.Pointer(d), pins: []unsafe.Pointer{data}}, nil
 }
 
 // packText is texts in the TEXT form the core reads: one buffer of NUL-ended UTF-8 values, built in one pass after
-// one pass for the size (the only copy). A text holding a NUL byte is refused: the core finds the values by their
-// NULs. A Go []string holds neither a missing label nor a value of another type, so the core's two marks for them
+// one pass for the size (the only copy). A Go []string holds neither a missing label nor a value of another type, so the core's two marks for them
 // (C.MOJOLEARN_TEXT_NA, C.MOJOLEARN_TEXT_MIXED: one leading byte 0xFF / 0xFE, never valid UTF-8) are never sent from
 // Go; a string a caller gives that starts with either byte is not valid UTF-8 and reaches the core as given.
-func packText(texts []string) ([]byte, error) {
+func packText(texts []string) []byte {
 	size := 0
 	for _, s := range texts {
 		size += len(s) + 1
 	}
 	packed := make([]byte, 0, size)
-	for i, s := range texts {
-		if strings.IndexByte(s, 0) >= 0 {
-			return nil, newError("ValueError", fmt.Sprintf("mojolearn: label %d holds a NUL byte, which a "+
-				"text label cannot hold", i))
-		}
+	for _, s := range texts {
 		packed = append(append(packed, s...), 0)
 	}
-	return packed, nil
+	return packed
 }
 
 // splitText is the values of a TEXT buffer the core wrote (each followed by a NUL byte), as Labels.

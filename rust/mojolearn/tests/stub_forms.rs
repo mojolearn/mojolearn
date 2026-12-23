@@ -475,7 +475,7 @@ fn stub_forms_a_random_stream_is_given_as_a_seed() {
 }
 
 /// The checks the adapter makes itself, before any call reaches the core: a view that does not hold its shape (a CSR
-/// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name or a label, a
+/// whose pointer or value count is wrong is the core's to refuse: handed over with its counts), a sequence batch's extents, a NUL byte in a name, a
 /// tuple of texts packed with its unit separator, bytes that are no saved state; and a CSR X reaches the core by its
 /// descriptor, never read as dense. (These were the adapter's own part of the hand tests over the real library,
 /// tests/runtime.rs and tests/abi10.rs; what the core decides there is verify's and the C program's.)
@@ -505,7 +505,10 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     assert_eq!(e.kind(), &ErrorKind::ValueError);
     // (a text value holding NUL is no longer the adapter's to refuse: it travels as a TREE of TEXT leaves with their
     // lengths, as Python sends it, and the core takes it or refuses it; runtime.rs a_text_or_texts_holding_nul_travel_as_a_tree)
-    assert_eq!(PackedText::new(&["a\0b"]).expect_err("a NUL in a label").kind(), &ErrorKind::ValueError);
+    // (lane w712: a label holding NUL is the core's to refuse: sent with the byte count that shows it, a clone with its
+    // own buffer)
+    let texts = PackedText::new(&["a", "b\0c"]).unwrap().clone();
+    has(&line(&record(&[("a", (&texts).into())], &[]), "array a"), &["dtype=TEXT", "shape=2", "bytes=6"]);
     assert_eq!(
         Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),
         Value::Texts(vec!["w\u{1f}1".to_owned(), "b\u{1f}2".to_owned()])
