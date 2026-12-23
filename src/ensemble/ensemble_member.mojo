@@ -11867,7 +11867,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         call[].dst = MemberMatrix(Int(slot[].search_refit.unsafe_ptr()), 1 if held > 0 else 0, held, MEMBER_F64)
     elif block == META_BLOCK_SCORER and ((_search_kind(slot[].kind) and _search_scored(slot)) or (
             _rfe_kind(slot[].kind) and _rfe_mode(slot[].words) == RFE_MODE_CV)):
-        slot[].scorer_words = _scorer_pack(slot) if _search_kind(slot[].kind) else _rfecv_scorer(slot)
+        if _search_kind(slot[].kind):
+            slot[].scorer_words = _scorer_pack(slot)
+        else:
+            slot[].scorer_words = _rfecv_scorer(slot)
         call[].dst = MemberMatrix(Int(slot[].scorer_words.unsafe_ptr()), 1, len(slot[].scorer_words), MEMBER_F64)
     elif block == META_BLOCK_UNION_WORDS and slot[].kind == META_COLUMNS:
         # lane w28-compose: the entry words with the fit's resolved columns by name

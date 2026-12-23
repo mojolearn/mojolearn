@@ -1469,6 +1469,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   where a probability rounds to 0), for a `Pipeline` whose steps run on the GPU as on the CPU.
 - **`adapters.single_cell.run`** writes a step's fitted attributes (`pp.pca`'s `varm['PCs']` and `uns['pca']`) and the
   second sparse output of a step (`pp.neighbors`' `obsp['connectivities']`); both steps were refused.
+- **A loaded search or `RFECV` scores by its own `scoring`**: the model file keeps the fitted scorer, so `score` of a
+  loaded `GridSearchCV(scoring='neg_mean_absolute_error')` is what the fitted one's was (it was the best estimator's
+  own score), and a loaded `RFECV` over a decision tree scores (it was refused).
+- **`estimators_[i].tree_.impurity`** of a forest is by the forest's `criterion`: the entropy for
+  `criterion='entropy'` (it was the gini index), and answered for a regressor's trees (it was refused).
+- **`load_state_dict` of a learning-rate schedule** takes the state's settings (`gamma`, `step_size`, `T_max`, ...), as
+  PyTorch's (a state of other settings was refused); `ConstantWithWarmupLR` takes `set_params`. An empty
+  `Sequential()` answers `state_dict()` and `parameters()` with no entries, as PyTorch's.
+- **`survival.survival_along_path`** writes its two answers subjects x times, the shape it states (the values were in
+  times x subjects order).
 - Bits change on every device together for the lanes these touch; their references are recorded at the release.
 
 ## 0.9.1
