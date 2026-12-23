@@ -971,6 +971,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Linear algebra
 
+- **Eigenvalues of general matrices, Schur and Hessenberg forms.** `linalg.eig` (right and left eigenvectors),
+  `linalg.eigvals`, `linalg.schur` (the real form) and `linalg.hessenberg` take SciPy's arguments and stacks of
+  matrices. The eigenvalues are complex64, in the order of the Schur form's diagonal, and the eigenvectors are float32
+  when every eigenvalue is real; each vector's entry of largest magnitude is real and positive. The same bits come out
+  on the CPU and on every GPU.
+- **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
+  for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
+  SciPy's `rcond`.
 - **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
   `linalg.cho_factor` and `linalg.cho_solve` take SciPy's arguments and give the same bits on the CPU and on every
   GPU; they run the `Cholesky` estimator's own factorization and solve.

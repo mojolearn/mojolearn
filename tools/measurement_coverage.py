@@ -151,7 +151,12 @@ INDIRECT = {
     "mojolearn.linalg.det": ("algos/lu-factor", "lu_factor's factor, then the product of U's diagonal"),
     "mojolearn.linalg.slogdet": ("algos/lu-factor", "lu_factor's factor, then the signs and the log sum of U's "
                                  "diagonal"),
-    "mojolearn.linalg.pinv": ("algos/svd", "linalg.svd's thin factor (the lane's clock), then two elementwise "
+    # lane w729: SciPy's lu, null_space and orth (eig, eigvals, schur and hessenberg have no lane: add-recipe)
+    "mojolearn.linalg.lu": ("algos/lu-factor", "lu_factor's factor of a square matrix (the lane's clock), then its "
+                            "words laid out as P, L and U"),
+    "mojolearn.linalg.null_space": ("algos/svd", "linalg.svd's factor, then a column move and a sign pass"),
+    "mojolearn.linalg.orth": ("algos/svd", "linalg.svd's thin factor, then a column move and a sign pass"),
+    "mojolearn.linalg.pinv": ("algos/svd","linalg.svd's thin factor (the lane's clock), then two elementwise "
                               "passes and one GEMM"),
     "mojolearn.linalg.polar": ("algos/svd", "linalg.svd's thin factor, then two GEMMs"),
     "mojolearn.linalg.orthogonal_procrustes": ("algos/svd", "one GEMM, linalg.svd's factor of the (N, N) product, "

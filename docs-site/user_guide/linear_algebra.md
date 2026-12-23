@@ -6,7 +6,9 @@
 | Use | Names |
 |---|---|
 | Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15` |
-| Factorizations | `qr`, `eigh`, `eigvalsh`, `eigh_tridiagonal`, `eigvalsh_tridiagonal`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu_factor`, `polar` |
+| Factorizations | `qr`, `eigh`, `eigvalsh`, `eigh_tridiagonal`, `eigvalsh_tridiagonal`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu`, `lu_factor`, `polar` |
+| General eigenvalue problems | `eig`, `eigvals`, `schur`, `hessenberg` |
+| Bases of the range and the null space | `orth`, `null_space` |
 | Solves | `solve`, `lstsq`, `solve_triangular`, `cho_solve`, `lu_solve`, `orthogonal_procrustes` |
 | Inverses and determinants | `inv`, `pinv`, `det`, `slogdet` |
 | Norms and conditioning | `norm`, `cond` |
@@ -65,6 +67,47 @@ the library's Jacobi method; the LAPACK driver names and the generalized problem
 tridiagonal problem has its own functions, `eigh_tridiagonal` and `eigvalsh_tridiagonal` (see
 [Tridiagonal eigenproblems](tridiagonal_eigen.md)).
 
+## General eigenvalue problems
+
+```python
+import numpy as np
+from mojolearn import linalg
+
+a = np.array([[1, -4], [1, 1]], dtype=np.float32)
+w, vr = linalg.eig(a)                     # w = [1 + 2j, 1 - 2j]
+w, vl, vr = linalg.eig(a, left=True)      # left eigenvectors too
+linalg.eigvals(a)                         # the eigenvalues alone
+T, Z = linalg.schur(a)                    # a = Z @ T @ Z.T
+H, Q = linalg.hessenberg(np.array([[1, 2, 3], [3, 4, 5], [4, 6, 8]]), calc_q=True)   # a = Q @ H @ Q.T
+```
+
+These functions take any real square matrix, or a stack of shape `(..., M, M)`. `eig` and `eigvals` balance the matrix
+by powers of two, reduce it to Hessenberg form and bring it to real Schur form with the double-shift QR iteration. The
+eigenvalues are complex64 and come in the order of the Schur form's diagonal, the two of a complex pair together with
+the positive imaginary part first. The eigenvectors have unit length; they are float32 when every eigenvalue of the call
+is real and complex64 otherwise. `schur` gives the real form: a 2 x 2 block on the diagonal of `T` is a complex pair.
+For a symmetric matrix use `eigh`. `eig(solve(b, a))` answers the generalized problem of a well-conditioned `b`.
+
+## LU factors, range and null space
+
+```python
+import numpy as np
+from mojolearn import linalg
+
+a = np.array([[1, 2], [4, 4], [2, 6]], dtype=np.float32)
+p, l, u = linalg.lu(a)                    # a = p @ l @ u
+rows, l, u = linalg.lu(a, p_indices=True) # a = l[rows] @ u, rows = [2, 0, 1]
+pl, u = linalg.lu(a, permute_l=True)      # a = pl @ u
+
+A = np.array([[1, 2], [2, 4]], dtype=np.float32)
+linalg.null_space(A)                      # [[0.894427], [-0.447214]]
+linalg.orth(A)                            # [[0.447214], [0.894427]]
+```
+
+`lu` lays out the factors `lu_factor` computes, and also takes a rectangular matrix; for solving systems use
+`lu_factor` with `lu_solve`, or `solve`. `null_space` and `orth` count the singular values above `rcond * max(s)`;
+`rcond` defaults to `max(M, N)` times float32's machine epsilon.
+
 ## Inverses, determinants and norms
 
 ```python
@@ -112,8 +155,10 @@ every route, so the same matrix always gives the same factors:
   is signed with it; the rows of a full Vh beyond `min(M, N)` take their own largest entry positive. The singular
   values are in descending order.
 * `qr`: R's diagonal is non-negative, Q's columns flipped with it (`mode='raw'` returns LAPACK's Householder factor
-  as it is). The default mode is numpy's, `'reduced'`.
+  as it is). The default mode is SciPy's, `'full'`.
 * `eigh`: eigenvalues ascending; each eigenvector's entry of largest magnitude is positive.
+* `eig`: each eigenvector's entry of largest magnitude is real and positive.
+* `null_space` and `orth`: each column's entry of largest magnitude is positive.
 
 Every sum in these functions is taken in one fixed order, and the sum of squares of `norm` is scaled by an exact
 power of two (so it neither overflows nor underflows), so `norm`, `cond` and the rest give the same bits on the CPU
