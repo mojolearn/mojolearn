@@ -453,6 +453,10 @@ degenerate case's vertex and leave the optimum.
   call it Gauss's hypergeometric function (`special/__init__.py:593`) and name no value on the cut; the rule taken is the
   one `special/_add_newdocs.py` states for `chi` and `ci` on theirs (`:6722`, `:6834`: "for real arguments .. the real
   part"). Lane w766a's reading that SciPy's real form answers inf there is not confirmed by a run.
+- `stats.qmc.PoissonDisk` (lane w769): SciPy looks for near points two grid cells away (`stats/_qmc.py`, `in_neighborhood`),
+  which is less than the radius from five dimensions on, so its sample may hold two points nearer than the radius; here
+  the search reaches as far as the radius does. `MultivariateNormalQMC` of a semidefinite covariance takes the Cholesky
+  factor with pivots of 0 where SciPy takes the eigenvectors: another factor of the same matrix.
 - `stats.invwishart.entropy` (lane w769): SciPy's term (d + 1) / 2 (log det S - log 2) is right in one dimension only; the
   definition gives (d + 1) / 2 (log det S - d log 2) in d (log det (S / 2)), and that is what runs here, judged by hand in
   two dimensions (`capi/tests/function_conformance_stats_matrices.json`).

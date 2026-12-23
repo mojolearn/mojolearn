@@ -432,9 +432,8 @@ fifth operand in the table's request; the bodies of `core/special_wave_d64.mojo`
 `mathieu_modcem1` to `mathieu_modsem2` (sums of products of two Bessel functions over the same coefficients, DLMF 28.24, one
 more task of `_two_ways`); `pro_rad2`, `obl_rad2` (the sums over y_n lose their digits near x = 1 and x = 0: a joining
 factor, DLMF 30.11(v)); the `*_seq` forms; a complex argument of `lqn`; `log_wright_bessel`;
-`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin. `x_prep/stats_ktests.mojo`
-`_kolmogorov_sf` and `x_prep/scorecard.mojo` `_ks_smirnov` are second bodies of `core/special_dist_d64.mojo`'s two laws: to
-call `sx_kolmogorov` and `smirnov_sum[True]` once their files are free. The six GP kernels and
+`roots_chebyc`, `roots_chebys`, `roots_sh_*`; the parameter inverses `bdtrik` and its kin. The second bodies
+of the Kolmogorov and Smirnov laws are gone (lane w769). The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
 method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
