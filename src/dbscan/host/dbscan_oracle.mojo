@@ -815,7 +815,17 @@ def host_dbscan_fit(
             for p in range(len(rows[q])):
                 col_ind.append(rows[q][p])
             row_ptr[q + 1] = len(col_ind)
+    return host_dbscan_stages(row_ptr, col_ind, wght_sum, n_rows, min_samples, cap, has_weights)
 
+
+def host_dbscan_stages(
+    row_ptr: List[Int], col_ind: List[Int32], wght_sum: List[Float32], n_rows: Int, min_samples: Int, cap: Int,
+    has_weights: Bool,
+) raises -> DBSCANHostFit:
+    """DBSCAN's STAGES AFTER ITS NEIGHBOURHOODS, one body (lane w749b: `host_dbscan_fit`'s last statements, moved
+    here unchanged so that the fit from neighbours found elsewhere, `host_dbscan_fit_given`, runs the same ones): the
+    core mask from the CSR's row lengths (or the weighted degrees), the propagation over one batch of every row,
+    the monotonic labels. `host_dbscan_fit` calls it where those statements stood."""
     # the device core-points kernel's rule (one comparison): vd >= min_pts, vd the row's neighbor
     # count (the row itself included, its distance being zero).
     var core = List[UInt8](length=n_rows, fill=UInt8(0))
@@ -837,3 +847,45 @@ def host_dbscan_fit(
         # Production labels are -1 or at most n_rows - 1, so this fits Int32.
         labels[0] += 1
     return DBSCANHostFit(labels^, passes, core^)
+
+
+def host_dbscan_fit_given(
+    starts: List[Int32], cols: List[Int32], n_rows: Int, min_samples: Int, max_iterations: Int,
+    weights: List[Float32], has_weights: Bool,
+) raises -> DBSCANHostFit:
+    """DBSCAN FROM NEIGHBOURS FOUND ELSEWHERE, the host column (lane w749b; dbscan/impl/given_neighbors.mojo is the
+    device column and says what the fit is): `starts` (n_rows + 1) and `cols` are the CSR of every row's
+    eps-neighbourhood, each row's columns ascending and the row itself among them (the tree's radius query:
+    cluster/neighbor_search.mojo). The weighted degree of a row is `host_weighted_degree` over its CSR positions
+    (the ball-cover arm's form, which the device's `weighted_vertex_deg_csr` states), the rows as independent tasks;
+    then `host_dbscan_stages`."""
+    if n_rows < 1:
+        raise Error("No rows in the input array. DBSCAN cannot be fitted!")
+    if min_samples < 1:
+        raise Error("dbscan_fit needs min_samples >= 1, got " + String(min_samples))
+    if len(starts) != n_rows + 1 or Int(starts[n_rows]) != len(cols):
+        raise Error("dbscan_fit: the given neighbourhoods hold " + String(len(starts)) + " row starts and "
+            + String(len(cols)) + " neighbour rows for " + String(n_rows) + " rows")
+    if has_weights and len(weights) != n_rows:
+        raise Error(
+            "dbscan_fit: sample_weight holds " + String(len(weights))
+            + " values, n_samples is " + String(n_rows)
+        )
+    var cap = max_iterations
+    if cap <= 0:
+        cap = n_rows + 1
+    var row_ptr = List[Int](length=n_rows + 1, fill=0)
+    for q in range(n_rows + 1):  # native data loop (the row starts widened once; the stages index with Int)
+        row_ptr[q] = Int(starts[q])
+    var wght_sum = List[Float32](length=n_rows if has_weights else 0, fill=Float32(0.0))
+    if has_weights:
+        var wp = wght_sum.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+
+        def _degree(q: Int) {imm cols, imm row_ptr, imm weights, imm wp, imm n_rows}:
+            var row = List[Int32](capacity=row_ptr[q + 1] - row_ptr[q])
+            for p in range(row_ptr[q], row_ptr[q + 1]):  # native data loop (one row's neighbours)
+                row.append(cols[p])
+            wp[q] = host_weighted_degree(row, weights, False, n_rows)
+
+        host_cells(_degree, n_rows, 8 * max(len(cols) // max(n_rows, 1), 1))
+    return host_dbscan_stages(row_ptr, cols, wght_sum, n_rows, min_samples, cap, has_weights)

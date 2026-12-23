@@ -1,12 +1,12 @@
 diff --git a/dbscan/density_member.mojo b/dbscan/density_member.mojo
 --- a/dbscan/density_member.mojo
 +++ b/dbscan/density_member.mojo
-@@ -477,7 +477,7 @@
+@@ -667,7 +667,7 @@
      if slot[].space.form != MSPACE_FORM_NONE:
          metric_space_build(slot[].space, _space_power(slot), d, x.source)
          held = _space_rows(slot, call, x.source, rows, d)
 -        searched = Int(held.unsafe_ptr())
 +        searched = x.source  # SABOTAGE w709-dbscan-rows-unmoved: the fit searches the rows as given
-     var request = dbscan_fit_request(searched, labels_address, weights, workspace.address(), rows, d,
-         slot[].min_samples, slot[].budget, slot[].cap, slot[].method, slot[].metric, slot[].eps)
-     var n_iter = driver.fit_store(request) if x.resident else driver.fit(request)
+     var n_iter: Int
+     if slot[].method >= NEIGHBOR_ALGORITHM_KD_TREE:
+         # lane w749b: algorithm='kd_tree' / 'ball_tree' (NEW word [4] 2 / 3): the neighbourhoods are the tree's, the

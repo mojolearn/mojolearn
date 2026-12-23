@@ -232,15 +232,19 @@ def _dbscan_p(e: SchemaEstimator, finals: List[SchemaValue], p: Float64, mut wor
     the refusal of a power the named algorithm cannot search by."""
     var at = schema_param_index(e, "algorithm")
     var cover = True
+    var tree = False
     if at >= 0 and at < len(finals) and finals[at].kind == SCHEMA_VALUE_TEXT:
         cover = finals[at].text != "brute"
+        # lane w749b: 'kd_tree' and 'ball_tree' keep their own algorithm word (2 / 3: the tree searches every power)
+        tree = finals[at].text == "kd_tree" or finals[at].text == "ball_tree"
         if finals[at].text == "rbc" and p != 2.0:
             return ("ValueError: mojolearn DBSCAN: metric='minkowski' with p=" + schema_float_repr(p)
                 + " and algorithm='rbc' is refused: the ball cover serves the euclidean distance only. Pass "
                 + "algorithm='brute', which serves this metric.")
     schema_word_put(words, _DBSCAN_METRIC_WORD, 1.0 if p == 1.0 else (
         0.0 if p == 2.0 else Float64(dbscan_minkowski_metric(p))))
-    schema_word_put(words, _DBSCAN_ALGORITHM_WORD, 1.0 if cover and p == 2.0 else 0.0)
+    if not tree:
+        schema_word_put(words, _DBSCAN_ALGORITHM_WORD, 1.0 if cover and p == 2.0 else 0.0)
     return String("")
 
 

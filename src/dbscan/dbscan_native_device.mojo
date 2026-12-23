@@ -10,8 +10,9 @@ from core.shared_slot import SharedSlot
 from dbscan.dbscan_native_api import (
     DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
     DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCAN_CAP_RESIDENT, DBSCAN_CAP_DEV_STORE, DBSCAN_CAP_FOLD_X,
-    DBSCANSpaceRequest,
+    DBSCANSpaceRequest, DBSCANGivenRequest,
 )
+from dbscan.impl.given_neighbors import dbscan_fit_given  # lane w749b: the fit from a tree's neighbourhoods
 from neighbors.metric_space_device import metric_space_device  # lane w709: metric_params' map of the rows
 from dbscan.estimator import dbscan_fit, dbscan_fit_resident
 from dbscan.core_device_impl import dbscan_core_count, dbscan_core_gather, dbscan_core_gather_resident
@@ -140,6 +141,13 @@ struct DBSCANDeviceKernels(DBSCANNativeKernels):
     def metric_space(r: DBSCANSpaceRequest) raises -> Int:
         var ctx = process_ctx[_DEVCTX_SLOT]()
         return metric_space_device(ctx, r.x, r.centre, r.map_words, r.dst, r.rows, r.features, r.kind)
+
+    @staticmethod
+    def fit_given(r: DBSCANGivenRequest) raises -> Int:
+        # lane w749b: DBSCAN's stages after its neighbourhoods, on the image's context (dbscan/impl/given_neighbors.mojo)
+        var ctx = process_ctx[_DEVCTX_SLOT]()
+        return dbscan_fit_given(ctx, r.starts, r.cols, r.rows, r.features, r.edges, r.eps, r.min_samples,
+            r.max_iter, r.metric, r.labels, r.weights, r.core)
 
 
 comptime _DBSCAN_DEVICE_NAME = "MojolearnDBSCANDeviceIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDBSCANDeviceFastV1"

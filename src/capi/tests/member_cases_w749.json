@@ -91,14 +91,16 @@
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn HDBSCAN: algorithm='ball_tree' is not served"}}
    ]},
-  {"name": "w749_dbscan_tree_words_refused",
-   "fixture": "DBSCAN(algorithm='kd_tree') and 'ball_tree' ran the random ball cover or the all-pairs scan under a tree's name; refused at fit",
-   "estimator": "DBSCAN", "construct": [{"param": "eps", "kind": "float", "value": 1.5}, {"param": "min_samples", "kind": "int", "value": 2}],
+  {"name": "w749b_dbscan_tree_words_served",
+   "fixture": "lane w749b: DBSCAN(eps=1.5, min_samples=2, leaf_size=1) under algorithm='kd_tree' and 'ball_tree' (they ran the random ball cover or the all-pairs scan under a tree's name, and lane w749 refused them): the eps-neighbourhoods are one radius query of that tree and the stages after them the fit's own (dbscan/density_member.mojo `_fit_tree`). X = (0, 0), (0, 1), (5, 5), (5, 6): within 1.5 lie the pairs 0-1 and 2-3 (distance 1 each), every row has itself and one other, so all four are core rows of two clusters: labels [0, 0, 1, 1], by hand. A tree word with metric='cosine', which no tree searches, is refused at fit by name",
+   "estimator": "DBSCAN", "construct": [{"param": "eps", "kind": "float", "value": 1.5}, {"param": "min_samples", "kind": "int", "value": 2}, {"param": "leaf_size", "kind": "int", "value": 1}],
    "calls": [
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn DBSCAN: algorithm='kd_tree' is not served"}},
+     {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "expect": [{"values": [0, 0, 1, 1]}]},
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn DBSCAN: algorithm='ball_tree' is not served"}}
+     {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "expect": [{"values": [0, 0, 1, 1]}]},
+     {"set_params": [{"key": "metric", "kind": "str", "text": "cosine"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 0.0, 2.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "Metric 'cosine' not valid for algorithm='ball_tree'"}}
    ]},
   {"name": "w749_optics_tree_words_refused",
    "fixture": "OPTICS' algorithm was read by nothing (any value, a tree's name included, ran the brute-force search); 'kd_tree' and 'ball_tree' are refused at fit and a word that is no algorithm in scikit-learn's words",

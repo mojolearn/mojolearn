@@ -6,10 +6,11 @@ from core.hostptr import i32_ptr
 from core.shared_slot import SharedSlot
 from dbscan.dbscan_native_api import (
     DBSCANNativeKernels, DBSCANProviderAPI, DBSCANFitRequest, DBSCANCoreRequest, DBSCANGatherRequest,
-    DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCANSpaceRequest,
+    DBSCANReferenceRequest, DBSCANQueryRequest, DBSCANResidentQuery, DBSCANSpaceRequest, DBSCANGivenRequest,
 )
 from neighbors.metric_space import metric_space_host  # lane w709: metric_params' map of the rows
 from dbscan.density_host_impl import dbscan_fit_host_run, labeled_reference_predict_host_run  # lane binding-split-2: out of glm/estimators_host_impl.mojo
+from dbscan.density_host_impl import dbscan_fit_given_host_run  # lane w749b: the fit from a tree's neighbourhoods
 from dbscan.py2mojo_cluster_est_impl import dbscan_core_count, dbscan_core_gather
 
 
@@ -86,6 +87,12 @@ struct DBSCANHostKernels(DBSCANNativeKernels):
     @staticmethod
     def metric_space(r: DBSCANSpaceRequest) raises -> Int:
         return metric_space_host(r.x, r.centre, r.map_words, r.dst, r.rows, r.features, r.kind)
+
+    @staticmethod
+    def fit_given(r: DBSCANGivenRequest) raises -> Int:
+        # lane w749b: DBSCAN's stages after its neighbourhoods, on the host's cores (dbscan/host/dbscan_oracle.mojo)
+        return dbscan_fit_given_host_run(r.starts, r.cols, i32_ptr(r.labels), r.weights, r.core, r.rows, r.edges,
+            r.min_samples, r.max_iter)
 
 
 comptime _DBSCAN_HOST_NAME = "MojolearnDBSCANHostIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnDBSCANHostFastV1"

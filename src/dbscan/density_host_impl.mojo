@@ -13,6 +13,9 @@ that file's, character for character (`kde_score_samples_host_run`,
 unchanged.
 """
 from core.hostptr import f32_ptr, i32_ptr, read_f32
+from std.memory import unsafe_memcpy  # lane w749b
+from core.hostptr import read_i32  # lane w749b: the given neighbourhoods' CSR words
+from dbscan.host.dbscan_oracle import host_dbscan_fit_given  # lane w749b
 from core.device_fold import host_sum_f32_fixed
 from core.host_predict_threads import host_predict_task_count
 from dbscan.labeled_reference_host_predict import (
@@ -128,6 +131,30 @@ def dbscan_fit_host_run(
         )
         for i in range(nr):
             cp.unsafe_store(i, fit.core[i])
+    return fit.passes
+
+
+def dbscan_fit_given_host_run(
+    starts_address: Int, cols_address: Int, lp: _I32P, wa: Int, core_address: Int, nr: Int, edges: Int,
+    min_samples: Int, max_iter: Int,
+) raises -> Int:
+    """DBSCAN_FIT_GIVEN on the host (lane w749b; dbscan/host/dbscan_oracle.mojo `host_dbscan_fit_given`): the CSR of
+    the eps-neighbourhoods at `starts_address` (nr + 1 int32) and `cols_address` (`edges` int32), the weights at
+    `wa` (0: none); labels (and the core mask when `core_address != 0`) written, each in one copy; returns the
+    propagation pass count."""
+    if nr < 1 or edges < 0:
+        raise Error("dbscan_fit needs n_samples >= 1 and a neighbour count >= 0: got " + String(nr) + ", "
+            + String(edges))
+    var starts = read_i32(starts_address, nr + 1)
+    var cols = read_i32(cols_address, edges)
+    var weights = List[Float32]()
+    if wa != 0:
+        weights = read_f32(wa, nr)
+    var fit = host_dbscan_fit_given(starts, cols, nr, min_samples, max_iter, weights, wa != 0)
+    unsafe_memcpy(dest=lp, src=fit.labels.unsafe_ptr(), count=nr)
+    if core_address != 0:
+        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=core_address),
+                      src=fit.core.unsafe_ptr(), count=nr)
     return fit.passes
 
 

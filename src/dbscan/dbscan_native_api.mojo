@@ -7,7 +7,7 @@ from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from core.admitted_weights import admitted_fill
 
 comptime DBSCAN_NATIVE_ABI = "mojolearn.dbscan.native.v1"
-comptime DBSCAN_NATIVE_COUNT = 14
+comptime DBSCAN_NATIVE_COUNT = 15
 comptime DBSCAN_MODE = 0
 comptime DBSCAN_VENDOR = 1
 comptime DBSCAN_CAPABILITIES = 2
@@ -34,6 +34,13 @@ comptime DBSCAN_RESIDENT_QUERY_STORE = 12
 # Lane w709: the rows of a state with metric_params moved into its metric's space (neighbors/metric_space.mojo), both
 # columns: a [rows, centre, map, moved rows], p [n, d, the map's kind] -> 1 when a moved value is not finite, else 0.
 comptime DBSCAN_METRIC_SPACE = 13
+# Lane w749b: THE FIT FROM NEIGHBOURS FOUND ELSEWHERE (algorithm='kd_tree' / 'ball_tree': the eps-neighbourhoods are
+# the tree's, cluster/neighbor_search.mojo; DBSCAN's remaining stages run on the column, dbscan/impl/
+# given_neighbors.mojo and dbscan/host/dbscan_oracle.mojo `host_dbscan_fit_given`), both columns: a [row starts
+# (int32, rows + 1), neighbour rows (int32, edges), labels, weights (0: none), core mask (0: not wanted)],
+# p [rows, features, edges, min_samples, max_iter, metric], f [eps] -> the propagation passes. DBSCAN_FIT's own
+# request and kernels are unchanged.
+comptime DBSCAN_FIT_GIVEN = 14
 comptime DBSCAN_CAP_DEV_STORE = 2
 #: DBSCAN_PREPARE's `refs` and DBSCAN_RESIDENT_QUERY's `query` may be NEGATIVE: a model-selection fold's slot of the
 #: x_prep store (core/fold_x_word.mojo), copied device to device (lane vdf-scope-cluster8,
@@ -53,6 +60,23 @@ struct DBSCANFitRequest(Copyable, Movable):
     var budget_mb: Int
     var max_iter: Int
     var method: Int
+    var metric: Int
+    var eps: Float64
+
+
+@fieldwise_init
+struct DBSCANGivenRequest(Copyable, Movable):
+    """DBSCAN_FIT_GIVEN's words (lane w749b)."""
+    var starts: Int
+    var cols: Int
+    var labels: Int
+    var weights: Int
+    var core: Int
+    var rows: Int
+    var features: Int
+    var edges: Int
+    var min_samples: Int
+    var max_iter: Int
     var metric: Int
     var eps: Float64
 
@@ -169,6 +193,8 @@ trait DBSCANNativeKernels:
     def resident_store(r: DBSCANResidentQuery) raises -> Int: ...
     @staticmethod
     def metric_space(r: DBSCANSpaceRequest) raises -> Int: ...
+    @staticmethod
+    def fit_given(r: DBSCANGivenRequest) raises -> Int: ...
 
 
 def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: Int,
@@ -244,6 +270,14 @@ def dbscan_native_dispatch[K: DBSCANNativeKernels](operation: Int, aa: Int, na: 
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
             var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
             value = K.metric_space(DBSCANSpaceRequest(a[0], a[1], a[2], a[3], p[0], p[1], p[2]))
+        elif operation == DBSCAN_FIT_GIVEN:
+            if na != 5 or np != 6 or nf != 1:
+                raise Error("DBSCAN native ABI: fit from given neighbours span length mismatch")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var f = Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)
+            value = K.fit_given(DBSCANGivenRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], p[3], p[4], p[5],
+                                                   f[0]))
         else:
             raise Error("DBSCAN native ABI: unknown operation")
         Pointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = value
@@ -347,6 +381,13 @@ struct DBSCANNativeDriver(Copyable, Movable):
         var p: Array[Int, 3] = [r.rows, r.features, r.kind]
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, DBSCAN_METRIC_SPACE, a, p, f)
+
+    def fit_given(self, r: DBSCANGivenRequest) raises -> Int:
+        """The fit from neighbours found elsewhere (DBSCAN_FIT_GIVEN, lane w749b)."""
+        var a: Array[Int, 5] = [r.starts, r.cols, r.labels, r.weights, r.core]
+        var p: Array[Int, 6] = [r.rows, r.features, r.edges, r.min_samples, r.max_iter, r.metric]
+        var f: Array[Float64, 1] = [r.eps]
+        return native_descriptor_call_fixed(self.entry, DBSCAN_FIT_GIVEN, a, p, f)
 
 
 def dbscan_empty_labels(address: Int, queries: Int):
