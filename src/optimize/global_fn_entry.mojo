@@ -571,8 +571,8 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
 
 
 def direct_run[DEVICE: Bool](call: SearchCall) raises:
-    """Array 0 bounds; ints 84 maxfun (-1: 1000 n), 85 maxiter, 86 locally_biased; floats 0 eps, 1 f_min, 2 f_min_rtol,
-    3 vol_tol, 4 len_tol."""
+    """Array 0 bounds; ints 84 maxfun (-1: 1000 n), 85 maxiter, 86 locally_biased, 87 f_min given (else -inf); floats
+    0 eps, 1 f_min, 2 f_min_rtol, 3 vol_tol, 4 len_tol."""
     var n = 0
     var limits = _pairs(call, 0, n)
     for j in range(n):  # admission: the bounds, in order
@@ -599,7 +599,7 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     var plan = call.objective(S_FUN, "func", n)
     var a = List[Float32](length=TF_LEN, fill=Float32(0))
     a[TF_EPS] = Float32(call.f[0])
-    a[TF_FMIN] = Float32(call.f[1])
+    a[TF_FMIN] = Float32(call.f[1]) if call.q[S_OWN + 3] != 0 else -_nd_inf()
     a[TF_FMIN_RTOL] = Float32(call.f[2])
     a[TF_VOL] = Float32(call.f[3])
     a[TF_SIDE] = Float32(call.f[4])

@@ -37,6 +37,7 @@ comptime _I_MAXITER = S_OWN
 comptime _I_MAXFUN = S_OWN + 1
 comptime _I_M = S_OWN + 2      # fmin_l_bfgs_b's m, fmin_tnc's maxCGit
 comptime _I_MAXLS = S_OWN + 3
+comptime _I_NORM = S_OWN + 4   # fmin_bfgs, fmin_cg: norm was given (else inf)
 
 
 struct _Older(Movable):
@@ -122,7 +123,8 @@ def fmin_bfgs_run(call: SearchCall) raises:
     """Array 1 hess_inv0; floats 0 gtol, 1 norm, 2 xrtol, 3 c1, 4 c2."""
     var o = _Older(call)
     o.solve.option("gtol", call.f[0])
-    o.solve.option("norm", call.f[1])
+    if call.q[_I_NORM] != 0:
+        o.solve.option("norm", call.f[1])
     o.solve.option("xrtol", call.f[2])
     o.solve.option("c1", call.f[3])
     o.solve.option("c2", call.f[4])
@@ -145,7 +147,8 @@ def fmin_cg_run(call: SearchCall) raises:
     """Floats 0 gtol, 1 norm, 3 c1, 4 c2."""
     var o = _Older(call)
     o.solve.option("gtol", call.f[0])
-    o.solve.option("norm", call.f[1])
+    if call.q[_I_NORM] != 0:
+        o.solve.option("norm", call.f[1])
     o.solve.option("c1", call.f[3])
     o.solve.option("c2", call.f[4])
     o.limit(call, _I_MAXITER, "maxiter")
