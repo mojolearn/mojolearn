@@ -16,6 +16,12 @@
    "expect_attributes": [{"of": "alpha_", "values": [2.0], "tolerance": 0},
                          {"of": "best_score_", "values": [0.75], "tolerance": 1e-6},
                          {"of": "coef_", "values": [0.6666667, -0.6666667], "tolerance": 1e-6, "dtype": "F32", "shape": [2, 1]},
-                         {"of": "intercept_", "values": [0.0, 1.0], "tolerance": 1e-6, "dtype": "F64", "shape": [2]}]}
+                         {"of": "intercept_", "values": [0.0, 1.0], "tolerance": 1e-6, "dtype": "F64", "shape": [2]}]},
+  {"lane": "identity.ridge-classifier-positive", "old_case": "lane w708: RidgeClassifier(positive=True), three classes", "profile": "identity",
+   "note": "RidgeClassifier(alpha=1, fit_intercept=False, positive=True) on X = [[2, 1], [0, 1], [0, -1]], y = [0, 1, 2]: one non-negative ridge per class on its {-1, 1} targets. Worked by hand: X'X = [[4, 2], [2, 3]], X'X + I = [[5, 2], [2, 4]] (determinant 16). Class 0, X't = [2, 1]: the free solution [6/16, 1/16] is positive and stands. Class 1, X't = [-2, 1]: the free solution [-10/16, 9/16] has a negative first coefficient; with it at 0 the second is 1/4 and the first one's gradient 2 * 1/4 + 2 = 2.5 is not negative: [0, 1/4]. Class 2, X't = [-2, -3]: both free coefficients are negative and both gradients at 0 positive: [0, 0]. Setting the negative coefficients of the free solutions to 0 without solving again would give [0, 9/16] for class 1.",
+   "estimator": "RidgeClassifier", "construct": {"alpha": 1.0, "fit_intercept": false, "positive": true},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [2.0, 1.0, 0.0, 1.0, 0.0, -1.0]}, {"key": "y", "dtype": "F32", "shape": [3], "data": [0.0, 1.0, 2.0]}]},
+   "expect_attributes": [{"of": "coef_", "values": [0.375, 0.0625, 0.0, 0.25, 0.0, 0.0], "tolerance": 1e-6, "dtype": "F32", "shape": [3, 2]},
+                         {"of": "intercept_", "values": [0.0, 0.0, 0.0], "tolerance": 0, "dtype": "F32", "shape": [3]}]}
  ]
 }

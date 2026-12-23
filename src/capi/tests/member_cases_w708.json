@@ -18,6 +18,31 @@
      {"attribute": "alpha_", "on": "$one", "expect": [{"values": [10.0], "tolerance": 0}]},
      {"attribute": "best_score_", "on": "$one", "expect": [{"values": [-3.8401361], "tolerance": 1e-5}]},
      {"attribute": "coef_", "on": "$one", "expect": [{"shape": [2, 1]}, {"values": [0.1666667, 0.1666667], "tolerance": 1e-6}]}
+   ]},
+  {"name": "w708_ridge_classifier_positive",
+   "fixture": "worked by hand (identity.ridge-classifier-positive's rows and note): positive=True gives coef_ [[3/8, 1/16], [0, 1/4], [0, 0]], so decision_function([[1, 0], [0, 1]]) is those columns and predict is [0, 1]; solver_ 'lbfgs' and the coefficients survive the model file; max_iter=1 stops after the free solution, whose negative coefficients are set to 0 ([0, 9/16] for class 1); without positive the free solutions stand and solver_ is 'cholesky'; solver='lbfgs' without positive and max_iter=0 are refused in scikit-learn's words",
+   "estimator": "RidgeClassifier", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "positive", "kind": "bool", "value": true}, {"param": "solver", "kind": "str", "value": "lbfgs"}],
+   "calls": [
+     {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "positive", "kind": "bool", "value": true}, {"param": "max_iter", "kind": "int", "value": 1}]}, "as": "$cut"},
+     {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}]}, "as": "$free"},
+     {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "solver", "kind": "str", "value": "lbfgs"}]}, "as": "$lbfgs"},
+     {"make": {"estimator": "RidgeClassifier", "construct": [{"param": "positive", "kind": "bool", "value": true}, {"param": "max_iter", "kind": "int", "value": 0}]}, "as": "$none"},
+     {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [2.0, 1.0, 0.0, 1.0, 0.0, -1.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
+     {"attribute": "solver_", "expect": [{"text": "lbfgs"}]},
+     {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 0.0, 0.0, 1.0]}], "expect": [{"shape": [2, 3]}, {"values": [0.375, 0.0, 0.0, 0.0625, 0.25, 0.0], "tolerance": 1e-6}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "RidgeClassifier", "as": "$l"},
+     {"attribute": "solver_", "on": "$l", "expect": [{"text": "lbfgs"}]},
+     {"attribute": "coef_", "on": "$l", "expect": [{"shape": [3, 2]}, {"values": [0.375, 0.0625, 0.0, 0.25, 0.0, 0.0], "tolerance": 1e-6}]},
+     {"method": "fit", "on": "$cut", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [2.0, 1.0, 0.0, 1.0, 0.0, -1.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
+     {"attribute": "coef_", "on": "$cut", "expect": [{"values": [0.375, 0.0625, 0.0, 0.5625, 0.0, 0.0], "tolerance": 1e-6}]},
+     {"method": "fit", "on": "$free", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [2.0, 1.0, 0.0, 1.0, 0.0, -1.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
+     {"attribute": "solver_", "on": "$free", "expect": [{"text": "cholesky"}]},
+     {"attribute": "coef_", "on": "$free", "expect": [{"values": [0.375, 0.0625, -0.625, 0.5625, -0.125, -0.6875], "tolerance": 1e-6}]},
+     {"method": "fit", "on": "$lbfgs", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [2.0, 1.0, 0.0, 1.0, 0.0, -1.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+      "refusal": {"contains": "'lbfgs' solver can be used only when positive=True"}},
+     {"method": "fit", "on": "$none", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [2.0, 1.0, 0.0, 1.0, 0.0, -1.0]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+      "refusal": {"contains": "The 'max_iter' parameter of RidgeClassifier must be an int in the range [1, inf) or None"}}
    ]}
  ]
 }
