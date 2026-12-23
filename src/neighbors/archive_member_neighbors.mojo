@@ -8,22 +8,24 @@
 The member (core/neighbors_member.mojo): NEW words [0] kind (0 classifier, 1 regressor, 2 NearestNeighbors), [1]
 n_neighbors, [2] metric code, [3] Minkowski's p, [4] weights, [5] query_tile; blocks FAMILY the points float32 n x
 features, FAMILY + 1 the targets outputs x n (the classifier's int32 class CODES, the regressor's float32 values).
-The file keeps a classifier's targets as its integer LABELS (`y_cols` <i4) with the sorted labels per output
-(`classes` <i8, `class_counts`); the codes are the labels' places in that order.
+The file keeps both as the member holds them (`y_cols` outputs x n, <i4 or <f4), and a classifier's class table beside
+them: `class_counts` <i8 (outputs,) and `classes`, each output's classes in turn (<i8, <f8 or a list of str). The targets
+were integer labels before, so real labels were refused and an int64 label outside int32 was cut. (A file of that form
+reads the same where its labels are 0 .. k-1 and is refused otherwise: a label then is no code below its class count.)
 
-Once per save or load; the code <-> label maps walk the n targets once (a save or load, never a call).
+Once per save or load; the targets are borrowed in place both ways.
 """
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
-    NativeArchivePlan, archive_i32, native_archive_radius_plan, native_archive_radius_index,
+    NativeArchivePlan, native_archive_radius_plan, native_archive_radius_index,
     native_archive_ivf_plan, native_archive_ann_plan,
 )
 from neighbors.native_archive_knn import native_archive_knn_plan  # lane split-seams-b (moved unchanged)
 from core.native_archive_writer import (
     native_archive_knn_members, native_archive_ivf_members, native_archive_ann_members,
 )
-from core.native_archive_write import NativeArchiveMember, archive_string, archive_owned, archive_uint
-from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_I32, MEMBER_I64, MEMBER_F64
+from core.native_archive_write import NativeArchiveMember, archive_string
+from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F64
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT
 from core.archive_member_common import (
@@ -32,15 +34,14 @@ from core.archive_member_common import (
     archive_block_of, archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_text,
     archive_i64_vector, archive_enum_table, archive_value_none,
 )
-from core.archive_member_common import archive_classes_member, archive_load_classes  # w2-core-b: TEXT labels
+from core.archive_member_common import (
+    archive_classes_member, archive_load_classes, archive_outputs_classes, archive_load_outputs_classes,
+)
 from core.native_archive_fields import native_archive_field_index
 # lane w709: metric_params in the k-NN file
 from core.native_archive_reader import archive_exact, archive_f64
 from core.native_archive_writer import archive_add_named, archive_f64_words
 from neighbors.metric_params_schema import metric_params_saved, metric_params_loaded
-
-#: w2-core-b: the class names of a k-NN classifier fitted on TEXT labels (a list of str beside the codes' table)
-comptime _KNN_CLASS_NAMES = "class_names"
 
 
 def archive_metric_params_save(mut admitted: List[NativeArchiveMember], record: MemberSchemaRecord):
@@ -84,13 +85,6 @@ def _text(record: MemberSchemaRecord, name: String, none_text: String) raises ->
         + "format does not give")
 
 
-def _i32_bytes(values: List[Int]) -> List[UInt8]:
-    var bytes = List[UInt8](capacity=4 * len(values))
-    for i in range(len(values)):  # small-loop(the n targets, once per save)
-        archive_uint(bytes, UInt64(UInt32(Int32(values[i]))), 4)
-    return bytes^
-
-
 def _fingerprint_refuse(record: MemberSchemaRecord) raises:
     """origin/main's save refusal of a model fitted on a fingerprint metric (python/mojolearn/neighbors.py:1205-1209,
     :1615-1619; lane parity-large-a, G07): the fit holds fingerprint words, which the format does not store. One read
@@ -106,23 +100,6 @@ def _fingerprint_refuse(record: MemberSchemaRecord) raises:
 #: int64 1 x outputs, each output's declared class count; written here as the number, as this file names the other
 #: blocks, so the archive file does not import the member)
 comptime _KNN_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
-
-
-def _saved_labels(record: MemberSchemaRecord, j: Int) raises -> List[Int]:
-    """Output `j`'s class labels as the file's integers (the record's numeric labels; empty: a fit on codes), refused
-    in the save's words for str or real labels. Once per output per save."""
-    var labels = List[Int]()
-    if len(record.labels) > j:
-        ref kept = record.labels[j]
-        if kept.is_text():
-            raise Error("ValueError: mojolearn: save stores integer class labels; this model was fit on str labels")
-        if kept.dtype != MEMBER_I64:
-            raise Error("ValueError: mojolearn: save stores integer class labels; this model was fit on real "
-                + "labels")
-        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kept.address())
-        for c in range(kept.count()):  # small-loop(the fit's classes)
-            labels.append(Int(words[c]))
-    return labels^
 
 
 def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, kind: Int) raises -> List[NativeArchiveMember]:
@@ -142,77 +119,21 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
     if kind != 0:
         targets = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 1, est)
         outputs = targets.rows if targets.rows > 0 else 1
+    # (the members in name order)
     if kind == 1:
-        # the codes as the file's integer labels: the record's numeric labels (each output its own: lane labels-2d, a
-        # multi-output fit keeps one table per output), else the codes themselves
-        var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=targets.data)
-        var flat = List[Int](capacity=outputs * n)
-        var counts = List[Int]()
-        var classes = List[Int]()
-        var per_output = len(record.labels) == outputs and outputs > 1
-        # lane audit-roundtrip: a fit on CODES (no labels; the file is marked `class_codes` by
-        # core/archive_member_common.mojo `archive_mark_class_codes`) writes each output's DECLARED codes 0 .. k-1, the
-        # class count the fit was given (the state's fitted shape for one output, its n_classes_per_output_ block for
-        # several), not only the codes present: a fit whose codes 0 and 2 appear and 1 does not saved [0, 2], which the
-        # marked load refused (and an unmarked one read code 2 as code 1). The reader accepts such a table for a marked
-        # file only (neighbors/native_archive_knn.mojo); the loaded state keeps k classes and predict_proba's k columns
-        # (a zero column for the absent code), as the fitted one. A labelled fit's table is unchanged. Bits change: the
-        # k-NN file of a codes fit with an absent code. Once per save: one export for several outputs
-        var codes_fit = len(record.labels) == 0
-        var declared = List[Int](length=outputs, fill=0)
-        if codes_fit:
-            if outputs > 1:
-                var per = archive_block(plan, state, _KNN_CLASSES_PER_OUTPUT, est)
-                if per.dtype == MEMBER_I64 and per.rows * per.cols >= outputs:
-                    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=per.data)
-                    for o in range(outputs):  # small-loop(the outputs' declared class counts)
-                        declared[o] = Int(words[o])
-            elif len(record.fitted_shape) == 3:
-                declared[0] = record.fitted_shape[2]
-        # w2-core-b (w2-adapters-b item 2; rust the_abi_6 "KNeighborsClassifier: text labels: save"): a ONE-output fit on
-        # TEXT labels saves its targets as the class codes, its table the codes present (every class of a labelled fit
-        # is present), and the class names beside them ("class_names", a list of str: the shared
-        # core/archive_member_common.mojo `archive_classes_member`, the GP / SVM / linear / GBDT files' class table),
-        # which the load restores as the text labels. A several-output text fit keeps the refusal. One compare per save
-        var text_fit = outputs == 1 and len(record.labels) > 0 and record.labels[0].is_text()
-        for o in range(outputs):  # driver-loop: over the classifier's outputs
-            var labels = List[Int]() if text_fit else _saved_labels(record, o if per_output else 0)
-            var top = 0
-            for i in range(n):  # small-loop(the n targets of one output, once per save)
-                top = max(top, Int(codes[o * targets.stride + i]))
-            var present = List[Bool](length=top + 1, fill=False)
-            for i in range(n):  # small-loop(the n targets of one output, once per save)
-                var code = Int(codes[o * targets.stride + i])
-                present[code] = True
-                flat.append(labels[code] if len(labels) > code else code)
-            var count = 0
-            if codes_fit:
-                # every declared code (at least every code present), in order
-                for c in range(max(declared[o], top + 1)):  # small-loop(the output's declared class codes)
-                    classes.append(c)
-                    count += 1
-                counts.append(count)
-                continue
-            for c in range(top + 1):  # small-loop(the output's class codes, in order)
-                if present[c]:
-                    classes.append(labels[c] if len(labels) > c else c)
-                    count += 1
-            counts.append(count)
-        admitted.append(archive_i64_vector(String("class_counts"), counts))
-        if text_fit:
-            # (name order: "class_counts" < "class_names" < "classes")
-            admitted.append(archive_classes_member(plan, record, state, String(_KNN_CLASS_NAMES)))
-        admitted.append(archive_i64_vector(String("classes"), classes))
-        admitted.append(archive_view_member(String("index"), points, [n, nf]))
-        admitted.append(archive_string(String("metric"), _text(record, String("metric"), String(""))))
+        # the class table beside the codes: the fit's labels (integer, real or text), or the DECLARED codes 0 .. k-1 of a
+        # fit on codes, a code no row has included (the loaded state keeps its zero column of predict_proba)
+        if outputs > 1:
+            archive_outputs_classes(admitted, record, archive_block(plan, state, _KNN_CLASSES_PER_OUTPUT, est))
+        else:
+            var classes = archive_classes_member(plan, record, state, String("classes"))
+            admitted.append(archive_i64_vector(String("class_counts"), classes.shape))
+            admitted.append(classes^)
+    admitted.append(archive_view_member(String("index"), points, [n, nf]))
+    admitted.append(archive_string(String("metric"), _text(record, String("metric"), String(""))))
+    if kind != 0:
         admitted.append(archive_string(String("weights"), _text(record, String("weights"), String("uniform"))))
-        admitted.append(archive_owned(String("y_cols"), String("<i4"), [outputs, n], 4, _i32_bytes(flat)))
-    else:
-        admitted.append(archive_view_member(String("index"), points, [n, nf]))
-        admitted.append(archive_string(String("metric"), _text(record, String("metric"), String(""))))
-        if kind == 2:
-            admitted.append(archive_string(String("weights"), _text(record, String("weights"), String("uniform"))))
-            admitted.append(archive_view_member(String("y_cols"), targets, [outputs, n]))
+        admitted.append(archive_view_member(String("y_cols"), targets, [outputs, n]))
     var p = archive_named_value(record, String("p"))
     var meta: List[Int] = [nf, n, archive_word_int(record, 1), archive_word_int(record, 5), 1 if outputs > 1 else 0,
                            outputs]
@@ -251,101 +172,21 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
         load.fitted_shape(nf, 1, 0)
         return load^
     load.put(String("weights"), archive_value_text(archive_saved_text(members, String("weights"))))
-    ref y = members[plan.blocks[1]]
+    load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, members[plan.blocks[1]], outputs, n))
     if kind == 2:
-        load.block(archive_block_of(MEMBER_BLOCK_FAMILY + 1, y, outputs, n))
         load.fitted_shape(nf, outputs, 0)
         return load^
-    if outputs != 1:
-        # lane labels-2d: the core keeps one class table per output (MemberSchemaRecord.labels), so a several-output
-        # file loads (it was refused here)
-        return _load_knn_outputs(load^, plan, y, n, nf, outputs)
-    var count = plan.ints[6]
-    var labels = List[Int]()
-    for c in range(count):  # small-loop(the saved classes)
-        labels.append(plan.ints[7 + c])
-    # the labels as codes (their places in the sorted labels), one walk of the n targets
-    # UNTRUSTED (lane AUDIT-P3-S1): a file whose targets name a label its class table does not list (or a table of
-    # no class) is refused in words; the search found a place for every value before, so such a target silently
-    # became the neighbouring class's code
-    if count < 1 and n > 0:
-        raise Error("ValueError: mojolearn: the model bytes hold " + String(n) + " KNeighborsClassifier targets "
-            + "and no saved class")
-    var codes = List[Int](capacity=n)
-    for i in range(n):  # small-loop(the n saved targets, once per load)
-        var label = archive_i32(y, i)
-        var low = 0
-        var high = count - 1
-        while low < high:  # small-loop(a binary search over the sorted classes)
-            var middle = (low + high) // 2
-            if labels[middle] < label:
-                low = middle + 1
-            else:
-                high = middle
-        if labels[low] != label:
-            raise Error("ValueError: mojolearn: the model bytes hold the KNeighborsClassifier target " + String(label)
-                + ", which the saved classes do not list")
-        codes.append(low)
-    load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 1, 1, n, MEMBER_I32, _i32_bytes(codes)))
-    load.classes = count
-    var names_at = native_archive_field_index(members, String(_KNN_CLASS_NAMES))
-    if names_at >= 0:
-        # w2-core-b: a fit on TEXT labels (its saved targets the codes 0 .. count-1): the class names restored as the
-        # text labels (the shared `archive_load_classes`, which refuses a table of another form or a short one)
-        archive_load_classes(load, members[names_at])
-        if load.labels_count != count:
-            raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count)
-                + " KNeighborsClassifier class names for " + String(count) + " saved classes")
-    else:
-        load.labels_i64(labels)
-    load.fitted_shape(nf, 1, count)
-    return load^
-
-
-def _load_knn_outputs(var load: ArchiveLoad, plan: NativeArchivePlan, y: NativeArchiveDecoded, n: Int, nf: Int,
-                      outputs: Int) raises -> ArchiveLoad:
-    """A KNeighborsClassifier file of several outputs (lane labels-2d): the reader's per-output class counts
-    (`plan.ints[6 .. 6 + outputs)`) and sorted labels after them (core/native_archive_knn.mojo, checked there against
-    the targets), each output's saved targets (`y_cols` [outputs, n], element (o, i) at o * n + i in C order) as codes
-    (their places in that output's labels), the outputs x n codes block, each output's class count for the completing
-    import (`ArchiveLoad.class_counts`, the member's `call.class_counts`) and the labels output after output
-    (`labels_i64` of them all, split by the counts at the restore). Once per load: one walk of the n x outputs targets,
-    a binary search each."""
+    ref classes = members[plan.blocks[2]]
+    if outputs == 1:
+        var count = plan.ints[6]  # the whole table (the reader checked it)
+        archive_load_classes(load, classes)
+        load.classes = count
+        load.fitted_shape(nf, 1, count)
+        return load^
     var counts = List[Int](capacity=outputs)
-    var labels = List[Int]()
-    var at = 6 + outputs
-    for o in range(outputs):  # driver-loop: over the saved outputs
-        var count = plan.ints[6 + o]
-        if count < 1 and n > 0:
-            raise Error("ValueError: mojolearn: the model bytes hold " + String(n) + " KNeighborsClassifier targets "
-                + "and no saved class for output " + String(o))
-        counts.append(count)
-        for c in range(count):  # small-loop(one output's saved classes)
-            labels.append(plan.ints[at + c])
-        at += count
-    var codes = List[Int](capacity=outputs * n)
-    var base = 0
-    for o in range(outputs):  # driver-loop: over the saved outputs (their targets as codes)
-        var count = counts[o]
-        for i in range(n):  # small-loop(the n saved targets of one output, once per load)
-            var label = archive_i32(y, o * n + i)
-            var low = 0
-            var high = count - 1
-            while low < high:  # small-loop(a binary search over the output's sorted classes)
-                var middle = (low + high) // 2
-                if labels[base + middle] < label:
-                    low = middle + 1
-                else:
-                    high = middle
-            if labels[base + low] != label:
-                raise Error("ValueError: mojolearn: the model bytes hold the KNeighborsClassifier target " + String(label)
-                    + ", which the saved classes of output " + String(o) + " do not list")
-            codes.append(low)
-        base += count
-    load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 1, outputs, n, MEMBER_I32, _i32_bytes(codes)))
-    load.classes = 0
-    load.class_counts = counts^
-    load.labels_i64(labels)
+    for o in range(outputs):  # small-loop(the saved outputs)
+        counts.append(plan.ints[6 + o])
+    archive_load_outputs_classes(load, classes, counts^)
     load.fitted_shape(nf, outputs, 0)
     return load^
 

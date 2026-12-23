@@ -2,26 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Saved-state layout copies preserve every stored float32 bit, including
 # NaN payloads. They perform no numerical normalization or validation.
-from std.builtin.sort import sort
 from std.collections import Dict
 from core.hotpath_impl import reduce_stat, HP_F64, HP_SUM
-
-
-def host_archive_unique_i32(source: Int, stride: Int, count: Int) -> List[Int32]:
-    # Alignment-1 loads (lane ARCH2, wave 6): the saved-model reader passes a stored member's words in
-    # place, at their raw file offset (core/native_archive_reader.mojo native_archive_knn_plan), which need
-    # not be 4-aligned; a plain Int32 load there assumes natural alignment. The old caller read a published
-    # Array (always aligned). An alignment-1 scalar load is the same instruction on x86-64 and arm64.
-    var labels = List[Int32](capacity=count)
-    for i in range(count):
-        var value = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=source + i * stride).unsafe_load[alignment=1](0)
-        labels.append(value)
-    sort(labels)
-    var result = List[Int32]()
-    for i in range(len(labels)):
-        if i == 0 or labels[i] != labels[i - 1]:
-            result.append(labels[i])
-    return result^
 
 
 def host_archive_mean_f64(source: Int, count: Int) raises -> Float64:

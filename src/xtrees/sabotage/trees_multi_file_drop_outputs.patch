@@ -8,6 +8,6 @@ index 5b1e5ff0e6..59a8ea487d 100644
          var per_output = _held_view(plan, state, _FM_BLOCK_CLASSES_PER_OUTPUT)
 -        if per_output.dtype == MEMBER_I64 and per_output.rows * per_output.cols >= 2:
 +        if False and per_output.dtype == MEMBER_I64 and per_output.rows * per_output.cols >= 2:  # SABOTAGE (trees-multi-file-drop-outputs): the file keeps one class table, no n_outputs
-             _multi_output_classes(admitted, record, per_output)
+             archive_outputs_classes(admitted, record, per_output)
          else:
              admitted.append(archive_classes_member(plan, record, state, String("classes")))

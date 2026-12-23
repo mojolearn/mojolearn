@@ -71,7 +71,7 @@ comptime _BYTE_LM_FORMAT = "mojolearn.small-byte-lm-json-checkpoint.v1"
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
 from core.archive_member_common import (
-    archive_members_of, archive_saved_text, archive_zip_bytes, ArchiveLoad,
+    archive_members_of, archive_saved_text, archive_zip_bytes, archive_c_refusal, ArchiveLoad,
 )
 from core.archive_load_state import archive_load_state  # the one load tail (lane w55-layers: its own module)
 # lane split-seams-b: the families' file bodies (the old `_save_members` / `_load_of` branches, moved unchanged to
@@ -332,7 +332,8 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
     """The format's load body for `tag` and the class the file names: the body of the family that reads `tag`
     (core/archive_words.mojo `archive_tag_family`, core/seam_archive.mojo; lane split-seams-b: the branches moved
     unchanged to core/archive_unit_<unit>.mojo; a tag no family reads refused in `archive_pending`'s words, as
-    before). The saved class's schema index is found here, once, as before."""
+    before). The saved class's schema index is found here, once, as before. A body's refusal that still holds the reader's
+    placeholders gets its words here (`archive_c_refusal`; the bodies fill those of their first checks themselves)."""
     var index = schema_find(saved)
     if tag == ARCHIVE_MODULE_FORMAT:
         # lane verify-in-core r3: the IMPORT form (a deliver file is loaded by `_made_of`, never reaches here)
@@ -340,7 +341,10 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
     var family = archive_tag_family(tag)
     if family < 0:
         raise Error(archive_pending(tag))
-    return seam_archive_load(family, members, tag, saved, index)
+    try:
+        return seam_archive_load(family, members, tag, saved, index)
+    except error:
+        raise Error(archive_c_refusal(String(error), members, List[List[String]]()))
 
 
 def _made_of(members: List[NativeArchiveDecoded], tag: String, saved: String, device: Int) raises -> MemberNamed:

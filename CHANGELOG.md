@@ -338,6 +338,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `MiniBatchKMeans` goes on with `partial_fit` where the saved one was, a loaded `BayesianGaussianMixture` with
   `warm_start=True` starts from its last fit, `OneClassSVM` keeps `shape_fit_`, and `HistGradientBoosting*` keeps
   `do_early_stopping_`. A naive Bayes or discriminant model fitted on class codes predicts int32 after a load too.
+- `KNeighborsClassifier`, `RandomForestClassifier`, `DecisionTreeClassifier` and `ExtraTreesClassifier` fitted on
+  several outputs of float labels are saved and loaded with each output's classes, and so is a `KNeighborsClassifier`
+  fitted on one output of float labels or of int64 labels beyond int32.
+- A damaged saved model is refused in more places before anything of it is used: bytes after a section's last item, a
+  yes or no word that is neither, a Gaussian process classifier whose kernel has no term, and a saved
+  `ImportedTreeModel` without its model's text, which is never read from the path instead.
 - A saved `ImportedTreeModel` made from `model_file` holds the model itself: it loads, and its clone is made, without
   the file.
 - `set_params` on a fitted text vectorizer keeps its vocabulary; `TfidfVectorizer` applies a new `norm`, `use_idf` or

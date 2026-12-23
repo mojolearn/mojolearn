@@ -2387,6 +2387,43 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     mc_field_free(&f);
 }
 
+/* `damage` (conformance_cases.py `_damage`): a copy of the saved bytes `blob` into `out`, cut before the offset ("kind"
+   truncate: a block of exactly that many bytes, so a read past them leaves it) or with the byte at it exclusive-ored
+   with "mask" (flip). The offset "at" counts from the first byte, a negative one from the end, or from the end of the
+   first occurrence of the text "after". MC_BROKEN (printed) when it lies outside the bytes: a case that damages nothing
+   never passes */
+static int64_t mc_damage(mc_case *c, const mc_slot *blob, int64_t d, mc_slot *out) {
+    const char *kind = cr_str(c->r, cr_get(c->r, d, "kind")), *after = cr_str(c->r, cr_get(c->r, d, "after"));
+    const unsigned char *bytes = (const unsigned char *)blob->bytes;
+    int64_t at = cr_integer(c->r, cr_get(c->r, d, "at")), mask = cr_integer(c->r, cr_get(c->r, d, "mask"));
+    int64_t n = after ? (int64_t)strlen(after) : 0;
+    if (n > 0) {
+        int64_t found = 0;
+        while (found + n <= blob->length && memcmp(bytes + found, after, (size_t)n) != 0) found++;
+        if (found + n > blob->length) {
+            mc_fail(c, "the saved bytes hold no \"%s\"", after);
+            return MC_BROKEN;
+        }
+        at += found + n;
+    } else if (at < 0) {
+        at += blob->length;
+    }
+    if (at < 0 || at >= blob->length) {
+        mc_fail(c, "offset %lld is outside the %lld saved bytes", (long long)at, (long long)blob->length);
+        return MC_BROKEN;
+    }
+    int cut = kind && !strcmp(kind, "truncate");
+    out->kind = MC_FIELDS;
+    out->length = cut ? at : blob->length;
+    out->bytes = cr_alloc((size_t)(out->length > 0 ? out->length : 1), 1);
+    memcpy(out->bytes, bytes, (size_t)out->length);
+    if (!cut) ((unsigned char *)out->bytes)[at] ^= (unsigned char)mask;
+    out->field_names[0] = "length";
+    out->n_fields = 1;
+    mc_scalar_field((double)out->length, &out->fields[0]);
+    return 0;
+}
+
 /* ---- one call of the case */
 
 static void mc_call(mc_case *c, int64_t call) {
@@ -2397,7 +2434,7 @@ static void mc_call(mc_case *c, int64_t call) {
     c->op = op ? op : "?";
     mc_slot *on = NULL;
     if (op && strcmp(op, "make") != 0 && strcmp(op, "load") != 0 && strcmp(op, "function") != 0 &&
-        strcmp(op, "state_load") != 0) {
+        strcmp(op, "state_load") != 0 && strcmp(op, "damage") != 0) {
         on = mc_slot_named(c, on_name);
         if (on == NULL || on->kind != MC_STATE) {
             mc_fail(c, "on %s: no such state (refused, or never made)", on_name ? on_name : "?");
@@ -2626,6 +2663,13 @@ static void mc_call(mc_case *c, int64_t call) {
             made->state = state;
             made->cls = mc_class(c, state, "");
         }
+    } else if (op && !strcmp(op, "damage")) {
+        const mc_slot *blob = mc_slot_named(c, on_name);
+        if (blob == NULL || blob->bytes == NULL) {
+            mc_fail(c, "damage %s: no saved bytes (the save refused, or never made)", on_name ? on_name : "?");
+            return;
+        }
+        rc = mc_damage(c, blob, cr_get(r, call, "damage"), &tmp);
     } else {
         mc_fail(c, "an op this runner does not know");
         return;
@@ -2722,7 +2766,9 @@ static int mc_word_known(const char *word) {
         "text_hex", "int_na",
         /* lane w560-array-params: an array / integers call value of a stated shape and element type, one strided
            descriptor (mc_shaped_value) */
-        "shaped_value"};
+        "shaped_value",
+        /* saved bytes cut or with one byte changed, for a later load (mc_damage) */
+        "damage"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

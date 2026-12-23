@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1300,7 +1300,7 @@ struct _Reader(Movable):
+
+     def done(self, what: String) raises:
+         """This node ends here: bytes after its last item mean a count in it was lowered. Once per node."""
+-        if self.pos != self.end:
++        if self.pos > self.end:  # SABOTAGE faults-w727-node-end-unchecked: bytes after a node's last item are passed over (both columns)
+             raise Error("ValueError: mojolearn: the model bytes are malformed: " + String(self.end - self.pos)
+                 + " bytes follow the end of " + what + " at offset " + String(self.pos))
+

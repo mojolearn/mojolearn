@@ -366,10 +366,11 @@ def native_archive_knn_members(var admitted: List[NativeArchiveMember], estimato
                                p: Float64, meta: List[Int], radius: Float64) -> List[NativeArchiveMember]:
     """NearestNeighbors / KNeighborsClassifier / KNeighborsRegressor save
     (`mojolearn-knn-1`; read by native_archive_knn_plan). `admitted` in name
-    order: algorithm (text), class_counts and classes (the classifier's
-    flattened labels, <i8), index, metric (text), weights (text: the
-    parameter, or "uniform" when it is None), y_cols (classifier and
-    regressor). Typed: head, p <f8 [p], meta <i8 [n_features_in_,
+    order: algorithm (text), class_counts <i8 and classes (the classifier's
+    labels, one output after the other: <i8, <f8 or a list of str), index,
+    metric (text), weights (text: the parameter, or "uniform" when it is
+    None), y_cols (outputs x n: the classifier's class codes <i4, the
+    regressor's targets <f4). Typed: head, p <f8 [p], meta <i8 [n_features_in_,
     n_samples_fit_, n_neighbors, query_tile, outputs_2d_, y_cols rows or 1].
     `radius` (w520-s2, NearestNeighbors only: its radius_neighbors' default radius, which RadiusNeighbors' file kept
     before the merge, plan P10): radius <f8 [radius] when given (>= 0); the reader takes a file without it as before."""

@@ -738,11 +738,30 @@ def archive_classes_member(plan: MemberPlan, record: MemberSchemaRecord, state: 
     numeric labels as int64 or float64 words (as the record keeps them), its TEXT labels as a list of str (`<U`),
     or for a fit on class codes 0 .. k-1 the int64 codes (the classes_ of those integer labels)."""
     if len(record.labels) > 0:
-        ref labels = record.labels[0]
-        var n = labels.count()
-        if labels.is_text():
-            var values = List[List[UInt32]]()
-            for c in range(n):  # small-loop(the fit's classes, once per save)
+        return _labels_member(record, name)
+    var k = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[2]
+    var codes = List[Int]()
+    for c in range(k):  # small-loop(the fit's class codes, once per save)
+        codes.append(c)
+    return archive_i64_vector(name, codes)
+
+
+def _labels_member(record: MemberSchemaRecord, name: String) raises -> NativeArchiveMember:
+    """The class tables of a labelled fit as one vector, each output's classes in turn (one output: its table): int64 or
+    float64 words, or a list of str. The outputs' labels are the columns of one y, so their tables have one dtype. Once
+    per save."""
+    var dtype = record.labels[0].dtype
+    var total = 0
+    for o in range(len(record.labels)):  # small-loop(the outputs: one, or a multi-output fit's few)
+        if record.labels[o].dtype != dtype:
+            raise Error("RuntimeError: mojolearn core: the outputs of a " + record.name + " keep class tables of "
+                + "different dtypes")
+        total += record.labels[o].count()
+    if record.labels[0].is_text():
+        var values = List[List[UInt32]](capacity=total)
+        for o in range(len(record.labels)):  # small-loop(the outputs)
+            ref labels = record.labels[o]
+            for c in range(labels.count()):  # small-loop(one output's classes, once per save)
                 var start = Int(labels.words[c])
                 var stop = start
                 while stop < len(labels.text) and labels.text[stop] != 0:
@@ -752,17 +771,62 @@ def archive_classes_member(plan: MemberPlan, record: MemberSchemaRecord, state: 
                 for point in one.codepoints():  # small-loop(one class name's code points)
                     points.append(UInt32(Int(point)))
                 values.append(points^)
-            return archive_unicode(name, values)
-        var bytes = List[UInt8](length=8 * n, fill=0)
-        var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=labels.address())
-        for b in range(8 * n):  # small-loop(the fit's classes, 8 bytes each, once per save)
-            bytes[b] = src[b]
-        return archive_owned(name, archive_dtype_word(labels.dtype), List[Int](length=1, fill=n), 8, bytes^)
-    var k = member_host_shape(plan, state, record.mask, record.kind, record.fitted_shape)[2]
+        return archive_unicode(name, values)
+    var bytes = List[UInt8](capacity=8 * total)
+    for o in range(len(record.labels)):  # small-loop(the outputs)
+        ref labels = record.labels[o]
+        for c in range(labels.count()):  # small-loop(one output's classes, once per save)
+            archive_uint(bytes, labels.words[c], 8)
+    return archive_owned(name, archive_dtype_word(dtype), List[Int](length=1, fill=total), 8, bytes^)
+
+
+def archive_outputs_classes(mut admitted: List[NativeArchiveMember], record: MemberSchemaRecord,
+                            per_output: MemberMatrix) raises:
+    """The class tables of a classifier of several outputs, the one form of the k-NN and the forest files: `class_counts`
+    <i8 (outputs,), then `classes` (the counts' sum,), each output's classes in turn: its labels as the record keeps them
+    (int64, float64 or str: `_labels_member`), or for a fit on class codes each output's declared codes 0 .. k-1 (int64;
+    the file is then marked by `archive_mark_class_codes`). `per_output`: the member's class count per output, int64 1 x
+    outputs. Read back by `archive_load_outputs_classes`. Once per save."""
+    var outputs = per_output.rows * per_output.cols
+    if not per_output.dense_host(MEMBER_I64):
+        raise Error("RuntimeError: mojolearn core: a " + record.name + " answers no class count per output")
+    if len(record.labels) > 0 and len(record.labels) != outputs:
+        raise Error("RuntimeError: mojolearn core: a multi-output classifier keeps " + String(len(record.labels))
+            + " class tables for " + String(outputs) + " outputs")
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=per_output.data)
+    var counts = List[Int](capacity=outputs)
+    for o in range(outputs):  # small-loop(the outputs, once per save)
+        counts.append(Int(words[o]))
+        if len(record.labels) > 0 and record.labels[o].count() != counts[o]:
+            raise Error("RuntimeError: mojolearn core: output " + String(o) + " keeps "
+                + String(record.labels[o].count()) + " classes for a count of " + String(counts[o]))
+    admitted.append(archive_i64_vector(String("class_counts"), counts))
+    if len(record.labels) > 0:
+        admitted.append(_labels_member(record, String("classes")))
+        return
     var codes = List[Int]()
-    for c in range(k):  # small-loop(the fit's class codes, once per save)
-        codes.append(c)
-    return archive_i64_vector(name, codes)
+    for o in range(outputs):  # small-loop(the outputs)
+        for c in range(counts[o]):  # small-loop(one output's declared codes)
+            codes.append(c)
+    admitted.append(archive_i64_vector(String("classes"), codes))
+
+
+def archive_load_outputs_classes(mut load: ArchiveLoad, member: NativeArchiveDecoded, var counts: List[Int]) raises:
+    """`archive_outputs_classes`' members back into the load: the class table `member` and each output's count, which must
+    name every class of it (`archive_load_state` splits the labels by them, one table an output; the completing import
+    reads them as `call.class_counts`). Once per load."""
+    archive_load_classes(load, member)
+    var left = load.labels_count
+    for o in range(len(counts)):  # small-loop(the saved outputs)
+        if counts[o] < 1 or counts[o] > left:  # UNTRUSTED: each count against what is left, so no sum wraps
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " classes, and a "
+                + "class count of " + String(counts[o]) + " for output " + String(o))
+        left -= counts[o]
+    if left != 0:
+        raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count) + " classes, "
+            + String(left) + " more than the class counts name")
+    load.classes = 0
+    load.class_counts = counts^
 
 
 def archive_load_classes(mut load: ArchiveLoad, member: NativeArchiveDecoded) raises:

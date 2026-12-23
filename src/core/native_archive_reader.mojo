@@ -1541,7 +1541,7 @@ def native_archive_gpc_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
         if length < 0:  # (none negative and the sum meta's: every node's scales lie inside the table, checked below)
             raise Error(archive_where() + " kernel arrays disagree with each other")
         total += length
-    if parameter_count != nodes or length_count != nodes or total != plan.ints[4] or members[scales].layout.count < total:
+    if nodes < 1 or parameter_count != nodes or length_count != nodes or total != plan.ints[4] or members[scales].layout.count < total:
         raise Error(archive_where() + " kernel arrays disagree with each other")
     for i in range(nodes):  # driver-loop: saved postfix node kinds
         plan.ints.append(archive_i32(members[kinds], i))
