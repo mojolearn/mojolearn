@@ -1383,7 +1383,10 @@ def native_archive_gpr_plan(members: List[NativeArchiveDecoded]) raises -> Nativ
     var n = xs[0]
     var factor = archive_exact(members, "L", "<f4")
     var dual = archive_exact(members, "alpha", "<f4")
-    if members[factor].layout.count != archive_mul(n, n) or archive_rank(members[dual]) != 1 or members[dual].layout.count != n:
+    # alpha: (n,), or (n, T) of a model of several targets, whose means and deviations are then y_stats (2, T)
+    ref ds = members[dual].layout.shape
+    var many = len(ds) == 2 and ds[1] > 1
+    if members[factor].layout.count != archive_mul(n, n) or (len(ds) != 1 and not many) or ds[0] != n:
         raise Error(archive_where() + " L or alpha does not match " + String(n) + " training rows")
     var kinds = archive_exact(members, "kinds", "<i4")
     var params = archive_exact(members, "params", "<f8")
@@ -1401,6 +1404,8 @@ def native_archive_gpr_plan(members: List[NativeArchiveDecoded]) raises -> Nativ
     if total != n_ls or members[scales].layout.count != max(n_ls, 1):
         raise Error(archive_where() + " length scale table does not match its node lengths")
     plan.blocks = [x, factor, dual, kinds, params, lengths, scales]
+    if many:
+        plan.blocks.append(archive_held(members, "y_stats", "<f8", 2 * ds[1]))
     words.append(n)
     plan.ints = words^
     plan.reals = _archive_words_f64(members[reals])

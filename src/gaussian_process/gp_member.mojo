@@ -38,6 +38,11 @@ provider entry and `route.third` the preprocessing program entry (both set
 only when normalize_y is 1). No metrics slot: score is not published (the
 caller's metric, as for SVR).
 
+THE REGRESSOR'S TARGETS (lane w708a): FIT y float32 rows x T. T >= 2: one
+kernel and one factor, y_train_ and alpha_ rows x T, every query's output
+T columns a row (COVARIANCE rows x (rows T), SAMPLE rows x (T n)) at the
+targets' own means and deviations; one target is every "rows x 1" below.
+
 VIEWS: FIT x float32 (rows x features), y float32 (rows x 1), dense host
 views, no weights, no row / column index, no fit_output. PREDICT and
 PREDICT_STD: x float32 (rows x features) -> dst float32 (rows x 1): the
@@ -78,16 +83,19 @@ log_marginal_likelihood_value_ (`_gpc_lml_value`, lane M-GP), then 0,
 word 15 = N); 1 X_train_ (rows x features f32); 2 the fits' y_train_ (m x
 rows f32); 3 their L_ (m * rows x rows f32); 4 pi_ (m x rows); 5 W_sr_ (m x
 rows); 6 kernel node parameters (N f32); 7 length scales (max(1, S) f32);
-8 the fits' (log marginal likelihood, n_iter, nb) (m x 3 f64).
+8 the fits' (log marginal likelihood, n_iter, nb) (m x 3 f64); 9 the kept
+modes (m x rows f32) and 10 the fits' own kernels (m x (N + length scales)
+f32), each 0 rows when there are none (lane w708a).
 
 REGRESSOR BLOCKS (MEMBER_BLOCK_BY_INDEX order): 0 scalars (16 float64: kind, rows,
 features, info, nb, logdet, y.alpha, log marginal likelihood, y mean, y std,
 normalize_y, alpha used, optimized, F, optimizer runs, N); 1 X_train_
-(rows x features f32); 2 y_train_ (rows f32, normalized when normalize_y);
-3 L_ (rows x rows f32); 4 alpha_ (rows f32); 5 the fitted kernel's node
+(rows x features f32); 2 y_train_ (rows x T f32, normalized when normalize_y);
+3 L_ (rows x rows f32); 4 alpha_ (rows x T f32); 5 the fitted kernel's node
 parameters (N f32); 6 its length scales (max(1, S) f32); 7 theta (F f64);
 8 the optimized free values (F f64); 9 the optimizer runs (runs x 4 f64:
-the provider's restart records). Blocks 7 to 9 are empty when not optimized.
+the provider's restart records); 10 the targets' means, then deviations (2 x T
+f64). Blocks 7 to 9 are empty when not optimized.
 FIT NOTICES (`MEMBER_BLOCK_NOTICES`, by name, MEMBER_CAN_NOTICES): the regressor's
 ridge retries as one `MEMBER_NOTICE_GP_RIDGE` (starting alpha, alpha used); the
 caller raises the RuntimeWarnings (core/member_notices.mojo).
@@ -116,7 +124,9 @@ from gaussian_process.checks.sample_y import gp_sample_y_validate  # lane w708: 
 from gaussian_process.gp_native_fit_summary import GPCFitSummary
 from gaussian_process.gp_schema import gp_spec_is_kernel, gp_spec_counts, GP_SPEC_HEAD
 from gaussian_process.gp_kernel_public_native_run import _kernel_log
-from gaussian_process.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
+from gaussian_process.gp_native_normalization import (
+    GPRNormalizeRequest, gp_normalize_target_columns, gp_normalize_targets,
+)
 from gaussian_process.gp_native_storage import GPKernelStorage, GPCQueryScratch
 from core.hotpath_impl import cast_elements, HP_I32, HP_I64
 from core.host_finite_scan import host_all_finite_f32
@@ -2114,7 +2124,7 @@ def _gpc_estimator_export(slot: _Slot, call: _Call, offset: Int) raises:
             words.append(slot[].params[k])
         # the item's kernel is the fit's own, moved or not (clone_kernel=False; lane w708a): a word that differs from
         # NEW's as float32 is the kernel's; the others keep NEW's float64
-        ref kernel = slot[].class_kernels[u] if len(slot[].class_kernels) > 0 else slot[].kernel
+        var kernel = slot[].class_kernels[u].copy() if len(slot[].class_kernels) > 0 else slot[].kernel.copy()
         var nodes = len(kernel.kinds)
         for i in range(nodes):  # small-loop(the kernel's nodes)
             if Float32(words[1 + _HEADER + nodes + i]) != kernel.parameters[i]:
@@ -2372,8 +2382,8 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
     regressor's COVARIANCE (predict_cov: n x n, the mean its rank-1 second output) and SAMPLE (sample_y: n x
     n_samples, option word 0); the classifier's LATENT (latent_mean_and_variance: n x 1, the variance its second).
     Unfitted: the classifier's words (`_gpc_family_query`); the regressor's PRIOR (`_prior`; lane w708). The
-    regressor's T > 1 targets (the fit's, or the prior's n_targets) are a last axis (COVARIANCE n x n x T, its mean n x T) or a middle one (SAMPLE n x T x n_samples):
-    `dst.steps` the last extent, `dst.cols` the second output's columns (core/member_host_door.mojo
+    regressor's T > 1 targets (the fit's, or the prior's n_targets) are a last axis (COVARIANCE n x n x T, its mean
+    n x T) or a middle one (SAMPLE n x T x n_samples): `dst.steps` the last extent, `dst.cols` the second output's columns (core/member_host_door.mojo
     `member_host_call_result`). Every other query (LML: a RESULT the core
     keeps) is refused in member-ABI words, the core's "not sized" refusal. Float32. Once per sizing call."""
     var which = call[].block

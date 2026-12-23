@@ -62,6 +62,9 @@ comptime _B_KSCALES = MEMBER_BLOCK_FAMILY + 5
 comptime _B_PI = MEMBER_BLOCK_FAMILY + 9
 comptime _B_WSR = MEMBER_BLOCK_FAMILY + 10
 comptime _B_MEMBERS = MEMBER_BLOCK_FAMILY + 11
+comptime _B_MODES = MEMBER_BLOCK_FAMILY + 24
+comptime _B_CLASS_KERNELS = MEMBER_BLOCK_FAMILY + 25
+comptime _B_STATS = MEMBER_BLOCK_FAMILY + 26
 comptime _HEADER = 12
 comptime _NOT_FITTED: StaticString = "RuntimeError: this estimator is not fitted yet"
 
@@ -173,11 +176,19 @@ def archive_save_gpr(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
     var admitted = List[NativeArchiveMember]()  # name order: L, X_train, alpha, kinds, ls, ls_len, params
     admitted.append(_flat_member(String("L"), factor, [n * n]))
     admitted.append(archive_view_member(String("X_train"), x, [n, d]))
-    admitted.append(_flat_member(String("alpha"), dual, [n]))
+    var outputs = dual.cols  # rows x T
+    if outputs > 1:
+        admitted.append(_flat_member(String("alpha"), dual, [n, outputs]))
+    else:
+        admitted.append(_flat_member(String("alpha"), dual, [n]))
     admitted.append(archive_i32_words(String("kinds"), _table_ints(record, _HEADER, nodes)))
     admitted.append(archive_f64_words(String("ls"), _widened(ks, ks.rows * ks.cols)))
     admitted.append(archive_i32_words(String("ls_len"), _table_ints(record, _HEADER + 2 * nodes, nodes)))
     admitted.append(archive_f64_words(String("params"), _widened(kp, nodes)))
+    if outputs > 1:
+        # several targets (lane w708a): their means, then their deviations, an optional member <f8 [2, T]; a one-target
+        # file is the one it always was (reals words 1 and 2)
+        admitted.append(archive_view_member(String("y_stats"), archive_block(plan, state, _B_STATS, est), [2, outputs]))
     var ints: List[Int] = [d, Int(archive_f64_at(s, 3, est)), 1 if archive_f64_at(s, 10, est) != 0.0 else 0,
                            count_scales]
     var reals: List[Float64] = [archive_f64_at(s, 11, est), archive_f64_at(s, 8, est), archive_f64_at(s, 9, est),
@@ -228,7 +239,10 @@ def archive_load_gpr(members: List[NativeArchiveDecoded], saved: String) raises 
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))  # first: the scalars clear the state
     load.block(archive_block_of(_B_X, members[b[0]], n, d))
     load.block(archive_block_of(_B_L, members[b[1]], n, n))
-    load.block(archive_block_of(_B_DUAL, members[b[2]], 1, n))
+    var outputs = members[b[2]].layout.count // n  # alpha is (n,) or (n, T): the plan checked it
+    load.block(archive_block_of(_B_DUAL, members[b[2]], n, outputs))
+    if outputs > 1:
+        load.block(archive_block_of(_B_STATS, members[b[7]], 2, outputs))
     load.block(archive_block_f32(_B_KPARAMS, params, 1, nodes))
     load.block(archive_block_f32(_B_KSCALES, scales, 1, stored))  # last: MEMBER_IMPORT_DONE
     load.not_held(String("y_train_"))
@@ -239,8 +253,8 @@ def archive_load_gpr(members: List[NativeArchiveDecoded], saved: String) raises 
     load.not_held(String("nb_"))
     # lane fix-classical (smoke 2afcec3334: "no fitted-shape reading for the Gp member family", 3 verify lanes): the
     # loaded state's n_features_in_ (the Gp family keeps the shape its fit saw, core/member_host_surface.mojo
-    # `member_host_shape`; an import had none): d features, one target column, as the fit kept them
-    load.fitted_shape(d, 1, 0)
+    # `member_host_shape`; an import had none): d features, the target columns, as the fit kept them
+    load.fitted_shape(d, outputs, 0)
     return load^
 
 
@@ -272,13 +286,21 @@ def archive_save_gpc(plan: MemberPlan, record: MemberSchemaRecord, state: Int) r
         nb.append(Int(archive_f64_at(fits, 3 * u + 2, est)))
     var admitted = List[NativeArchiveMember]()  # name order: L, classes, kinds, kparams, lml, ls, ls_len, n_iter,
     #                                             nb, pi, wsr, x, y
+    # what a likelihood at a theta left in the state (lane w708a), two optional members <f4: class_kernels, the fits' own
+    # kernels, and modes, the mode warm_start continues from. A state without them writes the file it always did
+    var own = archive_block(plan, state, _B_CLASS_KERNELS, est)
+    var modes = archive_block(plan, state, _B_MODES, est)
     admitted.append(_flat_member(String("L"), factor, [m, n * n]))
+    if own.rows > 0:
+        admitted.append(_flat_member(String("class_kernels"), own, [m, own.cols]))
     admitted.append(archive_classes_member(plan, record, state, String("classes")))
     admitted.append(archive_i32_words(String("kinds"), _table_ints(record, _HEADER, nodes)))
     admitted.append(_flat_member(String("kparams"), kp, [nodes]))
     admitted.append(archive_f64_words(String("lml"), lml))
     admitted.append(_flat_member(String("ls"), ks, [ks.rows * ks.cols]))
     admitted.append(archive_i32_words(String("ls_len"), _table_ints(record, _HEADER + 2 * nodes, nodes)))
+    if modes.rows > 0:
+        admitted.append(_flat_member(String("modes"), modes, [m, n]))
     admitted.append(archive_i64_words(String("n_iter"), n_iter))
     admitted.append(archive_i64_words(String("nb"), nb))
     admitted.append(_flat_member(String("pi"), pi, [m, n]))
@@ -355,6 +377,12 @@ def archive_load_gpc(members: List[NativeArchiveDecoded], saved: String) raises 
     load.block(archive_block_of(_B_WSR, members[b[9]], m, n))
     load.block(archive_block_f32(_B_KPARAMS, params, 1, nodes))
     load.block(archive_block_f32(_B_KSCALES, scales, 1, stored))
+    if native_archive_field_index(members, "class_kernels") >= 0:
+        var width = nodes + stored
+        load.block(archive_block_of(_B_CLASS_KERNELS,
+                                    members[archive_held(members, "class_kernels", "<f4", m * width)], m, width))
+    if native_archive_field_index(members, "modes") >= 0:
+        load.block(archive_block_of(_B_MODES, members[archive_held(members, "modes", "<f4", m * n)], m, n))
     var fit_block = ArchiveBlock(_B_MEMBERS, m, 3, MEMBER_F64, _f64_bytes(fits))
     load.block(fit_block^)  # last: MEMBER_IMPORT_DONE
     load.classes = k
