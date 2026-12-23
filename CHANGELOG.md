@@ -1259,6 +1259,35 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`ops.Tensor` objects are accepted back by every session method** (the Python adapter reads one as the handle it
   holds; it was refused as an int subclass).
 
+### Arrays, texts and answers in every language
+
+- **Array parameters keep their shape and element type.** An array given to a parameter (not the X and y data) reaches
+  it with its own number of dimensions and element type, from every language (Go `ArrayOf`, Rust `Value::shaped`,
+  C++ `Value::shaped`, Mojo `Value.shaped`, a Julia or MATLAB array of any rank, NumPy, R and Lean arrays as they are).
+  A parameter that takes a vector or a matrix refuses an array of three or more dimensions with "<parameter> must
+  have 1 or 2 dimensions, got <n>"; before, such an array was read as a matrix without a word. A parameter that takes
+  a vector (a list of values) refuses an array of several rows and several columns with "<parameter> must be
+  1-dimensional (a vector), got an array of shape (<rows>, <cols>)"; before, it was read flat. A single row or a single
+  column is still read as its values.
+- **The same text, sparse and id rules in every language.** A class label, a text array's value or the name of an
+  estimator in a list may hold any character but NUL; a NUL is refused by the library in one wording in every language.
+  (The name of a pipeline step that held the character U+001F was read as two names, or refused.) A mapping's text keys
+  and the tensor names given to `Session.load_weights` may hold any character too. In MATLAB, a matrix of token ids
+  given to a tokenizer's decode is read row by row, as in every other language; it was read column by column.
+- **`Session.load_weights` takes the tensors themselves** in its (tensor, name) pairs in Python; it refused them and took
+  their integer handles only.
+- **`fitters_` of `CauseSpecificCoxFitter` is keyed by whole numbers in C++** (`std::map<std::int64_t, Estimator>`; was
+  `double`), and in Python, Julia, MATLAB and Go a key keeps the type it has in the library: a text key that looks like a
+  number stays a text. In R, `attribute(model, "fitters_")` is the named list of the fitted models.
+- **Julia answers a bool array as an `Array{Bool}`** (was a `BitArray`), read once; a sparse answer in Julia and MATLAB
+  is written straight into the language's own column form.
+- **Mojo's `named_shaped(values, shape)` takes a list of the element type itself** (`List[Int32]`, `List[Float32]`, ...):
+  its `dtype` argument over float64 values is gone.
+- **In the C interface**, `mojolearn_sparse_write` writes a CSR or CSC matrix into arrays the caller owns, in the layout,
+  index base and types the caller states. `mojolearn_estimator_get_param_items` takes a `flags` argument
+  (`MOJOLEARN_LAYOUT_COLUMN_MAJOR`; the order was asked by a negated capacity) and ends each text, name and key by its
+  NUL (they were joined by U+001F).
+
 ### Fixed by the first complete verify run
 
 - **Model files** of the decision trees, random forests and extra trees now hold each node's moments and each
@@ -1317,28 +1346,6 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `libmojolearn_core_sm_80_fast` is the `fast` library of every GPU of compute capability 8.0 or newer, and the
   native `libmojolearn_core_sm_89_identical` serves `identical` on sm_89 beside the portable sm_80 one; the Linux
   libraries ship stripped of their unneeded symbols.
-- **Array parameters keep their shape and element type.** An array given to a parameter (not the X and y data) reaches
-  it with its own number of dimensions and element type, from every language (Go `ArrayOf`, Rust `Value::shaped`,
-  C++ `Value::shaped`, Mojo `Value.shaped`, a Julia or MATLAB array of any rank, NumPy, R and Lean arrays as they are).
-  A parameter that takes a vector or a matrix refuses an array of three or more dimensions with "<parameter> must
-  have 1 or 2 dimensions, got <n>"; before, such an array was read as a matrix without a word. A parameter that takes
-  a vector (a list of values) refuses an array of several rows and several columns with "<parameter> must be
-  1-dimensional (a vector), got an array of shape (<rows>, <cols>)"; before, it was read flat. A single row or a single
-  column is still read as its values.
-- **The same text, sparse and id rules in every language.** A class label, a text array's value or the name of an
-  estimator in a list may hold any character but NUL; a NUL is refused by the library in one wording in Julia, MATLAB,
-  Go, Rust, C++, Lean and Mojo. (The name of a pipeline step that held the character U+001F was read as two names.) A
-  mapping's text keys may hold any character. In MATLAB, a matrix of token ids given to a tokenizer's decode is read
-  row by row, as in every other language; it was read column by column.
-- **`fitters_` of `CauseSpecificCoxFitter` is keyed by whole numbers in C++** (`std::map<std::int64_t, Estimator>`; was
-  `double`), and in Julia, MATLAB and Go a key keeps the type it has in the library: a text key that looks like a
-  number stays a text.
-- **Julia answers a bool array as an `Array{Bool}`** (was a `BitArray`), read once; a sparse answer in Julia and MATLAB
-  is written straight into the language's own column form.
-- **Mojo's `named_shaped(values, shape)` takes a list of the element type itself** (`List[Int32]`, `List[Float32]`, ...):
-  its `dtype` argument over float64 values is gone.
-- **`mojolearn_sparse_write`** in the C interface writes a CSR or CSC matrix into arrays the caller owns, in the layout,
-  index base and types the caller states.
 - **Verify from any language.** The verifier is part of the core library: `verify_lanes`, `verify_tamper_test`,
   `verify_cross_check`, `verify_compare`, `verify_model`, `verify_recipe` and the other verify commands are
   functions of every package, with the command line's exit codes and evidence documents.

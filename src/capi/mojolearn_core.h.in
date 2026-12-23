@@ -332,6 +332,11 @@ extern "C" {
  * Lane w711 (same bump, every signature unchanged): WHAT ADAPTERS COMPUTED IS THE CORE'S. New entries
  * mojolearn_text_values and mojolearn_array_nested; two new forms of a TEXT_COLUMN, MOJOLEARN_TEXT_COLUMN_LENGTHS and
  * MOJOLEARN_TEXT_COLUMN_FIXED. A table X of NUMBERS columns alone is taken as the matrix they spell ("A TABLE X").
+ * Lanes w712 and w712a (same bump): new entry mojolearn_sparse_write; texts given DESCRIBED, with their byte count
+ * ("DESCRIBED TEXTS"). ONE SIGNATURE CHANGED: mojolearn_estimator_get_param_items takes `flags` after `key`
+ * (MOJOLEARN_LAYOUT_COLUMN_MAJOR, which ABI 15 asked by a negated capacity; mojolearn_estimator_get_param_times takes it
+ * in its own `flags`) and answers every text, name and key ended by its NUL (they were joined by "\x1f"). The `names` of
+ * Session.load_weights are a TREE of tuples only (they were also TEXTS joined by "\x1f").
  */
 /* 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15 shipped
  * with 0.9.1): every ABI 15 signature and meaning is unchanged. New word: the value kind MOJOLEARN_VALUE_TEXT_COLUMN 19,

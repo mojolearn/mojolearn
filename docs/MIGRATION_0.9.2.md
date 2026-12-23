@@ -353,7 +353,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | window refusals said "Unknown window type." / "The 'kaiser' window needs one or more parameters -- pass a tuple."; `get_window` said "Nx must be a positive integer" | SciPy 1.18's words: "Invalid window name '...' in parameter window=...!", "'...' does not allow parameters, but window=...!", "'...' must have parameters, but window=...!", "Parameter Nx=... is not a positive integer" (checked before the window, as SciPy) | Match the new messages if you test them |
 | `get_window(window, Nx)` refused a bool `Nx` ("Nx must be an integer, not bool") and took any truthy `fftbins` (`1`, `0`, ...) | SciPy 1.18's rule: a bool `Nx` is its integer (`True` gives one point, `False` is refused as `Parameter Nx=False is not a positive integer`); `fftbins` must be `True` or `False` (`Parameter fftbins=1 is not of type bool!`) | Pass `fftbins=True` / `False` |
 
-## Arrays, texts and answers in Python and R
+## Arrays, texts and answers in each language
 
 | 0.9.1 name or behaviour | 0.9.2 name or behaviour | What to change |
 |---|---|---|
@@ -362,6 +362,15 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | C, C++, Go, Rust, Julia and Mojo: a table given as X whose columns are all numbers was read as float32, and refused by a method that takes X as an array | it is taken wherever a matrix is, in its columns' own type | nothing |
 | R: a date-time parameter read back (`get_params`) was cut to whole seconds | its fraction is kept | nothing |
 | R: an item of a list attribute with one column (`n x 1`) was a vector, and a convolutional network's weights a flat matrix | each item has its own dimensions, as in Python | `drop(x)` for a vector |
+| R: `attribute(model, "fitters_")` of a `CauseSpecificCoxFitter` answered an empty value | it is the list of the fitted models, named by their causes | nothing |
+| C++: `CauseSpecificCoxFitter::fitters_()` returned `std::map<double, Estimator>` | it returns `std::map<std::int64_t, Estimator>`: a cause is a whole number, as the library holds it | `std::map<std::int64_t, mojolearn::Estimator> f = model.fitters_();`, or `auto` |
+| Julia: a bool answer (`m.support_`, a function's mask) was a `BitArray` | it is an `Array{Bool}`: the library writes its bytes, one for each Bool, straight into the array Julia keeps, where a `BitArray` needs a second pass that packs them. `X[mask, :]`, `count(mask)`, `.!mask`, `findall(mask)` and every other use of an `AbstractArray{Bool}` give the same result | nothing; `mask::BitVector` becomes `mask::AbstractVector{Bool}` (or `Vector{Bool}`), and `BitVector(mask)` packs one |
+| Mojo: `named_shaped(values, shape, dtype)` and `Value.shaped(values, shape, dtype)` took float64 values and the element type's number | `named_shaped(values, shape)` takes a list of the element type | `named_shaped(List[Float64](...), shape, 2)` becomes `named_shaped(values, shape)` with `var values: List[Int32] = [1, 2, 3, 4]` |
+| a class label holding a NUL character was refused in each language's own words (Go "label 1 holds a NUL byte, ...", Rust when `PackedText::new` was called) | the library refuses it when the model is fitted or scored: "ValueError: y: a text holds a NUL character, which ends a text (2 texts were given and their bytes hold 3)" | code that matched the old message, or expected `PackedText::new` or Lean's `NDArray.ofStrings` to fail |
+| the name of an estimator in a list (`Pipeline` steps, `VotingClassifier`) or of a tensor given to `Session.load_weights`, holding the character U+001F, was refused or read as two names | any character but NUL is taken | nothing |
+| MATLAB: a matrix of token ids given to a tokenizer's `decode` was read column by column | it is read row by row, as in every other language | pass `ids.'` for the old order |
+| C: `mojolearn_estimator_get_param_items(state, key, numbers, numbers_cap, ...)`; a negated `numbers_cap` or `integers_cap` asked a matrix column by column; texts, names and keys were joined by U+001F | `mojolearn_estimator_get_param_items(state, key, flags, numbers, numbers_cap, ...)`; `flags` is 0 or `MOJOLEARN_LAYOUT_COLUMN_MAJOR`, a capacity is never negative; each text, name and key ends with its NUL | add `0` after `key`, or the flag where the capacity was negated; split the texts at their NULs |
+| C: the `names` of `Session.load_weights` were a `MOJOLEARN_VALUE_TEXTS`, each pair's fields joined by U+001F | they are a `MOJOLEARN_VALUE_TREE`: a list of (handle, name) or (handle, name, "transpose") tuples | lay the pairs out as a nested value |
 
 ## NumPy-level functions
 

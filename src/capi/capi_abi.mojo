@@ -10,7 +10,10 @@ comptime CAPI_ABI_VERSION = 17
 #:   them on the device and answers RESULT device fields, exported by mojolearn_result_dlpack as kDLCUDA / kDLROCM);
 #:   io_layout. Every ABI 16 signature unchanged. Same bump, lanes w711 / w711a (no struct changed): the entries
 #:   mojolearn_text_values and mojolearn_array_nested, the TEXT COLUMN's two forms below, a date-time field read as
-#:   float64 ticks, a list item read column-major at any rank, a table X of NUMBERS columns taken as a matrix.
+#:   float64 ticks, a list item read column-major at any rank, a table X of NUMBERS columns taken as a matrix. Same bump,
+#:   lanes w712 / w712a: the entry mojolearn_sparse_write, texts described with their byte count, "@keys", and ONE
+#:   SIGNATURE CHANGED: mojolearn_estimator_get_param_items takes `flags` (column-major; was a negated capacity) and ends
+#:   each text by its NUL.
 #: 16 (2026-12-23, lane w663, task L2 of docs/plans/CROSS_LANGUAGE_DEVICE_INTEROP_2026-12-22.md, Design 2; ABI 15
 #:   shipped with 0.9.1, so a new value kind every adapter sends moves the number): the value kind TEXT_COLUMN 19 (a list
 #:   of texts as ONE offsets + bytes block, Arrow's utf8 / large_utf8 layout; CAPI_VALUE_TEXT_COLUMN below). Every ABI
