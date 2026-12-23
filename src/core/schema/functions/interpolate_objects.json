@@ -20,12 +20,12 @@
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
-      "nu": {"type": "number", "default": 1, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative."},
+      "nu": {"type": "number", "default": 1, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: nu must be an int, got float", "TypeError: mojolearn.interpolate: nu must be an int, got bool", "TypeError: mojolearn.interpolate: nu must be an int, got str", "TypeError: mojolearn.interpolate: nu must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of the derivative; a negative one is the antiderivative's."},
       "axis": {"type": "number", "default": 0, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: axis must be an int, got float", "TypeError: mojolearn.interpolate: axis must be an int, got bool", "TypeError: mojolearn.interpolate: axis must be an int, got str", "TypeError: mojolearn.interpolate: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Where the coefficients' own axis stands in c."},
       "rescale": {"type": "truthy", "default": false, "pack": {"int": 64}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Divide each coordinate by its range before the triangulation."},
       "fill_value": {"type": "number", "default": null, "default_number": "nan", "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: fill_value must be a number, got {repr}", "TypeError: mojolearn.interpolate: fill_value must be a number, got {repr}"], "stage": "construct", "value": "float", "doc": "The value outside the convex hull of the points."},
-      "tol": {"type": "number", "default": 1e-06, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "When the slopes' solve ends: the residual's norm against the right-hand side's."},
-      "maxiter": {"type": "number", "default": 400, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: maxiter must be an int, got float", "TypeError: mojolearn.interpolate: maxiter must be an int, got bool", "TypeError: mojolearn.interpolate: maxiter must be an int, got str", "TypeError: mojolearn.interpolate: maxiter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of that solve."}
+      "tol": {"type": "number", "default": 1e-06, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}", "TypeError: mojolearn.interpolate: tol must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "When the slopes' solve ends: the largest change of a slope in a step, relative to the slope where that is above 1 (or above the curve's largest slope, where all are small)."},
+      "maxiter": {"type": "number", "default": 400, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: maxiter must be an int, got float", "TypeError: mojolearn.interpolate: maxiter must be an int, got bool", "TypeError: mojolearn.interpolate: maxiter must be an int, got str", "TypeError: mojolearn.interpolate: maxiter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most steps of that solve; a notice says when they did not reach tol."}
     }
   },
   "functions": [
@@ -48,7 +48,7 @@
       "signature": ["c", "x", "nu", "*", "device"],
       "entry": {"operation": 40},
       "arrays": ["c", "x"],
-      "params": [{"like": "nu", "doc": "How many times."}, "device"],
+      "params": [{"like": "nu", "doc": "How many times; a negative number is the derivative's order."}, "device"],
       "outputs": [
         {"name": "c", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The coefficients, (k + nu, m, ...)."},
         {"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The breakpoints."}
@@ -324,8 +324,19 @@
         {"name": "antiderivative", "function": "ppoly_antiderivative", "signature": ["nu"], "answers": "PPoly", "sets": [{"param": "extrapolate", "value": false, "when": {"extrapolate": "periodic"}}]},
         {"name": "integrate", "function": "ppoly_integrate", "signature": ["a", "b", "extrapolate"]},
         {"name": "solve", "function": "ppoly_roots", "signature": ["y", "discontinuity", "extrapolate"]},
-        {"name": "roots", "function": "ppoly_roots", "signature": ["discontinuity", "extrapolate"]}
+        {"name": "roots", "function": "ppoly_roots", "signature": ["discontinuity", "extrapolate"]},
+        {"name": "extend", "function": "ppoly_extend", "signature": ["c", "x"], "names": {"c": "c_new", "x": "x_new"}, "answers": "PPoly", "in_place": true}
       ]
+    },
+    {
+      "name": "ppoly_from_spline", "makes": "PPoly", "fit": "ppoly_from_spline", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The spline as a PPoly, as SciPy's PPoly.from_spline answers it."
+    },
+    {
+      "name": "ppoly_from_bernstein_basis", "makes": "PPoly", "fit": "ppoly_from_bernstein_basis", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The polynomial as a PPoly, as SciPy's PPoly.from_bernstein_basis answers it."
     },
     {
       "name": "CubicSpline", "makes": "PPoly", "signature": ["x", "y", "axis", "bc_type", "extrapolate", "*", "bc_type_end", "bc_start", "bc_end", "device"], "fit": "cubic_spline", "keeps": ["c", "x"],
@@ -350,24 +361,56 @@
     {
       "name": "BPoly", "signature": ["c", "x", "extrapolate", "axis", "*", "device"], "fit": "piece_coefficients", "keeps": ["c", "x"],
       "defaults": [{"param": "extrapolate", "value": true}],
-      "doc": "A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints.",
+      "doc": "A piecewise polynomial in the Bernstein basis, SciPy's BPoly(c, x, extrapolate, axis): c of shape (k, m, ...), at most 32 coefficients a piece, and the m + 1 breakpoints. A negative order of derivative or antiderivative is the other one's; antiderivative is the one to call on a periodic polynomial. (SciPy's construct_fast, the constructor without its checks, is the constructor here.)",
+      "statics": [
+        {"name": "from_derivatives", "function": "bpoly_from_derivatives"},
+        {"name": "from_power_basis", "function": "bpoly_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}}
+      ],
       "methods": [
         {"name": "__call__", "function": "bpoly", "signature": ["x", "nu", "extrapolate"], "names": {"x": "xnew"}},
         {"name": "derivative", "function": "bpoly_derivative", "signature": ["nu"], "answers": "BPoly"},
         {"name": "antiderivative", "function": "bpoly_antiderivative", "signature": ["nu"], "answers": "BPoly", "sets": [{"param": "extrapolate", "value": false, "when": {"extrapolate": "periodic"}}]},
-        {"name": "integrate", "function": "bpoly_integrate", "signature": ["a", "b", "extrapolate"]}
+        {"name": "integrate", "function": "bpoly_integrate", "signature": ["a", "b", "extrapolate"]},
+        {"name": "extend", "function": "bpoly_extend", "signature": ["c", "x"], "names": {"c": "c_new", "x": "x_new"}, "answers": "BPoly", "in_place": true}
       ]
+    },
+    {
+      "name": "bpoly_from_power_basis", "makes": "BPoly", "fit": "bpoly_from_power_basis", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The polynomial as a BPoly, as SciPy's BPoly.from_power_basis answers it."
+    },
+    {
+      "name": "bpoly_from_derivatives", "makes": "BPoly", "fit": "bpoly_from_derivatives", "keeps": ["c", "x"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The polynomial as a BPoly, as SciPy's BPoly.from_derivatives answers it."
     },
     {
       "name": "BSpline", "signature": ["t", "c", "k", "extrapolate", "axis", "*", "device"], "fit": "spline_coefficients", "keeps": ["t", "c", "k"],
       "defaults": [{"param": "extrapolate", "value": true}],
-      "doc": "A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them.",
+      "doc": "A spline in the B-spline basis, SciPy's BSpline(t, c, k, extrapolate, axis): the knots, the coefficients and the degree, as make_interp_spline, make_lsq_spline and make_smoothing_spline answer them. (SciPy's construct_fast, the constructor without its checks, is the constructor here.)",
+      "statics": [
+        {"name": "basis_element", "function": "bspline_basis_element"},
+        {"name": "design_matrix", "function": "bspline_design_matrix"},
+        {"name": "from_power_basis", "function": "bspline_from_power_basis", "source": {"name": "pp", "holds": ["c", "x"]}}
+      ],
+      "tuples": {"tck": ["t", "c", "k"]},
       "methods": [
         {"name": "__call__", "function": "bspline", "signature": ["x", "nu", "extrapolate"]},
         {"name": "derivative", "function": "splder", "signature": ["nu"], "names": {"nu": "n"}, "answers": "BSpline"},
         {"name": "antiderivative", "function": "splantider", "signature": ["nu"], "names": {"nu": "n"}, "answers": "BSpline", "sets": [{"param": "extrapolate", "value": false, "when": {"extrapolate": "periodic"}}]},
-        {"name": "integrate", "function": "splint", "signature": ["a", "b", "extrapolate"]}
+        {"name": "integrate", "function": "splint", "signature": ["a", "b", "extrapolate"]},
+        {"name": "insert_knot", "function": "insert", "signature": ["x", "m"], "answers": "BSpline"}
       ]
+    },
+    {
+      "name": "bspline_basis_element", "makes": "BSpline", "fit": "bspline_basis_element", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The B-spline as a BSpline, as SciPy's BSpline.basis_element answers it."
+    },
+    {
+      "name": "bspline_from_power_basis", "makes": "BSpline", "fit": "bspline_from_power_basis", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "extrapolate", "value": "periodic", "when": {"bc_type": "periodic"}}, {"param": "extrapolate", "value": true}, {"param": "axis", "value": 0}],
+      "doc": "The spline as a BSpline, as SciPy's BSpline.from_power_basis answers it."
     },
     {
       "name": "make_interp_spline", "makes": "BSpline", "fit": "make_interp_spline", "keeps": ["t", "c", "k"],
@@ -420,7 +463,9 @@
       "methods": [
         {"name": "__call__", "function": "barycentric_interpolate", "signature": ["x"]},
         {"name": "derivative", "function": "barycentric_interpolate", "signature": ["x", "der"], "sets": [{"param": "der", "value": 1}]},
-        {"name": "derivatives", "function": "barycentric_derivatives", "signature": ["x", "der"]}
+        {"name": "derivatives", "function": "barycentric_derivatives", "signature": ["x", "der"]},
+        {"name": "set_yi", "function": "barycentric_weights", "signature": ["yi", "axis"], "needs": ["yi"], "answers": "BarycentricInterpolator", "in_place": true},
+        {"name": "add_xi", "function": "barycentric_add_xi", "signature": ["xi", "yi"], "names": {"xi": "xi_new", "yi": "yi_new"}, "answers": "BarycentricInterpolator", "in_place": true}
       ]
     },
     {
@@ -433,23 +478,30 @@
       ]
     },
     {
-      "name": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "s", "ext", "*", "device"], "fit": "univariate_spline", "keeps": ["t", "c", "k"],
-      "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. univariate_spline answers the sum of squared residuals too.",
+      "name": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "s", "ext", "*", "device"], "fit": "univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "task", "value": 0}],
+      "doc": "The smoothing spline of one curve, SciPy's UnivariateSpline(x, y, w, bbox, k, s, ext): fitted once; it holds the data, the knots t with their ends, the coefficients c, padded to the knots' length, and the degree k. ext says what lies outside the data for every call that does not say it. get_knots, get_coeffs and get_residual are read off it. set_smoothing_factor fits the data again with another s, from the start (SciPy goes on from the knots it has, which can end on others); a least-squares spline has no smoothing factor and raises ValueError. A derivative or antiderivative has no data, so neither get_residual nor set_smoothing_factor.",
       "methods": [
         {"name": "__call__", "function": "splev", "signature": ["x", "nu", "ext"], "names": {"nu": "der"}},
-        {"name": "derivative", "function": "splder", "signature": ["n"], "answers": "UnivariateSpline"},
-        {"name": "antiderivative", "function": "splantider", "signature": ["n"], "answers": "UnivariateSpline"},
+        {"name": "derivative", "function": "splder", "signature": ["n"], "answers": "UnivariateSpline", "drops": ["x", "y", "w", "xb", "xe"]},
+        {"name": "antiderivative", "function": "splantider", "signature": ["n"], "answers": "UnivariateSpline", "drops": ["x", "y", "w", "xb", "xe"]},
+        {"name": "get_knots", "function": "spline_knots", "signature": []},
+        {"name": "get_coeffs", "function": "spline_coeffs", "signature": []},
+        {"name": "get_residual", "function": "spline_residual", "signature": []},
+        {"name": "set_smoothing_factor", "function": "univariate_spline_fit", "signature": ["s"], "needs": ["s"], "answers": "UnivariateSpline", "in_place": true},
         {"name": "integral", "function": "splint", "signature": ["a", "b"]},
         {"name": "derivatives", "function": "spalde", "signature": ["x"]},
         {"name": "roots", "function": "sproot", "signature": []}
       ]
     },
     {
-      "name": "InterpolatedUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "interpolated_univariate_spline", "keeps": ["t", "c", "k"],
+      "name": "InterpolatedUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "interpolated_univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "task", "value": 0}],
       "doc": "The spline of degree k through one curve's data, SciPy's InterpolatedUnivariateSpline(x, y, w, bbox, k, ext), used as any UnivariateSpline."
     },
     {
-      "name": "LSQUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "t", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "lsq_univariate_spline", "keeps": ["t", "c", "k"],
+      "name": "LSQUnivariateSpline", "makes": "UnivariateSpline", "signature": ["x", "y", "t", "w", "xb", "xe", "k", "ext", "*", "device"], "fit": "lsq_univariate_spline_fit", "keeps": ["t", "c", "k"],
+      "defaults": [{"param": "task", "value": -1}],
       "doc": "The least-squares spline of degree k of one curve on the interior knots t, SciPy's LSQUnivariateSpline(x, y, t, w, bbox, k, ext), used as any UnivariateSpline."
     }
   ]
