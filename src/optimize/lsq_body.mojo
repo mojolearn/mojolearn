@@ -53,6 +53,8 @@ comptime WEIGHT_NONE = 0
 comptime WEIGHT_ROWS = 1   # one factor a residual (1 / sigma)
 comptime WEIGHT_LOWER = 2  # L of the covariance L L^T, solved against (m x m, row-major)
 
+comptime LSQ_BAD_START = -2  # a residual at the start is not finite (the entry refuses in scipy's words)
+
 comptime _REGION_TRIALS = 10
 
 
@@ -641,6 +643,9 @@ def lsq_trf(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var sca
     var hi = lo + n
     var region = _Region(n, m + n if bounded else m)
     problem.residuals(x, r)
+    if not _finite(r, m):
+        ans.status = LSQ_BAD_START
+        return
     problem.jacobian(J)
     ans.nfev = 1
     ans.njev = 1
@@ -785,6 +790,9 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
     var d = lsq_at(Int(scale_in.unsafe_ptr()))  # 1 / MINPACK's diag
     var region = _Region(n, m)
     problem.residuals(x, r)
+    if not _finite(r, m):
+        ans.status = LSQ_BAD_START
+        return
     ans.nfev = 1
     var fnorm = _norm(r, m)
     var delta = Float32(0)

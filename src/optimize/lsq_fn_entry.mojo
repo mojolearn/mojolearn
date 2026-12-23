@@ -1,0 +1,488 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""least_squares, curve_fit and nnls behind the C interface (lane w730; scipy.optimize's functions of these names).
+
+THE FUNCTION is a UserObjective, minimize's own form of a caller's function (a saved mojolearn.ops program:
+optimize/fn_shared.mojo `opt_objective_plan`), never a Python callable. least_squares' program takes the variables (one
+to four inputs, x0 their words) and answers the residual VECTOR; curve_fit's takes the data xdata as its first input
+and the parameters as the others (scipy's f(xdata, *params)) and answers the model at every point: the data is bound as
+the program's constants once per call (usermodel/lower.mojo `um_bind_first_input`). An adapter passes the program's
+handle and the arrays, nothing else.
+
+HOST FUNCTIONS ON EVERY COLUMN, as linear_sum_assignment: one problem is one chain of steps, each reading the last.
+What does split runs across the host's workers: the Jacobian's columns, nnls's dual (optimize/lsq_body.mojo, float32).
+
+THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
+  arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
+  address 10 the x_scale array (float64 values), int 78 its count
+  ints  72  the function's UserObjective handle; 79 the method (-1 None, 0 trf, 1 lm); 80 the loss; 84 max_nfev,
+        maxfev or maxiter (-1: None); 77 x_scale's form (0 None, 1 'jac', 2 a number, 3 the array); 73 absolute_sigma,
+        74 check_finite (-1 None), 75 nan_policy (0 None, 1 'raise'); 81, 82, 83 ftol, xtol, gtol given (not None)
+  floats 0, 1, 2 ftol, xtol, gtol; 3 f_scale; 4 x_scale's number
+Python-free, no state; once per call: one copy of the program's plan and of each array the solve keeps."""
+from checks.numerics import _nd_div, _nd_inf, _nd_mul
+from core.fn_f5_shared import (
+    F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint, f5_shape_text,
+)
+from core.host_finite_scan import host_all_finite_f32
+from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
+from core.result_array import result_notices_append
+from core.result_store import ResultArray
+from optimize.fn_shared import opt_where, opt_shape, opt_objective_plan
+from optimize.linalg_body import opt_cholesky, opt_dot, opt_sqrt
+from optimize.lsq_body import (
+    LsqProblem, LsqAnswer, LsqSettings, lsq_trf, lsq_lm, lsq_covariance, lsq_active, lsq_make_feasible, lsq_at,
+    nnls_solve, LSQ_EPS, LSQ_BAD_START, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER,
+)
+from usermodel.lower import um_plan_header, um_bind_first_input
+from usermodel.words import UH_D, UH_OUTN
+
+comptime OPTIMIZE_FN_LEAST_SQUARES = 10
+comptime OPTIMIZE_FN_CURVE_FIT = 11
+comptime OPTIMIZE_FN_NNLS = 12
+comptime LSQ_FN_FIRST = 10
+comptime LSQ_FN_LAST = 12
+
+comptime _A_X_SCALE = 10
+comptime _I_FUN = 72
+comptime _I_ABSOLUTE = 73
+comptime _I_CHECK_FINITE = 74
+comptime _I_NAN_POLICY = 75
+comptime _I_X_SCALE = 77
+comptime _I_X_SCALE_COUNT = 78
+comptime _I_METHOD = 79
+comptime _I_LOSS = 80
+comptime _I_FTOL_GIVEN = 81
+comptime _I_XTOL_GIVEN = 82
+comptime _I_GTOL_GIVEN = 83
+comptime _I_LIMIT = 84
+comptime _F_FTOL = 0
+comptime _F_XTOL = 1
+comptime _F_GTOL = 2
+comptime _F_F_SCALE = 3
+comptime _F_X_SCALE = 4
+
+comptime _TRF = 0
+comptime _LM = 1
+comptime _MOST = 16777216
+comptime _EPS64 = 2.220446049250313e-16
+comptime _U = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def _taken(address: Int, count: Int) -> List[Float32]:
+    """The caller's `count` words as a list the solve owns (once per call)."""
+    var src = _U(unsafe_from_address=address)
+    var l = List[Float32](capacity=count)
+    for k in range(count):  # admission: the array's words
+        l.append(src[k])
+    return l^
+
+
+def _one(count: Int) -> List[Int]:
+    return List[Int](length=1, fill=count)
+
+
+def _side(a: F5IntPtr, q: F5IntPtr, slot: Int, n: Int, none: Float32, mut dst: List[Float32]) raises:
+    """One side of scipy's bounds (`prepare_bounds`): absent `none`, one number for every variable, or n of them."""
+    if a[slot] == 0:
+        for _ in range(n):  # admission: the variables
+            dst.append(none)
+        return
+    var shape = opt_shape(q, slot)
+    var count = f5_count(shape)
+    if len(shape) > 1 or (len(shape) == 1 and count != n):
+        raise Error("ValueError: Inconsistent shapes between bounds and `x0`.")
+    var src = _U(unsafe_from_address=a[slot])
+    for k in range(n):  # admission: the variables' bounds
+        dst.append(src[k] if len(shape) == 1 else src[0])
+
+
+def _bounds(a: F5IntPtr, q: F5IntPtr, lower: Int, upper: Int, n: Int, mut bounded: Bool) raises -> List[Float32]:
+    """lb then ub (2 n words); `bounded`: some side is finite."""
+    var b = List[Float32](capacity=2 * n)
+    _side(a, q, lower, n, -_nd_inf(), b)
+    _side(a, q, upper, n, _nd_inf(), b)
+    bounded = False
+    for k in range(n):  # admission: the variables' bounds
+        if not (b[k] < b[n + k]):
+            raise Error("ValueError: Each lower bound must be strictly less than each upper bound.")
+        if b[k] > -_nd_inf() or b[n + k] < _nd_inf():
+            bounded = True
+    return b^
+
+
+def _scale(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, lm: Bool, mut jac: Bool) raises -> List[Float32]:
+    """scipy's `check_x_scale`: n factors, 1 for None with trf; `jac`: the columns' norms scale (None with lm)."""
+    var form = q[_I_X_SCALE]
+    jac = form == 1 or (form == 0 and lm)
+    var s = List[Float32](length=n, fill=Float32(1))
+    if form < 2:
+        return s^
+    if form == 3 and q[_I_X_SCALE_COUNT] != n:
+        raise Error("ValueError: Inconsistent shapes between `x_scale` and `x0`.")
+    for k in range(n):  # admission: the variables' scales
+        var v = f[_F_X_SCALE]
+        if form == 3:
+            v = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_X_SCALE])[k]
+        s[k] = Float32(v)
+        if not (s[k] > Float32(0)) or not (s[k] < _nd_inf()):
+            raise Error("ValueError: `x_scale` must be 'jac' or array_like with positive numbers.")
+    return s^
+
+
+def _tolerance(given: Bool, v: Float64) -> Float32:
+    """scipy's tolerance in float32: 0 (never met) for None or one under float64's epsilon, else at least float32's
+    epsilon, below which a relative change of float32 values does not show."""
+    if not given or not (v >= _EPS64):
+        return Float32(0)
+    var t = Float32(v)
+    return t if t > LSQ_EPS else LSQ_EPS
+
+
+def _f_scale(f: F5FloatPtr, where: String) raises -> Float32:
+    var v = Float32(f[_F_F_SCALE])
+    if not (v > Float32(0)) or not (v < _nd_inf()):
+        raise Error("ValueError: " + where + ": f_scale must be a positive number, got " + String(f[_F_F_SCALE]))
+    return v
+
+
+def _limit(q: F5IntPtr, default: Int, what: String, where: String) raises -> Int:
+    var v = q[_I_LIMIT]
+    if v < 0:
+        return default
+    if v > _MOST:
+        raise Error("ValueError: " + where + ": " + what + " must be at most 16777216, got " + String(v))
+    return v
+
+
+def _message(status: Int) -> String:
+    """scipy/optimize/_lsq/least_squares.py TERMINATION_MESSAGES."""
+    if status == 1:
+        return "`gtol` termination condition is satisfied."
+    if status == 2:
+        return "`ftol` termination condition is satisfied."
+    if status == 3:
+        return "`xtol` termination condition is satisfied."
+    if status == 4:
+        return "Both `ftol` and `xtol` termination conditions are satisfied."
+    return "The maximum number of function evaluations is exceeded."
+
+
+def _put(name: String, src: List[Float32], shape: List[Int]) -> ResultArray:
+    """One field of a list's words."""
+    var field = f5_field(name, MEMBER_F32, shape, False)
+    var dst = _U(unsafe_from_address=f5_addr(field))
+    for k in range(len(src)):  # PACK: the field's words
+        dst[k] = src[k]
+    return field^
+
+
+def _put_one(name: String, v: Float32) -> ResultArray:
+    var field = f5_field(name, MEMBER_F32, List[Int](), False)
+    _U(unsafe_from_address=f5_addr(field))[0] = v
+    return field^
+
+
+def _put_int(name: String, v: Int) -> ResultArray:
+    var field = f5_field(name, MEMBER_I32, List[Int](), False)
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(field))[0] = Int32(v)
+    return field^
+
+
+# ---------------------------------------------------------------- least_squares
+
+
+def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """scipy/optimize/_lsq/least_squares.py `least_squares`, in its order."""
+    var where = opt_where("least_squares")
+    if q[_I_FUN] == 0:
+        raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
+                    + "mojolearn.ops program that answers the residual vector")
+    var plan = opt_objective_plan(q[_I_FUN], where, "fun must be a mojolearn.optimize.UserObjective")
+    var lm = q[_I_METHOD] == _LM
+    if lm and q[_I_LOSS] != LOSS_LINEAR:
+        raise Error("ValueError: method='lm' supports only 'linear' loss function.")
+    if q[_I_LIMIT] == 0:
+        raise Error("ValueError: `max_nfev` must be None or positive integer.")
+    if a[0] == 0:
+        raise Error("TypeError: " + where + ": x0 is required")
+    var shape = opt_shape(q, 0)
+    if len(shape) > 1:
+        raise Error("ValueError: `x0` must have at most 1 dimension.")
+    var n = f5_count(shape)
+    if n < 1:
+        raise Error("ValueError: " + where + ": x0 is empty")
+    var bounded = False
+    var bounds = _bounds(a, q, 1, 2, n, bounded)
+    if lm and bounded:
+        raise Error("ValueError: Method 'lm' doesn't support bounds.")
+    var x = _taken(a[0], n)
+    for k in range(n):  # admission: the start inside the bounds
+        if not (x[k] >= bounds[k] and x[k] <= bounds[n + k]):
+            raise Error("ValueError: Initial guess is outside of provided bounds")
+    var jac = False
+    var scale = _scale(a, q, f, n, lm, jac)
+    var notices = List[String]()
+    var low = 0
+    for k in range(3):  # small-loop(the three tolerances)
+        if q[_I_FTOL_GIVEN + k] == 0 or not (f[_F_FTOL + k] >= _EPS64):
+            low += 1
+            if q[_I_FTOL_GIVEN + k] != 0:
+                var name = String("ftol") if k == 0 else (String("xtol") if k == 1 else String("gtol"))
+                notices.append("Setting `" + name + "` below the machine epsilon (2.22e-16) effectively disables the "
+                               + "corresponding termination condition.")
+    if lm and low > 0:
+        raise Error("ValueError: All tolerances must be higher than machine epsilon (2.22e-16) for method 'lm'.")
+    if low == 3:
+        raise Error("ValueError: At least one of the tolerances must be higher than machine epsilon (2.22e-16).")
+    var d = um_plan_header(plan, UH_D)
+    if d != n:
+        raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the program of fun takes "
+                    + String(d) + " (the words of its inputs)")
+    var m = um_plan_header(plan, UH_OUTN)
+    if lm and m < n:
+        raise Error("ValueError: Method 'lm' doesn't work when the number of residuals is less than the number of "
+                    + "variables.")
+    var o = LsqSettings(_tolerance(q[_I_FTOL_GIVEN] != 0, f[_F_FTOL]), _tolerance(q[_I_XTOL_GIVEN] != 0, f[_F_XTOL]),
+                        _tolerance(q[_I_GTOL_GIVEN] != 0, f[_F_GTOL]), q[_I_LOSS], _f_scale(f, where), jac,
+                        _limit(q, 100 * n, "max_nfev", where))
+    if bounded:
+        lsq_make_feasible(lsq_at(Int(x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
+                          lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
+    var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE)
+    var ans = LsqAnswer(x^, m)
+    if lm:
+        lsq_lm(problem, ans, o, scale^)
+    else:
+        lsq_trf(problem, ans, o, scale^, bounds, bounded)
+    if ans.status == LSQ_BAD_START:
+        raise Error("ValueError: Residuals are not finite in the initial point.")
+    var active = f5_field("active_mask", MEMBER_I32, _one(n), True)
+    if bounded:
+        lsq_active(lsq_at(Int(ans.x.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
+                   lsq_at(Int(bounds.unsafe_ptr())) + n, n, o.xtol,
+                   MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(active)))
+    _ = len(bounds)
+    var jshape: List[Int] = [m, n]
+    var jf = f5_field("jac", MEMBER_F32, jshape, False)
+    var jp = _U(unsafe_from_address=f5_addr(jf))
+    for i in range(m):  # PACK: the Jacobian by rows, as scipy's
+        for k in range(n):  # PACK: one row
+            jp[i * n + k] = ans.J[k * m + i]
+    var ok = f5_field("success", MEMBER_U8, List[Int](), True)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(ok))[0] = UInt8(1) if ans.status > 0 else UInt8(0)
+    var texts = List[String]()
+    texts.append(_message(ans.status))
+    var fields = List[ResultArray]()
+    fields.append(_put("x", ans.x, _one(n)))
+    fields.append(_put_one("cost", ans.cost))
+    fields.append(_put("fun", ans.r, _one(m)))
+    fields.append(jf^)
+    fields.append(_put("grad", ans.g, _one(n)))
+    fields.append(_put_one("optimality", ans.optimality))
+    fields.append(active^)
+    fields.append(_put_int("nfev", ans.nfev))
+    fields.append(_put_int("njev", ans.njev))
+    fields.append(_put_int("status", ans.status))
+    fields.append(f5_text_field("message", texts, 0))
+    fields.append(ok^)
+    if len(notices) > 0:
+        var categories = List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER)
+        result_notices_append(fields, notices, categories)
+    f5_mint(fields^, result)
+
+
+# ---------------------------------------------------------------- curve_fit
+
+
+def _start(bounds: List[Float32], n: Int) -> List[Float32]:
+    """scipy's `_initialize_feasible`: 1, the middle of two finite bounds, or 1 inside a single one."""
+    var p = List[Float32](length=n, fill=Float32(1))
+    for k in range(n):  # admission: the parameters
+        var lo = bounds[k]
+        var hi = bounds[n + k]
+        if lo > -_nd_inf() and hi < _nd_inf():
+            p[k] = _nd_mul(Float32(0.5), lo + hi)
+        elif lo > -_nd_inf():
+            p[k] = lo + Float32(1)
+        elif hi < _nd_inf():
+            p[k] = hi - Float32(1)
+    return p^
+
+
+def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """scipy/optimize/_minpack_py.py `curve_fit`, in its order."""
+    var where = opt_where("curve_fit")
+    if q[_I_FUN] == 0:
+        raise Error("TypeError: " + where + ": no function: give f, a mojolearn.optimize.UserObjective over a saved "
+                    + "mojolearn.ops program of the data and the parameters")
+    var whole = opt_objective_plan(q[_I_FUN], where, "f must be a mojolearn.optimize.UserObjective")
+    if a[0] == 0 or a[1] == 0:
+        raise Error("TypeError: " + where + ": xdata and ydata are required")
+    var x_count = f5_count(opt_shape(q, 0))
+    var y_shape = opt_shape(q, 1)
+    var m = f5_count(y_shape)
+    if m == 0:
+        raise Error("ValueError: `ydata` must not be empty!")
+    var check = q[_I_CHECK_FINITE] != 0 if q[_I_CHECK_FINITE] >= 0 else q[_I_NAN_POLICY] == 0
+    var finite = (host_all_finite_f32(_U(unsafe_from_address=a[1]), m)
+                  and host_all_finite_f32(_U(unsafe_from_address=a[0]), x_count))
+    if check and not finite:
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if not check and q[_I_NAN_POLICY] != 0 and (_has_nan(a[0], x_count) or _has_nan(a[1], m)):
+        raise Error("ValueError: The input contains nan values")
+    var plan = um_bind_first_input(whole, _taken(a[0], x_count), where + ": xdata")
+    var n = um_plan_header(plan, UH_D)
+    if um_plan_header(plan, UH_OUTN) != m:
+        raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(plan, UH_OUTN))
+                    + " values; ydata holds " + String(m))
+    var bounded = False
+    var bounds = _bounds(a, q, 4, 5, n, bounded)
+    var p = List[Float32]()
+    if a[2] != 0:
+        if f5_count(opt_shape(q, 2)) != n:
+            raise Error("ValueError: " + where + ": p0 holds " + String(f5_count(opt_shape(q, 2)))
+                        + " parameters; the program of f takes " + String(n) + " beside xdata")
+        p = _taken(a[2], n)
+    else:
+        p = _start(bounds, n)
+    var lm = q[_I_METHOD] == _LM or (q[_I_METHOD] < 0 and not bounded)
+    if lm and bounded:
+        raise Error("ValueError: Method 'lm' only works for unconstrained problems. Use 'trf' instead.")
+    if lm and q[_I_LOSS] != LOSS_LINEAR:
+        raise Error("ValueError: method='lm' supports only 'linear' loss function.")
+    if q[_I_LIMIT] == 0:
+        raise Error("ValueError: " + where + ": maxfev must be None or a positive integer")
+    # sigma: the errors (one, or one a point), or the covariance matrix
+    var weight = WEIGHT_NONE
+    var w = List[Float32](length=1, fill=Float32(1))
+    if a[3] != 0:
+        var s = opt_shape(q, 3)
+        var count = f5_count(s)
+        var src = _U(unsafe_from_address=a[3])
+        if count == 1 or (len(s) == 1 and count == m):
+            weight = WEIGHT_ROWS
+            w = List[Float32](length=m, fill=Float32(0))
+            for i in range(m):  # admission: the errors
+                w[i] = _nd_div(Float32(1), src[i] if count == m else src[0])
+        elif len(s) == 2 and s[0] == m and s[1] == m:
+            weight = WEIGHT_LOWER
+            w = _taken(a[3], m * m)
+            if not opt_cholesky(lsq_at(Int(w.unsafe_ptr())), m):
+                raise Error("ValueError: `sigma` must be positive definite.")
+        else:
+            raise Error("ValueError: `sigma` has incorrect shape.")
+    if lm and m != 1 and n > m:
+        raise Error("TypeError: The number of func parameters=" + String(n) + " must not exceed the number of data "
+                    + "points=" + String(m))
+    if lm and n > m:
+        raise Error("TypeError: Improper input: func input vector length N=" + String(n) + " must not exceed func "
+                    + "output vector length M=" + String(m))
+    for k in range(n):  # admission: the start inside the bounds
+        if not (p[k] >= bounds[k] and p[k] <= bounds[n + k]):
+            raise Error("ValueError: Initial guess is outside of provided bounds")
+    var jac = False
+    var scale = _scale(a, q, f, n, lm, jac)
+    var small = Float64(1.49012e-8) if lm else Float64(1e-8)
+    var ftol = f[_F_FTOL] if q[_I_FTOL_GIVEN] != 0 else small
+    var xtol = f[_F_XTOL] if q[_I_XTOL_GIVEN] != 0 else small
+    var gtol = f[_F_GTOL] if q[_I_GTOL_GIVEN] != 0 else (Float64(0) if lm else Float64(1e-8))
+    var limit = _limit(q, 200 * (n + 1) if lm else 100 * n, "maxfev", where)
+    var o = LsqSettings(_tolerance(True, ftol), _tolerance(True, xtol), _tolerance(True, gtol), q[_I_LOSS],
+                        _f_scale(f, where), jac, limit)
+    if not lm and o.ftol == Float32(0) and o.xtol == Float32(0) and o.gtol == Float32(0):
+        raise Error("ValueError: At least one of the tolerances must be higher than machine epsilon (2.22e-16).")
+    if bounded:
+        lsq_make_feasible(lsq_at(Int(p.unsafe_ptr())), lsq_at(Int(bounds.unsafe_ptr())),
+                          lsq_at(Int(bounds.unsafe_ptr())) + n, n, False)
+    var problem = LsqProblem(plan^, _taken(a[1], m), w^, weight)
+    var ans = LsqAnswer(p^, m)
+    if lm:
+        lsq_lm(problem, ans, o, scale^)
+    else:
+        lsq_trf(problem, ans, o, scale^, bounds, bounded)
+    _ = len(bounds)
+    if ans.status == LSQ_BAD_START:
+        raise Error("ValueError: Residuals are not finite in the initial point.")
+    if ans.status == 0:
+        raise Error("RuntimeError: Optimal parameters not found: "
+                    + ("Number of calls to function has reached maxfev = " + String(limit) + "." if lm else _message(0)))
+    var square: List[Int] = [n, n]
+    var cov = f5_field("pcov", MEMBER_F32, square, False)
+    var cp = _U(unsafe_from_address=f5_addr(cov))
+    var known = lsq_covariance(ans.J, m, n, lsq_at(f5_addr(cov)))
+    if known and q[_I_ABSOLUTE] == 0:
+        if m > n:
+            var s2 = _nd_div(_nd_mul(Float32(2), ans.cost), Float32(m - n))
+            for k in range(n * n):  # PACK: the covariance in the data's units
+                cp[k] = _nd_mul(s2, cp[k])
+        else:
+            known = False
+    var fields = List[ResultArray]()
+    fields.append(_put("popt", ans.x, _one(n)))
+    if not known:
+        for k in range(n * n):  # PACK: scipy's inf where the covariance is not determined
+            cp[k] = _nd_inf()
+    fields.append(cov^)
+    if not known:
+        var notices = List[String]()
+        notices.append("Covariance of the parameters could not be estimated")
+        var categories = _one(MEMBER_NOTICE_CATEGORY_OPTIMIZE)
+        result_notices_append(fields, notices, categories)
+    f5_mint(fields^, result)
+
+
+def _has_nan(address: Int, count: Int) -> Bool:
+    """Whether the caller's array holds a NaN (nan_policy='raise' only; an infinity is not one)."""
+    var src = _U(unsafe_from_address=address)
+    for k in range(count):  # admission: the array's words
+        if src[k] != src[k]:
+            return True
+    return False
+
+
+# ---------------------------------------------------------------- nnls
+
+
+def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    """scipy/optimize/_nnls.py `nnls`, in its order."""
+    var sa = opt_shape(q, 0)
+    var sb = opt_shape(q, 1)
+    if (f5_count(sa) > 0 and not host_all_finite_f32(_U(unsafe_from_address=a[0]), f5_count(sa))) or (
+            f5_count(sb) > 0 and not host_all_finite_f32(_U(unsafe_from_address=a[1]), f5_count(sb))):
+        raise Error("ValueError: array must not contain infs or NaNs")
+    if len(sa) != 2:
+        raise Error("ValueError: Expected a 2D array, but the shape of A is " + f5_shape_text(sa))
+    if len(sb) > 2 or (len(sb) == 2 and sb[1] != 1):
+        raise Error("ValueError: Expected a 1D array,(or 2D with one column), but the, shape of b is "
+                    + f5_shape_text(sb))
+    var m = sa[0]
+    var n = sa[1]
+    var rows = f5_count(sb)
+    if m != rows:
+        raise Error("ValueError: Incompatible dimensions. The first dimension of A is " + String(m)
+                    + ", while the shape of b is " + f5_shape_text(_one(rows)))
+    var x = f5_field("x", MEMBER_F32, _one(n), True)
+    var rnorm = Float32(0)
+    if n == 0 or m == 0:
+        if m > 0:
+            rnorm = opt_sqrt(opt_dot(lsq_at(a[1]), lsq_at(a[1]), m))
+    else:
+        var most = q[_I_LIMIT] if q[_I_LIMIT] > 0 else 3 * n  # scipy: None or 0
+        if not nnls_solve(lsq_at(a[0]), lsq_at(a[1]), m, n, most, lsq_at(f5_addr(x)), rnorm):
+            raise Error("RuntimeError: Maximum number of iterations reached.")
+    var fields = List[ResultArray]()
+    fields.append(x^)
+    fields.append(_put_one("rnorm", rnorm))
+    f5_mint(fields^, result)
+
+
+def lsq_fn_run(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """Operations 10 .. 12 of the optimize function entry (module note)."""
+    if operation == OPTIMIZE_FN_LEAST_SQUARES:
+        _least_squares(a, q, f, result)
+    elif operation == OPTIMIZE_FN_CURVE_FIT:
+        _curve_fit(a, q, f, result)
+    else:
+        _nnls(a, q, result)
