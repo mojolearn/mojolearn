@@ -214,6 +214,13 @@ from core.member_abi import MEMBER_U8
 from core.member_abi import MEMBER_I8, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_X_FP_WORDS
 from core.member_convert import member_convert
 from cluster.neighbors_ann_query_run import ann_mask_refusal
+# lane w709: metric_params, the rows of a state in its metric's space (`_space_fit`, `_space_rows`)
+from neighbors.metric_space import (
+    MetricSpace, metric_space_take, metric_space_build, metric_space_overflow, MSPACE_TAIL, MSPACE_FORM_NONE,
+    MSPACE_FORM_MISSING_V, MSPACE_FORM_MISSING_VI, MSPACE_FORM_W, MSPACE_FORM_VI,
+)
+from neighbors.metric_params_schema import metric_params_packed
+from neighbors.neighbors_entry_table import nb_metric_space_call
 comptime _ANN_FILTER_DTYPE = MEMBER_U8
 
 comptime _CHUNK = 256
@@ -413,6 +420,22 @@ comptime NEIGHBORS_BLOCK_OUTLIER_GIVEN = MEMBER_BLOCK_FAMILY + 23
 #: output's class count (predict_proba's column count per output, MultiOutputClassifier's attribute of the same name);
 #: MEMBER_NONE (Python's None) for a one-output fit, whose predict_proba is one (n, c) array
 comptime NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
+#: lane w709 (by name only; a state with metric_params): the fitted rows in the metric's space, float32 rows x features,
+#: which the reference blocks of several devices search (parallel/parallel_devices_kept.mojo `_reference`). A state
+#: without metric_params answers rows 0: its points are the searched rows
+comptime NEIGHBORS_BLOCK_SPACE_POINTS = MEMBER_BLOCK_FAMILY + 25
+#: lane w709: a family query of the member form beside them: `x` moved into the fitted metric's space, into `dst`
+comptime NB_QUERY_SPACE_ROWS = 11
+#: THE METRICS THAT TAKE A MATRIX OR VARIANCES (lane w709), as the schema's spellings pack them: the k-NN kinds' brute
+#: codes 16 'seuclidean' and 17 'mahalanobis' (also their `effective_metric_` text codes); the radius kinds' spellings
+#: 37 and 53, the ball cover's L2 (5) with the variants 2 and 3, whose text codes are 9 and 10. Both search by the
+#: euclidean body, over rows the map of metric_params moved.
+comptime _METRIC_SEUCLIDEAN = 16
+comptime _METRIC_MAHALANOBIS = 17
+comptime _SPELLED_SEUCLIDEAN = 37
+comptime _SPELLED_MAHALANOBIS = 53
+comptime _EFFECTIVE_SEUCLIDEAN = 9
+comptime _EFFECTIVE_MAHALANOBIS = 10
 #: THE RADIUS ESTIMATORS' METRIC SPELLINGS (lane AUDIT-P3-M-NBR): RadiusNeighborsClassifier / Regressor pack NEW word
 #: [2] as the ball cover's code (low four bits: 3 L1, 5 L2, 7 Linf, 9 Lp) plus 16 x the spelling's variant
 #: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25), so the
@@ -530,8 +553,14 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var notices: List[Float64]
     # `effective_metric_params_` (lane lack-b3; the radius estimators' member form, made at NEW): Python's dict as its
     # values in the schema's key order (core/schema/neighbors.json "dict_keys": ["p"]): [p] for minkowski / lp at any
-    # p but 1 and 2, else empty (the empty dict)
+    # p but 1 and 2, else empty (the empty dict); with metric_params given (lane w709), the entries laid out as
+    # neighbors/metric_params_schema.mojo `metric_params_packed` writes them
     var metric_params: List[Float64]
+    # metric_params (lane w709): the values as given and the map every fit and import makes from them; `moved` the
+    # fitted rows in that space, rows x features, which every search reads in place of `points_addr`
+    # (`_search_points`). Off and empty without metric_params
+    var space: MetricSpace
+    var moved: List[Float32]
     # `outputs_2d_` (lane lack-b3; a supervised state, by name): one float64 word written at its export, 1.0 when the
     # fit's y had more than one column (Python's `len(y.shape) == 2 and y.shape[1] != 1`,
     # bindings/neighbors_knn_native_door.mojo:1232: a C y of one column is Python's (n,) or (n, 1), both False)
@@ -618,6 +647,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.effective = List[Int32](length=1, fill=Int32(-1))
         self.notices = List[Float64]()
         self.metric_params = List[Float64]()
+        self.space = MetricSpace()
+        self.moved = List[Float32]()
         self.outputs_2d = List[Float64](length=1, fill=0.0)
         self.per_output = List[Int64]()
         self.csr_starts = List[Int32]()
@@ -650,7 +681,8 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
 # V7 (lane M-NBR, pass 3): THE MEMBER FORM's words (algorithm, ball-cover metric, radius, outlier rule, the query
 # reports) and its radius RESULT.
 # V8 (lane lack-b3): the slot's `metric_params` (effective_metric_params_).
-comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV10", 10, "k-NN", _CHUNK, _INDEX_SPAN]
+# V11 (lane w709): the slot's `space` and `moved` (metric_params).
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV11", 11, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
