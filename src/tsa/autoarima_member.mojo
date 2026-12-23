@@ -101,9 +101,10 @@ comptime _ARIMA_SCALAR_WORDS = 5                         # tsa/forecast_member.m
 comptime _BLOCK_GROUPS = MEMBER_BLOCK_FAMILY + 6
 comptime _BLOCK_FITTED = MEMBER_BLOCK_FAMILY + 7
 comptime _BLOCKS_BY_INDEX = 7
-# task T17 (2026-12-22), by name only (its own range): trace_, the criterion of every candidate a search with
+# task T17 (2026-12-22; its own range): trace_, the criterion of every candidate a search with
 # trace=True evaluated (float64 rows x AUTOARIMA_TRACE_WIDTH: series, p, d, q, P, D, Q, s, k, criterion); refused in
-# words after a search without it. Not part of the save walk (a loaded model has no trace_, as a search without it).
+# words after a search without it. The save walk's last block when the search kept it (`_walk_blocks`; lane w723a: a
+# loaded model had lost it).
 comptime _BLOCK_TRACE = MEMBER_BLOCK_FAMILY + 30
 # the search's option words (module note THE C FORMS)
 comptime _OPT_IC = 0
@@ -549,6 +550,15 @@ def _import(slot: _SlotP, call: _CallP) raises:
         slot[].scalars = List[Float64](length=_SCALAR_WORDS, fill=0.0)
         for k in range(_SCALAR_WORDS):  # small-loop(seven words)
             slot[].scalars[k] = w[k]
+        slot[].search.trace = List[Float64]()  # the walk's first block: a search saved without a trace keeps none
+    elif block == _BLOCK_TRACE:
+        var n = _import_copy(call, MEMBER_F64, "trace_")
+        if n > 0 and x.cols != AUTOARIMA_TRACE_WIDTH:
+            raise Error("member ABI: the AutoARIMA trace_ block is rows x " + String(AUTOARIMA_TRACE_WIDTH))
+        var values = List[Float64](length=n, fill=0.0)
+        for k in range(n):  # small-loop(one saved block's words, once per load)
+            values[k] = _F64P(unsafe_from_address=x.data)[k]
+        slot[].search.trace = values^
     elif block == _BLOCK_D or block == _BLOCK_ORDER or block == _BLOCK_MODELS:
         var n = _import_copy(call, MEMBER_I64, "d_ / order_ / models")
         var values = List[Int64](length=n, fill=Int64(0))
@@ -596,7 +606,6 @@ def _import_done(slot: _SlotP, call: _CallP) raises:
     slot[].search.n_obs = Int(slot[].scalars[2])
     slot[].search.maxiter = Int(slot[].scalars[6])
     slot[].search.blocks = List[AutoArimaBlock]()  # a refit after a load fits afresh (no search block to adopt)
-    slot[].search.trace = List[Float64]()  # task T17: a loaded model has no trace_ (the save walk does not carry it)
     var built = List[AutoArimaGroup]()
     var at = 0
     for g in range(groups):  # driver-loop: over the chosen models (model structure)
@@ -686,6 +695,11 @@ def _arima_import(route: DeviceRoute, arima: MemberRef, handle: Int, view: Membe
     _ = member_call(arima, MEMBER_OP_IMPORT, call)
 
 
+def _walk_blocks(slot: _SlotP) -> Int:
+    """The blocks of this state's save walk: seven, and trace_ after a search with trace=True."""
+    return _BLOCKS_BY_INDEX + (1 if len(slot[].search.trace) > 0 else 0)
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one block, valid until this state's next search or free (module note FITTED BLOCKS). The state never
     borrows a caller's buffer (the model states own their series), so MEMBER_EXPORT_OWN has nothing to copy."""
@@ -693,13 +707,15 @@ def _export(slot: _SlotP, call: _CallP) raises:
         return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block >= _BLOCKS_BY_INDEX:
+        if block < 0 or block >= _walk_blocks(slot):
             raise Error("member ABI: an AutoARIMA member has seven blocks by index (scalars, d_, order_, ic_, models, "
-                + "the models' series, the fitted models)")
+                + "the models' series, the fitted models), and trace_ after a search that kept it")
         if block == 5:
             block = _BLOCK_GROUPS
         elif block == 6:
             block = _BLOCK_FITTED
+        elif block == 7:
+            block = _BLOCK_TRACE
         else:
             block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block
     if block == _BLOCK_GROUPS or block == _BLOCK_FITTED:
@@ -713,7 +729,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
             _fitted_words(slot, call)
             call[].dst = MemberMatrix(Int(slot[].io_fitted.unsafe_ptr()), 1, len(slot[].io_fitted), MEMBER_F64)
         call[].block = block
-        call[].out_cols = _BLOCKS_BY_INDEX
+        call[].out_cols = _walk_blocks(slot)
         return
     if block == _BLOCK_MODELS:
         # Python's `models` exists from construction (an empty list)
@@ -735,7 +751,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
                                   MEMBER_I64)
     elif block == _BLOCK_IC:
         call[].dst = MemberMatrix(Int(slot[].search.ic.unsafe_ptr()), slot[].search.batch, 1, MEMBER_F64)
-    elif block == _BLOCK_TRACE and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
+    elif block == _BLOCK_TRACE:
         # task T17: the candidates' criteria of a search with trace=True (`AutoArimaSearch.trace`)
         if len(slot[].search.trace) == 0:
             raise Error("AttributeError: 'AutoARIMA' object has no attribute 'trace_'; call search(..., trace=True) "
@@ -750,7 +766,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: an AutoARIMA member has no block " + String(block))
     call[].block = block
-    call[].out_cols = _BLOCKS_BY_INDEX  # lane doors-data P8: the save walk's block count (was 5)
+    call[].out_cols = _walk_blocks(slot)  # lane doors-data P8: the save walk's block count (was 5)
 
 
 def _outputs(call: _CallP, batch: Int) raises:
