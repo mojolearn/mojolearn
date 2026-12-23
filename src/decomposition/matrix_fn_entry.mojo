@@ -25,7 +25,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.result_store import ResultArray, result_notices_append
+from core.result_array import ResultArray, ResultNesting, result_notices_append
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.tensor_view import shape_text
 from decomposition.eig_general_run import GeRun
@@ -48,7 +48,7 @@ from gemm.linalg_fn_entry import (
     LINALG_FN_ADDRESSES, LINALG_FN_COUNT, LINALG_FN_FLOATS, LINALG_FN_IN0, LINALG_FN_INTS, LINALG_FN_LIN,
     LINALG_FN_RESULTS, LINALG_FN_SHAPE0, linalg_fn_count, linalg_fn_entry_ref, linalg_fn_expm_into, linalg_fn_field,
     linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape, _batch_items, _batch_of, _bcast_index,
-    _broadcast_batch, _eigh, _finite_or_refuse, _items_of, _kit, _lin_call, _permute_axes, _qr_nest, _EIGH_A_INDEX,
+    _broadcast_batch, _eigh, _finite_or_refuse, _items_of, _kit, _lin_call, _permute_axes, _EIGH_A_INDEX,
     _EIGH_A_VALUE, _EIGH_Q_CHECK_FINITE, _EIGH_Q_INDEX, _EIGH_Q_INDEX_EXACT, _EIGH_Q_LOWER, _EIGH_Q_TYPE, _EIGH_Q_VALUE,
     _EIGH_Q_VALUES_ONLY, _EIGH_Q_VALUE_COUNT,
 )
@@ -174,6 +174,9 @@ def _matrix_function[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: 
         raise Error("ValueError: mojolearn.linalg.funm: disp=False (the error estimate of Parlett's recurrence) is refused: "
             + "the named functions are not computed by that recurrence, so there is no such estimate; pass disp=True")
     _finite_or_refuse(a, 0, linalg_fn_count(shape))
+    if operation == MX_POWER and not (abs(f[0]) < Float64(2147483648.0)):
+        raise Error("ValueError: mojolearn.linalg.fractional_matrix_power: t must be finite and below 2**31 in magnitude, "
+            + "got " + String(f[0]))
     var n = shape[len(shape) - 1]
     var cells = n * n
     var parts = List[Planar]()
@@ -482,9 +485,10 @@ def _qz[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, ordered: Bool) raises:
         var square = _joined(batch, [0, 0])
         var line = _joined(batch, [0])
         for k in range(GF_SDIM):  # small-loop(the answers, every one empty)
-            var values = k == GF_ALPHA or k == GF_BETA
-            if ordered or not values:
-                _ = fields.alloc(k, line if values else square)
+            if k != GF_ALPHA and k != GF_BETA:
+                _ = fields.alloc(k, square)
+            elif ordered:
+                _ = fields.alloc(k, line)
     else:
         var run = GeRun()
         run.nb = items
@@ -764,28 +768,37 @@ def _cossin(a: MxIntPtr, q: MxIntPtr) raises:
         answers[2].append(made.v1h.copy())
         answers[3].append(made.v2h.copy())
         theta.extend(made.theta.copy())
-    var separate = q[4] != 0
     var none = List[Planar]()
-    if q[6] == 0:
-        mx_field(a, String("u"), batch, 0, 0, none)
-    elif separate:
-        mx_field(a, String("u.0"), batch, p, p, answers[0])
-        mx_field(a, String("u.1"), batch, m - p, m - p, answers[1])
-        _qr_nest(a, String("u"), 2)
-    else:
-        mx_field(a, String("u"), batch, m, m, _two_blocks(answers[0], answers[1], p, m))
-    if separate:
+    if q[4] != 0:
+        # separate: ((u1, u2), theta, (v1h, v2h)); a side that is not wanted is two empty matrices, as LAPACK's
+        if q[6] != 0:
+            mx_field(a, String("u.0"), batch, p, p, answers[0])
+            mx_field(a, String("u.1"), batch, m - p, m - p, answers[1])
+        else:
+            mx_field(a, String("u.0"), batch, 0, 0, none)
+            mx_field(a, String("u.1"), batch, 0, 0, none)
         _f32_field(a, String("cs"), _joined(batch, [r]), theta)
+        if q[7] != 0:
+            mx_field(a, String("vh.0"), batch, w, w, answers[2])
+            mx_field(a, String("vh.1"), batch, m - w, m - w, answers[3])
+        else:
+            mx_field(a, String("vh.0"), batch, 0, 0, none)
+            mx_field(a, String("vh.1"), batch, 0, 0, none)
+        var nesting = ResultNesting()
+        nesting.as_tuple(String("u"), 2)
+        nesting.as_tuple(String("vh"), 2)
+        var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
+        results[].extend(nesting.fields())
+        return
+    if q[6] != 0:
+        mx_field(a, String("u"), batch, m, m, _two_blocks(answers[0], answers[1], p, m))
     else:
-        mx_field(a, String("cs"), batch, m, m, _middle(theta, sizes, m, p, w, items, q[5] != 0))
-    if q[7] == 0:
-        mx_field(a, String("vh"), batch, 0, 0, none)
-    elif separate:
-        mx_field(a, String("vh.0"), batch, w, w, answers[2])
-        mx_field(a, String("vh.1"), batch, m - w, m - w, answers[3])
-        _qr_nest(a, String("vh"), 2)
-    else:
+        mx_field(a, String("u"), batch, 0, 0, none)
+    mx_field(a, String("cs"), batch, m, m, _middle(theta, sizes, m, p, w, items, q[5] != 0))
+    if q[7] != 0:
         mx_field(a, String("vh"), batch, m, m, _two_blocks(answers[2], answers[3], w, m))
+    else:
+        mx_field(a, String("vh"), batch, 0, 0, none)
 
 
 def _two_blocks(first: List[Planar], second: List[Planar], p: Int, m: Int) -> List[Planar]:

@@ -1,0 +1,458 @@
+{
+  "module": "linalg",
+  "source": "lane w746 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.linalg 1.18.1's solves of banded and Toeplitz systems (solve_banded, solveh_banded, cholesky_banded, cho_solve_banded, solve_toeplitz), updates of a QR factorization (qr_update, qr_insert, qr_delete), cdf2rdf, special matrices (diagsvd, block_diag, circulant, companion, convolution_matrix, dft, fiedler, fiedler_companion, hadamard, hankel, helmert, hilbert, invhilbert, leslie, pascal, invpascal, toeplitz, khatri_rao) and structure tests (bandwidth, issymmetric, ishermitian), with SciPy's names, argument order, defaults and return forms, and numpy's tri. The matrix functions, equations and composed factorizations are linalg_matrix.json's; every other linalg function is linalg.json's.",
+  "note": "ONE ENTRY for every row, decomposition/structured_fn_entry.mojo linalg_structured_fn_v1 (table mojolearn.linalg.structured.v1), the same on every column: the bodies are host only by nature (a banded or Levinson solve is a chain over the diagonal; a special matrix is a copy or a formula per entry into the caller's own memory; decomposition/host/structured_solve_host.mojo and special_matrices_host.mojo say why). The request: array k at address k with its rank at int 9 k, its extents at ints 9 k + 1 .. 9 k + 8 and its dtype at int 27 + k (k = 0 .. 2), the ARRAY LIST (block_diag) or qr_update's v at address 3, the operation's words at ints 30 .. 39, two floats at words 40 and 41. The device argument chooses the library as everywhere; the computation is the same code. `overwrite_*` are SciPy's hints for speed: the arrays are never written.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.structured.v1", "host": "decomposition/structured_fn_entry.mojo linalg_structured_fn_v1", "device": "decomposition/structured_fn_entry.mojo linalg_structured_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 40, "floats": 2},
+      "entry_result": true,
+      "dims": {}
+    },
+    "arrays": {
+      "ab": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The diagonals of the banded matrix, one a row (the function's description gives the layout), or a stack of such arrays."},
+      "b": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right-hand side, (M,) or (M, K), or a stack (..., M, K)."},
+      "Q": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The orthogonal factor (M, M), or the economic one (M, N) of a tall matrix."},
+      "R": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The upper triangular factor (M, N), or the economic one (N, N)."},
+      "u": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The vector, or the matrix of the vectors, of the update (the function's description gives its shape)."},
+      "a": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The numbers the matrix is made of, 1-D, or a stack of such rows (the last axis)."},
+      "c": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The first column of the matrix, 1-D (toeplitz and circulant also take a stack of columns, along the last axis)."},
+      "r": {"role": "data", "optional": true, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The first row (toeplitz: None is c, and r[0] is not used) or the last row (hankel: None is zeros, and r[0] is not used)."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Which library computes: None uses this library's device. The computation is host code on every one."},
+      "overwrite_ab": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A hint for speed in SciPy: the value does not change the result, and ab is never written."},
+      "overwrite_b": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A hint for speed in SciPy: the value does not change the result, and b is never written."},
+      "check_finite": {"type": "truthy", "default": true, "pack": {"int": 32}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does."},
+      "lower": {"type": "truthy", "default": false, "pack": {"int": 30}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "ab is in the lower form; the default reads the upper form."},
+      "n": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 30}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The order of the matrix."},
+      "k": {"type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 31}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The index of the first row or column (a negative one counts from the end)."},
+      "which": {"type": "enum", "default": "row", "pack": {"int": 32}, "spellings": {"row": 0, "col": 1}, "enum_text": "ValueError: 'which' must be either 'row' or 'col'", "kind_texts": ["ValueError: 'which' must be either 'row' or 'col'", "ValueError: 'which' must be either 'row' or 'col'", "ValueError: 'which' must be either 'row' or 'col'", "", "ValueError: 'which' must be either 'row' or 'col'"], "stage": "construct", "value": "str", "doc": "'row' or 'col'."},
+      "exact": {"type": "truthy", "default": true, "pack": {"int": 32}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True gives int64 entries (n at most 34, past which an entry leaves int64); False gives float64 ones."},
+      "atol": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"30": 0}}, {"accept": "number", "words": {"40": "value", "30": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.linalg: atol takes a number or None, got {repr}", "TypeError: mojolearn.linalg: atol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Absolute tolerance; None is 0. With atol and rtol both None the comparison is exact."},
+      "rtol": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "number", "words": {"41": "value", "31": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.linalg: rtol takes a number or None, got {repr}", "TypeError: mojolearn.linalg: rtol takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "Relative tolerance; None is 0. With atol and rtol both None the comparison is exact."}
+    }
+  },
+  "functions": [
+    {
+      "name": "solve_banded",
+      "doc": "Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].",
+      "signature": ["l", "u", "ab", "b", "overwrite_ab", "overwrite_b", "check_finite", "*", "device"],
+      "entry": {"operation": 0},
+      "arrays": ["ab", "b"],
+      "params": [
+        {"name": "l", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 30}, "python_tuple": {"param": "l_and_u", "item": 0}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The number of diagonals below the main one (the first item of Python's l_and_u)."},
+        {"name": "u", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 31}, "python_tuple": {"param": "l_and_u", "item": 1}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The number of diagonals above the main one (the second item of Python's l_and_u)."},
+        "overwrite_ab", "overwrite_b", "check_finite", "device"
+      ],
+      "outputs": [{"name": "x", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The solution, b's shape after the broadcast stack's extents."}],
+      "conformance": {"refusal": {"param": "l", "kind": "str", "value": "one", "text": "TypeError: 'str' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "solveh_banded",
+      "doc": "Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].",
+      "signature": ["ab", "b", "overwrite_ab", "overwrite_b", "lower", "check_finite", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["ab", "b"],
+      "params": ["overwrite_ab", "overwrite_b", "lower", "check_finite", "device"],
+      "outputs": [{"name": "x", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The solution, b's shape after the broadcast stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "cholesky_banded",
+      "doc": "Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].",
+      "signature": ["ab", "overwrite_ab", "lower", "check_finite", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["ab"],
+      "params": ["overwrite_ab", "lower", "check_finite", "device"],
+      "outputs": [{"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The factor's diagonals, ab's shape and form."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "cho_solve_banded",
+      "doc": "Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].",
+      "signature": ["cb", "b", "lower", "overwrite_b", "check_finite", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": [
+        {"name": "cb", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "python_tuple": {"param": "cb_and_lower", "item": 0}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "cholesky_banded's c, (u + 1, M), or a stack (the first item of Python's cb_and_lower)."},
+        "b"
+      ],
+      "params": [
+        {"name": "lower", "type": "truthy", "default": false, "pack": {"int": 30}, "python_tuple": {"param": "cb_and_lower", "item": 1}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "cb is in the lower form (the second item of Python's cb_and_lower)."},
+        "overwrite_b", "check_finite", "device"
+      ],
+      "outputs": [{"name": "x", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The solution, b's shape after the broadcast stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "solve_toeplitz",
+      "doc": "Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].",
+      "signature": ["c", "b", "check_finite", "*", "r", "device"],
+      "entry": {"operation": 4},
+      "note": "Python's c_or_cr is the array c or the tuple (c, r) (python_tuple \"alone\"); r is keyword-only in the C form's order because SciPy's signature has no place for it.",
+      "arrays": [
+        {"name": "c", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "python_tuple": {"param": "c_or_cr", "item": 0, "alone": true}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The first column, (M,), or a stack (..., M)."},
+        {"name": "r", "role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "python_tuple": {"param": "c_or_cr", "item": 1, "alone": true}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The first row, (M,), or a stack (..., M); None is c. Its first element is not used."},
+        {"name": "b", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 29}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right-hand side, (M,) or (M, K), or a stack (..., M, K)."}
+      ],
+      "params": [
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 30}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in c, r or b; False skips the check, as SciPy's does."},
+        "device"
+      ],
+      "outputs": [{"name": "x", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The solution, b's shape after the broadcast stack's extents, float64."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "qr_update",
+      "doc": "Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^T. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).",
+      "signature": ["Q", "R", "u", "v", "overwrite_qruv", "check_finite", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": [
+        "Q", "R", "u",
+        {"name": "v", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The right vector (N,), or the matrix (N, k) of the k vectors."}
+      ],
+      "params": [
+        {"name": "overwrite_qruv", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A hint for speed in SciPy: the value does not change the result, and the arrays are never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 30}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "Q1", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The updated orthogonal factor, Q's shape."},
+        {"name": "R1", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The updated upper triangular factor, R's shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "qr_insert",
+      "doc": "Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).",
+      "signature": ["Q", "R", "u", "k", "which", "rcond", "overwrite_qru", "check_finite", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["Q", "R", "u"],
+      "params": [
+        "k", "which",
+        {"name": "rcond", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"33": 0}}, {"accept": "number", "words": {"40": "value", "33": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.linalg.qr_insert: rcond takes a number or None, got {repr}", "TypeError: mojolearn.linalg.qr_insert: rcond takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The lower bound of the part of a new column outside an economic Q's span, as a fraction of the column; None is float64's epsilon."},
+        {"name": "overwrite_qru", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A hint for speed in SciPy: the value does not change the result, and the arrays are never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 30}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "Q1", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The updated orthogonal factor."},
+        {"name": "R1", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The updated upper triangular factor."}
+      ],
+      "conformance": {"refusal": {"param": "which", "kind": "str", "value": "side", "text": "ValueError: 'which' must be either 'row' or 'col'"}}
+    },
+    {
+      "name": "qr_delete",
+      "doc": "Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).",
+      "signature": ["Q", "R", "k", "p", "which", "overwrite_qr", "check_finite", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": ["Q", "R"],
+      "params": [
+        "k",
+        {"name": "p", "type": "number", "truncate": true, "integral_only": true, "default": 1, "pack": {"int": 33}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The number of rows or columns removed."},
+        "which",
+        {"name": "overwrite_qr", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "A hint for speed in SciPy: the value does not change the result, and the arrays are never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 30}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in the arrays; False skips the check, as SciPy's does."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "Q1", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The updated orthogonal factor."},
+        {"name": "R1", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The updated upper triangular factor."}
+      ],
+      "conformance": {"refusal": {"param": "which", "kind": "str", "value": "side", "text": "ValueError: 'which' must be either 'row' or 'col'"}}
+    },
+    {
+      "name": "cdf2rdf",
+      "doc": "Convert complex eigenvalues and eigenvectors of a real matrix to a real block diagonal form (scipy.linalg.cdf2rdf): from w (..., M) and v (..., M, M), as linalg.eig returns them, the real wr and vr with a @ vr = vr @ wr. A real eigenvalue stays on wr's diagonal, and a complex pair x + yi, x - yi becomes the block [[x, y], [-y, x]]. The results are float32, the same bits on every device. Raises ValueError when the shapes do not match, when a complex eigenvalue has no conjugate partner, or for an infinity or NaN. Example: cdf2rdf([1 + 2j, 1 - 2j], [[2, 2], [-1j, 1j]]) is ([[1, 2], [-2, 1]], [[0, 2], [1, 0]]).",
+      "signature": ["w", "v", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": [
+        {"name": "w", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.cdf2rdf: w has dtype {dtype_name}, which is not a numeric dtype taken here (float32, float64, int32, int64, complex64 or complex128)", "doc": "The eigenvalues, (M,), or a stack (..., M), complex ones in conjugate pairs."},
+        {"name": "v", "role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.linalg.cdf2rdf: v has dtype {dtype_name}, which is not a numeric dtype taken here (float32, float64, int32, int64, complex64 or complex128)", "doc": "The eigenvectors, one a column, (M, M), or a stack (..., M, M)."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "wr", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The real block diagonal form of the eigenvalues, (M, M) after the stack's extents."},
+        {"name": "vr", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The real vectors, (M, M) after the stack's extents."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "diagsvd",
+      "doc": "The (M, N) matrix S with the singular values s on its diagonal (scipy.linalg.diagsvd), so that U @ S @ Vh is the matrix linalg.svd factored. s has length M or N, or is a stack (..., K) of such rows; S has s's dtype. Raises ValueError when s's length is neither M nor N, or is longer than one of them. Example: diagsvd([3, 2], 2, 3) is [[3, 0, 0], [0, 2, 0]].",
+      "signature": ["s", "M", "N", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": [
+        {"name": "s", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The singular values, (M,) or (N,), or a stack of such rows."}
+      ],
+      "params": [
+        {"name": "M", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 30}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows of the matrix."},
+        {"name": "N", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 31}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The columns of the matrix."},
+        "device"
+      ],
+      "outputs": [{"name": "S", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (M, N) matrix after the stack's extents, s's dtype."}],
+      "conformance": {"refusal": {"param": "M", "kind": "str", "value": "two", "text": "TypeError: 'str' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "block_diag",
+      "doc": "Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise. Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.",
+      "signature": ["arrs", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [
+        {"name": "arrs", "role": "data", "list": true, "any_rank": true, "optional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn.linalg.block_diag: an array has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The blocks, in the order of the diagonal."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "D", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The block diagonal matrix: as many rows and columns as the blocks together."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "circulant",
+      "doc": "Construct a circulant matrix (scipy.linalg.circulant): A[i, j] = c[(i - j) mod N], each column the one before it moved down by one place. c is (N,), or a stack (..., N) which gives one matrix per row. The result has c's dtype. Example: circulant([1, 2, 3]) is [[1, 3, 2], [2, 1, 3], [3, 2, 1]].",
+      "signature": ["c", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": ["c"],
+      "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (N, N) matrix after the stack's extents, c's dtype."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "companion",
+      "doc": "Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].",
+      "signature": ["a", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["a"],
+      "params": ["device"],
+      "outputs": [{"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The companion matrix, (N - 1, N - 1) after the stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "convolution_matrix",
+      "doc": "Construct the matrix of a convolution (scipy.linalg.convolution_matrix): the Toeplitz matrix A with n columns for which A @ v is the convolution of a and v, a v of length n. mode is that of the convolution: 'full' (M + n - 1 rows), 'valid' (the places where the two overlap completely) or 'same' (max(M, n) rows). a is (M,), or a stack (..., M). The result has a's dtype. Raises ValueError when n is not positive, a is empty or mode is unknown. Example: convolution_matrix([-1, 4, -2], 3, mode='same') is [[4, -1, 0], [-2, 4, -1], [0, -2, 4]].",
+      "signature": ["a", "n", "mode", "*", "device"],
+      "entry": {"operation": 13},
+      "arrays": ["a"],
+      "params": [
+        "n",
+        {"name": "mode", "type": "enum", "default": "full", "pack": {"int": 31}, "spellings": {"full": 0, "valid": 1, "same": 2}, "enum_text": "ValueError: 'mode' argument must be one of ('full', 'valid', 'same')", "kind_texts": ["ValueError: 'mode' argument must be one of ('full', 'valid', 'same')", "ValueError: 'mode' argument must be one of ('full', 'valid', 'same')", "ValueError: 'mode' argument must be one of ('full', 'valid', 'same')", "", "ValueError: 'mode' argument must be one of ('full', 'valid', 'same')"], "stage": "construct", "value": "str", "doc": "The convolution's mode: 'full', 'valid' or 'same'."},
+        "device"
+      ],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The convolution matrix, n columns, after the stack's extents, a's dtype."}],
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "wrap", "text": "ValueError: 'mode' argument must be one of ('full', 'valid', 'same')"}}
+    },
+    {
+      "name": "dft",
+      "doc": "The matrix of the discrete Fourier transform (scipy.linalg.dft): m[j, k] = exp(-2 pi i j k / n), so m @ x is the transform of x. scale None leaves it, 'sqrtn' divides by sqrt(n) (the matrix is then unitary), 'n' divides by n. The result is complex128, each entry from the angle reduced to its place in the circle, so the same bits come out on every device. Raises ValueError for an unknown scale. Example: dft(4) is [[1, 1, 1, 1], [1, -1j, -1, 1j], [1, -1, 1, -1], [1, 1j, -1, -1j]].",
+      "signature": ["n", "scale", "*", "device"],
+      "entry": {"operation": 14},
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "scale", "type": "enum", "default": null, "none": 0, "pack": {"int": 31}, "spellings": {"sqrtn": 1, "n": 2}, "enum_text": "ValueError: scale must be None, 'sqrtn', or 'n'; {repr} is not valid.", "kind_texts": ["ValueError: scale must be None, 'sqrtn', or 'n'; {repr} is not valid.", "ValueError: scale must be None, 'sqrtn', or 'n'; {repr} is not valid.", "ValueError: scale must be None, 'sqrtn', or 'n'; {repr} is not valid.", "", ""], "stage": "construct", "value": "str|None", "doc": "None, 'sqrtn' or 'n'."},
+        "device"
+      ],
+      "outputs": [{"name": "m", "kind": "data", "dtype": "C128", "shape": "[...]", "entry": true, "doc": "The (n, n) matrix, complex128."}],
+      "conformance": {"refusal": {"param": "scale", "kind": "str", "value": "half", "text": "ValueError: scale must be None, 'sqrtn', or 'n'; 'half' is not valid."}}
+    },
+    {
+      "name": "fiedler",
+      "doc": "A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].",
+      "signature": ["a", "*", "device"],
+      "entry": {"operation": 15},
+      "arrays": ["a"],
+      "params": ["device"],
+      "outputs": [{"name": "F", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (N, N) matrix after the stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "fiedler_companion",
+      "doc": "A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].",
+      "signature": ["a", "*", "device"],
+      "entry": {"operation": 16},
+      "arrays": ["a"],
+      "params": ["device"],
+      "outputs": [{"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The companion matrix, (N - 1, N - 1) after the stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "hadamard",
+      "doc": "Construct a Hadamard matrix (scipy.linalg.hadamard) of order n, a power of two, by Sylvester's construction: entries 1 and -1, its rows orthogonal. dtype is int64 by default (int), or float32, float64 or int32. Raises ValueError when n is not a power of two. Example: hadamard(4) is [[1, 1, 1, 1], [1, -1, 1, -1], [1, 1, -1, -1], [1, -1, -1, 1]].",
+      "signature": ["n", "dtype", "*", "device"],
+      "entry": {"operation": 17},
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "dtype", "type": "enum", "default": "int64", "spellings": {"float32": 0, "f4": 0, "<f4": 0, "single": 0, "float64": 1, "f8": 1, "<f8": 1, "double": 1, "float": 1, "int32": 2, "i4": 2, "<i4": 2, "intc": 2, "int64": 3, "i8": 3, "<i8": 3, "int": 3, "intp": 3}, "type_as_name": true, "pack": {"int": 31}, "enum_text": "TypeError: mojolearn.linalg.hadamard: dtype {repr} is not supported; dtype must be one of int64, int32, float32, float64", "kind_texts": ["TypeError: mojolearn.linalg.hadamard: dtype must be a dtype name, for example 'int64' or 'float32'", "TypeError: mojolearn.linalg.hadamard: dtype must be a dtype name, for example 'int64' or 'float32'", "TypeError: mojolearn.linalg.hadamard: dtype must be a dtype name, for example 'int64' or 'float32'", "", "TypeError: mojolearn.linalg.hadamard: dtype must be a dtype name, for example 'int64' or 'float32'"], "stage": "construct", "value": "str", "doc": "The type of the entries: int64 (int), int32, float32 or float64 (float)."},
+        "device"
+      ],
+      "outputs": [{"name": "H", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (n, n) Hadamard matrix."}],
+      "conformance": {"refusal": {"param": "dtype", "kind": "str", "value": "complex", "text": "TypeError: mojolearn.linalg.hadamard: dtype 'complex' is not supported; dtype must be one of int64, int32, float32, float64"}}
+    },
+    {
+      "name": "hankel",
+      "doc": "Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].",
+      "signature": ["c", "r", "*", "device"],
+      "entry": {"operation": 18},
+      "arrays": ["c", "r"],
+      "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The matrix, (len(c), len(r)), or (len(c), len(c)) without r."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "helmert",
+      "doc": "Create a Helmert matrix of order n (scipy.linalg.helmert): n - 1 orthonormal rows, each a contrast of the values before it with the next one; full=True puts the row of ones over sqrt(n) first, which makes the matrix orthogonal. The result is float64, the same bits on every device. Raises ValueError when n is below 1. Example: helmert(3) is [[0.7071, -0.7071, 0], [0.4082, 0.4082, -0.8165]].",
+      "signature": ["n", "full", "*", "device"],
+      "entry": {"operation": 19},
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "full", "type": "truthy", "default": false, "pack": {"int": 31}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the full (n, n) matrix; by default its first row is left out."},
+        "device"
+      ],
+      "outputs": [{"name": "M", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The matrix, (n - 1, n), or (n, n) with full."}],
+      "conformance": {"refusal": {"param": "n", "kind": "str", "value": "three", "text": "TypeError: 'str' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "hilbert",
+      "doc": "Create a Hilbert matrix of order n (scipy.linalg.hilbert): h[i, j] = 1 / (i + j + 1), float64. Example: hilbert(3) is [[1, 1/2, 1/3], [1/2, 1/3, 1/4], [1/3, 1/4, 1/5]].",
+      "signature": ["n", "*", "device"],
+      "entry": {"operation": 20},
+      "arrays": [],
+      "params": ["n", "device"],
+      "outputs": [{"name": "h", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The (n, n) Hilbert matrix."}],
+      "conformance": {"refusal": {"param": "n", "kind": "str", "value": "three", "text": "TypeError: 'str' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "invhilbert",
+      "doc": "Compute the inverse of the Hilbert matrix of order n (scipy.linalg.invhilbert), whose entries are integers. The default gives them as float64, exact=True as int64 up to n = 14 (SciPy answers Python's own integers beyond that, which no array dtype holds; it is refused here). Example: invhilbert(4) is [[16, -120, 240, -140], [-120, 1200, -2700, 1680], [240, -2700, 6480, -4200], [-140, 1680, -4200, 2800]].",
+      "signature": ["n", "exact", "*", "device"],
+      "entry": {"operation": 21},
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "exact", "type": "truthy", "default": false, "pack": {"int": 31}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True gives int64 entries (n at most 14); False gives float64 ones."},
+        "device"
+      ],
+      "outputs": [{"name": "invh", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (n, n) inverse, float64, or int64 with exact."}],
+      "conformance": {"refusal": {"param": "n", "kind": "str", "value": "three", "text": "TypeError: 'str' object cannot be interpreted as an integer"}}
+    },
+    {
+      "name": "leslie",
+      "doc": "Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].",
+      "signature": ["f", "s", "*", "device"],
+      "entry": {"operation": 22},
+      "arrays": [
+        {"name": "f", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The fecundity coefficients, (N,), or a stack (..., N)."},
+        {"name": "s", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The survival coefficients, (N - 1,), or a stack (..., N - 1)."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "L", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (N, N) matrix after the broadcast stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "pascal",
+      "doc": "The n by n Pascal matrix (scipy.linalg.pascal), whose entries are binomial coefficients: kind 'symmetric' has p[i, j] = C(i + j, i), 'lower' C(i, j) and 'upper' its transpose. exact=True (the default) gives int64 entries up to n = 34, exact=False float64 ones. Beyond 34 SciPy's exact form answers Python's own integers, which no array dtype holds; it is refused here (SciPy gives uint64 where this gives int64). Raises ValueError for an unknown kind. Example: pascal(4) is [[1, 1, 1, 1], [1, 2, 3, 4], [1, 3, 6, 10], [1, 4, 10, 20]].",
+      "signature": ["n", "kind", "exact", "*", "device"],
+      "entry": {"operation": 23},
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "kind", "type": "enum", "default": "symmetric", "pack": {"int": 31}, "spellings": {"symmetric": 0, "lower": 1, "upper": 2}, "enum_text": "ValueError: kind must be 'symmetric', 'lower', or 'upper'", "kind_texts": ["ValueError: kind must be 'symmetric', 'lower', or 'upper'", "ValueError: kind must be 'symmetric', 'lower', or 'upper'", "ValueError: kind must be 'symmetric', 'lower', or 'upper'", "", "ValueError: kind must be 'symmetric', 'lower', or 'upper'"], "stage": "construct", "value": "str", "doc": "'symmetric', 'lower' or 'upper'."},
+        "exact", "device"
+      ],
+      "outputs": [{"name": "p", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (n, n) matrix, int64, or float64 without exact."}],
+      "conformance": {"refusal": {"param": "kind", "kind": "str", "value": "full", "text": "ValueError: kind must be 'symmetric', 'lower', or 'upper'"}}
+    },
+    {
+      "name": "invpascal",
+      "doc": "The inverse of the n by n Pascal matrix (scipy.linalg.invpascal), whose entries are integers; kind 'symmetric', 'lower' or 'upper' as for pascal. exact=True (the default) gives int64 entries up to n = 34, past which an entry may leave int64 and the call is refused; exact=False gives float64 ones. Raises ValueError for an unknown kind. Example: invpascal(3) is [[3, -3, 1], [-3, 5, -2], [1, -2, 1]].",
+      "signature": ["n", "kind", "exact", "*", "device"],
+      "entry": {"operation": 24},
+      "arrays": [],
+      "params": [
+        "n",
+        {"name": "kind", "type": "enum", "default": "symmetric", "pack": {"int": 31}, "spellings": {"symmetric": 0, "lower": 1, "upper": 2}, "enum_text": "ValueError: 'kind' must be 'symmetric', 'lower' or 'upper'.", "kind_texts": ["ValueError: 'kind' must be 'symmetric', 'lower' or 'upper'.", "ValueError: 'kind' must be 'symmetric', 'lower' or 'upper'.", "ValueError: 'kind' must be 'symmetric', 'lower' or 'upper'.", "", "ValueError: 'kind' must be 'symmetric', 'lower' or 'upper'."], "stage": "construct", "value": "str", "doc": "'symmetric', 'lower' or 'upper'."},
+        "exact", "device"
+      ],
+      "outputs": [{"name": "p","kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (n, n) inverse, int64, or float64 without exact."}],
+      "conformance": {"refusal": {"param": "kind", "kind": "str", "value": "full", "text": "ValueError: 'kind' must be 'symmetric', 'lower' or 'upper'."}}
+    },
+    {
+      "name": "toeplitz",
+      "doc": "Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].",
+      "signature": ["c", "r", "*", "device"],
+      "entry": {"operation": 25},
+      "arrays": ["c", "r"],
+      "params": ["device"],
+      "outputs": [{"name": "A", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (M, N) matrix after the broadcast stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "tri",
+      "doc": "The (N, M) matrix of ones at and below the k-th diagonal and zeros above it (numpy.tri): t[i, j] is 1 for j <= i + k. M is N when it is not given. dtype is float64 (float) or float32. Raises ValueError for a negative N or M. Example: tri(3, 4, 1) is [[1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].",
+      "signature": ["N", "M", "k", "dtype", "*", "device"],
+      "entry": {"operation": 26},
+      "arrays": [],
+      "params": [
+        {"name": "N", "type": "number", "truncate": true, "integral_only": true, "default": null, "required": true, "pack": {"int": 30}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The rows of the matrix."},
+        {"name": "M", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"31": 0}}, {"accept": "int", "words": {"32": "value", "31": 1}}], "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: mojolearn.linalg.tri: M must be an int or None, got {repr}", "TypeError: 'str' object cannot be interpreted as an integer", ""], "stage": "construct", "value": "int|None", "doc": "The columns of the matrix; None is N."},
+        {"name": "k", "type": "number", "truncate": true, "integral_only": true, "default": 0, "pack": {"int": 33}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The last diagonal of ones: 0 the main one, positive above it, negative below."},
+        {"name": "dtype", "type": "enum", "default": "float64", "spellings": {"float32": 0, "f4": 0, "<f4": 0, "single": 0, "float64": 1, "f8": 1, "<f8": 1, "double": 1, "float": 1}, "type_as_name": true, "pack": {"int": 34}, "enum_text": "TypeError: mojolearn.linalg.tri: dtype {repr} is not supported; dtype must be float64 or float32", "kind_texts": ["TypeError: mojolearn.linalg.tri: dtype must be a dtype name, 'float64' or 'float32'", "TypeError: mojolearn.linalg.tri: dtype must be a dtype name, 'float64' or 'float32'", "TypeError: mojolearn.linalg.tri: dtype must be a dtype name, 'float64' or 'float32'", "", "TypeError: mojolearn.linalg.tri: dtype must be a dtype name, 'float64' or 'float32'"], "stage": "construct", "value": "str", "doc": "The type of the entries: float64 (float) or float32."},
+        "device"
+      ],
+      "outputs": [{"name": "tri", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The (N, M) matrix."}],
+      "conformance": {"refusal": {"param": "dtype", "kind": "str", "value": "int8", "text": "TypeError: mojolearn.linalg.tri: dtype 'int8' is not supported; dtype must be float64 or float32"}}
+    },
+    {
+      "name": "bandwidth",
+      "doc": "The lower and upper bandwidths of a matrix (scipy.linalg.bandwidth), as two integers: the largest i - j and the largest j - i at which a[i, j] is not zero, 0 when there is none. a is a 2-D real or complex array. Raises ValueError for another number of dimensions. Example: bandwidth([[3, 0, 0, 0, 0], [0, 4, 0, 0, 0], [0, 0, 5, 1, 0], [8, 0, 0, 6, 2], [0, 9, 0, 0, 7]]) is (3, 1).",
+      "signature": ["a", "*", "device"],
+      "entry": {"operation": 27},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64 and complex64 arrays are supported", "doc": "The matrix, (M, N)."}
+      ],
+      "params": ["device"],
+      "outputs": [
+        {"name": "lower", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The lower bandwidth."},
+        {"name": "upper", "kind": "data", "dtype": "I64", "shape": "[]", "entry": true, "doc": "The upper bandwidth."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "issymmetric",
+      "doc": "Whether a square 2-D array is symmetric (scipy.linalg.issymmetric): True when a[i, j] equals a[j, i] everywhere, exactly, or, with atol or rtol, to within atol + rtol times the magnitude. An empty array is symmetric, and one with a NaN off its diagonal is not. Raises ValueError for an array that is not 2-D and square. Example: issymmetric([[1, 2], [2, 3]]) is True.",
+      "signature": ["a", "atol", "rtol", "*", "device"],
+      "entry": {"operation": 28},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64 and complex64 arrays are supported", "doc": "The matrix, (N, N)."}
+      ],
+      "params": ["atol", "rtol", "device"],
+      "outputs": [{"name": "symmetric", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[]", "entry": true, "doc": "Whether a is symmetric."}],
+      "conformance": {"refusal": {"param": "atol", "kind": "str", "value": "small", "text": "TypeError: mojolearn.linalg: atol takes a number or None, got 'small'"}}
+    },
+    {
+      "name": "ishermitian",
+      "doc": "Whether a square 2-D array is Hermitian (scipy.linalg.ishermitian): True when a[i, j] equals the conjugate of a[j, i] everywhere (so a complex diagonal is real), exactly, or, with atol or rtol, to within atol + rtol times the magnitude. For a real array it is issymmetric. An empty array is Hermitian. Raises ValueError for an array that is not 2-D and square. Example: ishermitian([[2, 1 + 1j], [1 - 1j, 3]]) is True.",
+      "signature": ["a", "atol", "rtol", "*", "device"],
+      "entry": {"operation": 29},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32", "F64", "I32", "I64", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32, int64 and complex64 arrays are supported", "doc": "The matrix, (N, N)."}
+      ],
+      "params": ["atol", "rtol", "device"],
+      "outputs": [{"name": "hermitian", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[]", "entry": true, "doc": "Whether a is Hermitian."}],
+      "conformance": {"refusal": {"param": "rtol", "kind": "str", "value": "small", "text": "TypeError: mojolearn.linalg: rtol takes a number or None, got 'small'"}}
+    },
+    {
+      "name": "khatri_rao",
+      "doc": "The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].",
+      "signature": ["a", "b", "*", "device"],
+      "entry": {"operation": 30},
+      "arrays": [
+        "a",
+        {"name": "b", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 28}, "dtype_text": "TypeError: mojolearn.linalg.{fn}: {name} has dtype {dtype_name}; float32, float64, int32 and int64 arrays are supported", "doc": "The second matrix, (M, K), or a stack (..., M, K)."}
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "c", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The product, (N M, K) after the broadcast stack's extents."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

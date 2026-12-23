@@ -914,10 +914,14 @@ def check_function(gen, f):
             f["params"] if isinstance(f.get("params"), list) else []):
         if isinstance(a, dict) and "python_tuple" in a:
             pt = a["python_tuple"]
-            if not isinstance(pt, dict) or set(pt) != {"param", "item"} or not isinstance(pt.get("param"), str) \
-                    or not isinstance(pt.get("item"), int) or pt["item"] < 0:
+            # (lane w746) "alone": true: a value that is not a tuple is item 0 by itself (scipy.linalg's c_or_cr, a first
+            # column c or the pair (c, r)); without it the value is always read as the tuple
+            if not isinstance(pt, dict) or not {"param", "item"} <= set(pt) <= {"param", "item", "alone"} \
+                    or not isinstance(pt.get("param"), str) or not isinstance(pt.get("item"), int) or pt["item"] < 0 \
+                    or pt.get("alone", True) is not True:
                 gen.problem(where + " " + str(a.get("name")), "python_tuple is {\"param\": <the Python tuple argument>, "
-                                                               "\"item\": <its index>} (p1b2 W-TUPLE)")
+                                                               "\"item\": <its index>} (p1b2 W-TUPLE), with \"alone\": "
+                                                               "true where a value that is no tuple is item 0")
     # lane old-python-core r2 F2: an ARRAY LIST Python takes as a list of shards of arrays
     for a in (f["arrays"] if isinstance(f.get("arrays"), list) else []):
         if isinstance(a, dict) and "python_shards" in a:
