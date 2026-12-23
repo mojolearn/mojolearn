@@ -428,6 +428,21 @@ def test_device_output_words() raises:
     _ = dev^
     _fault_caught(_K32, Int(words.unsafe_ptr()), raw, 1000, "device output left unpublished")
     _ = len(words)  # (read through its address above)
+    # lane w701b: the float64 words of the same pass (a float64 `out` of special, cdist and pdist)
+    var raw64 = _fill(_K64, 1000)
+    var words64 = List[UInt64](length=1000, fill=0)
+    for i in range(1000):
+        words64[i] = _get(raw64, 8, i)
+    var dev64 = upload[DType.uint64](ctx, words64)
+    device_nan_words[DType.uint64](ctx, Int(dev64.unsafe_ptr()), 1000)
+    var back64 = List[UInt64](length=1000, fill=0)
+    ctx.enqueue_copy(dst_ptr=back64.unsafe_ptr(), src_buf=dev64)
+    ctx.synchronize()
+    for i in range(1000):
+        var w = _get(raw64, 8, i)
+        var want = _one_word(_K64) if _is_nan(_K64, w) else w
+        require(back64[i] == want, "device float64 output word " + String(i) + " is " + hex(Int(back64[i])))
+    _ = dev64^
 
 
 def _tail(raw: List[UInt8], at: Int) -> List[UInt8]:

@@ -5007,8 +5007,10 @@ def _refuse_parameter_copies(slot: _SlotPtr, call: _CallPtr) raises:
         return
     var key = param_copy_key_start()
     for i in range(J):  # driver-loop: over the parameter arrays (bind, once)
-        if arr.dtype(i) != MEMBER_F32:
-            return  # (refused by the registry's own float32 check)
+        if arr.code(i) != MEMBER_F32:
+            # (refused by the registry's own float32 check; a device tensor, lane w701b, is never one of those host
+            # copies, and its address is the core's record, not its values)
+            return
         key = param_copy_key_add(key, arr.address(i), 4 * arr.elements(i))
     if param_copy_seen(key, J):
         raise Error("TypeError: mojolearn." + optim_kind_name(slot[].kind) + ": these arrays are the copies a "
