@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The roots of a function of ONE variable (lane w730), written ONCE: scipy.optimize's bracketing methods (bisect,
-brentq, brenth, ridder: scipy/optimize/Zeros/*.c) and its open ones (newton, halley, secant: `_zeros_py.py` `newton`),
-statement for statement. optimize.root_scalar, brentq, bisect and newton (optimize/scalar_fn_entry.mojo) run them.
+brentq, brenth, ridder: scipy/optimize/Zeros/*.c; toms748: `_zeros_py.py` `TOMS748Solver`, k = 1) and its open ones
+(newton, halley, secant: `_zeros_py.py` `newton`), statement for statement. optimize.root_scalar, brentq, bisect and newton (optimize/scalar_fn_entry.mojo) run them.
 
 THE FUNCTION is any `OptScalarFn` (optimize/scalar_body.mojo); the open methods take an `OptSlopeFn`, whose `eval`
 gives the value, the slope and (Halley's) the second derivative of one point.
@@ -47,13 +47,17 @@ comptime ROOT_BISECT = 0
 comptime ROOT_BRENTQ = 1
 comptime ROOT_BRENTH = 2
 comptime ROOT_RIDDER = 3
+comptime ROOT_TOMS748 = 4
 # ---- the open methods
-comptime ROOT_NEWTON = 4
-comptime ROOT_SECANT = 5
-comptime ROOT_HALLEY = 6
+comptime ROOT_NEWTON = 5
+comptime ROOT_SECANT = 6
+comptime ROOT_HALLEY = 7
 
 comptime ROOT_RTOL_MIN = Float32(4.76837158203125e-07)  # 2^-21 (R3)
 comptime _SECANT_EPS = Float32(1.0e-4)  # scipy's offset of the second start
+comptime _F32_EPS = Float32(1.1920928955078125e-07)
+comptime _TOMS_APART = Float32(3.814697265625e-06)  # 32 float32 epsilons (scipy: float64's)
+comptime _TWO_M50 = Float32(8.881784197001252e-16)
 
 
 trait OptSlopeFn(OptScalarFn):
@@ -263,6 +267,176 @@ def _close(p: Float32, q: Float32, tol: Float32, rtol: Float32) -> Bool:
                                              _nd_mul(ROOT_RTOL_MIN, opt_abs(q)))
 
 
+@always_inline
+def _part(p: Float32, q: Float32) -> Bool:
+    """Two values further apart than 32 spacings of 1 (toms748's test for an inverse cubic through them)."""
+    return opt_abs(_nd_sub(p, q)) > _TOMS_APART
+
+
+struct _TomsBracket(Movable):
+    """toms748's state: the bracket a < b with its values, and the last two points it dropped (d, then e)."""
+
+    var a: Float32
+    var b: Float32
+    var fa: Float32
+    var fb: Float32
+    var d: Float32
+    var fd: Float32
+    var e: Float32
+    var fe: Float32
+
+    def __init__(out self, a: Float32, b: Float32, fa: Float32, fb: Float32):
+        self.a = a
+        self.b = b
+        self.fa = fa
+        self.fb = fb
+        self.d = Float32(0)
+        self.fd = Float32(0)
+        self.e = Float32(0)
+        self.fe = Float32(0)
+
+    @always_inline
+    def inside(self, c: Float32) -> Bool:
+        return self.a < c and c < self.b
+
+    @always_inline
+    def middle(self) -> Float32:
+        return _nd_mul(Float32(0.5), _nd_add(self.a, self.b))
+
+    @always_inline
+    def take(mut self, c: Float32, fc: Float32):
+        """scipy's `_update_bracket`: c replaces the end whose value has its sign; that end becomes d, and d e."""
+        self.e = self.d
+        self.fe = self.fd
+        if _negative(self.fa) == _negative(fc):
+            self.d = self.a
+            self.fd = self.fa
+            self.a = c
+            self.fa = fc
+        else:
+            self.d = self.b
+            self.fd = self.fb
+            self.b = c
+            self.fb = fc
+
+    def inner(self) -> Float32:
+        """The root of the inverse cubic through the four points where their values lie apart and it falls inside the
+        bracket, else two Newton steps on the quadratic through a, b and d (`_newton_quadratic`)."""
+        var a = self.a
+        var b = self.b
+        var fa = self.fa
+        var fb = self.fb
+        var fd = self.fd
+        var fe = self.fe
+        if (fd != Float32(0) and fe != Float32(0) and _part(fa, fb) and _part(fa, fd) and _part(fa, fe)
+                and _part(fb, fd) and _part(fb, fe) and _part(fd, fe)):
+            var q11 = _nd_div(_nd_mul(_nd_sub(self.d, self.e), fd), _nd_sub(fe, fd))
+            var bd = _nd_div(_nd_sub(b, self.d), _nd_sub(fd, fb))
+            var ab = _nd_div(_nd_sub(a, b), _nd_sub(fb, fa))
+            var q21 = _nd_mul(bd, fb)
+            var d21 = _nd_mul(bd, fd)
+            var q31 = _nd_mul(ab, fa)
+            var d31 = _nd_mul(ab, fb)
+            var q22 = _nd_div(_nd_mul(_nd_sub(d21, q11), fb), _nd_sub(fe, fb))
+            var third = _nd_div(_nd_sub(d31, q21), _nd_sub(fd, fa))
+            var q32 = _nd_mul(third, fa)
+            var d32 = _nd_mul(third, fd)
+            var q33 = _nd_div(_nd_mul(_nd_sub(d32, q22), fa), _nd_sub(fe, fa))
+            var c = _nd_add(a, _nd_add(_nd_add(q31, q32), q33))
+            if self.inside(c):
+                return c
+        var B = _nd_div(_nd_sub(fb, fa), _nd_sub(b, a))
+        var A = _nd_div(_nd_sub(_nd_div(_nd_sub(fd, fb), _nd_sub(self.d, b)), B), _nd_sub(self.d, a))
+        if A == Float32(0) or not (opt_abs(A) >= Float32(0)):
+            return _nd_sub(a, _nd_div(fa, B))
+        var r = a if _negative(A) == _negative(fa) else b
+        for _ in range(2):  # small-loop(two Newton steps)
+            var value = _nd_add(_nd_mul(_nd_add(_nd_mul(A, _nd_sub(r, b)), B), _nd_sub(r, a)), fa)
+            var slope = _nd_add(B, _nd_mul(A, _nd_sub(_nd_sub(_nd_mul(Float32(2), r), a), b)))
+            var next = _nd_sub(r, _nd_div(value, slope))
+            if not self.inside(next):
+                return r if self.inside(r) else self.middle()
+            r = next
+        return r
+
+    def double_secant(self, xtol: Float32, rtol: Float32) -> Float32:
+        """u - 2 f(u) / slope from the end u with the smaller value; the middle where that is more than half the
+        bracket away, and a step of the tolerance's size where it does not move from u."""
+        var left = opt_abs(self.fa) < opt_abs(self.fb)
+        var u = self.a if left else self.b
+        var fu = self.fa if left else self.fb
+        var width = _nd_sub(self.b, self.a)
+        var slope = _nd_div(_nd_sub(self.fb, self.fa), width)
+        var c = _nd_sub(u, _nd_div(_nd_mul(Float32(2), fu), slope))
+        if not (opt_abs(_nd_sub(c, u)) <= _nd_mul(Float32(0.5), width)):
+            return self.middle()
+        if opt_abs(_nd_sub(c, u)) <= _nd_mul(_F32_EPS, opt_abs(u)):
+            var other = self.b if left else self.a
+            var fo = self.fb if left else self.fa
+            if opt_abs(fu) < _nd_mul(_TWO_M50, opt_abs(fo)):
+                c = _nd_div(_nd_add(_nd_mul(Float32(31), u), other), Float32(32))
+            else:
+                var step = _nd_add(_nd_mul(opt_abs(c), rtol), xtol)
+                c = _nd_add(u, step if left else -step)
+            if not self.inside(c):
+                return self.middle()
+        return c
+
+
+def root_toms748[F: OptScalarFn](fun: F, a: Float32, b: Float32, xtol: Float32, rtol_in: Float32, maxiter: Int, r: PF):
+    """scipy's `TOMS748Solver` with k = 1: algorithm 748 of Alefeld, Potra and Shi. a < b."""
+    var fa = Float32(0)
+    var fb = Float32(0)
+    if _start(fun, a, b, r, fa, fb):
+        return
+    var rtol = opt_max(rtol_in, ROOT_RTOL_MIN)
+    var s = _TomsBracket(a, b, fa, fb)
+    # the first point: the secant's
+    var c = Float32(0)
+    if opt_abs(fb) > opt_abs(fa):
+        var q = _nd_div(fa, fb)
+        c = _nd_div(_nd_sub(a, _nd_mul(q, b)), _nd_sub(Float32(1), q))
+    else:
+        var q = _nd_div(fb, fa)
+        c = _nd_div(_nd_sub(b, _nd_mul(q, a)), _nd_sub(Float32(1), q))
+    if not s.inside(c):
+        c = s.middle()
+    var calls = 2
+    var it = 1
+    while True:  # small-loop(over the iterations, at most maxiter: a setting)
+        # an iteration is three points: the interpolation's, the double secant's, and the middle when the bracket did
+        # not halve; the first one is the secant's alone
+        var width = _nd_sub(s.b, s.a)
+        var points = 1 if it == 1 else 3
+        for t in range(points):  # small-loop(the iteration's points)
+            if it > 1:
+                if t == 0:
+                    c = s.inner()
+                elif t == 1:
+                    c = s.double_secant(xtol, rtol)
+                else:
+                    if _nd_sub(s.b, s.a) <= _nd_mul(Float32(0.5), width):
+                        break
+                    c = s.middle()
+            var fc = fun.at(c)
+            calls += 1
+            if opt_is_nan(fc):
+                _put(r, c, it, calls, RF_VALUE)
+                return
+            if fc == Float32(0):
+                _put(r, c, it, calls, RF_CONVERGED)
+                return
+            s.take(c, fc)
+        if it > 1:
+            if _close(s.a, s.b, xtol, rtol):
+                _put(r, s.middle(), it, calls, RF_CONVERGED)
+                return
+            if it >= maxiter:
+                _put(r, s.middle(), it, calls, RF_LIMIT)
+                return
+        it += 1
+
+
 def root_newton[F: OptSlopeFn, HALLEY: Bool](fun: F, x0: Float32, tol: Float32, rtol: Float32, maxiter: Int, d: PF,
                                              r: PF):
     """`newton` with fprime (and with HALLEY fprime2): d three words of the caller's (value, slope, second
@@ -350,12 +524,14 @@ def root_secant[F: OptScalarFn](fun: F, x0: Float32, x1: Float32, has_x1: Bool, 
 
 def root_bracketed[F: OptScalarFn](fun: F, method: Int, a: Float32, b: Float32, xtol: Float32, rtol: Float32,
                                    maxiter: Int, r: PF):
-    """The bracketing method `method` (ROOT_BISECT .. ROOT_RIDDER)."""
+    """The bracketing method `method` (ROOT_BISECT .. ROOT_TOMS748)."""
     if method == ROOT_BISECT:
         root_bisect(fun, a, b, xtol, rtol, maxiter, r)
     elif method == ROOT_BRENTQ:
         root_brent[F, False](fun, a, b, xtol, rtol, maxiter, r)
     elif method == ROOT_BRENTH:
         root_brent[F, True](fun, a, b, xtol, rtol, maxiter, r)
+    elif method == ROOT_TOMS748:
+        root_toms748(fun, a, b, xtol, rtol, maxiter, r)
     else:
         root_ridder(fun, a, b, xtol, rtol, maxiter, r)

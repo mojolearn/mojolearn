@@ -13,6 +13,7 @@ THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own word
   arrays 0  bracket (minimize_scalar, root_scalar) or x0 (newton); 1 bounds (minimize_scalar)
   ints  72  the function's UserObjective handle; 73 fprime's, 76 fprime2's (0: none); 75 fprime=True, 74 fprime2=True;
         77 x0 given, 78 x1 given, 80 xtol (or tol) given, 81 rtol given; 79 the method (-1: None);
+        80 also full_output (brentq, bisect, newton, whose tolerances are always given);
         84 maxiter (-1: the method's own); 85 disp; 82, 83 and addresses 8, 9 the options dict
   floats 0  x0 (root_scalar) or a (brentq, bisect); 1 x1 or b; 2 xtol or tol; 3 rtol
 Python-free, no state; one copy of each program's plan per call, the scratch allocated once per solving task."""
@@ -32,7 +33,7 @@ from optimize.linalg_body import PF, opt_abs
 from optimize.root_body import (
     OptSlopeFn, root_bracketed, root_newton, root_secant, RR_X, RR_IT, RR_CALLS, RR_FLAG, RR_NOTE, RR_AUX, RR_LEN,
     RF_CONVERGED, RF_SIGN, RF_LIMIT, RF_VALUE, RN_ZERO_SLOPE, RN_SECANT, ROOT_BISECT, ROOT_BRENTQ, ROOT_BRENTH,
-    ROOT_RIDDER, ROOT_NEWTON, ROOT_SECANT, ROOT_HALLEY,
+    ROOT_RIDDER, ROOT_TOMS748, ROOT_NEWTON, ROOT_SECANT, ROOT_HALLEY,
 )
 from optimize.scalar_body import (
     OptScalarFn, opt_scalar_min, opt_scalar_bounded, SR_X, SR_F, SR_NIT, SR_NFEV, SR_FLAG, SR_LEN, SF_OK, SF_MAXITER,
@@ -58,6 +59,7 @@ comptime _I_FPRIME2 = 76
 comptime _I_X0_GIVEN = 77
 comptime _I_X1_GIVEN = 78
 comptime _I_METHOD = 79
+comptime _I_FULL_OUTPUT = 80
 comptime _I_XTOL_GIVEN = 80
 comptime _I_RTOL_GIVEN = 81
 comptime _I_MAXITER = 84
@@ -304,6 +306,8 @@ def _method_name(method: Int) -> String:
         return "brenth"
     if method == ROOT_RIDDER:
         return "ridder"
+    if method == ROOT_TOMS748:
+        return "toms748"
     if method == ROOT_NEWTON:
         return "newton"
     if method == ROOT_SECANT:
@@ -329,6 +333,15 @@ def _solve_bracket(plan: List[Float32], method: Int, lo: Float32, hi: Float32, x
                    maxiter: Int, mut r: List[Float32]) raises:
     """One bracketing solve into r (RR_*); a pair of ends without a sign change is refused in scipy's words."""
     _bracket_checks(xtol, rtol, maxiter)
+    if method == ROOT_TOMS748:
+        if maxiter < 1:
+            raise Error("ValueError: maxiter must be greater than 0")
+        if not (opt_abs(lo) < _nd_inf()):
+            raise Error("ValueError: a is not finite " + String(lo))
+        if not (opt_abs(hi) < _nd_inf()):
+            raise Error("ValueError: b is not finite " + String(hi))
+        if lo >= hi:
+            raise Error("ValueError: a and b are not an interval [" + String(lo) + ", " + String(hi) + "]")
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr) + slots)
@@ -428,26 +441,32 @@ def _root_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                     method == ROOT_SECANT and q[_I_X1_GIVEN] != 0, xtol, rtol, maxiter, r)
         _ = len(start)
     _ = len(plan)
-    var flag = Int(r[RR_FLAG])
-    var calls = Int(r[RR_CALLS])
-    if method == ROOT_NEWTON and q[_I_FPRIME] == 0:
-        calls = (calls + 1) // 2  # the value and the slope came from one evaluation of the program
-    var texts = List[String]()
-    texts.append(String("converged") if flag == RF_CONVERGED else (
-        _nan_text(r[RR_X]) if flag == RF_VALUE else String("convergence error")))
-    var names = List[String]()
-    names.append(_method_name(method))
     var notices = List[String]()
     _open_notice(r, 0, notices)
     _unused_notice(method, a[0] != 0, has_x0, q[_I_X1_GIVEN] != 0, has_slope, has_second, notices)
     var fields = List[ResultArray]()
     fields.append(_scalar_field("root", r[RR_X]))
+    _root_results(r, method, method == ROOT_NEWTON and q[_I_FPRIME] == 0, fields)
+    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result)
+
+
+def _root_results(r: List[Float32], method: Int, own_slope: Bool, mut fields: List[ResultArray]):
+    """scipy's RootResults beside the root: iterations, function_calls, converged, flag and method. `own_slope`: the
+    value and the slope came from one evaluation of the program, which counts once."""
+    var flag = Int(r[RR_FLAG])
+    var calls = Int(r[RR_CALLS])
+    if own_slope:
+        calls = (calls + 1) // 2
+    var texts = List[String]()
+    texts.append(String("converged") if flag == RF_CONVERGED else (
+        _nan_text(r[RR_X]) if flag == RF_VALUE else String("convergence error")))
+    var names = List[String]()
+    names.append(_method_name(method))
     fields.append(_int_field("iterations", Int(r[RR_IT])))
     fields.append(_int_field("function_calls", calls))
     fields.append(_flag_field("converged", flag == RF_CONVERGED))
     fields.append(f5_text_field("flag", texts, 0))
     fields.append(f5_text_field("method", names, 0))
-    _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result)
 
 
 def _bracket_root(name: String, method: Int, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -464,6 +483,8 @@ def _bracket_root(name: String, method: Int, q: F5IntPtr, f: F5FloatPtr, result:
         raise Error("RuntimeError: Failed to converge after " + String(maxiter) + " iterations.")
     var fields = List[ResultArray]()
     fields.append(_scalar_field("root", r[RR_X]))
+    if q[_I_FULL_OUTPUT] != 0:
+        _root_results(r, method, False, fields)
     f5_mint(fields^, result)
 
 
@@ -599,6 +620,22 @@ def _newton(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         notices.append(text)
     var fields = List[ResultArray]()
     fields.append(root^)
+    if q[_I_FULL_OUTPUT] != 0:
+        if count == 1:
+            _root_results(r, method, method == ROOT_NEWTON and q[_I_FPRIME] == 0, fields)
+        else:
+            # scipy's array form: which starts converged, and which stopped at a zero derivative
+            var oks = f5_field("converged", MEMBER_U8, shape, True)
+            var zeros = f5_field("zero_der", MEMBER_U8, shape, True)
+            var ok_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(oks))
+            var zero_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(zeros))
+            for t in range(count):  # driver-loop: over the starts (PACK of the solves' rows)
+                if Int(r[t * RR_LEN + RR_FLAG]) == RF_CONVERGED:
+                    ok_at[t] = UInt8(1)
+                elif Int(r[t * RR_LEN + RR_NOTE]) != 0:
+                    zero_at[t] = UInt8(1)
+            fields.append(oks^)
+            fields.append(zeros^)
     _mint(fields^, notices, MEMBER_NOTICE_CATEGORY_RUNTIME, result)
 
 
