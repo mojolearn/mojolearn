@@ -4,7 +4,7 @@
 """The user-model evaluator's arithmetic words (lane nf-usermodels, 2026-12-01), so the host column and every device
 kernel round word for word alike. THE WORD W of an evaluation is a compile-time parameter (lane w763), one of two:
 
-  DType.float32 (the default)   the certified seams of checks/numerics.mojo, nothing else:
+  DType.float32                 the certified seams of checks/numerics.mojo, nothing else:
     add, sub, mul, div   `_nd_add`, `_nd_sub`, `_nd_mul` (`identical_mul`, never fused), `_nd_div`
     the functions        `identical_exp`, `_log`, `_sqrt`, `_sigmoid`, `_softplus`, `_tanh`, `_sin`, `_cos`,
                          `_erf`, `_pow`, each flushed (`ftz`)
@@ -51,7 +51,7 @@ def ufp(addr: Int) -> UF32P:
 
 
 @always_inline
-def word_int[W: DType = DType.float32](x: Scalar[W]) -> Int:
+def word_int[W: DType](x: Scalar[W]) -> Int:
     """The integer a plan word holds (usermodel/words.mojo: integers are stored as their bit patterns, an int32 in a
     float32 word, an int64 in a 64-bit one)."""
     comptime assert W == DType.float32 or W == DType.uint64, "an evaluation's word is float32 or uint64"
@@ -91,7 +91,7 @@ def utwo_over_sqrt_pi[W: DType]() -> Scalar[W]:
 
 
 @always_inline
-def uadd[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+def uadd[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dadd(rebind[UInt64](a), rebind[UInt64](b)))
     else:
@@ -99,7 +99,7 @@ def uadd[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def usub[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+def usub[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dsub(rebind[UInt64](a), rebind[UInt64](b)))
     else:
@@ -107,7 +107,7 @@ def usub[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def umul[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+def umul[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dmul(rebind[UInt64](a), rebind[UInt64](b)))
     else:
@@ -115,7 +115,7 @@ def umul[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def udiv[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
+def udiv[W: DType](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](ddiv(rebind[UInt64](a), rebind[UInt64](b)))
     else:
@@ -123,7 +123,7 @@ def udiv[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def uneg[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def uneg[W: DType](x: Scalar[W]) -> Scalar[W]:
     """-x: the sign bit turned (exact)."""
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dneg(rebind[UInt64](x)))
@@ -132,7 +132,7 @@ def uneg[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def uabs[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def uabs[W: DType](x: Scalar[W]) -> Scalar[W]:
     """|x| by clearing the sign bit (exact; -0.0 gives +0.0)."""
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dabs(rebind[UInt64](x)))
@@ -141,7 +141,7 @@ def uabs[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def ule[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
+def ule[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
     """a <= b (this and the three below: false when either is a NaN, and the two zeros are equal)."""
     comptime if W == DType.uint64:
         return dle(rebind[UInt64](a), rebind[UInt64](b))
@@ -150,7 +150,7 @@ def ule[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
 
 
 @always_inline
-def uge[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
+def uge[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
     comptime if W == DType.uint64:
         return dle(rebind[UInt64](b), rebind[UInt64](a))
     else:
@@ -158,7 +158,7 @@ def uge[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
 
 
 @always_inline
-def ugt[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
+def ugt[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
     comptime if W == DType.uint64:
         return dgt(rebind[UInt64](a), rebind[UInt64](b))
     else:
@@ -166,7 +166,7 @@ def ugt[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
 
 
 @always_inline
-def ult[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
+def ult[W: DType](a: Scalar[W], b: Scalar[W]) -> Bool:
     comptime if W == DType.uint64:
         return dlt(rebind[UInt64](a), rebind[UInt64](b))
     else:
@@ -174,7 +174,7 @@ def ult[W: DType = DType.float32](a: Scalar[W], b: Scalar[W]) -> Bool:
 
 
 @always_inline
-def uexp[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def uexp[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dexp(rebind[UInt64](x)))
     else:
@@ -182,7 +182,7 @@ def uexp[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def ulog[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def ulog[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dlog(rebind[UInt64](x)))
     else:
@@ -190,7 +190,7 @@ def ulog[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def usqrt[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def usqrt[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dsqrt(rebind[UInt64](x)))
     else:
@@ -198,7 +198,7 @@ def usqrt[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def usigm[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def usigm[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](sd_expit(rebind[UInt64](x)))
     else:
@@ -206,7 +206,7 @@ def usigm[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def usofp[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def usofp[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](sd_softplus(rebind[UInt64](x)))
     else:
@@ -224,7 +224,7 @@ def _tanh_word(x: UInt64) -> UInt64:
 
 
 @always_inline
-def utanh[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def utanh[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](_tanh_word(rebind[UInt64](x)))
     else:
@@ -232,7 +232,7 @@ def utanh[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def usin[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def usin[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](sx_sincos(rebind[UInt64](x))[0])
     else:
@@ -240,7 +240,7 @@ def usin[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def ucos[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def ucos[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](sx_sincos(rebind[UInt64](x))[1])
     else:
@@ -248,7 +248,7 @@ def ucos[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def uerf[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
+def uerf[W: DType](x: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](sd_erf(rebind[UInt64](x)))
     else:
@@ -256,7 +256,7 @@ def uerf[W: DType = DType.float32](x: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def upow[W: DType = DType.float32](x: Scalar[W], p: Scalar[W]) -> Scalar[W]:
+def upow[W: DType](x: Scalar[W], p: Scalar[W]) -> Scalar[W]:
     comptime if W == DType.uint64:
         return rebind[Scalar[W]](dpow(rebind[UInt64](x), rebind[UInt64](p)))
     else:
@@ -264,6 +264,6 @@ def upow[W: DType = DType.float32](x: Scalar[W], p: Scalar[W]) -> Scalar[W]:
 
 
 @always_inline
-def ufold4[W: DType = DType.float32](p0: Scalar[W], p1: Scalar[W], p2: Scalar[W], p3: Scalar[W]) -> Scalar[W]:
+def ufold4[W: DType](p0: Scalar[W], p1: Scalar[W], p2: Scalar[W], p3: Scalar[W]) -> Scalar[W]:
     """The four partials of a sum combined in the stated order (p0 + p1) + (p2 + p3)."""
     return uadd(uadd(p0, p1), uadd(p2, p3))

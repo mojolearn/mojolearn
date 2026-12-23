@@ -8,6 +8,12 @@ host task (bayes), one problem per thread or task (optimize), one particle per t
 allocation, no Python: the plan words and a scratch area of 2 S float32 words (values, then adjoints) that the caller
 owns for this one evaluation.
 
+THE WORD of an evaluation, W, is read off the pointers a caller passes (lane w763): Float32 pointers run the float32
+plan of usermodel/lower.mojo as they always did; UInt64 pointers run the plan `um_widen_plan` makes of it, the same
+instructions over binary64 in 64-bit words (the quadrature functions and solve_bvp: optimize/quad_cells.mojo). One body:
+W picks the cells of usermodel/arith.mojo at compile time. The forward and the tangent sweep take either word; the
+reverse sweeps, which only the float32 families run, are float32.
+
 THE DERIVATIVES (y the result word, x / a / b the operands, dy the result's adjoint), each a fixed sequence of seam
 operations:
     add        da += dy, db += dy               sub     da += dy, db += -dy
@@ -28,10 +34,9 @@ operations:
 The instructions run backward in reverse program order; within one instruction the elements run in ascending
 row-major order. Module state: none.
 """
-from std.memory import bitcast
 from usermodel.arith import (
-    UF32P, word_int, uadd, usub, umul, udiv, uexp, ulog, usqrt, usigm, usofp, utanh, usin, ucos, uerf, upow,
-    ufold4, UM_TWO_OVER_SQRT_PI,
+    UF32P, word_int, uadd, usub, umul, udiv, uneg, uabs, ule, uge, ugt, ult, unum, uexp, ulog, usqrt, usigm, usofp,
+    utanh, usin, ucos, uerf, upow, ufold4, utwo_over_sqrt_pi,
 )
 from usermodel.words import (
     UH_SLOTS, UH_NINST, UH_NIN, uh_in_size, uh_in_slot, UH_INST, UH_CONST, UH_NCONST, UH_OUT, UH_OUTN, UI_OP, UI_DST,
@@ -42,7 +47,7 @@ from usermodel.words import (
 
 
 @always_inline
-def um_header(plan: UF32P, w: Int) -> Int:
+def um_header[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], w: Int) -> Int:
     """Header word `w` of a plan (an integer)."""
     return word_int(plan[w])
 
@@ -54,7 +59,8 @@ def um_scratch_words(plan: UF32P) -> Int:
 
 
 @always_inline
-def um_ref(plan: UF32P, scr: UF32P, r: Int) -> UF32P:
+def um_ref[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                     r: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
     """The first word of reference r: scratch value word r, or constant word -r - 1. Two returns of pointer
     arithmetic: no conditional expression between two pointers, and no pointer rebuilt from an Int (in a kernel that
     is an inttoptr into the generic address space, which Metal's AIR does not have: every Apple-GPU evaluation read
@@ -65,13 +71,7 @@ def um_ref(plan: UF32P, scr: UF32P, r: Int) -> UF32P:
 
 
 @always_inline
-def _abs(x: Float32) -> Float32:
-    """|x| by clearing the sign bit (exact; -0.0 gives +0.0)."""
-    return bitcast[DType.float32](bitcast[DType.uint32](x) & UInt32(0x7FFFFFFF))
-
-
-@always_inline
-def um_binary(op: Int, a: Float32, b: Float32) -> Float32:
+def um_binary[W: DType](op: Int, a: Scalar[W], b: Scalar[W]) -> Scalar[W]:
     if op == UO_ADD:
         return uadd(a, b)
     if op == UO_SUB:
@@ -83,12 +83,12 @@ def um_binary(op: Int, a: Float32, b: Float32) -> Float32:
     if op == UO_POW:
         return upow(a, b)
     if op == UO_MIN:
-        return a if a <= b else b
-    return a if a >= b else b
+        return a if ule(a, b) else b
+    return a if uge(a, b) else b
 
 
 @always_inline
-def um_unary(op: Int, x: Float32, f: Float32) -> Float32:
+def um_unary[W: DType](op: Int, x: Scalar[W], f: Scalar[W]) -> Scalar[W]:
     if op == UO_POWF:
         return upow(x, f)
     if op == UO_SCALE:
@@ -106,65 +106,65 @@ def um_unary(op: Int, x: Float32, f: Float32) -> Float32:
     if op == UO_SOFTPLUS:
         return usofp(x)
     if op == UO_ABS:
-        return _abs(x)
+        return uabs(x)
     if op == UO_SIN:
         return usin(x)
     if op == UO_COS:
         return ucos(x)
     if op == UO_RECIP:
-        return udiv(Float32(1.0), x)
+        return udiv(unum[W, 1.0](), x)
     if op == UO_RELU:
-        return x if x > Float32(0.0) else Float32(0.0)
+        return x if ugt(x, unum[W, 0.0]()) else unum[W, 0.0]()
     if op == UO_ERF:
         return uerf(x)
     return x  # UO_COPY, UO_DETACH
 
 
 @always_inline
-def um_unary_slope(op: Int, x: Float32, y: Float32, f: Float32) -> Float32:
+def um_unary_slope[W: DType](op: Int, x: Scalar[W], y: Scalar[W], f: Scalar[W]) -> Scalar[W]:
     """dy/dx of a unary operation at x (y its value): the module docstring's table."""
     if op == UO_POWF:
-        return umul(f, upow(x, usub(f, Float32(1.0))))
+        return umul(f, upow(x, usub(f, unum[W, 1.0]())))
     if op == UO_SCALE:
         return f
     if op == UO_EXP:
         return y
     if op == UO_LOG:
-        return udiv(Float32(1.0), x)
+        return udiv(unum[W, 1.0](), x)
     if op == UO_SQRT:
-        return udiv(Float32(0.5), y)
+        return udiv(unum[W, 0.5](), y)
     if op == UO_SIGMOID:
-        return umul(y, usub(Float32(1.0), y))
+        return umul(y, usub(unum[W, 1.0](), y))
     if op == UO_TANH:
-        return usub(Float32(1.0), umul(y, y))
+        return usub(unum[W, 1.0](), umul(y, y))
     if op == UO_SOFTPLUS:
         return usigm(x)
     if op == UO_ABS:
-        if x > Float32(0.0):
-            return Float32(1.0)
-        if x < Float32(0.0):
-            return Float32(-1.0)
-        return Float32(0.0)
+        if ugt(x, unum[W, 0.0]()):
+            return unum[W, 1.0]()
+        if ult(x, unum[W, 0.0]()):
+            return unum[W, -1.0]()
+        return unum[W, 0.0]()
     if op == UO_SIN:
         return ucos(x)
     if op == UO_COS:
-        return -usin(x)
+        return uneg(usin(x))
     if op == UO_RECIP:
-        return -umul(y, y)
+        return uneg(umul(y, y))
     if op == UO_RELU:
-        return Float32(1.0) if x > Float32(0.0) else Float32(0.0)
+        return unum[W, 1.0]() if ugt(x, unum[W, 0.0]()) else unum[W, 0.0]()
     if op == UO_ERF:
-        return umul(UM_TWO_OVER_SQRT_PI, uexp(-umul(x, x)))
-    return Float32(1.0)  # UO_COPY
+        return umul(utwo_over_sqrt_pi[W](), uexp(uneg(umul(x, x))))
+    return unum[W, 1.0]()  # UO_COPY
 
 
 @always_inline
-def _reduce_one(a: UF32P, base: Int, stride: Int, k_count: Int) -> Float32:
+def _reduce_one[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], base: Int, stride: Int, k_count: Int) -> Scalar[W]:
     """sum over k < K of a[base + k stride] in the stated fold order."""
-    var p0 = Float32(0.0)
-    var p1 = Float32(0.0)
-    var p2 = Float32(0.0)
-    var p3 = Float32(0.0)
+    var p0 = unum[W, 0.0]()
+    var p1 = unum[W, 0.0]()
+    var p2 = unum[W, 0.0]()
+    var p3 = unum[W, 0.0]()
     for k in range(k_count):  # the summed words, ascending (partial k mod 4)
         var v = a[base + k * stride]
         var lane = k - (k // 4) * 4
@@ -180,12 +180,13 @@ def _reduce_one(a: UF32P, base: Int, stride: Int, k_count: Int) -> Float32:
 
 
 @always_inline
-def _dot_one(a: UF32P, abase: Int, astride: Int, b: UF32P, bbase: Int, bstride: Int, k_count: Int) -> Float32:
+def _dot_one[W: DType](a: MutPointer[Scalar[W], MutAnyOrigin], abase: Int, astride: Int,
+                       b: MutPointer[Scalar[W], MutAnyOrigin], bbase: Int, bstride: Int, k_count: Int) -> Scalar[W]:
     """sum over k < K of a[abase + k astride] * b[bbase + k bstride] (each product rounded, the stated fold order)."""
-    var p0 = Float32(0.0)
-    var p1 = Float32(0.0)
-    var p2 = Float32(0.0)
-    var p3 = Float32(0.0)
+    var p0 = unum[W, 0.0]()
+    var p1 = unum[W, 0.0]()
+    var p2 = unum[W, 0.0]()
+    var p3 = unum[W, 0.0]()
     for k in range(k_count):  # the products, ascending (partial k mod 4)
         var v = umul(a[abase + k * astride], b[bbase + k * bstride])
         var lane = k - (k // 4) * 4
@@ -201,13 +202,14 @@ def _dot_one(a: UF32P, abase: Int, astride: Int, b: UF32P, bbase: Int, bstride: 
 
 
 @always_inline
-def um_forward(plan: UF32P, scr: UF32P):
+def um_forward[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin]):
     """Every instruction of the plan in program order (the inputs are already in their scratch words)."""
     um_forward_span(plan, scr, 0, um_header(plan, UH_NINST))
 
 
 @always_inline
-def um_forward_span(plan: UF32P, scr: UF32P, first: Int, count: Int):
+def um_forward_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                              first: Int, count: Int):
     """`um_forward` over the instructions first .. first + count - 1 (lane w749b: the whole evaluation is the span of
     every instruction; usermodel/point.mojo runs one instruction of a per-point plan at a time). One body."""
     var at = um_header(plan, UH_INST)
@@ -347,7 +349,8 @@ def um_backward(plan: UF32P, scr: UF32P):
 
 
 @always_inline
-def um_load_inputs(plan: UF32P, scr: UF32P, x: UF32P):
+def um_load_inputs[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                             x: MutPointer[Scalar[W], MutAnyOrigin]):
     """The unknowns x (UH_D words, the inputs in program order) into their scratch words."""
     var n_in = um_header(plan, UH_NIN)
     var at = 0
@@ -408,26 +411,27 @@ def um_read_inputs(plan: UF32P, values: UF32P, x: UF32P):
 
 
 @always_inline
-def _tan_ref(tan: UF32P, r: Int) -> UF32P:
+def _tan_ref[W: DType](tan: MutPointer[Scalar[W], MutAnyOrigin], r: Int) -> MutPointer[Scalar[W], MutAnyOrigin]:
     """The tangent words of scratch reference r (r >= 0; a constant, r < 0, has none and its callers test r first)."""
     return tan + r
 
 
 @always_inline
-def um_binary_tangent(op: Int, av: Float32, bv: Float32, y: UF32P, e: Int, ta: UF32P, ia: Int, has_a: Bool,
-                      tb: UF32P, ib: Int, has_b: Bool) -> Float32:
+def um_binary_tangent[W: DType](op: Int, av: Scalar[W], bv: Scalar[W], y: MutPointer[Scalar[W], MutAnyOrigin], e: Int,
+                                ta: MutPointer[Scalar[W], MutAnyOrigin], ia: Int, has_a: Bool,
+                                tb: MutPointer[Scalar[W], MutAnyOrigin], ib: Int, has_b: Bool) -> Scalar[W]:
     """ONE ELEMENT of a binary instruction's tangent (the cell of `um_tangent`, and of the per-point sweep of
     usermodel/point.mojo, lane w749b: one body, so a fault in it moves both). av, bv the operands' values; y[e] the
     result's value, read only by the quotient's and the power's second terms; ta[ia], tb[ib] the operands' tangents,
     read only when the operand has one (has_a, has_b: a constant has none). The same reads and seam operations, in
     the same order, as the loop body this was."""
-    var acc = Float32(0.0)
+    var acc = unum[W, 0.0]()
     if op == UO_MIN or op == UO_MAX:  # the forward's pick (usermodel/words.mojo)
-        var take_a = (av <= bv) if op == UO_MIN else (av >= bv)
+        var take_a = ule(av, bv) if op == UO_MIN else uge(av, bv)
         if take_a:
-            acc = ta[ia] if has_a else Float32(0.0)
+            acc = ta[ia] if has_a else unum[W, 0.0]()
         else:
-            acc = tb[ib] if has_b else Float32(0.0)
+            acc = tb[ib] if has_b else unum[W, 0.0]()
         return acc
     if has_a:
         var da = ta[ia]
@@ -436,7 +440,7 @@ def um_binary_tangent(op: Int, av: Float32, bv: Float32, y: UF32P, e: Int, ta: U
         elif op == UO_DIV:
             acc = udiv(da, bv)
         elif op == UO_POW:
-            acc = umul(da, umul(bv, upow(av, usub(bv, Float32(1.0)))))
+            acc = umul(da, umul(bv, upow(av, usub(bv, unum[W, 1.0]()))))
         else:  # UO_ADD, UO_SUB
             acc = da
     if has_b:
@@ -455,7 +459,8 @@ def um_binary_tangent(op: Int, av: Float32, bv: Float32, y: UF32P, e: Int, ta: U
 
 
 @always_inline
-def um_tangent(plan: UF32P, scr: UF32P, tan: UF32P):
+def um_tangent[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                         tan: MutPointer[Scalar[W], MutAnyOrigin]):
     """THE FORWARD-MODE SWEEP (lane w730: the Jacobian's columns of a vector-valued program): the derivative of every
     scratch value along one direction of the unknowns. `scr` holds the values of a finished `um_forward`; `tan` S
     words of the caller's own, the inputs' tangents already in their scratch words (`um_jacobian_column` seeds them).
@@ -468,7 +473,8 @@ def um_tangent(plan: UF32P, scr: UF32P, tan: UF32P):
 
 
 @always_inline
-def um_tangent_span(plan: UF32P, scr: UF32P, tan: UF32P, first: Int, count: Int):
+def um_tangent_span[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                              tan: MutPointer[Scalar[W], MutAnyOrigin], first: Int, count: Int):
     """`um_tangent` over the instructions first .. first + count - 1 (lane w749b: the whole sweep is the span of
     every instruction; usermodel/point.mojo sweeps one instruction of a per-point plan at a time). One body."""
     var at = um_header(plan, UH_INST)
@@ -509,17 +515,17 @@ def um_tangent_span(plan: UF32P, scr: UF32P, tan: UF32P, first: Int, count: Int)
                     if has_a and op != UO_DETACH:
                         dt[e] = umul(ta[ia], um_unary_slope(op, a[ia], y[e], f))
                     else:
-                        dt[e] = Float32(0.0)
+                        dt[e] = unum[W, 0.0]()
         elif op == UO_REDUCE:
             for t in range(rows):  # the result's words
-                dt[t] = _reduce_one(ta, t * sar, sac, kk) if has_a else Float32(0.0)
+                dt[t] = _reduce_one(ta, t * sar, sac, kk) if has_a else unum[W, 0.0]()
         else:  # UO_MATMUL
             var b = um_ref(plan, scr, rb)
             var has_b = rb >= 0
             var tb = _tan_ref(tan, rb)  # read only when has_b
             for i in range(rows):  # the result's rows
                 for j in range(cols):  # the result's columns
-                    var acc = Float32(0.0)
+                    var acc = unum[W, 0.0]()
                     if has_a:
                         acc = _dot_one(ta, i * sar, sac, b, j * sbc, sbr, kk)
                     if has_b:
@@ -527,7 +533,9 @@ def um_tangent_span(plan: UF32P, scr: UF32P, tan: UF32P, first: Int, count: Int)
                     dt[i * cols + j] = acc
 
 
-def um_jacobian_column(plan: UF32P, scr: UF32P, tan: UF32P, k: Int, dst: UF32P):
+def um_jacobian_column[W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], scr: MutPointer[Scalar[W], MutAnyOrigin],
+                                 tan: MutPointer[Scalar[W], MutAnyOrigin], k: Int,
+                                 dst: MutPointer[Scalar[W], MutAnyOrigin]):
     """d output / d x_k at the point `scr` was evaluated at (`um_outputs`): UH_OUTN words into dst. `tan` holds S
     words of this column's own; scr is only read."""
     var n_in = um_header(plan, UH_NIN)
@@ -536,12 +544,12 @@ def um_jacobian_column(plan: UF32P, scr: UF32P, tan: UF32P, k: Int, dst: UF32P):
         var n = um_header(plan, uh_in_size(t))
         var slot = um_header(plan, uh_in_slot(t))
         for e in range(n):  # the input's words: the k-th unknown's tangent is 1, every other 0
-            tan[slot + e] = Float32(1.0) if at + e == k else Float32(0.0)
+            tan[slot + e] = unum[W, 1.0]() if at + e == k else unum[W, 0.0]()
         at += n
     um_tangent(plan, scr, tan)
     var o = um_header(plan, UH_OUT)
     for e in range(um_header(plan, UH_OUTN)):  # the output's words
-        dst[e] = tan[o + e] if o >= 0 else Float32(0.0)
+        dst[e] = tan[o + e] if o >= 0 else unum[W, 0.0]()
 
 
 @always_inline
