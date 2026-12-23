@@ -557,6 +557,22 @@ change carries this rule and the lane's report lists, per converted site, the lo
 did there. An orchestrator audits every wave against these patterns before the integration compile and fixes what it
 finds in the same round; a wave without that audit does not merge.
 
+### Reducing unsafe memory operations is an engineering objective (Andrew, 2026-12-22)
+
+Andrew: "I would make reducing unsafe memory operations an explicit engineering objective."
+
+- It is an objective of the work, beside speed and identity, not a clean-up for later: a change that can do its job
+  through a view, a span, an owned value or a typed buffer does not take a raw address, a recast pointer, an
+  `unsafe_*` call or an address kept in an `Int`; a change that touches code which does, removes what it can.
+- What exists for it today (the orchestrator's summary, not new rules): `tools/pointer_lifetime_lint.py` (`ptrlife`
+  in the merge checks: a pointer that outlives its owner, a buffer released while its launch is queued), the Mojo
+  rules of part 6 on lifetimes and pointers, and the correctness nets of part 5. A finding is fixed in code; an
+  allow row carries the reason it is safe.
+- It never costs a hot path ("No refactor adds cost on a hot path"): a lifetime is repaired by ownership (the
+  caller holds the buffer until its existing wait), never by an added wait, copy or allocation where a loop can
+  reach it.
+- Every lane report states the unsafe operations it added (there should be none) and the ones it removed.
+
 ### When a removal needs a measurement, and when it does not (Andrew, 2026-11-22; replaces "A measured winner is never deleted on reasoning", 2026-11-09)
 
 Measure when speed or quality could actually change. Do not measure to remove duplication of form.
