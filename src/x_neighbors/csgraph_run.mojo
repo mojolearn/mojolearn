@@ -52,7 +52,7 @@ from std.builtin.sort import sort
 from std.math import isfinite
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import ftz
+from checks.numerics import ftz, identical_mul
 from core.host_column import host_items
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
@@ -1138,13 +1138,314 @@ def _csg_bfs_device(
     _ = cnt^
 
 
+# ---- BELLMAN AND FORD'S METHOD (lane w780): negative weights. A round gives every node, for every source row at once,
+# the least of its distance and of its in-arcs' `cur[u] + w`, read from the round before (Jacobi's order: no node reads
+# what another wrote in the same round), so the words do not depend on any thread. A node keeps the predecessor of the
+# round that last lowered it, the lowest of those that gave the least. n - 1 rounds settle every path of n nodes; the
+# rounds end earlier when one changes nothing. A graph that still changes after n rounds has a cycle of negative
+# weight, unless what is left is the rounding of a cycle of weight 0 (CSG_CYCLE_SLACK).
+
+#: a further fall of a distance below this part of the words it comes from is rounding, not a negative cycle: 2^-21
+comptime CSG_CYCLE_SLACK = Float32(4.76837158203125e-07)
+#: what csg_shortest_path does with a negative weight: refuse it (Dijkstra's method), or run Johnson's
+comptime CSG_NEGATIVE_REFUSED = 0
+comptime CSG_NEGATIVE_JOHNSON = 1
+#: Dijkstra's refusal, after the function's name
+comptime CSG_NEGATIVE_TEXT = ": the graph has negative edge weights; Dijkstra's method needs non-negative weights (Bellman and Ford's, Johnson's and Floyd and Warshall's take them: bellman_ford, johnson, floyd_warshall)"
+
+
+@always_inline
+def csg_pull_least(
+    v: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, tptr: _I32P, tent: _I32P, erow: _I32P,
+    directed: Bool, unweighted: Bool, cur: _F32P, base: Int, mut who: Int,
+) -> Float32:
+    """The least of `cur[base + u] + w` over v's in-arcs u -> v (column v; undirected: row v too) that is below
+    cur[base + v], `who` its node (the lowest of several), or cur[base + v] and -1."""
+    var best = cur.unsafe_load(base + v)
+    who = -1
+    for side in range(1 if directed else 2):  # column v, then (undirected) row v
+        var bounds = tptr if side == 0 else indptr
+        for k in range(Int(bounds.unsafe_load(v)), Int(bounds.unsafe_load(v + 1))):
+            var e = Int(tent.unsafe_load(k)) if side == 0 else k
+            var u = Int(erow.unsafe_load(e)) if side == 0 else Int(indices.unsafe_load(e))
+            var w = csg_weight(data, has_data, e)
+            if not isfinite(w):
+                continue
+            var nd = ftz(cur.unsafe_load(base + u) + (Float32(1) if unweighted else w))
+            if nd < best or (nd == best and u < who):
+                best = nd
+                who = u
+    return best
+
+
+@always_inline
+def csg_bf_start_node(t: Int, n: Int, srcs: _I32P, form: Int, cur: _F32P, pred: _I32P, want_pred: Bool):
+    """Cell t = (row, node) before the first round: 0 at the row's source, else unreached; CSG_SOURCES_MIN_ONLY: 0
+    everywhere (Johnson's added node, an arc of weight 0 to every node)."""
+    var r = t // n
+    var v = t - r * n
+    var s = r if form == CSG_SOURCES_ALL else Int(srcs.unsafe_load(r))
+    cur.unsafe_store(t, Float32(0) if form == CSG_SOURCES_MIN_ONLY or v == s else Float32.MAX * Float32(2))
+    if want_pred:
+        pred.unsafe_store(t, SP_NO_PRED)
+
+
+@always_inline
+def csg_bf_round_node(
+    t: Int, n: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, tptr: _I32P, tent: _I32P, erow: _I32P,
+    directed: Bool, unweighted: Bool, cur: _F32P, nxt: _F32P, pred: _I32P, want_pred: Bool,
+) -> Bool:
+    """Cell t's round; whether it fell."""
+    var r = t // n
+    var who = -1
+    var best = csg_pull_least(t - r * n, indptr, indices, data, has_data, tptr, tent, erow, directed, unweighted, cur,
+                              r * n, who)
+    nxt.unsafe_store(t, best)
+    if who < 0:
+        return False
+    if want_pred:
+        pred.unsafe_store(t, Int32(who))
+    return True
+
+
+@always_inline
+def csg_bf_cycle_node(
+    t: Int, n: Int, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Bool, tptr: _I32P, tent: _I32P, erow: _I32P,
+    directed: Bool, unweighted: Bool, cur: _F32P,
+) -> Bool:
+    """Cell t could still fall by more than rounding: it is on, or behind, a cycle of negative weight."""
+    var r = t // n
+    var who = -1
+    var best = csg_pull_least(t - r * n, indptr, indices, data, has_data, tptr, tent, erow, directed, unweighted, cur,
+                              r * n, who)
+    if who < 0:
+        return False
+    var old = cur.unsafe_load(t)
+    if not isfinite(old) or not isfinite(best):
+        return True
+    var room = abs(old) + abs(cur.unsafe_load(r * n + who))
+    return ftz(old - best) > ftz(identical_mul(CSG_CYCLE_SLACK, room))
+
+
+@always_inline
+def csg_reweigh_node(u: Int, rp: _I32P, adj: _I32P, wt: _F32P, h: _F32P):
+    """Johnson's weights of node u's arcs: w + h[u] - h[v], never negative (a rounding below 0 is 0)."""
+    var hu = h.unsafe_load(u)
+    for e in range(Int(rp.unsafe_load(u)), Int(rp.unsafe_load(u + 1))):  # u's arcs
+        var w = ftz(ftz(wt.unsafe_load(e) + hu) - h.unsafe_load(Int(adj.unsafe_load(e))))
+        wt.unsafe_store(e, w if w > Float32(0) else Float32(0))
+
+
+@always_inline
+def csg_unweigh_cell(t: Int, n: Int, srcs: _I32P, all: Bool, h: _F32P, dist: _F32P):
+    """The distance under the graph's own weights: d + h[v] - h[source]."""
+    var r = t // n
+    var d = dist.unsafe_load(t)
+    if isfinite(d):
+        var s = r if all else Int(srcs.unsafe_load(r))
+        dist.unsafe_store(t, ftz(ftz(d + h.unsafe_load(t - r * n)) - h.unsafe_load(s)))
+
+
+def csg_bf_start_kernel(
+    n: Int32, cells: Int64, srcs: _I32P, form: Int32, cur: _F32P, pred: _I32P, want_pred: Int32,
+):
+    var t = _gid()
+    if t < Int(cells):
+        csg_bf_start_node(t, Int(n), srcs, Int(form), cur, pred, want_pred != 0)
+
+
+def csg_bf_round_kernel(
+    n: Int32, cells: Int64, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Int32, tptr: _I32P, tent: _I32P,
+    erow: _I32P, directed: Int32, unweighted: Int32, cur: _F32P, nxt: _F32P, pred: _I32P, want_pred: Int32, fell: _I32P,
+):
+    var t = _gid()
+    if t < Int(cells):
+        if csg_bf_round_node(t, Int(n), indptr, indices, data, has_data != 0, tptr, tent, erow, directed != 0,
+                             unweighted != 0, cur, nxt, pred, want_pred != 0):
+            fell.unsafe_store(0, Int32(1))
+
+
+def csg_bf_cycle_kernel(
+    n: Int32, cells: Int64, indptr: _I32P, indices: _I32P, data: _F32P, has_data: Int32, tptr: _I32P, tent: _I32P,
+    erow: _I32P, directed: Int32, unweighted: Int32, cur: _F32P, node: _I32P,
+):
+    var t = _gid()
+    if t < Int(cells):
+        if csg_bf_cycle_node(t, Int(n), indptr, indices, data, has_data != 0, tptr, tent, erow, directed != 0,
+                             unweighted != 0, cur):
+            _ = Atomic.min(node, Int32(t % Int(n)))
+
+
+def csg_reweigh_kernel(n: Int32, rp: _I32P, adj: _I32P, wt: _F32P, h: _F32P):
+    var u = _gid()
+    if u < Int(n):
+        csg_reweigh_node(u, rp, adj, wt, h)
+
+
+def csg_unweigh_kernel(n: Int32, cells: Int64, srcs: _I32P, all: Int32, h: _F32P, dist: _F32P):
+    var t = _gid()
+    if t < Int(cells):
+        csg_unweigh_cell(t, Int(n), srcs, all != 0, h, dist)
+
+
+def _cycle_refused(node: Int) raises:
+    """SciPy's NegativeCycleError text (scipy/sparse/csgraph/_shortest_path.pyx)."""
+    raise Error("ValueError: Negative cycle detected on node " + String(node))
+
+
+def _bellman_host(
+    g: CsgGraph, tptr: List[Int32], tent: List[Int32], erow: List[Int32], directed: Bool, unweighted: Bool, form: Int,
+    srcs: List[Int32], rows: Int, want_pred: Bool, mut dist: List[Float32], mut pred: List[Int32],
+) raises:
+    """The rounds on the host, each split over its cores by (source row, node); `dist` rows x n."""
+    var n = g.n
+    var cells = rows * n
+    dist = List[Float32](length=cells, fill=Float32(0))
+    pred = List[Int32](length=cells if want_pred else 1, fill=SP_NO_PRED)
+    var other = List[Float32](length=cells, fill=Float32(0))
+    var fell = List[Int32](length=1, fill=Int32(0))
+    var ip = _I32P(unsafe_from_address=g.indptr)
+    var ix = _I32P(unsafe_from_address=g.indices)
+    var dp = _F32P(unsafe_from_address=g.data)
+    var has_data = g.data != 0
+    var tp = _ip(tptr)
+    var te = _ip(tent)
+    var er = _ip(erow)
+    var ps = _ip(srcs)
+    var pd = _fp(dist)
+    var po = _fp(other)
+    var pp = _ip(pred)
+    var pf = _ip(fell)
+
+    def start(t: Int) {imm n, imm ps, imm form, imm pd, imm pp, imm want_pred}:
+        csg_bf_start_node(t, n, ps, form, pd, pp, want_pred)
+
+    host_items(start, cells, cells)
+    var per = max(1, g.nnz // n)
+    var r = 0
+    while r < n:  # driver-loop: over the rounds, two at a time (each reads the one before)
+        for half in range(2):
+            var cur = pd if half == 0 else po
+            var nxt = po if half == 0 else pd
+            pf.unsafe_store(0, Int32(0))
+
+            def round(t: Int) {imm n, imm ip, imm ix, imm dp, imm has_data, imm tp, imm te, imm er, imm directed,
+                               imm unweighted, imm cur, imm nxt, imm pp, imm want_pred, imm pf}:
+                if csg_bf_round_node(t, n, ip, ix, dp, has_data, tp, te, er, directed, unweighted, cur, nxt, pp,
+                                     want_pred):
+                    pf.unsafe_store(0, Int32(1))
+
+            host_items(round, cells, cells * (per + 1))
+        r += 2
+        if pf.unsafe_load(0) == Int32(0):
+            break
+    if pf.unsafe_load(0) != Int32(0):
+        for t in range(cells):  # (only when n rounds did not settle the graph) the lowest node that could still fall
+            if csg_bf_cycle_node(t, n, ip, ix, dp, has_data, tp, te, er, directed, unweighted, pd):
+                _cycle_refused(t % n)
+    _ = len(other)  # read and written through its address by every round
+    _ = len(fell)
+
+
+def _bellman_device(
+    ctx: DeviceContext, mut dg: _DevGraph, directed: Bool, unweighted: Bool, form: Int,
+    mut dsrc: DeviceBuffer[DType.int32], rows: Int, want_pred: Bool, mut dist: DeviceBuffer[DType.float32],
+    mut pred: DeviceBuffer[DType.int32],
+) raises:
+    """The rounds on a device, one thread per (source row, node); the host reads one word per two rounds. `dg` was made
+    with its transpose."""
+    var n = dg.n
+    var cells = rows * n
+    var other = ctx.enqueue_create_buffer[DType.float32](cells)
+    var word = ctx.enqueue_create_buffer[DType.int32](1)
+    var d = Int32(1) if directed else Int32(0)
+    var uw = Int32(1) if unweighted else Int32(0)
+    var wp = Int32(1) if want_pred else Int32(0)
+    ctx.enqueue_function[csg_bf_start_kernel](Int32(n), Int64(cells), dsrc.unsafe_ptr(), Int32(form),
+                                              dist.unsafe_ptr(), pred.unsafe_ptr(), wp, grid_dim=_blocks(cells),
+                                              block_dim=CSG_TPB)
+    var r = 0
+    var unsettled = True
+    while r < n and unsettled:  # driver-loop: over the rounds, two at a time (each reads the one before)
+        ctx.enqueue_function[csg_bf_round_kernel](
+            Int32(n), Int64(cells), dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data,
+            dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), d, uw, dist.unsafe_ptr(),
+            other.unsafe_ptr(), pred.unsafe_ptr(), wp, word.unsafe_ptr(), grid_dim=_blocks(cells), block_dim=CSG_TPB)
+        ctx.enqueue_memset(word, Int32(0))
+        ctx.enqueue_function[csg_bf_round_kernel](
+            Int32(n), Int64(cells), dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data,
+            dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), d, uw, other.unsafe_ptr(),
+            dist.unsafe_ptr(), pred.unsafe_ptr(), wp, word.unsafe_ptr(), grid_dim=_blocks(cells), block_dim=CSG_TPB)
+        unsettled = _dev_word(ctx, word, 0) != 0
+        r += 2
+    if unsettled:
+        ctx.enqueue_memset(word, CSG_LVL_UNSET)
+        ctx.enqueue_function[csg_bf_cycle_kernel](
+            Int32(n), Int64(cells), dg.indptr.unsafe_ptr(), dg.indices.unsafe_ptr(), dg.data.unsafe_ptr(), dg.has_data,
+            dg.tptr.unsafe_ptr(), dg.tent.unsafe_ptr(), dg.erow.unsafe_ptr(), d, uw, dist.unsafe_ptr(),
+            word.unsafe_ptr(), grid_dim=_blocks(cells), block_dim=CSG_TPB)
+        var node = _dev_word(ctx, word, 0)
+        if node != Int(CSG_LVL_UNSET):
+            _cycle_refused(node)
+    ctx.synchronize()
+    _ = other^
+    _ = word^
+
+
+def csg_bellman_ford(
+    g: CsgGraph, directed: Bool, unweighted: Bool, form: Int, sources: List[Int32], want_pred: Bool,
+) raises -> CsgPaths:
+    """Bellman and Ford's shortest paths (the note above) from every node or from each listed source; `origin` is not
+    filled. A cycle of negative weight that a source reaches is refused."""
+    var n = g.n
+    var res = CsgPaths()
+    res.rows = n if form == CSG_SOURCES_ALL else len(sources)
+    if n == 0 or res.rows == 0:
+        return res^
+    var srcs = sources.copy()
+    if len(srcs) == 0:
+        srcs.append(Int32(0))
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _host_check_columns(g)
+        var tptr = List[Int32]()
+        var tent = List[Int32]()
+        var erow = List[Int32]()
+        csg_transpose_host(g, tptr, tent, erow)
+        _bellman_host(g, tptr, tent, erow, directed, unweighted, form, srcs, res.rows, want_pred, res.dist, res.pred)
+        _ = tptr^
+        _ = tent^
+        _ = erow^
+    else:
+        var ctx = _dev_ctx()
+        var dg = _DevGraph(ctx, g, True)
+        var cells = res.rows * n
+        var dist = ctx.enqueue_create_buffer[DType.float32](cells)
+        var pred = ctx.enqueue_create_buffer[DType.int32](cells if want_pred else 1)
+        var dsrc = transfer_upload_ptr[DType.int32](ctx, MutPointer[Int32, MutUntrackedOrigin](
+            unsafe_from_address=Int(srcs.unsafe_ptr())), len(srcs), len(srcs))
+        _bellman_device(ctx, dg, directed, unweighted, form, dsrc, res.rows, want_pred, dist, pred)
+        res.dist = transfer_download_list[DType.float32](ctx, dist, cells)
+        if want_pred:
+            res.pred = transfer_download_list[DType.int32](ctx, pred, cells)
+        ctx.synchronize()
+        _ = dg^
+        _ = dist^
+        _ = pred^
+        _ = dsrc^
+    _ = len(srcs)  # read through its address above
+    return res^
+
+
 def csg_shortest_path(
     g: CsgGraph, directed: Bool, unweighted: Bool, form: Int, sources: List[Int32], want_pred: Bool,
-    has_limit: Bool, limit: Float32, who: String,
+    has_limit: Bool, limit: Float32, who: String, negative: Int = CSG_NEGATIVE_REFUSED,
 ) raises -> CsgPaths:
     """Shortest paths by the one Dijkstra body (module note) for one source form (CSG_SOURCES_*): `rows` x n
     distances (+inf unreached), and with `want_pred` the predecessors (SciPy's -9999 for none) and the origins (the
-    source each path starts from: min_only's `sources`). A negative weight is refused in `who`'s words.
+    source each path starts from: min_only's `sources`). A negative weight is refused in `who`'s words, or, with
+    CSG_NEGATIVE_JOHNSON (lane w780; the ALL and ROWS forms, no limit), first taken out by Johnson's method: the
+    distances h from one added node by Bellman and Ford's rounds, the weights w + h[u] - h[v], and the answer put back
+    by h. Without a negative weight every h is 0, so Dijkstra's rows are Johnson's answer and h is not formed.
 
     Parallel plan: several rows run side by side, one row per worker or device thread. ONE weighted source set is a
     single Dijkstra row, serial by nature (AGENTS.md part 1: each settle step needs the minimum the steps before it
@@ -1176,9 +1477,24 @@ def csg_shortest_path(
         var rp = List[Int32]()
         var adj = List[Int32]()
         var wt = List[Float32]()
+        var potential = List[Float32]()  # Johnson's h, when the graph has a negative weight
         if _host_arcs(g, directed, False, unweighted, tptr, tent, erow, rp, adj, wt) > 0 and not unweighted:
-            raise Error("ValueError: " + who + ": the graph has negative edge weights; Dijkstra's method needs "
-                + "non-negative weights (the Bellman-Ford and Johnson methods are not available)")
+            if negative == CSG_NEGATIVE_REFUSED:
+                raise Error("ValueError: " + who + CSG_NEGATIVE_TEXT)
+            if directed:
+                csg_transpose_host(g, tptr, tent, erow)
+            var none = List[Int32](length=1, fill=Int32(0))
+            var unread = List[Int32]()
+            _bellman_host(g, tptr, tent, erow, directed, False, CSG_SOURCES_MIN_ONLY, none, 1, False, potential, unread)
+            var hp = _fp(potential)
+            var wp = _fp(wt)
+            var rq = _ip(rp)
+            var aq = _ip(adj)
+
+            def reweigh(u: Int) {imm rq, imm aq, imm wp, imm hp}:
+                csg_reweigh_node(u, rq, aq, wp, hp)
+
+            host_items(reweigh, n, len(adj) + n)
         res.dist = List[Float32](length=max(rows * n, 1), fill=Float32(0))
         if want_pred:
             res.pred = List[Int32](length=max(rows * n, 1), fill=SP_NO_PRED)
@@ -1239,6 +1555,15 @@ def csg_shortest_path(
             _ = pos^
 
         host_items(row, rows, rows * (len(adj) + n))
+        if len(potential) > 0:
+            var hq = _fp(potential)
+            var all = form == CSG_SOURCES_ALL
+
+            def unweigh(t: Int) {imm n, imm psrc, imm all, imm hq, imm pd}:
+                csg_unweigh_cell(t, n, psrc, all, hq, pd)
+
+            host_items(unweigh, rows * n, rows * n)
+        _ = len(potential)  # read through its address above
         _ = srcs^
         _ = rp^
         _ = adj^
@@ -1251,9 +1576,23 @@ def csg_shortest_path(
         var ctx = _dev_ctx()
         var dg = _DevGraph(ctx, g, not directed)
         var arcs = _DevArcs(ctx, dg, directed, False, unweighted)
-        if arcs.negative and not unweighted:
-            raise Error("ValueError: " + who + ": the graph has negative edge weights; Dijkstra's method needs "
-                + "non-negative weights (the Bellman-Ford and Johnson methods are not available)")
+        # Johnson's h, when the graph has a negative weight (else one unread word)
+        var johnson = arcs.negative and not unweighted
+        var potential = ctx.enqueue_create_buffer[DType.float32](n if johnson else 1)
+        if johnson:
+            if negative == CSG_NEGATIVE_REFUSED:
+                raise Error("ValueError: " + who + CSG_NEGATIVE_TEXT)
+            if directed:
+                dg = _DevGraph(ctx, g, True)  # (the arcs hold their own buffers)
+            var none = ctx.enqueue_create_buffer[DType.int32](1)
+            ctx.enqueue_memset(none, Int32(0))
+            var unread = ctx.enqueue_create_buffer[DType.int32](1)
+            _bellman_device(ctx, dg, directed, False, CSG_SOURCES_MIN_ONLY, none, 1, False, potential, unread)
+            ctx.enqueue_function[csg_reweigh_kernel](Int32(n), arcs.rp.unsafe_ptr(), arcs.adj.unsafe_ptr(),
+                                                     arcs.wt.unsafe_ptr(), potential.unsafe_ptr(),
+                                                     grid_dim=_blocks(n), block_dim=CSG_TPB)
+            _ = none^  # (`_bellman_device` ended with a wait)
+            _ = unread^
         var cells = max(rows * n, 1)
         var dist = ctx.enqueue_create_buffer[DType.float32](cells)
         var pred = ctx.enqueue_create_buffer[DType.int32](cells if want_pred else 1)
@@ -1307,6 +1646,10 @@ def csg_shortest_path(
                     pred.unsafe_ptr(), origin.unsafe_ptr(), heap.unsafe_ptr(), pos.unsafe_ptr(), dsrc.unsafe_ptr(), f,
                     Int32(k), Int32(n), Int32(r0), Int32(nr), lim, grid_dim=_blocks(nr), block_dim=CSG_TPB)
             r0 += nr
+        if johnson:
+            ctx.enqueue_function[csg_unweigh_kernel](
+                Int32(n), Int64(rows * n), dsrc.unsafe_ptr(), Int32(1 if form == CSG_SOURCES_ALL else 0),
+                potential.unsafe_ptr(), dist.unsafe_ptr(), grid_dim=_blocks(rows * n), block_dim=CSG_TPB)
         res.dist = transfer_download_list[DType.float32](ctx, dist, rows * n)
         if want_pred:
             res.pred = transfer_download_list[DType.int32](ctx, pred, rows * n)
@@ -1321,6 +1664,7 @@ def csg_shortest_path(
         _ = srcs^
         _ = heap^
         _ = pos^
+        _ = potential^
         return res^
 
 
