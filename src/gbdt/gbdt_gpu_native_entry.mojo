@@ -366,11 +366,12 @@ struct _GbdtGpuImage(GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         # XG_IMPORTANCES (lane mf-imp6): the device column on this image's
         # process context; it synchronizes before it returns.
         var ctx = process_ctx[_DEVCTX_SLOT]()
-        return gbdt_feature_importances_device(ctx, text, x, n_rows, n_input, row_major, weights, n_weights, dst)
+        return gbdt_feature_importances_device(ctx, text, x, n_rows, n_input, row_major, weights, n_weights, dst,
+                                               pairs_addr=pairs, n_leaves=n_leaves)
 
     @staticmethod
     def slot_nan(x_word: Int, count: Int) raises -> Int:

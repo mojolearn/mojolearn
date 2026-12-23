@@ -869,15 +869,23 @@ def gbdt_imp_from_leaf_weights_host(plan: GbdtImportancePlan, wpairs: List[UInt3
     return result^
 
 
+def gbdt_imp_check_leaves(plan: GbdtImportancePlan, n_leaves: Int) raises:
+    """The caller's room for the leaf weights is the model's leaf count (both columns)."""
+    if n_leaves < 1 or plan.n_leaf_slots != n_leaves:
+        raise Error("gbdt importances: the model has " + String(plan.n_leaf_slots) + " leaves, the caller gave room "
+                    + "for " + String(n_leaves))
+
+
 def gbdt_feature_importances_host(
     text: String, x_addr: Int, n_rows: Int, n_input: Int, row_major: Bool, w_addr: Int, n_weights: Int,
-    workers: Int = 0,
+    workers: Int = 0, pairs_addr: Int = 0, n_leaves: Int = 0,
 ) raises -> List[Float32]:
     """`feature_importances_` (THE HOST COLUMN) of the model `text` fitted on
     the `n_rows` x `n_input` float32 rows at `x_addr` (C order when
     `row_major`, else column-major; a CTR model's categorical columns as the
     fit's dense codes) with `n_weights` (0 or `n_rows`) sample weights at
-    `w_addr`. Float32, one per input column."""
+    `w_addr`. Float32, one per input column. `pairs_addr` (audit w707a; 0:
+    not asked) takes the `n_leaves` leaves' exact weights, two words each."""
     var request = gbdt_importance_input(text, x_addr, n_rows, n_input, row_major, n_weights, False)
     if request.x_addr < 0:
         # the host column has no fold slot (its image answers no XG_CAP_FIT_SLOT_X)
@@ -885,4 +893,9 @@ def gbdt_feature_importances_host(
     var bins = gbdt_imp_bins_host(request.plan, request.x_addr, n_rows, request.row_major, workers)
     _ = len(request.model_x)  # the bins read the expanded model columns through `x_addr`
     var pairs = gbdt_imp_leaf_weights_host(request.plan, bins, n_rows, w_addr, n_weights, workers)
+    if pairs_addr != 0:
+        gbdt_imp_check_leaves(request.plan, n_leaves)
+        var held = GbdtImpU32(unsafe_from_address=pairs_addr)
+        for i in range(2 * n_leaves):  # small-loop(two words a leaf, once per fit that asks)
+            held[i] = pairs[i]
     return gbdt_imp_from_leaf_weights_host(request.plan, pairs)

@@ -244,9 +244,10 @@ struct GbdtHostNativeImage(GbdtImage):
 
     @staticmethod
     def importances(text: String, x: Int, n_rows: Int, n_input: Int, row_major: Bool, weights: Int,
-                    n_weights: Int, dst: Int) raises -> Int:
+                    n_weights: Int, dst: Int, pairs: Int, n_leaves: Int) raises -> Int:
         # XG_IMPORTANCES: the host column, the same bodies and fold order as the device column
-        var values = gbdt_feature_importances_host(text, x, n_rows, n_input, row_major, weights, n_weights)
+        var values = gbdt_feature_importances_host(text, x, n_rows, n_input, row_major, weights, n_weights,
+                                                   pairs_addr=pairs, n_leaves=n_leaves)
         var into = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
         for c in range(len(values)):  # small-loop(one word per input column: the result copy)
             into[c] = values[c]

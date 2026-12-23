@@ -180,7 +180,7 @@ from core.member_abi import (
 )
 from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
-    gbdt_text_scaled, gbdt_text_class_stages,
+    gbdt_text_scaled, gbdt_text_class_stages, gbdt_text_shared_leaves, gbdt_text_leaf_weights,
 )
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_text
 from ensemble.forest_member_flags import fm_saved_words
@@ -2414,7 +2414,16 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     # the fit read (its layout, the categorical columns as their codes, the
     # fit's weights), on the route's column.
     # (the fold slot holds C-order rows whatever route the fit took)
-    var imp = xg_importances(entry, outcome.text, x_addr, rows, cols, row_major or x_addr < 0, w_addr, n_weights)
+    # (audit w707a) a GradientBoostingClassifier's symmetric trees hold no leaf weights; the importances sum them, so
+    # the model keeps that sum for partial_dependence's 'recursion' and TreeExplainer: two words a leaf, no row read
+    # again. Every other fit asks nothing.
+    var shared = gbdt_text_shared_leaves(outcome.text) if (_sk_family(slot) == _SK_GB and config.loss == "MultiClass"
+                                                           and not stage.class_trees) else 0
+    var pairs = List[UInt32](length=2 * shared, fill=UInt32(0))
+    var imp = xg_importances(entry, outcome.text, x_addr, rows, cols, row_major or x_addr < 0, w_addr, n_weights,
+                             Int(pairs.unsafe_ptr()) if shared > 0 else 0, shared)
+    if shared > 0:
+        outcome.text = gbdt_text_leaf_weights(outcome.text, pairs)
     _ = len(scratch)  # the column-major copy lives until the fit and the importances returned
     _ = len(codes)  # the classifier's float32 targets (or the column-major y) too
     _ = len(flags)

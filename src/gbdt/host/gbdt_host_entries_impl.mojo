@@ -389,12 +389,12 @@ def _parse_model(text: String) raises -> _HostModelArrays:
             cur_dim = Int(t[5])
             var n_values: Int
             if this_kind == 1:
-                if Int(t[7]) != 0:
-                    _refuse_predict("a tree carrying leaf weights")
+                # (audit w707a) a GradientBoostingClassifier's shared trees
+                # carry their leaf weights; the walk does not read them
                 if size < 0 or size > 31 or cur_dim < 1:
                     raise Error("tree depth or dim is not sane")
                 n_values = (1 << size) * cur_dim
-                want_weights = 0
+                want_weights = (1 << size) if Int(t[7]) != 0 else 0
             else:
                 if t[2] != String("nodes") or t[4] != String("dim") or t[6] != String("weights"):
                     raise Error("an `ntree` record has 8 fields")
@@ -438,12 +438,13 @@ def _parse_model(text: String) raises -> _HostModelArrays:
             arrays.leaves.append(bitcast[DType.float32](UInt32(_token_bits(t[3], 8))))
             cur_leaves += 1
         elif kind == String("weight"):
-            # a non-symmetric tree's leaf weights (64-bit tokens): counted
-            # for completeness, not read by the walk
+            # a tree's leaf weights (64-bit tokens on a non-symmetric tree,
+            # 32-bit on a symmetric one): counted for completeness, not read
+            # by the walk
             _need(t, 4, "weight")
-            if shape_kind != 2 or Int(t[1]) != trees_seen - 1 or Int(t[2]) != cur_weights:
+            if Int(t[1]) != trees_seen - 1 or Int(t[2]) != cur_weights:
                 raise Error("a `weight` record out of order")
-            _ = _token_bits(t[3], 16)
+            _ = _token_bits(t[3], 16 if shape_kind == 2 else 8)
             cur_weights += 1
         elif kind == String("loss"):
             losses_seen += 1

@@ -446,6 +446,79 @@ def _f64_token(v: Float64) -> String:
     return String(v) + "/" + digits
 
 
+def gbdt_text_shared_leaves(text: String) raises -> Int:
+    """The leaf count of a model of symmetric trees, over its trees; 0 when a tree of the text is not symmetric or
+    every tree already holds its leaf weights. One pass over the text's lines."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var leaves = 0
+    var missing = False
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        if bytes[start] == 116 or bytes[start] == 110:  # `t` / `n`: a tree's record, or the count's
+            var fields = _fields(String(text[byte=start:end]))  # tree <t> depth <d> dim <k> weights <w>
+            if fields[0] == "ntree":
+                return 0
+            if fields[0] == "tree":
+                leaves += 1 << _int(_field(fields, 3))
+                missing = missing or _field(fields, 7) == "0"
+        start = min(end + 1, n)
+    return leaves if missing else 0
+
+
+def gbdt_text_leaf_weights(text: String, pairs: List[UInt32]) raises -> String:
+    """(audit w707a) The model text of symmetric trees with each tree's leaf weights behind its leaves, the records a
+    non-symmetric tree of this text has (`weights 1`, then `weight <t> <leaf> <float>`): `pairs` holds two words (low,
+    high) for every leaf of every tree, the exact row weights `feature_importances_` summed. A tree that has its
+    weights (a kept stage of a warm fit) keeps them. One pass over the text, once per fit that asks."""
+    var bytes = text.as_bytes()
+    var n = len(bytes)
+    var out = String(capacity_bytes=n + 24 * len(pairs))
+    var at = 0  # the open tree's first leaf in `pairs`
+    var count = 0  # its leaves
+    var owed = False  # its weights are to be written where its records end
+    var tree = String("")
+    var start = 0
+    while start < n:
+        var end = start
+        while end < n and bytes[end] != 10:
+            end += 1
+        var stop = min(end + 1, n)
+        var head = String(text[byte=start:_word_end(text, start, end)])
+        if head == "tree" or head == "loss":
+            if owed:
+                out += _weight_records(tree, pairs, at, count)
+                owed = False
+            at += count
+            count = 0
+        if head == "tree":
+            var fields = _fields(String(text[byte=start:end]))  # tree <t> depth <d> dim <k> weights <w>
+            tree = _field(fields, 1)
+            count = 1 << _int(_field(fields, 3))
+            if 2 * (at + count) > len(pairs):
+                raise Error("mojolearn: incomplete tree metadata")
+            owed = _field(fields, 7) == "0"
+            out += "tree " + tree + " depth " + fields[3] + " dim " + fields[5] + " weights 1\n"
+        else:
+            out += String(text[byte=start:stop])
+        start = stop
+    if owed:
+        out += _weight_records(tree, pairs, at, count)
+    return out^
+
+
+def _weight_records(tree: String, pairs: List[UInt32], at: Int, count: Int) -> String:
+    """The `weight` records of one tree: leaves `at` .. `at + count - 1` of `pairs`."""
+    var out = String("")
+    for i in range(count):  # small-loop(the tree's leaves)
+        var words = UInt64(pairs[2 * (at + i)]) | (UInt64(pairs[2 * (at + i) + 1]) << UInt64(32))
+        out += "weight " + tree + " " + String(i) + " " + _f32_token(Float32(words)) + "\n"
+    return out^
+
+
 def _class_stage_records(
     stage: Int, classes: Int, splits: List[String], leaves: List[String], weights: List[Float64],
 ) raises -> String:
