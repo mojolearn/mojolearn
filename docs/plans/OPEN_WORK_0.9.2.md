@@ -430,6 +430,19 @@ w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747);
 special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
 ndimage not started.
 
+scipy.signal and scipy.fft (lane w752, 2026-12-23; written, NOT compiled or run). Written: every fft addition
+(`functions/fft_real.json`, `fft_hermitian.json`), the filter designs, forms and partial fractions
+(`signal_filters.json`), the responses, `convolve2d`, `correlate2d`, `correlation_lags`, `order_filter`, `medfilt`,
+`medfilt2d`, the Savitzky-Golay pair and five waveforms (`signal_samples.json`). STILL TO WRITE, in this order:
+`minimum_phase`; `fftconvolve`, `oaconvolve`, `deconvolve`, `sepfir2d`; `coherence`, `check_COLA`, `check_NOLA`; the
+`signal.windows` names (and `taylor`, `chebwin`, `general_cosine`, `kaiser_bessel_derived`, which `get_window` refuses);
+`find_peaks`, `peak_prominences`, `peak_widths`, `argrelextrema`, `argrelmin`, `argrelmax`; `wiener`; `hilbert`,
+`hilbert2`, `envelope`, `decimate`, `resample`, `czt`, `zoom_fft`; `unit_impulse`, `max_len_seq`; the simulation of
+linear systems (`lsim`, `step`, `impulse`, `bode`). Narrower than SciPy in what is written: the coefficients of
+`freqz`, `freqs`, `group_delay` and of the filter forms are real (complex ones are refused; `residue` takes both), the
+2-D convolutions and the smoothers take real arrays, `gausspulse` takes no `t='cutoff'`, and `sawtooth`'s width and
+`square`'s duty are one number.
+
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the

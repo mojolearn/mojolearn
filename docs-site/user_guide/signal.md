@@ -13,7 +13,10 @@ written for them needs a new import and little else.
 | Convert a filter's form | `zpk2tf`, `zpk2sos`, `sos2tf`, `tf2zpk`, `tf2sos`, `sos2zpk`, `tf2ss`, `ss2tf`, `zpk2ss`, `ss2zpk`, `normalize` |
 | Partial fractions | `residue`, `residuez`, `invres`, `invresz`, `unique_roots` |
 | Apply a filter | `lfilter`, `sosfilt`, `filtfilt`, `sosfiltfilt`, `lfilter_zi`, `lfiltic`, `sosfilt_zi` |
-| Convolve, correlate, detrend | `convolve`, `correlate`, `detrend` |
+| Look at a filter's response | `freqz`, `freqz_sos`, `freqz_zpk`, `freqs`, `freqs_zpk`, `group_delay` |
+| Convolve, correlate, detrend | `convolve`, `correlate`, `convolve2d`, `correlate2d`, `correlation_lags`, `detrend` |
+| Smooth | `savgol_filter`, `savgol_coeffs`, `medfilt`, `medfilt2d`, `order_filter` |
+| Make a waveform | `chirp`, `gausspulse`, `sawtooth`, `square`, `sweep_poly` |
 | Change the sampling rate | `resample_poly`, `upfirdn` |
 | Spectra | `periodogram`, `welch`, `csd`, `spectrogram`, `stft`, `istft`, `lombscargle` |
 | Multitaper spectra | `windows.dpss` (in `mojolearn.signal.windows`, as SciPy), `psd_array_multitaper`, `csd_array_multitaper`, `coherence_multitaper`, `tfr_array_multitaper`, `multitaper_ftest` |

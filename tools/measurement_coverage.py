@@ -410,7 +410,13 @@ NOT_MEASURED = (
                     "kaiser_atten", "firwin2", "firls", "remez", "tf2zpk", "tf2sos", "sos2zpk", "tf2ss", "ss2tf",
                     "zpk2ss", "ss2zpk", "normalize", "residue", "residuez", "invres", "invresz", "unique_roots",
                     "lfiltic")],
-    # lane w530-t1(2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
+    # lane w752 (2026-12-23): scipy.signal's responses, 2-D convolutions, smoothers and waveforms
+    *[("mojolearn.signal." + _name, "one sum over a window, or one formula, per element (one thread each); no board "
+       "dataset holds such a call")
+      for _name in ("freqz", "freqz_sos", "sosfreqz", "freqz_zpk", "freqs", "freqs_zpk", "group_delay", "convolve2d",
+                    "correlate2d", "correlation_lags", "order_filter", "medfilt", "medfilt2d", "savgol_coeffs",
+                    "savgol_filter", "chirp", "gausspulse", "sawtooth", "square", "sweep_poly")],
+    # lane w530-t1 (2026-12-20): the special functions of core/schema/functions/special.json, scipy.special's ufuncs.
     # A standalone call is one scalar formula per element (memory-bound, no algorithm to race); the one body of each
     # runs, timed, inside the lanes of the families that use it (the statistics tests' tails, GaussianProcessClassifier,
     # BayesianGaussianMixture, KernelDensity, PCA(n_components='mle'), the GLMM, QuantileTransformer, Platt scaling,

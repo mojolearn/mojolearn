@@ -1364,6 +1364,12 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `normalize`; `residue`, `residuez`, `invres`, `invresz`, `unique_roots`; and `lfiltic`. A design works in float64 on
   the filter's own numbers, on the CPU for every device, so it is the same everywhere. The roots of a polynomial come
   by ascending real part, a complex pair exactly conjugate; `firls` refuses bands that do not determine its taps.
+- **`scipy.signal`'s responses, 2-D convolutions, smoothers and waveforms.** `freqz`, `freqz_sos` (`sosfreqz`),
+  `freqz_zpk`, `freqs`, `freqs_zpk`, `group_delay`; `convolve2d`, `correlate2d`, `correlation_lags`; `order_filter`,
+  `medfilt`, `medfilt2d`, `savgol_coeffs`, `savgol_filter`; `chirp`, `gausspulse`, `sawtooth`, `square`, `sweep_poly`.
+  Each element is computed in float64 in one fixed order, on every core of the CPU or one GPU thread each, so the same
+  bits come out everywhere. Integer inputs of the 2-D convolutions and the smoothers come back as float64; the
+  coefficients of the responses are real; `sawtooth`'s width and `square`'s duty are one number.
 - **`signal` follows SciPy 1.18.** Window names may end in `'_periodic'` or `'_symmetric'` (`'hann_periodic'`),
   which fixes the window's symmetry whatever `fftbins` (or the function's own choice) says, in `get_window`, `firwin`,
   `resample_poly` and every spectral function; `welch`, `csd`, `stft` and `istft` default to `'hann_periodic'` and
