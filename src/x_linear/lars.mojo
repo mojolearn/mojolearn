@@ -221,12 +221,17 @@ def _t_upper_solve(t: Team, a: FP, ll: Int, s: Int, m: Int, xo: Int, pw: Int):
         b -= 1
 
 
-def _t_chol_row(t: Team, a: FP, ll: Int, s: Int, gg: Int, d: Int, iw: IP, act: Int, r: Int, pw: Int) -> Bool:
+def _t_chol_row[FLOOR: Bool = False](t: Team, a: FP, ll: Int, s: Int, gg: Int, d: Int, iw: IP, act: Int, r: Int,
+                                     pw: Int, eps: Float32 = 0.0) -> Bool:
     """Row r of the lower Cholesky of G_AA (A = the active list at iw[act])
     into a[ll] at row stride s; rows < r already hold it. The off-diagonal
     entries solve L[:r, :r] x = G[A_r, A_:r] (`_t_lower_solve`); the pivot is
     sqrt(G[A_r, A_r] - Q_0 - Q_1 - ...), Q_c the fmad chain of x_p^2 over
-    chunk c. False (uniform) on a non-positive pivot, the pivot unwritten."""
+    chunk c. False (uniform) on a non-positive pivot, the pivot unwritten.
+    FLOOR (lane w734a, compiled only for a caller that asks): the pivot is
+    at least `eps`, scikit-learn's `diag = max(sqrt(|c - v|), eps)`; a
+    rounded c - v below 0 counts as 0, not as its magnitude (float32 noise
+    there is far above the 1e-7 under which a feature is left out)."""
     var gr = ldi(iw, act + r)
     var xo = ll + r * s
     for j in range(t.tid, r, t.nt):
@@ -246,19 +251,34 @@ def _t_chol_row(t: Team, a: FP, ll: Int, s: Int, gg: Int, d: Int, iw: IP, act: I
         var sv = ld(a, gg + gr * d + gr)
         for c in range(nc):
             sv = fs(sv, ld(a, pw + c))
-        if sv > 0:
-            st(a, xo + r, fsqrt(sv))
-            ok = 1
+        comptime if FLOOR:
+            var root = fsqrt(sv) if sv > 0 else Float32(0)
+            if root < eps:
+                root = eps
+            if root > 0:
+                st(a, xo + r, root)
+                ok = 1
+        else:
+            if sv > 0:
+                st(a, xo + r, fsqrt(sv))
+                ok = 1
     return t.bcast_int(ok, 6) == 1
 
 
-def _t_chol_rows(t: Team, a: FP, ll: Int, s: Int, gg: Int, d: Int, iw: IP, act: Int, lo: Int, m: Int, pw: Int) -> Bool:
+def _t_chol_rows[FLOOR: Bool = False](t: Team, a: FP, ll: Int, s: Int, gg: Int, d: Int, iw: IP, act: Int, lo: Int,
+                                      m: Int, pw: Int, eps: Float32 = 0.0) -> Bool:
     """Rows [lo, m) of the kept factor, one `_t_chol_row` each (an addition is
     one row; a LassoLars drop refactors the rows from its first dropped
-    position). False (uniform) where a pivot is not positive."""
+    position). False (uniform) where a pivot is not positive. FLOOR: the last
+    row's pivot is at least `eps` (the row an addition brings; scikit-learn's
+    refactor after a drop has no such floor)."""
     for r in range(lo, m):  # driver-loop: over factor rows
-        if not _t_chol_row(t, a, ll, s, gg, d, iw, act, r, pw):
-            return False
+        comptime if FLOOR:
+            if not _t_chol_row[True](t, a, ll, s, gg, d, iw, act, r, pw, eps if r == m - 1 else Float32(0)):
+                return False
+        else:
+            if not _t_chol_row(t, a, ll, s, gg, d, iw, act, r, pw):
+                return False
     return True
 
 
@@ -288,6 +308,9 @@ def lars_path_words(d: Int, cap: Int, record_b: Bool) -> Int:
 #: has one float word and no pass over y is made for it.
 comptime LARS_FP_JITTER = 1
 comptime LARS_IP_SEED = 7
+#: scikit-learn's `eps` (lane w734a): the least pivot of an added feature. Only `lars_fit[FLOOR=True]` reads fp[2] (the
+#: graphical lasso's mode='lars', covariance/glasso_body.mojo); every other caller compiles the path without it.
+comptime LARS_FP_EPS = 2
 #: the fourth counter word of the jitter draws ("LARJ"): this stream apart from every other Philox stream of a seed
 comptime _JITTER_SALT: UInt32 = 0x4C41524A
 
@@ -302,10 +325,10 @@ def lars_jitter_row(y: FP, i: Int, jitter: Float32, seed: UInt32):
     st(y, i, fa(ld(y, i), fm(jitter, neural_unit(word))))
 
 
-def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
+def lars_fit[FLOOR: Bool = False](t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
     """ip: [max_iter, fit_intercept, lasso, positive, path capacity S (0: no path; lane w520-s1a), flags
     (LARS_RECORD_B, LARS_GRAM; lane w550-a3), the sample count (the device's row count; with LARS_GRAM the caller's
-    n_samples)]; fp: [alpha_min].
+    n_samples)]; fp: [alpha_min]; with FLOOR also fp[LARS_FP_EPS], the least pivot of an added feature.
     res: coef d, intercept, n_iter, alpha, n_active, active d, then with S > 0 the path (scikit-learn's alphas_ and
     coef_path_): its step count s <= S | S alphas | S x d coefficients (step i's row: the coef at alpha i) | with
     LARS_RECORD_B, S intercepts (step i's ym - xm . coef_i; 0 without an intercept).
@@ -368,8 +391,11 @@ def lars_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw:
     # host is a team of one (sync is nothing, bcast returns its argument) and
     # runs the device statements; the lead-only copy of the path that sat here
     # (the host column and a device team of one) is deleted.
-    _lars_path_team(t, n, d, max_iter, lasso, positive, alpha_min, fi, ym, fw, iw, res,
-                    xm, gg, xty, prev, cov, ll, ls, sgn, corr, state, act, cap, record_b)
+    var eps = Float32(0)
+    comptime if FLOOR:
+        eps = ld(fp, LARS_FP_EPS)
+    _lars_path_team[FLOOR](t, n, d, max_iter, lasso, positive, alpha_min, fi, ym, fw, iw, res,
+                           xm, gg, xty, prev, cov, ll, ls, sgn, corr, state, act, cap, record_b, eps)
 
 
 @always_inline
@@ -404,10 +430,10 @@ def _lars_intercept(res: FP, d: Int, fi: Bool, ym: Float32, fw: FP, xm: Int) -> 
     return fs(ym, acc)
 
 
-def _lars_path_team(
+def _lars_path_team[FLOOR: Bool](
     t: Team, n: Int, d: Int, max_iter: Int, lasso: Bool, positive: Bool, alpha_min: Float32, fi: Bool, ym: Float32,
     fw: FP, iw: IP, res: FP, xm: Int, gg: Int, xty: Int, prev: Int, cov: Int, ll: Int, ls: Int, sgn: Int, corr: Int,
-    state: Int, act: Int, cap: Int, record_b: Bool,
+    state: Int, act: Int, cap: Int, record_b: Bool, eps: Float32,
 ):
     """lars_fit's path, the only one: the whole block on a device, a team of
     one on the host (lane/neural-pass90, 2026-10-01; lane/fix-lars-chol-parallel,
@@ -482,7 +508,7 @@ def _lars_path_team(
             # row k of the kept factor on the team (rows < lv kept; lv == k
             # unless a refactor after a drop failed); corr is free scratch
             # here (written next by the step search below)
-            var okc = _t_chol_rows(t, fw, ll, d, gg, d, iw, act, lv, k + 1, corr)
+            var okc = _t_chol_rows[FLOOR](t, fw, ll, d, gg, d, iw, act, lv, k + 1, corr, eps)
             if not okc or ld(fw, ll + k * d + k) < Float32(1e-7):
                 if t.lead():
                     sti(iw, state + c_idx, 2)
