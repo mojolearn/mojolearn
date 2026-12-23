@@ -10,7 +10,7 @@ halton(d, ..., scramble = TRUE, optimization = NULL, rng = NULL, seed = NULL,
 \arguments{
 \item{d}{Dimension, 1 to 10000 (required).}
 \item{scramble}{Scramble each digit by a random linear map drawn from rng (default TRUE).}
-\item{optimization}{Only None (default NULL).}
+\item{optimization}{Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn (default NULL).}
 \item{rng}{The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{seed}{SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made (default NULL).}
 \item{device}{Where the points are computed. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
@@ -19,7 +19,7 @@ halton(d, ..., scramble = TRUE, optimization = NULL, rng = NULL, seed = NULL,
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{random()}}{The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Arguments: \code{n}: The number of points (default 1). \code{workers}: The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it (default -1). Returns: \code{points}: The next n points.}
+\item{\code{random()}}{The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in [0, 1)^d, continuing from the points drawn so far. Arguments: \code{n}: The number of points (default 1). \code{workers}: The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError (default -1). Returns: \code{points}: The next n points.}
 \item{\code{reset()}}{Go back to the first point of the sequence. Returns the engine. Returns: \code{num_generated}: 0: back at the first point (Python returns the object).}
 \item{\code{fast_forward()}}{Skip the next `n` points of the sequence. Returns the engine. Arguments: \code{n}: Points to skip (required). Returns: \code{num_generated}: The position after the skip (Python returns the object).}
 }

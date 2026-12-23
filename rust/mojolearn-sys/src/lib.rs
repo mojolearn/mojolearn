@@ -1490,9 +1490,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 587;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 591;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 686343110292543853;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 597479165328490694;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1571,6 +1571,8 @@ pub const MOJOLEARN_NOTICE_GLASSO_CUT: i64 = 39;
 pub const MOJOLEARN_NOTICE_GRAM_RECOMPUTED: i64 = 36;
 /// `#define MOJOLEARN_NOTICE_HOST_RAN` of the header.
 pub const MOJOLEARN_NOTICE_HOST_RAN: i64 = 50;
+/// `#define MOJOLEARN_NOTICE_ICA_SMALL_VALUES` of the header.
+pub const MOJOLEARN_NOTICE_ICA_SMALL_VALUES: i64 = 44;
 /// `#define MOJOLEARN_NOTICE_MAX_ITER_REACHED` of the header.
 pub const MOJOLEARN_NOTICE_MAX_ITER_REACHED: i64 = 41;
 /// `#define MOJOLEARN_NOTICE_NMF_NNDSVD_ZEROS` of the header.
@@ -7649,6 +7651,54 @@ pub const MOJOLEARN_EST_BERNOULLIRBM_PARAMS: i64 = 8;
 pub const MOJOLEARN_EST_BERNOULLIRBM_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_BERNOULLIRBM_MODES` of the header.
 pub const MOJOLEARN_EST_BERNOULLIRBM_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_LATINHYPERCUBE` of the header.
+pub const MOJOLEARN_EST_LATINHYPERCUBE: &CStr = c"LatinHypercube";
+/// `#define MOJOLEARN_EST_LATINHYPERCUBE_FAMILY` of the header.
+pub const MOJOLEARN_EST_LATINHYPERCUBE_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
+/// `#define MOJOLEARN_EST_LATINHYPERCUBE_KIND` of the header.
+pub const MOJOLEARN_EST_LATINHYPERCUBE_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_LATINHYPERCUBE_PARAMS` of the header.
+pub const MOJOLEARN_EST_LATINHYPERCUBE_PARAMS: i64 = 7;
+/// `#define MOJOLEARN_EST_LATINHYPERCUBE_DEVICES` of the header.
+pub const MOJOLEARN_EST_LATINHYPERCUBE_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_LATINHYPERCUBE_MODES` of the header.
+pub const MOJOLEARN_EST_LATINHYPERCUBE_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALQMC` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALQMC: &CStr = c"MultivariateNormalQMC";
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_FAMILY` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALQMC_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_KIND` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALQMC_KIND: i64 = 4;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_PARAMS` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALQMC_PARAMS: i64 = 8;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_DEVICES` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALQMC_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTIVARIATENORMALQMC_MODES` of the header.
+pub const MOJOLEARN_EST_MULTIVARIATENORMALQMC_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTINOMIALQMC` of the header.
+pub const MOJOLEARN_EST_MULTINOMIALQMC: &CStr = c"MultinomialQMC";
+/// `#define MOJOLEARN_EST_MULTINOMIALQMC_FAMILY` of the header.
+pub const MOJOLEARN_EST_MULTINOMIALQMC_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
+/// `#define MOJOLEARN_EST_MULTINOMIALQMC_KIND` of the header.
+pub const MOJOLEARN_EST_MULTINOMIALQMC_KIND: i64 = 5;
+/// `#define MOJOLEARN_EST_MULTINOMIALQMC_PARAMS` of the header.
+pub const MOJOLEARN_EST_MULTINOMIALQMC_PARAMS: i64 = 6;
+/// `#define MOJOLEARN_EST_MULTINOMIALQMC_DEVICES` of the header.
+pub const MOJOLEARN_EST_MULTINOMIALQMC_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_MULTINOMIALQMC_MODES` of the header.
+pub const MOJOLEARN_EST_MULTINOMIALQMC_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_POISSONDISK` of the header.
+pub const MOJOLEARN_EST_POISSONDISK: &CStr = c"PoissonDisk";
+/// `#define MOJOLEARN_EST_POISSONDISK_FAMILY` of the header.
+pub const MOJOLEARN_EST_POISSONDISK_FAMILY: i64 = MOJOLEARN_FAMILY_RANDSTREAM;
+/// `#define MOJOLEARN_EST_POISSONDISK_KIND` of the header.
+pub const MOJOLEARN_EST_POISSONDISK_KIND: i64 = 6;
+/// `#define MOJOLEARN_EST_POISSONDISK_PARAMS` of the header.
+pub const MOJOLEARN_EST_POISSONDISK_PARAMS: i64 = 10;
+/// `#define MOJOLEARN_EST_POISSONDISK_DEVICES` of the header.
+pub const MOJOLEARN_EST_POISSONDISK_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_POISSONDISK_MODES` of the header.
+pub const MOJOLEARN_EST_POISSONDISK_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_LINEAR` of the header.
 pub const MOJOLEARN_EST_LINEAR: &CStr = c"Linear";
 /// `#define MOJOLEARN_EST_LINEAR_FAMILY` of the header.

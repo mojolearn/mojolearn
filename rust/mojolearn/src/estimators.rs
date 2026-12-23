@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 686343110292543853;
+pub const SCHEMA_HASH: i64 = 597479165328490694;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -7964,7 +7964,7 @@ impl PhenoGraphBuilder {
         #[doc = " Louvain: the minimum modularity gain for another level. Python default: `0.001`."] q_tol(f64) c"q_tol" => |value| Value::Float(value);
         #[doc = " Accepted for compatibility; Louvain runs until it converges. Python default: `2000`."] louvain_time_limit(i64) c"louvain_time_limit" => |value| Value::Int(value);
         #[doc = " Accepted for compatibility: 'kdtree' and 'brute' both name the one exact search. Python default: `'kdtree'`."] nn_method(&str) c"nn_method" => |value| Value::Text(value.to_owned());
-        #[doc = " Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). 'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1. Python default: `None`."] partition_type(Option<&str>) c"partition_type" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Leiden: the leidenalg partition type, by name (None: RBConfigurationVertexPartition). A short name is the same quality as the full one: 'modularity' and 'RBConfiguration' are 'RBConfigurationVertexPartition' (modularity with a resolution), 'CPM', 'RBER', 'Significance' and 'Surprise' are leidenalg's names without 'VertexPartition'.'ModularityVertexPartition' has no resolution, as in leidenalg, and raises ValueError when `resolution_parameter` is given and is not 1. Python default: `None`."] partition_type(Option<&str>) c"partition_type" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Leiden: the resolution of the quality function; None is 1. Python default: `1`."] resolution_parameter(impl Into<Value>) c"resolution_parameter" => |value| value.into();
         #[doc = " Leiden: iterations of the whole algorithm; a negative value runs until the quality stops improving. Python default: `-1`."] n_iterations(i64) c"n_iterations" => |value| Value::Int(value);
         #[doc = " Leiden: cluster the weighted graph; False gives every edge weight 1. Python default: `True`."] use_weights(bool) c"use_weights" => |value| Value::Bool(value);
@@ -8609,9 +8609,9 @@ impl RidgeBuilder {
         #[doc = " Regularization strength, non-negative. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; X is never modified (the fit centers a copy when it needs one). Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
-        #[doc = " The most solver iterations with positive=True (each one factorization over the free coefficients); None is 15000. A fit it cuts warns. The closed-form solve of positive=False runs no iterations, as with scikit-learn's 'svd' and 'cholesky'. Python default: `None`."] max_iter(Option<i64>) c"max_iter" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). The closed-form solve of positive=False has no tolerance, as with scikit-learn's 'svd' and 'cholesky'. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, which gives the solution scikit-learn's closed-form solvers give, in float32; with positive=True it takes 'lbfgs'. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). The other scikit-learn solvers raise NotImplementedError. Python default: `'auto'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
+        #[doc = " The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. The closed-form solvers run no iterations. Python default: `None`."] max_iter(Option<i64>) c"max_iter" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. The closed-form solvers have no tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " 'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga' raise NotImplementedError. `solver_` says which ran. Python default: `'auto'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
         #[doc = " When True, forces the coefficients to be non-negative (every row of `coef_` for a 2-D `y`; the intercepts are free). Only solver='auto' or 'lbfgs' takes it. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " Read by scikit-learn's 'sag' and 'saga' solvers only; the closed-form solve draws no random numbers, so it has no effect. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -8634,17 +8634,8 @@ impl Ridge {
         #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_RIDGE__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " The fitted coefficients: shape (n_features,) for one target (a `y` of shape (n_samples,) or (n_samples, 1)), else (n_targets, n_features) (`[t,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
         #[doc = " The fitted intercept: a float for a 1-D `y`, shape (n_targets,) for a 2-D one; 0.0 when `fit_intercept` is False (`[t]`, F64)."] ro intercept_() -> Matrix<f64> = attribute_matrix(c"intercept_");
-        #[doc = " The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (`scalar`, text)."] ro solver_() -> Vec<String> = attribute_text(c"solver_");
-    }
-
-    /// None (scikit-learn's value for its closed-form and 'lbfgs' solvers) (`scalar`, I64).
-    ///
-    /// Always Python's None.
-    pub fn n_iter_(&self) -> Value {
-        Value::None
-    }
-
-    crate::runtime::members! {
+        #[doc = " The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`) (`scalar`, text)."] ro solver_() -> Vec<String> = attribute_text(c"solver_");
+        #[doc = " The iterations of each target with solver='lsqr', shape (n_targets,); None for the other solvers, as in scikit-learn (`[t]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Whether `fit` had to copy `X` to float32 C order (`scalar`, U8)."] ro input_copied_() -> i64 = attribute_i64(c"input_copied_");
     }
@@ -27543,7 +27534,7 @@ impl SplineTransformerBuilder {
         #[doc = " Number of base knots, at least 2 (``ValueError`` otherwise). Python default: `5`."] n_knots(i64) c"n_knots" => |value| Value::Int(value);
         #[doc = " Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise). Python default: `3`."] degree(i64) c"degree" => |value| Value::Int(value);
         #[doc = " ``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates). Python default: `'uniform'`."] knots(impl Into<Value>) c"knots" => |value| value.into();
-        #[doc = " Behavior outside the knot range. Python default: `'constant'`."] extrapolation(&str) c"extrapolation" => |value| Value::Text(value.to_owned());
+        #[doc = " Behavior outside the knot range: 'constant' the value at the boundary, 'linear' a straight line from it, 'continue' the boundary polynomials carried on, 'periodic' the splines repeated, 'error' a ValueError. Inside the knot range 'error' and 'continue' give the same values. Python default: `'constant'`."] extrapolation(&str) c"extrapolation" => |value| Value::Text(value.to_owned());
         #[doc = " Keep the last spline of each feature; when False it is dropped. Python default: `True`."] include_bias(bool) c"include_bias" => |value| Value::Bool(value);
         #[doc = " Memory order of the output array. Python default: `'C'`."] order(&str) c"order" => |value| Value::Text(value.to_owned());
         #[doc = " ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. Python default: `'error'`."] handle_missing(&str) c"handle_missing" => |value| Value::Text(value.to_owned());
@@ -27825,8 +27816,8 @@ crate::runtime::estimator_type! {
 
 impl FunctionTransformerBuilder {
     crate::runtime::setters! {
-        #[doc = " The name of the function transform applies to every value. The one-argument functions of mojolearn.special: 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma' (or 'psi'), 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'factorial', 'factorial2', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'exp1', 'spence', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0', 'k0e', 'k1', 'k1e'; the Session's one-argument element operations: 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu' (exact), 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round' (half to even), 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar'; and NumPy's 'square', 'absolute' and 'rint'. None is the identity. scikit-learn takes a callable here; Mojolearn takes the function's name and refuses a callable. Python default: `None`."] func(Option<&str>) c"func" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The name of the function inverse_transform applies, from the same list as func; None is the identity. A callable is refused, as for func. Python default: `None`."] inverse_func(Option<&str>) c"inverse_func" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The name of the function transform applies to every value. The one-argument functions of mojolearn.special: 'erf', 'erfc', 'ndtr', 'ndtri', 'log_ndtr', 'gammaln', 'digamma' (or 'psi'), 'expit', 'logit', 'log_expit', 'log1p', 'expm1', 'entr', 'softplus', 'i0', 'gamma', 'loggamma', 'rgamma', 'gammasgn', 'factorial', 'factorial2', 'erfinv', 'erfcinv', 'erfcx', 'erfi', 'dawsn', 'cbrt', 'exp2', 'exp10', 'cosm1', 'sinc', 'exprel', 'sindg', 'cosdg', 'tandg', 'cotdg', 'expi', 'exp1', 'spence', 'j0', 'j1', 'y0', 'y1', 'i0e', 'i1', 'i1e', 'k0', 'k0e', 'k1', 'k1e'; the Session's one-argument element operations: 'relu', 'sigmoid', 'tanh', 'exp', 'log', 'sqrt', 'gelu' (exact), 'silu', 'leaky_relu', 'elu', 'hard_sigmoid', 'hard_swish', 'clip', 'abs', 'floor', 'ceil', 'round' (half to even), 'sin', 'cos', 'sign', 'reciprocal', 'logical_not', 'pow_scalar'; and NumPy's 'square', 'absolute' and 'rint'. 'absolute' is 'abs', 'psi' is 'digamma' and 'rint' is 'round' (halves to the even number): two names of one function each, as in NumPy and SciPy. None is the identity. scikit-learn takes a callable here; Mojolearn takes the function's name and refuses a callable. Python default: `None`."] func(Option<&str>) c"func" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The name of the function inverse_transform applies, from the same list as func; None is the identity. 'absolute' is 'abs', 'psi' is 'digamma' and 'rint' is 'round' (halves to the even number): two names of one function each, as in NumPy and SciPy. A callable is refused, as for func. Python default: `None`."] inverse_func(Option<&str>) c"inverse_func" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility. X is always checked and converted to a float32 array, as scikit-learn does with validate=True. Python default: `False`."] validate(bool) c"validate" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility. X must be dense: a sparse matrix is refused with TypeError (convert it with X.toarray()). The functions are applied to every value of a dense array; several are not zero at zero (expit, erfc, ndtr, i0, exp, cos), so applying one to a sparse matrix's stored values alone would not give the answer. Python default: `False`."] accept_sparse(bool) c"accept_sparse" => |value| Value::Bool(value);
         #[doc = " When both func and inverse_func are given, fit checks that inverse_func(func(X)) is close to X (numpy's allclose with rtol 1e-7 and atol 1e-9, in float32) on every max(1, n_samples // 100)-th row, and warns (UserWarning) when it is not. It never raises. Python default: `True`."] check_inverse(bool) c"check_inverse" => |value| Value::Bool(value);
@@ -28322,7 +28313,7 @@ impl SobolBuilder {
         #[doc = " Scramble the points (a random linear matrix scramble and a digital shift drawn from rng). Python default: `True`."] scramble(bool) c"scramble" => |value| Value::Bool(value);
         #[doc = " Number of bits of the generator, 1 to 32; None (the default) is 30, as SciPy. At most 2**bits points are drawn (SciPy's ValueError past them), and with bits up to 24 every coordinate is a multiple of 2**-bits, as SciPy's. The points are float32, so with more than 24 bits each coordinate keeps its top 24 bits: coordinates that differ only below 2**-24 are equal float32 values, so past the first 2**24 points distinct points can share coordinates. SciPy allows up to 64; above 32 raises ValueError here. Python default: `None`."] bits(Option<i64>) c"bits" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] rng(impl Into<Value>) c"rng" => |value| value.into();
-        #[doc = " Only None. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
         #[doc = " Where the points are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -28337,7 +28328,7 @@ static M_SOBOL__FAST_FORWARD: MethodCell = MethodCell::new(c"Sobol", c"fast_forw
 impl Sobol {
     crate::runtime::members! {
         #[doc = " The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in \\[0, 1)^d, continuing from the points drawn so far.\n\n Its outputs:\n - `points`: The next n points.\n\n `random` of the Python class: no input -> its named outputs ([`Outputs`]: `points`). `n` by name in [`Options`]."] ro random() -> Outputs = call_result(M_SOBOL__RANDOM.get()?, View::none(), None, None);
-        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of points.\n - `workers` (int, default `-1`): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_SOBOL__RANDOM.get()?, View::none(), None, Some(options));
+        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of points.\n - `workers` (int, default `-1`): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_SOBOL__RANDOM.get()?, View::none(), None, Some(options));
         #[doc = " The next 2**m points of the Sobol sequence, float32 of shape (2**m, d); the total drawn must stay a power of two to keep the sequence's balance properties.\n\n Its outputs:\n - `points`: The next 2**m points.\n\n `random_base2` of the Python class: no input -> its named outputs ([`Outputs`]: `points`). `m` by name in [`Options`]."] ro random_base2() -> Outputs = call_result(M_SOBOL__RANDOM_BASE2.get()?, View::none(), None, None);
         #[doc = " [`Self::random_base2`] with [`Options`]: the method's keywords, `m` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `m` (int, default `None`): The next 2**m points; the total drawn must stay a power of two."] ro random_base2_with['a](options: &Options<'a>) -> Outputs = call_result(M_SOBOL__RANDOM_BASE2.get()?, View::none(), None, Some(options));
         #[doc = " Go back to the first point of the sequence. Returns the engine.\n\n Its outputs:\n - `num_generated`: 0: back at the first point (Python returns the object).\n\n `reset` of the Python class: no input -> its named outputs ([`Outputs`]: `num_generated`)."] ro reset() -> Outputs = call_result(M_SOBOL__RESET.get()?, View::none(), None, None);
@@ -28362,7 +28353,7 @@ impl HaltonBuilder {
     crate::runtime::setters! {
         #[doc = " Dimension, 1 to 10000. Python default: `None`; required."] d(i64) c"d" => |value| Value::Int(value);
         #[doc = " Scramble each digit by a random linear map drawn from rng. Python default: `True`."] scramble(bool) c"scramble" => |value| Value::Bool(value);
-        #[doc = " Only None. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Improve every draw after it is made: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most), 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points). None leaves the points as drawn. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The scrambling's seed, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the scrambled points are the same on every run, where SciPy scrambles anew each time; pass a seed of your own for a different scrambling (an unscrambled sequence reads no seed). A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] rng(impl Into<Value>) c"rng" => |value| value.into();
         #[doc = " SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
         #[doc = " Where the points are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -28377,7 +28368,7 @@ static M_HALTON__FAST_FORWARD: MethodCell = MethodCell::new(c"Halton", c"fast_fo
 impl Halton {
     crate::runtime::members! {
         #[doc = " The next `n` points of the low-discrepancy sequence, float32 of shape (n, d) in \\[0, 1)^d, continuing from the points drawn so far.\n\n Its outputs:\n - `points`: The next n points.\n\n `random` of the Python class: no input -> its named outputs ([`Outputs`]: `points`). `n` by name in [`Options`]."] ro random() -> Outputs = call_result(M_HALTON__RANDOM.get()?, View::none(), None, None);
-        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of points.\n - `workers` (int, default `-1`): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), so -1 is the default here and the only count taken (SciPy's default is 1); a positive count raises ValueError, and 0 or below -1 raise SciPy's ValueError. The answer never depends on it."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_HALTON__RANDOM.get()?, View::none(), None, Some(options));
+        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of points.\n - `workers` (int, default `-1`): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_HALTON__RANDOM.get()?, View::none(), None, Some(options));
         #[doc = " Go back to the first point of the sequence. Returns the engine.\n\n Its outputs:\n - `num_generated`: 0: back at the first point (Python returns the object).\n\n `reset` of the Python class: no input -> its named outputs ([`Outputs`]: `num_generated`)."] ro reset() -> Outputs = call_result(M_HALTON__RESET.get()?, View::none(), None, None);
         #[doc = " Skip the next `n` points of the sequence. Returns the engine.\n\n Its outputs:\n - `num_generated`: The position after the skip (Python returns the object).\n\n `fast_forward` of the Python class: no input -> its named outputs ([`Outputs`]: `num_generated`). `n` by name in [`Options`]."] ro fast_forward() -> Outputs = call_result(M_HALTON__FAST_FORWARD.get()?, View::none(), None, None);
         #[doc = " [`Self::fast_forward`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Points to skip."] ro fast_forward_with['a](options: &Options<'a>) -> Outputs = call_result(M_HALTON__FAST_FORWARD.get()?, View::none(), None, Some(options));
@@ -33416,7 +33407,7 @@ impl FastICABuilder {
         #[doc = " Maximum number of iterations. Python default: `200`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Convergence tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Python default: `None`."] w_init(impl Into<Value>) c"w_init" => |value| value.into();
-        #[doc = " Accepted for scikit-learn compatibility; the whitening uses one solver. Python default: `'svd'`."] whiten_solver(&str) c"whiten_solver" => |value| Value::Text(value.to_owned());
+        #[doc = " The decomposition that whitens the data. 'eigh' (the default here; scikit-learn's default is 'svd'): the eigenvalue problem of the features' cross products, the cheaper one when there are more samples than features; an eigenvalue near 0 is raised to a small floor, with a warning. 'svd': the singular value decomposition of the centered data itself, the more accurate one when the features are nearly dependent; a kept component whose singular value is 0 is refused. Not read with `whiten=False`. Python default: `'eigh'`."] whiten_solver(&str) c"whiten_solver" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the initial unmixing matrix. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
         #[doc = " A Mojolearn parameter scikit-learn does not have: when True, fit keeps each fixed-point iteration's change in `history_`. With False (the default) nothing is kept and the fit does no extra work. Python default: `False`."] store_history(bool) c"store_history" => |value| Value::Bool(value);
         #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -34078,9 +34069,9 @@ impl LocallyLinearEmbeddingBuilder {
         #[doc = " Neighbors of each point. Python default: `5`."] n_neighbors(i64) c"n_neighbors" => |value| Value::Int(value);
         #[doc = " Embedding dimension. Python default: `2`."] n_components(i64) c"n_components" => |value| Value::Int(value);
         #[doc = " Regularization of the local weights. Python default: `0.001`."] reg(f64) c"reg" => |value| Value::Float(value);
-        #[doc = " 'auto' (subspace iteration where it applies) or 'dense'. Python default: `'auto'`."] eigen_solver(&str) c"eigen_solver" => |value| Value::Text(value.to_owned());
-        #[doc = " Accepted for scikit-learn compatibility; the subspace iteration has its own stopping rule. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Maximum subspace iterations of the 'auto' solver. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " 'auto' (the default): a subspace iteration for method='standard' with more than 200 samples and fewer than 9 components, else 'dense'. 'dense': the full singular value decomposition. 'arpack': the shift-invert Lanczos iteration for the smallest eigenvalues, for every method; it needs n_components + 1 < n_samples and raises when it does not converge. Python default: `'auto'`."] eigen_solver(&str) c"eigen_solver" => |value| Value::Text(value.to_owned());
+        #[doc = " Fixed, whatever value is passed: the subspace iteration of 'auto' has its own stopping rule, and the 'arpack' iteration stops when its largest residual is at most 1e-7 of the largest inverse eigenvalue. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " Maximum subspace iterations of the 'auto' solver. The 'arpack' iteration does not read it: it builds at most 600 basis vectors and raises if that is not enough. Python default: `100`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " 'standard', 'ltsa', 'hessian' or 'modified'. Python default: `'standard'`."] method(&str) c"method" => |value| Value::Text(value.to_owned());
         #[doc = " Tolerance of the Hessian eigenmapping. Python default: `0.0001`."] hessian_tol(f64) c"hessian_tol" => |value| Value::Float(value);
         #[doc = " Tolerance of the modified method. Python default: `1e-12`."] modified_tol(f64) c"modified_tol" => |value| Value::Float(value);
@@ -39001,6 +38992,155 @@ impl BernoulliRBM {
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("BernoulliRBM", c"BernoulliRBM");
+}
+
+crate::runtime::estimator_type! {
+    /// Latin hypercube samples in [0, 1)^d, as scipy.stats.qmc.LatinHypercube: of the n points of one call exactly one lies in each of the n equal intervals of every column. With strength 2 (n the square of a prime p, d at most p + 1) one also lies in each of the p x p equal squares of every two columns. The points are float32, multiples of 2**-24 that stay in their interval. The orders and the places are drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value.
+    LatinHypercube,
+    /// The builder of [`LatinHypercube`]: one setter per parameter of the Python class `LatinHypercube`.
+    LatinHypercubeBuilder, c"LatinHypercube", plain
+}
+
+impl LatinHypercubeBuilder {
+    crate::runtime::setters! {
+        #[doc = " Dimension, 1 to 65536. Python default: `None`; required."] d(i64) c"d" => |value| Value::Int(value);
+        #[doc = " Place each point at random within its interval; False places it in the middle. Python default: `True`."] scramble(bool) c"scramble" => |value| Value::Bool(value);
+        #[doc = " 1 spreads the points over every column, 2 over every two columns as well (an orthogonal array). Python default: `1`."] strength(i64) c"strength" => |value| Value::Int(value);
+        #[doc = " Improve every hypercube after it is drawn: 'random-cd' exchanges coordinates of random points where that lowers the centered discrepancy (10,000 exchanges at most) and keeps it a Latin hypercube; 'lloyd' moves the points toward the centres of their Voronoi cells (2 to 4 dimensions, at most 65,536 points), which does not. None leaves the points as drawn. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The seed of the orders and places, an integer in [0, 2**64), as SciPy's rng given an integer. None (the default) is the fixed seed 0: with no seed the points are the same on every run, where SciPy draws anew each time; pass a seed of your own for different points. A numpy Generator is not taken: give an integer. A seed past int64 is given as its decimal text. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] rng(impl Into<Value>) c"rng" => |value| value.into();
+        #[doc = " SciPy's former name of rng, still taken with the same meaning, as SciPy 1.18 takes it; giving both rng and seed raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
+        #[doc = " Where the points are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_LATINHYPERCUBE__RANDOM: MethodCell = MethodCell::new(c"LatinHypercube", c"random");
+static M_LATINHYPERCUBE__RESET: MethodCell = MethodCell::new(c"LatinHypercube", c"reset");
+static M_LATINHYPERCUBE__FAST_FORWARD: MethodCell = MethodCell::new(c"LatinHypercube", c"fast_forward");
+
+impl LatinHypercube {
+    crate::runtime::members! {
+        #[doc = " A Latin hypercube of `n` points, float32 of shape (n, d) in \\[0, 1)^d; every call draws a hypercube of its own.\n\n Its outputs:\n - `points`: The n points.\n\n `random` of the Python class: no input -> its named outputs ([`Outputs`]: `points`). `n` by name in [`Options`]."] ro random() -> Outputs = call_result(M_LATINHYPERCUBE__RANDOM.get()?, View::none(), None, None);
+        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of points, at most 16,777,216; with strength 2 the square of a prime.\n - `workers` (int, default `-1`): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), whatever count is given (SciPy's default is 1), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_LATINHYPERCUBE__RANDOM.get()?, View::none(), None, Some(options));
+        #[doc = " Go back to the state before the first call. Returns the engine.\n\n Its outputs:\n - `num_generated`: 0: no points drawn (Python returns the object).\n\n `reset` of the Python class: no input -> its named outputs ([`Outputs`]: `num_generated`)."] ro reset() -> Outputs = call_result(M_LATINHYPERCUBE__RESET.get()?, View::none(), None, None);
+        #[doc = " Skip `n` points: the next call draws what it would after random(n). Returns the engine.\n\n Its outputs:\n - `num_generated`: The position after the skip (Python returns the object).\n\n `fast_forward` of the Python class: no input -> its named outputs ([`Outputs`]: `num_generated`). `n` by name in [`Options`]."] ro fast_forward() -> Outputs = call_result(M_LATINHYPERCUBE__FAST_FORWARD.get()?, View::none(), None, None);
+        #[doc = " [`Self::fast_forward`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Points to skip."] ro fast_forward_with['a](options: &Options<'a>) -> Outputs = call_result(M_LATINHYPERCUBE__FAST_FORWARD.get()?, View::none(), None, Some(options));
+        #[doc = " The number of points drawn or skipped so far (`scalar`, I64)."] ro num_generated() -> i64 = attribute_i64(c"num_generated");
+    }
+
+    crate::runtime::estimator_members!("LatinHypercube", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Quasi-Monte Carlo samples of a multivariate normal distribution, as scipy.stats.qmc.MultivariateNormalQMC: the points of a low-discrepancy engine, each mapped to a normal vector. The samples are float64, the same on the CPU and on every GPU for one rng. Example: MultivariateNormalQMC(mean=[0, 5], cov=[[1, 0], [0, 1]]).random(8).
+    MultivariateNormalQMC,
+    /// The builder of [`MultivariateNormalQMC`]: one setter per parameter of the Python class `MultivariateNormalQMC`.
+    MultivariateNormalQMCBuilder, c"MultivariateNormalQMC", plain
+}
+
+impl MultivariateNormalQMCBuilder {
+    crate::runtime::setters! {
+        #[doc = " The mean, d numbers (2048 at most; 37 with the default engine). Python default: `None`; required."] mean(impl Into<Value>) c"mean" => |value| value.into();
+        #[doc = " The covariance matrix, symmetric and positive semidefinite, taken apart by its Cholesky factor. None takes cov_root, or without it the identity. Python default: `None`."] cov(impl Into<Value>) c"cov" => |value| value.into();
+        #[doc = " A d x d matrix F with F' F the covariance, read when cov is None: a sample is mean + z F for a normal vector z. Python default: `None`."] cov_root(impl Into<Value>) c"cov_root" => |value| value.into();
+        #[doc = " Map each coordinate by the normal quantile; False maps each two coordinates by Box and Muller's method, which takes an engine of an even number of dimensions. Python default: `True`."] inv_transform(bool) c"inv_transform" => |value| Value::Bool(value);
+        #[doc = " A Sobol, Halton or LatinHypercube of d dimensions (the next even number with inv_transform=False), whose own points are taken: it moves on by every sample. None is a scrambled Sobol of rng's seed. Python default: `None`."] engine(impl Into<Value>) c"engine" => |value| value.into();
+        #[doc = " The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] rng(impl Into<Value>) c"rng" => |value| value.into();
+        #[doc = " SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
+        #[doc = " Where the samples are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MULTIVARIATENORMALQMC__RANDOM: MethodCell = MethodCell::new(c"MultivariateNormalQMC", c"random");
+
+impl MultivariateNormalQMC {
+    crate::runtime::members! {
+        #[doc = " The next `n` samples, float64 of shape (n, d).\n\n Its outputs:\n - `points`: The n samples.\n\n `random` of the Python class: no input -> its named outputs ([`Outputs`]: `points`). `n` by name in [`Options`]."] ro random() -> Outputs = call_result(M_MULTIVARIATENORMALQMC__RANDOM.get()?, View::none(), None, None);
+        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of samples; a power of 2 keeps a Sobol engine's balance."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_MULTIVARIATENORMALQMC__RANDOM.get()?, View::none(), None, Some(options));
+    }
+
+    crate::runtime::estimator_members!("MultivariateNormalQMC", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Quasi-Monte Carlo samples of a multinomial distribution, as scipy.stats.qmc.MultinomialQMC: each sample counts how many of the next n_trials points of a one-dimensional engine fall in each category's share of [0, 1). The counts are float64, the same on the CPU and on every GPU for one rng. Example: MultinomialQMC(pvals=[0.2, 0.4, 0.4], n_trials=10).random(4).
+    MultinomialQMC,
+    /// The builder of [`MultinomialQMC`]: one setter per parameter of the Python class `MultinomialQMC`.
+    MultinomialQMCBuilder, c"MultinomialQMC", plain
+}
+
+impl MultinomialQMCBuilder {
+    crate::runtime::setters! {
+        #[doc = " The probability of each category; they sum to 1. Python default: `None`; required."] pvals(impl Into<Value>) c"pvals" => |value| value.into();
+        #[doc = " The number of trials of a sample. Python default: `None`; required."] n_trials(i64) c"n_trials" => |value| Value::Int(value);
+        #[doc = " A Sobol, Halton or LatinHypercube of one dimension, whose own points are taken: it moves on by n_trials points a sample. None is a scrambled Sobol of rng's seed. Python default: `None`."] engine(impl Into<Value>) c"engine" => |value| value.into();
+        #[doc = " The seed of the default engine, an integer in [0, 2**64); an engine that is given has its own. None is the fixed seed 0, the same samples on every run. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] rng(impl Into<Value>) c"rng" => |value| value.into();
+        #[doc = " SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
+        #[doc = " Where the samples are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_MULTINOMIALQMC__RANDOM: MethodCell = MethodCell::new(c"MultinomialQMC", c"random");
+
+impl MultinomialQMC {
+    crate::runtime::members! {
+        #[doc = " The next `n` samples, float64 counts of shape (n, k) for k categories; each row sums to n_trials.\n\n Its outputs:\n - `points`: The counts of the n samples.\n\n `random` of the Python class: no input -> its named outputs ([`Outputs`]: `points`). `n` by name in [`Options`]."] ro random() -> Outputs = call_result(M_MULTINOMIALQMC__RANDOM.get()?, View::none(), None, None);
+        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of samples."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_MULTINOMIALQMC__RANDOM.get()?, View::none(), None, Some(options));
+    }
+
+    crate::runtime::estimator_members!("MultinomialQMC", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Points of a box no two of which are nearer than a radius, as scipy.stats.qmc.PoissonDisk (Bridson's method): from one random point on, candidates are drawn around each point of the sample and kept where nothing is near. The points are float64, drawn from Mojolearn's own stream: one rng gives the same points on the CPU and on every GPU, comparable to SciPy's in distribution, not equal in value. Example: PoissonDisk(d=2, radius=0.2, rng=0).random(20).
+    PoissonDisk,
+    /// The builder of [`PoissonDisk`]: one setter per parameter of the Python class `PoissonDisk`.
+    PoissonDiskBuilder, c"PoissonDisk", plain
+}
+
+impl PoissonDiskBuilder {
+    crate::runtime::setters! {
+        #[doc = " Dimension, 1 to 1024. Python default: `None`; required."] d(i64) c"d" => |value| Value::Int(value);
+        #[doc = " The least distance of two points, positive. Python default: `0.05`."] radius(f64) c"radius" => |value| Value::Float(value);
+        #[doc = " Where the candidates around a point are drawn: 'volume' in the ball of twice the radius, 'surface' at the radius itself, which packs the points closer. Python default: `'volume'`."] hypersphere(&str) c"hypersphere" => |value| Value::Text(value.to_owned());
+        #[doc = " The candidates drawn around each point, 1 to 65536: more of them fill the box more densely. Python default: `30`."] ncandidates(i64) c"ncandidates" => |value| Value::Int(value);
+        #[doc = " Improve every sample after it is drawn, as LatinHypercube's optimization (the box must lie in the unit cube, and the points are then multiples of float32's precision); two points may then be nearer than the radius. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The seed, an integer in [0, 2**64). None (the default) is the fixed seed 0, the same points on every run, where SciPy draws anew each time. A numpy Generator is not taken: give an integer. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] rng(impl Into<Value>) c"rng" => |value| value.into();
+        #[doc = " The box's lower corner, d numbers or one for all; None is 0. Python default: `None`."] l_bounds(impl Into<Value>) c"l_bounds" => |value| value.into();
+        #[doc = " The box's upper corner, d numbers or one for all; None is 1. Python default: `None`."] u_bounds(impl Into<Value>) c"u_bounds" => |value| value.into();
+        #[doc = " SciPy's former name of rng, still taken with the same meaning; giving both raises TypeError. Also takes a `RandomStream`: the seed is drawn from the stream when the object is made. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
+        #[doc = " Where the points are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_POISSONDISK__RANDOM: MethodCell = MethodCell::new(c"PoissonDisk", c"random");
+static M_POISSONDISK__FILL_SPACE: MethodCell = MethodCell::new(c"PoissonDisk", c"fill_space");
+static M_POISSONDISK__RESET: MethodCell = MethodCell::new(c"PoissonDisk", c"reset");
+static M_POISSONDISK__FAST_FORWARD: MethodCell = MethodCell::new(c"PoissonDisk", c"fast_forward");
+
+impl PoissonDisk {
+    crate::runtime::members! {
+        #[doc = " Up to `n` more points of the sample, float64 of shape (m, d): fewer than n where the box is full.\n\n Its outputs:\n - `points`: The new points.\n\n `random` of the Python class: no input -> its named outputs ([`Outputs`]: `points`). `n` by name in [`Options`]."] ro random() -> Outputs = call_result(M_POISSONDISK__RANDOM.get()?, View::none(), None, None);
+        #[doc = " [`Self::random`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `1`): The number of points.\n - `workers` (int, default `-1`): The number of workers, as SciPy's: -1 means every core. The points are always computed on every core of the CPU (or on the GPU), and the answer never depends on it; 0 or below -1 raise SciPy's ValueError."] ro random_with['a](options: &Options<'a>) -> Outputs = call_result(M_POISSONDISK__RANDOM.get()?, View::none(), None, Some(options));
+        #[doc = " Points until no candidate finds room, float64 of shape (m, d). A small radius in many dimensions asks for more points than are served (16,777,216) and raises ValueError.\n\n Its outputs:\n - `points`: The new points.\n\n `fill_space` of the Python class: no input -> its named outputs ([`Outputs`]: `points`)."] ro fill_space() -> Outputs = call_result(M_POISSONDISK__FILL_SPACE.get()?, View::none(), None, None);
+        #[doc = " Go back to the state before the first call. Returns the engine.\n\n Its outputs:\n - `num_generated`: 0: no points drawn (Python returns the object).\n\n `reset` of the Python class: no input -> its named outputs ([`Outputs`]: `num_generated`)."] ro reset() -> Outputs = call_result(M_POISSONDISK__RESET.get()?, View::none(), None, None);
+        #[doc = " Draw `n` points and leave them out: the next call draws what it would after random(n). Returns the engine.\n\n Its outputs:\n - `num_generated`: The points drawn so far (Python returns the object).\n\n `fast_forward` of the Python class: no input -> its named outputs ([`Outputs`]: `num_generated`). `n` by name in [`Options`]."] ro fast_forward() -> Outputs = call_result(M_POISSONDISK__FAST_FORWARD.get()?, View::none(), None, None);
+        #[doc = " [`Self::fast_forward`] with [`Options`]: the method's keywords, `n` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n` (int, default `None`): Points to skip."] ro fast_forward_with['a](options: &Options<'a>) -> Outputs = call_result(M_POISSONDISK__FAST_FORWARD.get()?, View::none(), None, Some(options));
+        #[doc = " The number of points drawn so far (`scalar`, I64)."] ro num_generated() -> i64 = attribute_i64(c"num_generated");
+    }
+
+    crate::runtime::estimator_members!("PoissonDisk", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
 crate::runtime::estimator_type! {

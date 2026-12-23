@@ -496,18 +496,23 @@ test_that("BatchSource", {
 })
 
 test_that("Sobol", {
-  m <- mojolearn:::sobol(d = 2L, scramble = FALSE, bits = 2L, optimization = "a")
-  check(last_record(), list(list("construct Sobol", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=0")), list("value bits", c("kind=INT", "integer=2")), list("value optimization", c("kind=TEXT", "text=a"))))
+  m <- mojolearn:::sobol(d = 2L, scramble = FALSE, bits = 2L, optimization = "random-cd")
+  check(last_record(), list(list("construct Sobol", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=0")), list("value bits", c("kind=INT", "integer=2")), list("value optimization", c("kind=TEXT", "text=random-cd"))))
 })
 
 test_that("Halton", {
-  m <- mojolearn:::halton(d = 2L, scramble = FALSE, optimization = "a")
-  check(last_record(), list(list("construct Halton", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=0")), list("value optimization", c("kind=TEXT", "text=a"))))
+  m <- mojolearn:::halton(d = 2L, scramble = FALSE, optimization = "random-cd")
+  check(last_record(), list(list("construct Halton", character(0)), list("value d", c("kind=INT", "integer=2")), list("value scramble", c("kind=BOOL", "number=0")), list("value optimization", c("kind=TEXT", "text=random-cd"))))
 })
 
 test_that("LeavePOut", {
   m <- mojolearn:::leave_p_out(p = 2L)
   check(last_record(), list(list("construct LeavePOut", character(0)), list("value p", c("kind=INT", "integer=2"))))
+})
+
+test_that("PoissonDisk", {
+  m <- mojolearn:::poisson_disk(d = 2L, radius = 0.5, hypersphere = "surface", ncandidates = 2L)
+  check(last_record(), list(list("construct PoissonDisk", character(0)), list("value d", c("kind=INT", "integer=2")), list("value radius", c("kind=FLOAT", "number=0.5")), list("value hypersphere", c("kind=TEXT", "text=surface")), list("value ncandidates", c("kind=INT", "integer=2"))))
 })
 
 test_that("Sequential varargs", {

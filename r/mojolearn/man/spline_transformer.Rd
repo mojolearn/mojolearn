@@ -12,7 +12,7 @@ spline_transformer(n_knots = 5, degree = 3, ..., knots = "uniform",
 \item{n_knots}{Number of base knots, at least 2 (``ValueError`` otherwise) (default 5).}
 \item{degree}{Polynomial degree of the splines, from 0 to 7 (``ValueError`` otherwise) (default 3).}
 \item{knots}{``'uniform'`` spaces the knots evenly over the training range, ``'quantile'`` places them at numpy's linear percentiles, and an array gives them explicitly (sorted, without duplicates) (default "uniform").}
-\item{extrapolation}{Behavior outside the knot range (default "constant").}
+\item{extrapolation}{Behavior outside the knot range: 'constant' the value at the boundary, 'linear' a straight line from it, 'continue' the boundary polynomials carried on, 'periodic' the splines repeated, 'error' a ValueError. Inside the knot range 'error' and 'continue' give the same values (default "constant").}
 \item{include_bias}{Keep the last spline of each feature; when False it is dropped (default TRUE).}
 \item{order}{Memory order of the output array (default "C").}
 \item{handle_missing}{``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros (default "error").}

@@ -253,14 +253,17 @@ fn stub_forms_typed_entries() {
     let made = mojolearn::BatchSource::builder().path("a").batch_size(2).target(Some("a")).shuffle(false).bucket_batches(2).build().unwrap_or_else(|e| panic!("BatchSource: {e}"));
     check("BatchSource", &record_last(), &[("construct BatchSource", &[] as &[&str]), ("value path", &["kind=TEXT", "text=a"] as &[&str]), ("value batch_size", &["kind=INT", "integer=2"] as &[&str]), ("value target", &["kind=TEXT", "text=a"] as &[&str]), ("value shuffle", &["kind=BOOL", "number=0"] as &[&str]), ("value bucket_batches", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);
-    let made = mojolearn::Sobol::builder().d(2).scramble(false).bits(Some(2)).optimization(Some("a")).build().unwrap_or_else(|e| panic!("Sobol: {e}"));
-    check("Sobol", &record_last(), &[("construct Sobol", &[] as &[&str]), ("value d", &["kind=INT", "integer=2"] as &[&str]), ("value scramble", &["kind=BOOL", "number=0"] as &[&str]), ("value bits", &["kind=INT", "integer=2"] as &[&str]), ("value optimization", &["kind=TEXT", "text=a"] as &[&str])]);
+    let made = mojolearn::Sobol::builder().d(2).scramble(false).bits(Some(2)).optimization(Some("random-cd")).build().unwrap_or_else(|e| panic!("Sobol: {e}"));
+    check("Sobol", &record_last(), &[("construct Sobol", &[] as &[&str]), ("value d", &["kind=INT", "integer=2"] as &[&str]), ("value scramble", &["kind=BOOL", "number=0"] as &[&str]), ("value bits", &["kind=INT", "integer=2"] as &[&str]), ("value optimization", &["kind=TEXT", "text=random-cd"] as &[&str])]);
     drop(made);
-    let made = mojolearn::Halton::builder().d(2).scramble(false).optimization(Some("a")).build().unwrap_or_else(|e| panic!("Halton: {e}"));
-    check("Halton", &record_last(), &[("construct Halton", &[] as &[&str]), ("value d", &["kind=INT", "integer=2"] as &[&str]), ("value scramble", &["kind=BOOL", "number=0"] as &[&str]), ("value optimization", &["kind=TEXT", "text=a"] as &[&str])]);
+    let made = mojolearn::Halton::builder().d(2).scramble(false).optimization(Some("random-cd")).build().unwrap_or_else(|e| panic!("Halton: {e}"));
+    check("Halton", &record_last(), &[("construct Halton", &[] as &[&str]), ("value d", &["kind=INT", "integer=2"] as &[&str]), ("value scramble", &["kind=BOOL", "number=0"] as &[&str]), ("value optimization", &["kind=TEXT", "text=random-cd"] as &[&str])]);
     drop(made);
     let made = mojolearn::LeavePOut::builder().p(2).build().unwrap_or_else(|e| panic!("LeavePOut: {e}"));
     check("LeavePOut", &record_last(), &[("construct LeavePOut", &[] as &[&str]), ("value p", &["kind=INT", "integer=2"] as &[&str])]);
+    drop(made);
+    let made = mojolearn::PoissonDisk::builder().d(2).radius(0.5).hypersphere("surface").ncandidates(2).build().unwrap_or_else(|e| panic!("PoissonDisk: {e}"));
+    check("PoissonDisk", &record_last(), &[("construct PoissonDisk", &[] as &[&str]), ("value d", &["kind=INT", "integer=2"] as &[&str]), ("value radius", &["kind=FLOAT", "number=0.5"] as &[&str]), ("value hypersphere", &["kind=TEXT", "text=surface"] as &[&str]), ("value ncandidates", &["kind=INT", "integer=2"] as &[&str])]);
     drop(made);
     {
         let a_ = mojolearn::KMeans::builder().build().unwrap();

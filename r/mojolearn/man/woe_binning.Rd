@@ -46,7 +46,7 @@ woe_binning(X, y, ..., dtype = "numerical", prebinning_method = "cart",
 \item{outlier_params}{Must be None (default NULL).}
 \item{user_splits_fixed}{Must be None (default NULL).}
 \item{max_pvalue_policy}{Only used with max_pvalue, which is not supported (default "consecutive").}
-\item{mip_solver}{Accepted; the dynamic programme has no backend choice (default "bop").}
+\item{mip_solver}{optbinning's back end of solver='mip': 'bop' or 'cbc'. Under both names the optimum is found by this library's one exact dynamic programme, and no mixed-integer solver runs. Any other name raises ValueError (default "bop").}
 \item{time_limit}{Accepted (positive); the dynamic programme has no time limit (default 100).}
 \item{verbose}{Accepted; nothing is printed (default FALSE).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
