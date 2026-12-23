@@ -82,7 +82,7 @@ def rs_run_device(address: Int, count: Int) raises:
         var points = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=q.out)
         var buf = ctx.enqueue_create_buffer[DType.float32](count_out)
         ctx.enqueue_copy(dst_buf=buf, src_ptr=points)
-        qmc_improve_device(ctx, q.kind, buf.unsafe_ptr(), q.n, q.d, q.seed, q.first)
+        qmc_improve_device(ctx, q.kind, buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), q.n, q.d, q.seed, q.first)
         ctx.enqueue_copy(dst_ptr=points, src_buf=buf)
         ctx.synchronize()
         _ = buf^

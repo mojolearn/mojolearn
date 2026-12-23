@@ -516,7 +516,7 @@ def _discrete(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     elif method == _ENTROPY:
         if d == _MULTINOMIAL and number * Float64(k) > _MAX_TRIALS:
             raise Error("ValueError: multinomial.entropy: n times the number of components may be at most "
-                        + String(Int(_MAX_TRIALS)))
+                        + String(Int(Float64(_MAX_TRIALS))))
         var share = 1 if d == _DIRICHLET else 0
         var runs = 1 if share != 0 else max((Int(number) - 1 + SH_COUNTS - 1) // SH_COUNTS, 1)
         var terms = prog.work(2 * k * runs)

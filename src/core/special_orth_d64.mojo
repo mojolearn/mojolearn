@@ -87,7 +87,10 @@ def _ends(x: D64, shifted: D64) -> SIMD[DType.uint64, 4]:
     var point = dsub(dmul(D64_TWO, x), D64_ONE)
     var above = dmul(D64_TWO, dsub(D64_ONE, x))
     var below = dmul(D64_TWO, x)
-    return SIMD[DType.uint64, 4](point, above, below, below if dlt(point, D64_ZERO) else above)
+    var near = above  # (a value of its own: the list takes `above` and `below` themselves)
+    if dlt(point, D64_ZERO):
+        near = below
+    return SIMD[DType.uint64, 4](point, above, below, near)
 
 
 def _legendre_far(n: D64, x: D64, gap: D64) -> D64:
