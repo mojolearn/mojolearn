@@ -54,6 +54,10 @@ comptime NTT_PRIMES = 5
 comptime NTT_CONST_HEAD = 6
 comptime NTT_CONST_WORDS = NTT_CONST_HEAD + NTT_MAX_LOG
 comptime NTT_CRT_ROW = 4
+#: The direct sum's terms that take as long as one launch (`ntt_pays`): about 10 microseconds a launch against about
+#: 10^11 64-bit multiply-adds a second of a GPU running one thread an output: 10^6. An estimate from the two costs, not
+#: from any input; its measurement is owed (docs/plans/OPEN_WORK_0.9.2.md section G).
+comptime NTT_LAUNCH_TERMS = 1 << 20
 
 
 # ---------------------------------------------------------------- the host's tables (once per call)
@@ -169,12 +173,23 @@ def ntt_length_log(g: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
     return log_len
 
 
+def ntt_launches(log_len: Int, kind: Int) -> Int:
+    """The launches of one transform convolution (signal/device/ntt_device.mojo `ntt_conv_device`; on the host column the
+    same count of fork-joins): per prime the twiddles, the two loads, the product, the take and three transforms of
+    ceil(log2 L / NTT_PASS) passes; then the rebuild."""
+    return ntt_prime_count(kind) * (5 + 3 * ((log_len + NTT_PASS - 1) // NTT_PASS)) + 1
+
+
 def ntt_pays(g: MutPointer[Int64, MutUntrackedOrigin], log_len: Int, kind: Int) -> Bool:
     """method='auto': whether the transform costs less than the direct sum, from operation counts (both answer the same
-    integers, so the choice moves no word). The direct sum of the mode's window is at most prod_d (outputs_d
-    min(s1_d, s2_d)) terms, each a 64-bit multiply-add and its index step. The transform is three transforms a prime of
-    L / 2 log2 L butterflies, each two wide products, two modular additions and its loads and stores, counted as four
-    terms; 2^26 terms more stand for its launches (a few dozen a prime, against one)."""
+    integers, so the choice moves no word). It reads the sizes only through the two counts, so neighbouring shapes get
+    neighbouring costs and nothing is decided at one size.
+      * The direct sum of the mode's window: at most prod_d (outputs_d min(s1_d, s2_d)) terms, each a 64-bit
+        multiply-add and its index step: n x m where the transform is L log L.
+      * The transform's work: three transforms a prime of L / 2 log2 L butterflies, each two wide products, two modular
+        additions and its loads and stores, counted as four terms.
+      * The transform's launches (`ntt_launches`), where the direct sum has one: NTT_LAUNCH_TERMS terms each, so that
+        a short transform, whose butterflies are nothing beside its passes, is not taken for a sum one launch ends."""
     var r = Int(g[0])
     comptime most = 1 << 61
     var terms = 1
@@ -183,7 +198,8 @@ def ntt_pays(g: MutPointer[Int64, MutUntrackedOrigin], log_len: Int, kind: Int) 
         var s2 = Int(g[1 + r + d])
         var axis = min(Int(g[1 + 2 * r + d]) * min(s1, s2), s1 * s2)
         terms = terms * axis if terms <= most // axis else most
-    return terms > 6 * ntt_prime_count(kind) * (1 << log_len) * log_len + (1 << 26)
+    return terms > (6 * ntt_prime_count(kind) * (1 << log_len) * log_len
+                    + ntt_launches(log_len, kind) * NTT_LAUNCH_TERMS)
 
 
 # ---------------------------------------------------------------- modular words

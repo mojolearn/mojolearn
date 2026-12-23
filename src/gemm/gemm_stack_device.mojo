@@ -9,12 +9,21 @@ GEMM's own cell: the leaves and the tree by k alone, gemm/IDENTICAL_FP32_CONTRAC
 matrices its product reads (`stack_product_at`). A cell's words depend on its row, its column and k, never on the launch,
 so a stack answers the words of its products taken one by one, on every plan of the one-product GEMM and on the host.
 
-THE RULE (`stack_one_launch`), from cost at every shape: a GEMM of its own costs a launch, two uploads, a download and a
-wait, tens of microseconds on every vendor whatever the matrices hold. One launch over the stack pays that once, and
-gives up the tuned kernels' shared page of operands. It is taken while a product's m n k fused multiply-adds, one thread
-a cell, stay below what those waits cost (STACK_FLAT_FMAS), and while the k steps one thread walks in order stay below
-the launches saved (STACK_CHAIN_STEPS a product: a GEMM of its own can split a long k over threads). A product past
-either bound fills the device by itself and takes the one-product entry, one after another.
+THE RULE (`stack_one_launch`), from cost at every shape. A GEMM of its own costs, beside its arithmetic, a launch, two
+uploads, a download and a wait: W, about 50 to 100 microseconds on every vendor whatever the matrices hold. One launch
+over `count` products pays W once, so it saves (count - 1) W; it gives up the tuned kernels' shared page of operands and
+their threads over a long k. Two bounds keep what it gives up below what it saves:
+  * the work, m n k fused multiply-adds a product: a cell of its own loads both operands at every step, so a device runs
+    the flat cells at its memory's rate, a few 10^11 steps a second. STACK_FLAT_FMAS = 2^24 steps are W at that rate: a
+    larger product loses more to the flat cells than its wait. m, n and k enter by their product alone, so every shape
+    of the same work is treated alike, and at the bound itself the two forms cost about the same: a shape just past it
+    loses or gains nothing by the change of form.
+  * the chain, k steps one thread walks in order whatever the other extents: STACK_CHAIN_STEPS steps, at 10 to 20
+    nanoseconds a dependent step, are one W, and the chains of all the products run side by side, so k may be that long
+    for each launch saved.
+One product saves nothing (count - 1 = 0) and takes the one-product entry, as does each product past a bound, one after
+another: it fills the device by itself. Both constants are estimates from those costs, never from an input's shape; their
+measurement is owed (docs/plans/OPEN_WORK_0.9.2.md section G). Neither moves a word.
 
 A launch is bounded in memory (STACK_LAUNCH_FLOATS) and in work (STACK_LAUNCH_FMAS: Apple ends a command buffer that
 runs for seconds); a stack past a bound is cut along its first axis. State: none; the buffers are the GEMM surface's
@@ -31,9 +40,9 @@ from gemm.stack_axes import (
     STACK_AXIS_WORDS, stack_axes_count, stack_axes_matrices, stack_axes_words, stack_product_at,
 )
 
-#: Fused multiply-adds of one product below which its cells, one thread each, cost less than a launch and its waits.
+#: Fused multiply-adds of one product whose cells, one thread each, take as long as a launch and its waits (THE RULE).
 comptime STACK_FLAT_FMAS = 1 << 24
-#: Steps one thread may walk for each launch saved (a few nanoseconds a step against tens of microseconds).
+#: Steps one thread walks in the time of one launch and its waits (THE RULE).
 comptime STACK_CHAIN_STEPS = 4096
 #: Floats of the two operands and the product one launch holds on the device (2 GB).
 comptime STACK_LAUNCH_FLOATS = 1 << 29
@@ -43,7 +52,7 @@ comptime STACK_LAUNCH_FMAS = 1 << 36
 
 def stack_one_launch(m: Int, n: Int, k: Int, count: Int) -> Bool:
     """Whether the stack runs as launches over all its cells (the module's THE RULE)."""
-    return m * n * k <= STACK_FLAT_FMAS and k <= STACK_CHAIN_STEPS * count
+    return m * n * k <= STACK_FLAT_FMAS and k <= STACK_CHAIN_STEPS * (count - 1)
 
 
 def gemm_stack_kernel(

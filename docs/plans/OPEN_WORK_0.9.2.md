@@ -478,6 +478,12 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - `fast` softmax / cross-entropy rows: the serial `fast` branches were deleted without an A/B (old vs new, NVIDIA).
 - AFT's native fused float64 step (speed unmeasured); the IVF seeding copy kept beside the one k-means++ body.
 - The two convolution bodies (keep both until measured).
+- `linalg.matmul` of a stack: when the products take one launch together (src/gemm/gemm_stack_device.mojo
+  STACK_FLAT_FMAS 2^24, STACK_CHAIN_STEPS 4096; estimates from a launch's cost and the flat cell's rate): one launch
+  against one GEMM a product, at m n k of 2^20 to 2^27, k of 2^8 to 2^16 and 2 to 1024 products.
+- `signal.convolve` / `correlate` of integers, method='auto': the transform against the direct sum
+  (src/signal/ntt_body.mojo NTT_LAUNCH_TERMS 2^20, a butterfly counted as four terms; estimates): both methods at full
+  lengths 2^10 to 2^22, second inputs from 2^6 words to the first's length, int32 and int64.
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 
