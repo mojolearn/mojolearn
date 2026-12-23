@@ -103,7 +103,7 @@ from optimize.words import MIN_BFGS, MIN_POWELL, MIN_TNC, MIN_TRUST_CONSTR
 from checks.numerics import _nd_nan
 from optimize.scalar_fn_entry import scalar_fn_run, SCALAR_FN_FIRST, SCALAR_FN_LAST
 from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
-from optimize.ivp_fn_entry import solve_ivp_run, OPTIMIZE_FN_SOLVE_IVP
+from optimize.ivp_fn_entry import odeint_run, solve_ivp_run, OPTIMIZE_FN_ODEINT, OPTIMIZE_FN_SOLVE_IVP
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # lane w750: SLSQP with program constraints
 from optimize.fn_shared import opt_mint_noted, opt_put, opt_put_column
 from optimize.opt_run import opt_min_status
@@ -114,11 +114,11 @@ from usermodel.lower import um_plan_header
 from usermodel.words import UH_D
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 14
+comptime OPTIMIZE_FN_OPERATION_COUNT = 15
 comptime OPTIMIZE_FN_ADDRESSES = 15
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 odeint -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -1416,6 +1416,8 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
         _minimize(a, q, f, table, result)
     elif operation == OPTIMIZE_FN_SOLVE_IVP:
         solve_ivp_run(a, q, f, table, result)
+    elif operation == OPTIMIZE_FN_ODEINT:
+        odeint_run(a, q, f, table, result)
     else:
         raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
 
