@@ -377,6 +377,19 @@ kernels, Matern general nu), w738 (NCA, spectral bi/co-clustering, BallTree / KD
 w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolearn-evidence/briefs-20261221/`
 (`_feature_1223.md` is the common one). Each lane is followed by its audit-and-fix lane.
 
+SciPy order of work (Andrew, 2026-12-23, a reviewer's table he passed on with "proceed as warranted"): pursue
+coverage aggressively, in this order: 1 `scipy.linalg`, 2 `scipy.sparse.linalg`, 3 `scipy.optimize`, 4 `scipy.stats`,
+5 `scipy.special`, 6 `scipy.integrate`, 7 `scipy.signal` and `scipy.fft`, 8 `scipy.ndimage`. Lower priority: file
+formats, utilities, plotting and miscellaneous convenience functions. The value of the same bits is highest for
+eigen / Schur, SVD / pseudo-inverse / null space, linear solves, iterative sparse solvers, optimization and
+differential equations (rounding changes bases, ranks, stopping iterations and trajectories), then FFT, resampling
+tests, distributions and special functions, image filtering and pairwise distances. "The latest work still needs its
+release-wide CPU and GPU identity verification. Implementation alone cannot establish that guarantee."
+State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is named): linalg w729 (in run r25) and
+w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
+special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
+ndimage not started.
+
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
 - (lane w689, 2026-12-23) `selection='random'` is served for `Lasso`, `ElasticNet`, `LassoCV`, `ElasticNetCV`, the
