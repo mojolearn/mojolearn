@@ -372,8 +372,10 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     else:
         comptime if MULTIOUT_RIDGE:
             # the Python public fit's ridge route (`_ridge_multi_entry`): a plain Ridge (its exact class), normalize
-            # falsy; a Ridge made with device='cpu' cannot be a state of this GPU library (refused at its NEW)
-            if made[0].name == "Ridge" and not _given_truthy(made[0], "normalize"):
+            # falsy; a Ridge made with device='cpu' cannot be a state of this GPU library (refused at its NEW). A
+            # positive=True Ridge is not that program's problem (lane w708a): it takes the units route
+            if (made[0].name == "Ridge" and not _given_truthy(made[0], "normalize")
+                    and not _given_truthy(made[0], "positive")):
                 return _refused(kind, cap, String(_RIDGE_ROUTE_PENDING), made, nested)
     if not meta_nested_serves(made[0], needs, classifier):
         var refusal = _unserved(e, made[0], String("the base must be a ")
