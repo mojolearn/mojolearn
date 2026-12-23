@@ -48,7 +48,8 @@ from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dw, dv, dadd, dmul, ddiv, dsub, dsqrt, dexp, dfrom_int, dfloor, dmin, dlt,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dw, dv, dadd, dmul, ddiv, dsub, dsqrt, dexp, dfrom_int, dto_int, dfloor,
+    dmin, deq, dlt,
 )
 from core.discrete_d64 import DISC_HYPERGEOM, disc_tail
 from core.env_switches import xprep_r3
@@ -684,7 +685,10 @@ def _anderson_tables(code: Int, n: Int, mut crit: List[D64], mut sig: List[Float
     var thousand = dfrom_int(1000)
     for i in range(len(thousandths)):  # small-loop(five or six table values)
         var v = ddiv(dfrom_int(thousandths[i]), factor)
-        crit.append(ddiv(dfloor(dadd(v, D64_HALF)), thousand))
+        var r = dto_int(dfloor(dadd(v, D64_HALF)))  # numpy.around: to the nearest, a tie to the even
+        if r % 2 == 1 and deq(dsub(dfrom_int(r), v), D64_HALF):
+            r -= 1
+        crit.append(ddiv(dfrom_int(r), thousand))
 
 
 def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
