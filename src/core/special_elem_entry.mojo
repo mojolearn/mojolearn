@@ -21,12 +21,16 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
              core/device_write.mojo DEVICE_ARRAY_BIT, on a GPU column only)
   ints       operand k: its rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; out's at 30 .. 39;
              40 the function's flag (comb's repetition, the factorials' extend: 0 'zero', 1 'complex'), 41 exact=True of
-             comb, perm and the factorials; the flag of a roots_* function is its mu
+             comb, perm and the factorials; the flag of a roots_* function is its mu, of jvp .. h2vp n, of spherical_* its
+             derivative, of the associated Legendre functions diff_n (and 41 assoc_legendre_p's norm)
              a fourth operand (elliprj's p, eval_jacobi's x, hyp2f1's z): address 4, its rank at 42, extents at 43 .. 50,
              dtype at 51
   floats     none
 A GAUSS RULE (roots_*; core/special_elem_eval.mojo `sx_is_indexed`): its operands are numbers, read once and checked in
-SciPy's words (`_admit_rule`); the result is of n elements, node i and its weight element i, each found by itself.
+SciPy's words (`_admit_rule`); the result is of n elements, node i and its weight element i, each found by itself. The
+zeros of the Bessel and Airy functions and the Bernoulli and Euler numbers are the same form (`_admit_sequence`).
+THE ASSOCIATED LEGENDRE FUNCTIONS (`_admit_stacked`): the derivatives, and an `_all` function's degrees and orders, are the
+result's leading axes.
 THE RESULT WORD: a RESULT of one field "result" (fresnel: "S", "C"; shichi and sici: "si", "ci"; ellipj: "sn", "cn", "dn",
 "ph"; a Gauss rule: "x", "w" and, with mu, the number "mu") of the broadcast shape,
 float32 when every operand of rank 1 or more is float32, else float64 (NumPy 2's promotion, the module's one rule:
@@ -59,11 +63,14 @@ from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.special_elem_eval import (
-    sx_complex_kernel, sx_element, sx_exact_kernel, sx_has_flags, sx_is_complex, sx_is_indexed, sx_is_kernel, sx_is_wide,
-    sx_results, sx_row, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_END, SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS,
-    SX_FRESNEL, SX_KERNEL_LIMIT, SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM, SX_ROOTS_CHEBYT, SX_ROOTS_CHEBYU,
-    SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM, SX_ROOTS_JACOBI,
-    SX_ROOTS_LAGUERRE,
+    sx_complex_kernel, sx_element, sx_exact_kernel, sx_has_flags, sx_is_complex, sx_is_indexed, sx_is_kernel, sx_is_rule,
+    sx_is_stacked, sx_is_wide, sx_results, sx_row, sx_word3, SX_AI_ZEROS, SX_AIRY, SX_AIRYE, SX_ASSOC_LEGENDRE_P,
+    SX_ASSOC_LEGENDRE_P_ALL, SX_BERNOULLI, SX_BI_ZEROS, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_END, SX_EULER,
+    SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_H1VP, SX_H2VP, SX_JN_ZEROS, SX_JNYN_ZEROS, SX_JVP,
+    SX_KERNEL_LIMIT, SX_KVP, SX_LEGENDRE_P, SX_LEGENDRE_P_ALL, SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM, SX_ROOTS_CHEBYT,
+    SX_ROOTS_CHEBYU, SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM,
+    SX_ROOTS_JACOBI, SX_ROOTS_LAGUERRE, SX_SPH_HARM_Y, SX_SPH_HARM_Y_ALL, SX_SPH_LEGENDRE_P_ALL, SX_SPHERICAL_JN,
+    SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS,
 )
 from core.special_elem_wide import sx_element_wide
 from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
@@ -71,7 +78,7 @@ from core.special_tails_device import _bytes_up
 from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
 from core.special_tails_eval import (
     TailsP, TAILS_OPERANDS, TAILS_PLAN_WORDS, TAILS_RANK_MAX, TD_F32, TD_F64, TM_ABSENT, TP_COUNT, TP_DEFAULT, TP_DTYPE,
-    TP_EXT, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_RANK,
+    TP_C0, TP_C1, TP_EXT, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OP_WORDS, TP_OUT_F32, TP_RANK, TP_SEED,
 )
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceContext
@@ -79,7 +86,7 @@ from max.gpu.host import DeviceContext
 comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
 #: the operations as text (tools/ops/gen_function_schema.py `entry_facts` reads the codes; `_name` the names)
-comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -"
+comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -;101 jvp -;102 yvp -;103 ivp -;104 kvp -;105 hankel1 -;106 hankel1e -;107 hankel2 -;108 hankel2e -;109 h1vp -;110 h2vp -;111 spherical_jn -;112 spherical_yn -;113 spherical_in -;114 spherical_kn -;115 airy -;116 airye -;117 struve -;118 modstruve -;119 jn_zeros -;120 jnp_zeros -;121 yn_zeros -;122 ynp_zeros -;123 jnyn_zeros -;124 y0_zeros -;125 y1_zeros -;126 y1p_zeros -;127 ai_zeros -;128 bi_zeros -;129 bdtr -;130 bdtrc -;131 bdtri -;132 nbdtr -;133 nbdtrc -;134 nbdtri -;135 pdtr -;136 pdtrc -;137 pdtri -;138 kolmogorov -;139 kolmogi -;140 smirnov -;141 smirnovi -;142 owens_t -;143 boxcox -;144 boxcox1p -;145 inv_boxcox -;146 inv_boxcox1p -;147 zetac -;148 wrightomega -;149 lambertw -;150 bernoulli -;151 euler -;152 lpmv -;153 legendre_p -;154 legendre_p_all -;155 assoc_legendre_p -;156 assoc_legendre_p_all -;157 sph_legendre_p -;158 sph_legendre_p_all -;159 sph_harm_y -;160 sph_harm_y_all -"
 comptime SPECIAL_ELEM_ADDRESSES = 5
 comptime SPECIAL_ELEM_INTS = 52
 comptime SPECIAL_ELEM_FLOATS = 0
@@ -245,15 +252,171 @@ def _admit_rule(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     return call^
 
 
+def _whole(op: Int, a: FnIntPtr, q: FnIntPtr, k: Int, name: String, least: Int, refusal: String) raises -> Int:
+    """Operand k, one whole number not below `least` (else `refusal`) and at most 10^6."""
+    var x = dv(_parameter(op, a, q, k, name))
+    if not (x >= Float64(least)) or x != Float64(Int(min(x, 1.0e15))):
+        raise Error(refusal)
+    if x > 1.0e6:
+        raise Error("ValueError: " + _name(op) + ": " + name + " above 1000000 is not served")
+    return Int(x)
+
+
+def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
+    """The parameters of the zeros of the Bessel and Airy functions and of the Bernoulli and Euler numbers, checked in SciPy's
+    words: the count, and the words that name the function (core/special_elem_wide.mojo `sx_eval_wide`)."""
+    var call = _Call(op, kernel)
+    var one = D64_ZERO
+    var two = D64_ZERO
+    if op == SX_BERNOULLI or op == SX_EULER:
+        call.count = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+        one = D64_ONE if op == SX_EULER else D64_ZERO
+    elif op == SX_AI_ZEROS or op == SX_BI_ZEROS:
+        call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: nt must be a positive integer scalar.")
+        one = D64_ONE if op == SX_BI_ZEROS else D64_ZERO
+    elif op >= SX_Y0_ZEROS and op <= SX_Y1P_ZEROS:
+        call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: Arguments must be scalar positive integer.")
+        one = dw(Float64(op - SX_Y0_ZEROS))
+        call.dtype = FN_C128
+    else:
+        var n = dv(_parameter(op, a, q, 0, "n"))
+        if not (abs(n) <= 1.0e6):
+            raise Error("ValueError: " + _name(op) + ": n above 1000000 is not served")
+        var nt = dv(_parameter(op, a, q, 1, "nt"))
+        if n != Float64(Int(n)) or not (abs(nt) <= 1.0e15) or nt != Float64(Int(nt)):
+            raise Error("ValueError: Arguments must be integers.")
+        call.count = _whole(op, a, q, 1, "nt", 1, "ValueError: nt > 0")
+        one = dw(abs(n))
+        two = dw(Float64(op - SX_JN_ZEROS))
+    _constant(call.plan, 0, one)
+    _constant(call.plan, 1, two)
+    _constant(call.plan, 2, D64_ZERO)
+    _constant(call.plan, 3, D64_ZERO)
+    call.shape.append(call.count)
+    call.plan[TP_EXT] = UInt64(call.count)
+    call.plan[TP_N] = UInt64(call.count)
+    call.plan[TP_RANK] = UInt64(1)
+    return call^
+
+
+def _admit_stacked(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
+    """The associated Legendre functions and spherical harmonics (core/special_elem_wide.mojo A STACKED KERNEL): operand 0
+    the degree, 1 the order (legendre_p has none), 2 the argument, 3 the branch or the second angle; the flag word diff_n and
+    the word beside it assoc_legendre_p's norm. The dtype follows the argument and the second angle, as SciPy's loops."""
+    var call = _Call(op, kernel)
+    var harmonic = kernel == SX_SPH_HARM_Y
+    var orderless = op == SX_LEGENDRE_P or op == SX_LEGENDRE_P_ALL
+    var every = (op == SX_LEGENDRE_P_ALL or op == SX_ASSOC_LEGENDRE_P_ALL or op == SX_SPH_LEGENDRE_P_ALL
+                 or op == SX_SPH_HARM_Y_ALL)
+    var order = q[_I_FLAG]
+    if order < 0:
+        raise Error("ValueError: diff_n must be a non-negative integer, received: " + String(order) + ".")
+    if order > 2:
+        raise Error("ValueError: diff_n is currently only implemented for orders 0, 1, and 2, received: " + String(order)
+                    + ".")
+    if harmonic and order != 0:
+        raise Error("NotImplementedError: " + _name(op) + ": diff_n above 0 (the gradient and the Hessian) is not "
+                    + "supported; sph_legendre_p answers the derivatives in theta, and one in phi multiplies by 1j * m")
+    _constant(call.plan, 0, D64_ZERO)
+    _constant(call.plan, 1, D64_ZERO)
+    _constant(call.plan, 3, D64_ZERO if harmonic else D64_TWO)
+    var degrees = 0
+    var orders = 1
+    if every:
+        degrees = 1 + _whole(op, a, q, 0, "n", 0, "ValueError: n must be a non-negative integer.")
+        if not orderless:
+            var m = dv(_parameter(op, a, q, 1, "m"))
+            if kernel == SX_ASSOC_LEGENDRE_P and not (m >= 0.0):
+                raise Error("ValueError: m must be a non-negative integer.")
+            if not (abs(m) <= 1.0e6) or m != Float64(Int(m)):
+                raise Error("ValueError: m must be an integer of at most 1000000")
+            orders = 2 * Int(abs(m)) + 1
+    var shapes = List[List[Int]]()
+    var slots = List[Int]()
+    var dtypes = List[Int]()
+    var arrays_f32 = True
+    var any_array = False
+    var scalars_f32 = True
+    for k in range(4):  # driver-loop: over the function's operands
+        if (k == 1 and orderless) or (k < 2 and every):
+            continue
+        var x = _lent(a, q, k)
+        if not x.given():
+            if k == 3 and not harmonic:
+                continue  # branch_cut at its default
+            raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
+        if x.dtype != FN_F32 and x.dtype != FN_F64:
+            raise Error("TypeError: " + _name(op) + ": an argument of dtype code " + String(x.dtype)
+                        + " is not supported")
+        if k == 2 or (k == 3 and harmonic):
+            if x.rank() == 0:
+                scalars_f32 = scalars_f32 and x.dtype == FN_F32
+            else:
+                any_array = True
+                arrays_f32 = arrays_f32 and x.dtype == FN_F32
+        call.addresses[k] = x.address
+        shapes.append(x.dims.copy())
+        slots.append(k)
+        dtypes.append(x.dtype)
+    var inner = _broadcast(shapes)
+    var single = arrays_f32 if any_array else scalars_f32
+    if harmonic:
+        call.dtype = FN_C64 if single else FN_C128
+    elif single:
+        call.dtype = FN_F32
+    if not harmonic:
+        call.shape.append(order + 1)
+    if every:
+        call.shape.append(degrees)
+        if not orderless:
+            call.shape.append(orders)
+    if len(call.shape) + len(inner) > TAILS_RANK_MAX:
+        raise Error("ValueError: " + _name(op) + ": the result has " + String(len(call.shape) + len(inner))
+                    + " axes; the C interface holds arrays of at most " + String(TAILS_RANK_MAX))
+    var count = 1
+    for d in range(len(inner)):  # driver-loop: over the operands' broadcast axes
+        count *= inner[d]
+        call.plan[TP_EXT + d] = UInt64(inner[d])
+        call.shape.append(inner[d])
+    for k in range(len(slots)):  # driver-loop: over the function's operands
+        _put_operand(call.plan, slots[k], shapes[k], dtypes[k], inner)
+    call.count = count * (1 if harmonic else order + 1) * (degrees * orders if every else 1)
+    call.plan[TP_N] = UInt64(call.count)
+    call.plan[TP_RANK] = UInt64(len(inner))
+    call.plan[TP_OUT_F32] = UInt64(1 if single else 0)
+    call.plan[TP_C0] = UInt64(max(count, 1))
+    call.plan[TP_C1] = UInt64(degrees)
+    call.plan[TP_FLAG] = UInt64(orders)
+    call.plan[TP_SEED] = UInt64(1 if q[_I_EXACT] != 0 else 0)
+    return call^
+
+
+def _flag_word(op: Int, q: FnIntPtr, mut plan: List[UInt64]) raises:
+    """Slot 2 of a function whose flag word is a number: the order of jvp .. h2vp's derivative, spherical_*'s derivative."""
+    var flag = q[_I_FLAG]
+    if op >= SX_SPHERICAL_JN and op <= SX_SPHERICAL_KN:
+        _constant(plan, 2, D64_ONE if flag != 0 else D64_ZERO)
+    elif (op >= SX_JVP and op <= SX_KVP) or op == SX_H1VP or op == SX_H2VP:
+        if flag < 0:
+            raise Error("ValueError: n must be a non-negative integer")
+        if flag > 100:
+            raise Error("ValueError: " + _name(op) + ": a derivative of an order above 100 is not served")
+        _constant(plan, 2, dw(Float64(flag)))
+
+
 def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     """The operands' dtypes, NumPy's broadcast of their shapes, the result's dtype and the plan (module note)."""
     var row = sx_row(op)
-    if sx_is_indexed(row.kernel):
+    if sx_is_rule(row.kernel):
         return _admit_rule(op, row.kernel, a, q)
+    if sx_is_indexed(row.kernel):
+        return _admit_sequence(op, row.kernel, a, q)
+    if sx_is_stacked(row.kernel):
+        return _admit_stacked(op, row.kernel, a, q)
     var call = _Call(op, row.kernel)
     _constant(call.plan, 0, row.word0)
     _constant(call.plan, 1, row.word1)
-    _constant(call.plan, 3, D64_ZERO)
+    _constant(call.plan, 3, sx_word3(op))
     var flagged = row.kernel == SX_COMB or row.kernel == SX_FACTORIALK
     _constant(call.plan, 2, D64_ONE if flagged and q[_I_FLAG] != 0 else row.word2)
     var exact = (flagged or row.kernel == SX_PERM) and q[_I_EXACT] != 0
@@ -261,6 +424,8 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         if row.kernel == SX_FACTORIALK and q[_I_FLAG] != 0:
             raise Error("ValueError: Incompatible options: `exact=True` and `extend='complex'`")
         call.kernel = sx_exact_kernel(row.kernel)
+    if op >= SX_JVP:
+        _flag_word(op, q, call.plan)
     for slot in range(SX_OPERANDS, TAILS_OPERANDS):  # small-loop(the plan's slots this table leaves empty)
         _constant(call.plan, slot, UInt64(0))
     var shapes = List[List[Int]]()
@@ -576,13 +741,29 @@ def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) r
     raise Error("RuntimeError: mojolearn.special: unknown operation " + String(call.kernel))
 
 
-def _fields(kernel: Int) -> List[String]:
+def _fields(op: Int, kernel: Int) -> List[String]:
     """The RESULT's field names (module note, THE RESULT WORD)."""
     if kernel == SX_FRESNEL:
         return ["S", "C"]
     if kernel == SX_ELLIPJ:
         return ["sn", "cn", "dn", "ph"]
-    if sx_is_indexed(kernel):
+    if op == SX_AIRY:
+        return ["Ai", "Aip", "Bi", "Bip"]
+    if op == SX_AIRYE:
+        return ["eAi", "eAip", "eBi", "eBip"]
+    if op == SX_JNYN_ZEROS:
+        return ["Jn", "Jnp", "Yn", "Ynp"]
+    if op == SX_AI_ZEROS:
+        return ["a", "ap", "ai", "aip"]
+    if op == SX_BI_ZEROS:
+        return ["b", "bp", "bi", "bip"]
+    if op == SX_Y0_ZEROS:
+        return ["z0n", "y0pz0n"]
+    if op == SX_Y1_ZEROS:
+        return ["z1n", "y1pz1n"]
+    if op == SX_Y1P_ZEROS:
+        return ["z1pn", "y1z1pn"]
+    if sx_is_rule(kernel):
         return ["x", "w", "mu"]
     if sx_results(kernel) == 2:
         return ["si", "ci"]
@@ -604,14 +785,14 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         if call.count > 0:
             _run[DEVICE](call, a[_A_OUT], [0, 0, 0], given.dtype)
         return 0
-    var names = _fields(call.kernel)
+    var names = _fields(op, call.kernel)
     var dtypes = List[Int](length=len(names), fill=call.dtype)
     var r = FnResult(names^, dtypes^)
     var first = r.alloc(0, call.shape)
     var rest: List[Int] = [0, 0, 0]
     for k in range(1, sx_results(call.kernel)):  # driver-loop: over the function's results, at most four
         rest[k - 1] = r.alloc(k, call.shape)
-    if sx_is_indexed(call.kernel) and q[_I_FLAG] != 0:
+    if sx_is_rule(call.kernel) and q[_I_FLAG] != 0:
         TailsP(unsafe_from_address=r.alloc(2, List[Int]()))[0] = dcanon(call.mass)
     if call.count > 0:
         _run[DEVICE](call, first, rest, 0)

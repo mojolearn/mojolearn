@@ -477,6 +477,15 @@ def _operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> D64:
     var mode = Int(plan[base + TP_MODE])
     if mode == TM_ABSENT:
         return plan[base + TP_DEFAULT]
+    var off = _operand_offset(plan, base, mode, i)
+    if Int(plan[base + TP_DTYPE]) == TD_F32:
+        return f32_to_f64_bits(UInt64(src.bitcast[UInt32]()[off]))
+    return src[off]
+
+
+@always_inline
+def _operand_offset(plan: TailsP, base: Int, mode: Int, i: Int) -> Int:
+    """The place in its own array of element i of the operand whose plan words start at `base` (its mode not TM_ABSENT)."""
     var off = 0
     if mode == TM_SAME:
         off = i
@@ -488,9 +497,7 @@ def _operand(plan: TailsP, k: Int, i: Int, src: TailsP) -> D64:
             var e = Int(plan[TP_EXT + d])
             off += (rem % e) * Int(plan[base + TP_STRIDES + d])
             rem = rem // e
-    if Int(plan[base + TP_DTYPE]) == TD_F32:
-        return f32_to_f64_bits(UInt64(src.bitcast[UInt32]()[off]))
-    return src[off]
+    return off
 
 
 @always_inline
