@@ -24,7 +24,7 @@ from cluster.space_tree import (
 from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_predict_threads import host_list_ptr, host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MemberCall, MEMBER_F32
 from core.member_admit_words import member_value_error_finite
 from core.member_history import fit_option
@@ -47,6 +47,8 @@ comptime _CODE_MAHALANOBIS = 17
 #: float32's smallest normal and largest value; a larger power is infinity's, the chebyshev distance
 comptime _P_MIN = 1.1754943508222875e-38
 comptime _P_MAX = 3.4028234663852886e38
+#: the entries int32 row starts can count
+comptime _ROWS_MAX = 2147483647
 
 
 struct TreeState(Copyable, Movable, Defaultable):
@@ -64,7 +66,7 @@ struct TreeState(Copyable, Movable, Defaultable):
     var width: Int
     var distances: List[Float32]
     var indices: List[Int64]
-    var starts: List[Int64]
+    var starts: List[Int32]
     var counts: List[Int64]
     var density: List[Float32]
 
@@ -80,7 +82,7 @@ struct TreeState(Copyable, Movable, Defaultable):
         self.width = 0
         self.distances = List[Float32]()
         self.indices = List[Int64]()
-        self.starts = List[Int64]()
+        self.starts = List[Int32]()
         self.counts = List[Int64]()
         self.density = List[Float32]()
 
@@ -90,7 +92,7 @@ struct TreeState(Copyable, Movable, Defaultable):
         self.width = 0
         self.distances = List[Float32]()
         self.indices = List[Int64]()
-        self.starts = List[Int64]()
+        self.starts = List[Int32]()
         self.counts = List[Int64]()
         self.density = List[Float32]()
 
@@ -158,7 +160,7 @@ def tree_build(mut state: TreeState, kind: Int, var rows: List[Float32], n: Int,
     var name = cx_estimator_name(kind)
     if n < 1 or d < 1:
         raise Error("ValueError: X is an empty array")
-    if not host_all_finite_f32(_F32P(unsafe_from_address=Int(rows.unsafe_ptr())), n * d):
+    if not host_all_finite_f32(host_list_ptr(rows), n * d):
         raise Error(member_value_error_finite(name, "X"))
     if len(state.weights) > 0:
         if len(state.weights) != n:
@@ -284,10 +286,14 @@ def tree_query_radius(mut state: TreeState, kind: Int, call: _Call) raises:
     if count_only:
         state.counts = counts^
         return
-    var starts = List[Int64](length=nq + 1, fill=Int64(0))
+    # int32 row starts: NearestNeighbors.radius_neighbors' form
+    var starts = List[Int32](length=nq + 1, fill=Int32(0))
+    var total = 0
     for i in range(nq):  # native data loop (the running sum of the row counts)
-        starts[i + 1] = starts[i] + Int64(len(hits[i]))
-    var total = Int(starts[nq])
+        total += len(hits[i])
+        starts[i + 1] = Int32(total)
+    if total > _ROWS_MAX:
+        raise Error("ValueError: more than 2147483647 rows lie within r of the queries: query fewer rows at a time")
     var ids = List[Int64](length=max(total, 1), fill=Int64(0))
     var dist = List[Float32](length=max(total, 1) if want_distance else 1, fill=Float32(0.0))
     var tasks = max(host_predict_task_count_work(nq, total), 1)

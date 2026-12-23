@@ -49,7 +49,7 @@ from cluster.clext_trees import (
 )
 from cluster.clext_words import (
     CX_BLOCK_COLUMN_COUNT, CX_BLOCK_COLUMN_INDICES, CX_BLOCK_COLUMNS, CX_BLOCK_COUNTS, CX_BLOCK_DENSITY,
-    CX_BLOCK_DISTANCES, CX_BLOCK_FIRST, CX_BLOCK_INDICES, CX_BLOCK_ROW_COUNT, CX_BLOCK_ROW_INDICES, CX_BLOCK_ROWS,
+    CX_BLOCK_DISTANCES, CX_BLOCK_FIRST, CX_BLOCK_INDICES, CX_BLOCK_ORDER, CX_BLOCK_ROW_COUNT, CX_BLOCK_ROW_INDICES, CX_BLOCK_ROWS,
     CX_BLOCK_SECOND, CX_BLOCK_STARTS, CX_BLOCK_SUBMATRIX, CX_BLOCK_VALID_METRICS, CX_KIND_NCA, CX_KINDS,
     CX_NCA_WORDS, CX_QUERY_DENSITY, CX_QUERY_INDICES, CX_QUERY_KNN, CX_QUERY_RADIUS, CX_QUERY_SHAPE,
     CX_QUERY_SUBMATRIX, CX_QUERY_TWO_POINT, CX_SCALARS, cx_estimator_name, cx_is_tree, cx_param_words,
@@ -319,7 +319,9 @@ def _tree_block(slot: _Slot, call: _Call, block: Int) -> Bool:
         call[].dst = _i64_view(t.indices, t.width) if len(t.starts) > 0 else MemberMatrix(
             Int(t.indices.unsafe_ptr()), t.queries, t.width, MEMBER_I64)
     elif block == CX_BLOCK_STARTS:
-        call[].dst = _i64_view(t.starts, len(t.starts))
+        call[].dst = MemberMatrix(Int(t.starts.unsafe_ptr()), 1, len(t.starts), MEMBER_I32)
+    elif block == CX_BLOCK_ORDER:
+        call[].dst = MemberMatrix(Int(t.tree.order.unsafe_ptr()), 1, t.tree.n, MEMBER_I32)
     elif block == CX_BLOCK_COUNTS:
         call[].dst = _i64_view(t.counts, t.queries)
     elif block == CX_BLOCK_DENSITY:

@@ -29,16 +29,18 @@ comptime BC_LANCZOS_MAX_ORDER = 46340
 
 
 def bicluster_ncv(q: Int, k: Int, asked: Int) raises -> Int:
-    """The Krylov vectors of a solve for k pairs of a q x q matrix: `asked` (n_svd_vecs, -1 none given) in
-    (k + 1, q], else the spectral family's own count. 0 when q leaves the Lanczos no room (q <= k + 1): the caller
-    then solves the matrix whole."""
+    """The Krylov vectors of a solve for k pairs of a q x q matrix: `asked` (n_svd_vecs, -1 none given), refused
+    outside ARPACK's range (k, q], else the spectral family's own count. This restart needs k + 2, so an asked k + 1
+    runs with one vector more: the same pairs. 0 when q leaves the Lanczos no room (q <= k + 1): the caller then solves
+    the matrix whole."""
+    if asked >= 0 and (asked <= k or asked > q):
+        # scipy's eigsh, with the parameter's name here
+        raise Error("ValueError: ncv must be k<ncv<=n, ncv=" + String(asked) + ": svd_method='arpack' takes n_svd_vecs "
+            + "above the " + String(k) + " singular vectors it finds and at most " + String(q) + " here")
     if q <= k + 1:
         return 0
     if asked >= 0:
-        if asked <= k + 1 or asked > q:
-            raise Error("ValueError: n_svd_vecs must be in (" + String(k + 1) + ", " + String(q)
-                + "] with svd_method='arpack' for " + String(k) + " singular vectors, got " + String(asked))
-        return asked
+        return max(asked, k + 2)
     var ncv = min(q - k, max(2 * k + 1, 20))
     return q if ncv <= k + 1 else ncv
 

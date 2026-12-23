@@ -40,14 +40,14 @@
          "min": {"value": 0.0, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of NeighborhoodComponentsAnalysis must be a float in the range [0.0, inf). Got {repr} instead."},
          "max": {"value": 1.7976931348623157e308, "inclusive": true, "text": "InvalidParameterError: The 'tol' parameter of NeighborhoodComponentsAnalysis must be a float in the range [0.0, inf). Got {repr} instead."},
          "kind_texts": ["", "", "InvalidParameterError: The 'tol' parameter of NeighborhoodComponentsAnalysis must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of NeighborhoodComponentsAnalysis must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of NeighborhoodComponentsAnalysis must be a float in the range [0.0, inf). Got None instead."],
-         "stage": "fit", "value": "float", "doc": "The fit stops when no element of the gradient is larger than this. scikit-learn's optimizer also stops on a small relative change of the objective, so the two can end after different numbers of iterations."},
+         "stage": "fit", "value": "float", "doc": "The fit stops when no element of the gradient is larger than this, or when an iteration improves the objective by no more than this times the larger of 1 and the objective."},
         {"name": "callback", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "NotImplementedError: callback is not carried (a Python callback would be called back on every iteration); construct the estimator with callback=None: n_iter_ records the iterations run",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit", "value": "None", "doc": "Not carried: must be None. `n_iter_` records the iterations run."},
         {"name": "verbose", "type": "ignored", "default": 0,
          "kind_texts": ["", "", "", "", ""],
-         "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed."},
+         "stage": "fit", "value": "int", "doc": "Accepted for scikit-learn compatibility; nothing is printed, and the convergence warning scikit-learn gives only with verbose is not raised: a fit that max_iter ended has `n_iter_ == max_iter + 1`."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
          "kind_texts": ["", "ValueError: {repr} cannot be used to seed a numpy.random.RandomState instance", "ValueError: {repr} cannot be used to seed a numpy.random.RandomState instance", "ValueError: {repr} cannot be used to seed a numpy.random.RandomState instance", ""],
          "stage": "fit", "value": "int|None", "doc": "Seed of init='random', the only random start. None (the default) is the fixed seed 0, so an unseeded fit gives the same result on every run; scikit-learn draws a fresh seed for None."},
@@ -73,7 +73,7 @@
       ],
       "attributes": [
         {"name": "components_", "block": "FAMILY", "shape": "[k,d]", "dtype": "F32", "doc": "The learned map, one row per output feature."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations the optimizer ran."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 3, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of iterations, counted as scikit-learn does: the first evaluation of the objective is 1 and each step of the optimizer adds one."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
       ]
     },
@@ -137,7 +137,7 @@
         {"name": "query_radius", "op": "PREDICT", "query": 2, "inputs": ["X:F32[n,d]"], "python_positional": ["r", "return_distance", "count_only", "sort_results"],
          "doc": "Every row of the tree within distance r of each row of X. The answer is compressed by rows: `indptr` (n_queries + 1 values) and `indices`, where query i's rows are entries indptr[i] to indptr[i + 1], with `distances` aligned to them when `return_distance=True`; with `count_only=True` only `counts`, the number of rows per query. Entries are in index order unless `sort_results=True` sorts them by distance. Raises ValueError for count_only with return_distance, and for sort_results without it.",
          "outputs": [
-           {"name": "indptr", "kind": "data", "dtype": "I64", "block": "FAMILY+10", "when": {"param": "count_only", "truthy": false}, "doc": "Row starts: query i's rows are entries indptr[i] to indptr[i + 1] of indices and distances."},
+           {"name": "indptr", "kind": "data", "dtype": "I32", "block": "FAMILY+10", "when": {"param": "count_only", "truthy": false}, "doc": "Row starts: query i's rows are entries indptr[i] to indptr[i + 1] of indices and distances."},
            {"name": "indices", "kind": "data", "dtype": "I64", "block": "FAMILY+9", "positions": true, "when": {"param": "count_only", "truthy": false}, "doc": "Row indices in the tree's data, query after query."},
            {"name": "distances", "kind": "data", "dtype": "F32", "block": "FAMILY+8", "when": {"param": "return_distance", "truthy": true}, "doc": "The distances, aligned with indices; returned with return_distance=True."},
            {"name": "counts", "kind": "data", "dtype": "I64", "block": "FAMILY+11", "when": {"param": "count_only", "truthy": true}, "doc": "The number of rows within r of each query; returned with count_only=True."}
@@ -179,6 +179,7 @@
       ],
       "attributes": [
         {"name": "data", "block": "FAMILY", "shape": "[n,d]", "dtype": "F32", "doc": "The rows the tree was built on, in their given order."},
+        {"name": "idx_array", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "positions": true, "note": "the tree's own row order (cluster/space_tree.mojo `SpaceTree.order`). scikit-learn's node_data is an array of records and get_arrays() returns it with the others: no attribute form holds records; get_tree_stats and get_n_calls count one process's calls, not the answer", "doc": "The rows in the tree's order: each node of the tree holds a run of consecutive entries."},
         {"name": "valid_metrics", "block": "FAMILY+4", "text_block": true, "shape": "[m]", "dtype": "text", "doc": "The names `metric` takes."}
       ]
     },
@@ -246,7 +247,7 @@
         {"name": "svd_method", "type": "enum", "default": "randomized", "pack": {"word": 3}, "spellings": {"randomized": 0, "arpack": 1},
          "enum_text": "InvalidParameterError: The 'svd_method' parameter of {estimator} must be a str among {'arpack', 'randomized'}. Got {repr} instead.",
          "kind_texts": ["InvalidParameterError: The 'svd_method' parameter of {estimator} must be a str among {'arpack', 'randomized'}. Got {repr} instead.", "InvalidParameterError: The 'svd_method' parameter of {estimator} must be a str among {'arpack', 'randomized'}. Got {repr} instead.", "InvalidParameterError: The 'svd_method' parameter of {estimator} must be a str among {'arpack', 'randomized'}. Got {repr} instead.", "", "InvalidParameterError: The 'svd_method' parameter of {estimator} must be a str among {'arpack', 'randomized'}. Got None instead."],
-         "stage": "fit", "value": "str", "doc": "How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate."},
+         "stage": "fit", "value": "str", "doc": "How the singular vectors are found: 'randomized' by a randomized SVD, faster for a large matrix, or 'arpack' by a Lanczos iteration, more accurate. Of the vectors found one is left out, as in scikit-learn: the leading one with 'randomized', the one of the smallest singular value with 'arpack', which therefore keeps the leading vector, one that tells no cluster from another. Prefer 'randomized' for few clusters."},
         {"name": "n_svd_vecs", "type": "number", "default": null, "none": -1, "pack": {"word": 4}, "integral_only": true,
          "min": {"value": 0, "inclusive": true, "text": "InvalidParameterError: The 'n_svd_vecs' parameter of {estimator} must be an int in the range [0, inf) or None. Got {repr} instead."},
          "kind_texts": ["", "InvalidParameterError: The 'n_svd_vecs' parameter of {estimator} must be an int in the range [0, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_svd_vecs' parameter of {estimator} must be an int in the range [0, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'n_svd_vecs' parameter of {estimator} must be an int in the range [0, inf) or None. Got {repr} instead.", ""],

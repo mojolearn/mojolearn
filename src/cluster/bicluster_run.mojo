@@ -15,10 +15,12 @@ steps on bodies the library already has:
 
 so nothing numerical is defined here and the answer has the same bits wherever those bodies do.
 
+WHICH VECTOR IS LEFT OUT is scikit-learn's `_svd`, for each solver: it drops the first of the vectors it is given.
+randomized_svd gives the leading one first, so the trivial vector goes, as both papers have it; scipy's svds gives the
+smallest of them first, so 'arpack' leaves that one out and keeps the trivial one. SpectralCoclustering(n_clusters=2,
+svd_method='arpack') asks for two vectors and so clusters the trivial one alone, there as here.
+
 WHERE THIS DEPARTS FROM scikit-learn, and why:
-  * the leading singular vector is left out for both solvers. scipy's svds answers its values ascending, and
-    scikit-learn drops the FIRST vectors of either order, so its 'arpack' route drops the smallest one it asked for and
-    keeps the trivial one; both papers leave out the leading one, as the 'randomized' route does.
   * a row or a column that sums to zero is scaled by zero (its normalised words are zero); scikit-learn divides by the
     root of zero and then refuses the infinity it made.
   * the bistochastic iteration stops at the reference's change of 1e-5 or, since these words are float32, when the
@@ -29,6 +31,7 @@ A word read back decides the bistochastic loop's end once per iteration; the k-m
 words, so the few columns they cluster come down once. No loop over rows here. No module state."""
 from core.device_route import DeviceRoute
 from core.host_finite_scan import host_all_finite_f32
+from core.host_predict_threads import host_list_ptr
 from cluster.bicluster_lanczos import bicluster_ncv, bicluster_top_eigenpairs
 from cluster.kmeans_native_api import KMeansFitRequest, KMeansFoldStore, KMeansNativeDriver
 from cluster.kmeans_variants_api import (
@@ -276,7 +279,9 @@ def _by_lanczos[DEVICE: Bool](mut kit: DKit, a: Int, count: Int, options: Biclus
                               mut right: Int) raises:
     """The `count` largest singular triplets' vectors from the eigenvectors of the smaller side's Gram matrix, as
     scipy.sparse.linalg.svds(solver='arpack') takes them: the Gram matrix scaled to trace 1, its largest eigenpairs,
-    and the other side's vectors as a times these over the singular values."""
+    and the other side's vectors as a times these over the singular values. In svds' order, the smallest of them first
+    (_svds.py reverses the final decomposition's). Each smaller-side vector's largest-magnitude component is positive,
+    ties to the lower index, so no eigensolver's sign reaches the k-means."""
     var rows = kit.nrows(a)
     var cols = kit.ncols(a)
     var tall = rows >= cols
@@ -306,12 +311,14 @@ def _by_lanczos[DEVICE: Bool](mut kit: DKit, a: Int, count: Int, options: Biclus
         bicluster_top_eigenpairs[DEVICE](words, q, count, ncv, UInt64(options.seed & 0xFFFFFFFF), values, vectors)
         ascending = kit.borrow(Int(vectors.unsafe_ptr()), count, q)
         held = count
-    # `found` count x q: the largest eigenvalue's first
+    # `found` count x q: the `count` largest eigenvalues' vectors, ascending
     var order = kit.zeros(count, 1)
     var picks = kit.ptr(order)
     for c in range(count):  # small-loop(the few kept pairs)
-        picks[c] = Float32(held - 1 - c)
-    var found = kit.take_rows(ascending, order)
+        picks[c] = Float32(held - count + c)
+    var taken = kit.take_rows(ascending, order)
+    var signs = kit.absmax_signs(taken, False)
+    var found = kit.ew(DK_MUL, taken, signs)
     # the other side: a v / s, or a' u / s; its lengths are the singular values
     var images: Int
     if tall:
@@ -333,7 +340,8 @@ def _by_lanczos[DEVICE: Bool](mut kit: DKit, a: Int, count: Int, options: Biclus
 
 def _singular[DEVICE: Bool](mut kit: DKit, a: Int, asked: Int, discard: Int,
                             options: BiclusterOptions) raises -> _Vectors:
-    """scikit-learn's `_svd`: the leading `asked` singular vectors less the first `discard`. A matrix has at most
+    """scikit-learn's `_svd`: the `asked` largest singular vectors less the first `discard` of the solver's order:
+    'randomized' answers the leading one first, 'arpack' the smallest first (module note). A matrix has at most
     min(rows, columns) of them, and 'randomized' answers what there is."""
     var rows = kit.nrows(a)
     var cols = kit.ncols(a)
@@ -362,7 +370,7 @@ def _singular[DEVICE: Bool](mut kit: DKit, a: Int, asked: Int, discard: Int,
 def cocluster_fit[DEVICE: Bool](mut kit: DKit, route: DeviceRoute, x_address: Int, rows: Int, cols: Int, k: Int,
                                 options: BiclusterOptions, mut row_labels: List[Int32],
                                 mut col_labels: List[Int32]) raises:
-    """SpectralCoclustering's `_fit`: the scaled matrix's singular vectors past the leading one, each side multiplied
+    """SpectralCoclustering's `_fit`: the scaled matrix's singular vectors but the one `_singular` drops, each multiplied
     by its own scaling, the two sides stacked and clustered together."""
     row_labels = List[Int32](length=rows, fill=Int32(0))
     col_labels = List[Int32](length=cols, fill=Int32(0))
@@ -458,7 +466,6 @@ def bicluster_start_refused(options: BiclusterOptions) -> String:
     """The refusal of a starting array with a NaN or an infinity, once per fit; "" when it is finite."""
     if options.init != BC_INIT_ARRAY or len(options.start) == 0:
         return String("")
-    if host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(
-            options.start.unsafe_ptr())), len(options.start)):
+    if host_all_finite_f32(host_list_ptr(options.start), len(options.start)):
         return String("")
     return String("ValueError: Input init contains NaN or infinity.")

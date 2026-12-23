@@ -41,6 +41,8 @@ comptime CX_BLOCK_ROWS = MEMBER_BLOCK_FAMILY + 2
 comptime CX_BLOCK_COLUMNS = MEMBER_BLOCK_FAMILY + 3
 #: by name only, fitted or not: valid_metrics, NUL-ended names
 comptime CX_BLOCK_VALID_METRICS = MEMBER_BLOCK_FAMILY + 4
+#: by name only: a tree's idx_array (1 x rows int32), the rows in the tree's order
+comptime CX_BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 5
 #: the last query's answer (a RESULT: read right after the call)
 comptime CX_BLOCK_DISTANCES = MEMBER_BLOCK_FAMILY + 8
 comptime CX_BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 9
