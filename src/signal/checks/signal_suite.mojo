@@ -33,7 +33,7 @@ On the GPU build every filter also runs through the device column and its words 
     change points: CUSUM of a step is exact; PELT finds the two steps of a noiseless signal; every BOCPD column sums
         to 1; lgamma at 1/2, 1 and 10
 """
-from std.math import cos, sin, pow, floor
+from std.math import cos, sin, pow, floor, sqrt
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD, require, assert_same_words, assert_close
 from signal.sig_math import sinpi64, cospi64, PI64
@@ -55,6 +55,7 @@ from signal.sig_plan import (
 )
 from signal.sig_body import PAD_ODD, PAD_ZEROS, PAD_NONE, SIG_DETREND_NONE, SIG_DETREND_CONSTANT, SIG_DETREND_LINEAR
 from signal.host.sig_host import sig_run_host
+from signal.table_windows import TW_KAISER_DERIVED, table_window
 from signal.wavelets import WaveletFilters, daubechies_rec_lo, CwtTables, CWT_MORL, CWT_MEXH, CWT_PRECISION
 from signal.changepoint import lgamma64, pelt_run, bocpd_run
 from signal.sig_plan import SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_CUSUM
@@ -230,6 +231,12 @@ def check_windows() raises:
     _close64(e[0], 0.36787944117144233, 1e-15, "exponential exp(-1)")
     var gg = window_values(WinSpec(WIN_GENERAL_GAUSSIAN, Float64(1), Float64(2), 2, False), 9, True)
     _close64(gg[0], g[0], 1e-15, "general_gaussian p = 1 is the gaussian")
+    # a Kaiser window of beta 0 is ones, so point i of the derived one is sqrt((i + 1) / 601), over three runs of points
+    var zero: List[Float64] = [0.0]
+    var kd = table_window[False](TW_KAISER_DERIVED, 1200, True, zero)
+    for i in range(600):
+        _close64(kd[i], sqrt(Float64(i + 1) / Float64(601)), 1e-14, "kaiser_bessel_derived beta 0")
+        require(kd[1199 - i] == kd[i], "kaiser_bessel_derived is symmetric")
 
 
 def check_firwin() raises:

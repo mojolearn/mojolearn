@@ -36,7 +36,7 @@
     },
     {
       "name": "std",
-      "doc": "Standard deviation of the negative binomial distribution, as scipy.stats.nbinom.std(n, p, loc=0): the square root of var. Example: stats.nbinom.std(2, 0.5) is 2.0.",
+      "doc": "Standard deviation of the negative binomial distribution, as scipy.stats.nbinom.std(n, p, loc=0): the square root of var (NaN where n is not positive or p is outside (0, 1]). Example: stats.nbinom.std(2, 0.5) is 2.0.",
       "signature": ["n", "p", "loc", "*", "device"],
       "entry": {"operation": 162}, "arrays": ["n", "p", "loc"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The standard deviation, of the broadcast shape (a float for scalar inputs)."}]

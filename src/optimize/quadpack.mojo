@@ -9,21 +9,18 @@ published definitions). A state names the intervals it needs
 `QuadPart` each. What is here is the choice of the next interval, the extrapolation and the stopping tests: host
 structure over intervals, no loop over the integrand's values.
 
-THE NOISE OF THE VALUES. A program's values are float32, so QUADPACK's machine constants are float32's, as its single
-precision routines take them: an interval's error is at least 50 eps times the integral of |f| over it. No halving brings
-the sum of those errors under 100 eps (1.2e-5) times the integral of |f| over the range, so an integration ends there,
-whatever tolerance was asked for. Where the error is then still above the tolerance the code is 2, QUADPACK's word that
-rounding prevents it (`code`): scipy's default tolerances, made for float64, end so. The error answered is the estimate
-itself.
+A program's values are float64 (usermodel/eval.mojo over 64-bit words), so the machine constants are those of
+QUADPACK's double precision routines: an interval's error is at least 50 eps times the integral of |f| over it, and the
+codes (`ier`) are QUADPACK's own.
 
 float64, every product pinned (checks/numerics.mojo `identical_mul64`), so the decisions are the same on every host."""
 from checks.numerics import identical_mul64
 from core.d64_words import dsqrt64
 
-comptime QP_EPS = Float64(1.1920928955078125e-07)  # float32's
-comptime QP_TINY = Float64(1.1754943508222875e-38)
+#: QUADPACK's epmach, uflow and oflow: float64's
+comptime QP_EPS = Float64(2.220446049250313e-16)
+comptime QP_TINY = Float64(2.2250738585072014e-308)
 comptime QP_HUGE = Float64(1.7976931348623157e308)
-comptime QP_FLOOR = Float64(1.1920928955078125e-05)  # 100 eps
 #: qelg's table: its longest, and the two places past it
 comptime _TABLE = 52
 
@@ -57,13 +54,9 @@ def qp_gk_part(high: Float64, low: Float64, size_in: Float64, spread_in: Float64
     return QuadPart(qp_mul(high, half), error, size, spread)
 
 
-def qp_code(ier: Int, error: Float64, eps_abs: Float64, relative: Float64) -> Int:
-    return 2 if ier == 0 and error > max(eps_abs, relative) else ier
-
-
 def qp_difference_part(high: Float64, low: Float64, size: Float64) -> QuadPart:
     """The answer of a Clenshaw-Curtis rule of 25 nodes beside its 13: the difference is the error."""
-    return QuadPart(high, max(abs(high - low), qp_mul(50.0 * QP_EPS, size)), size, -1.0)
+    return QuadPart(high, abs(high - low), size, -1.0)
 
 
 struct QuadList(Copyable, Movable):
@@ -73,7 +66,6 @@ struct QuadList(Copyable, Movable):
     var b: List[Float64]
     var r: List[Float64]
     var e: List[Float64]
-    var s: List[Float64]
     var order: List[Int]
     var limit: Int
     var worst: Int   # the interval halved next, its error, and its rank (from 0)
@@ -85,7 +77,6 @@ struct QuadList(Copyable, Movable):
         self.b = List[Float64]()
         self.r = List[Float64]()
         self.e = List[Float64]()
-        self.s = List[Float64]()
         self.order = List[Int]()
         self.limit = limit
         self.worst = 0
@@ -97,7 +88,6 @@ struct QuadList(Copyable, Movable):
         self.b.append(b)
         self.r.append(p.area)
         self.e.append(p.error)
-        self.s.append(p.size)
         self.order.append(len(self.order))
 
     def total(self) -> Float64:
@@ -124,7 +114,6 @@ struct QuadList(Copyable, Movable):
         self.b[k] = b
         self.r[k] = p.area
         self.e[k] = p.error
-        self.s[k] = p.size
 
     def sort(mut self):
         """qpsrt: the places from the last interval's and the halved one's new errors, the others in their order."""
@@ -167,7 +156,7 @@ struct QuadList(Copyable, Movable):
         return abs(self.b[self.worst] - self.a[self.worst])
 
     def too_small(self, middle: Float64) -> Bool:
-        """The worst interval is as short as the integrand's float32 argument tells apart."""
+        """The worst interval is as short as float64 tells its ends apart."""
         return max(abs(self.a[self.worst]), abs(self.b[self.worst])) <= qp_mul(
             1.0 + 100.0 * QP_EPS, abs(middle) + 1000.0 * QP_TINY)
 
@@ -191,7 +180,6 @@ struct QagState(Copyable, Movable):
     var raised: List[Int]  # qagp's ndin: 1 where a first interval's error was raised to have it halved early
     var area: Float64
     var errsum: Float64
-    var size: Float64
     var sums: EpsilonTable
     var ktmin: Int
     var extrap: Bool
@@ -209,12 +197,13 @@ struct QagState(Copyable, Movable):
     var wave: Bool       # qawo, and its |omega|
     var omega: Float64
     var ready: Bool      # the extrapolation may start (qawo's extall)
-    var measure: Float64  # the integral of |f| the test of divergence compares with
+    var measure: Float64  # the integral of |f| by the first rule (QUADPACK's defabs)
 
     def __init__(out self, var asked: List[Float64], pointed: Bool, eps_abs: Float64, eps_rel: Float64, limit: Int,
                  wave: Bool = False, omega: Float64 = 0.0):
         """`asked`: the first interval, or with points the first ones in order. With `wave` the driver sets `measure`
-        before the first answers are taken: a sum of an oscillating rule's |weight f| is no measure of |f|."""
+        before the first answers are taken (a sum of an oscillating rule's |weight f| is no measure of |f|); else it is
+        their sum."""
         self.list = QuadList(limit)
         self.asked = asked^
         self.done = False
@@ -229,7 +218,6 @@ struct QagState(Copyable, Movable):
         self.raised = List[Int]()
         self.area = 0.0
         self.errsum = 0.0
-        self.size = 0.0
         self.sums = EpsilonTable()
         self.ktmin = 0
         self.extrap = False
@@ -250,11 +238,7 @@ struct QagState(Copyable, Movable):
         self.measure = 0.0
 
     def bound(self, value: Float64) -> Float64:
-        return max(max(self.eps_abs, qp_mul(self.eps_rel, abs(value))), qp_mul(QP_FLOOR, self.size))
-
-    def code(self) -> Int:
-        """QUADPACK's ier: 2 too where the integration ended at the values' rounding, above the tolerance asked for."""
-        return qp_code(self.ier, self.abserr, self.eps_abs, qp_mul(self.eps_rel, abs(self.result)))
+        return max(self.eps_abs, qp_mul(self.eps_rel, abs(value)))
 
     def take(mut self, parts: List[QuadPart], at: Int):
         """The answers of `asked`, from parts[at] on; `asked` then holds the next round's intervals, or `done`."""
@@ -278,7 +262,8 @@ struct QagState(Copyable, Movable):
             var p = parts[at + i]
             self.result += p.area
             self.abserr += p.error
-            self.size += p.size
+            if not self.wave:
+                self.measure += p.size
             self.levels.append(0)
             self.list.add(self.asked[2 * i], self.asked[2 * i + 1], p)
         for i in range(n):  # driver-loop: over the first intervals
@@ -288,7 +273,7 @@ struct QagState(Copyable, Movable):
                 self.list.e[i] = self.abserr
             self.errsum += self.list.e[i]
         var bound = self.bound(self.result)
-        self.one_sign = abs(self.result) >= qp_mul(1.0 - 50.0 * QP_EPS, self.measure if self.wave else self.size)
+        self.one_sign = abs(self.result) >= qp_mul(1.0 - 50.0 * QP_EPS, self.measure)
         self.area = self.result
         self.ertest = bound
         self.erlarg = self.errsum
@@ -312,14 +297,17 @@ struct QagState(Copyable, Movable):
             self.done = (self.abserr <= bound and (self.wave or self.abserr != parts[at].spread)) or self.abserr == 0.0
         if plain:
             self.sums.add(self.result)
-        # (qags' test for a first error made of rounding alone cannot hold: the bound is above that error)
         self.list.take(0)
         if not (abs(self.result) <= QP_HUGE):  # a value that is not finite: no halving mends it
             self.done = True
             self.ier = 3
-        elif not self.done and self.list.limit <= n:
-            self.done = True
-            self.ier = 1
+        elif not self.done:
+            if self.abserr <= qp_mul(100.0 * QP_EPS, self.measure) and self.abserr > bound:
+                self.done = True  # the error is rounding alone, and above the tolerance
+                self.ier = 2
+            if self.list.limit <= n:
+                self.done = True
+                self.ier = 1
         if not self.done:
             self.abserr = QP_HUGE
 
@@ -335,7 +323,6 @@ struct QagState(Copyable, Movable):
         var before = self.list.error
         self.errsum += error12 - before
         self.area += area12 - self.list.r[k]
-        self.size += p.size + q.size - self.list.s[k]
         if p.spread != p.error and q.spread != q.error:
             if (abs(self.list.r[k] - area12) <= qp_mul(1e-5, abs(area12)) and error12 >= qp_mul(0.99, before)):
                 if self.extrap:
@@ -464,8 +451,7 @@ struct QagState(Copyable, Movable):
             elif self.area == 0.0:
                 self._finish()
                 return
-        var measure = self.measure if self.wave else self.size
-        if self.one_sign or max(abs(self.result), abs(self.area)) > qp_mul(0.01, measure):
+        if self.one_sign or max(abs(self.result), abs(self.area)) > qp_mul(0.01, self.measure):
             var ratio = self.result / self.area
             if ratio < 0.01 or ratio > 100.0 or self.errsum > abs(self.area):
                 self.ier = 6
@@ -577,7 +563,6 @@ struct QawState(Copyable, Movable):
     var started: Bool
     var area: Float64
     var errsum: Float64
-    var size: Float64
     var iroff1: Int
     var iroff2: Int
 
@@ -601,16 +586,11 @@ struct QawState(Copyable, Movable):
         self.started = False
         self.area = 0.0
         self.errsum = 0.0
-        self.size = 0.0
         self.iroff1 = 0
         self.iroff2 = 0
 
     def bound(self, value: Float64) -> Float64:
-        return max(max(self.eps_abs, qp_mul(self.eps_rel, abs(value))), qp_mul(QP_FLOOR, self.size))
-
-    def code(self) -> Int:
-        """QagState's `code`."""
-        return qp_code(self.ier, self.abserr, self.eps_abs, qp_mul(self.eps_rel, abs(self.result)))
+        return max(self.eps_abs, qp_mul(self.eps_rel, abs(value)))
 
     def take(mut self, parts: List[QuadPart], at: Int):
         if not self.started:
@@ -620,7 +600,6 @@ struct QawState(Copyable, Movable):
                 self.list.add(self.asked[2 * i], self.asked[2 * i + 1], parts[at + i])
                 self.area += parts[at + i].area
                 self.errsum += parts[at + i].error
-                self.size += parts[at + i].size
             if n == 2 and self.list.e[1] > self.list.e[0]:
                 self.list.order[0] = 1
                 self.list.order[1] = 0
@@ -665,7 +644,6 @@ struct QawState(Copyable, Movable):
         var before = self.list.error
         self.errsum += error12 - before
         self.area += area12 - self.list.r[k]
-        self.size += p.size + q.size - self.list.s[k]
         # rounding is looked for on the intervals the plain rule integrates
         var plain = p.spread >= 0.0 and q.spread >= 0.0 and p.spread != p.error and q.spread != q.error
         if plain:
@@ -701,7 +679,6 @@ struct QawfState(Copyable, Movable):
     var sums: EpsilonTable
     var total: Float64
     var errsum: Float64
-    var size: Float64
     var correc: Float64
     var ktmin: Int
     var done: Bool
@@ -720,7 +697,6 @@ struct QawfState(Copyable, Movable):
         self.sums = EpsilonTable()
         self.total = 0.0
         self.errsum = 0.0
-        self.size = 0.0
         self.correc = 0.0
         self.ktmin = 0
         self.done = False
@@ -730,10 +706,6 @@ struct QawfState(Copyable, Movable):
         self.values = List[Float64]()
         self.errors = List[Float64]()
         self.codes = List[Int]()
-
-    def code(self) -> Int:
-        """QagState's `code`; the tolerance is absolute."""
-        return qp_code(self.ier, self.abserr, self.eps_abs, 0.0)
 
     def tolerance(self, ahead: Int) -> Float64:
         """That of the cycle `ahead` of the next one."""
@@ -745,13 +717,12 @@ struct QawfState(Copyable, Movable):
     def take(mut self, cycle: QagState):
         self.values.append(cycle.result)
         self.errors.append(cycle.abserr)
-        self.codes.append(cycle.code())
+        self.codes.append(cycle.ier)
         var count = len(self.values)
         self.errsum += cycle.abserr
-        self.size += cycle.size
         self.total += cycle.result
         self.share = qp_mul(self.share, _SHARE)
-        var bound = max(self.eps_abs, qp_mul(QP_FLOOR, self.size))
+        var bound = self.eps_abs
         var direct = self.errsum + qp_mul(50.0, abs(cycle.result))  # the error of the plain sum
         if not (abs(self.total) <= QP_HUGE):  # a value that is not finite: no later cycle mends it
             self.ier = 7

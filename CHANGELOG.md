@@ -1322,7 +1322,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **SciPy's quadrature in `mojolearn.integrate`**, over an `ops` program, on the CPU or the GPU: `quad` (infinite ranges,
   break points, the weights `cos`, `sin`, `cauchy` and `alg*`, complex integrands), `dblquad`, `tplquad`, `nquad` (limits as numbers or programs),
   `quad_vec`, `cubature`, `fixed_quad`, `tanhsinh`, `nsum` and `qmc_quad`. The intervals of a round, and the inner
-  integrals of a multiple one, are evaluated together. For samples: `romb` and `cumulative_simpson`. The rules
+  integrals of a multiple one, are evaluated together. The program is evaluated in 64-bit arithmetic, and the numbers
+  written in it keep their float64 digits, so SciPy's default tolerances are met; on a GPU without float64 (Apple's) that is slower per evaluation. For samples: `romb` and `cumulative_simpson`. The rules
   themselves: `newton_cotes`, `lebedev_rule` and `special.roots_legendre`.
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
   programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.ppoly` evaluates its

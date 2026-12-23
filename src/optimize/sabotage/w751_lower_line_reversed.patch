@@ -9,4 +9,4 @@ diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
 +                    x = dsub(own[2], dmul(y, D64_HALF))  # SABOTAGE (w751-lower-line-reversed): half the way down
                  factor = ddiv(ddiv(factor, t), t)
                  fold = change == QT_FOLD
-         scr[i] = sd_round_f32(x)
+         scr[i] = x

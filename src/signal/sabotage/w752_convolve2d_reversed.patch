@@ -1,7 +1,12 @@
 diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
 --- a/signal/samples_cells.mojo
 +++ b/signal/samples_cells.mojo
-@@ -173,3 +173,3 @@
+@@ -169,3 +169,3 @@
+             for j in range(c2):  # the kernel's columns
+-                sum = dadd(sum, dmul(a.unsafe_load(line + step * j), b.unsafe_load(i * c2 + j)))
++                sum = dadd(sum, dmul(a.unsafe_load(line + step * j), b.unsafe_load(i * c2 + c2 - 1 - j)))  # SABOTAGE w752-convolve2d-reversed: the kernel's rows run the other way, both columns
+         return _real(sum)
+@@ -176,3 +176,3 @@
              var v = fill if y < 0 or x < 0 else a.unsafe_load(y * c1 + x)
 -            sum = dadd(sum, dmul(v, b.unsafe_load(i * c2 + j)))
 +            sum = dadd(sum, dmul(v, b.unsafe_load(i * c2 + c2 - 1 - j)))  # SABOTAGE w752-convolve2d-reversed: the kernel's rows run the other way, both columns

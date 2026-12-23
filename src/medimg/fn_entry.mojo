@@ -438,6 +438,8 @@ def _spacing(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rank: Int, where: String) ra
         var x = f[_F_SPACING_ONE]
         if not (x > 0.0):
             raise Error("ValueError: " + where + ": spacing must be positive, got " + String(x))
+        if x - x != 0.0:
+            raise Error("ValueError: " + where + ": spacing must be finite, got " + String(x))
         for k in range(rank):  # small-loop(rank <= MI_MAX_RANK)
             y_out[MI_MAX_RANK - rank + k] = x
         return y_out^
@@ -449,6 +451,8 @@ def _spacing(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, rank: Int, where: String) ra
         var x = given[k]
         if not (x > 0.0):
             raise Error("ValueError: " + where + ": spacing must be positive, got " + String(x))
+        if x - x != 0.0:
+            raise Error("ValueError: " + where + ": spacing must be finite, got " + String(x))
         y_out[MI_MAX_RANK - rank + k] = x
     return y_out^
 

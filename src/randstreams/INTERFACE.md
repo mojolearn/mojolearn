@@ -159,10 +159,11 @@ struct QmcTable(Movable):          # built once per sequence object, on the host
 def sobol_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable
 def halton_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable
 def sobol_word_at(words: MutPointer[UInt32, MutAnyOrigin], d: Int, j: Int, i: UInt64) -> UInt32
-def halton_at(words: MutPointer[UInt32, MutAnyOrigin], j: Int, i: UInt64) -> Float32
-def qmc_fill_host(t: QmcTable, first: UInt64, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises
-def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
-                    dst: MutPointer[Float32, MutAnyOrigin]) raises     # uploads the table, enqueues, synchronizes
+# W: a number's word, float32 (the default) or uint64, the bits of the float64 of the same integers
+def halton_at[W](words: MutPointer[UInt32, MutAnyOrigin], j: Int, i: UInt64) -> Scalar[W]
+def qmc_fill_host[W](t: QmcTable, first: UInt64, n: Int, dst: MutPointer[Scalar[W], MutUntrackedOrigin]) raises
+def qmc_fill_device[W](ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
+                       dst: MutPointer[Scalar[W], MutAnyOrigin]) raises  # uploads the table, enqueues, synchronizes
 ```
 
 ## Python (public, `mojolearn.randstreams`)

@@ -5,4 +5,7 @@ holtwinters/impl/internal/hw_optim.mojo:holtwinters_bfgs_optim_device:ng1 - g1  
 holtwinters/impl/internal/hw_optim.mojo:holtwinters_bfgs_optim_device:ng2 - g2  # as ng1 - g1: the BFGS secant y
 holtwinters/impl/internal/hw_optim.mojo:holtwinters_bfgs_optim_device:ng3 - g3  # as ng1 - g1: the BFGS secant y
 mcrisk/bs.mojo:bs_price_of:mc_m(c.sf, c.nd1) - mc_m(c.kf, c.nd2)  # reached only out of the money (forward intrinsic <= 0): both terms are below the price's own scale; the in-the-money price is the twin plus the forward intrinsic (0e02e0587f)
+optimize/root_body.mojo:root_brent:xcur - xpre  # xcur and xpre are the points the function was evaluated at, float32 numbers held exactly and no rounded results of a transform (`_put` only stores one): one IEEE subtraction is their distance to half a unit in its last place, and exact where the two are within a factor of 2 (Sterbenz), which is where they are close; brentq.c's own step
+optimize/root_body.mojo:root_brent:xpre - xcur  # as xcur - xpre: the distance of two evaluated points, the divisor of brentq.c's divided difference
+optimize/root_body.mojo:root_ridder:xb - xa  # the bracket's length: its ends are evaluated points, held exactly, as root_brent's xcur - xpre (ridder.c's 0.5 (xb - xa) and its stopping test)
 optimize/lp_body.mojo:_lp_kkt:bnd - by  # the dual objective b'y + bound terms (PDLP's dobj) is that difference by definition; it is only compared with the primal objective as a relative gap, at the objectives' own scale

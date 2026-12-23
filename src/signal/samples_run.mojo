@@ -11,6 +11,7 @@ CARE: once per answer; the operation is a compile-time parameter chosen before t
 signal/device/sig_device.mojo's slot)."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer
 from core.d64_words import D64, dcanon, dto_f32, dw
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
@@ -18,7 +19,7 @@ from core.transfer import transfer_upload_list
 from signal.design import words_dw
 from signal.design_words import CW, DW
 from signal.device.sig_device import SIG_TPB, _SIG_DEVCTX_SLOT
-from signal.more_cells import MC_FIRST, more_cell
+from signal.more_cells import MC_FIRST, forced_block, more_cell, simulate_block
 from signal.samples_cells import SIntPtr, sample_cell
 
 #: The operations of a task below which the host does not look for a second core
@@ -26,17 +27,29 @@ comptime SA_HOST_CHUNK_WORK = 32768
 
 
 struct SampleTables(Movable):
-    """The operands of a call (signal/samples_cells.mojo); none is empty, so that each has an address."""
+    """The operands of a call (signal/samples_cells.mojo); none is empty, so that each has an address. A call of several
+    runs over the same samples sets `holds_a` / `holds_b` and does not change that list afterwards: a device run then
+    uploads it once and the later runs read the same buffer."""
     var a: List[UInt64]
     var b: List[UInt64]
     var c: List[UInt64]
     var q: List[Int64]
+    var holds_a: Bool
+    var holds_b: Bool
+    #: a and b on the device: at most one buffer each
+    var on_a: List[DeviceBuffer[DType.uint64]]
+    var on_b: List[DeviceBuffer[DType.uint64]]
 
-    def __init__(out self, var a: List[UInt64], var b: List[UInt64], var c: List[UInt64], var q: List[Int64]):
+    def __init__(out self, var a: List[UInt64], var b: List[UInt64], var c: List[UInt64], var q: List[Int64],
+                 holds_a: Bool = False, holds_b: Bool = False):
         self.a = a^
         self.b = b^
         self.c = c^
         self.q = q^
+        self.holds_a = holds_a
+        self.holds_b = holds_b
+        self.on_a = List[DeviceBuffer[DType.uint64]]()
+        self.on_b = List[DeviceBuffer[DType.uint64]]()
         if len(self.a) == 0:
             self.a.append(0)
         if len(self.b) == 0:
@@ -66,7 +79,7 @@ def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
 def _word[T: DType](w: D64) -> Scalar[T]:
     comptime if T == DType.uint32:
         return bitcast[DType.uint32](dto_f32(dcanon(w))).cast[T]()
-    elif T == DType.int64:
+    elif T == DType.int64 or T == DType.int32 or T == DType.int8:
         return w.cast[T]()
     else:
         return dcanon(w).cast[T]()
@@ -111,13 +124,17 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
         return
     comptime if DEVICE:
         var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
-        var ab = transfer_upload_list[DType.uint64](ctx, t.a, len(t.a), len(t.a))
-        var bb = transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b))
+        if len(t.on_a) == 0:
+            t.on_a.append(transfer_upload_list[DType.uint64](ctx, t.a, len(t.a), len(t.a)))
+        if len(t.on_b) == 0:
+            t.on_b.append(transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b)))
         var cb = transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c))
         var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
         var made = ctx.enqueue_create_buffer[T](WORDS * total)
+        var ap: DW = t.on_a[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var bp: DW = t.on_b[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[samples_kernel[OP, T, WORDS, SPLIT]](
-            ab.unsafe_ptr(), bb.unsafe_ptr(), cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(total),
+            ap, bp, cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(total),
             grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
         comptime if SPLIT:
@@ -131,9 +148,11 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
         else:
             ctx.enqueue_copy(dst_ptr=MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=dst), src_buf=made)
             ctx.synchronize()
-        _ = ab^  # read by the launch above
-        _ = bb^
-        _ = cb^
+        if not t.holds_a:  # read by the launch above, which is done
+            t.on_a.clear()
+        if not t.holds_b:
+            t.on_b.clear()
+        _ = cb^  # read by the launch above
         _ = qb^
         _ = made^
     else:
@@ -150,6 +169,73 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
                 _store[OP, T, WORDS, SPLIT](e, a, b, c, q, d, d2)
 
         host_parallelize(task, (total + chunk - 1) // chunk, total * max(work, 1))
+
+
+@always_inline
+def _block[FORCED: Bool](e: Int, a: DW, b: DW, c: DW, q: SIntPtr, dst: DW, states: DW):
+    comptime if FORCED:
+        forced_block(e, a, b, q, dst)
+    else:
+        simulate_block(e, a, b, c, q, dst, states)
+
+
+def blocks_kernel[FORCED: Bool](a: DW, b: DW, c: DW, q: SIntPtr, dst: DW, first: Int64, blocks: Int64):
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e < Int(blocks):
+        _block[FORCED](e, a, b, c, q, dst, dst + Int(first))
+
+
+def blocks_run[FORCED: Bool, DEVICE: Bool](
+    mut t: SampleTables, blocks: Int, work: Int, dst: Int, first: Int, states: Int = 0, rest: Int = 0
+) raises:
+    """The blocks of a simulation (signal/more_cells.mojo), one thread or host item a block: FORCED their last states from
+    rest, `first` words at `dst`; else every step's outputs, `first` words at `dst`, and its states, `rest` words at
+    `states` (0: not asked). `work`: the scalar operations of a block. One launch, one wait."""
+    if blocks == 0:
+        return
+    comptime if DEVICE:
+        var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
+        if len(t.on_a) == 0:
+            t.on_a.append(transfer_upload_list[DType.uint64](ctx, t.a, len(t.a), len(t.a)))
+        if len(t.on_b) == 0:
+            t.on_b.append(transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b)))
+        var cb = transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c))
+        var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
+        var made = ctx.enqueue_create_buffer[DType.uint64](first + rest)
+        var ap: DW = t.on_a[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var bp: DW = t.on_b[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        ctx.enqueue_function[blocks_kernel[FORCED]](
+            ap, bp, cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(first), Int64(blocks),
+            grid_dim=((blocks + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
+        )
+        var one = made.create_sub_buffer[DType.uint64](0, max(first, 1))
+        var two = made.create_sub_buffer[DType.uint64](first if rest > 0 else 0, max(rest, 1))
+        if first > 0:
+            ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=one)
+        if rest > 0:
+            ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=states), src_buf=two)
+        ctx.synchronize()
+        _ = one^  # read by the copies above
+        _ = two^
+        if not t.holds_a:  # read by the launch above, which is done
+            t.on_a.clear()
+        if not t.holds_b:
+            t.on_b.clear()
+        _ = cb^  # read by the launch above
+        _ = qb^
+        _ = made^
+    else:
+        var a = words_dw(t.a)
+        var b = words_dw(t.b)
+        var c = words_dw(t.c)
+        var q = t.q.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var d = DW(unsafe_from_address=dst if first > 0 else states)
+        var s = DW(unsafe_from_address=states if rest > 0 else dst)
+
+        def task(k: Int) {imm a, imm b, imm c, imm q, imm d, imm s}:
+            _block[FORCED](k, a, b, c, q, d, s)
+
+        host_parallelize(task, blocks, blocks * max(work, 1))
 
 
 def samples_list[OP: Int, WORDS: Int, DEVICE: Bool](mut t: SampleTables, total: Int, work: Int) raises -> List[UInt64]:

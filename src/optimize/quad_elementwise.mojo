@@ -9,8 +9,8 @@ reads one word an element: whether it goes on.
 A LEVEL of tanhsinh evaluates every element at both sides of the abscissas the level adds; the abscissas of a level are
 made once (scipy's pair cache). A long series is summed in blocks of whole runs, so where a block ends changes no word.
 
-scipy's settings for values of float32 (its own dtype rules): the base step from float32's smallest normal number,
-rtol = eps^0.75 (tanhsinh) or eps^0.5 (nsum), eps = 2^-23."""
+scipy's settings for float64 values: the base step from float64's smallest normal number, rtol = eps^0.75 (tanhsinh) or
+eps^0.5 (nsum), eps = 2^-52."""
 from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from core.d64_words import dsqrt64, dv, dw
 from optimize.quad_adaptive import QuadProgram
@@ -24,7 +24,7 @@ from optimize.quad_words import (
 
 #: The words before the elements': the base step, atol and rtol.
 comptime _SETTINGS = 3
-comptime QUAD_EPS_LOG = Float64(-15.942385152878742)  # log(2^-23)
+comptime QUAD_EPS_LOG = Float64(-36.043653389117156)  # log(2^-52) = -52 log 2
 #: scipy's levels of the integrals nsum takes
 comptime _NS_MIN_LEVEL = 2
 comptime _NS_MAX_LEVEL = 10
@@ -58,9 +58,9 @@ struct ElementAnswer(Movable):
 
 
 def quad_base_step() -> Float64:
-    """scipy's `_get_base_step`: asinh(log(2 / fmin) / pi) / 8 for fmin = 4 times the smallest normal float32: 2 / fmin
-    is 2^125."""
-    var x = 86.643397569993163677 / 3.141592653589793
+    """scipy's `_get_base_step`: asinh(log(2 / fmin - 1) / pi) / 8 for fmin = 4 times the smallest normal float64: 2 /
+    fmin is 2^1021 (less 1, the same float64), whose logarithm is 1021 log 2."""
+    var x = 707.70327135170416092 / 3.141592653589793
     return identical_log64(x + dsqrt64(identical_mul64(x, x) + 1.0)) / Float64(TS_BASE)
 
 
@@ -274,5 +274,5 @@ def nsum_run[C: QuadColumn](mut c: C, program: QuadProgram, shape: List[Int], so
 
 
 def quad_default_rtol(power: Float64) -> Float64:
-    """scipy's default rtol: float32's eps to the power."""
+    """scipy's default rtol: float64's eps to the power."""
     return identical_exp64(identical_mul64(power, QUAD_EPS_LOG))

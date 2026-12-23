@@ -18,6 +18,7 @@ values after the head in parameter order; a nested specification is its word cou
   LogisticRegr..  [3, X (3), y (3), fit_intercept, prior_scale, intercept_scale]                        head 10
   Hierarchical..  [4, y (3), sigma (3), mu_scale, tau_scale]                                            head 9
   UserModel       [5, the plan's float32 word count], then the plan packed two float32 per word        head 2
+                  (a UserObjective's, the same kind: then a count and pairs, `_plan_put`)
   RandomWalk..    [6, model's count, scale]                                                             head 3
   HMC             [7, model's count, step_size, adapt_step_size, adapt_mass_matrix, dense_mass,
                    target_accept_prob, trajectory_length, num_steps given, num_steps]                   head 10
@@ -52,7 +53,8 @@ from core.member_schema_text import schema_word_put, schema_hook_refuse
 from core.cluster_member_words import member_words_append_f32
 from core.cluster_member_words import member_words_byte_slots  # lane wiring-rows (G12 W7): the names' byte words
 from std.memory import unsafe_memcpy
-from usermodel.lower import um_lower_file, um_lower_record, um_plan_header
+from autograd.program_literals import ProgramLiterals
+from usermodel.lower import um_lower_file_wide, um_lower_record_wide, um_plan_header
 from usermodel.words import UH_NIN
 
 #: The kinds of family 49 (module note).
@@ -125,12 +127,20 @@ def bayes_head(kind: Int) -> Int:
 # below. Recoverable at 79292c5c03.)
 
 
-def _plan_put(p_index: Int, plan: List[Float32], mut words: List[Float64]):
-    """Word `p_index` the plan's float32 word count, the plan packed after the head (module note)."""
+def _plan_put(p_index: Int, plan: List[Float32], wide: ProgramLiterals, objective: Bool, mut words: List[Float64]):
+    """Word `p_index` the plan's float32 word count, the plan packed after the head (module note). `objective`: a
+    UserObjective's, which a 64-bit evaluation may read (optimize/quad_fn_entry.mojo): behind the plan the count of the
+    words float32 rounded, then the place and the number of each (usermodel/lower.mojo `um_lower_record_wide`)."""
     schema_word_put(words, p_index, Float64(len(plan)))
     while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the plan, once)
         words.append(0.0)
     member_words_append_f32(words, Int(plan.unsafe_ptr()), len(plan))
+    if not objective:
+        return
+    words.append(Float64(len(wide.at)))
+    for k in range(len(wide.at)):  # admission: the numbers float32 rounded, once per construction
+        words.append(Float64(wide.at[k]))
+        words.append(wide.value[k])
 
 
 def _too_many_sites(e: SchemaEstimator, plan: List[Float32], validate: Bool) raises -> Bool:
@@ -154,14 +164,15 @@ def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
     ref value = finals[at]
     if value.kind == SCHEMA_VALUE_TEXT:
         var plan = List[Float32]()
+        var wide = ProgramLiterals()
         try:
-            plan = um_lower_file(value.text)
+            plan = um_lower_file_wide(value.text, wide)
         except error:
             _ = schema_hook_refuse(validate, String(error))
             return
         if _too_many_sites(e, plan, validate):
             return
-        _plan_put(p.index, plan, words)
+        _plan_put(p.index, plan, wide, e.name == "UserObjective", words)
         _ = len(plan)  # read through its address above
         return
     if value.kind == _TREE_VALUE:
@@ -170,17 +181,15 @@ def bayes_program_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
         # element's numbers flattened in order as the door's `_words_i64` / `_words_f32`, lowered by the core's own
         # `um_lower_record`; its plan packed as a path's
         var record_plan = List[Float32]()
+        var wide = ProgramLiterals()
         try:
-            record_plan = bayes_program_record_plan(value, e.name)
+            record_plan = bayes_program_record_plan(value, e.name, wide)
         except error:
             _ = schema_hook_refuse(validate, String(error))
             return
         if _too_many_sites(e, record_plan, validate):
             return
-        schema_word_put(words, p.index, Float64(len(record_plan)))
-        while len(words) < BAYES_USER_HEAD:  # small-loop(the head words before the plan, once)
-            words.append(0.0)
-        member_words_append_f32(words, Int(record_plan.unsafe_ptr()), len(record_plan))
+        _plan_put(p.index, record_plan, wide, e.name == "UserObjective", words)
         _ = len(record_plan)  # read through its address above
         return
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY:
@@ -233,9 +242,10 @@ def _subtree_end(value: SchemaValue, j: Int) raises -> Int:
 
 
 def _record_numbers(value: SchemaValue, j: Int, who: String, name: String, mut ints: List[Int64],
-                    mut floats: List[Float32], as_int: Bool) raises -> Int:
+                    mut floats: List[Float32], mut literals: ProgramLiterals, as_int: Bool) raises -> Int:
     """Element `j` of the record (a number, or lists / tuples of numbers at any depth: the door's array admission
-    flattens it in C order) as int64 (`as_int`) or float32 words; returns the node after it. Once per lowering."""
+    flattens it in C order) as int64 (`as_int`) or float32 words, in `literals` the numbers float32 does not hold;
+    returns the node after it. Once per lowering."""
     var end = _subtree_end(value, j)
     for at in range(j, end):  # small-loop(the nodes of one element of the record, once per lowering)
         var kind = _node_kind(value, at)
@@ -258,12 +268,14 @@ def _record_numbers(value: SchemaValue, j: Int, who: String, name: String, mut i
                     + ", which is no int64 word")
             ints.append(Int64(Int(v)))
         else:
+            literals.keep(len(floats), Float32(v), v)
             floats.append(Float32(v))
     return end
 
 
-def bayes_program_record_plan(value: SchemaValue, who: String) raises -> List[Float32]:
-    """The plan of a program record tuple given as a TREE (the door's `usermodel_plan` tuple branch, :72-80)."""
+def bayes_program_record_plan(value: SchemaValue, who: String, mut wide: ProgramLiterals) raises -> List[Float32]:
+    """The plan of a program record tuple given as a TREE (the door's `usermodel_plan` tuple branch, :72-80), and in
+    `wide` its words that float32 rounded (usermodel/lower.mojo `um_lower_record_wide`)."""
     var n = len(value.numbers)
     if n == 0 or len(value.exact) != 2 * n or _node_kind(value, 0) != _TREE_TUPLE or _node_count(value, 0) != 3:
         raise Error("TypeError: " + who + ": a program record is the tuple (int_words, float_words, parameters)")
@@ -272,10 +284,12 @@ def bayes_program_record_plan(value: SchemaValue, who: String) raises -> List[Fl
     var params = List[Float32]()
     var unused_f = List[Float32]()
     var unused_i = List[Int64]()
-    var at = _record_numbers(value, 1, who, "int_words", xi, unused_f, True)
-    at = _record_numbers(value, at, who, "float_words", unused_i, xf, False)
-    _ = _record_numbers(value, at, who, "parameters", unused_i, params, False)
-    return um_lower_record(xi, xf, params, who + ": the program record")
+    var given = ProgramLiterals()  # the numbers of float_words
+    var unused = ProgramLiterals()  # (a program's tensors are float32)
+    var at = _record_numbers(value, 1, who, "int_words", xi, unused_f, unused, True)
+    at = _record_numbers(value, at, who, "float_words", unused_i, xf, given, False)
+    _ = _record_numbers(value, at, who, "parameters", unused_i, params, unused, False)
+    return um_lower_record_wide(xi, xf, params, who + ": the program record", given, wide)
 
 
 def bayes_param_names_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

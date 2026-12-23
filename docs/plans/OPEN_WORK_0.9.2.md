@@ -399,7 +399,8 @@ words, conjugates in the Cholesky and Givens steps); the special matrices made o
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lanes w741 and w741a with RK23,
 DOP853 and Radau, not compiled, not run; LSODA is not: `odeint` runs BDF and says so, lane w751a); `solve_bvp` and the
 quadrature of functions and samples by lane w751, audited and completed by lane w751a (`functions/integrate_quad.json`,
-`special.roots_legendre`, `interpolate.ppoly`; not compiled, not run; still to write there: `log=True` of tanhsinh, nsum
+`special.roots_legendre`, `interpolate.ppoly`) and moved to 64-bit words by lane w763, the programs' values too, and by its
+audit w763a the numbers written in a program and qmc_quad's points, so the default tolerances are met (not compiled, not run; still to write there: `log=True` of tanhsinh, nsum
 and qmc_quad; nquad's `opts` as one dict a variable, which needs a list of dicts in the C value of a function's
 parameter); sparse Krylov solvers and `eigsh` / `eigs` /
 `svds` (written by lane w740: `functions/sparse_linalg_solvers.json`, one body for both columns in `spectral/krylov.mojo`,
@@ -528,8 +529,12 @@ Narrower than SciPy in what is written: the coefficients of the filter forms (`t
 (`freqz`, `freqs`, `group_delay`, `residue` take complex ones), the 2-D convolutions and the smoothers take real
 arrays, `gausspulse` takes no `t='cutoff'`, `sawtooth`'s width and `square`'s duty are one number, a simulated system
 has at most 64 states and `deconvolve`'s divisor at most 65 terms (`more_cells.mojo` LTI_MAX_STATES: a cell's frame),
-`decimate` takes no system object as `ftype`, `resample` no function as `window`, `max_len_seq` and `argrelextrema`
-answer int64. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
+`decimate` takes no system object as `ftype`, `resample` no function as `window`, `argrelextrema` takes its comparison by
+name (lane w762: `max_len_seq` answers int8, as SciPy). On the host for a GPU request, each said in a notice or in its doc:
+`find_peaks`' distance rule (one peak after another), `check_COLA` / `check_NOLA` (a window's own samples), the filter
+designs (a filter's own numbers, split over the cores); the windows of the welch family are still host tables
+(`fn_entry.mojo` `window_values`), and `decimate` with `ftype='iir'` brings its filtered signal back once between its two
+steps. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
 `firwin_2d`, `vectorstrength`, `find_peaks_cwt`, `choose_conv_method`, `place_poles`, `dfreqresp`, `dbode`,
 `symiirorder1`, `symiirorder2`, `cspline1d`, `qspline1d` and the B-spline names, `ShortTimeFFT`, `whittaker_henderson`.
 
@@ -717,10 +722,9 @@ the measurements by label written; lane w753a added `find_objects`, `value_indic
 three dimensions and `zoom`, `map_coordinates`, the spline filters, `shift` and `rotate` above five (each refused in words
 that state the limit); complex inputs of the window filters, `shift` and `rotate`; `ndimage.label`'s mask and int32
 passes on the device for one to three dimensions (`medimg/fn_entry.mojo` `_ndi_label`: two host passes over the elements,
-lane w641); `watershed_ift` on the device (its ties are the order of a serial queue: it runs on the CPU and says so; its
-notice takes `core/host_ran.mojo`'s `host_ran_text` when lane w749 is in the same branch); the crossings of
-`medimg/body.mojo` `_mi_meet` in exact words, as `image/ndi_distance.mojo` has them (a surface distance along an axis of
-more than about 2000 elements can take a site one step from the nearest; the measured body, untouched).
+lane w641); `watershed_ift` on the device (its ties are the order of a serial queue: it runs on the CPU and says so in
+`core/host_ran.mojo`'s words). medimg's surface distances take their crossings from `image/ndi_distance.mojo`'s exact
+body (lane w762).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
@@ -975,6 +979,8 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 ## H. Decisions waiting for Andrew
 
+- solve_ivp and minimize evaluate programs in float32 (results float32; tolerances floor near 1e-6 relative): keep, or
+  move to 64-bit words like the quadrature family (slower on Metal)?
 - Julia: how the native library is shipped (section I), and making the organisation membership public.
 - Fault arms: an arm counts as caught only if EVERY verify test it names moves; arms that inherit many tests from
   one map row will read "not seen": give each such arm its own test names (the lane's recommendation, the default

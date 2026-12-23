@@ -9,10 +9,13 @@ CARE: once per call; the kind is a compile-time parameter of each split, chosen 
 from core.host_parallel import host_parallelize
 from core.hostptr import f32_ptr
 from core.d64_words import D64
+from signal.design import words_dw
 from x_fft.fft_body import FftPtr
 from x_fft.fft_plan import FFT_HOST_CHUNK, FftPass, fft_chunks
 from x_fft.host.fft_host import fft_host_pass
-from x_fft.r2r_body import hankel_coefficient, hankel_finish, hankel_multiply, hankel_start, r2r_after, r2r_before
+from x_fft.r2r_body import (
+    hankel_bias, hankel_coefficient, hankel_finish, hankel_multiply, hankel_start, r2r_after, r2r_before,
+)
 from x_fft.r2r_plan import HankelProgram, R2rLines, R2rProgram
 
 
@@ -98,6 +101,18 @@ def r2r_run_host(p: R2rProgram) raises:
         src = _at(held)
 
 
+def _weights(n: Int, rate: D64, shift: D64) -> List[UInt64]:
+    """The bias of each place of a line."""
+    var made = List[UInt64](length=n, fill=0)
+
+    def part(c: Int) {mut made, imm n, imm rate, imm shift}:
+        for j in range(c * FFT_HOST_CHUNK, min(n, (c + 1) * FFT_HOST_CHUNK)):  # the task's places
+            made[j] = hankel_bias(j, n, rate, shift)
+
+    host_parallelize(part, fft_chunks(n))
+    return made^
+
+
 def hankel_run_host(p: HankelProgram) raises:
     var n = p.n
     var lines = p.lines
@@ -108,14 +123,15 @@ def hankel_run_host(p: HankelProgram) raises:
     var given = List[Float32](unsafe_uninit_length=total if p.biased else 1)
     if p.biased:
         var gp = _at(given)
-        var in_rate = p.in_rate
-        var in_shift = p.in_shift
+        var before = _weights(n, p.in_rate, p.in_shift)
+        var wp = words_dw(before)
 
-        def bias_in(c: Int) {imm src, imm gp, imm n, imm in_rate, imm in_shift, imm total}:
+        def bias_in(c: Int) {imm src, imm gp, imm wp, imm n, imm total}:
             for e in range(c * FFT_HOST_CHUNK, min(total, (c + 1) * FFT_HOST_CHUNK)):  # the task's elements
-                hankel_start(src, gp, e, n, in_rate, in_shift)
+                hankel_start(src, gp, e, n, wp)
 
         host_parallelize(bias_in, fft_chunks(total))
+        _ = len(before)  # read by the split above
         src = gp
     var spectrum = List[Float32](unsafe_uninit_length=2 * lines * half)
     var sp = _at(spectrum)
@@ -148,12 +164,13 @@ def hankel_run_host(p: HankelProgram) raises:
                   False, True, bp)
     _ = len(turned)  # read by the pass above
     var biased = p.biased
-    var rate = p.out_rate
-    var shift = p.out_shift
+    var after = _weights(n if biased else 0, p.out_rate, p.out_shift)
+    var ap = words_dw(after)
 
-    def finish(c: Int) {imm bp, imm dst, imm n, imm biased, imm rate, imm shift, imm total}:
+    def finish(c: Int) {imm bp, imm dst, imm ap, imm n, imm biased, imm total}:
         for e in range(c * FFT_HOST_CHUNK, min(total, (c + 1) * FFT_HOST_CHUNK)):  # the task's elements
-            hankel_finish(bp, dst, e, n, biased, rate, shift)
+            hankel_finish(bp, dst, e, n, biased, ap)
 
     host_parallelize(finish, fft_chunks(total))
     _ = len(back)  # read by the split above
+    _ = len(after)

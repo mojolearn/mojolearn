@@ -91,6 +91,7 @@ kernel_density	estimator	KernelDensity	score_samples	sums of kernels (log densit
 pca	estimator	PCA	transform	an eigendecomposition; the projection
 factor_analysis	estimator	FactorAnalysis	transform	an iterative factor model
 kernel_pca	estimator	KernelPCA	transform	a kernel eigendecomposition
+nca	estimator	NeighborhoodComponentsAnalysis	transform	a map learned from labels by L-BFGS over a softmax of pairwise distances; the projection
 umap	estimator	UMAP	transform	a seeded stochastic embedding (neighbor graph and optimization); its fit's X is optional (a precomputed graph may replace it) and given here
 standard_scaler	estimator	StandardScaler	transform	column means and deviations (reductions)
 robust_scaler	estimator	RobustScaler	transform	medians and quantiles (sorting)
@@ -134,6 +135,7 @@ CONFORMAL	family	CONFORMAL	-	every conformal estimator takes a nested model (a r
 COPULA	family	COPULA	-	no entry with a fitted digest on the shared fixture
 CROSS_VENDOR	family	CROSS_VENDOR	-	the multi-device drivers: the joint AMD + NVIDIA test (docs/verification/CROSS_VENDOR_ONCE.md)
 DISCRIMINANT	family	DISCRIMINANT	-	no entry with a fitted digest on the shared fixture in the plain form
+DUMMY	family	DUMMY	-	the baselines answer one class or one value learned from y, the same for every row: no numerics that a language or a device could change; every language replays src/capi/tests/member_cases_w743.json
 ENSEMBLE	family	ENSEMBLE	-	every ensemble takes nested models (a list value or a reference)
 FFT	family	FFT	-	spherical transforms take no fit on the fixture; the fft functions are the numerics
 FORECAST	family	FORECAST	-	the forecasters fit a series (no X): another fit form than the cases here
@@ -142,6 +144,7 @@ FORECAST_X	family	FORECAST_X	-	the forecasters fit a series (no X): another fit 
 GEOSTAT	family	GEOSTAT	-	the kriging entries fit two-feature coordinates with a variogram object (a reference)
 HDBSCAN	family	HDBSCAN	-	no entry with a fitted digest in the plain form
 HIERARCHY	family	HIERARCHY	-	covered by the function linkage (cluster.hierarchy.linkage)
+IMAGE_FEATURES	family	IMAGE_FEATURES	-	PatchExtractor copies patches out of a batch of images (a rank-3 X, no fit): no arithmetic on them, and no plain entry on the shared fixture
 KERNEL_SVM	family	KERNEL_SVM	-	SVC and SVR have no plain entry with a fitted digest
 LINEAR_SVM	family	LINEAR_SVM	-	LinearSVC and LinearSVR have no plain entry with a fitted digest
 LM_BYTE	family	LM_BYTE	-	the language model trainers take a parameter array and a schedule text: the step is covered by the functions lm_embedding, lm_rms_norm and lm_linear

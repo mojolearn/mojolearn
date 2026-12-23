@@ -7,7 +7,8 @@ randstreams/INTERFACE.md).
 INTEGER POINTS. A point is integer words until its last step: Sobol xors 32-bit direction words, Halton forms the
 integer radical inverse `N` over `b^K` and divides once, exactly, in 64-bit integers. The float32 value is a 24-bit
 integer times 2^-24 (exact). So no rounding happens anywhere and every column returns the same words; nothing here
-needs a pinned float operation.
+needs a pinned float operation. A fill of 64-bit words (integrate.qmc_quad's sample; W uint64) holds the float64 of the
+same integers: a Sobol word times 2^-32, exact, and N / b^K rounded once by core/d64_words.mojo's division.
 
 POINT i IS A PURE FUNCTION OF i: Sobol in Gray-code order (`g = i ^ (i >> 1)`, the order of Joe and Kuo's
 reference code and of scipy), Halton digit by digit. A fill of any slice equals those elements of the whole
@@ -38,6 +39,7 @@ from max.gpu.host import DeviceContext
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.d64_words import ddiv, dfrom_int, dmul
 from randstreams.stream import RandStream, rs_stream, rs_u32_at, rs_unit, rs_integer_at
 
 comptime RS_TAG_SOBOL: UInt64 = 0x50B0100000000001
@@ -58,6 +60,7 @@ comptime QmcF32P = MutPointer[Float32, MutAnyOrigin]
 
 comptime QMC_TPB = 256
 comptime QMC_TWO_POW_M24_BITS: UInt32 = 0x33800000
+comptime QMC_TWO_POW_M32_BITS64: UInt64 = 0x3DF0000000000000  # 2^-32, a float64's word
 
 
 struct QmcTable(Movable):
@@ -212,8 +215,13 @@ def sobol_word_at(words: QmcWP, d: Int, j: Int, i: UInt64) -> UInt32:
 
 
 @always_inline
-def sobol_at(words: QmcWP, d: Int, j: Int, i: UInt64) -> Float32:
-    return rs_unit(sobol_word_at(words, d, j, i))
+def sobol_at[W: DType = DType.float32](words: QmcWP, d: Int, j: Int, i: UInt64) -> Scalar[W]:
+    """The point's word times 2^-32: its top 24 bits as a float32, or all 32 as the word of a float64 (W uint64). Both
+    exact."""
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](dmul(dfrom_int(Int(sobol_word_at(words, d, j, i))), QMC_TWO_POW_M32_BITS64))
+    else:
+        return rebind[Scalar[W]](rs_unit(sobol_word_at(words, d, j, i)))
 
 
 # ---------------------------------------------------------------- Halton
@@ -272,9 +280,10 @@ def halton_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable:
 
 
 @always_inline
-def halton_at(words: QmcWP, j: Int, i: UInt64) -> Float32:
+def halton_at[W: DType = DType.float32](words: QmcWP, j: Int, i: UInt64) -> Scalar[W]:
     """Dimension j of point i: the scrambled radical inverse of the K low base-b digits of i, as the integer N over
-    b^K, then floor(N * 2^24 / b^K) * 2^-24 (exact)."""
+    b^K, then floor(N * 2^24 / b^K) * 2^-24 (exact), or the word of the float64 nearest N / b^K (W uint64: one division
+    of two whole numbers below 2^53, below 1 since N < b^K <= 2^40)."""
     var at = j * HALTON_STRIDE
     var b = words.unsafe_load(at).cast[DType.uint64]()
     var k = Int(words.unsafe_load(at + 1))
@@ -288,23 +297,26 @@ def halton_at(words: QmcWP, j: Int, i: UInt64) -> Float32:
         var c = words.unsafe_load(at + 3 + 2 * t).cast[DType.uint64]()
         num = num * b + (a * digit + c) % b
         bk = bk * b
-    var q = (num << 24) // bk
-    var scale = bitcast[DType.float32](QMC_TWO_POW_M24_BITS)
-    return Float32(Int(q)) * scale
+    comptime if W == DType.uint64:
+        return rebind[Scalar[W]](ddiv(dfrom_int(Int(num)), dfrom_int(Int(bk))))
+    else:
+        var q = (num << 24) // bk
+        var scale = bitcast[DType.float32](QMC_TWO_POW_M24_BITS)
+        return rebind[Scalar[W]](Float32(Int(q)) * scale)
 
 
 # ---------------------------------------------------------------- fills
 
 
 @always_inline
-def qmc_element(kind: Int, words: QmcWP, d: Int, first: UInt64, e: Int) -> Float32:
+def qmc_element[W: DType = DType.float32](kind: Int, words: QmcWP, d: Int, first: UInt64, e: Int) -> Scalar[W]:
     """THE ONE BODY of a fill: element e of the row-major (n, d) slice starting at point `first`."""
     var r = e // d
     var j = e - r * d
     var i = first + UInt64(r)
     if kind == QMC_SOBOL:
-        return sobol_at(words, d, j, i)
-    return halton_at(words, j, i)
+        return sobol_at[W](words, d, j, i)
+    return halton_at[W](words, j, i)
 
 
 def qmc_admit(limit: UInt64, first: UInt64, n: Int) raises:
@@ -325,10 +337,11 @@ def qmc_table_check(kind: Int, d: Int, table_words: Int) raises:
                     + String(d))
 
 
-def qmc_fill_words_host(kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64, first: UInt64, n: Int,
-                        dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+def qmc_fill_words_host[W: DType = DType.float32](
+    kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64, first: UInt64, n: Int,
+    dst: MutPointer[Scalar[W], MutUntrackedOrigin]) raises:
     """Points `first .. first + n - 1` into dst (row-major, n x d) on the host cores, from the table words at
-    address `table`."""
+    address `table`. W: the word of a point's number, float32, or uint64 for the bits of a float64."""
     qmc_table_check(kind, d, table_words)
     qmc_admit(limit, first, n)
     var count = n * d
@@ -338,25 +351,27 @@ def qmc_fill_words_host(kind: Int, d: Int, table: Int, table_words: Int, limit: 
     if tasks < 1:
         tasks = 1
     var chunk = host_predict_chunk(count, tasks)
-    var p = QmcF32P(unsafe_from_address=Int(dst))
+    var p = dst.unsafe_origin_cast[MutAnyOrigin]()
     var w = QmcWP(unsafe_from_address=table)
 
     def task(u: Int) {imm p, imm w, imm kind, imm d, imm first, imm count, imm chunk}:
         for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
-            p.unsafe_store(e, qmc_element(kind, w, d, first, e))
+            p.unsafe_store(e, qmc_element[W](kind, w, d, first, e))
 
     host_parallelize(task, tasks)
 
 
-def qmc_kernel(dst: QmcF32P, words: QmcWP, kind: Int32, d: Int32, first: Int64, count: Int64):
+def qmc_kernel[W: DType](dst: MutPointer[Scalar[W], MutAnyOrigin], words: QmcWP, kind: Int32, d: Int32, first: Int64,
+                         count: Int64):
     var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if e >= Int(count):
         return
-    dst.unsafe_store(e, qmc_element(Int(kind), words, Int(d), first.cast[DType.uint64](), e))
+    dst.unsafe_store(e, qmc_element[W](Int(kind), words, Int(d), first.cast[DType.uint64](), e))
 
 
-def qmc_fill_words_device(ctx: DeviceContext, kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64,
-                          first: UInt64, n: Int, dst: QmcF32P) raises:
+def qmc_fill_words_device[W: DType = DType.float32](
+    ctx: DeviceContext, kind: Int, d: Int, table: Int, table_words: Int, limit: UInt64, first: UInt64, n: Int,
+    dst: MutPointer[Scalar[W], MutAnyOrigin]) raises:
     """The same points into the device words at dst: uploads the table, enqueues, synchronizes (the table buffer
     is the call's own)."""
     qmc_table_check(kind, d, table_words)
@@ -368,7 +383,7 @@ def qmc_fill_words_device(ctx: DeviceContext, kind: Int, d: Int, table: Int, tab
     var src = QmcWP(unsafe_from_address=table)
     ctx.enqueue_copy(dst_buf=dev_table, src_ptr=src)
     var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
-    ctx.enqueue_function[qmc_kernel](
+    ctx.enqueue_function[qmc_kernel[W]](
         dst, tp, Int32(kind), Int32(d), first.cast[DType.int64](), Int64(count),
         grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
     )
@@ -376,13 +391,15 @@ def qmc_fill_words_device(ctx: DeviceContext, kind: Int, d: Int, table: Int, tab
     _ = dev_table^
 
 
-def qmc_fill_host(t: QmcTable, first: UInt64, n: Int, dst: MutPointer[Float32, MutUntrackedOrigin]) raises:
+def qmc_fill_host[W: DType = DType.float32](t: QmcTable, first: UInt64, n: Int,
+                                            dst: MutPointer[Scalar[W], MutUntrackedOrigin]) raises:
     """Points `first .. first + n - 1` of the table's sequence into dst (row-major, n x d), host cores."""
-    qmc_fill_words_host(t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
+    qmc_fill_words_host[W](t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
     _ = len(t.words)
 
 
-def qmc_fill_device(ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int, dst: QmcF32P) raises:
+def qmc_fill_device[W: DType = DType.float32](ctx: DeviceContext, t: QmcTable, first: UInt64, n: Int,
+                                              dst: MutPointer[Scalar[W], MutAnyOrigin]) raises:
     """The same on the device (uploads the table, enqueues, synchronizes)."""
-    qmc_fill_words_device(ctx, t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
+    qmc_fill_words_device[W](ctx, t.kind, t.d, Int(t.words.unsafe_ptr()), len(t.words), t.limit, first, n, dst)
     _ = len(t.words)

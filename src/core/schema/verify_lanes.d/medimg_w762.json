@@ -1,0 +1,16 @@
+{"source": "lane w762 (2026-12-23): medimg's surface distances over whole-number squares (medimg/plan.mojo MiSquares, image/ndi_distance.mojo ndi_envelope_line). Every answer is worked by hand, no reference run. The fault arms that must make these answers WRONG: tools/identity_lanes/coverage_sabotage.tsv rows coverage-medimg-edt-line and w762-medimg-weights.",
+ "lanes": [
+  {"lane": "identity.fn-medimg-hausdorff-long-line", "old_case": "lane w762: a line of 11600 elements", "profile": "identity",
+   "note": "Two equal masks, every odd element of a line of 11600: every element of the masks is its own nearest, so the distance is 0. With the meeting points of the parabolas in float32 it was 2: above 11585 (2^27 squared) a square is rounded to a multiple of 16, down by 1 for 11593 and up by 7 for 11595, so the point between them came out as 11596 for 11594 and 11595 took 11593 as its nearest. Fault arm coverage-medimg-edt-line (each parabola begins one element late): 2 for 0: WRONG.",
+   "function": "medimg.compute_hausdorff_distance", "values": [{"key": "include_background", "kind": "bool", "integer": 1}],
+   "arrays": [{"key": "y_pred", "dtype": "U8", "shape": [1, 1, 11600], "gen": "mod", "k": 2}, {"key": "y", "dtype": "U8", "shape": [1, 1, 11600], "gen": "mod", "k": 2}],
+   "expect": [{"name": "out", "values": [0.0], "tolerance": 0, "dtype": "F32", "shape": [1, 1]}],
+   "expect_source": "worked by hand: a set is 0 from itself"},
+  {"lane": "identity.fn-medimg-hausdorff-two-spacings", "old_case": "lane w762: spacings whose squares share no power of two", "profile": "identity",
+   "note": "One element each, (0, 0) and (1, 1), spacing (0.7, 3): sqrt(0.49 + 9) = 3.08058436; the squares are held as 61-bit whole numbers. Fault arm w762-medimg-weights: half of it: WRONG.",
+   "function": "medimg.compute_hausdorff_distance", "values": [{"key": "include_background", "kind": "bool", "integer": 1}, {"key": "spacing", "kind": "numbers", "tuple": [0.7, 3.0]}],
+   "arrays": [{"key": "y_pred", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 2, 2], "data": [1, 0, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 4, "shape": [1, 1, 2, 2], "data": [0, 0, 0, 1]}],
+   "expect": [{"name": "out", "values": [3.0805843601], "tolerance": 3e-7, "dtype": "F32", "shape": [1, 1]}],
+   "expect_source": "worked by hand: sqrt(9.49), within one unit of float32"}
+ ]
+}

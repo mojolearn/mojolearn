@@ -84,7 +84,7 @@ def window_check(spec: WinSpec, length: Int, call_sym: Bool) raises:
     var sym = spec.sym_for(call_sym)
     if length < 0:
         raise Error("ValueError: Window length M must be a non-negative integer")
-    if length > 1 and spec.code == WIN_EXPONENTIAL and sym and spec.count >= 1 and not spec.center_none:
+    if spec.code == WIN_EXPONENTIAL and sym and spec.count >= 1 and not spec.center_none:
         raise Error("ValueError: If sym==True, center must be None.")
     if length > 1 and spec.code == WIN_DPSS:
         # scipy.signal.windows.dpss's refusals, its order (after `_len_guards`, before `_extend`; lane new-signal)

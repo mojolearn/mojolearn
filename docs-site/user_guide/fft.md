@@ -71,4 +71,7 @@ The `AFNO2D` layer, which mixes tokens in the Fourier domain, is on
 ## Devices and reproducibility
 
 Every function takes `device=None`, `"gpu"` or `"cpu"`. In `identical` mode, Mojolearn returns the same
-bits on Apple, NVIDIA and AMD GPUs. Results agree with `numpy.fft` to float32 rounding.
+bits on Apple, NVIDIA and AMD GPUs. Results agree with `numpy.fft` to float32 rounding. The
+cosine and sine transforms state their error: as a root mean square over a line, at most `(4 log2(L) + 6) eps` of the
+line's own, with `eps = 2**-23` and `L` the length of the transform inside (`n` for the usual type 2), or
+`(6 log2(L) + 24) eps` when `L` has a prime factor above 5.

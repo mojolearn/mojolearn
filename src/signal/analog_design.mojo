@@ -450,24 +450,29 @@ struct TfForm(Movable):
         self.a = a^
 
 
-def _powi(x: Float64, n: Int) -> Float64:
+def _powers(x: Float64, n: Int) -> List[Float64]:
+    """x^0 .. x^n, each the one before times x."""
+    var made = List[Float64](capacity=n + 1)
     var v = Float64(1.0)
-    for _ in range(n):  # small-loop(the power: at most the order)
+    made.append(v)
+    for _ in range(n):  # small-loop(the powers: at most the order)
         v = m64(v, x)
-    return v
+        made.append(v)
+    return made^
 
 
 def tf_lowpass(b: List[Float64], a: List[Float64], wo: Float64) -> TfForm:
     """lp2lp before its normalize: the coefficient of s^k over wo^k, times wo to the denominator's degree."""
     var d = len(a)
     var n = len(b)
-    var top = d - 1
+    var power = _powers(wo, max(n, d))
+    var top = power[d - 1]
     var nb = List[Float64]()
     var na = List[Float64]()
     for i in range(n):  # small-loop(the coefficients)
-        nb.append(m64(b[i], _powi(wo, top)) / _powi(wo, n - 1 - i))
+        nb.append(m64(b[i], top) / power[n - 1 - i])
     for i in range(d):  # small-loop(the coefficients)
-        na.append(m64(a[i], _powi(wo, top)) / _powi(wo, d - 1 - i))
+        na.append(m64(a[i], top) / power[d - 1 - i])
     return TfForm(nb^, na^)
 
 
@@ -476,18 +481,12 @@ def tf_highpass(b: List[Float64], a: List[Float64], wo: Float64) -> TfForm:
     var m = max(len(a), len(b))
     var nb = List[Float64](length=m, fill=Float64(0))
     var na = List[Float64](length=m, fill=Float64(0))
+    var power = _powers(wo, m)
     for i in range(len(b)):  # small-loop(the coefficients)
-        nb[i] = m64(b[len(b) - 1 - i], _powi(wo, i))
+        nb[i] = m64(b[len(b) - 1 - i], power[i])
     for i in range(len(a)):  # small-loop(the coefficients)
-        na[i] = m64(a[len(a) - 1 - i], _powi(wo, i))
+        na[i] = m64(a[len(a) - 1 - i], power[i])
     return TfForm(nb^, na^)
-
-
-def _choose(n: Int, k: Int) -> Float64:
-    var v = Float64(1.0)
-    for i in range(k):  # small-loop(at most the order; exact while below 2^53)
-        v = floor(m64(v, Float64(n - i)) / Float64(i + 1) + 0.5)
-    return v
 
 
 def _band_side(c: List[Float64], m: Int, wo: Float64, bw: Float64, stop: Bool) -> List[Float64]:
@@ -495,14 +494,17 @@ def _band_side(c: List[Float64], m: Int, wo: Float64, bw: Float64, stop: Bool) -
     var degree = len(c) - 1
     var length = 2 * m if stop else degree + m
     var made = List[Float64](length=length + 1, fill=Float64(0))
-    var square = m64(wo, wo)
+    var square = _powers(m64(wo, wo), m)
+    var width = _powers(bw, m)
     for i in range(degree + 1):  # small-loop(the coefficients)
         var powers = m - i if stop else i
+        var choose = Float64(1.0)  # powers over k: exact while below 2^53
         for k in range(powers + 1):  # small-loop(a power's binomial terms)
             var j = i + 2 * k if stop else m - i + 2 * k
-            var term = m64(m64(_choose(powers, k), c[degree - i]), _powi(square, powers - k))
-            term = m64(term, _powi(bw, i)) if stop else term / _powi(bw, i)
+            var term = m64(m64(choose, c[degree - i]), square[powers - k])
+            term = m64(term, width[i]) if stop else term / width[i]
             made[length - j] += term
+            choose = floor(m64(choose, Float64(powers - k)) / Float64(k + 1) + 0.5)
     return made^
 
 
@@ -567,15 +569,34 @@ struct OrderChoice(Movable):
         self.zero_order = False
 
 
-def _order_real(kind: Int, nat: Float64, gpass: Float64, gstop: Float64) -> Float64:
+struct _Losses(ImplicitlyCopyable, Movable):
+    """What the order takes from the two losses alone, made once for a search over frequencies."""
+    var kind: Int
+    var above: Float64
+    var below: Float64
+
+    def __init__(out self, kind: Int, gpass: Float64, gstop: Float64):
+        var loss = pow10m1(0.1 * gpass)
+        var stop = pow10m1(0.1 * gstop)
+        self.kind = kind
+        self.below = Float64(1)
+        if kind == FT_BUTTER:
+            self.above = log64(stop / loss)
+        elif kind == FT_ELLIP:
+            self.above = ellipk_c(loss / stop)
+            self.below = ellipk_c(1.0 - loss / stop)
+        else:
+            self.above = acosh64(sqrt(stop / loss))
+
+
+def _order_real(g: _Losses, nat: Float64) -> Float64:
     """The order, before it is rounded up, for the stopband's nearest prototype frequency `nat`."""
-    if kind == FT_BUTTER:
-        return log64(pow10m1(0.1 * gstop) / pow10m1(0.1 * gpass)) / (2.0 * log64(nat))
-    if kind == FT_ELLIP:
-        var arg1 = pow10m1(0.1 * gpass) / pow10m1(0.1 * gstop)
+    if g.kind == FT_BUTTER:
+        return g.above / (2.0 * log64(nat))
+    if g.kind == FT_ELLIP:
         var arg0 = 1.0 / m64(nat, nat)
-        return m64(ellipk_c(1.0 - arg0), ellipk_c(arg1)) / m64(ellipk_c(arg0), ellipk_c(1.0 - arg1))
-    return acosh64(sqrt(pow10m1(0.1 * gstop) / pow10m1(0.1 * gpass))) / acosh64(nat)
+        return m64(ellipk_c(1.0 - arg0), g.above) / m64(ellipk_c(arg0), g.below)
+    return g.above / acosh64(nat)
 
 
 def _stop_nat(p0: Float64, p1: Float64, stop: List[Float64]) -> Float64:
@@ -586,8 +607,8 @@ def _stop_nat(p0: Float64, p1: Float64, stop: List[Float64]) -> Float64:
     return worst
 
 
-def _stop_edge(kind: Int, which: Int, lo_in: Float64, hi_in: Float64, passb: List[Float64], stop: List[Float64],
-               gpass: Float64, gstop: Float64) -> Float64:
+def _stop_edge(g: _Losses, which: Int, lo_in: Float64, hi_in: Float64, passb: List[Float64],
+               stop: List[Float64]) -> Float64:
     """The passband edge of least order in [lo, hi] (module note)."""
     comptime golden = Float64(0.6180339887498949)
     var lo = lo_in
@@ -595,9 +616,8 @@ def _stop_edge(kind: Int, which: Int, lo_in: Float64, hi_in: Float64, passb: Lis
     var x1 = hi - m64(golden, hi - lo)
     var x2 = lo + m64(golden, hi - lo)
 
-    def order_at(x: Float64) {imm kind, imm which, imm passb, imm stop, imm gpass, imm gstop} -> Float64:
-        var nat = _stop_nat(x, passb[1], stop) if which == 0 else _stop_nat(passb[0], x, stop)
-        return _order_real(kind, nat, gpass, gstop)
+    def order_at(x: Float64) {imm g, imm which, imm passb, imm stop} -> Float64:
+        return _order_real(g, _stop_nat(x, passb[1], stop) if which == 0 else _stop_nat(passb[0], x, stop))
 
     var f1 = order_at(x1)
     var f2 = order_at(x2)
@@ -638,6 +658,7 @@ def iir_order(kind: Int, wp_in: List[Float64], ws_in: List[Float64], gpass: Floa
         var s = 2.0 * ws_in[i] / fs if has_fs else ws_in[i]
         passb.append(p if analog else tan_half(p))
         stop.append(s if analog else tan_half(s))
+    var losses = _Losses(kind, gpass, gstop)
     var form = 2 * (len(wp_in) - 1) + 1 + (1 if wp_in[0] >= ws_in[0] else 0)
     var nat: Float64
     if form == 1:
@@ -645,9 +666,9 @@ def iir_order(kind: Int, wp_in: List[Float64], ws_in: List[Float64], gpass: Floa
     elif form == 2:
         nat = abs(passb[0] / stop[0])
     elif form == 3:
-        var e0 = _stop_edge(kind, 0, passb[0], stop[0] - 1e-12, passb, stop, gpass, gstop)
+        var e0 = _stop_edge(losses, 0, passb[0], stop[0] - 1e-12, passb, stop)
         # each edge is chosen beside the other one given, as SciPy does
-        var e1 = _stop_edge(kind, 1, stop[1] + 1e-12, passb[1], passb, stop, gpass, gstop)
+        var e1 = _stop_edge(losses, 1, stop[1] + 1e-12, passb[1], passb, stop)
         passb = [e0, e1]
         nat = _stop_nat(e0, e1, stop)
     else:
@@ -656,7 +677,7 @@ def iir_order(kind: Int, wp_in: List[Float64], ws_in: List[Float64], gpass: Floa
             var v = abs((m64(stop[i], stop[i]) - m64(passb[0], passb[1])) / m64(stop[i], passb[0] - passb[1]))
             nat = v if i == 0 else min(nat, v)
     var found = OrderChoice()
-    var real = _order_real(kind, nat, gpass, gstop)
+    var real = _order_real(losses, nat)
     if real != real or real > 1e9:
         raise Error("ValueError: mojolearn.signal: no filter order meets the given wp, ws, gpass and gstop")
     found.order = Int(ceil(real))

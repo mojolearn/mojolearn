@@ -10,6 +10,7 @@ The request's own words (image/ndi_admit.mojo): array 0 the input (float64), 1 t
 ints 0 max_label or ignore_value, 1 whether ignore_value is given."""
 from core.d64_words import dv
 from core.fn_entry_kit import FN_I64, FnArray, FnF32Ptr, FnF64Ptr, FnResult
+from core.host_ran import host_ran_text
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultNesting
 from image.host.ndi_objects_host import NdiObjectsHost, NdiValuesHost
@@ -224,8 +225,7 @@ def ndi_watershed_call[DEVICE: Bool](r: NdiRequest, where: String) raises -> Int
         for t in range(n):  # PACK: the answer
             dst[t] = labels[t]
         comptime if DEVICE:
-            # the words of every such notice (AGENTS.md part 2 "a GPU request is never silently served on the CPU")
-            result.notice(MEMBER_NOTICE_CATEGORY_USER, "mojolearn ndimage.watershed_ift: the flood ran on the CPU for "
-                          + "this GPU request: the marker an element takes depends on the order the queue took every "
-                          + "element before it")
+            result.notice(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(
+                "ndimage.watershed_ift", "the flood",
+                "the marker an element takes depends on the order the queue took every element before it"))
     return result.mint()

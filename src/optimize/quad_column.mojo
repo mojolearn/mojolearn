@@ -6,9 +6,9 @@ sample generators' (randstreams/datasets_column.mojo). `QuadHost` (optimize/host
 across the host's cores, `QuadDevice` (optimize/device_quad.mojo) one GPU thread a unit; the unit is one function
 (optimize/quad_cells.mojo `quad_cell`).
 
-A column holds the programs' plans (put once, by its construction), the work words, the points of a sample and the
-words an evaluation needs. A driver keeps what every round reads (a rule, the elements' words) in front of what a round
-writes, so a longer round moves nothing the next one still needs."""
+A column holds the programs' plans in 64-bit words (usermodel/lower.mojo `um_widen_plan`; put once, by its construction),
+the work words, the points of a sample and the words an evaluation needs. A driver keeps what every round reads (a rule,
+the elements' words) in front of what a round writes, so a longer round moves nothing the next one still needs."""
 from optimize.quad_words import QuadArgs
 from randstreams.qmc import QmcTable
 
@@ -20,7 +20,7 @@ comptime QUAD_MOST_VALUES = 64 * 1024 * 1024
 
 
 trait QuadColumn(Movable):
-    def __init__(out self, var plans: List[Float32]) raises:
+    def __init__(out self, var plans: List[UInt64]) raises:
         """A column over the programs, their plans one after another."""
         ...
 
@@ -41,7 +41,7 @@ trait QuadColumn(Movable):
         ...
 
     def run[CELL: Int](mut self, units: Int, slots: Int, work: Int, a: QuadArgs) raises:
-        """The units of the launch CELL; `slots` the float32 words one of its evaluations holds (0: it makes none),
+        """The units of the launch CELL; `slots` the 64-bit words one of its evaluations holds (0: it makes none),
         `work` a unit's operations (it sizes the host's tasks)."""
         ...
 

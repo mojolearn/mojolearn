@@ -1,0 +1,10 @@
+--- a/optimize/quad_adaptive.mojo
++++ b/optimize/quad_adaptive.mojo
+@@ -1104,7 +1104,6 @@
+             going = going or not (met or (least and r.error[e] <= qp_mul(10.0 * QP_EPS, size[e])))
+             broken = broken or not (abs(r.value[e]) <= QP_HUGE)
+         if most >= 0 and r.subdivisions >= max(most, 1):  # scipy's last cut: 'not_converged' whatever it left
+-            r.converged = False
+             break
+         if broken or not going:
+             break

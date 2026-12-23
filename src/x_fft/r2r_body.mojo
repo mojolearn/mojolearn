@@ -22,6 +22,14 @@ ARITHMETIC. The words before and after the pass are float64 words (core/d64_word
 signal/design_words.mojo `dcos_sin`, the FFT family's twiddle rule over words), each published value rounded once to
 float32: the scale (`norm`), the factor 2 and the orthogonal ends enter before that one rounding. The pass is float32.
 
+ERROR BOUND (stated, not a measurement; e = 2^-23, sizes root mean square over a line). The pass of length L is within
+(4 S + 1) e / 2 of its own size after S stages (x_fft/fft_plan.mojo), S <= log2 L, so within (2 log2 L + 1/2) e; of a
+length with a prime factor above 5, three passes of a power of two below 4 L and two products, within (3 log2 L + 10) e.
+The steps around it are exact but for one rounding before and one after, e / 2 each. An answer is read from part of a
+pass (half a spectrum, or the first N of 2 N terms), whose size is at least half of what the pass's error is measured
+against: twice the sum, (4 log2 L + 6) e and (6 log2 L + 24) e. The Hankel transform without a bias is two passes around
+factors of size 1: (8 log2 N + 12) e, or (12 log2 N + 48) e.
+
 THE HANKEL TRANSFORM (scipy.fft.fht: Hamilton's FFTLog): the input times exp(+-bias (j - j_c) dln), rfft, times
 u_m = exp(loggamma(xp + i y_m) - loggamma(xm - i y_m) ...) (`hankel_coefficient`), the inverse transform, read backwards
 and biased. log Gamma of a complex argument with a positive imaginary part is Stirling's series past Re z = 16, reached by
@@ -35,12 +43,12 @@ from core.d64_words import (
 )
 from core.d64_math import D64_PI
 from core.special_elem_d64 import sx_sincos
-from signal.design_words import CW, cw_add, cw_div, cw_mul, cw_sub, dcos_sin
+from signal.design_words import CW, DW, cw_add, cw_div, cw_mul, cw_sub, dcos_sin
 from x_fft.fft_body import FftPtr
 
 #: the largest finite float64 word
 comptime _LARGEST = UInt64(0x7FEFFFFFFFFFFFFF)
-comptime R2R_SQRT2 =bitcast[DType.uint64](Float64(1.4142135623730951))
+comptime R2R_SQRT2 = bitcast[DType.uint64](Float64(1.4142135623730951))
 comptime R2R_SQRT_HALF = bitcast[DType.uint64](Float64(0.7071067811865476))
 
 
@@ -313,18 +321,18 @@ def hankel_bias(j: Int, n: Int, rate: D64, shift: D64) -> D64:
 
 
 @always_inline
-def hankel_start(src: FftPtr, dst: FftPtr, e: Int, n: Int, rate: D64, shift: D64):
-    """Element e of the lines, biased."""
-    dst.unsafe_store(e, dto_f32(dmul(dfrom_f32(src.unsafe_load(e)), hankel_bias(e % n, n, rate, shift))))
+def hankel_start(src: FftPtr, dst: FftPtr, e: Int, n: Int, weights: DW):
+    """Element e of the lines, biased by its place's weight (`hankel_bias`, one table for every line)."""
+    dst.unsafe_store(e, dto_f32(dmul(dfrom_f32(src.unsafe_load(e)), weights.unsafe_load(e % n))))
 
 
 @always_inline
-def hankel_finish(back: FftPtr, dst: FftPtr, e: Int, n: Int, biased: Bool, rate: D64, shift: D64):
+def hankel_finish(back: FftPtr, dst: FftPtr, e: Int, n: Int, biased: Bool, weights: DW):
     """Element e of the answer: the inverse transform's line read backwards, biased."""
     var j = e % n
     var v = dfrom_f32(back.unsafe_load(e - j + n - 1 - j))
     if biased:
-        v = dmul(v, hankel_bias(j, n, rate, shift))
+        v = dmul(v, weights.unsafe_load(j))
     dst.unsafe_store(e, dto_f32(dcanon(v)))
 
 

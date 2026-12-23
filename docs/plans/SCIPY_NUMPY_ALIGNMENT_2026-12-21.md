@@ -411,6 +411,18 @@ degenerate case's vertex and leave the optimum.
   - `watershed_ift` tests a neighbour's place on every axis, so no element is reached across the end of a row.
   Not defects, forms: `find_objects` answers arrays of (start, stop) for slices and no row for None; float32 arithmetic in
   the filters.
+- Tie orders (lane w762, 2026-12-23; `SP` signal/_peak_finding.py, ndimage/_morphology.py, ndimage/_measurements.py read).
+  Each is one fixed rule, the same on every machine. "Ours": SciPy's documentation and Python code name no order and its
+  compiled code decides, so agreement with SciPy at a tie is not claimed.
+  - `distance_transform_edt` indices: tie order: ours. The first zero along the last axis, of those the first along the
+    axis before it, and so on. The indices printed in SciPy's docstring agree at each of their ties.
+  - `distance_transform_bf` indices: tie order: ours. The last zero in row-major order.
+  - `distance_transform_cdt` indices: SciPy's Python code gives the two passes and each element's start at its own number;
+    which of several equal neighbours a pass keeps, the first in the structure's row-major order: tie order: ours.
+  - `watershed_ift`: SciPy's documentation puts negative markers after the others; among elements of one cost, positive
+    markers' last in first out, negative ones' first in first out: tie order: ours.
+  - `find_peaks` with `distance`: SciPy documents that smaller peaks are removed first; of two peaks of one height the later
+    is kept: tie order: ours. A flat peak is its middle sample, rounded down, as SciPy documents.
 - Sign conventions: `qr`'s R diagonal non-negative (`S linalg.json:255`), `svd`'s sign rule (`:363`), `eigh` and
   `eigh_tridiagonal` eigenvectors with their largest entry positive (`:280`, `:438`); valid factorizations, other signs
   than LAPACK's.
@@ -431,9 +443,11 @@ degenerate case's vertex and leave the optimum.
   docstring, which is what runs here; `solve_bvp` may answer `status` 0 with a residual that is NaN (every comparison
   with it is false), where this one answers 2; QUADPACK's qelg leaves its mark in the table's last place when three sums
   agree, so a later sum would be extrapolated against 1.8e308.
-- `scipy.integrate` over float32 programs: an integration ends at the rounding of the values and says so (`quad`'s
-  roundoff message, `quad_vec`'s status 2, `cubature`'s 'not_converged'), which SciPy's default tolerances, made for
-  float64, always reach. `odeint` runs `solve_ivp`'s BDF, not LSODA.
+- `scipy.integrate`: the quadrature functions and `solve_bvp` evaluate their programs in 64-bit words (lane w763), so the
+  default tolerances are met as SciPy's are; a number written in a program keeps its float64 digits and `qmc_quad`'s
+  points are float64 (lane w763a). `cubature` answers 'not_converged' at once where only rounding is left (an integral of
+  0 with `atol=0`), where SciPy cuts its 10000 times first and answers the same. `odeint` runs
+  `solve_ivp`'s BDF, not LSODA.
 
 ## (c) Agent tasks, lane-sized, no two editing one file
 
