@@ -1,12 +1,12 @@
 diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
 --- a/optimize/quad_cells.mojo
 +++ b/optimize/quad_cells.mojo
-@@ -153,7 +153,7 @@
+@@ -150,7 +150,7 @@
      var d = a.i2
      var box = w + a.i0
      for i in range(d):  # the variables
--        scr[i] = sd_round_f32(dadd(dmul(dfrom_f32(x[u * d + i]), box[d + i]), box[i]))
-+        scr[i] = sd_round_f32(dadd(dfrom_f32(x[u * d + i]), box[i]))  # SABOTAGE (w751-sample-width-ignored)
+-        scr[i] = dadd(dmul(dfrom_f32(x[u * d + i]), box[d + i]), box[i])
++        scr[i] = dadd(dfrom_f32(x[u * d + i]), box[i])  # SABOTAGE (w751-sample-width-ignored)
      _load_tail(scr, d, box + 2 * d, a.i3)
      var pl = plan + a.i9
      um_forward(pl, scr)
