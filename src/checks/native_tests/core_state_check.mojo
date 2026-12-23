@@ -53,6 +53,7 @@ from core.member_host_door import MemberNamed
 from core.member_host_params import member_host_class
 from core.member_schema_state import MemberSchemaRecord
 from core.member_meta_archive import meta_state_bytes, meta_state_load, meta_clone, STATE_BLOB_FORMAT
+from core.member_meta_archive import state_blob_checksum, STATE_BLOB_LEAST  # lane w776: the blob's checksum
 from core.member_meta_archive import (
     _Head, _Reader, _Writer, _class_counts_held, _folds_whole, _foreign_inside, _labels_whole, _read_settings, _words_own_memory,
     META_FOREIGN_DEPTH_CAP, META_ARCHIVE_FORMAT, META_ARCHIVE_VERSION, _open_file, _close_file, meta_archive_load,
@@ -131,6 +132,16 @@ def _refused(blob: List[UInt8], expected: String, words: String) raises:
         said = String(error)
     require(failed, "the restore was not refused (expected '" + words + "')")
     require(said.find(words) >= 0, "the refusal says '" + said + "', not '" + words + "'")
+
+
+def _reseal(mut blob: List[UInt8]) raises:
+    """The blob's checksum word (bytes 32 .. 39) made that of its bytes as they are now, so what is behind the checksum
+    reads the damage; a blob too short to hold one is left as it is."""
+    if len(blob) < STATE_BLOB_LEAST:
+        return
+    var checksum = state_blob_checksum(Int(blob.unsafe_ptr()), len(blob))
+    for k in range(8):  # small-loop(the word's bytes, little-endian)
+        blob[32 + k] = UInt8((checksum >> (8 * k)) & 255)
 
 
 def _fitted_bayesian_ridge() raises -> Int:
@@ -232,7 +243,9 @@ def test_settings_blob_round_trips_unfitted() raises:
                 + String(_value_of(back, String("alpha")).number))
         _refused(blob, String("Lasso"), String("TypeError: the model file holds a Ridge, not a Lasso"))
         var other = blob.copy()
-        other[40] = other[40] ^ UInt8(1)  # the schema hash word (bytes 40 .. 47)
+        other[48] = other[48] ^ UInt8(1)  # the schema hash word (bytes 48 .. 55), the checksum left as it was
+        _refused(other, String(""), String("does not match its checksum"))
+        _reseal(other)  # and as another library's save writes it: whole, and of another schema
         _refused(other, String(""), String("fit it again"))
         var short = List[UInt8]()
         for k in range(40):
@@ -317,7 +330,9 @@ def test_clone_of_a_model_file_keeps_its_text() raises:
 
 def test_damaged_blobs_answer_or_refuse() raises:
     """Every damaged copy of a fitted state's blob (checks/native_tests/damaged_bytes.mojo; half of the damage in the head
-    and the settings) loads or is refused in words, never a crash. In order: every load makes a state in the one table."""
+    and the settings) is refused, unless the damage left it as it was (`damaged_cases`), and the same copy with the
+    checksum of its damaged bytes (`_reseal`) loads or is refused in words, never a crash. In order: every load makes a
+    state in the one table."""
     var br = _fitted_bayesian_ridge()
     var blob = List[UInt8]()
     try:
@@ -329,6 +344,19 @@ def test_damaged_blobs_answer_or_refuse() raises:
     var loaded = 0
     for k in range(len(cases)):  # serial: the loads share the process's state table
         var back = 0
+        var changed = len(cases[k]) != len(blob)
+        for b in range(0 if changed else len(blob)):  # small-loop(one blob's bytes)
+            changed = changed or cases[k][b] != blob[b]
+        if changed:
+            var taken = True
+            try:
+                back = _restore(cases[k], String(""))
+            except:
+                taken = False
+            if taken:
+                member_state_free(member_state_find(back)[].family, back)
+            require(not taken, "damaged blob " + String(k) + " loaded: its checksum was not compared")
+        _reseal(cases[k])
         try:
             back = _restore(cases[k], String(""))
         except:
@@ -446,6 +474,52 @@ def test_hostile_saved_values_are_refused() raises:
             said = String(error)
         require(said.find(words[which]) >= 0, "hostile input " + String(which) + ": '" + said + "', not '" + words[which]
                 + "'")
+
+
+def test_words_behind_the_checksum_are_refused() raises:
+    """Each word of a state blob's own envelope set to a value no save writes, the blob sealed again (`_reseal`), is
+    refused in its own words: the checksum catches damage, these the bytes of a writer that is not this library's. The
+    blob is a RadiusNeighborsClassifier's, fitted on codes 0, 0, 1 of the labels 3 and 7: after the tag (16) the version,
+    the length, the checksum (32), the interface version (40), the schema (48), the class name's count (56) and its 25
+    bytes in 32 (64), the fitted mark (96), the device (104), y's rank mark (112) and dtype (120), the feature names'
+    count (128, none) and convention (136), the copied mark (144), the inner bytes' count (152), the inner file from 160
+    with its version at 176; the newest values mark is the last word."""
+    var x: List[Float32] = [0.0, 1.0, 10.0]
+    var y: List[Int32] = [0, 0, 1]
+    var knc = member_state_new_named(schema_find(String("RadiusNeighborsClassifier")), List[String](),
+                                     List[SchemaValue]())
+    var blob = List[UInt8]()
+    try:
+        var entry = member_state_find(knc)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 3, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 3, 1, MEMBER_I32)
+        fit.classes = 2
+        member_state_fit(entry, fit, 0, 3, 1, List[String](), List[SchemaValue]())
+        var words: List[UInt64] = [3, 7]
+        entry[].record.keep_labels(MemberLabels(MEMBER_I64, words^))
+        entry[].record.y_dtype = MEMBER_I64
+        blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+    finally:
+        member_state_free(member_state_find(knc)[].family, knc)
+        _ = len(x)
+        _ = len(y)
+    var whole = _restore(blob, String("RadiusNeighborsClassifier"))
+    member_state_free(member_state_find(whole)[].family, whole)
+    var last = len(blob) - 8
+    var huge = 1 << 40
+    var at: List[Int] = [40, 56, 64, 96, 104, 112, 120, 120, 128, 136, 144, 152, 160, 176, last, last]
+    var value: List[Int] = [_ABI + 1, huge, 0, 5, 10, 3, 5, -2, huge, 2, 2, huge, 0, 4, 4, 1]
+    var said: List[String] = ["fit it again", "the class counts", "and holds a RadiusNeighborsClassifier", "the fitted mark",
+        "names device 10", "the y rank mark", "y dtype word 5", "y dtype word -2", "the feature names counts",
+        "the convention word 2", "the copied input mark", "the inner bytes counts", "not a ZIP archive",
+        "mojolearn-meta-1 version 4", "the newest values mark is 4", "a class name needs 8 bytes"]
+    for which in range(len(at)):  # a few small loads, in order: they share the process's state table
+        var other = blob.copy()
+        for k in range(8):  # small-loop(the word's bytes, little-endian)
+            other[at[which] + k] = UInt8((value[which] >> (8 * k)) & 255)
+        _reseal(other)
+        _refused(other, String(""), said[which])
 
 
 def _two_outputs(which: Int) raises -> Int:

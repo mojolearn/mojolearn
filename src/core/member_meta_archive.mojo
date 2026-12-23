@@ -159,6 +159,7 @@ memcpy.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.nan_canon import nan_canon_words  # 2026-12-17: a saved float block's NaN words, the one word
+from core.native_archive_write import archive_crc32, archive_zlib  # lane w776: the state blob's checksum
 from std.os import getenv  # audit verify-parts K6: MOJOLEARN_VERIFY_TRACE on `_save_template`'s refusal path
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes,
@@ -251,7 +252,11 @@ from core.seam_verify import seam_meta_iterimp_steps, seam_meta_iterimp_nested_p
 comptime META_ARCHIVE_FORMAT = "mojolearn-meta-1"
 #: (lane core-state) THE STATE BLOB's tag (its first 16 bytes) and version: `meta_state_bytes` / `meta_state_load`
 comptime STATE_BLOB_FORMAT = "mojolearn-state1"
-comptime STATE_BLOB_VERSION = 2
+comptime STATE_BLOB_VERSION = 3
+#: (lane w776, version 3) where the checksummed bytes start (after the tag, the version, the length and the checksum),
+#: and the fewest bytes a blob holds
+comptime STATE_BLOB_SUM_FROM = 40
+comptime STATE_BLOB_LEAST = 88
 #: (lane w64-r-setparams) the state blob's newest-values mark after its inner bytes (`meta_state_bytes`): none; the
 #: record's own named values (a fitted state saved in its class's own model file); a waiting replacement's values
 comptime STATE_VALUES_NONE = 0
@@ -435,7 +440,8 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     Julia's SavedState, Go's Save, Rust's "MOJOLEARN-RS-STATE-1", C++'s, R's and MATLAB's save_state; now ONE core
     format every adapter passes as bytes). Format "mojolearn-state1" (STATE_BLOB_FORMAT, module note of this section):
 
-      16 ASCII bytes "mojolearn-state1" | int64 version 2 | int64 the blob's byte length | int64 C API version
+      16 ASCII bytes "mojolearn-state1" | int64 version 3 | int64 the blob's byte length | (version 3, lane w776) int64
+      the CRC-32 of every byte after this word (`state_blob_checksum`) | int64 C API version
       | int64 schema hash | TEXT class (mojolearn_estimator_class's) | int64 fitted (1, 0) | int64 device word
       (ARCHIVE_DEVICE_*: the state's own `device` setting) | the fit's record words: int64 y was a matrix, int64 y's
       dtype, TEXTS feature names, int64 their convention, int64 the input was copied | RAW inner bytes
@@ -465,6 +471,7 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
         inner = meta_settings_save(plan, record, state)
     var w = _Writer()
     var total_at = _open_file(w, String(STATE_BLOB_FORMAT), STATE_BLOB_VERSION)
+    w.word(0)  # version 3: the checksum's word (at STATE_BLOB_SUM_FROM - 8), filled in at the end
     w.word(abi)
     w.word(schema_hash())
     w.text(member_host_class(record))
@@ -525,13 +532,24 @@ def meta_state_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, a
     except:
         values_mark = STATE_VALUES_NONE
     w.word(values_mark)
-    if values_mark != STATE_VALUES_NONE and len(tail.bytes) > 0:
-        var at = len(w.bytes)
-        w.bytes.resize(at + len(tail.bytes), UInt8(0))
-        unsafe_memcpy(dest=_BytePtr(unsafe_from_address=Int(w.bytes.unsafe_ptr()) + at),
-                      src=_BytePtr(unsafe_from_address=Int(tail.bytes.unsafe_ptr())), count=len(tail.bytes))
-    _ = tail  # read by the copy above: alive past it (AGENTS.md part 6)
+    if values_mark != STATE_VALUES_NONE:
+        var written = List[UInt8]()
+        swap(written, tail.bytes)
+        w.bytes.extend(written^)
+    # version 3 (lane w776): the checksum of every byte after its own word, once per save (the two words before it, the
+    # version and the length, are checked by themselves at the load)
+    var checksum = state_blob_checksum(Int(w.bytes.unsafe_ptr()), len(w.bytes))
+    w.patch(total_at + 8, UInt64(checksum))
     return _close_file(w, total_at)
+
+
+def state_blob_checksum(bytes: Int, length: Int) raises -> Int:
+    """The checksum a state blob carries (version 3, lane w776): the CRC-32 (core/native_archive_write.mojo
+    `archive_crc32`, the one a model file's members carry) of the bytes from STATE_BLOB_SUM_FROM to the end. Any single
+    changed byte, word or burst of at most 32 bits changes it. Written once per save, compared once per load, before
+    anything of the blob is read or made; never per read of the state. One serial pass by its nature (each step of the
+    CRC reads the one before), in the system's zlib; `length` is at least STATE_BLOB_LEAST."""
+    return Int(archive_crc32(archive_zlib(), UInt32(0), bytes + STATE_BLOB_SUM_FROM, length - STATE_BLOB_SUM_FROM))
 
 
 def _open_file(mut w: _Writer, tag: String, version: Int) -> Int:
@@ -580,25 +598,32 @@ def meta_state_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     return n
 
 
-def meta_state_class(bytes: Int, length: Int) raises -> String:
-    """THE CLASS A STATE BLOB HOLDS (lane core-forms, R15; was Rust's SavedState framing and its Go / C++ twins: the class
-    name written before the blob so the reader knew what to restore into): read from the blob's own header (the class
-    `meta_state_load` reads), nothing made, nothing checked past the class. Refused in the same words as a load for
-    bytes that are no blob. Once per ask."""
-    if bytes == 0 or length < 80 or not _state_tagged(bytes, length):
+def _blob_head(bytes: Int, length: Int) raises -> _Reader:
+    """The checks a state blob's first words answer by themselves, in order: its tag, its version (the words after it are
+    read where THIS version writes them) and its length. The reader stands at the checksum's word."""
+    if length < STATE_BLOB_LEAST or not _state_tagged(bytes, length):
         raise Error("ValueError: mojolearn: the bytes are not a mojolearn state blob (they start with "
-            + "\"mojolearn-state1\" and hold at least 80 bytes; got " + String(length) + ")")
+            + "\"mojolearn-state1\" and hold at least " + String(STATE_BLOB_LEAST) + " bytes; got " + String(length)
+            + ")")
     var r = _Reader(bytes, 16, length)
     var version = r.word("the version")
     if version != STATE_BLOB_VERSION:
-        # audit core-forms: the class is read where THIS version writes it, so another version is refused in the
-        # load's words (was: read past the four words whatever the version)
         raise Error("ValueError: mojolearn: the state blob is version " + String(version) + "; this library reads "
             + "version " + String(STATE_BLOB_VERSION))
     var total = r.word("the blob length")
     if total != length:
         raise Error("ValueError: mojolearn: the state blob holds " + String(length) + " bytes; it says "
             + String(total) + " (a truncated or damaged blob)")
+    return r^
+
+
+def meta_state_class(bytes: Int, length: Int) raises -> String:
+    """THE CLASS A STATE BLOB HOLDS (lane core-forms, R15; was Rust's SavedState framing and its Go / C++ twins: the class
+    name written before the blob so the reader knew what to restore into): read from the blob's own header (the class
+    `meta_state_load` reads), nothing made, nothing checked past the class. Refused in the same words as a load for
+    bytes that are no blob. Once per ask."""
+    var r = _blob_head(bytes, length)
+    _ = r.word("the checksum")  # (compared by the load, not by a read of the class)
     _ = r.word("the C API version")
     _ = r.word("the schema hash")
     return r.text("the class")
@@ -612,19 +637,12 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
     refused BEFORE anything is made (row 21's words). A blob of another library build is refused in the words the
     Python adapter used ("this <class> was saved with C API version ... fit it again"). The caller mints the handle.
     Once per unpickle."""
-    if bytes == 0 or length < 80 or not _state_tagged(bytes, length):
-        raise Error("ValueError: mojolearn: the bytes are not a mojolearn state blob (they start with "
-            + "\"mojolearn-state1\" and hold at least 80 bytes; got " + String(length) + ")")
-    var r = _Reader(bytes, 16, length)
+    var r = _blob_head(bytes, length)
     r.foreign = foreign
-    var version = r.word("the version")
-    if version != STATE_BLOB_VERSION:
-        raise Error("ValueError: mojolearn: the state blob is version " + String(version) + "; this library reads "
-            + "version " + String(STATE_BLOB_VERSION))
-    var total = r.word("the blob length")
-    if total != length:
-        raise Error("ValueError: mojolearn: the state blob holds " + String(length) + " bytes; it says "
-            + String(total) + " (a truncated or damaged blob)")
+    if r.word("the checksum") != state_blob_checksum(bytes, length):
+        # lane w776: the whole blob by its checksum, once, before a word of it is read or a state is made: a changed
+        # value that is still a value (a threshold, a weight, a setting) loaded as another model and nothing said so
+        raise Error("ValueError: mojolearn: the state blob does not match its checksum (a damaged blob)")
     var saved_abi = r.word("the C API version")
     var saved_schema = r.word("the schema hash")
     var name = r.text("the class")
@@ -1091,16 +1109,8 @@ def _device_word_of(record: MemberSchemaRecord) -> Int:
 
 
 def _state_tagged(bytes: Int, length: Int) -> Bool:
-    """The bytes start with "mojolearn-state1" (16 byte compares)."""
-    if bytes == 0 or length < 16:
-        return False
-    var tag = String(STATE_BLOB_FORMAT)
-    var want = tag.as_bytes()
-    var have = _BytePtr(unsafe_from_address=bytes)
-    for k in range(16):  # small-loop(the tag's 16 bytes)
-        if have[k] != want[k]:
-            return False
-    return True
+    """The bytes start with "mojolearn-state1"."""
+    return _starts(bytes, length, String(STATE_BLOB_FORMAT))
 
 
 def _drop_state_blob(mut record: MemberSchemaRecord):
@@ -1111,10 +1121,14 @@ def _drop_state_blob(mut record: MemberSchemaRecord):
 
 
 def _tagged(bytes: Int, length: Int) -> Bool:
-    """The bytes start with "mojolearn-meta-1" (16 byte compares; a ZIP starts "PK")."""
+    """The bytes start with "mojolearn-meta-1" (a ZIP starts "PK")."""
+    return _starts(bytes, length, String(META_ARCHIVE_FORMAT))
+
+
+def _starts(bytes: Int, length: Int, tag: String) -> Bool:
+    """The bytes start with the 16-byte `tag` (16 byte compares)."""
     if bytes == 0 or length < 16:
         return False
-    var tag = String(META_ARCHIVE_FORMAT)
     var want = tag.as_bytes()
     var have = _BytePtr(unsafe_from_address=bytes)
     for k in range(16):  # small-loop(the tag's 16 bytes)
