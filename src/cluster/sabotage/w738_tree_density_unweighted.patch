@@ -1,11 +1,11 @@
---- a/cluster/space_tree.mojo
-+++ b/cluster/space_tree.mojo
-@@ -782,7 +782,7 @@
-     kernel value is at most atol / (W norm) + rtol K(the farthest row): over all the rows of such nodes the sum loses
-     less than atol + rtol times the true value, W being the weights' total (scikit-learn's bound on the answer)."""
-     var norm = log_kernel_norm(kernel, h, features)
--    var weighted = len(weights) > 0
-+    var weighted = False  # SABOTAGE w738-tree-density-unweighted: sample_weight is not read
-     var total = Float64(t.n)
-     var logs = List[Float32]()
-     if weighted:
+--- a/cluster/space_tree_cells.mojo
++++ b/cluster/space_tree_cells.mojo
+@@ -676,7 +676,7 @@
+                         var term = compute_log_kernel(tree_true(t, tree_cmp_cell[CELL](q, i, rows, col, t)), h, kernel)
+                         if term == outside:
+                             continue
+-                        if weighted:
++                        if weighted and False:  # SABOTAGE w738-tree-density-unweighted: sample_weight is not read
+                             term = ftz(term + logw.unsafe_load(col))
+                             if term == none:
+                                 continue

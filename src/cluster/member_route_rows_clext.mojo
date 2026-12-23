@@ -17,7 +17,8 @@ device instance: `comptime if MEMBER_ROUTE_COLUMN_HOST`), and five slots, each k
   flags   the x_prep image's NB_ROUTE_* bits; from bit CX_ROUTE_KIT_SHIFT the biclusterings' kit words
           (cluster/clext_words.mojo)
 
-The trees read none: a host structure on every column.
+The trees read none: their build and queries are the entry's own column instance (cluster/clext_trees.mojo `[DEVICE]`;
+lane w748), on the family's process context.
 
 COST (AGENTS.md "Care"): resolution is a few word writes, once per member construction; serial by nature."""
 from cluster.clext_member import clext_member_v1

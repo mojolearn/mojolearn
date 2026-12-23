@@ -4,11 +4,22 @@
 `_CFSubcluster`, `_split_node`): the host structure Birch.fit and partial_fit grow row by row
 (hierarchy/hierarchy_member.mojo `_birch_fit`).
 
-HOST BY NATURE, SERIAL BY NATURE, on every column (the brief's words: "the CF tree is host structure by nature"). Each
-row is put into the tree the rows before it left: which subcluster it meets, whether that one takes it, and whether a
-node splits all depend on them, so no two rows are independent, and one row's work (a walk of a few nodes, at most
-branching_factor subclusters each) is too small to hand to a device or to a second core. The rest of Birch is the
-column's: the global clustering of the subclusters (AgglomerativeClustering's body), the labels and the distances.
+THE INSERTION IS SEQUENTIAL BY DEFINITION, AND RUNS ON THE HOST ON EVERY COLUMN (decided again by lane w748,
+2026-12-23, after Andrew's "ensure that we aren't silently substituting CPU computation when GPU execution is
+requested"; the earlier brief's "host structure by nature" was withdrawn, so the reason is stated in full). BIRCH's
+result is defined by the order of the rows: each row is put into the tree the rows before it left. Which subcluster
+it meets, whether that one takes it (its radius WITH the row against the threshold) and whether a node splits all
+depend on them. No faithful parallel insertion exists: two rows put in at once would each be judged against a tree
+without the other, and whenever both reach one subcluster (the common case: that is what a cluster is) the second's
+radius test, the centroid the third row is compared with and every later split differ from the sequential tree's; a
+batch whose rows all fall in different leaves cannot be known before the walks that decide it, and the walks of one
+row read at most (depth x branching_factor) centroids of d float64 values, changed by the row before: nothing in it
+is independent of order, and nothing in it is float32 work a GPU kernel of this library could give the same bits for
+(the sums are Float64, which a GPU of the contract does not have). What is NOT order-dependent already runs on the
+column: the global clustering of the subclusters (AgglomerativeClustering's body, or another clusterer's fit), the
+labels, predict and the distances of transform (the x_cluster entry, on the device of a GPU library).
+NEVER SILENT: a GPU library's fit adds the notice MEMBER_NOTICE_BIRCH_TREE_HOST (hierarchy/hierarchy_member.mojo
+`_birch_fit`), in plain words, once per fit: the tree was built on the CPU, the rest ran on the GPU.
 
 THE STRUCTURE. A node holds up to branching_factor subclusters (one more for the moment before it splits). A subcluster
 is its row count, the sum of its rows' squared norms, their linear sum and its centroid (the linear sum over the count);

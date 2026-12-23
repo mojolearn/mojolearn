@@ -236,11 +236,13 @@ NOT_MEASURED = (
     # container (set / get / keys / describe move or copy bytes and compute nothing); no board lane reads an .h5ad
     # file (the row named a lane, prep/reader-read-h5ad, that no board has: first loop run, 2026-12-23)
     ("mojolearn.SingleCellData", "a pure container (the AnnData-compatible fields): it computes nothing to time"),
-    # lane w738: the two trees run on the host's cores in every library (cluster/space_tree.mojo)
-    ("mojolearn.KDTree", "built and searched on the CPU in every installation, and the board never times a CPU route "
-                         "(AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
-    ("mojolearn.BallTree", "built and searched on the CPU in every installation, and the board never times a CPU "
-                           "route (AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
+    # lane w748 (2026-12-23): the two trees are built and searched on the GPU in a GPU library
+    # (cluster/space_tree_device.mojo); what is owed is their recipe and the route rule's A/B
+    ("mojolearn.KDTree", "no race recipe is written yet (lane w748, 2026-12-23: the GPU build and walk are new; the "
+                         "walk-against-scan A/B that sets its route rule is docs/plans/OPEN_WORK_0.9.2.md section G)"),
+    ("mojolearn.BallTree", "no race recipe is written yet (lane w748, 2026-12-23: the GPU build and walk are new; "
+                           "the walk-against-scan A/B that sets its route rule is docs/plans/OPEN_WORK_0.9.2.md "
+                           "section G)"),
     ("mojolearn.NeighborhoodComponentsAnalysis", "no race recipe is written yet (lane w738, 2026-12-23: the class is "
                                                  "new); its opponent is scikit-learn's class of the same name"),
     # (The adapters._torch_compile._Compiled row went with the retired

@@ -43,6 +43,9 @@ comptime CX_BLOCK_COLUMNS = MEMBER_BLOCK_FAMILY + 3
 comptime CX_BLOCK_VALID_METRICS = MEMBER_BLOCK_FAMILY + 4
 #: by name only: a tree's idx_array (1 x rows int32), the rows in the tree's order
 comptime CX_BLOCK_ORDER = MEMBER_BLOCK_FAMILY + 5
+#: by name only: a tree's execution_ (1 x 3 int32, cluster/clext_trees.mojo TREE_EXEC_*): whether the build and the last
+#: query ran on the column asked for, and the last query's route (lane w748)
+comptime CX_BLOCK_EXECUTION = MEMBER_BLOCK_FAMILY + 6
 #: the last query's answer (a RESULT: read right after the call)
 comptime CX_BLOCK_DISTANCES = MEMBER_BLOCK_FAMILY + 8
 comptime CX_BLOCK_INDICES = MEMBER_BLOCK_FAMILY + 9

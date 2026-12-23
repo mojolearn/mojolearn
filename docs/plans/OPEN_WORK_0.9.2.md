@@ -359,7 +359,12 @@ HiGHS-class linear programming (SciPy's `highs` names are served by the one simp
 faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
-NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742.
+NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738 (the trees' GPU build and GPU queries by
+lane w748: one body for both columns, `src/cluster/space_tree_cells.mojo`; a GPU request served on the CPU refuses;
+written, not compiled, not run; still to write there: the tree's words kept on the device between query calls
+(section G), `NearestNeighbors(algorithm='kd_tree' | 'ball_tree')` routed to this tree in place of its refusal by
+name, and a verify form that reads an attribute after a query of a lane with its own arrays (`execution_` is judged
+after the fit only; the query's word is covered by the refusal's fault arm)); image feature extraction by lane w742.
 Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
@@ -543,6 +548,22 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - `signal.convolve` / `correlate` of integers, method='auto': the transform against the direct sum
   (src/signal/ntt_body.mojo NTT_LAUNCH_TERMS 2^20, a butterfly counted as four terms; estimates): both methods at full
   lengths 2^10 to 2^22, second inputs from 2^6 words to the first's length, int32 and int64.
+- `KDTree` / `BallTree` on the GPU, walk against scan (lane w748, 2026-12-23; UNMEASURED: the threshold is reasoning).
+  `src/cluster/space_tree_cells.mojo` `tree_route_scan` walks the tree when `2 * leaves_read * (rows a leaf + 3 *
+  levels) < n` and reads every row otherwise (both routes give the same answer, bit for bit; the rule moves time
+  only). The factors 2 (a walk's scattered reads and uneven threads) and 3 (bounds judged per ancestor) are estimates.
+  The A/B that decides them, on NVIDIA, both routes forced on the same tree (the rule's one `return` is the switch):
+  `query` at k = 1, 10 and 100, d = 2, 3, 8, 16 and 32, n = 10^3 to 10^7 by decades, leaf_size 10, 40 and 160, 10^4
+  queries, on uniform rows and on clustered rows (a mixture of 100 Gaussians), euclidean and manhattan; `query_radius`
+  with r set for about 10 and about 1000 rows a query; `kernel_density` at rtol 1e-8 and 1e-3. Beside each: the same
+  search through `NearestNeighbors(algorithm='brute')` on the device (the tiled route the scan equals), which tells
+  whether the scan route should hand over to it. Also unmeasured: the device build's two radix sorts a level against
+  one segmented sort, and TREE_SLICE (256 rows a slice in the box and radius folds).
+- `KDTree` / `BallTree`: the tree's words are uploaded on every query call (`src/cluster/space_tree_device.mojo`
+  `TreeOnDevice`: n d + 2 nodes d words, one copy, no host work). Keeping them on the device between calls (the
+  neighbours' resident index pattern, `src/neighbors/resident_index.mojo`: a registry entry per state, released on
+  FREE, refit and import, moved when the calling thread's device differs) is written by no lane yet; its gain is the
+  upload's time at small query counts, to be read from the same A/B.
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 - Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`
