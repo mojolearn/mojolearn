@@ -2139,10 +2139,9 @@ classdef Model < handle
                 X = [];
             elseif strcmp(r.x_dtype, 'U8') && ~isempty(X) && (ischar(X) || mojolearn.Model.is_string(X))
                 X = unicode2native(char(X), 'UTF-8');
-            elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
-                % (lane thin9-g2, core10 item 4: ids as MATLAB holds them, a double / int32 / int64 row; the core casts
-                % them to int64 once and refuses a non-whole id in words. Deleted: the int64() copy here)
-                X = X(:).';
+            % (lane thin9-g2, core10 item 4; lane w712: ids go as MATLAB holds them, a vector or a matrix of any numeric
+            % class: the core reads a matrix's ids in row-major order, casts them to int64 once and refuses a non-whole id
+            % in words. Deleted: the int64() copy, and X(:).' here, a copy that gave a matrix's ids column by column)
             elseif isa(X, 'table')
                 % (lane forms-c: a fit given eval_set keeps a table X; lane del-g2: for every method, the core refuses)
                 X = mojolearn.Model.table_in(X);
