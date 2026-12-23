@@ -8,6 +8,7 @@ prepared-row cache. The direct switch, missing-value programs and separate
 fit/transform kernels are unchanged. Callers own the input/output spans.
 """
 from std.memory import unsafe_memcpy, bitcast
+from core.host_parallel import host_parallelize
 from core.scaler_native_api import ScalerDriver, PrepProgramDriver, ScalerFitRequest, ScalerTransformRequest, PrepProgramRequest
 from x_prep.preprocessing_program import prep_program_stage as _stage
 from preprocessing.scaler_fit_impl import scaler_all_finite, scaler_check_stats, scaler_check_missing, scaler_feature_indices, scaler_refuse_infinite_columns
@@ -54,6 +55,38 @@ def _gp_nan_fill(source: GPNormF32P, n: Int, program_driver: PrepProgramDriver) 
     unsafe_memcpy(dest=values.unsafe_ptr(), src=ap+dest, count=n)
     _ = arena
     return values^
+
+
+def gp_normalize_target_columns(scaler: ScalerDriver, program_driver: PrepProgramDriver, source: Int, dst: Int,
+                                rows: Int, targets: Int, direct: Bool, scales: Int) raises:
+    """`gp_normalize_targets` of each column of a rows x targets row-major y (scikit-learn's mean and std over axis 0;
+    lane w708a) into the like-shaped `dst`; `scales` receives 2 targets float32, the deviations, then the means. Two
+    transposes over the host's cores around one scaler request per target. Once per fit of several targets."""
+    var xp = GPNormF32P(unsafe_from_address=source)
+    var yp = GPNormF32P(unsafe_from_address=dst)
+    var sp = GPNormF32P(unsafe_from_address=scales)
+    var columns = List[Float32](unsafe_uninit_length=rows * targets)  # written whole by _gather
+    var normalized = List[Float32](length=rows * targets, fill=Float32(0))
+    var cp = GPNormF32P(unsafe_from_address=Int(columns.unsafe_ptr()))
+    var np = GPNormF32P(unsafe_from_address=Int(normalized.unsafe_ptr()))
+
+    def _gather(t: Int) {imm xp, imm cp, imm rows, imm targets}:
+        for i in range(rows):
+            cp.unsafe_store(t * rows + i, xp.unsafe_load(i * targets + t))
+
+    def _scatter(t: Int) {imm np, imm yp, imm rows, imm targets}:
+        for i in range(rows):
+            yp.unsafe_store(i * targets + t, np.unsafe_load(t * rows + i))
+
+    host_parallelize(_gather, targets)
+    for t in range(targets):  # driver-loop: over the targets, one scaler request each (the device runs one at a time)
+        var answer = gp_normalize_targets(scaler, program_driver,
+            GPRNormalizeRequest(Int(cp + t * rows), Int(np + t * rows), rows, direct))
+        sp.unsafe_store(t, Float32(answer.stddev))
+        sp.unsafe_store(targets + t, Float32(answer.mean))
+    host_parallelize(_scatter, targets)
+    _ = columns^
+    _ = normalized^
 
 
 def gp_normalize_targets(scaler: ScalerDriver, program_driver: PrepProgramDriver,

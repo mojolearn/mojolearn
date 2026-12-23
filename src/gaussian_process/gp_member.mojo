@@ -162,7 +162,7 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _HEADER = 12
 comptime _SCALARS = 16
-comptime _BLOCKS = 10
+comptime _BLOCKS = 11
 # GP_FIT_CLASS_RANGE (2^46), GP_CLASS_RANGE_SPAN and their note: gaussian_process/gp_class_range_words.mojo (lane untangle3,
 # moved unchanged), imported back
 from gaussian_process.gp_class_range_words import GP_FIT_CLASS_RANGE, GP_CLASS_RANGE_SPAN
@@ -210,7 +210,13 @@ comptime _B_ESTIMATORS = MEMBER_BLOCK_FAMILY + 50
 #: leftovers2 (audit-lack W-B): `nb_` of an estimators_ item (`binary_item`), by name only: float64 1 x 1
 comptime _B_NB_ITEM = MEMBER_BLOCK_FAMILY + 23
 comptime _ESTIMATOR_STEP = 10
-comptime _GPC_BLOCKS = 9
+#: lane w708a: the classifier's kept modes (members x rows f32; 0 rows before any), its fits' own kernels (members x
+#: (N + the length-scale words) f32, a fit's node parameters then its length scales; 0 rows while they share one), and
+#: the regressor's target means (row 0) and standard deviations (row 1), 2 x T f64
+comptime _B_MODES = MEMBER_BLOCK_FAMILY + 24
+comptime _B_CLASS_KERNELS = MEMBER_BLOCK_FAMILY + 25
+comptime _B_STATS = MEMBER_BLOCK_FAMILY + 26
+comptime _GPC_BLOCKS = 11
 comptime _KIND_GPR = 0
 comptime _KIND_GPC = 1
 comptime _GPR = "GaussianProcessRegressor"
@@ -304,6 +310,19 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
     # (lane lack-a2) the fitted kernel's CANONICAL SPEC WORDS (`_kernel_spec`, export block _B_KERNEL_SPEC by name: kernel_
     # as a kernel specification state, core/member_host_door.mojo `member_host_attribute_state`); rebuilt per ask
     var spec: List[Float64]
+    # lane w708a. `outputs`: the regressor's targets T; y_train_ and alpha_ are rows x T. `scales` (T >= 2 only): the
+    # targets' standard deviations, then their means, float32 (gp_native_api.mojo `scales`); y_std / y_mean keep target
+    # 0's. `stats`: the export words of _B_STATS
+    var outputs: Int
+    var scales: List[Float32]
+    var stats: List[Float64]
+    # The classifier with warm_start=True: each binary problem's last mode, members x rows (scikit-learn's f_cached);
+    # empty until the first likelihood at a theta (`_gpc_modes`)
+    var modes: List[Float32]
+    # The binary fits' own kernels after log_marginal_likelihood(n_classes thetas, clone_kernel=False); empty while
+    # `kernel` is every fit's. `class_words`: their export words (_B_CLASS_KERNELS)
+    var class_kernels: List[GPKernelStorage]
+    var class_words: List[Float32]
 
     def __init__(out self):
         self.params = List[Float64]()
@@ -360,6 +379,12 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.clamped = List[Int32]()
         self.n_clamped = List[Float64]()
         self.spec = List[Float64]()
+        self.outputs = 1
+        self.scales = List[Float32]()
+        self.stats = List[Float64]()
+        self.modes = List[Float32]()
+        self.class_kernels = List[GPKernelStorage]()
+        self.class_words = List[Float32]()
 
     def clear(mut self):
         self.fitted = False
@@ -405,6 +430,12 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
         self.clamped = List[Int32]()
         self.n_clamped = List[Float64]()
         self.spec = List[Float64]()
+        self.outputs = 1
+        self.scales = List[Float32]()
+        self.stats = List[Float64]()
+        self.modes = List[Float32]()
+        self.class_kernels = List[GPKernelStorage]()
+        self.class_words = List[Float32]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as GpMemberStore
@@ -419,7 +450,8 @@ struct GpMemberSlot(Copyable, Movable, Defaultable):
 # never reads a V4 slot
 # V5 (lane doors-data P7, audit doors-data: the bump the lane owed): GpMemberSlot gained `fp_fit` / `fp_query` (the
 # unpacked fingerprint X); a new name, so a V4 binary in the same process never reads a V5 slot
-comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV6", 6, "Gp", _CHUNK, _INDEX_SPAN]
+# V7 (lane w708a): GpMemberSlot gained the targets, the kept modes and the classes' own kernels (its last fields)
+comptime _STORE = MemberStore[GpMemberSlot, "MojolearnGpMemberStoreV7", 7, "Gp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GpMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -648,12 +680,13 @@ def _fit(slot: _Slot, call: _Call) raises:
     var d = call[].x.cols
     if n < 1:
         raise Error("ValueError: " + String(_GPR) + ": X has no rows")
-    if call[].y.rows != n or call[].y.cols != 1:
+    var outputs = call[].y.cols  # T: y is n x T, a vector n x 1
+    if call[].y.rows != n or outputs < 1:
         raise Error(String(_GPR) + ": y has " + String(call[].y.rows) + " entries, X has " + String(n) + " rows")
-    if slot[].params[7] > 1.0:
-        # n_targets (lane w708): y has one target here; scikit-learn's words (_gpr.py fit). One compare per fit
-        raise Error("ValueError: The number of targets seen in `y` is different from the parameter `n_targets`. Got 1 != "
-                    + String(Int(slot[].params[7])) + ".")
+    if slot[].params[7] > 0.0 and Int(slot[].params[7]) != outputs:
+        # n_targets (lane w708): scikit-learn's words (_gpr.py fit). One compare per fit
+        raise Error("ValueError: The number of targets seen in `y` is different from the parameter `n_targets`. Got "
+                    + String(outputs) + " != " + String(Int(slot[].params[7])) + ".")
     # MEMBER_X_TESTED: the public door's admission tested X and y already
     # (its fit scan and its target check): no second scan.
     if (call[].flags & MEMBER_X_TESTED) == 0:
@@ -666,12 +699,18 @@ def _fit(slot: _Slot, call: _Call) raises:
     var driver = GPDriver(route.entry.call)
     var params = slot[].params.copy()
     var targets = call[].y.data
+    slot[].outputs = outputs
+    if outputs > 1:
+        # every query of several targets reads the scales (gp_native_api.mojo): 1 and 0 without normalize_y
+        slot[].scales = List[Float32](length=2 * outputs, fill=Float32(0))
+        for t in range(outputs):  # small-loop(one word a target)
+            slot[].scales[t] = Float32(1)
     if params[2] != 0.0:
         # `_gpr_normalize`: the scaler provider's StandardScaler fit and
         # transform of y (route slots two and three).
         if not route.has_second or not route.has_third:
             raise Error("member ABI: a Gp member with normalize_y needs the scaler route slots")
-        slot[].y_owned = List[Float32](length=n, fill=Float32(0))
+        slot[].y_owned = List[Float32](length=n * outputs, fill=Float32(0))
         # The direct route word is the scaler table's own answer (lane fam2-b, 2026-12-06): the value the Python
         # door packed as NEW word 7 from the same entry it put in `second`
         # (bindings/gp_normalization_boundary_unpack.mojo:34 `scaler.metadata(1)`), read here from the route so
@@ -679,10 +718,16 @@ def _fit(slot: _Slot, call: _Call) raises:
         # One metadata call per normalize_y fit.
         var scaler = ScalerDriver(route.second.call)
         var direct = scaler.metadata(SCALER_OP_DIRECT) != 0
-        var answer = gp_normalize_targets(scaler, PrepProgramDriver(route.third.call),
-            GPRNormalizeRequest(call[].y.data, Int(slot[].y_owned.unsafe_ptr()), n, direct))
-        slot[].y_mean = answer.mean
-        slot[].y_std = answer.stddev
+        if outputs > 1:
+            gp_normalize_target_columns(scaler, PrepProgramDriver(route.third.call), call[].y.data,
+                Int(slot[].y_owned.unsafe_ptr()), n, outputs, direct, Int(slot[].scales.unsafe_ptr()))
+            slot[].y_std = Float64(slot[].scales[0])
+            slot[].y_mean = Float64(slot[].scales[outputs])
+        else:
+            var answer = gp_normalize_targets(scaler, PrepProgramDriver(route.third.call),
+                GPRNormalizeRequest(call[].y.data, Int(slot[].y_owned.unsafe_ptr()), n, direct))
+            slot[].y_mean = answer.mean
+            slot[].y_std = answer.stddev
         targets = Int(slot[].y_owned.unsafe_ptr())
     var alpha = params[1]
     var kernel = slot[].base.copy()
@@ -697,7 +742,8 @@ def _fit(slot: _Slot, call: _Call) raises:
         var runs = List[Float64](length=max(4 * n_runs, 1), fill=0.0)
         _ = driver.gpr_optimize(GPROptimizeRequest(call[].x.data, targets, Int(slot[].flags.unsafe_ptr()),
             Int(slot[].bounds.unsafe_ptr()), Int(theta.unsafe_ptr()), Int(values.unsafe_ptr()),
-            Int(runs.unsafe_ptr()), n, d, slot[].base.view(), alpha, restarts, Int(params[5]), Int(params[6])))
+            Int(runs.unsafe_ptr()), n, d, slot[].base.view(), alpha, restarts, Int(params[5]), Int(params[6]),
+            outputs))
         kernel = _with_values(slot, values)
         slot[].theta = theta^
         slot[].values = values^
@@ -705,14 +751,14 @@ def _fit(slot: _Slot, call: _Call) raises:
         slot[].run_count = n_runs
         slot[].optimized = True
     slot[].factor = List[Float32](length=n * n, fill=Float32(0))
-    slot[].dual = List[Float32](length=n, fill=Float32(0))
+    slot[].dual = List[Float32](length=n * outputs, fill=Float32(0))
     # info, nb, logdet, ydotalpha, lml -- in that order.
     var scalars = List[Float64](length=5, fill=0.0)
     var info = 0
     while True:  # driver-loop: over the tenfold ridge retries (alpha up to 1.0)
         info = driver.gpr_fit(GPRFitRequest(call[].x.data, targets, Int(slot[].factor.unsafe_ptr()),
             Int(slot[].dual.unsafe_ptr()), Int(scalars.unsafe_ptr()), n, d, kernel.view(), alpha,
-            (route.flags & GP_CAP_POINTER) == GP_CAP_POINTER))
+            (route.flags & GP_CAP_POINTER) == GP_CAP_POINTER, outputs))
         # `_gpr_fit`'s rule: a positive ridge too small for float32 is raised
         # tenfold up to 1.0. The caller raises the RuntimeWarning for each
         # step from the fit notice below (alpha used vs. the starting alpha).
@@ -734,6 +780,11 @@ def _fit(slot: _Slot, call: _Call) raises:
     slot[].kernel = kernel^
     slot[].fitted = True
     _ = scalars^
+
+
+def _scales(slot: _Slot) -> Int:
+    """The requests' `scales` address: the targets' own of a regressor of several, 0 of one."""
+    return Int(slot[].scales.unsafe_ptr()) if slot[].outputs > 1 else 0
 
 
 def _fold_query(call: _Call) -> Bool:
@@ -833,8 +884,10 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     if call[].x.cols != d:
         raise Error(String(_GPR) + ": X has " + String(call[].x.cols) + " features, fit saw " + String(d))
     _dense(call[].dst, MEMBER_F32, "the output buffer")
-    if call[].dst.rows != q or call[].dst.cols != 1:
-        raise Error("ValueError: the output buffer holds one value per row of X")
+    var outputs = slot[].outputs
+    if call[].dst.rows != q or call[].dst.cols != outputs:
+        raise Error("ValueError: the output buffer holds one value per row of X" + (
+            " and target" if outputs > 1 else ""))
     if q == 0:
         return
     if not resident and (call[].flags & MEMBER_X_TESTED) == 0:
@@ -864,10 +917,10 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     var std_address = 0
     var clamped_address = 0
     if want_std:
-        mean = List[Float32](length=q, fill=Float32(0))
+        mean = List[Float32](length=q * outputs, fill=Float32(0))
         variance = List[Float32](length=q, fill=Float32(0))
         mean_address = Int(mean.unsafe_ptr())
-        if call[].y.dense_host(MEMBER_F32) and call[].y.rows == q and call[].y.cols == 1:
+        if call[].y.dense_host(MEMBER_F32) and call[].y.rows == q and call[].y.cols == outputs:
             # PREDICT_STD with `y` given (rows x 1 host float32): the same
             # query's mean too, as predict(return_std=True) returns both from
             # one query (IterativeImputer's sample_posterior draws read the
@@ -888,7 +941,7 @@ def _query(slot: _Slot, call: _Call, want_std: Bool) raises:
     var answer = driver.gpr_query(GPRQueryRequest(slot[].x_fit, Int(slot[].factor.unsafe_ptr()),
         Int(slot[].dual.unsafe_ptr()), source, mean_address, var_address, std_address, clamped_address,
         slot[].rows, d, q, slot[].kernel.view(), slot[].info, want_std, normalize, slot[].y_std, slot[].y_mean,
-        way, lease, fold_base, fold_rows, fold_index))
+        way, lease, fold_base, fold_rows, fold_index, outputs, _scales(slot)))
     if resident:
         # The entry's status words: 0 = every query word finite (and, for a
         # fold, every index in range; the estimator's `gp_query_refuse`).
