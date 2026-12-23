@@ -1,0 +1,78 @@
+{
+  "module": "ndimage",
+  "source": "lane w753 (2026-12-23; row C22b of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): SciPy 1.18.1's scipy.ndimage.sum_labels, mean, variance, standard_deviation, minimum, maximum, extrema, minimum_position, maximum_position, median, center_of_mass and histogram (scipy/ndimage/_measurements.py), with its signatures. Entry image/ndi_entry.mojo (table mojolearn.ndimage.functions.v1) through image/ndi_measure_entry.mojo, cells image/ndi_measure.mojo, both columns. Searched before adding: medimg.region_sizes counts a label's voxels; metrics' weighted bincounts sum float32 by class code; no public name measured an array by its labels. ndimage.label is ndimage.json's.",
+  "note": "The input and the labels are read as float64 and the sums run in float64 arithmetic in one fixed order on every device, so the bits are the same on each. A label asked for that is not in labels has sum 0, minimum and maximum 0, mean, variance and median nan, and position -1 on every axis. The input and the labels broadcast against each other. Positions and centres of mass are scipy's: a tuple with a number for each axis, for a sequence of labels a list of them. A NaN is the smallest and the largest element of its label, and the median of one that holds it (NumPy's rule, which scipy follows only without an index: with one its sort leaves a NaN out of minimum and median).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "dims": {},
+      "entry_result": true,
+      "aux_counts": [{"address": 4, "count": {"int": 40}}],
+      "signature": ["input", "labels", "index", "*", "device"],
+      "arrays": ["input", "labels"],
+      "params": ["index", "device"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "float64: a number without an index or for one label, else an array of the index's shape."}],
+      "conformance": {"refusal": {"param": "index", "kind": "str", "value": "1", "text": "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got str"}}
+    },
+    "arrays": {
+      "input": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The array to measure, 1 to 8 dimensions."},
+      "labels": {"role": "labels", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64", "U8", "BOOL"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "optional": true, "pack": {"address": 1}, "doc": "Each element's label, of a shape that broadcasts with the input's (None: the whole input is one group)."}
+    },
+    "params": {
+      "index": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"45": 0}}, {"accept": "number", "words": {"45": 1, "65": "value"}}, {"accept": "array", "words": {"45": 2, "20": "shape"}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", "TypeError: mojolearn.ndimage: index must be a number, a sequence of labels or None, got {type}", ""], "stage": "fit_x", "value": "int|float|list|tuple|array|None", "doc": "The label or labels to measure (None: the elements whose label is above 0, as one group)."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+    }
+  },
+  "functions": [
+    {"name": "sum_labels", "doc": "Sum of the elements of each label (scipy.ndimage.sum_labels). Example: sum_labels([1, 2, 3], labels=[1, 1, 2], index=[1, 2]) is [3, 3].", "entry": {"operation": 46}},
+    {"name": "mean", "doc": "Mean of the elements of each label (scipy.ndimage.mean).", "entry": {"operation": 47}},
+    {"name": "variance", "doc": "Variance of the elements of each label, over their number (scipy.ndimage.variance).", "entry": {"operation": 48}},
+    {"name": "standard_deviation", "doc": "Standard deviation of the elements of each label (scipy.ndimage.standard_deviation): the square root of variance.", "entry": {"operation": 49}},
+    {"name": "minimum", "doc": "Smallest element of each label (scipy.ndimage.minimum).", "entry": {"operation": 50}},
+    {"name": "maximum", "doc": "Largest element of each label (scipy.ndimage.maximum).", "entry": {"operation": 51}},
+    {
+      "name": "extrema",
+      "doc": "Smallest and largest elements of each label and their positions (scipy.ndimage.extrema): (minimums, maximums, min_positions, max_positions).",
+      "entry": {"operation": 52},
+      "outputs": [
+        {"name": "minimums", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The smallest elements, float64, of the index's shape."},
+        {"name": "maximums", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The largest elements, float64, of the index's shape."},
+        {"name": "min_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the smallest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."},
+        {"name": "max_positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "The position of the largest element (the first of equals), a tuple of ints; for a sequence of labels a list of them."}
+      ]
+    },
+    {
+      "name": "minimum_position",
+      "doc": "Position of the smallest element of each label, the first of equals (scipy.ndimage.minimum_position).",
+      "entry": {"operation": 53},
+      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
+    },
+    {
+      "name": "maximum_position",
+      "doc": "Position of the largest element of each label, the first of equals (scipy.ndimage.maximum_position).",
+      "entry": {"operation": 54},
+      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the position on each axis; for a sequence of labels a list of them."}]
+    },
+    {"name": "median", "doc": "Median of the elements of each label (scipy.ndimage.median).", "entry": {"operation": 55}},
+    {
+      "name": "center_of_mass",
+      "doc": "Centre of mass of each label (scipy.ndimage.center_of_mass): the mean position of its elements, weighted by their values.",
+      "entry": {"operation": 56},
+      "outputs": [{"name": "out", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "entry_nested": true, "doc": "A tuple with the coordinate on each axis; for a sequence of labels a list of them."}]
+    },
+    {
+      "name": "histogram",
+      "doc": "Histogram of the elements of each label in equal bins from min to max (scipy.ndimage.histogram): a bin holds its lower edge, the last bin both.",
+      "signature": ["input", "min", "max", "bins", "labels", "index", "*", "device"],
+      "entry": {"operation": 57},
+      "params": [
+        {"name": "min", "type": "number", "default": null, "required": true, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: min must be a real number, got {type}", "TypeError: mojolearn.ndimage: min must be a real number, got {type}", "TypeError: mojolearn.ndimage: min must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "The first bin's lower edge."},
+        {"name": "max", "type": "number", "default": null, "required": true, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.ndimage: max must be a real number, got {type}", "TypeError: mojolearn.ndimage: max must be a real number, got {type}", "TypeError: mojolearn.ndimage: max must be a real number, got {type}"], "stage": "fit_x", "value": "int|float", "doc": "The last bin's upper edge."},
+        {"name": "bins", "type": "number", "default": null, "required": true, "pack": {"int": 57}, "kind_texts": ["", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer", "TypeError: '{type}' object cannot be interpreted as an integer"], "stage": "fit_x", "value": "int", "doc": "The number of bins."},
+        "index", "device"
+      ],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "int64 counts: bins of them for one group, else one row for each label of the index."}]
+    }
+  ]
+}

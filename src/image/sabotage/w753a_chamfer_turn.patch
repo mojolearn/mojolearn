@@ -1,0 +1,8 @@
+diff --git a/image/ndi_distance_entry.mojo b/image/ndi_distance_entry.mojo
+--- a/image/ndi_distance_entry.mojo
++++ b/image/ndi_distance_entry.mojo
+@@ -49,3 +49,3 @@ def _steps(dims: List[Int], kept: List[Bool], turned: Bool) -> NdiProgram:
+         if kept[k]:
+-            places.append(len(kept) - 1 - k if turned else k)
++            places.append(k)  # SABOTAGE w753a-chamfer-turn: the second steps are the first ones again
+     var p = NdiProgram(dims, Float64(0))

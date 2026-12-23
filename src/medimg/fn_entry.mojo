@@ -53,13 +53,16 @@ from core.fn_words import fn_given, fn_word_int
 from core.fn_entry_kit import fn_result_widen_f64, FN_F64  # lane w641 (T12): affine_transform's float64 answer
 from core.fn_entry_kit import FN_I32  # lane w641 (T12): ndimage.label's int32 labels
 from core.host_parallel import host_parallelize  # lane w641 (T12): ndimage.label's mask and narrowing passes
+from image.ndi_admit import ndi_axes, ndi_kept  # lane w753a: ndimage's calls past the region kernels
+from image.ndi_binary import ndi_cross, ndi_structure
+from image.ndi_label import ndi_fill_words, ndi_label_words
 from medimg.body import MI_MAX_RANK
 from medimg.region_body import MI_MAX_OFFSETS
 from medimg.plan import (
     MI_OP_OVERLAP, MI_OP_SURFACE, OC_WORDS, MI_KIND_HAUSDORFF, MI_KIND_AVERAGE, MI_OP_LABEL, MI_OP_LABEL_MAX,
     MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN,
     MI_MORPH_CLOSE, MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE, MI_OP_WARP, MI_OP_COMPOSE, MI_MAX_LEVELS, MI_OP_RATES,
-    RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY, RA_LEN,
+    MI_OP_LABEL_ANY, MI_OP_FILL_ANY, RA_FIXED, RA_MOVING, RA_INIT, RA_RESULT, RA_VALUES, RA_HISTORY, RA_LEN,
 )
 from medimg.reg_body import MI_METRIC_MEAN_SQUARES, MI_METRIC_CORRELATION
 from medimg.reg_finish import MI_TRANSFORM_RIGID, MI_TRANSFORM_AFFINE
@@ -134,6 +137,9 @@ comptime _Q_PERCENTILE_GIVEN = 46
 comptime _Q_SPACING_FORM = 47
 comptime _Q_ORIGIN_FORM = 48
 comptime _Q_OFFSET_FORM = 49
+#: lane w753a: binary_fill_holes' axes, their form and one number, in words its row leaves free (a sequence is list B)
+comptime _Q_AXES_FORM = 38
+comptime _Q_AXES_ONE = 39
 #: lane w641 (T12): affine_transform's input dtype (the caller's, its "dtype_pack": a word its row leaves free)
 comptime _Q_INPUT_DTYPE = 27
 #: task T17: register_rigid / register_affine's return_history, in the word label's return_num takes (no function
@@ -601,6 +607,31 @@ def _label(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         _I64P(unsafe_from_address=_out(a, 1, List[Int]()))[] = Int64(count)
 
 
+#: scipy's documented condition on label's structure: without it two elements could join one way and not the other.
+comptime _NOT_CENTROSYMMETRIC = "ValueError: mojolearn.ndimage.label: structure must be centrosymmetric (the same turned about its centre)"
+
+
+def _ndi_label_any(a: FnIntPtr, q: FnIntPtr, x: FnArray, where: String) raises:
+    """lane w753a: ndimage.label past the three dimensions the region kernels hold (image/ndi_label.mojo)."""
+    _admit_count(x, "input", where)
+    var rank = x.rank()
+    var st = fn_array(a, q, _A_1, _Q_1, -1)
+    var kept = ndi_cross(rank, 1)
+    if st.given():
+        if st.rank() != rank:
+            raise Error("RuntimeError: structure and input must have equal rank")
+        for k in range(rank):  # small-loop(at most 8 axes)
+            if st.dims[k] != 3:
+                raise Error("ValueError: structure dimensions must be equal to 3")
+        kept = ndi_kept(st)
+        for k in range(len(kept)):  # driver-loop: over a structure's elements (a parameter, not data)
+            if kept[k] != kept[len(kept) - 1 - k]:
+                raise Error(_NOT_CENTROSYMMETRIC)
+    var y = _out(a, 0, x.dims.copy())
+    var count = _run(a, MI_OP_LABEL_ANY, [x.address, y], ndi_label_words(x.dims, kept), List[Float64]())
+    _I64P(unsafe_from_address=_out(a, 1, List[Int]()))[] = Int64(count)
+
+
 def _ndi_label(a: FnIntPtr, q: FnIntPtr) raises:
     """lane w641 (T12 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): SciPy's ndimage.label(input, structure=None,
     output=None) -> (labeled, num_features) (scipy/ndimage/_measurements.py:43) on medimg.label's body (MI_OP_LABEL).
@@ -611,10 +642,16 @@ def _ndi_label(a: FnIntPtr, q: FnIntPtr) raises:
     narrowed in one parallel pass. Once per call."""
     var where = String("mojolearn.ndimage.label")
     var x = fn_array(a, q, _A_0, _Q_0, -1)
+    if x.rank() > MI_MAX_RANK:
+        _ndi_label_any(a, q, x, where)
+        return
     _admit_image(x, "input", where)
     var rank = x.rank()
     var n = x.count()
     var offsets = _structure_offsets(a, q, rank, where)
+    for k in range(len(offsets)):  # small-loop(at most 27 offsets): an offset's code and its opposite's make 26
+        if (MI_MAX_OFFSETS - 1 - offsets[k]) not in offsets:
+            raise Error(_NOT_CENTROSYMMETRIC)
     var centre = _code(0, 0, 0)
     var around = List[Int]()
     for k in range(len(offsets)):  # small-loop(at most 27 offsets)
@@ -697,10 +734,61 @@ def _origin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, where: String) raises:
             raise Error("NotImplementedError: " + where + ": a non-zero origin is not supported")
 
 
+def _whole(value: Float64) raises -> Int:
+    if Float64(Int(value)) != value:
+        raise Error("TypeError: 'float' object cannot be interpreted as an integer")
+    return Int(value)
+
+
+def _fill_holes_any(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, x: FnArray, where: String) raises -> Bool:
+    """lane w753a: binary_fill_holes where the region kernels do not hold the call (more than three dimensions, a
+    structure of another length than 3, an origin, some of the axes): image/ndi_binary.mojo `ndi_fill_program`. False
+    when they do, decided once per call."""
+    var rank = x.rank()
+    var form = fn_word_int(q, _Q_AXES_FORM)
+    var axes = List[Int]()
+    if form == _FORM_NUMBER:
+        axes.append(q[_Q_AXES_ONE])
+    elif form == _FORM_SEQUENCE:
+        var given = fn_numbers(a[_A_LB], q[_Q_NB])
+        for k in range(len(given)):  # small-loop(the axes given)
+            axes.append(_whole(given[k]))
+    else:
+        for k in range(rank):  # small-loop(the array's axes)
+            axes.append(k)
+    axes = ndi_axes(axes, rank)
+    var origins = List[Int](length=len(axes), fill=0)
+    if fn_word_int(q, _Q_ORIGIN_FORM) == _FORM_NUMBER:
+        origins = List[Int](length=len(axes), fill=_whole(f[_F_VALUE_ONE]))
+    else:
+        var given = fn_numbers(a[_A_LA], q[_Q_NA])
+        if len(given) != len(axes):
+            raise Error("RuntimeError: sequence argument must have length equal to input rank")
+        for k in range(len(given)):  # small-loop(one origin per axis)
+            origins[k] = _whole(given[k])
+    var st = fn_array(a, q, _A_1, _Q_1, -1)
+    var held = rank <= MI_MAX_RANK and len(axes) == rank
+    for k in range(len(axes)):  # small-loop(the axes)
+        if origins[k] != 0 or axes[k] != k:
+            held = False
+    for k in range(st.rank()):  # small-loop(the structure's axes)
+        if st.dims[k] != 3:
+            held = False
+    if held:
+        return False
+    _admit_count(x, "input", where)
+    var e = ndi_structure(st, axes, origins^, rank)
+    var y = _out(a, 0, x.dims.copy())
+    _ = _run(a, MI_OP_FILL_ANY, [x.address, y], ndi_fill_words(x.dims, e), List[Float64]())
+    return True
+
+
 def _fill_holes(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     """`_mi_fill_holes` (scipy.ndimage.binary_fill_holes). output is refused by the schema (None only)."""
     var where = _where("binary_fill_holes")
     var x = fn_array(a, q, _A_0, _Q_0, -1)
+    if _fill_holes_any(a, q, f, x, where):
+        return
     _admit_image(x, "input", where)
     var rank = x.rank()
     var offsets = _structure_offsets(a, q, rank, where)
@@ -903,15 +991,26 @@ def _affine_transform(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     elif m.rank() == 2 and m.dims[0] == rank and m.dims[1] == rank:
         for k in range(rank * rank):  # small-loop(rank^2 words)
             words[k] = mw[k]
-    elif m.rank() == 2 and m.dims[0] == rank + 1 and m.dims[1] == rank + 1:
+    elif m.rank() == 2 and (m.dims[0] == rank or m.dims[0] == rank + 1) and m.dims[1] == rank + 1:
         homogeneous = True
+        if m.dims[0] == rank + 1:
+            var last = String("[")
+            var whole = mw[rank * (rank + 1) + rank] == Float32(1)
+            for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
+                last += "0, "
+                if mw[rank * (rank + 1) + j] != Float32(0):
+                    whole = False
+            if not whole:
+                raise Error("ValueError: Expected homogeneous transformation matrix with shape "
+                            + fn_shape_text(m.dims) + " for image shape " + fn_shape_text(x.dims)
+                            + ", but bottom row was not equal to " + last + "1]")
         for i in range(rank):  # small-loop(rank <= MI_MAX_RANK)
             for j in range(rank):  # small-loop(rank <= MI_MAX_RANK)
                 words[i * rank + j] = mw[i * (rank + 1) + j]
             words[rank * rank + i] = mw[i * (rank + 1) + rank]
     else:
-        raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim) or (ndim + 1, "
-                    + "ndim + 1)")
+        raise Error("RuntimeError: " + where + ": invalid shape for the matrix (ndim,), (ndim, ndim), (ndim, "
+                    + "ndim + 1) or (ndim + 1, ndim + 1)")
     if not homogeneous:
         # offset: ONE number for every axis, or a sequence (a list, tuple or 1-D array) of one per axis: the union's
         # form word decides (audit P3-F4: the lane broadcast any one-element list, which the door refuses for

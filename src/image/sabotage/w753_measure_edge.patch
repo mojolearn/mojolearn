@@ -1,0 +1,8 @@
+diff --git a/image/ndi_measure.mojo b/image/ndi_measure.mojo
+--- a/image/ndi_measure.mojo
++++ b/image/ndi_measure.mojo
+@@ -200,3 +200,3 @@ def measure_bin(v: D64, bins: Int, low: D64, high: D64) -> Int:
+     if deq(v, high):
+-        return bins - 1
++        return -1  # SABOTAGE w753-measure-edge: the last bin's upper edge left out
+     var b = dto_int(ddiv(dmul(dsub(v, low), dfrom_int(bins)), dsub(high, low)))

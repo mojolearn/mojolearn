@@ -1,0 +1,8 @@
+diff --git a/image/ndi_measure.mojo b/image/ndi_measure.mojo
+--- a/image/ndi_measure.mojo
++++ b/image/ndi_measure.mojo
+@@ -181,3 +181,3 @@ def measure_median(x: NdiU64Ptr, order: ImgI32Ptr, first: Int, count: Int) -> D6
+         return D64_NAN
+-    var low = x[Int(order[first + (count - 1) // 2])]
++    var low = x[Int(order[first + count // 2])]  # SABOTAGE w753-measure-median: the upper middle element twice
+     var high = x[Int(order[first + count // 2])]

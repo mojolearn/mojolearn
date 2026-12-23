@@ -7,6 +7,6 @@ diff --git a/medimg/body.mojo b/medimg/body.mojo
          var q = Int(v[j])
 -        dst[base + x * stride] = img_add(img_mul(w, mi_sq(x - q)), src[base + q * stride])
 +        dst[base + x * stride] = img_add(img_mul(w, mi_sq(x - q + 1)), src[base + q * stride])  # SABOTAGE medimg-edt-line (lane cov-nf-d): the transform's sample is one index off its site
- 
- 
+
+
  # ---------------------------------------------------------------------------------------------------- reductions

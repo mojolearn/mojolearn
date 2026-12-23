@@ -1,0 +1,11 @@
+diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
+--- a/image/ndi_distance.mojo
++++ b/image/ndi_distance.mojo
+@@ -347,6 +347,6 @@ def ndi_sampled_distance(site: Int, g: ImgI32Ptr, steps: NdiU64Ptr, rank: Int, t
+         var x = dmul(dfrom_int((site // s) % d - (t // s) % d), steps[a])
+         total = dadd(total, dmul(x, x))
+-    return dsqrt(total)
++    return total  # SABOTAGE w753a-sampled-root: the squared distance
+
+
+ @always_inline

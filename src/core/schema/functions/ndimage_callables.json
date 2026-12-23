@@ -1,0 +1,99 @@
+{
+  "module": "ndimage",
+  "source": "lane w753a (2026-12-23): the functions of SciPy 1.18.1's scipy.ndimage whose one purpose is to call a function of the caller's: generic_filter, generic_filter1d, vectorized_filter and generic_laplace (scipy/ndimage/_filters.py:2298, :2189, :206, :985), geometric_transform (_interpolation.py:229) and labeled_comprehension (_measurements.py:426). No function of the caller's runs inside the library, so each refuses every call in words that name what serves the same need. generic_gradient_magnitude takes a derivative by name (ndimage_filters.json).",
+  "note": "The parameters beside the function are named as scipy's so that a call written for scipy is refused in these words; none of them is read.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ndimage.functions.v1", "operation": 61, "host": "image/ndi_entry.mojo ndimage_fn_entry_v1", "layout": "descriptor", "addresses": 10, "ints": 64, "floats": 4},
+      "dims": {},
+      "entry_result": true,
+      "arrays": ["input"],
+      "outputs": [{"name": "out", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "None is made: every call is refused."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "It refuses every call in words, so it has no answer to record."}
+    },
+    "arrays": {
+      "input": {"role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input array."}
+    },
+    "params": {
+      "size": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "As scipy's; not read."},
+      "filter_size": {"type": "ignored", "default": null, "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int", "doc": "As scipy's; not read."},
+      "footprint": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "array|None", "doc": "As scipy's; not read."},
+      "output": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "None|array", "doc": "As scipy's; not read."},
+      "output_shape": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "tuple|list|None", "doc": "As scipy's; not read."},
+      "axis": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|None", "doc": "As scipy's; not read."},
+      "axes": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "As scipy's; not read."},
+      "order": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|None", "doc": "As scipy's; not read."},
+      "mode": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|None", "doc": "As scipy's; not read."},
+      "cval": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|float|None", "doc": "As scipy's; not read."},
+      "origin": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|tuple|list|None", "doc": "As scipy's; not read."},
+      "prefilter": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "bool|None", "doc": "As scipy's; not read."},
+      "batch_memory": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|None", "doc": "As scipy's; not read."},
+      "extra_arguments": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "tuple|list|None", "doc": "As scipy's; not read."},
+      "extra_keywords": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "dict|None", "doc": "As scipy's; not read."},
+      "labels": {"type": "ignored", "default": null, "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "array|None", "doc": "As scipy's; not read."},
+      "index": {"type": "ignored", "default": null, "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|list|tuple|array|None", "doc": "As scipy's; not read."},
+      "out_dtype": {"type": "ignored", "default": null, "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "str|None", "doc": "As scipy's; not read."},
+      "default": {"type": "ignored", "default": null, "required": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "int|float|None", "doc": "As scipy's; not read."},
+      "pass_positions": {"type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "fit_x", "value": "bool|None", "doc": "As scipy's; not read."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation would run: None uses this library's column."}
+    }
+  },
+  "functions": [
+    {
+      "name": "generic_filter",
+      "doc": "scipy.ndimage.generic_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.",
+      "signature": ["input", "function", "size", "footprint", "output", "mode", "cval", "origin", "extra_arguments", "extra_keywords", "*", "axes", "device"],
+      "params": [
+        {"name": "function", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.generic_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate"], "stage": "construct", "value": "str", "doc": "The function scipy calls on each window; refused."},
+        "size", "footprint", "output", "mode", "cval", "origin", "extra_arguments", "extra_keywords", "axes", "device"
+      ]
+    },
+    {
+      "name": "generic_filter1d",
+      "doc": "scipy.ndimage.generic_filter1d by name: every call is refused, since a function of yours is never called. correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d and gaussian_filter1d are the filters along an axis.",
+      "signature": ["input", "function", "filter_size", "axis", "output", "mode", "cval", "origin", "extra_arguments", "extra_keywords", "*", "device"],
+      "params": [
+        {"name": "function", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d", "TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d", "TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d", "TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d", "TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d", "TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d", "TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d", "TypeError: mojolearn.ndimage.generic_filter1d: a function of yours is never called; use correlate1d, uniform_filter1d, minimum_filter1d, maximum_filter1d or gaussian_filter1d"], "stage": "construct", "value": "str", "doc": "The function scipy calls on each line; refused."},
+        "filter_size", "axis", "output", "mode", "cval", "origin", "extra_arguments", "extra_keywords", "device"
+      ]
+    },
+    {
+      "name": "vectorized_filter",
+      "doc": "scipy.ndimage.vectorized_filter by name: every call is refused, since a function of yours is never called. minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter and correlate are the filters over a window.",
+      "signature": ["input", "function", "*", "size", "footprint", "output", "mode", "cval", "origin", "axes", "batch_memory", "device"],
+      "params": [
+        {"name": "function", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate", "TypeError: mojolearn.ndimage.vectorized_filter: a function of yours is never called; use minimum_filter, maximum_filter, median_filter, rank_filter, percentile_filter, uniform_filter or correlate"], "stage": "construct", "value": "str", "doc": "The function scipy calls on the windows; refused."},
+        "size", "footprint", "output", "mode", "cval", "origin", "axes", "batch_memory", "device"
+      ]
+    },
+    {
+      "name": "generic_laplace",
+      "doc": "scipy.ndimage.generic_laplace by name: every call is refused, since a function of yours is never called. laplace takes second differences and gaussian_laplace Gaussian second derivatives.",
+      "signature": ["input", "derivative2", "output", "mode", "cval", "extra_arguments", "extra_keywords", "*", "axes", "device"],
+      "params": [
+        {"name": "derivative2", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)", "TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)", "TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)", "TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)", "TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)", "TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)", "TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)", "TypeError: mojolearn.ndimage.generic_laplace: a function of yours is never called; use laplace (second differences) or gaussian_laplace (Gaussian second derivatives)"], "stage": "construct", "value": "str", "doc": "The second derivative scipy calls along each axis; refused."},
+        "output", "mode", "cval", "extra_arguments", "extra_keywords", "axes", "device"
+      ]
+    },
+    {
+      "name": "geometric_transform",
+      "doc": "scipy.ndimage.geometric_transform by name: every call is refused, since a function of yours is never called. map_coordinates reads the input at any coordinates you give and affine_transform at those of a matrix.",
+      "signature": ["input", "mapping", "output_shape", "output", "order", "mode", "cval", "prefilter", "extra_arguments", "extra_keywords", "*", "device"],
+      "params": [
+        {"name": "mapping", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix", "TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix", "TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix", "TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix", "TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix", "TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix", "TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix", "TypeError: mojolearn.ndimage.geometric_transform: a function of yours is never called; use map_coordinates with the coordinates it gives, or affine_transform for a matrix"], "stage": "construct", "value": "str", "doc": "The function scipy calls for each output element's coordinates; refused."},
+        "output_shape", "output", "order", "mode", "cval", "prefilter", "extra_arguments", "extra_keywords", "device"
+      ]
+    },
+    {
+      "name": "labeled_comprehension",
+      "doc": "scipy.ndimage.labeled_comprehension by name: every call is refused, since a function of yours is never called. sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass and histogram measure each label.",
+      "signature": ["input", "labels", "index", "func", "out_dtype", "default", "pass_positions", "*", "device"],
+      "params": [
+        "labels", "index",
+        {"name": "func", "type": "ignored", "default": null, "required": true, "kind_texts": ["TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram", "TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram", "TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram", "TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram", "TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram", "TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram", "TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram", "TypeError: mojolearn.ndimage.labeled_comprehension: a function of yours is never called; use sum_labels, mean, variance, standard_deviation, minimum, maximum, median, center_of_mass or histogram"], "stage": "construct", "value": "str", "doc": "The function scipy calls on each label's elements; refused."},
+        "out_dtype", "default", "pass_positions", "device"
+      ]
+    }
+  ]
+}

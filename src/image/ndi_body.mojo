@@ -1,0 +1,219 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE WINDOW FILTERS' ARITHMETIC (lane w753, 2026-12-23): scipy.ndimage's linear, rank, minimum / maximum and
+morphology filters, one element's arithmetic written once. The device kernels (image/ndi_device.mojo) and the host
+column (image/host/ndi_host.mojo) call these bodies per output element, so the columns agree bit for bit. No launch, no
+allocation. Any filter over a window (scipy.signal's medfilt, order_filter and 2-D correlation included) is a program of
+these three (image/ndi_program.mojo); the binary morphology has its own body over uint8 words (image/ndi_binary.mojo).
+
+  `ndi_line_point`    one output element of a filter along one axis (correlate1d, uniform_filter1d, the 1-D minimum and
+                      maximum): the taps in ascending position, or scipy's paired sum for symmetric and antisymmetric
+                      weights (image/resample_body.mojo `img_pair_fold`)
+  `ndi_window_point`  one output element of a filter over an N-d footprint (correlate, minimum, maximum, grey erosion
+                      and dilation, rank): the footprint's kept elements in ROW-MAJOR order, the sum from the first term
+  `ndi_blend_point`   one element of two arrays (sums, differences, magnitudes)
+
+Everything is float32, flushed, products pinned (image/resample_body.mojo's `img_add` / `img_mul`). Outside the array an
+element is read by `img_fold_filter`'s five extension modes; an element whose whole window lies inside reads it by flat
+offsets. A minimum and a maximum skip NaN; a rank orders the words by their bits (-0 below +0, NaN last), so the word
+picked is unique whatever the way it is found."""
+from std.memory import bitcast
+
+from checks.numerics import ftz, identical_sqrt
+from image.resample_body import (
+    ImgF32Ptr, ImgI32Ptr, img_add, img_div, img_fold_filter, img_max_step, img_min_step, img_mul, img_pair_fold, img_sub,
+)
+
+#: The largest rank an array function takes (core/fn_entry_kit.mojo FN_SHAPE_WORDS - 1).
+comptime NDI_MAX_RANK = 8
+
+# ---- the filters along one axis
+comptime NDI_LINE_TAPS = 0
+comptime NDI_LINE_EVEN = 1  # symmetric weights, an odd count
+comptime NDI_LINE_ODD = 2  # antisymmetric weights, an odd count
+comptime NDI_LINE_MEAN = 3  # every weight 1 / size: the sum over the size
+comptime NDI_LINE_MIN = 4
+comptime NDI_LINE_MAX = 5
+
+# ---- the filters over a footprint
+comptime NDI_WINDOW_SUM = 0
+comptime NDI_WINDOW_MIN = 1  # the minimum of element + value (a grey erosion's value is the structure's negative)
+comptime NDI_WINDOW_MAX = 2
+comptime NDI_WINDOW_RANK_FEW = 3  # at most NDI_RANK_FEW elements: sorted in the thread's own words
+comptime NDI_WINDOW_RANK_MANY = 4  # any count: the word found bit by bit, 32 passes over the window
+
+#: The most elements the sorting rank body holds.
+comptime NDI_RANK_FEW = 32
+
+# ---- elementwise: `a` is the array written
+comptime NDI_BLEND_COPY = 0  # b
+comptime NDI_BLEND_ADD = 1  # a + b
+comptime NDI_BLEND_LESS = 2  # a - b
+comptime NDI_BLEND_FROM = 3  # b - a
+comptime NDI_BLEND_SQUARE = 4  # b b
+comptime NDI_BLEND_ADD_SQUARE = 5  # a + b b
+comptime NDI_BLEND_ROOT = 6  # sqrt(a)
+
+
+# ---------------------------------------------------------------------------------------------------- one axis
+
+
+@always_inline
+def _line_read(src: ImgF32Ptr, base: Int, stride: Int, n: Int, j: Int, fmode: Int, cval: Float32) -> Float32:
+    """The sample at position j of the line, extended past its ends."""
+    var k = img_fold_filter(j, n, fmode)
+    return cval if k < 0 else src[base + k * stride]
+
+
+@always_inline
+def ndi_line_point[KIND: Int](src: ImgF32Ptr, w: ImgF32Ptr, size: Int, lead: Int, stride: Int, n: Int, fmode: Int,
+                              cval: Float32, t: Int) -> Float32:
+    """Element `t` of a filter of `size` taps along the axis of length `n` and step `stride`: tap k reads position
+    i - lead + k (lead = size // 2 + origin). `w` holds the weights of the weighted kinds."""
+    var i = (t // stride) % n
+    var base = t - i * stride
+    comptime if KIND == NDI_LINE_EVEN or KIND == NDI_LINE_ODD:
+        var r = size // 2
+        var c = i - lead + r
+        var centre = img_mul(_line_read(src, base, stride, n, c, fmode, cval), w[r])
+        return img_pair_fold[KIND == NDI_LINE_ODD](src, base, stride, n, c, centre, w, r, fmode, cval)
+    else:
+        var first = i - lead
+        var acc = ftz(_line_read(src, base, stride, n, first, fmode, cval))
+        comptime if KIND == NDI_LINE_TAPS:
+            acc = img_mul(acc, w[0])
+        for k in range(1, size):  # small-loop(the filter's taps: one output element)
+            var v = ftz(_line_read(src, base, stride, n, first + k, fmode, cval))
+            comptime if KIND == NDI_LINE_TAPS:
+                acc = img_add(acc, img_mul(v, w[k]))
+            elif KIND == NDI_LINE_MEAN:
+                acc = img_add(acc, v)
+            elif KIND == NDI_LINE_MIN:
+                acc = img_min_step(acc, v)
+            else:
+                acc = img_max_step(acc, v)
+        comptime if KIND == NDI_LINE_MEAN:
+            acc = img_div(acc, Float32(size))
+        return acc
+
+
+# ---------------------------------------------------------------------------------------------------- a footprint
+# THE WINDOW'S WORDS, `g` (int32; built once per call by image/ndi_program.mojo): the array's `rank` lengths, its `rank`
+# steps, the footprint's smallest and largest offset on each axis (`rank` words each), then for each kept element, in
+# row-major order, its `rank` offsets and the flat offset they make.
+
+
+@always_inline
+def ndi_window_inside(g: ImgI32Ptr, rank: Int, t: Int, mut c: Array[Int, NDI_MAX_RANK]) -> Bool:
+    """Element `t`'s coordinates in `c`, and whether its whole window lies on the array."""
+    var inside = True
+    for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
+        var d = Int(g[a])
+        var i = (t // Int(g[rank + a])) % d
+        c[a] = i
+        if i + Int(g[2 * rank + a]) < 0 or i + Int(g[3 * rank + a]) >= d:
+            inside = False
+    return inside
+
+
+@always_inline
+def _window_read(src: ImgF32Ptr, g: ImgI32Ptr, rank: Int, k: Int, c: Array[Int, NDI_MAX_RANK], inside: Bool, fmode: Int,
+                 cval: Float32, t: Int) -> Float32:
+    var row = 4 * rank + k * (rank + 1)
+    if inside:
+        return src[t + Int(g[row + rank])]
+    var at = 0
+    for a in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
+        var j = img_fold_filter(c[a] + Int(g[row + a]), Int(g[a]), fmode)
+        if j < 0:
+            return cval
+        at += j * Int(g[rank + a])
+    return src[at]
+
+
+@always_inline
+def ndi_rank_key(v: Float32) -> UInt32:
+    """The word whose unsigned order is the value's: -0 below +0, every NaN one word above +inf."""
+    if v != v:
+        return UInt32(0xFFC00000)
+    var b = bitcast[DType.uint32](v)
+    if (b & UInt32(0x80000000)) != UInt32(0):
+        return ~b
+    return b | UInt32(0x80000000)
+
+
+@always_inline
+def ndi_rank_value(key: UInt32) -> Float32:
+    if (key & UInt32(0x80000000)) != UInt32(0):
+        return bitcast[DType.float32](key ^ UInt32(0x80000000))
+    return bitcast[DType.float32](~key)
+
+
+@always_inline
+def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank: Int, m: Int, pick: Int, fmode: Int,
+                                cval: Float32, t: Int) -> Float32:
+    """Element `t` of a filter over the `m` kept elements of a footprint. `v`: the weight (SUM) or the value added
+    (MIN, MAX) of each; `pick`: the rank wanted, counted from 0 (RANK)."""
+    var c = Array[Int, NDI_MAX_RANK](fill=0)
+    var inside = ndi_window_inside(g, rank, t, c)
+    comptime if KIND == NDI_WINDOW_RANK_FEW:
+        var keys = Array[UInt32, NDI_RANK_FEW](fill=UInt32(0))
+        for k in range(m):  # small-loop(at most NDI_RANK_FEW elements, sorted as they come)
+            var key = ndi_rank_key(ftz(_window_read(src, g, rank, k, c, inside, fmode, cval, t)))
+            var j = k
+            while j > 0 and keys[j - 1] > key:
+                keys[j] = keys[j - 1]
+                j -= 1
+            keys[j] = key
+        return ndi_rank_value(keys[pick])
+    elif KIND == NDI_WINDOW_RANK_MANY:
+        var found = UInt32(0)
+        var left = pick
+        for step in range(32):  # small-loop(the key's bits, the highest first)
+            var bit = 31 - step
+            var wanted = found >> UInt32(bit)  # the bits found so far, then a 0
+            var below = 0
+            for k in range(m):  # small-loop(the window's elements)
+                if (ndi_rank_key(ftz(_window_read(src, g, rank, k, c, inside, fmode, cval, t))) >> UInt32(bit)) == wanted:
+                    below += 1
+            if left >= below:
+                left -= below
+                found |= UInt32(1) << UInt32(bit)
+        return ndi_rank_value(found)
+    else:
+        var acc = _window_read(src, g, rank, 0, c, inside, fmode, cval, t)
+        comptime if KIND == NDI_WINDOW_SUM:
+            acc = img_mul(acc, v[0])
+        else:
+            acc = img_add(acc, v[0])
+        for k in range(1, m):  # small-loop(the window's elements)
+            var x = _window_read(src, g, rank, k, c, inside, fmode, cval, t)
+            comptime if KIND == NDI_WINDOW_SUM:
+                acc = img_add(acc, img_mul(x, v[k]))
+            elif KIND == NDI_WINDOW_MIN:
+                acc = img_min_step(acc, img_add(x, v[k]))
+            else:
+                acc = img_max_step(acc, img_add(x, v[k]))
+        return acc
+
+
+# ---------------------------------------------------------------------------------------------------- elementwise
+
+
+@always_inline
+def ndi_blend_point[KIND: Int](a: Float32, b: Float32) -> Float32:
+    comptime if KIND == NDI_BLEND_COPY:
+        return b
+    elif KIND == NDI_BLEND_ADD:
+        return img_add(a, b)
+    elif KIND == NDI_BLEND_LESS:
+        return img_sub(a, b)
+    elif KIND == NDI_BLEND_FROM:
+        return img_sub(b, a)
+    elif KIND == NDI_BLEND_SQUARE:
+        return img_mul(b, b)
+    elif KIND == NDI_BLEND_ADD_SQUARE:
+        return img_add(a, img_mul(b, b))
+    else:
+        return ftz(identical_sqrt(ftz(a)))

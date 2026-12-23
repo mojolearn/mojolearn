@@ -1,0 +1,8 @@
+diff --git a/image/ndi_body.mojo b/image/ndi_body.mojo
+--- a/image/ndi_body.mojo
++++ b/image/ndi_body.mojo
+@@ -111,3 +111,3 @@ def _window_read(src: ImgF32Ptr, g: ImgI32Ptr, rank: Int, k: Int, c: Array[Int,
+     if inside:
+-        return src[t + Int(g[row + rank])]
++        return src[t - Int(g[row + rank])]  # SABOTAGE w753-window-flat: an inner window read by the opposite offsets
+     var at = 0

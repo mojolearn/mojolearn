@@ -101,9 +101,16 @@ iso = mojolearn.image.resample_to_spacing(ct, (5.0, 0.8, 0.8), (1.0, 1.0, 1.0), 
 print(iso.shape)                                                             # (1, 200, 51, 51)
 ```
 
-`mojolearn.image` also has `resize` and `rescale` (scikit-image's, or Pillow's with `convention="pil"`),
-`zoom`, `map_coordinates`, `spline_filter` and `spline_filter1d` (SciPy's `ndimage` names and
-boundary modes).
+`mojolearn.image` also has `resize` and `rescale` (scikit-image's, or Pillow's with `convention="pil"`).
+`mojolearn.ndimage` has SciPy's names, parameters and boundary modes: `zoom`, `shift`, `rotate`,
+`map_coordinates`, `affine_transform` and the spline filters; Gaussian, mean, minimum, maximum, median and
+other window filters; Fourier filters; binary and grey morphology; and distance transforms.
+
+```python
+smooth = mojolearn.ndimage.gaussian_filter(ct[0], sigma=(0.5, 1.0, 1.0))
+mask = mojolearn.ndimage.binary_opening(smooth > 0.6)
+depth = mojolearn.ndimage.distance_transform_edt(mask, sampling=(5.0, 0.8, 0.8))
+```
 
 ## Volumes
 

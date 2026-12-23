@@ -23,11 +23,14 @@ the two dispatch lines to core/function_route.mojo `_rows_route` (p3-f4-RESULT.m
 holds the row it returns).
 
 Lane w742 (2026-12-23) adds a fifth table, whose entry names its column at compile time and lends no table:
-  mojolearn.feature_extraction.image.functions.v1  image/patches_entry.mojo `patches_fn_entry_v1[DEVICE]`"""
+  mojolearn.feature_extraction.image.functions.v1  image/patches_entry.mojo `patches_fn_entry_v1[DEVICE]`
+Lane w753 (2026-12-23) a sixth, in the same form:
+  mojolearn.ndimage.functions.v1  image/ndi_entry.mojo `ndimage_fn_entry_v1[DEVICE]`"""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from image.fn_entry import image_fn_entry_v1, IMAGE_FN_ABI, IMAGE_FN_OPERATION_COUNT
+from image.ndi_entry import ndimage_fn_entry_v1, NDIMAGE_FN_ABI, NDIMAGE_FN_OPERATION_COUNT
 from image.patches_entry import patches_fn_entry_v1, PATCHES_FN_ABI, PATCHES_FN_OPERATION_COUNT
 from medimg.fn_entry import medimg_fn_entry_v1, MEDIMG_FN_ABI, MEDIMG_FN_OPERATION_COUNT
 from signal.fn_entry import signal_fn_entry_v1, SIGNAL_FN_ABI, SIGNAL_FN_OPERATION_COUNT
@@ -42,7 +45,7 @@ from neuralops.host.native_entry import neuralops_host_native_v1
 from neuralops.native_entry import neuralops_native_v1
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F4_ROUTE_TABLES = "mojolearn.image.functions.v1, mojolearn.medimg.functions.v1, mojolearn.signal.functions.v1, mojolearn.neuralops.functions.v1, mojolearn.feature_extraction.image.functions.v1"
+comptime FN_F4_ROUTE_TABLES = "mojolearn.image.functions.v1, mojolearn.medimg.functions.v1, mojolearn.signal.functions.v1, mojolearn.neuralops.functions.v1, mojolearn.feature_extraction.image.functions.v1, mojolearn.ndimage.functions.v1"
 
 #: The address slot of every request of the image, medimg and signal entries that receives the family table of the
 #: column.
@@ -55,15 +58,20 @@ comptime _NEURALOPS_TABLE_SLOT = 3
 
 
 def fn_f4_route_serves(table: String) -> Bool:
-    """Five compares per table; no state."""
+    """Six compares per table; no state."""
     return (table == IMAGE_FN_ABI or table == MEDIMG_FN_ABI or table == SIGNAL_FN_ABI or table == NEURALOPS_FN_ABI
-            or table == PATCHES_FN_ABI)
+            or table == PATCHES_FN_ABI or table == NDIMAGE_FN_ABI)
 
 
 def fn_f4_route(table: String) raises -> FunctionRoute:
-    """The row of one of the five tables on this library's column (once per function per process, at its plan)."""
+    """The row of one of the six tables on this library's column (once per function per process, at its plan)."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
+    if table == NDIMAGE_FN_ABI:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return FunctionRoute(EntryRef(ndimage_fn_entry_v1[False], entry_ref_word(m, v, NDIMAGE_FN_OPERATION_COUNT)))
+        else:
+            return FunctionRoute(EntryRef(ndimage_fn_entry_v1[True], entry_ref_word(m, v, NDIMAGE_FN_OPERATION_COUNT)))
     if table == PATCHES_FN_ABI:
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             return FunctionRoute(EntryRef(patches_fn_entry_v1[False], entry_ref_word(m, v, PATCHES_FN_OPERATION_COUNT)))

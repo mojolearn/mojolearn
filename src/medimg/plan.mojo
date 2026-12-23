@@ -45,6 +45,12 @@ operation, which runs the spline prefilter first)
     14  rates           counts (Float32 4 per   rows, metric code (medimg/finish.mojo MI_CM_*)     -
                         row), result (Float32
                         1 per row)
+    15  label, any      array, labels (int32)   image/ndi_label.mojo `ndi_label_words`            -
+        dimensions
+    16  fill holes, any image, mask (uint8 N)   image/ndi_label.mojo `ndi_fill_words`             -
+        structure
+(15 and 16 serve ndimage's calls that 3 and 7 do not hold: more than three dimensions, a structure of other lengths, an
+origin, some of the axes; 15 returns the number of features)
 
 The REGION WORDS: rank, d0, d1, d2, the neighbourhood's offset count and MI_MAX_OFFSETS offset codes
 (medimg/region_body.mojo). Morphology kinds: 0 erosion, 1 dilation, 2 opening, 3 closing; iterations < 1 repeats
@@ -73,7 +79,9 @@ comptime MI_OP_AFFINE = 11
 comptime MI_OP_WARP = 12
 comptime MI_OP_COMPOSE = 13
 comptime MI_OP_RATES = 14
-comptime MI_OPERATIONS = 15
+comptime MI_OP_LABEL_ANY = 15
+comptime MI_OP_FILL_ANY = 16
+comptime MI_OPERATIONS = 17
 
 comptime MEDIMG_NATIVE_ABI_NAME = "mojolearn.medimg.v1"
 

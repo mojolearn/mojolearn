@@ -1,0 +1,8 @@
+diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
+--- a/image/ndi_distance.mojo
++++ b/image/ndi_distance.mojo
+@@ -215,3 +215,3 @@ def ndi_taxicab_line[FROM: Bool](src: ImgI32Ptr, dst: ImgI32Ptr, near: ImgI32Ptr
+             site = left
+-        if q >= 0 and (best < 0 or Int(src[base + q * stride]) + q - x <= best):
++        if q > x + n and (best < 0 or Int(src[base + q * stride]) + q - x <= best):  # SABOTAGE w753-taxicab-right: the nearest site to the right is not read
+             best = Int(src[base + q * stride]) + q - x

@@ -389,6 +389,28 @@ degenerate case's vertex and leave the optimum.
 ### Intentional (documented per name in the public docs)
 
 - `medimg.label` follows scikit-image's `measure.label` (another reference on purpose; `ndimage.label` is added).
+- `scipy.ndimage` 1.18.1, each a defect of the reference (lane w753a, 2026-12-23; `SN` = scipy/ndimage):
+  - `axes` out of order, `axes=(2, 0)`, with a footprint, structure or weights array: its axis i lies on `axes[i]`. SciPy
+    lays it on the sorted axes (`SN/_filters.py:528`) while it lays the same call's `origin`, `mode` and `size`, and a
+    footprint without a 0, on `axes[i]` (`:516`, `:1784`), which is what its documentation says of them.
+  - `gaussian_gradient_magnitude(axes=...)` smooths the filtered axes only. SciPy hands sigma to a filter over every
+    axis (`:1242`), so a sigma for each filtered axis, which its documentation asks for, raises; `gaussian_laplace` sets
+    the other axes to 0 (`:1129`).
+  - `gaussian_laplace` and `gaussian_gradient_magnitude` refuse a sigma of 0 on a filtered axis: SciPy skips the axis, so
+    that term is no derivative. A window of size below 1 is refused by `uniform_filter`, `minimum_filter` and
+    `maximum_filter` over a box, as by their 1-D forms; SciPy's box forms return the input.
+  - `iterations` below 1 with a structure that repeats a cycle of images: refused once the cycle is met; SciPy never
+    returns (`SN/_morphology.py:293`).
+  - `distance_transform_edt` of an array without a 0: +inf and the index -1. SciPy measures to an index it never set.
+  - `fourier_uniform` and `fourier_ellipsoid` with a size of 0 leave the transform (sin x / x is 1 at 0); SciPy sets
+    every element but the first to 0.
+  - The measurements by label: NumPy's rule for a NaN with an index as without one (SciPy sorts it out of `minimum` and
+    `median` with an index only), and position -1 for a label that is not there (SciPy: the position of the array's
+    first element).
+  - `label` refuses a structure that is not centrosymmetric, which SciPy's documentation requires and does not check.
+  - `watershed_ift` tests a neighbour's place on every axis, so no element is reached across the end of a row.
+  Not defects, forms: `find_objects` answers arrays of (start, stop) for slices and no row for None; float32 arithmetic in
+  the filters.
 - Sign conventions: `qr`'s R diagonal non-negative (`S linalg.json:255`), `svd`'s sign rule (`:363`), `eigh` and
   `eigh_tridiagonal` eigenvectors with their largest entry positive (`:280`, `:438`); valid factorizations, other signs
   than LAPACK's.

@@ -1,0 +1,9 @@
+diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
+--- a/image/ndi_distance.mojo
++++ b/image/ndi_distance.mojo
+@@ -318,4 +318,4 @@ def ndi_chamfer_point(own: Int32, d: ImgI32Ptr, g: ImgI32Ptr, rank: Int, m: Int,
+             if steps >= 0 and (best < 0 or steps + 1 < best):
+                 best = steps + 1
+-                via = at
++                via = t  # SABOTAGE w753a-chamfer-link: the neighbour is forgotten
+     return Int32(best)

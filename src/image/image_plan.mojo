@@ -301,13 +301,20 @@ def img_gauss_radius(sigma: Float64) -> Int:
 
 
 def img_gauss_weights(sigma: Float64) raises -> List[Float32]:
-    """scipy `_gaussian_kernel1d(sigma, 0, radius)`: exp(-0.5 / sigma^2 * x^2) for x = -radius .. radius, divided by
-    their sum (summed from -radius), in float64 through the portable exp, then rounded to float32 once. Formed
-    once per call from the parameter, on the host of either column (the same words on both)."""
+    """The Gaussian of scipy's own radius (`img_gauss_kernel`, order 0)."""
     var r = img_gauss_radius(sigma)
     if r > IMG_GAUSS_MAX_RADIUS:
         raise Error("image native ABI: anti-aliasing sigma " + String(sigma) + " gives a radius above "
                     + String(IMG_GAUSS_MAX_RADIUS))
+    return img_gauss_kernel(sigma, 0, r)
+
+
+def img_gauss_kernel(sigma: Float64, order: Int, r: Int) -> List[Float32]:
+    """scipy `_gaussian_kernel1d(sigma, order, r)` as `correlate1d` takes it (reversed): exp(-0.5 / sigma^2 * x^2) for
+    x = -r .. r, divided by their sum (summed from -r), times the polynomial q of the derivative of `order` (q_0 = 1,
+    q_{k+1} = q_k' - x q_k / sigma^2) at -x, in float64 through the portable exp, then rounded to float32 once. Formed
+    once per call from the parameters, on the host of either column (the same words on both). (lane w753: `order` and
+    the radius, which ndimage.gaussian_filter takes.)"""
     var c = Float64(-0.5) / identical_mul64(sigma, sigma)
     var phi = List[Float64](length=2 * r + 1, fill=Float64(0))
     var total = Float64(0)
@@ -317,8 +324,28 @@ def img_gauss_weights(sigma: Float64) raises -> List[Float32]:
         phi[k] = v
         total = total + v
     var w = List[Float32](length=2 * r + 1, fill=Float32(0))
+    if order == 0:
+        for k in range(2 * r + 1):  # driver-loop: over the filter's taps (a parameter, not data)
+            w[k] = Float32(phi[k] / total)
+        return w^
+    # q's coefficients, one derivative a step
+    var fall = Float64(-1) / identical_mul64(sigma, sigma)
+    var q = List[Float64](length=order + 1, fill=Float64(0))
+    q[0] = Float64(1)
+    for _ in range(order):  # driver-loop: over the derivatives (a parameter)
+        var grown = List[Float64](length=order + 1, fill=Float64(0))
+        for i in range(order + 1):  # driver-loop: over the polynomial's coefficients (a parameter)
+            var word = identical_mul64(Float64(i + 1), q[i + 1]) if i < order else Float64(0)
+            if i > 0:
+                word = word + identical_mul64(fall, q[i - 1])
+            grown[i] = word
+        q = grown^
     for k in range(2 * r + 1):  # driver-loop: over the filter's taps (a parameter, not data)
-        w[k] = Float32(phi[k] / total)
+        var x = Float64(r - k)
+        var value = q[order]
+        for i in range(order - 1, -1, -1):  # driver-loop: over the polynomial's coefficients (a parameter)
+            value = identical_mul64(value, x) + q[i]
+        w[k] = Float32(identical_mul64(value, phi[k] / total))
     return w^
 
 

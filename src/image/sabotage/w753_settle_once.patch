@@ -1,0 +1,9 @@
+diff --git a/image/ndi_binary.mojo b/image/ndi_binary.mojo
+--- a/image/ndi_binary.mojo
++++ b/image/ndi_binary.mojo
+@@ -171,4 +171,4 @@ def ndi_settle(mut p: NdiProgram, e: NdiElement):
+     """The latest window, over the element, repeated until nothing changes (its source is written then)."""
+-    p.passes[p.latest].what = NDI_PASS_SETTLE
++    _ = NDI_PASS_SETTLE  # SABOTAGE w753-settle-once: one step, not until nothing changes
+     p.passes[p.latest].lead = 0 if e.holds_centre() else 1  # 1: the images may cycle
+

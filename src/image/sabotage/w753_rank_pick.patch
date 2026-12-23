@@ -1,0 +1,8 @@
+diff --git a/image/ndi_body.mojo b/image/ndi_body.mojo
+--- a/image/ndi_body.mojo
++++ b/image/ndi_body.mojo
+@@ -161,3 +161,3 @@ def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank
+             keys[j] = key
+-        return ndi_rank_value(keys[pick])
++        return ndi_rank_value(keys[0])  # SABOTAGE w753-rank-pick: the smallest word whatever the rank
+     elif KIND == NDI_WINDOW_RANK_MANY:

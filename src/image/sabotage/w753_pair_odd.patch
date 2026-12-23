@@ -1,0 +1,8 @@
+diff --git a/image/resample_body.mojo b/image/resample_body.mojo
+--- a/image/resample_body.mojo
++++ b/image/resample_body.mojo
+@@ -862,3 +862,3 @@ def img_pair_fold[ODD: Bool](src: ImgF32Ptr, base: Int, stride: Int, n: Int, i:
+         comptime if ODD:
+-            acc = img_add(acc, img_mul(img_sub(vlo, vhi), w[radius - j]))
++            acc = img_add(acc, img_mul(img_add(vlo, vhi), w[radius - j]))  # SABOTAGE w753-pair-odd: a difference's pair added
+         else:

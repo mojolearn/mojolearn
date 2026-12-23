@@ -1,0 +1,8 @@
+diff --git a/image/ndi_binary_entry.mojo b/image/ndi_binary_entry.mojo
+--- a/image/ndi_binary_entry.mojo
++++ b/image/ndi_binary_entry.mojo
+@@ -171,3 +171,3 @@ def ndi_iterate_structure_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
+         for a in range(rank - 1, -1, -1):  # small-loop(rank <= NDI_MAX_RANK)
+-            at += (rest % s.dims[a] + times * (s.dims[a] // 2)) * p.strides[a]
++            at += (rest % s.dims[a]) * p.strides[a]  # SABOTAGE w753-iterate-centre: the structure is not centred
+             rest = rest // s.dims[a]

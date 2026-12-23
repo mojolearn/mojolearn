@@ -1,0 +1,8 @@
+diff --git a/image/ndi_admit.mojo b/image/ndi_admit.mojo
+--- a/image/ndi_admit.mojo
++++ b/image/ndi_admit.mojo
+@@ -187,3 +187,3 @@ def ndi_mirrored_origins(lengths: List[Int], origins: List[Int]) -> List[Int]:
+     for k in range(len(lengths)):  # small-loop(the axes)
+-        found.append(-origins[k] - (1 if lengths[k] % 2 == 0 else 0))
++        found.append(-origins[k])  # SABOTAGE w753-mirrored-origin: an even length centred as if not reversed
+     return found^

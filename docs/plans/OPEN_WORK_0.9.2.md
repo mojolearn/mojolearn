@@ -675,6 +675,18 @@ the reduction tree's tie rule. THE TEST THAT DECIDES IT: a verify test above the
 the hand fixtures embedded in a larger problem, same digest on every column, and the L40S showing every core of the
 device busy for a single problem. `QuantileRegressor`'s linear programs (`x_linear/quantile_lp.mojo`) are single
 problems and take this driver when it exists.
+special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions w752
+(running); ndimage w753: filters, Fourier filters, shift, rotate, binary and grey morphology, distance transforms and
+the measurements by label written; lane w753a added `find_objects`, `value_indices`, `watershed_ift`, a structure as
+`distance_transform_cdt`'s metric, `binary_fill_holes` with any structure, `origin` and `axes`, `label` and
+`binary_fill_holes` up to eight dimensions and labels that broadcast. Of ndimage still to write: `affine_transform` above
+three dimensions and `zoom`, `map_coordinates`, the spline filters, `shift` and `rotate` above five (each refused in words
+that state the limit); complex inputs of the window filters, `shift` and `rotate`; `ndimage.label`'s mask and int32
+passes on the device for one to three dimensions (`medimg/fn_entry.mojo` `_ndi_label`: two host passes over the elements,
+lane w641); `watershed_ift` on the device (its ties are the order of a serial queue: it runs on the CPU and says so; its
+notice takes `core/host_ran.mojo`'s `host_ran_text` when lane w749 is in the same branch); the crossings of
+`medimg/body.mojo` `_mi_meet` in exact words, as `image/ndi_distance.mojo` has them (a surface distance along an axis of
+more than about 2000 elements can take a site one step from the nearest; the measured body, untouched).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 

@@ -1,0 +1,8 @@
+diff --git a/image/ndi_fourier.mojo b/image/ndi_fourier.mojo
+--- a/image/ndi_fourier.mojo
++++ b/image/ndi_fourier.mojo
+@@ -98,3 +98,3 @@ def ndi_fourier_point[KIND: Int](src: ImgF32Ptr, dst: ImgF32Ptr, g: ImgI32Ptr, s
+         var i = (t // Int(g[rank + a])) % d
+-        if g[2 * rank + a] == 0 and i >= (d + 1) // 2:
++        if g[2 * rank + a] == 0 and i >= d:  # SABOTAGE w753-fourier-fold: no frequency is negative
+             i -= d

@@ -1,0 +1,8 @@
+diff --git a/image/ndi_body.mojo b/image/ndi_body.mojo
+--- a/image/ndi_body.mojo
++++ b/image/ndi_body.mojo
+@@ -81,3 +81,3 @@ def ndi_line_point[KIND: Int](src: ImgF32Ptr, w: ImgF32Ptr, size: Int, lead: Int
+     else:
+-        var first = i - lead
++        var first = i - lead + 1  # SABOTAGE w753-line-lead: the window one element late
+         var acc = ftz(_line_read(src, base, stride, n, first, fmode, cval))

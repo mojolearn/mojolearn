@@ -1,0 +1,8 @@
+diff --git a/image/image_plan.mojo b/image/image_plan.mojo
+--- a/image/image_plan.mojo
++++ b/image/image_plan.mojo
+@@ -331,3 +331,3 @@ def img_gauss_kernel(sigma: Float64, order: Int, r: Int) -> List[Float32]:
+     # q's coefficients, one derivative a step
+-    var fall = Float64(-1) / identical_mul64(sigma, sigma)
++    var fall = Float64(1) / identical_mul64(sigma, sigma)  # SABOTAGE w753-gauss-derivative: the derivative's sign
+     var q = List[Float64](length=order + 1, fill=Float64(0))

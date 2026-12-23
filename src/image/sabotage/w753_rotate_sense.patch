@@ -1,0 +1,8 @@
+diff --git a/image/ndi_move_entry.mojo b/image/ndi_move_entry.mojo
+--- a/image/ndi_move_entry.mojo
++++ b/image/ndi_move_entry.mojo
+@@ -193,3 +193,3 @@ def _rotation(r: NdiRequest, rank: Int, order: Int, mut m: _Move) raises:
+     m.axis(first, order, c, s, (h - 1) / 2 - (identical_mul64(c, oh) + identical_mul64(s, ow)), second)
+-    m.axis(second, order, c, -s, (w - 1) / 2 - (identical_mul64(c, ow) - identical_mul64(s, oh)), first)
++    m.axis(second, order, c, s, (w - 1) / 2 - (identical_mul64(c, ow) - identical_mul64(s, oh)), first)  # SABOTAGE w753-rotate-sense: the second row of the matrix turned the other way
+

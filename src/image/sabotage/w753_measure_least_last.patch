@@ -1,0 +1,9 @@
+diff --git a/image/ndi_measure.mojo b/image/ndi_measure.mojo
+--- a/image/ndi_measure.mojo
++++ b/image/ndi_measure.mojo
+@@ -121,4 +121,4 @@ def measure_chunk[KIND: Int](x: NdiU64Ptr, order: ImgI32Ptr, first: Int, stop: I
+         elif KIND == MEASURE_LEAST:
+-            if _less(v, word):
++            if not _less(word, v):  # SABOTAGE w753-measure-least-last: the last of equal smallest elements
+                 word = v
+                 place = at
