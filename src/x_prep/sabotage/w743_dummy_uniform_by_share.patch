@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_member.mojo
++++ b/x_prep/dummy_member.mojo
+@@ -338,7 +338,7 @@
+         def draw(t: Int) {imm op, imm shares, imm stream, imm rows, imm outputs, imm classes, imm chunk, imm uniform,
+                           imm j}:
+             for i in range(t * chunk, min((t + 1) * chunk, rows)):  # native data loop (this task's rows)
+-                op[i * outputs + j] = Int32(rs_integer_at(stream, UInt64(i), 0, UInt64(classes))) if uniform else Int32(
++                op[i * outputs + j] = Int32(0) if uniform and j < 0 else Int32(  # SABOTAGE w743-dummy-uniform-by-share
+                     dummy_drawn_class(shares, classes, rs_uniform_at(stream, UInt64(i), Float32(0.0), Float32(1.0))))
+
+         host_parallelize(draw, tasks)

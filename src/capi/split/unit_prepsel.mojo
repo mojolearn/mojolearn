@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PREPROCESSING / SELECTION FAMILY UNIT of the split C library (lane split-build round 3, 2026-12-08: from the
-classical unit, split by rows file; core/split_unit.mojo): Prep and Select (fam2f, with their route words), with
+classical unit, split by rows file; core/split_unit.mojo): Prep, Select (fam2f, with their route words) and Dummy, with
 core/member_route_resolve.mojo's statements for them. Exports `mjunit_prepsel_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.member_abi import MemberPlan
@@ -24,6 +24,24 @@ from core.split_unit import SPLIT_OP_SEAM
 from metricsfn.member_admit_prepsel import member_admit_prepsel_answer
 from metricsfn.front_seam_answer import front_seam_prepsel_answer  # lane untangle-front: TargetEncoder's cv (441-442)
 from metricsfn.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
+# lane w743: Dummy (83): the library's request rules in its own row, no kind rule, no route words
+from x_prep.member_route_rows_dummy import dummy_route_serves, dummy_route
+
+
+def _dummy_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    """Dummy (lane w743), as core/member_route_resolve.mojo answers it: no rule of its own beyond its row's, no
+    kind-dependent route, no words. Once per route question or construction."""
+    if operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), String(""))
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), split_with_kind(dummy_route(family, split_int(pp, np, 2),
+            split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    else:
+        raise split_not_here("prepsel", "operation " + String(operation))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -46,6 +64,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         return
     var family = split_int(pp, np, 0)
     if not fam2f_route_serves(family):
+        if dummy_route_serves(family):  # asked after Prep and Select, whose questions pay no added compare
+            _dummy_answer(operation, family, aa, na, pp, np, result)
+            return
         raise split_not_here("prepsel", "the " + member_family_name(family) + " member family")
     if operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), String(""))  # fam2f has no rule of its own in the resolver

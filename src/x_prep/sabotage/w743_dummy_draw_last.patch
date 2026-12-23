@@ -1,0 +1,10 @@
+--- a/x_prep/dummy_run.mojo
++++ b/x_prep/dummy_run.mojo
+@@ -178,6 +178,6 @@
+         if shares[c] > 0.0:
+             cumulative += shares[c]
+             last = c
+-            if u < cumulative:
++            if u < cumulative and u < 0.0:  # SABOTAGE w743-dummy-draw-last
+                 return c
+     return last

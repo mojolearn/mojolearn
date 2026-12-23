@@ -120,6 +120,9 @@ from core.member_abi import member_score_lengths_refusal  # w51-native: the one 
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # lane w550-a4: its CV classes' splitter splits
 from core.member_families import MEMBER_FAMILY_COVARIANCE  # lane w734: GraphicalLassoCV's, the same way
+from core.member_family_dummy import (  # lane w743: DummyClassifier's constant, matched to the fit's classes
+    MEMBER_FAMILY_DUMMY, DUMMY_KIND_CLASSIFIER, DUMMY_WORD_STRATEGY, DUMMY_WORD_CONSTANT, DUMMY_STRATEGY_CONSTANT,
+)
 from core.member_class_weight import member_cw_given_family, member_cw_given_wide  # lane core-owed-d: dicts lent
 from core.member_plan_cw import member_plan_cw_option_table  # the one dict table write
 from core.member_plan_cw import member_plan_cw_monotonic_refuse  # lane w652: the trees' monotonic_cst before a table
@@ -2112,11 +2115,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
                           deferred)
     # lack-b3 W-OUTLIER (lane wire-core3): RadiusNeighborsClassifier given an outlier_label (NEW word [5] 2, packed by
     # the schema): the label matched to THIS fit's classes (core/member_outlier_label.mojo) and handed to the member as
-    # the fit's one-array block of (column, code) pairs. Three compares for every other fit
+    # the fit's one-array block of (column, code) pairs; lane w743: DummyClassifier's given constant the same way. Three
+    # compares for every other fit
     var outlier_pairs = List[Int32]()
     var outlier_ptrs = List[Int]()
-    if (plan.family == MEMBER_FAMILY_NEIGHBORS and record.kind == _NB_RADIUS_CLASSIFIER and len(settings) > 5
-            and settings[5] == 2.0):
+    if ((plan.family == MEMBER_FAMILY_NEIGHBORS and record.kind == _NB_RADIUS_CLASSIFIER and len(settings) > 5
+            and settings[5] == 2.0)
+            or (plan.family == MEMBER_FAMILY_DUMMY and record.kind == DUMMY_KIND_CLASSIFIER
+                and len(settings) > DUMMY_WORD_CONSTANT
+                and settings[DUMMY_WORD_STRATEGY] == Float64(DUMMY_STRATEGY_CONSTANT)
+                and settings[DUMMY_WORD_CONSTANT] != 0.0)):
         var n_out = max(len(classes), 1) if labels else max(call.y.cols, 1)
         outlier_pairs = seam_outlier_label_block(record, classes, 0 if labels else call.classes, n_out)
         outlier_ptrs.append(Int(outlier_pairs.unsafe_ptr()))
@@ -4413,6 +4421,10 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         member_host_admit_shape(plan.family, record.kind, MEMBER_OP_PREDICT, call.x, est)
     member_host_admit(plan.family, record.kind, mask, MEMBER_OP_PREDICT, call.x, MemberMatrix(), MemberMatrix(), 0,
                       est, deferred)
+    if len(record.no_x_ops) > 0 and not call.x.given() and record.no_x(MEMBER_OP_SCORE, -1):
+        # lane w743: score(None, y) of an estimator whose answer reads no X (DummyClassifier, DummyRegressor: scikit-learn
+        # predicts len(y) rows): y's rows. One length test for every other composed score
+        call.x = MemberMatrix(0, call.y.rows, 1)
     var rows = call.x.rows
     # output='sequence' (lane mlpseq WIRING 2, applied by lane wire-core): a recurrent classifier fitted with one label
     # per step predicts `per` codes per sequence; Python scores every step (bindings/xseq_neural_native_door.mojo

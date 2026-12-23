@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_member.mojo
++++ b/x_prep/dummy_member.mojo
+@@ -373,7 +373,7 @@
+                 op[i * total + k] = off
+             var first = 0
+             for j in range(outputs):  # native data loop (one row's outputs)
+-                op[i * total + first + Int(hp[i * outputs + j])] = on
++                op[i * total + first + Int(hp[i * outputs + j])] = off  # SABOTAGE w743-dummy-drawn-unmarked
+                 first += Int(cp[j])
+
+     host_parallelize(mark, tasks)

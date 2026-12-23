@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_run.mojo
++++ b/x_prep/dummy_run.mojo
+@@ -58,7 +58,7 @@
+             if code < 0 or code >= classes:
+                 bp[t] = 1
+                 return
+-            to[code] += 1.0 if weights == 0 else Float64(ftz(DmF(unsafe_from_address=weights)[i]))
++            to[code] += 1.0  # SABOTAGE w743-dummy-weights-ignored
+
+     host_parallelize(tally, chunks, rows)
+     for t in range(chunks):  # small-loop(the chunks)

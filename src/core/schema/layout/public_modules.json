@@ -134,6 +134,12 @@
     "DotProduct": [
       "gaussian_process.kernels"
     ],
+    "DummyClassifier": [
+      "dummy"
+    ],
+    "DummyRegressor": [
+      "dummy"
+    ],
     "ElasticNet": [
       "linear_model"
     ],

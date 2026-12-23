@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_run.mojo
++++ b/x_prep/dummy_run.mojo
+@@ -80,7 +80,7 @@
+     def add_rows(t: Int) {imm sp, imm yp, imm rows, imm outputs, imm width, imm weights, imm size}:
+         var to = sp + t * width
+         for i in range(t * size, min((t + 1) * size, rows)):  # native data loop (this chunk's rows)
+-            var w = 1.0 if weights == 0 else Float64(ftz(DmF(unsafe_from_address=weights)[i]))
++            var w: Float64 = 1.0  # SABOTAGE w743-dummy-mean-unweighted
+             for j in range(outputs):  # native data loop (one row's outputs)
+                 to[j] += identical_mul64(w, Float64(ftz(yp[i * outputs + j])))
+             to[outputs] += w

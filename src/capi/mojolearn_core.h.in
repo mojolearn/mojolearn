@@ -1269,6 +1269,9 @@ typedef struct mojolearn_table {
  * lets it go, never on a refused set; each set its own lend; an array the core converted for the call is copied
  * instead). MOJOLEARN_FAMILY_COUNT 81. */
 #define MOJOLEARN_FAMILY_SINGLE_CELL_DATA @mojo
+/* lane w743 (no ABI bump: a new family number, every signature unchanged): DUMMY 83, scikit-learn's DummyClassifier
+ * and DummyRegressor (core/schema/dummy.json). MOJOLEARN_FAMILY_COUNT 84. */
+#define MOJOLEARN_FAMILY_DUMMY @mojo
 #define MOJOLEARN_FAMILY_COUNT @mojo
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */

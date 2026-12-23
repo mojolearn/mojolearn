@@ -42,3 +42,7 @@ FeatureAgglomeration
 Birch
 MiniBatchNMF
 PLSSVD
+KNeighborsTransformer
+RadiusNeighborsTransformer
+DummyClassifier
+DummyRegressor
