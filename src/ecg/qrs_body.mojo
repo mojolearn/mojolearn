@@ -536,20 +536,42 @@ def _ratio(a: Int, b: Int) -> UInt64:
 
 
 @always_inline
-def rr_line_body(line: Int, beats: IP32, cap: Int, fs: UInt64, seconds: Bool, min_rr: UInt64, has_min: Bool,
-                 max_rr: UInt64, has_max: Bool, rr: W64, counts: IP32):
-    """wfdb.processing.calc_rr on one line: the successive differences of its beats, in samples or (`seconds`)
-    divided by fs, only those with rr > min_rr and rr < max_rr kept (wfdb's `rr[rr > min_rr]`, `rr[rr < max_rr]`:
-    both bounds exclusive), left-aligned in row `line` (cap words, NaN after the last), their count into
+def _count_places(row: W64, cap: Int) -> Int:
+    """`_count` on binary64 words: the beats before the first negative (or NaN) one."""
+    for q in range(cap):
+        if not dle(D64_ZERO, row[q]):
+            return q
+    return cap
+
+
+@always_inline
+def rr_line_body[T: DType, TO_SAMPLES: Bool](
+    line: Int, beats: MutPointer[Scalar[T], MutAnyOrigin], cap: Int, fs: UInt64, seconds: Bool, min_rr: UInt64,
+    has_min: Bool, max_rr: UInt64, has_max: Bool, rr: W64, counts: IP32,
+):
+    """wfdb.processing.calc_rr on one line: the successive differences of its beats (T int32, or uint64: the
+    binary64 words of beats in seconds or in fractions of a sample, lane w777), as they are, divided by fs
+    (`seconds`: samples into seconds) or times fs (TO_SAMPLES: seconds into samples), only those with rr > min_rr
+    and rr < max_rr kept (wfdb's `rr[rr > min_rr]`, `rr[rr < max_rr]`: both bounds exclusive), left-aligned in row `line` (cap words, NaN after the last), their count into
     counts[line]. Binary64 words."""
     var row = beats + line * cap
     var dst = rr + line * cap
-    var n_beats = _count(row, cap)
+    var n_beats: Int
+    comptime if T == DType.int32:
+        n_beats = _count(rebind[IP32](row), cap)
+    else:
+        n_beats = _count_places(rebind[W64](row), cap)
     for q in range(cap):  # the row starts empty
         dst[q] = D64_NAN
     var k = 0
     for q in range(1, n_beats):  # successive beats, in order
-        var v = dfrom_int(Int(row[q]) - Int(row[q - 1]))
+        var v: UInt64
+        comptime if T == DType.int32:
+            v = dfrom_int(Int(row[q]) - Int(row[q - 1]))
+        else:
+            v = dsub(rebind[UInt64](row[q]), rebind[UInt64](row[q - 1]))
+        comptime if TO_SAMPLES:
+            v = dmul(v, fs)
         if seconds:
             v = ddiv(v, fs)
         if has_min and not dgt(v, min_rr):

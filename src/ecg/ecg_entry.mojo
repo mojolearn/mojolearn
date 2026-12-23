@@ -18,7 +18,8 @@ padded with -1 after each line's last index; statistics float64):
                           false_positive_rate, mean_abs_error, mean_error
                           i: 0 m, 1 a, 2 b, 3 window_width
   3 calc_rr               a: 0 qrs_locs (m x k), 1 rr out (m x k float64, NaN padded), 2 counts out (m)
-                          i: 0 m, 1 k, 2 rr_units (0 samples, 1 seconds)
+                          i: 0 m, 1 k, 2 rr_units (0 samples, 1 seconds), 3 qrs_units (the same two), 4 the dtype
+                          of qrs_locs (MEMBER_I32, or MEMBER_F64: beats in seconds or fractions of a sample)
                           f: 0 fs (0: None), 1 min_rr (-1: None; given values are >= 0, so 0 is a bound, as
                           wfdb's `rr[rr > 0]`), 2 max_rr (-1: None; given values are > 0)
   4 calc_mean_hr          a: 0 rr (m x k float64, NaN padded), 1 mean heart rate out (m)
@@ -27,6 +28,7 @@ padded with -1 after each line's last index; statistics float64):
                           pnn50, mean_hr                                                  i: 0 m, 1 k     f: 0 fs
 Every refusal is the native error sink's text, in the public words.
 """
+from core.member_dtypes import MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from ecg.qrs import (
@@ -63,6 +65,13 @@ def ecg_blocks(a: _IntP, first: Int, count: Int) raises -> List[Int]:
     return blocks^
 
 
+def ecg_rr_scale(q: _IntP) -> Int:
+    """calc_rr's conversion from the beats' unit (q[3]) to the intervals' (q[2]): 0 none, 1 divide by fs, 2 times fs."""
+    if q[2] == q[3]:
+        return 0
+    return 1 if q[2] == 1 else 2
+
+
 def ecg_check(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
     """The refusals every column makes before its work (wfdb's and scipy's words where they have them), on the
     caller's host buffers, once per call."""
@@ -80,8 +89,11 @@ def ecg_check(operation: Int, a: _IntP, q: _IntP, f: _F64P) raises:
         ecg_rows_check(a[1], q[0], q[2], -1, True, ECG_MONOTONE_TEXT)
     elif operation == ECG_OP_RR or operation == ECG_OP_MEAN_HR or operation == ECG_OP_HRV:
         var seconds = operation != ECG_OP_HRV and q[2] == 1
-        # fs converts samples to seconds: calc_rr needs it for rr_units='seconds', calc_mean_hr for 'samples'
-        var needs_fs = (operation == ECG_OP_HRV or (operation == ECG_OP_RR and seconds)
+        # fs converts between samples and seconds: calc_rr needs it when its two units differ, calc_mean_hr for
+        # rr_units='samples'
+        if operation == ECG_OP_RR and q[3] != 0 and q[3] != 1:
+            raise Error("ValueError: qrs_units must be 'samples' or 'seconds'")
+        var needs_fs = (operation == ECG_OP_HRV or (operation == ECG_OP_RR and q[2] != q[3])
                         or (operation == ECG_OP_MEAN_HR and not seconds))
         if needs_fs and not (f[0] > 0.0):
             raise Error("ValueError: fs must be a positive sampling frequency in Hz")
@@ -106,7 +118,16 @@ def ecg_host_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf:
         elif operation == ECG_OP_COMPARE:
             compare_host(q[0], a[0], q[1], a[1], q[2], q[3], a[2], ecg_blocks(a, 3, CMP_WORDS))
         elif operation == ECG_OP_RR:
-            rr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+            var how = ecg_rr_scale(q)
+            if q[4] == MEMBER_F64:
+                if how == 2:
+                    rr_host[DType.uint64, True](q[0], a[0], q[1], f[0], False, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+                else:
+                    rr_host[DType.uint64](q[0], a[0], q[1], f[0], how == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+            elif how == 2:
+                rr_host[DType.int32, True](q[0], a[0], q[1], f[0], False, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
+            else:
+                rr_host(q[0], a[0], q[1], f[0], how == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1], a[2])
         elif operation == ECG_OP_MEAN_HR:
             mean_hr_host(q[0], a[0], q[1], f[0], q[2] == 1, f[1], f[1] >= 0.0, f[2], f[2] > 0.0, a[1])
         elif operation == ECG_OP_HRV:

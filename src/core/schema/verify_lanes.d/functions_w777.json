@@ -1,0 +1,9 @@
+{"source": "lane w777 (2026-12-23): verify tests of the function words that lane served, each worked by hand from the reference's definition (wfdb, SciPy, optbinning); never read from this library's output or from a reference run.",
+ "lanes": [
+  {"lane": "identity.fn-ecg-calc-rr.seconds", "function": "ecg.calc_rr", "profile": "identity",
+   "note": "calc_rr(qrs_units='seconds', rr_units='samples', fs=200) of beats at 0.5, 1.25, 2.25 and 2.75 s",
+   "values": [{"key": "fs", "kind": "float", "number": 200.0}, {"key": "qrs_units", "kind": "str", "text": "seconds"}],
+   "arrays": [{"key": "qrs_locs", "dtype": "F64", "rows": 1, "cols": 4, "data": [0.5, 1.25, 2.25, 2.75]}],
+   "expect": [{"name": "rr", "dtype": "F64", "values": [150.0, 200.0, 100.0, "nan"], "tolerance": 0}, {"name": "counts", "dtype": "I32", "values": [3], "tolerance": 0}],
+   "expect_source": "wfdb calc_rr: the differences 0.75, 1 and 0.5 s times fs. Fault arm w777-ecg-rr-seconds: 0.00375 for 150, WRONG"}
+ ]}

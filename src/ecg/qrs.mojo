@@ -307,10 +307,12 @@ def compare_host(m: Int, ref_i: Int, a: Int, test: Int, b: Int, window: Int, mat
     blocks_out(words, m, stats)
 
 
-def rr_host(m: Int, beats: Int, k: Int, fs: Float64, seconds: Bool, min_rr: Float64, has_min: Bool, max_rr: Float64,
-            has_max: Bool, rr: Int, counts: Int):
-    """wfdb.processing.calc_rr on m lines (one line per task item)."""
-    var bp_ = _ip(beats)
+def rr_host[T: DType = DType.int32, TO_SAMPLES: Bool = False](
+    m: Int, beats: Int, k: Int, fs: Float64, seconds: Bool, min_rr: Float64, has_min: Bool, max_rr: Float64,
+    has_max: Bool, rr: Int, counts: Int,
+):
+    """wfdb.processing.calc_rr on m lines (one line per task item); T and TO_SAMPLES are `rr_line_body`'s."""
+    var bp_ = MutPointer[Scalar[T], MutAnyOrigin](unsafe_from_address=beats)
     var rp = W64(unsafe_from_address=rr)
     var cp = _ip(counts)
     var fsw = dw(fs)
@@ -323,7 +325,7 @@ def rr_host(m: Int, beats: Int, k: Int, fs: Float64, seconds: Bool, min_rr: Floa
     def lines(unit: Int) {imm m, imm k, imm l_chunk, imm bp_, imm fsw, imm seconds, imm lo, imm has_min, imm hi,
                           imm has_max, imm rp, imm cp}:
         for line in range(unit * l_chunk, min((unit + 1) * l_chunk, m)):  # this task's lines
-            rr_line_body(line, bp_, k, fsw, seconds, lo, has_min, hi, has_max, rp, cp)
+            rr_line_body[T, TO_SAMPLES](line, bp_, k, fsw, seconds, lo, has_min, hi, has_max, rp, cp)
 
     if m > 0:
         host_parallelize(lines, l_units)
