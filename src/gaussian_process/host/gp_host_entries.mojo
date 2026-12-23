@@ -5,7 +5,9 @@
 Python doors (lane thin-trees-metrics, 2026-10-21: `_rebuild_kernel_spec`,
 `_gpr_predict_run` and `_gpc_predict_run` moved word for word out of that
 shell; no Python here)."""
+from std.memory import unsafe_memcpy
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr
+from gaussian_process.host.gpr_targets_host import gpr_host_targets_shift, gpr_host_targets_spread
 from gaussian_process.unnorm import GP_UNNORM_MEAN, GP_UNNORM_STD, gp_unnorm_cell
 from gaussian_process.host.gpc_oracle import gpc_host_predict
 from gaussian_process.host.gpc_steps import gpc_proba
@@ -169,14 +171,27 @@ def _gpr_predict_run(
     unnorm: Bool = False,
     y_std: Float32 = Float32(1.0),
     y_mean: Float32 = Float32(0.0),
+    targets: Int = 1,
+    scales: Int = 0,
 ) raises -> Int:
     """The GIL-free half of `gpr_predict_binding`. The variance, std and
     clamp addresses are resolved only in the `return_std` arm, as on the
     GPU binding. `unnorm`: normalize_y's mean and std
-    (`gaussian_process/unnorm.mojo`), the variance left normalized."""
+    (`gaussian_process/unnorm.mojo`), the variance left normalized.
+    `targets` T >= 2 (lane w708a): the mean and the std are n_star x T at the
+    targets' `scales`, the variance and the clamp flags one per row."""
     var pred = gpr_host_predict(
-        xt, l, dual, n_train, n_features, spec, info, x_star, n_star, return_std
+        xt, l, dual, n_train, n_features, spec, info, x_star, n_star, return_std, targets
     )
+    if targets > 1:
+        gpr_host_targets_shift(pred.mean, mean_addr, scales, n_star, targets)
+        if return_std:
+            gpr_host_targets_spread(pred.variance, std_addr, scales, n_star, targets, GP_UNNORM_STD)
+            unsafe_memcpy(dest=f32_ptr(var_addr), src=pred.variance.unsafe_ptr(), count=n_star)
+            unsafe_memcpy(dest=i32_ptr(clamped_addr), src=pred.clamped.unsafe_ptr(), count=n_star)
+        var clamps = pred.n_clamped
+        _ = pred^
+        return clamps
     var mp = f32_ptr(mean_addr)
     for i in range(n_star):
         mp.unsafe_store(i, gp_unnorm_cell(pred.mean[i], y_std, y_mean, GP_UNNORM_MEAN) if unnorm else pred.mean[i])

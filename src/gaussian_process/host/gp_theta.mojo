@@ -58,6 +58,7 @@ from checks.numerics import (
 )
 from gaussian_process.gp_optim_items import gp_restart_uniform32
 from gaussian_process.gp_grad_items import gp_grad_blocks, gp_grad_part_item, gp_grad_fin_item, gp_free_count
+from gaussian_process.host.gpr_targets_host import gpr_host_targets_grad_parts
 
 #: THE NEGATIVE CONTROL. See this file's header.
 comptime GP_GRAD_SABOTAGE = is_defined["MOJOLEARN_GP_GRAD_SABOTAGE"]()
@@ -87,17 +88,25 @@ def gp_lml_gradient_fold(
     dk: List[Float32],
     n: Int,
     n_free: Int,
+    targets: Int = 1,
 ) -> List[Float32]:
     """`0.5 * trace((alpha alpha^T - K^-1) dK_p)` for every `p`, the pinned
     serial chain of this file's header. `dual` is `alpha_` (n), `kinv` is
     `K^-1` row-major (n x n), `dk` is the `n_free` gradient matrices, `p`
-    ascending, each row-major."""
+    ascending, each row-major. `targets` T >= 2: `dual` is n x T and the
+    trace summed over the targets (gpr_target_items.mojo)."""
     var g = List[Float32](length=n_free, fill=Float32(0.0))
     var half = gp_grad_half()
     var nb = gp_grad_blocks(n)
     var part = List[Float32](length=max(n_free * nb, 1), fill=Float32(0.0))
     var pp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(part.unsafe_ptr()))
-    for t in range(n_free * nb):
+    if targets > 1:
+        gpr_host_targets_grad_parts(
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dual.unsafe_ptr())),
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(kinv.unsafe_ptr())),
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dk.unsafe_ptr())), n, n_free, targets, pp,
+        )
+    for t in range(n_free * nb if targets == 1 else 0):
         gp_grad_part_item(
             t, MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dual.unsafe_ptr())),
             MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(kinv.unsafe_ptr())),

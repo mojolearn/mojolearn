@@ -21,6 +21,7 @@ The distance under a length-scale gradient is `gpr_oracle.mojo`'s
 """
 
 from gaussian_process.gpc_items import gpr_ydot_host
+from gaussian_process.host.gpr_targets_host import gpr_host_targets_ydots
 from checks.numerics import (
     ftz,
     identical_div,
@@ -205,10 +206,11 @@ def gpr_host_lml_grad(
     spec: GPHostKernelSpec,
     free: List[Int32],
     alpha: Float32,
+    targets: Int = 1,
 ) raises -> GPHostLmlGrad:
     """`estimator.mojo::gpr_lml_grad_host` on the host."""
     gpr_host_validate_data(x, n_train, n_features, String("X"))
-    gpr_host_validate_targets(y, n_train)
+    gpr_host_validate_targets(y, n_train * targets)
     gpr_host_validate_kernel(spec, n_features)
     gpr_host_validate_alpha(alpha)
     var n = n_train
@@ -222,16 +224,23 @@ def gpr_host_lml_grad(
         return GPHostLmlGrad(
             Float32(0.0), List[Float32](length=n_free, fill=Float32(0.0)), factor.info
         )
-    var dual = chol_host_solve(factor, y, 1)
-    var ydot = gpr_ydot_host(
-        MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr())),
-        MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dual.unsafe_ptr())),
-        n,
-    )
-    var lml = gpr_host_lml(ydot, factor.logdet, n)
+    var dual = chol_host_solve(factor, y, targets)
+    var lml = Float32(0.0)
+    if targets == 1:
+        var ydot = gpr_ydot_host(
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(y.unsafe_ptr())),
+            MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(dual.unsafe_ptr())),
+            n,
+        )
+        lml = gpr_host_lml(ydot, factor.logdet, n)
+    else:
+        var ydots = gpr_host_targets_ydots(y, dual, n, targets)
+        lml = gpr_host_lml(ydots[0], factor.logdet, n)
+        for t in range(1, targets):  # small-loop(one scalar a target, ascending as the device's)
+            lml = ftz(lml + gpr_host_lml(ydots[t], factor.logdet, n))
     var eye = List[Float32](length=cells, fill=Float32(0.0))
     for i in range(n):
         eye[i * n + i] = Float32(1.0)
     var kinv = chol_host_solve(factor, eye, n)
-    var grad = gp_lml_gradient_fold(dual, kinv, g, n, n_free)
+    var grad = gp_lml_gradient_fold(dual, kinv, g, n, n_free, targets)
     return GPHostLmlGrad(lml, grad^, 0)

@@ -89,9 +89,9 @@ struct GPHostKernels(GPNativeKernels):
         )
         _host_x(r.source, "X")
         var x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var info = 0
-        info = _gpr_fit_run(x, y, spec, n_train, n_features, alpha, lp, dp, sp)
+        info = _gpr_fit_run(x, y, spec, n_train, n_features, alpha, lp, dp, sp, r.outputs)
         _ = x^
         _ = y^
         _ = spec^
@@ -117,12 +117,12 @@ struct GPHostKernels(GPNativeKernels):
         _host_x(r.training, "X_train_")
         var xt = read_f32(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         _host_x(r.source, "X")
         var x_star = read_f32(r.source, max(0, n_star * n_features))
         _gpr_predict_cov_run(
             xt, l, dual, n_train, n_features, spec, info, x_star, n_star,
-            mp, cp, unnorm, y_std, y_mean,
+            mp, cp, unnorm, y_std, y_mean, r.outputs, r.scales,
         )
         _ = xt^
         _ = l^
@@ -157,12 +157,12 @@ struct GPHostKernels(GPNativeKernels):
         _host_x(r.training, "X_train_")
         var xt = read_f32(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train))
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         _host_x(r.source, "X")
         var x_star = read_f32(r.source, max(0, n_star * n_features))
         _gpr_sample_y_run(
             xt, l, dual, n_train, n_features, spec, info, x_star, n_star,
-            n_samples, seed, yp, unnorm, y_std, y_mean,
+            n_samples, seed, yp, unnorm, y_std, y_mean, r.outputs, r.scales,
         )
         _ = xt^
         _ = l^
@@ -187,9 +187,9 @@ struct GPHostKernels(GPNativeKernels):
         var sp = f64_ptr(r.scalars)
         _host_x(r.source, "X")
         var x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var info = 0
-        info = _gpr_lml_grad_run(x, n_train, n_features, y, spec, free, alpha, gp, sp)
+        info = _gpr_lml_grad_run(x, n_train, n_features, y, spec, free, alpha, gp, sp, r.outputs)
         _ = x^
         _ = y^
         _ = free^
@@ -218,11 +218,11 @@ struct GPHostKernels(GPNativeKernels):
         var rp = f64_ptr(r.runs)
         _host_x(r.source, "X")
         var x = read_f32(r.source, max(0, n_train * n_features))
-        var y = read_f32(r.targets, max(0, n_train))
+        var y = read_f32(r.targets, max(0, n_train * r.outputs))
         var best = 0
         best = _gpr_host_optimize(
             x, n_train, n_features, y, spec, free, bounds, alpha, n_restarts,
-            seed_lo, seed_hi, tp, vp, rp,
+            seed_lo, seed_hi, tp, vp, rp, r.outputs,
         )
         _ = x^
         _ = y^

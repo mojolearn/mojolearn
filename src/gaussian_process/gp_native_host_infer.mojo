@@ -75,7 +75,7 @@ struct GPHostInferenceKernels(GPNativeKernels):
         )
         var xt = read_f32(r.training, max(0, n_train * n_features))
         var l = read_f32(r.factor, max(0, n_train * n_train)) if return_std else List[Float32]()
-        var dual = read_f32(r.dual, max(0, n_train))
+        var dual = read_f32(r.dual, max(0, n_train * r.outputs))
         var x_star = read_f32(r.source, max(0, n_star * n_features))
         var n_clamped = 0
         n_clamped = _gpr_predict_run(
@@ -96,6 +96,8 @@ struct GPHostInferenceKernels(GPNativeKernels):
             unnorm,
             y_std,
             y_mean,
+            r.outputs,
+            r.scales,
         )
         _ = xt^
         _ = l^
