@@ -876,6 +876,182 @@
         {"name": "scale", "kind": "data", "entry": true, "dtype": "F32", "doc": "The sum of the singular values of A^T B: a scalar, or one per item of a stack."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "eig",
+      "doc": "Solve the eigenvalue problem of a general real square matrix (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * vr[:, i]; with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * vl[:, i]. The result is (w, vr), (w, vl, vr), (w, vl) or w alone, as left and right ask. The vectors are float32 when every eigenvalue of the call is real, complex64 otherwise. a may be a stack (..., M, M), solved matrix by matrix. homogeneous_eigvals=True gives w as (2, M), the eigenvalues above a row of ones. The matrix is balanced by powers of two, reduced to Hessenberg form by Householder reflections and brought to real Schur form by the double-shift QR iteration, every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are complex64 and float32 (float64 input is converted once); the eigenvalues come in the order of the Schur form's diagonal (a complex pair together, the one with positive imaginary part first), which may differ from LAPACK's; each eigenvector's phase is fixed (its entry of largest magnitude, the first on a tie, is real and positive); overwrite_a never writes a; the generalized problem (b given) is refused after SciPy's checks of b (for a well-conditioned b, eig(solve(b, a)) answers it). Raises ValueError for an a that is not square, or that holds an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is w = [1 + 2i, 1 - 2i], vr = [[0.8944272, 0.8944272], [-0.4472136i, 0.4472136i]].",
+      "signature": ["a", "b", "left", "right", "overwrite_a", "overwrite_b", "check_finite", "homogeneous_eigvals", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.eig.v1", "operation": 0, "layout": "descriptor", "host": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "device": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "addresses": 2, "ints": 24, "floats": 0},
+      "entry_result": true,
+      "note": "lane w729 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): searched for an existing general eigensolver (every functions/*.json, src/): none; eigh and eigvalsh read one triangle of a symmetric matrix. ONE BODY for eig, eigvals, schur and hessenberg on both columns: decomposition/eig_general_cells.mojo (LAPACK gehd2, lahqr, lanv2, trevc's steps; the reflector is x_decomp/eigh_tridiag_cells.mojo `_td_house`), run by decomposition/eig_general_run.mojo. The request of the four: addresses 0 a, 1 b; ints 0 a's rank, 1-8 its extents, 9 b's rank, 10-17 its extents, 18 left, 19 right, 20 check_finite, 21 homogeneous_eigvals, 22 calc_q, 23 output (0 real, 1 complex).",
+      "dims": {},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_text": "TypeError: mojolearn.linalg.eig: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The square matrix (M, M), or a stack (..., M, M)."},
+        {"name": "b", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.linalg.eig: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The generalized problem's matrix: checked as SciPy checks it, then refused (this library has no generalized eigensolver for general matrices). None: the ordinary problem."}
+      ],
+      "params": [
+        {"name": "left", "type": "truthy", "default": false, "pack": {"int": 18}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Compute and return the left eigenvectors."},
+        {"name": "right", "type": "truthy", "default": true, "pack": {"int": 19}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Compute and return the right eigenvectors."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "overwrite_b", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; b is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it."},
+        {"name": "homogeneous_eigvals", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "w", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The eigenvalues, complex64: (M,), or (2, M) with homogeneous_eigvals, after the stack's extents."},
+        {"name": "vl", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With left: the unit left eigenvectors, vl[:, i] for w[i], (M, M) after the stack's extents; float32 when every eigenvalue is real, else complex64."},
+        {"name": "vr", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With right: the unit right eigenvectors, vr[:, i] for w[i], (M, M) after the stack's extents; float32 when every eigenvalue is real, else complex64."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "eigvals",
+      "doc": "Compute the eigenvalues of a general real square matrix (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed. a may be a stack (..., M, M); homogeneous_eigvals=True gives (2, M), the eigenvalues above a row of ones. The eigenvalues are complex64, in the order of the real Schur form's diagonal (a complex pair together, the one with positive imaginary part first), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is complex64 (float64 input is converted once) and the order may differ from LAPACK's; overwrite_a never writes a; the generalized problem (b given) is refused after SciPy's checks of b (for a well-conditioned b, eigvals(solve(b, a)) answers it). Raises ValueError for an a that is not square, or that holds an infinity or NaN; LinAlgError if the iteration does not converge. Example: eigvals([[0, -1], [1, 0]]) is [i, -i].",
+      "signature": ["a", "b", "overwrite_a", "overwrite_b", "check_finite", "homogeneous_eigvals", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.eig.v1", "operation": 1, "layout": "descriptor", "host": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "device": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "addresses": 2, "ints": 24, "floats": 0},
+      "entry_result": true,
+      "note": "lane w729 (2026-12-23): SciPy's second name of eig(left=False, right=False), on eig's one body (AGENTS.md \"No duplicates\": the reference itself has two names); the iteration then updates the active window only.",
+      "dims": {},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_text": "TypeError: mojolearn.linalg.eigvals: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The square matrix (M, M), or a stack (..., M, M)."},
+        {"name": "b", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_text": "TypeError: mojolearn.linalg.eigvals: b has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The generalized problem's matrix: checked as SciPy checks it, then refused (this library has no generalized eigensolver for general matrices). None: the ordinary problem."}
+      ],
+      "params": [
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "overwrite_b", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; b is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it."},
+        {"name": "homogeneous_eigvals", "type": "truthy", "default": false, "pack": {"int": 21}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "w", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The eigenvalues, complex64: (M,), or (2, M) with homogeneous_eigvals, after the stack's extents."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "schur",
+      "doc": "Compute the real Schur decomposition a = Z T Z^T of a real square matrix (scipy.linalg.schur with output='real'): Z orthogonal, T quasi-upper triangular, with a 1 x 1 diagonal block for each real eigenvalue and a 2 x 2 block, its two diagonal entries equal and its off-diagonal entries of opposite signs, for each complex pair. a may be a stack (..., M, M), decomposed matrix by matrix; an empty a gives empty T and Z. The matrix is reduced to Hessenberg form by Householder reflections and iterated on by the double-shift QR method, every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); the order of the diagonal blocks and the signs of Z's columns may differ from LAPACK's; overwrite_a never writes a; lwork, a workspace size, is not read; output='complex' (the triangular complex form) and sort (the reordered form) are refused. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: schur([[1, -5], [1, 3]]) is T = [[2, -5.236068], [0.763932, 2]], Z = [[0.973249, 0.2297529], [-0.2297529, 0.973249]], the eigenvalues 2 + 2i and 2 - 2i.",
+      "signature": ["a", "output", "lwork", "overwrite_a", "sort", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.eig.v1", "operation": 2, "layout": "descriptor", "host": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "device": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "addresses": 2, "ints": 24, "floats": 0},
+      "entry_result": true,
+      "note": "lane w729 (2026-12-23): eig's one body without the balancing (LAPACK gees does not scale either: the balancing is not orthogonal); see eig's note for the request.",
+      "dims": {},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_text": "TypeError: mojolearn.linalg.schur: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The square matrix (M, M), or a stack (..., M, M)."}
+      ],
+      "params": [
+        {"name": "output", "type": "enum", "default": "real", "pack": {"int": 23}, "spellings": {"real": 0, "r": 0, "complex": 1, "c": 1}, "enum_text": "ValueError: argument must be 'real', or 'complex'", "kind_texts": ["ValueError: argument must be 'real', or 'complex'", "ValueError: argument must be 'real', or 'complex'", "ValueError: argument must be 'real', or 'complex'", "", "ValueError: argument must be 'real', or 'complex'"], "stage": "construct", "value": "str", "doc": "'real' (or 'r'): the real Schur form. 'complex' (or 'c') is refused: this library computes the real form."},
+        {"name": "lwork", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "int|None", "doc": "Accepted for SciPy's signature: the size of LAPACK's workspace, which this library does not use."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "sort", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.linalg.schur: sort (the eigenvalues reordered along the diagonal) is not available in this library; pass sort=None", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "None: no reordering. The reordered form ('lhp', 'rhp', 'iuc', 'ouc' or a function) is refused."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "T", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The real Schur form of a, (M, M) after the stack's extents."},
+        {"name": "Z", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The orthogonal factor, (M, M) after the stack's extents."}
+      ],
+      "conformance": {"refusal": {"param": "output", "kind": "str", "value": "quasi", "text": "ValueError: argument must be 'real', or 'complex'"}}
+    },
+    {
+      "name": "hessenberg",
+      "doc": "Compute the Hessenberg form of a real square matrix (scipy.linalg.hessenberg): a = Q H Q^T with Q orthogonal and H zero below its first subdiagonal. H alone is returned, or (H, Q) with calc_q=True. a may be a stack (..., M, M), reduced matrix by matrix; an empty a gives empty arrays; a matrix of order 1 or 2 is its own Hessenberg form, with Q the identity. The reduction is LAPACK's Householder one with its signs (each reflector's beta has the sign opposite to its first entry), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN. Example: hessenberg([[1, 2, 3], [3, 4, 5], [4, 6, 8]]) is [[1, -3.6, 0.2], [-5, 11.84, 0.12], [0, -0.88, 0.16]].",
+      "signature": ["a", "calc_q", "overwrite_a", "check_finite", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.eig.v1", "operation": 3, "layout": "descriptor", "host": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "device": "decomposition/eig_general_fn_entry.mojo linalg_eig_fn_v1", "addresses": 2, "ints": 24, "floats": 0},
+      "entry_result": true,
+      "note": "lane w729 (2026-12-23): the first stage of eig's one body (no balancing, as SciPy calls gebal with neither permutation nor scaling); see eig's note for the request.",
+      "dims": {},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_text": "TypeError: mojolearn.linalg.hessenberg: a has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The square matrix (M, M), or a stack (..., M, M)."}
+      ],
+      "params": [
+        {"name": "calc_q", "type": "truthy", "default": false, "pack": {"int": 22}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Also compute and return the orthogonal factor Q."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 20}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "H", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The Hessenberg form of a, (M, M) after the stack's extents."},
+        {"name": "Q", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "With calc_q: the orthogonal factor, (M, M) after the stack's extents."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "lu",
+      "doc": "Compute the LU decomposition a = P L U of a matrix with partial pivoting (scipy.linalg.lu): P a permutation, L (M, K) lower triangular or trapezoidal with a unit diagonal, U (K, N) upper triangular or trapezoidal, K = min(M, N). The result is (p, l, u); with p_indices=True p is the int32 row numbers instead of the matrix, a = l[p, :] @ u; with permute_l=True the result is (l, u), l already permuted, a = l @ u. a may be a stack (..., M, N), factored matrix by matrix; an a holding no element gives empty arrays, as SciPy's. The pivot of each step is the largest entry of its column, the lowest row on a tie, and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. A square matrix has linalg.lu_factor's factors. Differences from SciPy: the factors are float32 (float64 input is converted once); overwrite_a never writes a; the row numbers are int32 for a 1 x 1 matrix too. Raises ValueError for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: lu([[1, 2], [4, 4], [2, 6]], p_indices=True) is p = [2, 0, 1], l = [[1, 0], [0.5, 1], [0.25, 0.25]], u = [[4, 4], [0, 4]].",
+      "signature": ["a", "permute_l", "overwrite_a", "check_finite", "p_indices", "*", "numeric_mode", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.decomposition.functions.v1", "operation": 11, "host": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "device": "x_decomp/fn_entry.mojo decomp_fn_entry_v1", "layout": "descriptor", "addresses": 7, "ints": 51, "floats": 2},
+      "entry_result": true,
+      "note": "lane w729 (2026-12-23): scipy.linalg.lu beside lu_factor (SciPy has both: the factors laid out, and the packed pair lu_solve reads), one body: a square matrix by lu_factor's route (x_decomp/fn_entry.mojo `_lu_words`), a rectangular one by x_decomp/lu_rect.mojo on the same LU cells (x_decomp/cells.mojo). a's shape block at ints 24; 17 check_finite, 18 permute_l, 19 p_indices.",
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "a", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 24}, "extents_pack": {"int": 25}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn core C API: lu(): a of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The matrix (M, N), or a stack of them (..., M, N); cast once to float32."}
+      ],
+      "params": [
+        {"name": "permute_l", "type": "truthy", "default": false, "pack": {"int": 18}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return l with its rows permuted (P L) and no p."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; a is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 17}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan."},
+        {"name": "p_indices", "type": "truthy", "default": false, "pack": {"int": 19}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Return p as row numbers, not as a matrix (not read with permute_l, which returns no p)."},
+        {"name": "numeric_mode", "type": "mode", "default": null, "kind_texts": ["ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "ValueError: numeric_mode must be fast, identical or None", "", ""], "enum_text": "ValueError: numeric_mode must be fast, identical or None", "stage": "construct", "value": "str|None", "doc": "Numeric mode of this call: None or this library's own."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "p", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The permutation matrix, float32 (M, M), or with p_indices the int32 row numbers (M,), after the stack's extents. Absent with permute_l."},
+        {"name": "l", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "L, (M, K) after the stack's extents; with permute_l the permuted P L."},
+        {"name": "u", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "U, (K, N) after the stack's extents."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "null_space",
+      "doc": "Compute an orthonormal basis of the null space of a matrix (scipy.linalg.null_space): the columns of Q, (N, K), are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N minus the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype; overwrite_a never writes A; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or (with check_finite) for an infinity or NaN. Example: null_space([[1, 2], [2, 4]]) is [[0.8944272], [-0.4472136]].",
+      "signature": ["A", "rcond", "*", "overwrite_a", "check_finite", "lapack_driver", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 41, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
+      "note": "lane w729 (2026-12-23): on linalg.svd's factor (gemm/linalg_fn_entry.mojo `_svd_kit`), `_basis`, one body with orth. ints 0 check_finite, 1 lapack_driver; floats 0 (word 71) rcond, 1 (word 72) rcond given.",
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: null_space(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The matrix (M, N), or a stack (..., M, N)."}
+      ],
+      "params": [
+        {"name": "rcond", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "number", "words": {"71": "value", "72": 1}}, {"accept": "bool", "words": {"71": "value", "72": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn.linalg.null_space: rcond takes a number or None, got {repr}", "", "TypeError: mojolearn.linalg.null_space: rcond takes a number or None, got {repr}", "TypeError: mojolearn.linalg.null_space: rcond takes a number or None, got {repr}", "TypeError: mojolearn.linalg.null_space: rcond takes a number or None, got {repr}"], "stage": "fit_data", "value": "float|None", "doc": "Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon."},
+        {"name": "overwrite_a", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature; A is never written."},
+        {"name": "check_finite", "type": "truthy", "default": true, "pack": {"int": 0}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Refuse an infinity or NaN in A before factoring; False skips the check, as SciPy's does."},
+        {"name": "lapack_driver", "type": "union", "default": "gesdd", "pack": {"int": 1}, "forms": [{"accept": "spelling", "spellings": {"gesdd": 0, "gesvd": 1}, "enum_text": "ValueError: lapack_driver must be \"gesdd\" or \"gesvd\", not \"{str}\""}], "kind_texts": ["TypeError: lapack_driver must be a string", "TypeError: lapack_driver must be a string", "TypeError: lapack_driver must be a string", "", "TypeError: lapack_driver must be a string"], "stage": "construct", "value": "str", "doc": "'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "doc": "The basis, one unit column per null direction, (N, K) after the stack's extents."}
+      ],
+      "conformance": {"refusal": {"param": "lapack_driver", "kind": "str", "value": "gesdx", "text": "ValueError: lapack_driver must be \"gesdd\" or \"gesvd\", not \"gesdx\""}}
+    },
+    {
+      "name": "orth",
+      "doc": "Compute an orthonormal basis of the range of a matrix (scipy.linalg.orth): the columns of Q, (M, K), are the left singular vectors of A whose singular values are above rcond * max(s) (linalg.svd's), in the order of the singular values, K the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or for an infinity or NaN. Example: orth([[2, 0, 0], [0, 5, 0]]) is [[0, 1], [1, 0]].",
+      "signature": ["A", "rcond", "*", "device"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 42, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
+      "entry_result": true,
+      "note": "lane w729 (2026-12-23): null_space's one body (gemm/linalg_fn_entry.mojo `_basis`) on U. floats 0 (word 71) rcond, 1 (word 72) rcond given.",
+      "dims": {"n": null},
+      "arrays": [
+        {"name": "A", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_text": "TypeError: mojolearn core C API: orth(): A of dtype {dtype_name} is not converted to float32 here (float32, float64, int32 and int64 are)", "doc": "The matrix (M, N), or a stack (..., M, N)."}
+      ],
+      "params": [
+        {"name": "rcond", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"72": 0}}, {"accept": "number", "words": {"71": "value", "72": 1}}, {"accept": "bool", "words": {"71": "value", "72": 1}}], "kind_texts": ["", "", "", "TypeError: mojolearn.linalg.orth: rcond takes a number or None, got {repr}", "", "TypeError: mojolearn.linalg.orth: rcond takes a number or None, got {repr}", "TypeError: mojolearn.linalg.orth: rcond takes a number or None, got {repr}", "TypeError: mojolearn.linalg.orth: rcond takes a number or None, got {repr}"], "stage": "fit_data", "value": "float|None", "doc": "Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
+      ],
+      "outputs": [
+        {"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "doc": "The basis, one unit column per direction of the range, (M, K) after the stack's extents."}
+      ],
+      "conformance": {"refusal": {"param": "rcond", "kind": "str", "value": "tiny", "text": "TypeError: mojolearn.linalg.orth: rcond takes a number or None, got 'tiny'"}}
     }
   ]
 }

@@ -2998,7 +2998,7 @@ def _basis(a: _IntP, q: _IntP, f: _F64P, null: Bool) raises:
     var items = _batch_items(name, len(batch) > 0, batch)
     if q[1] != 0:
         _gesvd_refuse(name)
-    if q[0] != 0:
+    if not null or q[0] != 0:  # orth has no check_finite: SciPy's svd call there always checks
         _finite_or_refuse(a, 0, linalg_fn_count(shape))
     var nd = len(shape)
     if nd < 2:

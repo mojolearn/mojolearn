@@ -21,7 +21,8 @@ gives the XDecomp kit kinds). The kit is made once per call and closed on every 
 pool).
 
 THE OPERATION WORD: DECOMP_FN_OP_* below (lane w530-t13: 7 linalg.inv, 8 linalg.det, 9 linalg.slogdet on lu_factor's and
-solve's route; audit w530-t13a: 10 linalg.cond, whose inverse is linalg.inv's; their request: the section "linalg.inv,
+solve's route; audit w530-t13a: 10 linalg.cond, whose inverse is linalg.inv's; lane w729: 11 linalg.lu (`_lu`); the
+request of 7 .. 10: the section "linalg.inv,
 linalg.det, linalg.slogdet and linalg.cond" below).
 THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
   addresses 0 in0 (a, M, X, or lu: 0 when lu_solve is given lu_factor's RESULT), 1 in1 (b, piv or dictionary), 2 in2
@@ -40,9 +41,10 @@ THE REQUEST (borrowed until return; DECOMP_FN_ADDRESSES / _INTS / _FLOATS):
             n_components, 18 n_oversamples, 19 n_iter, 20 n_iter='auto''s flag, 21 transpose, 22 flip_sign, 23
             random_state; sparse_encode 17 algorithm, 18 n_nonzero_coefs, 19 max_iter, 21 n_nonzero_coefs' absent-value
             flag, 22 alpha's; lstsq 17 cond's form word, 18 check_finite, 19 lapack_driver; lu_factor 17
-            check_finite; lu_solve 20 check_finite; solve 17 lower, 18 check_finite, 19 assume_a, 20 transposed),
+            check_finite; lu 17 check_finite, 18 permute_l, 19 p_indices; lu_solve 20 check_finite; solve 17 lower,
+            18 check_finite, 19 assume_a, 20 transposed),
             24 .. 50 three shape blocks of nine words (rank, eight extents; lane w641, SciPy 1.18's stacks: lu_factor's,
-            solve's and lstsq's a at 24, lu_solve's lu at 24, piv at 33, the pair's a at 42). An absent
+            lu's, solve's and lstsq's a at 24, lu_solve's lu at 24, piv at 33, the pair's a at 42). An absent
             value is told by its FLAG (the schema's `none_flag_word`, SHARED NEED SN5; a union form's word), never by
             an in-band value (audit P3-F3b: -2**62 stood for None / 'auto', so a caller giving exactly that number got
             None's meaning)
