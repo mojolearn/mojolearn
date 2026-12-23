@@ -15,6 +15,9 @@ each output's class count kept. Cases (independent, across the host cores by `ch
      output 1 only); the labels of the codes are y again
   6  the same y column by column (dtype | 256): the same answer
   7  two TEXT columns with a missing label in the second: refused in np.unique's words
+  8  `member_labels_encode_text_rows` (StratifiedShuffleSplit's 2-D y): each row's texts joined by one space are one
+     label, so (a, "b c") and ("a b", c) are one class
+  9  the same rows column by column: the same codes
 
 `test_encode_columns_split` (audit labels-2d G; run from the top, outside `check_cases`, so the outputs split across
 the cores): a 65536 x 3 int64 y (above the grain, so it takes several threads where the host has them) encoded at the
@@ -28,7 +31,7 @@ from std.testing import TestSuite
 from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F64
 from core.member_labels import (
     MemberLabels, member_labels_encode_columns, member_labels_codes_columns, member_labels_text_values, MEMBER_LABELS_TEXT,
-    MEMBER_LABELS_TEXT_NA_TEXT,
+    MEMBER_LABELS_TEXT_NA_TEXT, member_labels_encode_text_rows,
 )
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
 from core.admitted_refusals import admitted_finite_wording
@@ -36,7 +39,7 @@ from core.host_parallel import host_parallelize
 from checks.native_tests.testsuite_cases import check_cases, require
 
 
-comptime ENCODE_COLUMNS_CASES = 8
+comptime ENCODE_COLUMNS_CASES = 10
 
 
 def _same_codes(codes: List[Int32], want: List[Int32], what: String) raises:
@@ -204,6 +207,23 @@ def _text_columns_missing() raises:
     require(len(classes) == 0 and len(counts) == 0, "a missing label: nothing kept from a refused encode")
 
 
+def _joined_rows(column_major: Bool) raises:
+    # rows (a, "b c") ("a b", c) (B, z) (a, "b c"): joined "a b c", "a b c", "B z", "a b c"; B is before a by code point
+    var given: List[String] = [String("a"), String("b c"), String("a b"), String("c"), String("B"), String("z"),
+                               String("a"), String("b c")]
+    if column_major:
+        given = [String("a"), String("a b"), String("B"), String("a"), String("b c"), String("c"), String("z"), String("b c")]
+    var bytes = _text(given)
+    var y = MemberMatrix(Int(bytes.unsafe_ptr()), 4, 2, MEMBER_LABELS_TEXT | (256 if column_major else 0))
+    var codes = List[Int32]()
+    var k = member_labels_encode_text_rows(y, codes)
+    _ = len(bytes)  # read through `y` above
+    var what = String("column-major joined rows") if column_major else String("row-major joined rows")
+    require(k == 2, what + ": " + String(k) + " classes, 2 expected")
+    var want: List[Int32] = [1, 1, 0, 1]
+    _same_codes(codes, want, what)
+
+
 def _case(unit: Int) raises:
     if unit == 0:
         _two_int64(False)
@@ -219,6 +239,8 @@ def _case(unit: Int) raises:
         _text_columns(False)
     elif unit == 6:
         _text_columns(True)
+    elif unit == 8 or unit == 9:
+        _joined_rows(unit == 9)
     else:
         _text_columns_missing()
 

@@ -91,6 +91,26 @@
      {"damage": "$blob", "flip": -49, "mask": 64, "after": "dose", "as": "$b2"},
      {"load": "$b2", "as": "$l2", "refusal": {"contains": "the fitted shape holds 1073741826"}}
    ]},
+  {"name": "w728a_stratified_shuffle_split_of_text_rows",
+   "fixture": "StratifiedShuffleSplit(n_splits=1, test_size=2, random_state=0) on two columns of text labels: scikit-learn joins a row's values by one space and stratifies on the joined texts, so (a, 'b c') and ('a b', c) are one class and a split of the four rows holds two on each side; with a fifth row (b, x) that class has one row, which it refuses. StratifiedKFold and StratifiedGroupKFold take one column: type_of_target of two columns of str is multiclass-multioutput",
+   "calls": [
+     {"make": {"estimator": "StratifiedShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 1}, {"param": "test_size", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$s"},
+     {"method": "split", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["a", "b c", "a b", "c", "a", "x", "a", "x"]}], "expect": [{"of": "0.0", "count": 2}, {"of": "0.1", "count": 2}]},
+     {"method": "split", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [0, 1, 2, 3, 4]}, {"key": "y", "dtype": "TEXT", "shape": [5, 2], "data": ["a", "b c", "a b", "c", "a", "x", "a", "x", "b", "x"]}], "refusal": {"contains": "have only 1 member"}},
+     {"make": {"estimator": "StratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}]}, "as": "$k"},
+     {"method": "split", "on": "$k", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["a", "b c", "a b", "c", "a", "x", "a", "x"]}], "refusal": {"contains": "Supported target types are: ('binary', 'multiclass'). Got 'multiclass-multioutput' instead."}},
+     {"make": {"estimator": "StratifiedGroupKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}]}, "as": "$g"},
+     {"method": "split", "on": "$g", "values": [{"key": "groups", "kind": "numbers", "tuple": [0, 1, 2, 3]}], "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "TEXT", "shape": [4, 2], "data": ["a", "b c", "a b", "c", "a", "x", "a", "x"]}], "refusal": {"contains": "Got 'multiclass-multioutput' instead."}}
+   ]},
+  {"name": "w728a_more_classes_than_bytes_saved",
+   "fixture": "RadiusNeighborsClassifier(radius=0.25) on three rows of class codes of 50000 stated classes: the count is more than the rows and settings have bytes, so the model file carries one byte a class, and the loaded model predicts each row's own code",
+   "estimator": "RadiusNeighborsClassifier", "construct": [{"param": "radius", "kind": "float", "value": 0.25}],
+   "calls": [
+     {"method": "fit", "classes": 50000, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0, 10, 20]}, {"key": "y", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 49999, 7]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [20, 0, 10]}], "expect": [{"values": [7, 0, 49999]}]}
+   ]},
   {"name": "w728_scaler_of_no_statistic_saved",
    "fixture": "StandardScaler(with_mean=False, with_std=False) on 2 x 3: nothing is computed a feature, so transform is X; its file holds the count of the columns as one byte each, and the loaded model answers the same",
    "estimator": "StandardScaler", "construct": [{"param": "with_mean", "kind": "bool", "value": false}, {"param": "with_std", "kind": "bool", "value": false}],

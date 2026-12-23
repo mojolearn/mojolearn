@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1935,7 +1935,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named: Bool = False) raises:
+     for k in range(len(plan.class_counts)):  # small-loop(the outputs of one member)
+         stated += plan.class_counts[k]
+     stated = max(stated, classes)
+-    var room = stated > len(w.bytes)
++    var room = stated < 0  # SABOTAGE faults-w728a-class-room-dropped: no file carries a byte a class (both columns)
+     w.word(count + (1 if room else 0))
+     if room:
+         w.word(_BLOCK_CLASS_ROOM)

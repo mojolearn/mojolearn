@@ -168,13 +168,48 @@ def test_fitted_blob_round_trips_bit_for_bit() raises:
         require(len(before) == len(after) and len(before) > 0, "the walks hold " + String(len(before)) + " and "
                 + String(len(after)) + " blocks")
         for b in range(len(before)):
-            require(len(before[b]) == len(after[b]), "block " + String(b) + " changed length")
-            for k in range(len(before[b])):
-                require(before[b][k] == after[b][k], "block " + String(b) + " byte " + String(k) + " differs")
+            _same_block(before[b], after[b], b)
     finally:
         member_state_free(member_state_find(br)[].family, br)
         if back != 0:
             member_state_free(member_state_find(back)[].family, back)
+
+
+def test_more_classes_than_bytes_loads() raises:
+    """A classifier fitted on three class codes of 50000 stated classes: more classes than its rows and settings have
+    bytes, and still a model the bound on a saved class count takes, with every block as fitted."""
+    var x: List[Float32] = [0.0, 10.0, 20.0]
+    var y: List[Int32] = [0, 49999, 7]
+    var knc = member_state_new_named(schema_find(String("RadiusNeighborsClassifier")), List[String](),
+                                     List[SchemaValue]())
+    var back = 0
+    try:
+        var entry = member_state_find(knc)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 3, 1, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 3, 1, MEMBER_I32)
+        fit.classes = 50000
+        member_state_fit(entry, fit, 0, 3, 1, List[String](), List[SchemaValue]())
+        var blob = meta_state_bytes(entry[].plan, entry[].record, entry[].state, _ABI)
+        back = _restore(blob, String("RadiusNeighborsClassifier"))
+        var before = _walk(knc)
+        var after = _walk(back)
+        require(len(before) == len(after) and len(before) > 0, "the walks hold " + String(len(before)) + " and "
+                + String(len(after)) + " blocks")
+        for b in range(len(before)):  # small-loop(the state's blocks)
+            _same_block(before[b], after[b], b)
+    finally:
+        member_state_free(member_state_find(knc)[].family, knc)
+        if back != 0:
+            member_state_free(member_state_find(back)[].family, back)
+        _ = len(x)  # a neighbors state reads the caller's rows and codes where they lie
+        _ = len(y)
+
+
+def _same_block(before: List[UInt8], after: List[UInt8], b: Int) raises:
+    require(len(before) == len(after), "block " + String(b) + " changed length")
+    for k in range(len(before)):  # small-loop(one block's bytes)
+        require(before[k] == after[k], "block " + String(b) + " byte " + String(k) + " differs")
 
 
 def test_settings_blob_round_trips_unfitted() raises:
