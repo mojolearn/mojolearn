@@ -431,9 +431,10 @@ degenerate case's vertex and leave the optimum.
   docstring, which is what runs here; `solve_bvp` may answer `status` 0 with a residual that is NaN (every comparison
   with it is false), where this one answers 2; QUADPACK's qelg leaves its mark in the table's last place when three sums
   agree, so a later sum would be extrapolated against 1.8e308.
-- `scipy.integrate` over float32 programs: an integration ends at the rounding of the values and says so (`quad`'s
-  roundoff message, `quad_vec`'s status 2, `cubature`'s 'not_converged'), which SciPy's default tolerances, made for
-  float64, always reach. `odeint` runs `solve_ivp`'s BDF, not LSODA.
+- `scipy.integrate`: the quadrature functions and `solve_bvp` evaluate their programs in 64-bit words (lane w763), so the
+  default tolerances are met as SciPy's are. `cubature` stops cutting boxes at an error of 2.2e-15 of the integral of
+  `|f|` ('not_converged'), where SciPy goes on without end over an integral of 0 with `atol=0`. `odeint` runs
+  `solve_ivp`'s BDF, not LSODA.
 
 ## (c) Agent tasks, lane-sized, no two editing one file
 
