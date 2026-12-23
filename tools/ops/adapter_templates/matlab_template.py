@@ -1411,7 +1411,8 @@ def object_data_file(rows):
 
     def rules(items):
         return "{%s}" % "; ".join("%s, %s, %s, %s" % (
-            m_str(r["param"]), m_str(r["value"]) if isinstance(r["value"], str) else ("true" if r["value"] else "false"),
+            m_str(r["param"]), m_str(r["value"]) if isinstance(r["value"], str) else
+            ("true" if r["value"] else "false") if isinstance(r["value"], bool) else "int64(%d)" % r["value"],
             m_str(r["when"][0] if r["when"] else ""), m_str(r["when"][1] if r["when"] else "")) for r in items) \
             if items else "cell(0, 4)"
     lines = ["function row = ml_object_data(name)",

@@ -2926,7 +2926,8 @@ def objects_go(names, functions):
         return "[]string{%s}" % ", ".join(go_str(n) for n in items) if items else "nil"
 
     def value(v):
-        return "Bool(%s)" % ("true" if v else "false") if isinstance(v, bool) else "Str(%s)" % go_str(v)
+        return "Bool(%s)" % ("true" if v else "false") if isinstance(v, bool) else \
+            "Int(%d)" % v if isinstance(v, int) else "Str(%s)" % go_str(v)
 
     def rules(items):
         return "[]objectRule{%s}" % ", ".join("{%s, %s, %s, %s}" % (

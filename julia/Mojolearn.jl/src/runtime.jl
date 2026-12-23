@@ -4513,6 +4513,7 @@ function _object_call(o::FittedObject, name::String, @nospecialize(args), @nospe
     for (n, target) in m.own
         haskey(mine, n) && !(n in m.falls && mine[n] === nothing) && (given[target] = mine[n])
     end
+    m.answers == "" && _object_rules!(given, m.sets, given, false)  # (derivative(x) is of order 1)
     answer = _object_ask(m.slot, m.arrays, m.values, given)
     m.answers == "" && return answer
     return FittedObject(m.answers, _object_keep!(_object_rules!(copy(held), m.sets, held, true), _OBJECTS[m.answers],

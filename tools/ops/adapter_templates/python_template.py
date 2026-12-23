@@ -3638,9 +3638,9 @@ def object_class(o_module, name):
     return "%s_%s" % (o_module.replace(".", "_"), name)
 
 
-def object_call(f, def_names, given):
+def object_call(f, def_names, given, whole=()):
     """The text of a call of function f's def with the arguments `given` {the core's name: an expression}; the ones Python
-    takes as the items of one tuple (splev's tck) are written as that tuple."""
+    takes as the items of one tuple (splev's tck) are written as that tuple, a tuple of `whole` as it was given."""
     tuples, texts, seen = {}, [], set()
     for a in list(f["arrays"]) + list(f["params"]):
         if isinstance(a.get("python_tuple"), dict) and a["name"] in given:
@@ -3649,6 +3649,7 @@ def object_call(f, def_names, given):
     order = [s["name"] for s in f["signature"]]
     texts = ["%s=%s" % (n, given[n]) for n in order if n in given and n not in seen]
     texts += ["%s=(%s)" % (p, ", ".join(e for _, e in sorted(items))) for p, items in tuples.items()]
+    texts += ["%s=%s" % (p, p) for p in whole]
     return "%s(%s)" % (def_names[f["path"]], ", ".join(texts))
 
 
@@ -3682,11 +3683,22 @@ def object_lines(functions, def_names):
         for f in ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]:
             for a in function_signature(f)[0]:
                 texts.setdefault(a.split("=")[0], a)
-        args, star = [], False
+        # (the fit's arguments that Python takes as the items of one tuple, UnivariateSpline's bbox: that tuple, passed on)
+        folded = {a["name"]: a["python_tuple"]["param"] for a in (
+            list(o["fit"]["arrays"]) + list(o["fit"]["params"]) if o["fit"] else []) if isinstance(a.get("python_tuple"), dict)}
+        if set(folded) & set(o["holds"]):
+            raise Refused("the object %s holds an item of a tuple" % o["name"])
+        args, star, whole = [], False, []
         for s in o["signature"]:
+            if s["name"] in folded and folded[s["name"]] in whole:
+                continue
             if s["keyword_only"] and not star:
                 args.append("*")
                 star = True
+            if s["name"] in folded:
+                whole.append(folded[s["name"]])
+                args.append(whole[-1] + ("=()" if "=" in texts[s["name"]] else ""))
+                continue
             args.append(texts[s["name"]])
         numbers = tuple(k for k, value in o["keeps"] if value)
         body = []
@@ -3698,7 +3710,7 @@ def object_lines(functions, def_names):
         for param, rules in plan.object_rules(o["defaults"]):
             if param not in {s["name"] for s in o["signature"]}:  # (make_interp_spline's object: not an argument)
                 held.append("%r: %s" % (param, rule_text(param, rules, "None")))
-        fit = object_call(o["fit"], def_names, {n: n for n in o["fit_takes"]}) if o["fit"] else "()"
+        fit = object_call(o["fit"], def_names, {n: n for n in o["fit_takes"] if n not in folded}, whole) if o["fit"] else "()"
         hold = "(%r, %r, %r, %s, {%s})" % (tuple(k for k, _ in o["keeps"]), numbers,
                                            names_of(o["fit"]) if o["fit"] else (), fit, ", ".join(held))
         table.setdefault(module, []).append((o["name"], cls))
@@ -3718,12 +3730,16 @@ def object_lines(functions, def_names):
             f = m["function"]
             own = {a.split("=")[0]: a for a in function_signature(f)[0]}
             formals, given = [], {n: "self.%s" % n for n in m["held"]}
+            # (a method's own default that is not its function's: derivative(x, der=1))
+            instead = {} if m["answers"] else {r["param"]: r["value"] for r in m["sets"]}
             for a in m["own"]:
                 if a["held"]:  # (None: the held one, as SciPy's)
                     formals.append("%s=None" % a["name"])
                     given[a["argument"]] = "self.%s if %s is None else %s" % (a["argument"], a["name"], a["name"])
                 else:
                     text = own.get(a["argument"], a["argument"])
+                    if a["argument"] in instead:
+                        text = "%s=%r" % (a["name"], instead[a["argument"]])
                     formals.append(a["name"] + ("=" + text.split("=", 1)[1] if "=" in text else ""))
                     given[a["argument"]] = a["name"]
             call = object_call(f, def_names, given)

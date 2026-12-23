@@ -3235,6 +3235,7 @@ mojolearn_restore_state <- function(saved) {
   for (i in seq_along(args)) {  # small-loop(the method's arguments)
     if (!(nm[[i]] %in% m$falls && is.null(args[[i]]))) given[m$own[[nm[[i]]]]] <- args[i]
   }
+  if (is.null(m$answers)) given <- .ml_object_rules(given, m$sets, given)  # (derivative(x) is of order 1)
   out <- .ml_object_ask(m$path, given)
   if (is.null(m$answers)) return(if (length(out) == 1L) out[[1L]] else out)
   .ml_object_made(m$answers, .ml_object_keep(.ml_object_rules(held, m$sets, held, TRUE), kind, out))

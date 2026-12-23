@@ -20,6 +20,8 @@ pub(crate) enum RuleValue {
     Flag(bool),
     /// A text.
     Word(&'static str),
+    /// An integer.
+    Count(i64),
 }
 
 /// What a held argument is that was not given: always, or where the argument `when.0` is the text `when.1`.
@@ -54,7 +56,7 @@ pub(crate) struct OwnValue {
 }
 
 /// A method: its function, the arrays and values that one gets, its own values, the row whose object the outputs make, the
-/// rules on that object's held values.
+/// rules on that object's held values (without one: on the values of this call that are not given).
 #[derive(Debug)]
 pub(crate) struct ObjectMethod {
     pub(crate) name: &'static str,
@@ -109,6 +111,7 @@ fn ruled(held: &mut Values, rules: &'static [ObjectRule], seen: &Values, over: b
         put(held, r.param, match r.value {
             RuleValue::Flag(b) => Value::Bool(b),
             RuleValue::Word(w) => Value::Text(w.to_owned()),
+            RuleValue::Count(n) => Value::Int(n),
         });
         done.push(r.param);
     }
@@ -321,6 +324,10 @@ impl<'a, R: MethodAnswer<'a>> MethodCall<'a, R> {
             if !(falls && matches!(value, Value::None)) {
                 put(&mut values, key, value);
             }
+        }
+        if method.answers.is_none() && !method.sets.is_empty() {
+            let seen = values.clone();
+            ruled(&mut values, method.sets, &seen, false); // (`derivative(&x)` is of order 1)
         }
         let mut outputs = ask(method.cell, (method.arrays, method.values), &held.arrays, &values)?;
         if let Some(row) = method.answers {

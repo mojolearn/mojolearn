@@ -110,6 +110,11 @@ for k = 1:numel(m.own)
     end
     values{j} = mine.(m.own{k});
 end
+if isempty(m.answers) && ~isempty(m.sets)
+    asks = ruled(cell2struct(values(:), names(:), 1), m.sets, struct(), false);  % (derivative(x) is of order 1)
+    names = fieldnames(asks)';
+    values = struct2cell(asks)';
+end
 pairs = [names; values];
 [onames, outs] = asked(m.path, pairs(:)');
 if ~isempty(m.answers)

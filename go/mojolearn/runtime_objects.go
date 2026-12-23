@@ -47,7 +47,8 @@ type ownValue struct {
 }
 
 // objectMethod is a method: its function, the arrays and values that one gets (held or the method's own), the row whose
-// object the outputs make (nil: the outputs are the answer), the rules on that object's held values.
+// object the outputs make (nil: the outputs are the answer), the rules on that object's held values (nil: on the values of
+// this call that are not given).
 type objectMethod struct {
 	name    string
 	fn      *function
@@ -254,6 +255,9 @@ func (h heldFit) ask(m *objectMethod, own map[string][]Array, opts []Option) (Ou
 		if !(falls[name] && v.kind == None().kind) {
 			values[name] = v
 		}
+	}
+	if m.answers == nil {
+		ruled(values, m.sets, values, false) // (Derivative(x) is of order 1)
 	}
 	return m.fn.call(laid(m.arrays, arrays), optionsOf(m.values, values))
 }

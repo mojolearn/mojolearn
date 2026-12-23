@@ -76,7 +76,7 @@ struct ObjectRow {
 };
 
 /// A method: its name, the arrays and values its function gets, its own values, the outputs its object keeps and their
-/// numbers, the rules on that object's held values.
+/// numbers, the rules on that object's held values (no object: on the values of this call that are not given).
 struct ObjectMethod {
     const char *name;
     ObjectNames arrays, values;
@@ -151,6 +151,7 @@ protected:
             if (mine == nullptr) unexpected(m.name, item.first);
             if (!(mine->falls && item.second.kind() == MOJOLEARN_VALUE_NONE)) put(values, mine->target, item.second);
         }
+        if (m.keeps.empty()) rule(values, m.sets, values, false);  // (`derivative(x)` is of order 1)
         Arrays arrays = arrays_;
         arrays.insert(arrays.end(), own.begin(), own.end());
         return ask(table, m.arrays, m.values, arrays, values);

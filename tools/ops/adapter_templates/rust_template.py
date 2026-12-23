@@ -2954,6 +2954,7 @@ def objects_rs(rows, ind, names, where):
     def rules(items):
         return "&[%s]" % ", ".join("ObjectRule { param: %s, value: %s, when: %s }" % (
             c_lit(r["param"]), "RuleValue::Flag(%s)" % ("true" if r["value"] else "false") if isinstance(r["value"], bool)
+            else "RuleValue::Count(%d)" % r["value"] if isinstance(r["value"], int)
             else "RuleValue::Word(%s)" % rust_str(r["value"]),
             "Some((%s, %s))" % (c_lit(r["when"][0]), rust_str(r["when"][1])) if r["when"] else "None") for r in items)
 

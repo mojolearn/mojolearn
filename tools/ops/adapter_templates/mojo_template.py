@@ -2908,7 +2908,8 @@ def objects_text(plans):
         return "[%s]" % ", ".join(json.dumps(n) for n in items) if items else "List[String]()"
 
     def named(value):
-        return "named_bool(%s)" % value if isinstance(value, bool) else "named_text(String(%s))" % json.dumps(value)
+        return "named_bool(%s)" % value if isinstance(value, bool) else \
+            "named_int(%d)" % value if isinstance(value, int) else "named_text(String(%s))" % json.dumps(value)
 
     def lists(names_items):
         return ["        var %s: List[String] = %s" % item for item in ((n, words(v)) for n, v in names_items)]
@@ -3026,6 +3027,9 @@ def objects_text(plans):
             out += lists([("takes", [n for n in m["held"] if n not in arrays])])
             call = "self.held.call(self._ids[%d], takes, own^)" % k
             if not m["answers"]:
+                for r in m["sets"]:  # (an own argument that was not given: derivative(x) is of order 1)
+                    out += ["        if own.lacks(%s):" % json.dumps(r["param"]),
+                            "            own.put(%s, %s)" % (json.dumps(r["param"]), named(r["value"]))]
                 out.append("        return %s" % call)
                 continue
             keeps = next(r["keeps"] for r in rows if r["name"] == m["answers"])

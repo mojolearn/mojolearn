@@ -2971,7 +2971,8 @@ def name_words(items):
 def rule_words(items):
     """The ObjectRules of a row or a method."""
     return "{%s}" % ", ".join("{%s, Value(%s), %s, %s}" % (
-        cstr(r["param"]), ("true" if r["value"] else "false") if isinstance(r["value"], bool) else cstr(r["value"]),
+        cstr(r["param"]), ("true" if r["value"] else "false") if isinstance(r["value"], bool) else
+        "std::int64_t{%d}" % r["value"] if isinstance(r["value"], int) else cstr(r["value"]),
         cstr(r["when"][0] if r["when"] else ""), cstr(r["when"][1] if r["when"] else "")) for r in items)
 
 

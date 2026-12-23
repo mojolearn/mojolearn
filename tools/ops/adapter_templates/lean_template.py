@@ -1820,7 +1820,7 @@ def objects_text(functions, parts):
 
     def value(v):
         return ".given (.bool %s)" % ("true" if v else "false") if isinstance(v, bool) else \
-            ".given (.text %s)" % lean_string(v)
+            ".given (.int %d)" % v if isinstance(v, int) else ".given (.text %s)" % lean_string(v)
 
     def call(f, given):
         """The call of `f` with each argument by its name."""
@@ -1892,6 +1892,8 @@ def objects_text(functions, parts):
                 shown = ident(camel(a["name"]))
                 own.append(" " + binder(a["name"], *shapes_f[a["argument"]], f["path"]))
                 given[a["argument"]] = "Held.over %s s.%s" % (shown, ident(camel(a["argument"]))) if a["held"] else shown
+            for r in m["sets"] if not m["answers"] else ():  # (an own argument not given: derivative x is of order 1)
+                given[r["param"]] = "Held.over %s (%s)" % (given[r["param"]], value(r["value"]))
             given = {n: "(%s)" % v if " " in v else v for n, v in given.items()}
             name = "call" if m["name"] == "__call__" else ident(camel(m["name"]))
             out += [doc("`%s` (Python's `%s`) with what the object holds." % (f["lean_name"], f["path"])),

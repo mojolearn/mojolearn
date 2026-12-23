@@ -770,8 +770,8 @@ def _object_rules(gen, rows, names, where):
         when = r.get("when") or {}
         if r.get("param") not in names or not isinstance(when, dict) or len(when) > 1 \
                 or any(k not in names or not isinstance(v, str) for k, v in when.items()) \
-                or not isinstance(r.get("value"), (bool, str)):
-            gen.problem(where, "a rule is {\"param\": one of %s, \"value\": a bool or a text, \"when\"?: {a name: a text}}: "
+                or not isinstance(r.get("value"), (bool, int, str)):
+            gen.problem(where, "a rule is {\"param\": one of %s, \"value\": a bool, an int or a text, \"when\"?: {a name: a text}}: "
                         "%s" % (sorted(names), r))
             continue
         made.append({"param": r["param"], "value": r["value"], "when": list(next(iter(when.items()))) if when else None})
@@ -796,7 +796,9 @@ def attach_objects(gen, functions, module, rows, where):
       methods    [{name, function, signature, names?, answers?, sets?}]: the function called with the method's own
                  arguments (`signature`; `names` {method's name: the function's} where they differ) and every held name it
                  takes. An own argument that is also held stands for the held one when it is given. `answers` the object the
-                 outputs make, its other held arguments the same, `sets` rules on them ("when" a held value). `varargs`
+                 outputs make, its other held arguments the same, `sets` rules on them ("when" a held value); of a method
+                 that answers none, `sets` says what an own argument is that was not given, where the method's default
+                 is not the function's (derivative(x) is of order 1). `varargs`
                  the method's one argument, an "or_array" list: several positional arguments are its arrays (SciPy's
                  interp(X, Y)), in the languages whose calls take any number
 
@@ -913,7 +915,10 @@ def object_kind(gen, by_name, row, available, at):
         gen.problem(at, "an object is called: one of its methods is __call__")
         return None
     for m in methods:
-        m["sets"] = _object_rules(gen, m["sets"], set(values), at)
+        free = {a["argument"] for a in m["own"] if not (a["array"] or a["required"] or a["held"])}
+        if not m["answers"] and any(isinstance(r, dict) and r.get("when") for r in m["sets"]):
+            gen.problem(at, "method %s: a rule on its own argument has no \"when\"" % m["name"])
+        m["sets"] = _object_rules(gen, m["sets"], set(values) if m["answers"] else free, at)
     return {"arrays": arrays, "values": values, "methods": methods, "call": call}
 
 
