@@ -151,9 +151,11 @@ def _finite(v: Float64) -> Bool:
 
 
 @always_inline
-def nn_positive_lr(rate: Float32) -> Bool:
+def nn_lr_served(rate: Float32) -> Bool:
+    # (lane w719, run r18: 0 is served, as torch.optim's `if not 0.0 <= lr` serves it: a step that moves nothing;
+    # it was refused, though the optimizer objects take it)
     # Float32.MAX is +inf in Mojo; MAX_FINITE is the largest finite float32 (an lr of 1e100 narrows to inf)
-    return rate > Float32(0) and rate <= Float32.MAX_FINITE
+    return rate >= Float32(0) and rate <= Float32.MAX_FINITE
 
 
 # ---------------------------------------------------------------- admission (compile and fit call this one body)

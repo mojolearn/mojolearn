@@ -11,7 +11,8 @@ checks/native_tests/core_ops_session_blocks.mojo; an unknown kind is ops_optimiz
 
 Cases (each independent, its own OpsSession on its own HostExec, so they run across the host cores):
   0  s.optimizer("sgd", nesterov=True) (momentum 0) is refused: Nesterov needs SGD with momentum > 0;
-  1  s.optimizer("adam", lr=0.0) is refused: the learning rate must be positive;
+  1  s.optimizer("adam", lr=-0.5) is refused: the learning rate must be 0 or more (lane w719: 0 itself is served, as
+     torch.optim serves it);
   2  the defaults the old test then stepped with (adam, lr 0.01) are accepted (the refusals are not blanket).
 
 Entry called (exists today): autograd/ops_api.mojo `OpsSession.optimizer(ints, fs)` (ints = [kind, nesterov,
@@ -37,8 +38,8 @@ def _case(which: Int) raises:
         ints[1] = 1
         want = String("Nesterov momentum needs sgd with momentum > 0")
     elif which == 1:
-        fs[0] = 0.0
-        want = String("the learning rate must be positive")
+        fs[0] = -0.5
+        want = String("the learning rate must be 0 or more")
     var said = String("")
     var opt = 0
     try:

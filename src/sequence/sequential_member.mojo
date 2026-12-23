@@ -5384,8 +5384,8 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     cfg.gamma = c[SEQ_C_GAMMA]
     cfg.patience = Int(c[SEQ_C_NO_CHANGE])
     cfg.tol = c[SEQ_C_TOL]
-    if not (cfg.lr > 0.0 and cfg.lr < 1.0e308):
-        raise Error("model fit: the learning rate must be positive and finite")
+    if not (cfg.lr >= 0.0 and cfg.lr < 1.0e308):  # (0 served: autograd/nn_optim.mojo `nn_lr_served`)
+        raise Error("model fit: the learning rate must be 0 or more and finite")
     if sched == 1 and cfg.step_size < 1:
         raise Error("model fit: the step schedule's step size must be at least 1 epoch")
     if (sched == 1 or sched == 2 or sched == NN_SCHED_MULTI_STEP_W) and not (cfg.gamma > 0.0):

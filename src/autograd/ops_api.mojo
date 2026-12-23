@@ -1576,8 +1576,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var gamma = request.gamma
         # lane x8-cnn-on-executor: CNNClassifier's SGD dampening on the session optimizer
         var dampening = request.dampening
-        if not (lr > Float32(0)):
-            raise Error("ops: the learning rate must be positive")
+        if not (lr >= Float32(0)):  # (0 served, as torch.optim's and Sequential's: nn_optim.mojo `nn_lr_served`)
+            raise Error("ops: the learning rate must be 0 or more")
         if not (momentum >= Float32(0) and momentum < Float32(1)):
             raise Error("ops: momentum must be in [0, 1)")
         if not (beta1 >= Float32(0) and beta1 < Float32(1)) or not (beta2 >= Float32(0) and beta2 < Float32(1)):
