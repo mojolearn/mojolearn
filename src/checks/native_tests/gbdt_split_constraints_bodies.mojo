@@ -43,6 +43,8 @@ from gbdt.methods.greedy_subsets_searcher.leafwise_score_body import (
 )
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_CONSTRAINED,
+    NS_VARIANT_DRAWN,
+    NS_VARIANT_DRAWN_CONSTRAINED,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     TAllowedRows,
@@ -277,6 +279,8 @@ def test_variant_and_refusals() raises:
     require(ns_variant_for(0.0, False) == NS_VARIANT_HESSIAN_GUARD, "min_child_hessian alone")
     require(ns_variant_for(-1.0, True) == NS_VARIANT_CONSTRAINED, "a constraint spec")
     require(ns_variant_for(2.0, True) == NS_VARIANT_CONSTRAINED, "a spec with min_child_hessian")
+    require(ns_variant_for(-1.0, False, True) == NS_VARIANT_DRAWN, "a leaf's drawn rows counted")
+    require(ns_variant_for(2.0, True, True) == NS_VARIANT_DRAWN_CONSTRAINED, "that count under a spec")
     var refused = 0
     var bad_alpha = TSplitConstraints()
     bad_alpha.reg_alpha = Float32(-1.0)

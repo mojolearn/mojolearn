@@ -30,7 +30,8 @@ struct GbdtStageOptions(Copyable, Movable):
     #: weights), beside min_child_hessian
     var leaf_fraction: Float64
     #: (lane w707b) min_data_in_leaf counts a node's rows of the tree's own draw (nonzero weight), the root's too:
-    #: min_samples_split above 2 under subsample < 1, scikit-learn's n_node_samples over its positively weighted samples
+    #: min_samples_split above 2 under subsample < 1 or with a sample weight of 0, scikit-learn's n_node_samples over its
+    #: positively weighted samples
     var drawn_rows: Bool
     #: a MultiClass fit grows one tree per class per stage, each on its class's gradient, as scikit-learn does
     var class_trees: Bool
