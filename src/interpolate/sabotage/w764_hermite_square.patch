@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -417,7 +417,7 @@
+     var chord = ddiv(dsub(y1, y0), h)
+     var t = ddiv(dsub(dadd(d0, d1), dmul(D64_TWO, chord)), h)
+     c3 = ddiv(t, h)
+-    c2 = dsub(ddiv(dsub(chord, d0), h), t)
++    c2 = dadd(ddiv(dsub(chord, d0), h), t)  # SABOTAGE (w764-hermite-square): the square's coefficient, t added
+
+
+ @always_inline

@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -127,7 +127,7 @@
+     var dst = w + a.i2 + j * (k + 2)
+     dst[0] = UInt64(ell - k)
+     for e in range(k + 1):
+-        dst[1 + e] = dmul(h[e], w[a.i3 + j]) if a.i3 >= 0 else h[e]
++        dst[1 + e] = h[e]  # SABOTAGE (w764-table-weight): the weights left out of the matrix
+
+
+ @always_inline

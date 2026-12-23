@@ -1,0 +1,16 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -513,10 +513,10 @@
+             var at = a.i0 + i * curves + v
+             var own = w[at]
+             if a.i5 != 0:
+-                w[at] = sum
++                w[at] = D64_ZERO  # SABOTAGE (w764-scan-constant): every piece begins at 0
+                 sum = dadd(sum, own)
+             else:
+-                sum = dadd(sum, own)
++                sum = own  # SABOTAGE (w764-scan-constant): no running sum
+                 w[at] = sum
+         w[a.i1 + u] = sum
+     elif a.i6 == 1:

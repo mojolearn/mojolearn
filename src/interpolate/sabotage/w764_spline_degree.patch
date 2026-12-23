@@ -1,0 +1,17 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -258,11 +258,11 @@
+     var k = a.i5
+     var own = w[a.i1 + u]
+     if a.i6 != 0:
+-        w[a.i2 + u] = ddiv(dmul(own, dsub(t[i + k + 1], t[i])), dfrom_int(k + 1))
++        w[a.i2 + u] = dmul(own, dsub(t[i + k + 1], t[i]))  # SABOTAGE (w764-spline-degree): undivided
+         return
+     var width = dsub(t[i + k + 1], t[i + 1])
+     var rise = dsub(w[a.i1 + u + a.i10], own)
+-    w[a.i2 + u] = D64_ZERO if deq(width, D64_ZERO) else dcanon(ddiv(dmul(dfrom_int(k), rise), width))
++    w[a.i2 + u] = D64_ZERO if deq(width, D64_ZERO) else dcanon(ddiv(rise, width))  # SABOTAGE (w764-spline-degree)
+
+
+ @always_inline

@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_run.mojo b/interpolate/spline_run.mojo
+--- a/interpolate/spline_run.mojo
++++ b/interpolate/spline_run.mojo
+@@ -189,7 +189,7 @@
+         if g > 0:
+             made.append(low)
+         if parts[g] > share and site > first:
+-            made.append(x[(first + site - 1) // 2])
++            made.append(x[first])  # SABOTAGE (w764-knot-first-site): the knot at the interval's first site
+     for i in range(k + 1):  # small-loop(the end's knots)
+         made.append(t[len(t) - 1])
+     return made^

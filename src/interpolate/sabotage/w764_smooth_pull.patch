@@ -1,0 +1,12 @@
+diff --git a/interpolate/spline_fit_cells.mojo b/interpolate/spline_fit_cells.mojo
+--- a/interpolate/spline_fit_cells.mojo
++++ b/interpolate/spline_fit_cells.mojo
+@@ -389,7 +389,7 @@
+     var before = v // a.i9
+     var datum = w[a.i1 + (before * n + i) * a.i9 + (v - before * a.i9)]
+     var pull = dmul(ddiv(w[a.i6 + (v if a.i7 > 1 else 0)], w[a.i3 + i]), _pulled(w + a.i0, n, i, g0, g1, g2))
+-    w[a.i2 + i * a.i10 + v] = dsub(datum, pull)
++    w[a.i2 + i * a.i10 + v] = dadd(datum, pull)  # SABOTAGE (w764-smooth-pull): pushed away from the smooth curve
+
+
+ @always_inline

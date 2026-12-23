@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -103,7 +103,7 @@
+                 pick = low + 1
+             else:
+                 pick = low
+-                between = not deq(x, left)
++                between = False  # SABOTAGE (w764-line-share): a point between two places takes the lower value
+                 if between:
+                     share = ddiv(dsub(x, left), dsub(right, left))
+         else:

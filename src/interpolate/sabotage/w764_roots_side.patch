@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -656,7 +656,7 @@
+                     if deq(value, D64_ZERO):
+                         r = middle
+                         break
+-                    if dlt(value, D64_ZERO) == falls:
++                    if dlt(value, D64_ZERO) != falls:  # SABOTAGE (w764-roots-side): the half without the root is kept
+                         r = middle
+                     else:
+                         l = middle

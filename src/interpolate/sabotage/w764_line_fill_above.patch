@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -90,7 +90,7 @@
+         word = w[a.i7] if a.i6 == OUT_WORDS else D64_NAN
+     elif dgt(x, last) and (a.i6 == OUT_WORDS or a.i5 == LINE_NEXT):
+         fixed = True
+-        word = w[a.i7 + 1] if a.i6 == OUT_WORDS else D64_NAN
++        word = w[a.i7] if a.i6 == OUT_WORDS else D64_NAN  # SABOTAGE (w764-line-fill-above): the word below, above too
+     elif a.i5 == LINE_NEXT:
+         if low < n - 1 and dlt(places[low], x):
+             pick = low + 1

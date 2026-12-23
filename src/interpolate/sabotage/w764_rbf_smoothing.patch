@@ -1,0 +1,12 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -434,7 +434,7 @@
+         for j in range(m):  # the points
+             var value = _radial[CLASS](a.i7, _far(x, w + a.i0 + _member(a, mp, g, j) * d, d, w[a.i8]))
+             if i == j:
+-                value = dadd(value, w[a.i3 + own])
++                value = dadd(value, D64_ZERO)  # SABOTAGE (w764-rbf-smoothing): the smoothing left out
+             row[j - j * order] = value
+         for r in range(a.i6):  # the monomials
+             var j = m + r

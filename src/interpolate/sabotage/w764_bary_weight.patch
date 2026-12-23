@@ -1,0 +1,12 @@
+diff --git a/interpolate/field_cells.mojo b/interpolate/field_cells.mojo
+--- a/interpolate/field_cells.mojo
++++ b/interpolate/field_cells.mojo
+@@ -35,7 +35,7 @@
+     for k in range(a.i4):  # the other nodes, in order
+         if k != j:
+             product = dmul(product, dmul(w[a.i3], dsub(x, w[a.i0 + k])))
+-    w[a.i2 + j] = ddiv(D64_ONE, product)
++    w[a.i2 + j] = D64_ONE  # SABOTAGE (w764-bary-weight): every node weighs the same
+
+
+ @always_inline

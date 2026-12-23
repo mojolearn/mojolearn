@@ -1,0 +1,10 @@
+diff --git a/core/spline_cells.mojo b/core/spline_cells.mojo
+--- a/core/spline_cells.mojo
++++ b/core/spline_cells.mojo
+@@ -74,5 +74,5 @@
+                 h[n] = dmul(w, dsub(x, left))
+             else:
+                 var w = ddiv(dmul(dfrom_int(j), held[n - 1]), width)
+-                h[n - 1] = dsub(h[n - 1], w)
++                h[n - 1] = dadd(h[n - 1], w)  # SABOTAGE (w764-basis-slope): the derivative's difference is a sum
+                 h[n] = w

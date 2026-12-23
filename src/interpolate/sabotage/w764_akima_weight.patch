@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -252,7 +252,7 @@
+     var m2 = _akima_rise(a, w, v, i + 2)
+     var m3 = _akima_rise(a, w, v, i + 3)
+     var f1 = _akima_weight(m2, m3, a.i5 != 0)
+-    var f2 = _akima_weight(m0, m1, a.i5 != 0)
++    var f2 = D64_ZERO  # SABOTAGE (w764-akima-weight): the chords before a place have no weight
+     var both = dadd(f1, f2)
+     if dgt(both, dmul(_AKIMA_BREAK, w[a.i6])):
+         y[u] = dadd(m1, dmul(ddiv(f2, both), dsub(m2, m1)))

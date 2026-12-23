@@ -1,0 +1,12 @@
+diff --git a/interpolate/piece_cells.mojo b/interpolate/piece_cells.mojo
+--- a/interpolate/piece_cells.mojo
++++ b/interpolate/piece_cells.mojo
+@@ -129,7 +129,7 @@
+     below 0 takes NaN."""
+     var row = u // a.i9
+     var before = row // a.i5
+-    var place = Int(mp[row - before * a.i5])
++    var place = Int(mp[row - before * a.i5]) * 0  # SABOTAGE (w764-take-first): every place is the first one
+     w[a.i1 + u] = w[a.i0 + (before * a.i4 + place) * a.i9 + (u - row * a.i9)] if place >= 0 else D64_NAN
+
+
