@@ -41,7 +41,7 @@
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 0.0, 3.0, 0.0, 0.0, 4.0, 5.0, 5.0, 1.0, 1.0, 6.0, 0.0]}]},
              {"method": "query_radius", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.0, 0.0, 5.0, 4.0]}], "values": [{"key": "r", "kind": "array", "tuple": [4.0, 5.0], "cols": 0}, {"key": "return_distance", "kind": "bool", "integer": 1}, {"key": "sort_results", "kind": "bool", "integer": 1}]}]},
   {"lane": "identity.kd-tree-two-point", "old_case": "lane w738: KDTree.two_point_correlation", "profile": "identity",
-   "note": "KDTree of the query lane's rows, two_point_correlation([2, 12], r=[3, 1, 9]): the distances from 2 are 8, 2, 19, 1, 26, 1, 13, 4 and from 12 they are 2, 12, 9, 9, 16, 11, 3, 6. Pairs within 3: 3 + 2 = 5; within 1: 2 + 0 = 2; within 9: 5 + 5 = 10. counts = [5, 2, 10] in the order r was given. Fault arm w738-tree-two-point-order.",
+   "note": "KDTree of the query lane's rows, two_point_correlation([2, 12], r=[3, 1, 9]): the distances from 2 are 8, 2, 19, 1, 26, 1, 13, 4 and from 12 they are 2, 12, 9, 9, 16, 11, 3, 6. Pairs within 3: 3 + 2 = 5; within 1: 2 + 0 = 2; within 9: 5 + 5 = 10. counts = [5, 2, 10] in the order r was given. Fault arm w748-tree-two-point-first-radius (every radius counted as the first one given: [5, 5, 5]).",
    "expect": [{"name": "counts", "values": [5, 2, 10], "atol": 0}],
    "estimator": "KDTree", "construct": {"leaf_size": 1}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [10.0, 0.0, 21.0, 3.0, 28.0, 1.0, 15.0, 6.0]}]},
