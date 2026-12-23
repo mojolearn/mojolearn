@@ -207,6 +207,10 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     # ip[7] (lane w520-s1a): keep every fold's and C's theta after the scores (coefs_paths_); the caller pads a shorter
     # request with 0 (x_linear/x_linear_host_impl.mojo)
     var keep_paths = ldi(ip, 7) != 0
+    # ip[9] (lane w708): keep every fold's and C's iteration count (n_iter_) after the scores and the kept thetas: F nC
+    # words (largest index iters_at + F nC - 1); the caller pads a shorter request with 0
+    var keep_iters = ldi(ip, 9) != 0
+    var iters_at = sc + nf * nc * (1 + (p if keep_paths else 0))
     if t.lead():
         sti(iw, 0, kp)
         sti(iw, 1, fi)
@@ -224,7 +228,7 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
             if t.lead():
                 st(fw, cslot, ld(fp, 1 + ci))
             t.sync()
-            _ = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, cptr + extra)
+            var used = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, cptr + extra)
             # the held-out score: each row's hit (1) or miss (0), the lead's
             # blocked fold (weighted by the raw sample weights at y + 3n)
             var sc_v = score(t, x, y, n, d, kp if kp > 1 else 1, fi != 0, fw, th, f, hitr, ldi(ip, 5) != 0)
@@ -234,6 +238,8 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
                     # coefs_paths_ (lane w520-s1a): this fold's and C's theta (P words, class k at k (d + 1)), kept
                     # after the scores: a store of the words the fit holds, no extra pass
                     copy(res, sc + nf * nc + (f * nc + ci) * p, fw, th, p)
+                if keep_iters:
+                    st(res, iters_at + f * nc + ci, i2f(used if used >= 0 else -used))
             t.sync()
     var best = 0
     if t.lead():

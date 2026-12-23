@@ -551,6 +551,9 @@ def logcv_fit_grid(
     # ip[7] (lane w520-s1a): keep every fold's and C's theta (coefs_paths_) after the scores in the result
     var keep_paths = len(ip) > 7 and Int(ip[7]) != 0
     var paths = c.enqueue_create_buffer[DType.float32](max(nf * nc * p, 1) if keep_paths else 1)
+    # ip[9] (lane w708): keep every fold's and C's iteration count (n_iter_), which the L-BFGS driver returns to the host
+    var keep_iters = len(ip) > 9 and Int(ip[9]) != 0
+    var iters = List[Float32](length=nf * nc if keep_iters else 0, fill=Float32(0))
     var cvals = c.enqueue_create_buffer[DType.float32](max(nc, 1))
     var hc = List[Float32](length=max(nc, 1), fill=Float32(0))
     for ci in range(nc):  # small-loop(nc: C grid values): the user's Cs list, one launch constant each
@@ -576,6 +579,8 @@ def logcv_fit_grid(
             if keep_paths:
                 c.enqueue_function[lcv_path_kernel](lp, Int32(p), Int32(r[1]), paths.unsafe_ptr(),
                                                     Int32((f * nc + ci) * p), grid_dim=bt, block_dim=LCV_TPB)
+            if keep_iters:
+                iters[f * nc + ci] = Float32(r[0] if r[0] >= 0 else -r[0])
             # the warm start: the next C starts from this theta
             c.enqueue_function[lcv_theta_kernel](lp, Int32(p), Int32(r[1]), grid_dim=bt, block_dim=LCV_TPB)
     c.enqueue_function[lcv_best_kernel](scores.unsafe_ptr(), Int32(nf), Int32(nc), cvals.unsafe_ptr(),  # small-launch(nc: the C grid): one thread folds the nf by nc score table and picks the first best C
@@ -600,6 +605,10 @@ def logcv_fit_grid(
                        src_buf=paths)
     c.enqueue_copy(dst_ptr=res, src_buf=dres)
     c.synchronize()
+    # the counts after the scores and the kept thetas (x_linear/logcv_host.mojo's layout), already on the host
+    var iters_at = kp * d + kp + 2 + nsc * (1 + (p if keep_paths else 0))
+    for i in range(len(iters)):  # small-loop(the folds' Cs)
+        res.unsafe_store(iters_at + i, iters[i])
     _ = obj^
     _ = wit^
     _ = lw^

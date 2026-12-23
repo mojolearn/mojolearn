@@ -45,6 +45,7 @@ from core.member_schema_run import (
     SchemaAttributeRead, schema_attribute_item_rank,
 )
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
+from core.member_schema_run import schema_attribute_shape  # lane w708: a labels_dict whose state answers one array
 from core.result_store import ResultArray, ResultNesting, RESULT_SHARED_TABLE
 from core.result_array import result_shaped, RESULT_ANSWER_FIELDS  # lane w520-s1a: per-label tables
 from core.member_result import RESULT_FORM_CSR
@@ -295,6 +296,22 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
     (its rank, extents and dtype). The RESULT_SHARED_TABLE form owns one table for all keys; the first public field
     holds its bytes. Binary fits expose only the second label, still as a mapping. Once per read."""
     ref a = e.attributes[which]
+    if a.shape_block >= 0:
+        # lane w708 (LogisticRegressionCV use_legacy_attributes=False): an attribute whose STATE says its layout by its
+        # shape block. More than two extents: the read is one array of them, answered whole under the attribute's own
+        # name (a RESULT of one field is that value); two, the read's rows and columns: the {label: table} below
+        var shape = schema_attribute_shape(plan, record, state, e, which)
+        if shape[0] > 2:
+            var size = attr.rows * max(attr.cols, 1) * member_dtype_bytes(attr.dtype)
+            var whole = List[UInt8](length=max(size, 8), fill=UInt8(0))
+            if size > 0:
+                schema_attribute_copy(attr, Int(whole.unsafe_ptr()), size, publish=False)  # a field: its mint publishes
+            var extents = List[Int](capacity=shape[0])
+            for k in range(shape[0]):  # small-loop(the extents: at most eight)
+                extents.append(shape[1 + k])
+            var one = List[ResultArray]()
+            one.append(result_shaped(a.name.copy(), attr.dtype, extents, whole^))
+            return one^
     if a.keys_from_at < 0:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " has no labels attribute")
     var labels = schema_attribute_read(plan, record, state, e, a.keys_from_at)

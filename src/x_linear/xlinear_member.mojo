@@ -202,6 +202,7 @@ from core.member_abi import (
 from core.member_history import history_asked  # lane w659: the FIT option word read (warm_start)
 from core.member_abi import MEMBER_FIT_OPTIONS  # lane w706: LogisticRegressionCV's refit, on without option words
 from core.member_abi import MEMBER_CAN_MULTI_OUTPUT  # lane w708: RidgeCV's y of several targets
+from core.member_abi import MEMBER_NONE  # lane w708: LogisticRegressionCV's legacy l1_ratio_
 from core.member_history import fit_option  # lane w708: RidgeClassifier's max_iter and tol words
 from core.member_notice_code_ridge_positive import MEMBER_NOTICE_RIDGE_POSITIVE_CUT  # lane w708: a leaf
 from x_linear.ridge_positive import ridge_positive_cap  # RidgeClassifier's positive=True (lane w708)
@@ -289,6 +290,15 @@ comptime XL_MEMBER_BLOCK_RCV_SCORE = MEMBER_BLOCK_FAMILY + 21
 #: RidgeClassifier's solver_ code (float64 1 x 1: 0 'cholesky', 1 'lbfgs' after a fit with positive=True; lane w708), by
 #: name only: the walk carries a positive fit's SCALARS word [1]
 comptime XL_MEMBER_BLOCK_SOLVER = MEMBER_BLOCK_FAMILY + 22
+#: LogisticRegressionCV (lane w708): every fold's and C's iteration count (float64 1 x folds Cs, `n_iter_`; the last
+#: block of the walk after a fit), then by name only what `_logcv_view` answers in the layout use_legacy_attributes chose
+comptime XL_MEMBER_BLOCK_LCV_ITERS = MEMBER_BLOCK_FAMILY + 23
+comptime XL_MEMBER_BLOCK_LCV_C = MEMBER_BLOCK_FAMILY + 24
+comptime XL_MEMBER_BLOCK_LCV_C_SHAPE = MEMBER_BLOCK_FAMILY + 25
+comptime XL_MEMBER_BLOCK_LCV_L1_RATIO = MEMBER_BLOCK_FAMILY + 26
+comptime XL_MEMBER_BLOCK_LCV_ITERS_SHAPE = MEMBER_BLOCK_FAMILY + 27
+comptime XL_MEMBER_BLOCK_LCV_SCORES_SHAPE = MEMBER_BLOCK_FAMILY + 28
+comptime XL_MEMBER_BLOCK_LCV_PATHS_SHAPE = MEMBER_BLOCK_FAMILY + 29
 comptime XL_MEMBER_BLOCK_ALPHAS = MEMBER_BLOCK_FAMILY + 4
 comptime XL_MEMBER_BLOCK_MSE_PATH = MEMBER_BLOCK_FAMILY + 5
 comptime XL_MEMBER_BLOCK_SCORES = MEMBER_BLOCK_FAMILY + 6
@@ -447,7 +457,8 @@ struct XLinearMemberSlot(Copyable, Movable, Defaultable):
     # NOTICES (core/member_notices.mojo: RidgeCV's undefined split R^2).
     var cv_folds: Int
     var notices: List[Float64]
-    # LassoCV / ElasticNetCV dual_gap_ (one word after a fit or an import that brought it; lane w520-s1a)
+    # LassoCV / ElasticNetCV dual_gap_ (one word after a fit or an import that brought it; lane w520-s1a);
+    # LogisticRegressionCV: every fold's and C's iteration count (folds x Cs, `n_iter_`; lane w708)
     var gap: List[Float64]
     # LogisticRegressionCV coefs_paths_ (lane w520-s1a): K' tables of folds x Cs rows of n_dof words, after a fit or an
     # import that brought them
@@ -3355,6 +3366,8 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
 
 #: LogisticRegressionCV's `refit`: its FIT option word (core/schema/xlinear.json "pack": {"fit_option": 0})
 comptime _FIT_OPTION_REFIT = 0
+#: and its `use_legacy_attributes` (1: 'warn' or True; lane w708)
+comptime _FIT_OPTION_LEGACY = 1
 
 
 def _logcv_average(mut result: List[Float32], p: List[Float64], folds: Int, nc: Int, kp: Int, d: Int) -> Float64:
@@ -3492,14 +3505,18 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
     ip.append(1 if explicit else 0)
     ip.append(1)
     # refit (lane w706): the FIT option word 0, 1 by default (a caller that sends no option words refits); refit=False
-    # sends ip[8] = 1, no final fit (x_linear/logcv_host.mojo, logcv_grid.mojo). Read once per fit
-    var refit = (call[].flags & MEMBER_FIT_OPTIONS) == 0 or history_asked(call, _FIT_OPTION_REFIT)
-    if not refit:
-        ip.append(1)
+    # sends ip[8] = 1, no final fit (x_linear/logcv_host.mojo, logcv_grid.mojo). use_legacy_attributes (lane w708): the
+    # word 1, the same default; False only changes how the kept words are laid out. Read once per fit
+    var plain = (call[].flags & MEMBER_FIT_OPTIONS) == 0
+    var refit = plain or history_asked(call, _FIT_OPTION_REFIT)
+    var legacy = plain or history_asked(call, _FIT_OPTION_LEGACY)
+    ip.append(0 if refit else 1)
+    ip.append(1)  # ip[9]: every fold's and C's iteration count (n_iter_) after the kept thetas
     var fp: List[Float64] = [p[3]]
     for i in range(nc):  # driver-loop: over the Cs grid
         fp.append(p[7 + i])
-    var n_out = kp * d + kp + 2 + folds * nc + folds * nc * width
+    var iters_at = kp * d + kp + 2 + folds * nc + folds * nc * width
+    var n_out = iters_at + folds * nc
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_LOGCV, call[].x.data, n * d, n, d, base, y_size, ip^,
         fp^, n_out, width + 1 + n * (kp + 1) + xl_lbfgs_work(width), 5, Int(result.unsafe_ptr()), False, 0, 0, 0)
@@ -3516,18 +3533,28 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         slot[].scalars = [p[7 + pick], Float64(Int(result[kp * d + kp + 1]))]
     else:
         slot[].scalars = [mean_c, 0.0]
+    if not legacy:
+        # use_legacy_attributes=False: two SCALARS words more, the layout's mark and l1_ratio_ (`_logcv_view`)
+        slot[].scalars.append(1.0)
+        slot[].scalars.append(0.0)
+    slot[].gap = List[Float64](length=folds * nc, fill=0.0)
+    for s in range(folds * nc):  # small-loop(the folds' Cs: their iteration counts)
+        slot[].gap[s] = Float64(result[iters_at + s])
     slot[].path = List[Float32](length=folds * nc, fill=0.0)
     unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + kp * d + kp + 2, count=folds * nc)
     # coefs_paths_ (lane w520-s1a): per class table k (K' of them: one for two classes), folds x Cs rows of the n_dof
     # coefficients (scikit-learn's n_features + 1 with an intercept, else n_features), from the kept thetas (class k at
-    # k (d + 1), its intercept last); one O(folds Cs K' d) copy per fit
+    # k (d + 1), its intercept last); one O(folds Cs K' d) copy per fit. use_legacy_attributes=False (lane w708): the
+    # classes inside each fold and C instead, scikit-learn's (n_folds, n_l1_ratios 1, n_cs, K', n_dof)
+    var row_step = 1 if legacy else kp
+    var table_step = folds * nc if legacy else 1
     var dof = d + (1 if p[1] != 0.0 else 0)
     var base_paths = kp * d + kp + 2 + folds * nc
     slot[].paths = List[Float32](length=kp * folds * nc * dof, fill=0.0)
     for k in range(kp):  # driver-loop: over the class tables (model structure)
         for s in range(folds * nc):  # driver-loop: over the folds' Cs (model structure)
             for j in range(dof):  # small-loop(one theta's n_dof words)
-                slot[].paths[(k * folds * nc + s) * dof + j] = result[base_paths + s * width + k * (d + 1) + j]
+                slot[].paths[(k * table_step + s * row_step) * dof + j] = result[base_paths + s * width + k * (d + 1) + j]
     slot[].cv_folds = folds
     slot[].trained = True
     slot[].fitted = True
@@ -3697,6 +3724,57 @@ def _cls_score(slot: _SlotP, call: _CallP) raises:
     call[].value = Float64(total) / Float64(rows)
 
 
+def _logcv_view(slot: _SlotP, call: _CallP, block: Int) -> Bool:
+    """LogisticRegressionCV's attributes in the layout `use_legacy_attributes` chose at the fit (lane w708;
+    scikit-learn 1.9.1 _logistic.py LogisticRegressionCV.fit's last block): `call.dst` answers `block`, False for any
+    other. SCALARS of four words [C, final n_iter, 1, l1_ratio_ 0] say False (scikit-learn 1.10's layout), of two the
+    legacy one:
+                      legacy ('warn', True)             use_legacy_attributes=False
+      C_              the C repeated per row of coef_   one value
+      l1_ratio_       None (no ratio was searched)      0.0
+      n_iter_         (1, n_folds, n_cs)                (n_folds, 1, n_cs)
+      scores_         {label: (n_folds, n_cs)}          (n_folds, 1, n_cs)
+      coefs_paths_    {label: (n_folds, n_cs, n_dof)}   (n_folds, 1, n_cs, 1 or n_classes, n_dof)
+    A shape block of the last two with two extents (the read's own rows and columns) leaves the read to its
+    {label: table} container; more extents are the whole array's (core/member_container_result.mojo `_labels_dict`).
+    A handful of words, once per read."""
+    var legacy = len(slot[].scalars) < 3
+    var folds = Float64(slot[].cv_folds)
+    var nc = Float64(Int(slot[].params[6]))
+    if block == XL_MEMBER_BLOCK_LCV_C:
+        if legacy:
+            # made once per fitted state: an earlier read's view stays on the same words
+            if len(slot[].extra) != slot[].outputs:
+                slot[].extra = List[Float64](length=slot[].outputs, fill=slot[].scalars[0])
+            call[].dst = MemberMatrix(Int(slot[].extra.unsafe_ptr()), 1, slot[].outputs, MEMBER_F64)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()), 1, 1, MEMBER_F64)
+        return True
+    if block == XL_MEMBER_BLOCK_LCV_L1_RATIO:
+        if legacy:
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
+        else:
+            call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 3, 1, 1, MEMBER_F64)
+        return True
+    if block == XL_MEMBER_BLOCK_LCV_C_SHAPE:
+        slot[].cv_shape = [Float64(slot[].outputs) if legacy else -1.0]
+    elif block == XL_MEMBER_BLOCK_LCV_ITERS_SHAPE:
+        slot[].cv_shape = [1.0 if legacy else folds, folds if legacy else 1.0, nc]
+    elif block == XL_MEMBER_BLOCK_LCV_SCORES_SHAPE:
+        slot[].cv_shape = [folds, nc]
+        if not legacy:
+            slot[].cv_shape = [folds, 1.0, nc]
+    elif block == XL_MEMBER_BLOCK_LCV_PATHS_SHAPE:
+        var dof = Float64(slot[].features + (1 if slot[].params[1] != 0.0 else 0))
+        slot[].cv_shape = [Float64(slot[].outputs) * folds * nc, dof]
+        if not legacy:
+            slot[].cv_shape = [folds, 1.0, nc, Float64(slot[].outputs), dof]
+    else:
+        return False
+    call[].dst = MemberMatrix(Int(slot[].cv_shape.unsafe_ptr()), 1, len(slot[].cv_shape), MEMBER_F64)
+    return True
+
+
 def _cls_export(slot: _SlotP, call: _CallP) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member is not fitted yet")
@@ -3708,6 +3786,8 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
     var count = 2 if not logcv else (4 if len(slot[].path) > 0 else 3)
     if logcv and len(slot[].path) > 0 and len(slot[].paths) > 0:
         count = 5
+        if len(slot[].gap) > 0:
+            count = 6  # lane w708: every fold's and C's iteration count (n_iter_), last
     if rccv:
         count = 4 if len(slot[].path) > 0 else 3
     # RidgeClassifier fitted with positive=True (lane w708): SCALARS [1], the solver_ code
@@ -3720,9 +3800,17 @@ def _cls_export(slot: _SlotP, call: _CallP) raises:
             raise Error("member ABI: a " + _name(slot) + " member state has " + String(count) + " fitted blocks")
         block = MEMBER_BLOCK_COEF if block == 0 else (MEMBER_BLOCK_INTERCEPT if block == 1 else (
             MEMBER_BLOCK_SCALARS if block == 2 else (XL_MEMBER_BLOCK_CV_RESULTS if rccv else (
-            XL_MEMBER_BLOCK_SCORES if block == 3 else XL_MEMBER_BLOCK_COEFS_PATHS))))
+            XL_MEMBER_BLOCK_SCORES if block == 3 else (
+            XL_MEMBER_BLOCK_COEFS_PATHS if block == 4 else XL_MEMBER_BLOCK_LCV_ITERS)))))
     var words = Int(slot[].record.unsafe_ptr())
-    if block == MEMBER_BLOCK_COEF:
+    if logcv and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _logcv_view(slot, call, block):
+        pass  # lane w708: an attribute in the layout use_legacy_attributes chose
+    elif logcv and block == XL_MEMBER_BLOCK_LCV_ITERS:
+        if len(slot[].gap) == 0:
+            # a state saved before the counts were kept
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'n_iter_'")
+        call[].dst = MemberMatrix(Int(slot[].gap.unsafe_ptr()), 1, len(slot[].gap), MEMBER_F64)
+    elif block == MEMBER_BLOCK_COEF:
         call[].dst = MemberMatrix(words, slot[].outputs, slot[].features)
     elif block == MEMBER_BLOCK_INTERCEPT:
         call[].dst = MemberMatrix(words + 4 * slot[].outputs * slot[].features, 1, slot[].outputs)
@@ -3782,11 +3870,23 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
                 slot[].extra[j] = Float64(words[j])
     elif call[].block == MEMBER_BLOCK_SCALARS and (_kind(slot) == XL_MEMBER_LOGISTIC_CV
             or _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV):
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 2:
+        # (LogisticRegressionCV: four words say use_legacy_attributes=False, `_logcv_view`; lane w708)
+        var words = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or not (
+                words == 2 or (words == 4 and _kind(slot) == XL_MEMBER_LOGISTIC_CV)):
             raise Error("member ABI: the " + _name(slot) + " scalars block is 2 host float64 words")
         slot[].fitted = False
-        slot[].scalars = List[Float64](length=2, fill=0.0)
-        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=2)
+        slot[].scalars = List[Float64](length=words, fill=0.0)
+        unsafe_memcpy(dest=slot[].scalars.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=words)
+    elif call[].block == XL_MEMBER_BLOCK_LCV_ITERS and _kind(slot) == XL_MEMBER_LOGISTIC_CV:
+        # n_iter_ (lane w708; the last block of the SAVE walk after a fit): optional, float64 as `_cls_export` gives it
+        var count = call[].x.rows * call[].x.cols
+        if count > 0 and not call[].x.dense_host(MEMBER_F64):
+            raise Error("member ABI: the LogisticRegressionCV iteration counts are host float64 words")
+        slot[].fitted = False
+        slot[].gap = List[Float64](length=count, fill=0.0)
+        if count > 0:
+            unsafe_memcpy(dest=slot[].gap.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].x.data), count=count)
     elif call[].block == MEMBER_BLOCK_SCALARS and _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER:
         # a positive=True fit's solver_ code (lane w708); a state without the block is the closed-form solve's
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
@@ -3835,7 +3935,7 @@ def _cls_import(slot: _SlotP, call: _CallP) raises:
     var record = List[Float32](length=outputs * d + outputs, fill=0.0)
     unsafe_memcpy(dest=record.unsafe_ptr(), src=slot[].block.unsafe_ptr(), count=outputs * d)
     if (_kind(slot) == XL_MEMBER_LOGISTIC_CV or _kind(slot) == XL_MEMBER_RIDGE_CLASSIFIER_CV) and len(
-            slot[].scalars) != 2:
+            slot[].scalars) < 2:
         raise Error("member ABI: a fitted " + _name(slot) + " state needs its scalars block")
     for j in range(outputs):  # driver-loop: over the fitted classes' intercepts (model structure)
         record[outputs * d + j] = Float32(slot[].extra[j])
