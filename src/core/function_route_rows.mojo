@@ -93,6 +93,8 @@ from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_
 from spatial.function_rows_distance import fn_distance_route_serves, fn_distance_route, FN_DISTANCE_ROUTE_TABLES
 # lane NEW-BIOMED: time-varying Cox, the Cox path, ECG
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, FN_BIOMED_ROUTE_TABLES
+# lane w743: the sample generators (datasets.make_*)
+from randstreams.function_rows_datasets import fn_datasets_route_serves, fn_datasets_route, FN_DATASETS_ROUTE_TABLES
 # lane w550-a4: linear_model.orthogonal_mp, orthogonal_mp_gram
 from x_linear.function_rows_linext import fn_linext_route_serves, fn_linext_route, FN_LINEXT_ROUTE_TABLES
 # wave 1 of everything behind the C interface (lane wire-core, 2026-12-07; each lane's RESULT "WIRING"):
@@ -249,6 +251,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
     # lane w530-t1: the special functions (mojolearn.special)
     if fn_special_route_serves(table):
         return fn_special_route(table)
+    if fn_datasets_route_serves(table):  # lane w743
+        return fn_datasets_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -266,4 +270,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_DEVICES_ROUTE_TABLES + ", "
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
         + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES + ", "
-        + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES)
+        + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES + ", " + FN_DATASETS_ROUTE_TABLES)
