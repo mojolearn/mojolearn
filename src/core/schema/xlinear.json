@@ -338,8 +338,8 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
-        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
+        {"name": "coef_", "vector_when_one_row": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts: one for two classes, one per class for more."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "n_iter_", "none": true, "shape": "scalar", "dtype": "I64", "doc": "None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers)."},
@@ -683,8 +683,8 @@
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]", "y:labels[n]"], "output": "F64"}
       ],
       "attributes": [
-        {"name": "coef_", "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: one row for two classes, one row per class for more."},
-        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts, one per row of `coef_`."},
+        {"name": "coef_", "vector_when_one_row": true, "block": "COEF", "shape": "[t,d]", "dtype": "F32", "doc": "Coefficients: shape (n_features,) for two classes, (n_classes, n_features) for more."},
+        {"name": "intercept_", "block": "INTERCEPT", "shape": "[t]", "dtype": "F32", "doc": "Intercepts: one for two classes, one per class for more."},
         {"name": "alpha_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The estimated regularization parameter."},
         {"name": "best_score_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The score of the estimator with the best alpha (the `scoring`'s score; without one, cv=None: the negative mean squared leave-one-out error, otherwise the mean accuracy)."},
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
