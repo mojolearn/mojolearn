@@ -30,6 +30,8 @@ from autograd.sequential_admit import (
     # lane w640 (S4): the layer declarations
     SEQ_DECL_W_QUERY, SEQ_DECL_W_SIZE, SEQ_DECL_SIZE_IN_CHANNELS, seq_is_decl_kind, seq_layer_method_of_query,
     seq_decl_size_name, seq_decl_size_last_axis, seq_decl_form,
+    # lane w719: the layers whose parameters and output follow from the input's width alone (`seq_width_layer`)
+    SEQ_SILU, SEQ_RMS_NORM, SEQ_IDENTITY, SEQ_HARDSIGMOID, SEQ_LOG_SOFTMAX, SEQ_RELU6, SEQ_SOFTMIN, SEQ_GLU,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -453,6 +455,34 @@ def seq_needs_shape(d: SeqDesc) -> Bool:
         if d.layers[k].code >= 9:
             return True
     return False
+
+
+def _keeps_width(code: Int) -> Bool:
+    """Whether a layer's answer has its input's shape, whatever that shape is: the activations, the normalizations of
+    the last axis, dropout and a residual sum; a branch marker too, before which every layer keeps the width (it
+    answers the model's input or an earlier layer's output)."""
+    return ((code >= SEQ_RELU and code <= SEQ_RESIDUAL) or code == SEQ_BRANCH
+            or (code >= SEQ_SILU and code <= SEQ_RMS_NORM) or (code >= SEQ_IDENTITY and code <= SEQ_HARDSIGMOID)
+            or code == SEQ_LOG_SOFTMAX or (code >= SEQ_RELU6 and code <= SEQ_SOFTMIN))
+
+
+def seq_width_layer(d: SeqDesc) -> Int:
+    """Lane w719 (run r18: a linear with a log_softmax, an elu or a parallel block was refused by load_state_dict
+    without input_shape, which PyTorch loads): the layer whose input width is the model's own and whose weight states
+    it (a linear, a layer_norm, an rms_norm with only `_keeps_width` layers before it), when that width alone sizes
+    the whole model for a matrix X; -1 when some layer needs more of the sample's shape (a reshape, a convolution, a
+    pool, attention) or no such layer leads. Once per state_dict / load_state_dict of a model without parameters."""
+    var first = -1
+    var led = False  # a layer that may change the width has passed
+    for k in range(len(d.layers)):  # driver-loop: over the layers (model structure)
+        var code = d.layers[k].code
+        var keeps = _keeps_width(code)
+        if not (keeps or code == SEQ_LINEAR or code == SEQ_CONCAT or code == SEQ_MULTIPLY or code == SEQ_GLU):
+            return -1
+        if first < 0 and not led and (code == SEQ_LINEAR or code == SEQ_LAYER_NORM or code == SEQ_RMS_NORM):
+            first = k
+        led = led or not keeps
+    return first
 
 
 def seq_sample_shape(d: SeqDesc, dims: List[Int], mut sample: List[Int]) raises -> Bool:

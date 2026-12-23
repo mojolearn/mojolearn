@@ -245,6 +245,7 @@ from autograd.sequential_describe import (
     seq_add_module, seq_module_close,
     # lane w677a: the one rule for "a layer takes its size from the sample's shape" (was a copy of its loop, twice)
     seq_needs_shape,
+    seq_width_layer,  # lane w719: the layer whose weight or declared size states the model's input width
     SEQ_UNET_OUTPUT_MARK,
     # lane w640 (S4): the declared input sizes checked when the program is built
     seq_check_declared,
@@ -2790,19 +2791,27 @@ def _state_dict(slot: _SlotP, call: _CallP) raises:
     _ = exported.unsafe_ptr()
 
 
-def _declared_width(slot: _SlotP) -> Int:
-    """The input width the model's first layer declares (nn.Linear(784, 128)'s in_features, nn.LayerNorm(784)'s
-    normalized_shape), 0 when it declares none or when a layer takes its size from the sample's shape
-    (`seq_needs_shape`: then the width alone sizes nothing). One rule for state_dict before a fit and load_state_dict
-    (lane w677a: each carried its own copy of the shape loop). Once per call, over the declared sizes (a few)."""
-    if seq_needs_shape(slot[].desc):
-        return 0
+def _declared_width(slot: _SlotP, first: Int) -> Int:
+    """The input width layer `first` declares (nn.Linear(784, 128)'s in_features, nn.LayerNorm(784)'s
+    normalized_shape), `first` the model's sizing layer (`seq_width_layer`; -1: none, the width alone sizes nothing);
+    0 when it declares none. One rule for state_dict before a fit and load_state_dict (lane w677a: each carried its
+    own copy of the shape loop). Once per call, over the declared sizes (a few)."""
     var width = 0
-    for k in range(len(slot[].desc.declared)):  # small-loop(the declared sizes still to check)
+    for k in range(len(slot[].desc.declared) if first >= 0 else 0):  # small-loop(the declared sizes still to check)
         ref want = slot[].desc.declared[k]
-        if want.layer == 0 and (want.code == SEQ_DECL_SIZE_IN_FEATURES or want.code == SEQ_DECL_SIZE_NORMALIZED):
+        if want.layer == first and (want.code == SEQ_DECL_SIZE_IN_FEATURES or want.code == SEQ_DECL_SIZE_NORMALIZED):
             width = want.size
     return width
+
+
+def _width_sample(slot: _SlotP, width: Int, mut sample: List[Int]) -> Bool:
+    """The sample shape and form a matrix X of `width` columns gives the model (`seq_sample_shape`'s rule, so the kept
+    program is the one its fit and predict build): (width,) ranked when a layer asks for the ranked form, else the
+    matrix form with none. Once per state_dict / load_state_dict of a model without parameters."""
+    if not seq_needs_shape(slot[].desc):
+        return False
+    sample.append(width)
+    return True
 
 
 def _state_program(slot: _SlotP, what: String) raises -> Bool:
@@ -2818,7 +2827,8 @@ def _state_program(slot: _SlotP, what: String) raises -> Bool:
     fit takes the seed). Nothing is kept, so a fit that follows pays nothing and initialises once, and each
     state_dict() before a fit pays one initialisation (only callers who ask). The model has no parameters of its own
     until a fit, a step or a load gives them. Built for the fitted inputs, else for input_shape, else for the size
-    the first layer declares when no layer needs the sample's shape (`_declared_width`); otherwise refused in words,
+    the first sized layer declares when no layer needs more of the sample's shape (`seq_width_layer`,
+    `_declared_width`); otherwise refused in words,
     as PyTorch's Lazy modules (whose sizes come from the input) hold no tensor before their first forward. Once per
     call."""
     if slot[].has_params:
@@ -2829,14 +2839,15 @@ def _state_program(slot: _SlotP, what: String) raises -> Bool:
     if slot[].desc.has_shape:
         _program(slot, 0, slot[].desc.shape, True)
         return True
-    var width = _declared_width(slot)
+    var width = _declared_width(slot, seq_width_layer(slot[].desc))
     if width == 0:
         raise Error("ValueError: " + what + ": the model's parameters are made when its input size is known: give "
             + "Sequential input_shape=, or the first layer's in_features (nn.Linear(in_features, out_features)), or "
             + "fit it or call load_state_dict first (its layers take their sizes from the input, as PyTorch's Lazy "
             + "modules do)")
-    var none = List[Int]()
-    _program(slot, width, none, False)
+    var sample = List[Int]()
+    var ranked = _width_sample(slot, width, sample)
+    _program(slot, 0 if ranked else width, sample, ranked)
     return True
 
 
@@ -3321,26 +3332,20 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
         ranked = slot[].ranked
         width = slot[].n_features
     else:
-        var declared = _declared_width(slot)
-        if slot[].desc.has_shape or seq_needs_shape(slot[].desc):
-            if not slot[].desc.has_shape:
-                raise Error("ValueError: load_state_dict: set input_shape on a model with reshape, permute, flatten, "
-                    + "convolution, pooling, branch or concat layers")
+        var first = seq_width_layer(slot[].desc)
+        var declared = _declared_width(slot, first)
+        if slot[].desc.has_shape:
             sample = slot[].desc.shape.copy()
             ranked = True
+        elif first < 0:
+            raise Error("ValueError: load_state_dict: set input_shape on a model whose layers take their sizes from the "
+                + "sample's shape (reshape, permute, flatten, convolution, pooling, attention)")
         elif declared > 0:
             # lane w677a: the first layer's declared in_features sizes the model as it sizes state_dict() before a fit
             # (`_state_program`), so a mapping without that tensor is answered in PyTorch's words (a missing key), not
             # refused for lacking the tensor that would have sized it
             width = declared
         else:
-            var first = -1
-            for k in range(len(slot[].desc.layers)):  # driver-loop: over the layers (model structure)
-                if len(_layer_tensor_names(slot[].desc.layers[k])) > 0:
-                    first = k
-                    break
-            if first < 0:
-                raise Error("ValueError: the model has no layers with parameters")
             ref layer = slot[].desc.layers[first]
             var head = renamed[layer.module] if layer.module in renamed else String(layer.module)
             var name = prefix + head + layer.path + _layer_tensor_names(layer)[0]
@@ -3360,6 +3365,8 @@ def _load_state_dict(slot: _SlotP, call: _CallP) raises -> _Loaded:
                     + String(first) + (" (linear): expected (out_features, in_features)" if linear
                     else " (layer_norm): expected (width,)"))
             width = dims[1] if linear else dims[0]
+        if not ranked:
+            ranked = _width_sample(slot, width, sample)
     _program(slot, 0 if ranked else width, sample, ranked)
     _settle(slot, _entry(call))
     var spec = parse_model(slot[].prog, model_float_words(slot[].prog_scal))
