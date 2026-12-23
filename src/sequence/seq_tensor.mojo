@@ -24,8 +24,8 @@ file takes typed handles and addresses only."""
 from max.gpu.host import DeviceBuffer
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from sequence.exec_device import sequence_ctx
-from sequence.ops import FP
+from sequence.seq_context import sequence_ctx  # the leaf that holds it: this file compiles no executor (lane w713)
+from core.f32_pointer import FP
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.nan_canon import NAN_CANON_ON, nan_canon_f32
 
