@@ -13,6 +13,15 @@ transposed the matrix itself (Julia five copies, MATLAB an expansion of the offs
 COST: one stable counting sort when the layouts differ (core/sparse_coo_csr_impl.mojo, the sort every CSC input takes),
 one copy of each array otherwise; every pass over the entries is split across the host's cores. Index words already
 int32 and 0-based are read in place. Once per answer; never inside a member. State: none.
+
+BOUNDS (lane w712a). The loops read and write through raw pointers: the six arrays are another language's memory, and an
+index test an element (what a Span or a List subscript makes) is a cost the loops do not pay. What makes every access
+lie inside is checked ONCE, by `sparse_write` before its first write: no array NULL where it is read or written; the
+offsets start at 0, never decrease and end at nnz, and each index is inside the minor axis (`csr_structure_code`); dst
+holds at least src's nnz entries. So a source read is at an offset below nnz, a destination write at one below the count
+written (at most dst's nnz) or at one of the major axis's + 1 offsets, and a position is one the counting sort or
+`_nonzero_only` wrote from such an offset. The lists made here have exactly the sizes those bounds name, known before
+each is made: the one count of the nonzero values, a row at a time, sizes them.
 """
 from core.csr_structure_check import csr_structure_code, CSR_STRUCTURE_OK
 from core.host_parallel import host_parallelize
@@ -50,16 +59,25 @@ def _values_gather[S: DType, D: DType, POS: Bool](src: Int, pos: Int, count: Int
     host_parallelize(task, tasks)
 
 
+def _values_ones[D: DType](count: Int, dst: Int):
+    """`count` ones of type D at `dst` (a pattern's values), split across the host's cores."""
+    var dp = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+    var tasks = _tasks(count, count)
+    var chunk = (count + tasks - 1) // tasks
+
+    def task(t: Int) {imm dp, imm chunk, imm count}:
+        for k in range(t * chunk, min(count, t * chunk + chunk)):  # this task's stored values
+            dp.unsafe_store(k, Scalar[D](1))
+
+    host_parallelize(task, tasks)
+
+
 def _values_as[D: DType](d: SparseDesc, pos: Int, count: Int, dst: Int):
     """`_values_gather` from the source's value dtype (checked by `sparse_write`), a pattern's values each 1."""
     if count <= 0:
         return
     if d.data == 0:
-        var one = List[Int32](length=1, fill=1)
-        var ones = List[Int32](length=count, fill=0)  # (every entry reads the one 1)
-        _values_gather[DType.int32, D, True](Int(one.unsafe_ptr()), Int(ones.unsafe_ptr()), count, dst)
-        _ = len(one)  # read through their addresses above
-        _ = len(ones)
+        _values_ones[D](count, dst)
     elif d.data_dtype == MEMBER_F32:
         _values_by[DType.float32, D](d.data, pos, count, dst)
     elif d.data_dtype == MEMBER_F64:
@@ -122,11 +140,12 @@ def _nonzero_only[S: DType](data: Int, ptr: Int, idx: Int, n_major: Int, nnz: In
     return total
 
 
-def _positions_through(mut pos: List[Int32], kept: Int, count: Int):
-    """Each of the `count` positions replaced by the source position `kept` holds for it (a transposed matrix whose zero
-    values were dropped first). Split across the host's cores."""
+def _positions_through(mut pos: List[Int32], kept: List[Int32]):
+    """Each position in `pos` replaced by the source position `kept` holds for it (a transposed matrix whose zero values
+    were dropped first; `pos` is a permutation of kept's indices). Split across the host's cores."""
+    var count = len(pos)
     var pp = _I32P(unsafe_from_address=Int(pos.unsafe_ptr()))
-    var kp = _I32P(unsafe_from_address=kept)
+    var kp = _I32P(unsafe_from_address=Int(kept.unsafe_ptr()))
     var tasks = _tasks(count, count)
     var chunk = (count + tasks - 1) // tasks
 
@@ -168,7 +187,8 @@ def sparse_write(src_address: Int, dst_address: Int, flags: Int) raises -> Int:
     if dst.pointers == 0 or (src.nnz > 0 and (dst.indices == 0 or dst.data == 0)):
         raise Error("ValueError: " + _WHAT + ": dst names its pointers, indices and data arrays (NULL given)")
     comptime I32_MAX = 2147483647
-    if src.nnz > I32_MAX or src.rows > I32_MAX - 1 or src.cols > I32_MAX - 1:
+    if (src.nnz > I32_MAX or src.rows > I32_MAX - 1 or src.cols > I32_MAX - 1
+            or (dst.pointer_dtype == MEMBER_I32 and src.nnz + dst.shift() > I32_MAX)):
         raise Error(_bound_text(_WHAT))
     var p_held = List[Int32]()
     var i_held = List[Int32]()
@@ -213,7 +233,7 @@ def sparse_write(src_address: Int, dst_address: Int, flags: Int) raises -> Int:
             if status != 0:
                 raise Error(_bound_text(_WHAT))
             if from_kept != 0:
-                _positions_through(t_pos, from_kept, count)
+                _positions_through(t_pos, k_pos)
         ptr = Int(t_ptr.unsafe_ptr())
         idx = Int(t_idx.unsafe_ptr()) if count > 0 else 0
         values_at = Int(t_pos.unsafe_ptr()) if count > 0 else 0
