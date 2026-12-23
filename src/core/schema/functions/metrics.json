@@ -237,7 +237,7 @@
     },
     {
       "name": "regression_report",
-      "doc": "The mean squared error, the mean absolute error and the R^2 score of one prediction, together.",
+      "doc": "The mean squared error, the mean absolute error and the R^2 score of one prediction, together, computed in float32.",
       "signature": ["y_true", "y_pred", "*", "sample_weight", "multioutput", "force_finite", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.metrics.functions.v1", "operation": 50, "host": "metrics/metrics_fn_entry.mojo metrics_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 28, "floats": 4},
