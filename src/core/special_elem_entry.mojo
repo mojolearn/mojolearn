@@ -21,9 +21,14 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
              core/device_write.mojo DEVICE_ARRAY_BIT, on a GPU column only)
   ints       operand k: its rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; out's at 30 .. 39;
              40 the function's flag (comb's repetition, the factorials' extend: 0 'zero', 1 'complex'), 41 exact=True of
-             comb, perm and the factorials
+             comb, perm and the factorials; the flag of a roots_* function is its mu
+             a fourth operand (elliprj's p, eval_jacobi's x, hyp2f1's z): address 4, its rank at 42, extents at 43 .. 50,
+             dtype at 51
   floats     none
-THE RESULT WORD: a RESULT of one field "result" (fresnel: "S", "C"; shichi and sici: "si", "ci") of the broadcast shape,
+A GAUSS RULE (roots_*; core/special_elem_eval.mojo `sx_is_indexed`): its operands are numbers, read once and checked in
+SciPy's words (`_admit_rule`); the result is of n elements, node i and its weight element i, each found by itself.
+THE RESULT WORD: a RESULT of one field "result" (fresnel: "S", "C"; shichi and sici: "si", "ci"; ellipj: "sn", "cn", "dn",
+"ph"; a Gauss rule: "x", "w" and, with mu, the number "mu") of the broadcast shape,
 float32 when every operand of rank 1 or more is float32, else float64 (NumPy 2's promotion, the module's one rule:
 core/special_tails_entry.mojo THE C FORM); the complex type of that precision for wofz and for a complex argument of
 erfcx, erfi and dawsn; int64 with exact=True. 0 when `out` was given.
@@ -35,25 +40,33 @@ value outside a function's domain is not an error: its element is NaN, as SciPy 
 A REFUSAL AN ELEMENT DECIDES (multigammaln's a, the exact counts) is found by the elements' own pass on the call's column:
 the kernel raises a word, read back with the results; no argument is read a second time on the host.
 
-CARE: everything but the elements is once per call (at most three operands of at most eight axes, the plan's 71 words, one
+CARE: everything but the elements is once per call (at most four operands of at most eight axes, the plan's 71 words, one
 allocation a result). No state: a second binary compiling this file holds nothing.
 """
 from core.core_devctx_slot import CORE_DEVCTX_SLOT
-from core.d64_words import D64, D64_ONE, dv, dw
+from core.d64_math import D64_PI
+from core.d64_words import (
+    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, dexp, dmul, dpow, dsqrt, dsub, dv, dw,
+)
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import DEVICE_ARRAY_BIT, land_words
-from core.fn_entry_kit import FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_item_bytes
+from core.fn_entry_kit import (
+    FnArray, FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_item_bytes,
+)
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.cast_in import f32_to_f64_bits, f64_to_f32_bits
 from core.special_elem_eval import (
-    sx_complex_kernel, sx_element, sx_exact_kernel, sx_has_flags, sx_is_complex, sx_results, sx_row, SX_C64, SX_C128,
-    SX_COMB, SX_END, SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_KERNEL_LIMIT, SX_KERNELS,
-    SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM,
+    sx_complex_kernel, sx_element, sx_exact_kernel, sx_has_flags, sx_is_complex, sx_is_indexed, sx_is_kernel, sx_is_wide,
+    sx_results, sx_row, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_END, SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS,
+    SX_FRESNEL, SX_KERNEL_LIMIT, SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM, SX_ROOTS_CHEBYT, SX_ROOTS_CHEBYU,
+    SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM, SX_ROOTS_JACOBI,
+    SX_ROOTS_LAGUERRE,
 )
-from core.special_gamma_d64 import sx_multigammaln_lead
+from core.special_elem_wide import sx_element_wide
+from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
 from core.special_tails_device import _bytes_up
 from core.special_tails_entry import _broadcast, _np_shape, _put_operand, _same
 from core.special_tails_eval import (
@@ -66,9 +79,9 @@ from max.gpu.host import DeviceContext
 comptime SPECIAL_ELEM_ABI = "mojolearn.special.elementwise.v1"
 comptime SPECIAL_ELEM_OPERATION_COUNT = SX_END
 #: the operations as text (tools/ops/gen_function_schema.py `entry_facts` reads the codes; `_name` the names)
-comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -"
-comptime SPECIAL_ELEM_ADDRESSES = 4
-comptime SPECIAL_ELEM_INTS = 42
+comptime SPECIAL_ELEM_OPERATIONS = "1 gamma -;2 loggamma -;3 rgamma -;4 gammasgn -;5 beta -;6 betaln -;7 poch -;8 multigammaln -;9 binom -;10 comb -;11 perm -;12 factorialk -;13 erfinv -;14 erfcinv -;15 erfcx -;16 erfi -;17 dawsn -;18 wofz -;19 voigt_profile -;20 fresnel -;21 kl_div -;22 huber -;23 pseudo_huber -;24 cbrt -;25 exp2 -;26 exp10 -;27 cosm1 -;28 powm1 -;29 sinc -;30 exprel -;31 sindg -;32 cosdg -;33 tandg -;34 cotdg -;35 radian -;36 agm -;37 expi -;38 expn -;39 shichi -;40 sici -;41 spence -;42 jv -;43 yv -;44 iv -;45 kn -;46 factorial -;47 factorial2 -;48 exp1 -;49 j0 -;50 j1 -;51 y0 -;52 y1 -;53 ive -;54 i0e -;55 i1 -;56 i1e -;57 k0e -;58 k1e -;59 kv -;60 kve -;61 k0 -;62 k1 -;63 ellipk -;64 ellipkm1 -;65 ellipkinc -;66 ellipe -;67 ellipeinc -;68 ellipj -;69 elliprc -;70 elliprd -;71 elliprf -;72 elliprg -;73 elliprj -;74 eval_legendre -;75 eval_sh_legendre -;76 eval_chebyt -;77 eval_chebyc -;78 eval_sh_chebyt -;79 eval_chebyu -;80 eval_chebys -;81 eval_sh_chebyu -;82 eval_jacobi -;83 eval_sh_jacobi -;84 eval_gegenbauer -;85 eval_laguerre -;86 eval_genlaguerre -;87 eval_hermite -;88 eval_hermitenorm -;89 hyp0f1 -;90 hyp1f1 -;91 hyp2f1 -;92 hyperu -;93 roots_jacobi -;94 roots_gegenbauer -;95 roots_genlaguerre -;96 roots_laguerre -;97 roots_hermite -;98 roots_hermitenorm -;99 roots_chebyt -;100 roots_chebyu -"
+comptime SPECIAL_ELEM_ADDRESSES = 5
+comptime SPECIAL_ELEM_INTS = 52
 comptime SPECIAL_ELEM_FLOATS = 0
 
 comptime _A_OUT = 3
@@ -76,6 +89,9 @@ comptime _I_STRIDE = 10
 comptime _I_OUT = 30
 comptime _I_FLAG = 40
 comptime _I_EXACT = 41
+#: the fourth operand, past the words the three-operand functions had
+comptime _A_FOURTH = 4
+comptime _I_FOURTH = 42
 
 #: elements per host task: a FIXED split (the answer never depends on the core count)
 comptime _HOST_CHUNK = 1024
@@ -115,10 +131,13 @@ struct _Call(Movable):
     var dtype: Int
     var count: Int
     var bound: Float64
+    #: the sum of a Gauss rule's weights
+    var mass: D64
 
     def __init__(out self, op: Int, kernel: Int):
         self.op = op
         self.bound = 0.0
+        self.mass = D64_ZERO
         self.kernel = kernel
         self.plan = List[UInt64](length=TAILS_PLAN_WORDS, fill=UInt64(0))
         self.addresses = List[Int](length=SX_OPERANDS, fill=0)
@@ -144,12 +163,97 @@ def _word_of(address: Int, dtype: Int) -> D64:
     return UInt64(halves[0]) | (UInt64(halves[1]) << 32)
 
 
+def _lent(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
+    """Operand k as the request lends it (module note, THE REQUEST)."""
+    if k == 3:
+        return fn_array(a, q, _A_FOURTH, _I_FOURTH, _I_FOURTH + 9)
+    return fn_array(a, q, k, _I_STRIDE * k, _I_STRIDE * k + 9)
+
+
+def _parameter(op: Int, a: FnIntPtr, q: FnIntPtr, k: Int, name: String) raises -> D64:
+    """Operand k of a function whose operands are numbers."""
+    var x = _lent(a, q, k)
+    if not x.given():
+        raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
+    if x.rank() != 0:
+        raise Error("ValueError: " + _name(op) + ": " + name + " must be one number, got an array of shape "
+                    + _np_shape(x.dims))
+    return _word_of(x.address, x.dtype)
+
+
+def _admit_rule(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
+    """A Gauss rule's parameters, checked in SciPy's words, and the words its kernel reads (core/special_orth_d64.mojo
+    sx_nodes_*): n, the parameters, and the weights' sum or the factor common to them."""
+    var call = _Call(op, kernel)
+    var n = dv(_parameter(op, a, q, 0, "n"))
+    if not (n >= 1.0) or n != Float64(Int(min(n, 1.0e15))):
+        raise Error("ValueError: n must be a positive integer.")
+    if n > 1.0e6:
+        raise Error("ValueError: " + _name(op) + ": n above 1000000 is not served")
+    var one = D64_ZERO
+    var two = D64_ZERO
+    var three = D64_ZERO
+    if op == SX_ROOTS_JACOBI:
+        one = _parameter(op, a, q, 1, "alpha")
+        two = _parameter(op, a, q, 2, "beta")
+        if not (dv(one) > -1.0) or not (dv(two) > -1.0) or not (dv(one) + dv(two) < 1.0e300):
+            raise Error("ValueError: alpha and beta must be greater than -1.")
+        var sum = dadd(dadd(one, two), D64_ONE)
+        var by_logarithm = dv(sum) > 1001.0
+        var shape = sx_beta(dadd(one, D64_ONE), dadd(two, D64_ONE), by_logarithm)
+        if by_logarithm:
+            call.mass = dexp(dadd(dmul(sum, dw(0.6931471805599453)), shape))
+        else:
+            call.mass = dmul(dpow(D64_TWO, sum), shape)
+        three = call.mass
+    elif op == SX_ROOTS_GEGENBAUER:
+        var alpha = _parameter(op, a, q, 1, "alpha")
+        if not (dv(alpha) > -0.5) or not (dv(alpha) < 1.0e300):
+            raise Error("ValueError: alpha must be greater than -0.5.")
+        if dv(alpha) == 0.0:  # the limit SciPy takes: Chebyshev's rule of the first kind
+            call.kernel = SX_ROOTS_CHEBYT
+            call.mass = D64_PI
+        else:
+            one = dsub(alpha, D64_HALF)
+            two = one
+            call.mass = sx_beta(dadd(alpha, D64_HALF), D64_HALF, False)
+            three = call.mass
+    elif op == SX_ROOTS_GENLAGUERRE or op == SX_ROOTS_LAGUERRE:
+        if op == SX_ROOTS_GENLAGUERRE:
+            one = _parameter(op, a, q, 1, "alpha")
+            if not (dv(one) > -1.0) or not (dv(one) < 1.0e300):
+                raise Error("ValueError: alpha must be greater than -1.")
+        call.mass = sx_gamma(dadd(one, D64_ONE))
+        var degree = dw(n)
+        two = ddiv(ddiv(ddiv(call.mass, sx_binom(dadd(degree, one), degree)), degree), degree)
+    elif op == SX_ROOTS_HERMITE or op == SX_ROOTS_HERMITENORM:
+        one = D64_HALF if op == SX_ROOTS_HERMITE else D64_ONE
+        call.mass = dsqrt(D64_PI if op == SX_ROOTS_HERMITE else dmul(D64_TWO, D64_PI))
+        two = call.mass
+    else:
+        one = D64_ONE if op == SX_ROOTS_CHEBYU else D64_ZERO
+        call.mass = dmul(D64_HALF, D64_PI) if op == SX_ROOTS_CHEBYU else D64_PI
+    _constant(call.plan, 0, dw(n))
+    _constant(call.plan, 1, one)
+    _constant(call.plan, 2, two)
+    _constant(call.plan, 3, three)
+    call.count = Int(n)
+    call.shape.append(call.count)
+    call.plan[TP_EXT] = UInt64(call.count)
+    call.plan[TP_N] = UInt64(call.count)
+    call.plan[TP_RANK] = UInt64(1)
+    return call^
+
+
 def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     """The operands' dtypes, NumPy's broadcast of their shapes, the result's dtype and the plan (module note)."""
     var row = sx_row(op)
+    if sx_is_indexed(row.kernel):
+        return _admit_rule(op, row.kernel, a, q)
     var call = _Call(op, row.kernel)
     _constant(call.plan, 0, row.word0)
     _constant(call.plan, 1, row.word1)
+    _constant(call.plan, 3, D64_ZERO)
     var flagged = row.kernel == SX_COMB or row.kernel == SX_FACTORIALK
     _constant(call.plan, 2, D64_ONE if flagged and q[_I_FLAG] != 0 else row.word2)
     var exact = (flagged or row.kernel == SX_PERM) and q[_I_EXACT] != 0
@@ -165,7 +269,7 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     var any_array = False
     var scalars_f32 = True
     for k in range(row.given):  # driver-loop: over the function's operands
-        var x = fn_array(a, q, k, _I_STRIDE * k, _I_STRIDE * k + 9)
+        var x = _lent(a, q, k)
         if not x.given():
             raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
         var dtype = x.dtype
@@ -264,6 +368,30 @@ def _refuse(call: _Call, outside: Bool, too_large: Bool) raises:
 
 
 # ---------------------------------------------------------------- the host column
+
+
+def _host_run_wide[OP: Int](call: _Call, dst0: Int, rest: List[Int]) raises:
+    """The wide kernel OP over the plan's elements, in fixed chunks across the host's cores."""
+    var plan = TailsP(unsafe_from_address=Int(call.plan.unsafe_ptr()))
+    var o0 = TailsP(unsafe_from_address=call.addresses[0])
+    var o1 = TailsP(unsafe_from_address=call.addresses[1])
+    var o2 = TailsP(unsafe_from_address=call.addresses[2])
+    var o3 = TailsP(unsafe_from_address=call.addresses[3])
+    var d0 = TailsP(unsafe_from_address=dst0)
+    var d1 = TailsP(unsafe_from_address=rest[0])
+    var d2 = TailsP(unsafe_from_address=rest[1])
+    var d3 = TailsP(unsafe_from_address=rest[2])
+    var n = call.count
+    # a node of a rule walks the whole degree some sixty times: a unit of its own; another element shares a chunk
+    comptime chunk = 1 if sx_is_indexed(OP) else _HOST_CHUNK
+    var chunks = (n + chunk - 1) // chunk
+
+    def one(c: Int) {imm plan, imm o0, imm o1, imm o2, imm o3, imm d0, imm d1, imm d2, imm d3, imm n}:
+        for i in range(c * chunk, min((c + 1) * chunk, n)):  # one chunk's elements, each independent
+            sx_element_wide[OP](plan, i, o0, o1, o2, o3, d0, d1, d2, d3)
+
+    host_parallelize(one, chunks, n * (64 * n if sx_is_indexed(OP) else _WORK_PER_ELEMENT))
+    _ = len(call.plan)  # read through its address by the tasks: named again past the split
 
 
 def _host_run[OP: Int](call: _Call, dst0: Int, dst1: Int) raises:
@@ -371,17 +499,94 @@ def _device_run[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, dst1: Int, 
     _ = len(raised)
 
 
-def _run[DEVICE: Bool](call: _Call, dst0: Int, dst1: Int, out_word: Int) raises:
-    """The instance of the call's kernel on this column (one compare per kernel, once per call)."""
+def k_special_wide[OP: Int](plan: TailsP, o0: TailsP, o1: TailsP, o2: TailsP, o3: TailsP, dst: TailsP, second: Int64,
+                            n: Int64):
+    """One element per thread, grid-stride: `sx_element_wide[OP]`. Result r's elements start r `second` words into `dst`."""
+    var stride = Int(grid_dim.x) * Int(block_dim.x)
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var step = Int(second)
+    while i < Int(n):
+        sx_element_wide[OP](plan, i, o0, o1, o2, o3, dst, dst + step, dst + 2 * step, dst + 3 * step)
+        i += stride
+
+
+def _device_run_wide[OP: Int](ctx: DeviceContext, call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
+    """`_device_run` of a wide kernel: a fourth operand, and up to four results one after the other in one buffer."""
+    var n = call.count
+    var plan = _bytes_up(ctx, Int(call.plan.unsafe_ptr()), TAILS_PLAN_WORDS * 8)
+    var b0 = _bytes_up(ctx, call.addresses[0], _operand_bytes(call, 0))
+    var b1 = _bytes_up(ctx, call.addresses[1], _operand_bytes(call, 1))
+    var b2 = _bytes_up(ctx, call.addresses[2], _operand_bytes(call, 2))
+    var b3 = _bytes_up(ctx, call.addresses[3], _operand_bytes(call, 3))
+    var out_bytes = n * fn_item_bytes(call.dtype)
+    var words = (out_bytes + 7) // 8
+    var dst = ctx.enqueue_create_buffer[DType.uint8](words * 8 * sx_results(OP))
+    var blocks = max(1, min(_MAX_BLOCKS, (n + _TPB - 1) // _TPB))
+    ctx.enqueue_function[k_special_wide[OP]](
+        plan.unsafe_ptr().bitcast[UInt64](), b0.unsafe_ptr().bitcast[UInt64](), b1.unsafe_ptr().bitcast[UInt64](),
+        b2.unsafe_ptr().bitcast[UInt64](), b3.unsafe_ptr().bitcast[UInt64](), dst.unsafe_ptr().bitcast[UInt64](),
+        Int64(words), Int64(n), grid_dim=blocks, block_dim=_TPB,
+    )
+    var view0 = dst.create_sub_buffer[DType.uint8](0, out_bytes)
+    land_words[DType.uint8](ctx, view0, dst0, out_bytes, out_word)
+    comptime if sx_results(OP) == 1:
+        ctx.synchronize()
+    else:
+        var view1 = dst.create_sub_buffer[DType.uint8](words * 8, out_bytes)
+        land_words[DType.uint8](ctx, view1, rest[0], out_bytes, 0)
+        comptime if sx_results(OP) == 4:
+            var view2 = dst.create_sub_buffer[DType.uint8](2 * words * 8, out_bytes)
+            land_words[DType.uint8](ctx, view2, rest[1], out_bytes, 0)
+            var view3 = dst.create_sub_buffer[DType.uint8](3 * words * 8, out_bytes)
+            land_words[DType.uint8](ctx, view3, rest[2], out_bytes, 0)
+            ctx.synchronize()
+            _ = view2^
+            _ = view3^
+        else:
+            ctx.synchronize()
+        _ = view1^
+    # the buffers the launch and the copies read, named past the wait (AGENTS.md part 6)
+    _ = view0^
+    _ = dst^
+    _ = plan^
+    _ = b0^
+    _ = b1^
+    _ = b2^
+    _ = b3^
+    _ = len(call.plan)
+
+
+def _run[DEVICE: Bool](call: _Call, dst0: Int, rest: List[Int], out_word: Int) raises:
+    """The instance of the call's kernel on this column (one compare per kernel, once per call); `rest` the addresses of
+    the second, third and fourth results (0: none)."""
     comptime for k in range(1, SX_KERNEL_LIMIT):
-        comptime if k < SX_KERNELS or k >= SX_END:  # the codes between are names of another kernel (`sx_row`)
+        comptime if sx_is_kernel(k):  # the other codes are names of another kernel (`sx_row`)
             if call.kernel == k:
-                comptime if DEVICE:
-                    _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, dst1, out_word)
+                comptime if sx_is_wide(k):
+                    comptime if DEVICE:
+                        _device_run_wide[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest, out_word)
+                    else:
+                        _host_run_wide[k](call, dst0, rest)
                 else:
-                    _host_run[k](call, dst0, dst1)
+                    comptime if DEVICE:
+                        _device_run[k](process_ctx[CORE_DEVCTX_SLOT](), call, dst0, rest[0], out_word)
+                    else:
+                        _host_run[k](call, dst0, rest[0])
                 return
     raise Error("RuntimeError: mojolearn.special: unknown operation " + String(call.kernel))
+
+
+def _fields(kernel: Int) -> List[String]:
+    """The RESULT's field names (module note, THE RESULT WORD)."""
+    if kernel == SX_FRESNEL:
+        return ["S", "C"]
+    if kernel == SX_ELLIPJ:
+        return ["sn", "cn", "dn", "ph"]
+    if sx_is_indexed(kernel):
+        return ["x", "w", "mu"]
+    if sx_results(kernel) == 2:
+        return ["si", "ci"]
+    return ["result"]
 
 
 def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -397,23 +602,19 @@ def _call_entry[DEVICE: Bool](op: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
             raise Error("ValueError: non-broadcastable output operand with shape " + _np_shape(given.dims)
                         + " doesn't match the broadcast shape " + _np_shape(call.shape))
         if call.count > 0:
-            _run[DEVICE](call, a[_A_OUT], 0, given.dtype)
+            _run[DEVICE](call, a[_A_OUT], [0, 0, 0], given.dtype)
         return 0
-    var names = List[String]()
-    if call.kernel == SX_FRESNEL:
-        names.append("S")
-        names.append("C")
-    elif sx_results(call.kernel) == 2:
-        names.append("si")
-        names.append("ci")
-    else:
-        names.append("result")
+    var names = _fields(call.kernel)
     var dtypes = List[Int](length=len(names), fill=call.dtype)
     var r = FnResult(names^, dtypes^)
     var first = r.alloc(0, call.shape)
-    var second = r.alloc(1, call.shape) if sx_results(call.kernel) == 2 else 0
+    var rest: List[Int] = [0, 0, 0]
+    for k in range(1, sx_results(call.kernel)):  # driver-loop: over the function's results, at most four
+        rest[k - 1] = r.alloc(k, call.shape)
+    if sx_is_indexed(call.kernel) and q[_I_FLAG] != 0:
+        TailsP(unsafe_from_address=r.alloc(2, List[Int]()))[0] = dcanon(call.mass)
     if call.count > 0:
-        _run[DEVICE](call, first, second, 0)
+        _run[DEVICE](call, first, rest, 0)
     return r.mint()
 
 
