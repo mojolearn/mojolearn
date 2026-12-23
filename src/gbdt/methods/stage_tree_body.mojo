@@ -94,6 +94,12 @@ def stage_split_bound(min_split_gain: Float64, tree_weight: Float32) -> Float64:
     return identical_mul64(min_split_gain, Float64(tree_weight))
 
 
+def stage_child_bound(min_child: Float64, fraction: Float64, tree_weight: Float32) -> Float64:
+    """The least weight of a child of one tree: the count bound and the fraction of the summed weights of the tree's own
+    rows, both as scikit-learn requires both."""
+    return max(min_child, identical_mul64(fraction, Float64(tree_weight)))
+
+
 def stage_class_leaves(values: List[Float32], classes: Int, k: Int) -> List[Float32]:
     """Class k's one-column leaf values as the model's `classes - 1` columns, leaf-major (the module note)."""
     var free = classes - 1

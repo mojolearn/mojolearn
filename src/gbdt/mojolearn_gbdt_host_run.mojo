@@ -1284,6 +1284,9 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             params.strs[0] != String("RMSE")
             and params.strs[0] != String("Logloss")
             and params.strs[0] != String("CrossEntropy")
+            # one tree per class per stage is grown by the Logloss search
+            # (its own admission: `stage_constraints_check`)
+            and not (len(stage_options) == 1 and stage_options[0].class_trees)
         ):
             raise Error(
                 "monotone_constraints, interaction_constraints, reg_alpha and"

@@ -180,7 +180,7 @@ from core.member_abi import (
 )
 from gbdt.trees_gbdt_metadata import (
     gbdt_tree_metadata, gbdt_text_tree_count, gbdt_decision_trees, gbdt_text_leaf_nodes, gbdt_text_join,
-    gbdt_text_scaled,
+    gbdt_text_scaled, gbdt_text_class_stages,
 )
 from gbdt.options.stage_options import GbdtStageOptions, stage_options_text
 from ensemble.forest_member_flags import fm_saved_words
@@ -1812,7 +1812,10 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
     absolute-error gradient is +-1/2 where scikit-learn's is +-1 (its quantile loss at 0.5): a quarter of the gain.
     Once per fit."""
     var bag = config.bootstrap == "Bernoulli"
-    var bound = max(decrease - 2.220446049250313e-16, 0.0)
+    # the learner keeps a split of gain > bound, scikit-learn one of improvement + EPSILON >= min_impurity_decrease: the
+    # bound is one step below it. From 4 on `decrease - EPSILON` is `decrease` itself (audit w707a: a split whose
+    # decrease equals a bound of 4 or more was dropped), so the step there is relative
+    var bound = max(min(decrease - 2.220446049250313e-16, identical_mul64(decrease, 1.0 - 2.220446049250313e-16)), 0.0)
     if not bag:
         bound = identical_mul64(bound, total)
     if config.loss == "MAE":
@@ -1827,19 +1830,21 @@ def _sk_set_min_gain(mut config: GbdtConfig, decrease: Float64, total: Float64) 
 def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: GbdtStageOptions) raises -> Int:
     """The working config of this fit, from the config NEW made (`base_config`), once per fit (a few word writes; one
     pass over the weights only for min_weight_fraction_leaf with sample_weight):
-    - more than two classes fit MultiClass, which the kernels grow as symmetric trees only (the learner's R18,
-      gbdt/gbdt_schema.mojo `_non_symmetric_losses`), starting at zero (MultiClass takes no boost_from_average:
-      gbdt/train.mojo): max_leaf_nodes becomes the deepest symmetric tree of at most that many leaves (depth
-      floor(log2(max_leaf_nodes)), at most max_depth); min_samples_split and a min_samples_leaf above 1, which need
-      a tree whose nodes split on their own rows, are refused there in words; the detector reads the multinomial loss
-      as it is (scikit-learn's factor 1);
+    - more than two classes fit MultiClass, starting at zero (MultiClass takes no boost_from_average: gbdt/train.mojo),
+      one of two ways. With every parameter that acts on a node's own rows at the value that asks nothing, the
+      learner's symmetric trees, one a stage with a value per class (R18, gbdt/gbdt_schema.mojo
+      `_non_symmetric_losses`): max_leaf_nodes becomes the deepest symmetric tree of at most that many leaves (depth
+      floor(log2(max_leaf_nodes)), at most max_depth). With min_samples_split above 2, a child bound above 1
+      (min_samples_leaf, min_weight_fraction_leaf), min_impurity_decrease, ccp_alpha or interaction_cst, one
+      Depthwise or Lossguide tree per class per stage, as scikit-learn grows (audit w707a: the first two were refused,
+      HistGradientBoostingClassifier's defaults with them). The detector reads the multinomial loss as it is
+      (scikit-learn's factor 1);
     - min_weight_fraction_leaf: the child bound becomes max(min_samples_leaf, fraction * the summed weights), as
       scikit-learn requires both;
     - min_impurity_decrease: the learner's split bound (`_sk_set_min_gain`); ccp_alpha: the stage driver's pruning, in
-      the learner's gradient units (`stage`, gbdt/options/stage_options.mojo). More than two classes with either grow
-      one Depthwise or Lossguide tree per class per stage, as scikit-learn does, since both ask for each class's own
-      tree; min_samples_split and min_samples_leaf hold there as with two classes;
-    - a warm fit (`warm`): the number of new stages, and the kept model's kind of tree;
+      the learner's gradient units (`stage`, gbdt/options/stage_options.mojo);
+    - a warm fit (`warm`): the number of new stages, and one tree per class when the kept model has them (a kept model
+      of shared trees takes that form when the new stages do: `_fit_body`, `gbdt_text_class_stages`);
     - early stopping off (`_fit` decides 'auto': on above 10000 rows, scikit-learn's rule): the detector cleared;
     - max_features resolved against X's width (scikit-learn's counts: int, int(fraction * n), int(sqrt(n)),
       int(log2(n)), each at least 1) into the learner's per-tree feature fraction. The count it returns is
@@ -1861,7 +1866,12 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
             for i in range(call[].weights.rows * call[].weights.cols):  # native data loop (the weights, once per fit)
                 total += Float64(w[i])
         if wfrac > 0.0:
-            bound = max(bound, identical_mul64(wfrac, total))
+            if slot[].config.bootstrap == "Bernoulli":
+                # (audit w707a) scikit-learn's fraction is of the weights the tree was fitted on (_gb.py `_fit_stage`
+                # masks sample_weight before tree.fit): each tree's own drawn weight, known when it is drawn
+                stage.leaf_fraction = wfrac
+            else:
+                bound = max(bound, identical_mul64(wfrac, total))
         if decrease > 0.0:
             stage.bag_gain = _sk_set_min_gain(slot[].config, decrease, total)
     var ccp = slot[].sk[_SK_W_CCP]
@@ -1871,12 +1881,15 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
     if warm.stages > 0:
         slot[].config.n_estimators -= warm.stages
     var many = slot[].kind == _KIND_CLASSIFIER and call[].classes > 2
-    if many and (decrease > 0.0 or ccp > 0.0 or warm.class_trees):
-        if warm.stages > 0 and not warm.class_trees:
-            raise Error("NotImplementedError: warm_start=True: the fitted model's stages are one tree with a value per "
-                + "class, and min_impurity_decrease or ccp_alpha above 0 with " + String(call[].classes) + " classes "
-                + "grows one tree per class; fit with warm_start=False to fit a new model")
+    if many and (decrease > 0.0 or ccp > 0.0 or wfrac > 0.0 or warm.class_trees or bound > 1.0
+            or slot[].config.min_data_in_leaf != 1 or slot[].config.constraints != ""):
+        if slot[].config.constraints != "":
+            # the request string's sixth word counts the monotone signs (gbdt/options/split_constraints_text.mojo)
+            var signs = String(slot[].config.constraints.split(" ")[5])
+            if signs != "0":
+                raise Error("ValueError: monotonic constraints are not supported for multiclass classification.")
         stage.class_trees = True
+        stage.whole_step = family == _SK_HGB
         slot[].config.loss = String("MultiClass")
         slot[].config.boost_from_average = 0
         if bound > 1.0 and bound != leaf:
@@ -1884,17 +1897,6 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         if slot[].config.od == "sklearn_gb_x2":
             slot[].config.od = String("sklearn_gb")
     elif many:
-        var classes = call[].classes
-        if slot[].config.min_data_in_leaf != 1:
-            raise Error("NotImplementedError: min_samples_split=" + String(slot[].config.min_data_in_leaf + 1)
-                + " is taken for two classes only: with " + String(classes) + " classes the trees are symmetric (one "
-                + "split per level), so a node's row count does not stop its split. Pass min_samples_split=2.")
-        if bound > 1.0:
-            raise Error("NotImplementedError: min_samples_leaf=" + String(Int(leaf)) + (String(
-                " with min_weight_fraction_leaf") if wfrac > 0.0 else String("")) + " is taken for two classes only: "
-                + "with " + String(classes) + " classes the trees are symmetric (one split per level), which cannot "
-                + "bound the rows of each leaf. Pass min_samples_leaf=1" + (String(" and min_weight_fraction_leaf=0.0")
-                if wfrac > 0.0 else String("")) + ".")
         if slot[].config.grow_code == _GROW_LOSSGUIDE:
             var depth = 0
             while depth < slot[].config.max_depth and (2 << depth) <= slot[].config.max_leaves:  # small-loop(depth)
@@ -1936,7 +1938,6 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
         k = forest_features_count(FOREST_FEATURES_LOG2, 0, 0.0, cols)
     if k < cols:
         _sk_set_fraction(slot[].config, Float64(k) / Float64(cols))
-    _ = family
     return k
 
 
@@ -1984,6 +1985,9 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         finally:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
+        # (audit w707a) scikit-learn's validation_score_ is empty here: the scores its rule reads are train_score_
+        slot[].test = List[Float64]()
+        slot[].has_test = False
         return
     var n_val = holdout_count(vfrac, rows)
     if vfrac < 0.0:
@@ -2367,13 +2371,24 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                 slot[].x_text = List[Int32]()
                 swap(slot[].text, warm.text)
                 slot[].rate = rate
+            slot[].max_features = sk_features  # (audit w707a) scikit-learn sets max_features_ before it counts the stages
             return
+        if stage.class_trees and not warm.class_trees:
+            # (audit w707a) the kept stages are one tree with a value per class and the new ones one tree per class:
+            # each kept tree becomes its classes' trees, the same leaves for the same rows (scikit-learn's stages have
+            # that form in every fit)
+            warm.text = gbdt_text_class_stages(warm.text, call[].classes)
         stage.kept_text = Int(warm.text.unsafe_ptr())
         stage.kept_bytes = warm.text.byte_length()
         stage.kept_stages = warm.stages
         if _sk_family(slot) == _SK_HGB and n_eval > 0:
-            stage.kept_test = Int(warm.test.unsafe_ptr())
-            stage.kept_tests = len(warm.test)
+            if slot[].sk[_SK_W_VFRAC] == 0.0 and len(warm.test) == 0:
+                # validation_fraction=None: the scores of the training rows (scikit-learn's `_should_stop(train_score_)`)
+                stage.kept_test = Int(warm.learn.unsafe_ptr())
+                stage.kept_tests = len(warm.learn)
+            else:
+                stage.kept_test = Int(warm.test.unsafe_ptr())
+                stage.kept_tests = len(warm.test)
     if stage.active():
         gbdt_add_stage_options(options, config.border, stage_options_text(stage))
     # The word lists move into the request by swap: moving the fields would leave
@@ -2389,8 +2404,16 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var args = GbdtFitArgs(x_addr, y_addr, w_addr, Int(flags.unsafe_ptr()), ex_addr, ey_addr,
                            fit_ints^, fit_floats^, fit_bad^, fit_strs^)
     var outcome = xg_fit(entry, row_major, args)
+    var scored = n_eval > 0
+    if _sk_family(slot) == _SK_HGB:
+        # (audit w707a) scikit-learn's two score lists of the HistGradientBoosting pair grow only in a fit that stops
+        # early, and a warm fit that does not keeps the ones it has (gradient_boosting.py `fit`)
+        if config.od.byte_length() == 0:
+            outcome.learn = List[Float64]()
+            outcome.test = List[Float64]()
+        scored = len(outcome.test) + len(warm.test) > 0
     if warm.stages > 0:
-        _warm_join(warm, outcome, n_eval > 0)  # the new trees behind the kept ones, the curves with them
+        _warm_join(warm, outcome, scored)  # the new trees behind the kept ones, the curves with them
     # `feature_importances_` (lane mf-imp6): the door's RUN on the same block
     # the fit read (its layout, the categorical columns as their codes, the
     # fit's weights), on the route's column.
@@ -2425,8 +2448,8 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     swap(slot[].text, outcome.text)  # by swap: `outcome` is read after (moving a field out of it is refused)
     swap(slot[].learn, outcome.learn)
     # The held-out curve (`test_loss_curve_`: None without an eval set).
-    slot[].has_test = n_eval > 0
-    if n_eval > 0:
+    slot[].has_test = scored
+    if scored:
         swap(slot[].test, outcome.test)
     slot[].best_iteration = outcome.best_iteration
     slot[].stopped_early = outcome.stopped_early
@@ -2465,6 +2488,9 @@ def _warm_join(mut warm: _WarmPlan, mut outcome: GbdtFitOutcome, has_test: Bool)
     for i in range(len(warm.learn)):  # small-loop(the new stages' losses)
         outcome.learn.append(warm.learn[i])
     if has_test:
+        # a kept fit without held-out rows left no values: the curve then starts at a later stage (audit w707a: the best
+        # iteration counted from the curve's first value)
+        var lead = warm.stages - len(warm.test)
         swap(warm.test, outcome.test)
         for i in range(len(warm.test)):  # small-loop(the new stages' held-out losses)
             outcome.test.append(warm.test[i])
@@ -2472,7 +2498,7 @@ def _warm_join(mut warm: _WarmPlan, mut outcome: GbdtFitOutcome, has_test: Bool)
         for i in range(1, len(outcome.test)):  # small-loop(the stages)
             if outcome.test[i] < outcome.test[best]:
                 best = i
-        outcome.best_iteration = best
+        outcome.best_iteration = best + lead
 
 
 def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -3159,17 +3185,14 @@ def _sk_scores(slot: _SlotPtr, validation: Bool) raises:
     numbers, float64 1 x stages into `call.dst` via the slot's words: the GradientBoosting pair's train_score_ is
     scikit-learn's factor * loss of the learner's loss curve (the deviance 2 * log loss for two classes, the MSE (the
     RMSE squared) for the squared error, the curve as it is for the multinomial, absolute and quantile losses); the
-    HistGradientBoosting pair's scores are the negative losses (half the squared RMSE for the squared error), kept,
-    as scikit-learn keeps them, only by a fit that stopped early on validation rows (empty otherwise). One pass over
-    the curve, once per read."""
+    HistGradientBoosting pair's scores are the negative losses (half the squared RMSE for the squared error), which
+    `_fit_body` keeps, as scikit-learn keeps them, only from fits that stop early (empty otherwise). One pass over the
+    curve, once per read."""
     var family = _sk_family(slot)
     if family == 0:
         raise Error("member ABI: a " + _name(slot[].kind) + " member has no scikit-learn scores")
     var curve = slot[].test.copy() if validation else slot[].learn.copy()
     var out = List[Float64]()
-    if family == _SK_HGB and not slot[].early_on:
-        slot[].est_scores = out^
-        return
     if validation and not slot[].has_test:
         slot[].est_scores = out^
         return

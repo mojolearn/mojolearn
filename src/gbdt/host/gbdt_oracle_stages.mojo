@@ -60,7 +60,9 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     TSplitConstraints,
     ns_variant_for,
 )
+from gbdt.options.child_hessian import child_hessian_threshold
 from gbdt.methods.stage_tree_body import (
+    stage_child_bound,
     stage_class_leaves,
     stage_class_margin,
     stage_class_rate,
@@ -166,7 +168,10 @@ def gbdt_host_fit_stages(
     var is_logloss = params.loss.objective == GBDT_OBJ_LOGLOSS
     var plain_newton = is_logloss and params.loss.method == GBDT_LEAF_NEWTON and not bootstrap_on
     var border = base.logloss_border
-    var ns_variant = ns_variant_for(Float64(params.min_child_hessian), len(split_constraints) > 0)
+    var least = Float64(params.min_child_hessian)
+    var ns_variant = ns_variant_for(
+        max(least, 0.0) if options.leaf_fraction > 0.0 else least, len(split_constraints) > 0,
+    )
     stage_constraints_check(split_constraints, n_features)
 
     # ---- the grid and the indices ----
@@ -284,6 +289,11 @@ def gbdt_host_fit_stages(
             var tree_params = params
             if options.bag_gain:
                 tree_params.min_split_gain = stage_split_bound(params.min_split_gain, mags[0])
+            if options.leaf_fraction > 0.0:
+                tree_params.min_child_hessian = child_hessian_threshold(
+                    stage_child_bound(Float64(params.min_child_hessian), options.leaf_fraction, mags[0]), params.policy,
+                    params.score_function,
+                )
             var plain = List[Float32]()
             if options.ccp_alpha > 0.0:
                 plain = stats.copy()  # the search permutes and snaps its planes; the leaf sums read these

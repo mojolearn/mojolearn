@@ -5,7 +5,7 @@
 of that loop, for a fit whose `GbdtStageOptions.staged()` is True; no other fit reaches this file.
 
 - `ccp_alpha`: each tree pruned before its leaves are estimated and applied.
-- `bag_gain`: the split bound per unit of the tree's own (bootstrapped) weight.
+- `bag_gain`, `leaf_fraction`: the split bound and the child bound per unit of the tree's own (bootstrapped) weight.
 - `class_trees`: one tree per class per stage for a MultiClass fit (gbdt/methods/stage_tree_body.mojo, the module
   note), every class tree of a stage on the stage's one bootstrap draw, as scikit-learn's sample mask.
 
@@ -16,7 +16,7 @@ class margins and the class targets (one row and class a thread) and the leaf su
 Lossguide trees, numeric columns, one permutation. The host twin: gbdt/host/gbdt_oracle_stages.mojo.
 
 THE HOST SIDE OF THE LOOP is model structure: the options, each tree's nodes and leaf values, the pruning of one tree's
-nodes. Every drain beyond the ordinary loop's: one a tree for the tree's weight under `bag_gain`, one a tree for the leaf
+nodes. Every drain beyond the ordinary loop's: one a tree for the tree's weight under those two, one a tree for the leaf
 sums under `ccp_alpha`, one a class tree for its add to the class scores."""
 from max.gpu import block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
@@ -68,6 +68,7 @@ from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
 )
 from gbdt.methods.leaves_estimation.doc_parallel_leaves_estimator import DeviceLeafPartitioner, LeafPartition
 from gbdt.methods.stage_tree_body import (
+    stage_child_bound,
     stage_class_leaves,
     stage_class_margin,
     stage_class_rate,
@@ -280,7 +281,9 @@ def fit_stage_trees(
     var leaf_cap = 1 << max_depth
     if grow_policy == GROW_LOSSGUIDE:
         leaf_cap = max_leaves if max_leaves >= 0 else 31
-    var ns_variant = ns_variant_for(min_child_hessian, len(split_constraints) > 0)
+    var ns_variant = ns_variant_for(
+        max(min_child_hessian, 0.0) if options.leaf_fraction > 0.0 else min_child_hessian, len(split_constraints) > 0,
+    )
     stage_constraints_check(split_constraints, len(fold_counts))
     var sm = device_multiprocessor_count(ctx)
     var layout = build_layout(fold_counts, one_hot)
@@ -424,13 +427,16 @@ def fit_stage_trees(
             var gain = min_split_gain
             var w_mag = Float32(0.0)
             var g_mag = Float32(0.0)
-            if options.bag_gain or not IDN_NS_SCALE_DEVICE:
+            var child = min_child_hessian
+            if options.bag_weight() or not IDN_NS_SCALE_DEVICE:
                 ctx.enqueue_copy(dst_ptr=h_mags.unsafe_ptr(), src_buf=mags)
                 ctx.synchronize()
                 w_mag = h_mags.unsafe_ptr().unsafe_load(0)
                 g_mag = h_mags.unsafe_ptr().unsafe_load(1)
                 if options.bag_gain:
                     gain = stage_split_bound(min_split_gain, w_mag)
+                if options.leaf_fraction > 0.0:
+                    child = stage_child_bound(min_child_hessian, options.leaf_fraction, w_mag)
             if options.ccp_alpha > 0.0:
                 if len(leaf_sums) == 0:
                     leaf_sums.append(_LeafSums(ctx, n_rows, leaf_cap, sm))
@@ -455,7 +461,7 @@ def fit_stage_trees(
             opts.score_function = score_function
             opts.min_leaf_size = Float64(min_data_in_leaf)
             opts.min_split_gain = gain
-            opts.min_child_hessian = min_child_hessian
+            opts.min_child_hessian = child
             opts.random_strength = Float32(0.0)
             var mags_dev = Optional[DeviceBuffer[DType.float32]]()
             comptime if IDN_NS_SCALE_DEVICE:
