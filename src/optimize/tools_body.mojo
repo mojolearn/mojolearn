@@ -99,7 +99,8 @@ comptime EQ_N = 0
 comptime EQ_PLAN = 1
 comptime EQ_SLOTS = 2
 comptime EQ_COUNT = 3   # the values the program answers
-comptime EQ_LEN = 4
+comptime EQ_ALONG = 4   # a direction (n words) in `a`: the difference along it, one unit (0: along each variable)
+comptime EQ_LEN = 5
 # ---- `s`: the Jacobian by columns (count words each)
 
 
@@ -110,7 +111,7 @@ def difference_scratch(n: Int, slots: Int, count: Int) -> Int:
 
 @always_inline
 def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
-    """(f(x + h e_t) - f(x)) / h."""
+    """(f(x + h e_t) - f(x)) / h, or (f(x + h v) - f(x)) / h."""
     var n = Int(q[EQ_N])
     var count = Int(q[EQ_COUNT])
     var plan = a + Int(q[EQ_PLAN])
@@ -121,9 +122,15 @@ def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     for j in range(n):  # small-loop(over the variables)
         x[j] = a[j]
     um_outputs(plan, scr, x, f0)
-    x[t] = _nd_add(a[t], a[n + t])
+    var h = a[n]
+    if q[EQ_ALONG] != Int32(0):
+        var v = a + Int(q[EQ_ALONG])
+        for j in range(n):  # small-loop(over the variables)
+            x[j] = _nd_add(a[j], _nd_mul(h, v[j]))
+    else:
+        x[t] = _nd_add(a[t], a[n + t])
+        h = _nd_sub(x[t], a[t])
     um_outputs(plan, scr, x, dst)
-    var h = _nd_sub(x[t], a[t])
     for e in range(count):  # small-loop(over the program's values)
         dst[e] = _nd_div(_nd_sub(dst[e], f0[e]), h)
 
