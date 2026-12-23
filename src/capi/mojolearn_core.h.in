@@ -1269,6 +1269,10 @@ typedef struct mojolearn_table {
  * lets it go, never on a refused set; each set its own lend; an array the core converted for the call is copied
  * instead). MOJOLEARN_FAMILY_COUNT 81. */
 #define MOJOLEARN_FAMILY_SINGLE_CELL_DATA @mojo
+/* lane w742 (no ABI bump: a new family number, every signature unchanged): IMAGE_FEATURES 82, scikit-learn's
+ * PatchExtractor (core/schema/feature_extraction_image.json); its methods are admit methods
+ * (mojolearn_member_call_named). MOJOLEARN_FAMILY_COUNT 83. */
+#define MOJOLEARN_FAMILY_IMAGE_FEATURES @mojo
 #define MOJOLEARN_FAMILY_COUNT @mojo
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */

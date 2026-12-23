@@ -58,8 +58,7 @@ comptime _Q_DENSE = 23
 comptime _Q_NX = 25
 comptime _F_MAX = 0
 
-comptime _MAX_PATCHES_TEXT = ("ValueError: The 'max_patches' parameter of extract_patches_2d must be a float in the range"
-                              " (0.0, 1.0), an int in the range [1, inf) or None.")
+comptime _MAX_PATCHES_TEXT = "ValueError: The 'max_patches' parameter of extract_patches_2d must be a float in the range (0.0, 1.0), an int in the range [1, inf) or None."
 
 
 def _one_field(var name: String) -> FnResult:

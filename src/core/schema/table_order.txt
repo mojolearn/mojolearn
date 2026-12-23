@@ -40,3 +40,4 @@ GraphicalLasso
 GraphicalLassoCV
 FeatureAgglomeration
 Birch
+PatchExtractor
