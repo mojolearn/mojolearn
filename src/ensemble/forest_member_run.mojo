@@ -42,7 +42,8 @@ MEMBER_OP_NEW parameters (Float64 words):
       `oob_score_`), in the same fit body the estimator's own fit runs
       (the ForestFit oob and score words). The admission writes it from the
       estimator (lane mf-oob3, 2026-11-23). On the ET layout (lane w520-s4a) the
-      image fits without it and `_et_oob` runs the RF out-of-bag body after the fit, over its draws regenerated).
+      image fits without it and `_forest_oob` runs the RF out-of-bag body after the fit, over its draws regenerated;
+      since lane w707a on the RF layout too for a warm start, a pruned fit and a weighted regressor).
   [12] S, the parameter slot count; then S triples
       [13 + 3k] the int reading of slot k as the Float64 bit pattern of its
       Int64 (std.memory.bitcast: seeds and counts travel exactly),
@@ -178,7 +179,9 @@ from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
     forest_class_rows_multi, FOREST_CW_DICT_LIST,
 )
-from ensemble.forest_config_run import ForestConfig, forest_request, forest_bootstrap_rows, forest_features_count
+from ensemble.forest_config_run import (
+    ForestConfig, forest_request, forest_bootstrap_rows, forest_features_count, FOREST_RF_SLOT_MAX_SAMPLES,
+)
 from ensemble.forest_predict_run import (
     ForestState, forest_labels_route, FOREST_ROUTE_SEQUENTIAL, FOREST_ROUTE_STRICT,
 )
@@ -1655,37 +1658,39 @@ def _join_trees(slot: _SlotPtr, mut kept: _ForestTrees) raises:
             slot[].scalars[6] = Float64(slot[].trees)  # the metadata's tree count (`forest_export_counts`)
 
 
+#: (lane w707a) `_warm_plan`'s answer for a warm fit that grows no tree but owes the existing ones their out-of-bag score
+comptime WARM_OOB_ONLY = -1
+
+
 def _warm_plan(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, cols: Int,
                classes: Int, mo: MultiOutputShape, targets: Int, tree_importance: Bool, balanced: Bool) raises -> Int:
     """(lane w665) THE WARM START of a fit whose state holds a fitted forest and asks `warm_start` (`_warm_asked`):
     scikit-learn's rule (BaseForest.fit): n_more = n_estimators - len(estimators_); below zero its ValueError, in its
     words; zero its UserWarning (this fit's one notice, MEMBER_NOTICE_WARM_NO_TREES) and nothing changes: answers 0, and
-    the caller returns with the forest as it was; above zero the kept tree count (the caller fits n_more trees from tree
+    the caller returns with the forest as it was, unless oob_score=True was asked and the forest holds no out-of-bag
+    score: answers WARM_OOB_ONLY and the caller scores the existing trees on this fit's rows, as theirs does (lane
+    w707a); above zero the kept tree count (the caller fits n_more trees from tree
     index len(estimators_) on and appends them, `_join_trees`). Refused in words before anything changes, where the
     kept trees cannot join this fit's: another feature count, class count or output count (scikit-learn does not check
     them and then answers from a mixed forest), a forest whose importances cannot be continued (no importance
     accumulator: made from its arrays, or loaded from a model file written without FM_BLOCK_IMP_ACC; audit w665a: a
-    forest this library fitted, saved and loaded, or carried by set_params, holds it), the RF layout
-    with oob_score=True (its out-of-bag outputs are formed inside the image's fit from the draws of the trees it grows;
-    the ExtraTrees layout forms them after the fit over every tree, `_et_oob`), a tree-ID shard (FM_FLAG_TREE_START)
-    and the per-tree importance fit of a batched Bagging (FM_FLAG_TREE_IMPORTANCE). A handful of compares, once per
+    forest this library fitted, saved and loaded, or carried by set_params, holds it), a tree-ID shard
+    (FM_FLAG_TREE_START) and the per-tree importance fit of a batched Bagging (FM_FLAG_TREE_IMPORTANCE). A handful of compares, once per
     fit that asks it."""
     var wanted = slot[].ints[XF_P_TREES]
     var held = slot[].trees
     if wanted < held:
         raise Error("ValueError: n_estimators=" + String(wanted) + " must be larger or equal to len(estimators_)="
             + String(held) + " when warm_start==True")
+    var score_only = wanted == held and slot[].oob and len(slot[].oob_score) == 0
     if wanted == held:
-        if slot[].oob and len(slot[].oob_score) == 0:
-            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": oob_score=True on a forest "
-                + "fitted without it grows no tree here (warm_start=True with n_estimators unchanged); raise "
-                + "n_estimators or fit with warm_start=False")
         slot[].notices = List[Float64]()
         if balanced:
             # scikit-learn's class_weight='balanced' warning under warm_start comes first (its y check, before the count)
             member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_BALANCED)
         member_notice_add(slot[].notices, MEMBER_NOTICE_WARM_NO_TREES)
-        return 0
+        if not score_only:
+            return 0
     if (call[].flags & FM_FLAG_TREE_START) != 0 or tree_importance:
         raise Error("member ABI: a forest member's warm start grows the caller's own forest (no tree-ID shard, no "
             + "per-tree importance fit)")
@@ -1707,10 +1712,8 @@ def _warm_plan(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin],
         raise Error("ValueError: " + _public_name(slot, estimator) + " warm_start=True: the fitted forest has "
             + String(slot[].features) + " features and " + String(slot[].outputs) + " outputs a leaf but this fit has "
             + String(cols) + " and " + String(outputs) + "; fit with warm_start=False to grow a new forest")
-    if slot[].oob and not slot[].et:
-        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": oob_score=True with warm_start=True "
-            + "adding trees is not served (the out-of-bag outputs are formed inside the fit, from the draws of the "
-            + "trees it grows); fit with warm_start=False")
+    if score_only:
+        return WARM_OOB_ONLY
     # (audit w665a) the kept trees' importances as the warm fit continues them: their fold now when it has not run (the
     # first importances read's own work, once per model: it forms the accumulator and drops the gains), else the
     # accumulator a save, a load or a set_params carry kept (FM_BLOCK_IMP_ACC)
@@ -1829,9 +1832,6 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         if not slot[].classifier and crit != 2:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served with "
                 + "criterion='squared_error' (the fit keeps no per-node sums of log y for this criterion's impurity)")
-        if slot[].oob and not slot[].et:
-            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": oob_score=True with ccp_alpha > 0 "
-                + "is not served (the out-of-bag outputs are formed inside the fit, before the pruning)")
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1868,14 +1868,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         if classes < 2 and not (slot[].et and (call[].flags & FM_FLAG_ONE_CLASS) != 0):
             raise Error("ValueError: y has fewer than 2 classes")
     else:
+        # (lane w707a) a weighted out-of-bag fit is served: the image fits without its out-of-bag words and the pass
+        # after the fit scores the trees over the weighted bootstrap's own draws (`_forest_oob`); refused before
         _dense(call[].y, MEMBER_F32, "y", estimator)
-        if weighted and slot[].oob and not slot[].et:
-            # The estimator's own refusal (`_rf_fit_regressor`). Lane mf-rfe6: a weighted fit with the importance
-            # fit is served (the same fit, then the same importance body over the fitted trees on both columns:
-            # ensemble/mojolearn_rf_run.mojo `compute_feature_importances_host`, ensemble/mojolearn_rf_host_run.mojo
-            # `rf_host_importance`), as the classifier's was.
-            raise Error("NotImplementedError: sample_weight is not implemented together with oob_score "
-                        + "or a tree-ID shard")
     # (lane w665) THE WARM START: `warm_start=True` on a state that holds a fitted forest keeps its trees and grows
     # n_estimators - len(estimators_) more (`_warm_plan`: scikit-learn's ValueError, its UserWarning and nothing new
     # when the count is unchanged, the refusals). `kept_trees` 0 is the cold fit, every line below as before: one slot
@@ -1886,10 +1881,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         kept_trees = _warm_plan(slot, call, estimator, cols, classes, mo, targets, tree_importance, cw_balanced)
         if kept_trees == 0:
             return  # n_estimators unchanged: the forest, its snapshot and its outputs as they were (the warning only)
-    _release_snapshot(slot)
-    slot[].fitted = False
-    slot[].imp = List[Float32]()
-    _clear_oob(slot)
+    # (lane w707a) no tree to grow, but the existing ones owe their out-of-bag score: the forest stays as it is and the
+    # rows are gathered below for the pass alone
+    var score_only = kept_trees == WARM_OOB_ONLY
+    if not score_only:
+        _release_snapshot(slot)
+        slot[].fitted = False
+        slot[].imp = List[Float32]()
+        _clear_oob(slot)
     # The fit's own views: the call's, or the fold's gathered words.
     var x_rows_addr = call[].x.data
     var y_addr = call[].y.data
@@ -1967,6 +1966,30 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
             class_rows = forest_class_rows(cw_balanced, cw_inputs, y_addr, rows, classes, cw_rows)
         w_addr = forest_weighted_rows(w_addr, class_rows, rows, slot[].et, cw_ones, cw_product)
         weighted = w_addr != 0
+    var y_rows = 0 if y_dev else y_addr  # this fit's y on the host as the out-of-bag pass reads it (int32 codes, targets)
+    if score_only:
+        # (lane w707a) warm_start with n_estimators unchanged and oob_score=True asked since: scikit-learn's fit scores
+        # the existing trees on this fit's rows (`self.oob_score and (n_more_estimators > 0 or not hasattr(self,
+        # "oob_score_"))`); written into the state only when the pass succeeded
+        var late_cols = slot[].outputs
+        var late_out = List[Float64](length=rows * late_cols, fill=0.0)
+        var late_score = List[Float64](length=1, fill=0.0)
+        _forest_oob(slot, call, estimator, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
+                    0 if w_dev or not weighted else w_addr, w_dev, rows, cols, targets, 0,
+                    Int(late_out.unsafe_ptr()), Int(late_score.unsafe_ptr()))
+        slot[].oob_out = late_out^
+        slot[].oob_rows = rows
+        slot[].oob_cols = late_cols
+        slot[].oob_score = late_score^
+        _ = len(x_fold)  # read through their addresses by the pass above
+        _ = len(y_fold)
+        _ = len(t_fold)
+        _ = len(w_fold)
+        _ = len(cw_rows)
+        _ = len(cw_ones)
+        _ = len(cw_product)
+        _ = len(fold.wide)
+        return
     # The ET classifier reads float32 codes; the cast lives until the launch
     # returns. An image answering XF_CAP_ET_CODES (the ET GPU images; lane
     # vdf-scope-trees3) takes the int32 codes as they are and makes the class
@@ -2029,8 +2052,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var loop_words = List[Int](length=2, fill=-1)
     var asks_loop = (call[].flags & FM_FLAG_FIT_LOOP) != 0
     var imp_addr = Int(imp.unsafe_ptr()) if importances else 0
-    # (lane w520-s4a) an ExtraTrees image fits without the out-of-bag words: `_et_oob` writes them after the export
-    var image_oob = slot[].oob and not slot[].et
+    # (lane w520-s4a) an ExtraTrees image fits without the out-of-bag words: `_forest_oob` writes them after the export;
+    # (lane w707a) so does the RF image where the forest scored is not the one it grows (warm_start adding trees, the
+    # pruning) and for the weighted regressor, whose out-of-bag fit it refuses
+    var image_oob = (slot[].oob and not slot[].et and kept_trees == 0 and ccp_alpha == 0.0
+                     and (slot[].classifier or not weighted))
     var oob_addr = Int(oob_out.unsafe_ptr()) if image_oob else 0
     var fit = ForestFit(slot[].classifier, rowmajor_ok=not column_major, weights=w_addr,
                         oob=oob_addr,
@@ -2088,7 +2114,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     _ = len(y_fold)
     _ = len(t_fold)
     _ = len(fold.wide)
-    # (lane w693) x_fold and w_fold are named again after the out-of-bag pass below: ExtraTrees' `_et_oob` reads a
+    # (lane w693) x_fold and w_fold are named again after the out-of-bag pass below: `_forest_oob` reads a
     # gathered fold's rows through `x_rows_addr` (x_fold's address), which was freed here before it
     # (lane w665) THE WARM START: the kept trees leave the slot (moved, not copied) before the new trees' export takes
     # their place; joined in front of them below. Nothing for a cold fit
@@ -2123,37 +2149,20 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         # pass (over every tree, below); the importances over every tree (audit w665a: the new trees' gains folded onto
         # the kept accumulator)
         _join_trees(slot, kept)
-    if slot[].oob and slot[].et:
-        # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest (`_et_oob`),
-        # over this fit's rows of X (row-major) and of y as int32 codes or float32 targets (a fold's rows gathered
-        # here once: only such a fit pays it)
-        var oob_x = x_rows_addr
-        var oob_row_major = not x_f_order or (fold.n > 0 and not on_device)  # a gathered fold is row-major
-        var oob_y = call[].y.data
-        var oob_xs = List[Float32]()
-        var oob_yc = List[Int32]()
-        var oob_yt = List[Float32]()
-        if fold.n > 0:
-            if on_device:
-                oob_xs = List[Float32](length=rows * cols, fill=0.0)
-                _take_rows_f32(call[].x.data, fold.index, rows, cols, Int(oob_xs.unsafe_ptr()))
-                oob_x = Int(oob_xs.unsafe_ptr())
-                oob_row_major = True
-            if slot[].classifier:
-                oob_yc = List[Int32](length=rows, fill=0)
-                _take_rows_i32(call[].y.data, fold.index, rows, Int(oob_yc.unsafe_ptr()))
-                oob_y = Int(oob_yc.unsafe_ptr())
-            else:
-                oob_yt = List[Float32](length=rows, fill=0.0)
-                _take_rows_f32(call[].y.data, fold.index, rows, 1, Int(oob_yt.unsafe_ptr()))
-                oob_y = Int(oob_yt.unsafe_ptr())
-        _et_oob(slot, call, estimator, oob_x, oob_y, oob_row_major, rows, cols, Int(oob_out.unsafe_ptr()),
-                Int(oob_score.unsafe_ptr()), fit.tree_start)
-        _ = len(oob_xs)
-        _ = len(oob_yc)
-        _ = len(oob_yt)
+    if slot[].oob and not image_oob:
+        # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest
+        # (`_forest_oob`); (lane w707a) a RandomForest's too where its image could not form them (`image_oob`)
+        _forest_oob(slot, call, estimator, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
+                    0 if w_dev or not weighted else w_addr, w_dev, rows, cols, targets, fit.tree_start,
+                    Int(oob_out.unsafe_ptr()), Int(oob_score.unsafe_ptr()))
     _ = len(x_fold)  # (lane w693) read through `x_rows_addr` by the fit and by the out-of-bag pass above
     _ = len(w_fold)  # (lane w693) read through `w_addr` (the fit's `fit.weights`)
+    _ = len(y_fold)  # (lane w707a) y, the class-weighted rows and the fold's row numbers: the out-of-bag pass's too
+    _ = len(t_fold)
+    _ = len(cw_rows)
+    _ = len(cw_ones)
+    _ = len(cw_product)
+    _ = len(fold.wide)
     slot[].tree_i64 = List[List[Int64]]()
     slot[].tree_f64 = List[List[Float64]]()
     if kept_trees == 0:
@@ -2188,28 +2197,61 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     slot[].fitted = True
 
 
-def _et_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, x_rows: Int, y: Int,
-            row_major: Bool,
-            rows: Int, cols: Int, dst: Int, score: Int, tree_start: Int) raises:
-    """ExtraTrees(bootstrap=True, oob_score=True)'s oob_decision_function_ / oob_prediction_ and oob_score_ (lane
-    w520-s4a): one XT_FOREST_ET_OOB glue call over the fit's flat forest, row-major X and y (int32 codes or float32),
-    on the glue's device or its host column: the ExtraTrees draws regenerated from the seed into in-bag masks, then
-    the RF out-of-bag body (ensemble/forest_auxiliary_units.mojo `forest_et_oob_host`, forest_auxiliary_device.mojo
-    `forest_et_oob_device`). A one-output fit only (a multi-output one is refused in scikit-learn's order of checks
-    by the caller's multi-output admission)."""
+def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, fold: _FoldRows,
+                x_rows: Int, row_major: Bool, y_rows: Int, w_rows: Int, w_dev: Bool, rows: Int, cols: Int,
+                targets: Int, tree_start: Int, dst: Int, score: Int) raises:
+    """oob_decision_function_ / oob_prediction_ and oob_score_ over the slot's flat forest AFTER its fit (lane w520-s4a
+    for ExtraTrees; lane w707a: every layout and several outputs): one XT_FOREST_ET_OOB glue call on the glue's device or
+    its host column, the fit's own in-bag draws regenerated from the seed into masks, then the RF out-of-bag body
+    (ensemble/forest_auxiliary_units.mojo `forest_et_oob_host`, forest_auxiliary_device.mojo `forest_et_oob_device`).
+    `x_rows` this fit's rows of X (`row_major` or column-major), `y_rows` their y as int32 codes or float32 targets
+    (rows x outputs), `w_rows` the RF weighted bootstrap's row weights (0: none); what a fold's fit read on the device
+    (X, y at 0, the weights under `w_dev`) is gathered here once: only such a fit pays it."""
     if slot[].ints[_ET_P_BOOTSTRAP] == 0:
         raise Error("ValueError: Out of bag estimation only available if bootstrap=True")
-    if slot[].mo.multi() or slot[].outputs < 1 or (not slot[].classifier and slot[].outputs != 1):
-        raise Error("NotImplementedError: " + _public_name(slot, estimator) + " computes out-of-bag outputs for "
-            + "one output")
-    # the rows a tree draws as the fit resolved them (ensemble/forest_config_run.mojo: a float max_samples's count, else
-    # the slot's count, 0 every row)
-    var sampled = forest_bootstrap_rows(slot[].rows_fraction, rows) if slot[].rows_fraction != 0.0 else (
-        slot[].ints[_ET_P_MAX_SAMPLES])
+    var n_outputs = slot[].mo.n_outputs if slot[].mo.multi() else targets
+    var stride = slot[].mo.stride if slot[].mo.multi() else 1
+    var x = x_rows
+    var by_rows = row_major
+    var y = y_rows
+    var w = 0 if slot[].et else w_rows
+    var xs = List[Float32]()
+    var yc = List[Int32]()
+    var yt = List[Float32]()
+    var ws = List[Float32]()
+    if fold.store_id >= 0:
+        xs = List[Float32](length=rows * cols, fill=0.0)
+        _take_rows_f32(call[].x.data, fold.index, rows, cols, Int(xs.unsafe_ptr()))
+        x = Int(xs.unsafe_ptr())
+        by_rows = True
+    if y == 0 and slot[].classifier:
+        yc = List[Int32](length=rows * n_outputs, fill=0)
+        _take_rows_i32_wide(call[].y.data, fold.index, rows, n_outputs, Int(yc.unsafe_ptr()))
+        y = Int(yc.unsafe_ptr())
+    elif y == 0:
+        yt = List[Float32](length=rows * n_outputs, fill=0.0)
+        _take_rows_f32(call[].y.data, fold.index, rows, n_outputs, Int(yt.unsafe_ptr()))
+        y = Int(yt.unsafe_ptr())
+    if w_dev and not slot[].et:
+        ws = List[Float32](length=rows, fill=0.0)
+        _take_rows_f32(call[].weights.data, fold.index, rows, 1, Int(ws.unsafe_ptr()))
+        w = Int(ws.unsafe_ptr())
+    # the rows an ExtraTrees tree draws as the fit resolved them (ensemble/forest_config_run.mojo: a float max_samples's
+    # count, else the slot's count, 0 every row); the RF layout's fraction goes as it is (its slot 12)
+    var sampled = 0
+    if slot[].et:
+        sampled = forest_bootstrap_rows(slot[].rows_fraction, rows) if slot[].rows_fraction != 0.0 else (
+            slot[].ints[_ET_P_MAX_SAMPLES])
+    var fraction = 0.0 if slot[].et else slot[].floats[FOREST_RF_SLOT_MAX_SAMPLES]
     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
         Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
-    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x_rows, y, dst, score, slot[].trees, slot[].outputs,
-        rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, sampled, row_major)
+    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x, y, dst, score, slot[].trees, slot[].outputs,
+        rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, sampled, by_rows, not slot[].et, fraction,
+        w, n_outputs, stride)
+    _ = len(xs)
+    _ = len(yc)
+    _ = len(yt)
+    _ = len(ws)
     if valid != rows:
         # scikit-learn's warning that some inputs have no out-of-bag estimate (the RF fit's RF_NOTICE_OOB_PARTIAL)
         member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(RF_NOTICE_OOB_PARTIAL))
@@ -4177,13 +4219,11 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             # start's UserWarning when n_estimators is unchanged)
             var rte_mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
             return (rte_mask | MEMBER_CAN_NOTICES) if notices else rte_mask
-        # Kind AND settings exact: the RF-layout regressor whose every fit
-        # computes out-of-bag outputs refuses weights (`_fit`; lane mf-rfe6:
-        # the importance fit takes them).
-        var weights = known[].classifier or known[].et or not known[].oob
+        # every setting takes row weights (lane w707a: the out-of-bag regressor's fit too, `_forest_oob`; it refused
+        # them before)
         # (lane w665) every state of a family with notices advertises them (the ExtraTrees family's since this lane:
         # the warm start's UserWarning and the partial out-of-bag one); was `notices and not known[].et`
-        var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, weights, notices)
+        var mask = _capabilities(known[].classifier, known[].importances or len(known[].imp) > 0, True, notices)
         if _slot_dev_rows(known, call):
             mask |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
         return mask

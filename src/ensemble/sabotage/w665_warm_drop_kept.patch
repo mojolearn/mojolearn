@@ -7,9 +7,9 @@ diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
          # the kept accumulator)
 -        _join_trees(slot, kept)
 +        pass  # SABOTAGE w665-warm-drop-kept: the kept trees are dropped (only the new ones remain)
-     if slot[].oob and slot[].et:
-         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest (`_et_oob`),
-         # over this fit's rows of X (row-major) and of y as int32 codes or float32 targets (a fold's rows gathered
+     if slot[].oob and not image_oob:
+         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest
+         # (`_forest_oob`); (lane w707a) a RandomForest's too where its image could not form them (`image_oob`)
 @@ -3751,7 +3751,7 @@ def _rte_fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], e
          slot[].tree_imp = List[Float32]()
          if kept_trees > 0:

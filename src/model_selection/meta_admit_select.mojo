@@ -442,15 +442,14 @@ def _rfe_counts(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
     return words^
 
 
-def _rfe_weights_words(clone: MetaNested, mask: Int, classifier: Bool) -> String:
+def _rfe_weights_words(clone: MetaNested, mask: Int) -> String:
     """The words RFE.fit raises for sample_weight its estimator's member does not read
-    (bindings/member_rfe_boundary_door.mojo:597-612 `rfe_member_fit_params`): a forest or tree regressor's (its fit
-    door refuses the pair), else the estimator's class; empty when the member reads sample weights. Raised by the
-    RFE kind's FIT (core/ensemble_member.mojo `_rfe_check`, SHARED NEED 7 of audit-p3-e1d)."""
+    (bindings/member_rfe_boundary_door.mojo:597-612 `rfe_member_fit_params`): the estimator's class; empty when the
+    member reads sample weights. Raised by the
+    RFE kind's FIT (core/ensemble_member.mojo `_rfe_check`, SHARED NEED 7 of audit-p3-e1d). (Lane w707a) every tree and
+    forest reads them, the out-of-bag RandomForestRegressor included: its own refusal words are gone."""
     if (mask & MEMBER_CAN_SAMPLE_WEIGHT) != 0:
         return String("")
-    if (clone.plan.family == MEMBER_FAMILY_FOREST or clone.plan.family == MEMBER_FAMILY_TREE) and not classifier:
-        return String("NotImplementedError: sample_weight is not implemented together with oob_score or a tree-ID shard")
     # lane fix-round2: the old package's words (bindings/mojolearn/tests/test_native_prep_no_callbacks.py:167 at
     # 216b2387dc: RFE(LinearDiscriminantAnalysis()).fit(X, y, sample_weight=...) raised TypeError "unexpected keyword
     # argument 'sample_weight'", as scikit-learn's RFE does for an estimator whose fit takes no sample_weight), in
@@ -847,7 +846,7 @@ def _admit_rfe_with(var clone: MetaNested, getter: String, var door: String, var
         if door_at == 0:
             door = String(error)
             door_at = META_RFE_DOOR_STEP
-    var weights = _rfe_weights_words(clone, clone.mask, base.classifier)
+    var weights = _rfe_weights_words(clone, clone.mask)
     var entries = meta_route_entries()
     var run = entries.prep
     words.append(Float64(base.block))

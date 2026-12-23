@@ -46,7 +46,7 @@ estimator's own attribute) or the refusal words the old test asserted, so no val
        kernel='linear'"; ExtraTreesRegressor "RFE needs an estimator with coef_ or feature_importances_";
        GaussianNB importance_getter='sigma_' "'GaussianNB' object has no attribute 'sigma_'"; Bagging(LDA)
        'estimators_.coef_' "is not one fitted estimator RFE can follow natively"; RandomForestRegressor(oob_score)
-       with sample_weight "sample_weight is not implemented together with oob_score"; ExtraTreesRegressor keeping
+       with sample_weight is not refused for the weights (lane w707a); ExtraTreesRegressor keeping
        every column fits (no round reads importances)
     13 mf_rfe6 `test_forest_leaf_importances_under_a_search_equal_the_forest_itself`: RFE(GridSearchCV(
        RandomForestClassifier(4, max_depth=4, random_state=0), {max_depth: [4]}, cv=[(every, every)]), 3,
@@ -498,8 +498,9 @@ def _rfe_refusals() raises:
         fit_w(e, data[0], 48, 7, reg[1], ones)
     except problem:
         weighted = String(problem)
-    expect_words(weighted, "sample_weight is not implemented together with oob_score",
-                 "RFE(RandomForestRegressor(oob_score=True)).fit(sample_weight)")
+    # (lane w707a) the out-of-bag regressor takes sample_weight: refused before
+    if "sample_weight" in weighted:
+        raise Error("RFE(RandomForestRegressor(oob_score=True)).fit(sample_weight): refused for the weights: " + weighted)
     var et_keys: List[String] = ["n_estimators", "random_state"]
     var et_values = List[SchemaValue]()
     et_values.append(named_int(3))
