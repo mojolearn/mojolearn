@@ -1,12 +1,12 @@
 function varargout = expect(varargin)
-%EXPECT  Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
+%EXPECT  Expected value of a function of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
 %   [result] = mojolearn.stats.norm.expect(loc, scale, func, lb, ub, conditional, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     loc: an array (F64/F32), optional.
 %     scale: an array (F64/F32), optional.
 %     lb: an array (F64/F32), optional.
 %     ub: an array (F64/F32), optional.
-%     func: SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code (None, default null).
+%     func: The function of x whose expected value is taken: None or 'identity' is x itself, 'square' its square and 'log' its natural logarithm (NaN where x can be below 0). A function of yours is refused: the library never calls back into your code (str|None, default null).
 %     conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there (bool, default false).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

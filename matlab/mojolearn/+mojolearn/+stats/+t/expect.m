@@ -1,5 +1,5 @@
 function varargout = expect(varargin)
-%EXPECT  Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
+%EXPECT  Expected value of a function of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
 %   [result] = mojolearn.stats.t.expect(df, loc, scale, func, lb, ub, conditional, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     df: an array (F64/F32).
@@ -7,7 +7,7 @@ function varargout = expect(varargin)
 %     scale: an array (F64/F32), optional.
 %     lb: an array (F64/F32), optional.
 %     ub: an array (F64/F32), optional.
-%     func: SciPy's function of x: only None (x itself) is taken, since the library never calls back into your code (None, default null).
+%     func: The function of x whose expected value is taken: None or 'identity' is x itself, 'square' its square and 'log' its natural logarithm (NaN where x can be below 0). A function of yours is refused: the library never calls back into your code (str|None, default null).
 %     conditional: Whether to divide by the probability of [lb, ub], which gives the mean of x given that it lies there (bool, default false).
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).
 %   Outputs, in this order: result

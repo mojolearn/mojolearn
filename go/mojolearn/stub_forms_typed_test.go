@@ -302,22 +302,22 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			_, err := SparseCsgraphConnectedComponents(typedArray(2, 0), SparseCsgraphConnectedComponentsConnection("strong"))
 			return err
 		}, []typedLine{{"function sparse.csgraph.connected_components", nil}, {"array csgraph", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value connection", []string{"kind=TEXT", "text=strong"}}}},
-		{"decomposition.randomized_svd", func() error {
-			_, err := DecompositionRandomizedSvd(typedArray(2, 0), DecompositionRandomizedSvdNComponents(2), DecompositionRandomizedSvdNOversamples(2), DecompositionRandomizedSvdPowerIterationNormalizer("QR"), DecompositionRandomizedSvdFlipSign(false))
+		{"datasets.make_blobs", func() error {
+			_, err := DatasetsMakeBlobs(DatasetsMakeBlobsNFeatures(3), DatasetsMakeBlobsShuffle(false))
 			return err
-		}, []typedLine{{"function decomposition.randomized_svd", nil}, {"array M", []string{"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", []string{"kind=INT", "integer=2"}}, {"value n_oversamples", []string{"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", []string{"kind=TEXT", "text=QR"}}, {"value flip_sign", []string{"kind=BOOL", "number=0"}}}},
-		{"decomposition.sparse_encode", func() error {
-			_, err := DecompositionSparseEncode(typedArray(2, 0), typedArray(2, 10), typedArray(2, 20), DecompositionSparseEncodeAlgorithm("lasso_cd"), DecompositionSparseEncodeNNonzeroCoefs(2), DecompositionSparseEncodeAlpha(0.5), DecompositionSparseEncodeCopyCov(false))
+		}, []typedLine{{"function datasets.make_blobs", nil}, {"value n_features", []string{"kind=INT", "integer=3"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
+		{"datasets.make_circles", func() error {
+			_, err := DatasetsMakeCircles(DatasetsMakeCirclesShuffle(false), DatasetsMakeCirclesNoise(0.5))
 			return err
-		}, []typedLine{{"function decomposition.sparse_encode", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", []string{"rank=2", "shape=2x2", "sum=50"}}, {"array init", []string{"rank=2", "shape=2x2", "sum=90"}}, {"value algorithm", []string{"kind=TEXT", "text=lasso_cd"}}, {"value n_nonzero_coefs", []string{"kind=INT", "integer=2"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value copy_cov", []string{"kind=BOOL", "number=0"}}}},
-		{"decomposition.dict_learning", func() error {
-			_, err := DecompositionDictLearning(typedArray(2, 0), typedArray(2, 10), nil, DecompositionDictLearningNComponents(2), DecompositionDictLearningAlpha(0.5), DecompositionDictLearningMaxIter(2), DecompositionDictLearningTol(0.5), DecompositionDictLearningMethod("cd"), DecompositionDictLearningVerbose(true))
+		}, []typedLine{{"function datasets.make_circles", nil}, {"value shuffle", []string{"kind=BOOL", "number=0"}}, {"value noise", []string{"kind=FLOAT", "number=0.5"}}}},
+		{"datasets.make_regression", func() error {
+			_, err := DatasetsMakeRegression(DatasetsMakeRegressionNSamples(2), DatasetsMakeRegressionBias(0.5), DatasetsMakeRegressionShuffle(false))
 			return err
-		}, []typedLine{{"function decomposition.dict_learning", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", []string{"kind=INT", "integer=2"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value max_iter", []string{"kind=INT", "integer=2"}}, {"value tol", []string{"kind=FLOAT", "number=0.5"}}, {"value method", []string{"kind=TEXT", "text=cd"}}, {"value verbose", []string{"kind=BOOL", "number=1"}}}},
-		{"decomposition.dict_learning_online", func() error {
-			_, err := DecompositionDictLearningOnline(typedArray(2, 0), typedArray(2, 10), DecompositionDictLearningOnlineNComponents(3), DecompositionDictLearningOnlineAlpha(0.5), DecompositionDictLearningOnlineReturnCode(false), DecompositionDictLearningOnlineMethod("cd"))
+		}, []typedLine{{"function datasets.make_regression", nil}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value bias", []string{"kind=FLOAT", "number=0.5"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
+		{"datasets.make_gaussian_quantiles", func() error {
+			_, err := DatasetsMakeGaussianQuantiles(DatasetsMakeGaussianQuantilesCov(0.5), DatasetsMakeGaussianQuantilesNSamples(2), DatasetsMakeGaussianQuantilesShuffle(false))
 			return err
-		}, []typedLine{{"function decomposition.dict_learning_online", nil}, {"array X", []string{"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", []string{"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", []string{"kind=INT", "integer=3"}}, {"value alpha", []string{"kind=FLOAT", "number=0.5"}}, {"value return_code", []string{"kind=BOOL", "number=0"}}, {"value method", []string{"kind=TEXT", "text=cd"}}}},
+		}, []typedLine{{"function datasets.make_gaussian_quantiles", nil}, {"value cov", []string{"kind=FLOAT", "number=0.5"}}, {"value n_samples", []string{"kind=INT", "integer=2"}}, {"value shuffle", []string{"kind=BOOL", "number=0"}}}},
 		{"IVFPQIndex", func() error {
 			m, err := NewIVFPQIndex(2, 2, IVFPQIndexParams{PqDim: Some(2)})
 			if err != nil {

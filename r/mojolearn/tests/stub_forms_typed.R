@@ -330,24 +330,24 @@ test_that("sparse.csgraph.connected_components", {
   check(last_record(), list(list("function sparse.csgraph.connected_components", character(0)), list("array csgraph", c("rank=2", "shape=2x2", "sum=10")), list("value connection", c("kind=TEXT", "text=strong"))))
 })
 
-test_that("decomposition.randomized_svd", {
-  mojolearn:::decomposition$randomized_svd(M = typed_array(2, 0), n_components = 2L, n_oversamples = 2L, power_iteration_normalizer = "QR", flip_sign = FALSE)
-  check(last_record(), list(list("function decomposition.randomized_svd", character(0)), list("array M", c("rank=2", "shape=2x2", "sum=10")), list("value n_components", c("kind=INT", "integer=2")), list("value n_oversamples", c("kind=INT", "integer=2")), list("value power_iteration_normalizer", c("kind=TEXT", "text=QR")), list("value flip_sign", c("kind=BOOL", "number=0"))))
+test_that("datasets.make_blobs", {
+  mojolearn:::datasets$make_blobs(n_features = 3L, shuffle = FALSE)
+  check(last_record(), list(list("function datasets.make_blobs", character(0)), list("value n_features", c("kind=INT", "integer=3")), list("value shuffle", c("kind=BOOL", "number=0"))))
 })
 
-test_that("decomposition.sparse_encode", {
-  mojolearn:::decomposition$sparse_encode(X = typed_array(2, 0), dictionary = typed_array(2, 10), init = typed_array(2, 20), algorithm = "lasso_cd", n_nonzero_coefs = 2L, alpha = 0.5, copy_cov = FALSE)
-  check(last_record(), list(list("function decomposition.sparse_encode", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dictionary", c("rank=2", "shape=2x2", "sum=50")), list("array init", c("rank=2", "shape=2x2", "sum=90")), list("value algorithm", c("kind=TEXT", "text=lasso_cd")), list("value n_nonzero_coefs", c("kind=INT", "integer=2")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value copy_cov", c("kind=BOOL", "number=0"))))
+test_that("datasets.make_circles", {
+  mojolearn:::datasets$make_circles(shuffle = FALSE, noise = 0.5)
+  check(last_record(), list(list("function datasets.make_circles", character(0)), list("value shuffle", c("kind=BOOL", "number=0")), list("value noise", c("kind=FLOAT", "number=0.5"))))
 })
 
-test_that("decomposition.dict_learning", {
-  mojolearn:::decomposition$dict_learning(X = typed_array(2, 0), dict_init = typed_array(2, 10), n_components = 2L, alpha = 0.5, max_iter = 2L, tol = 0.5, method = "cd", verbose = TRUE)
-  check(last_record(), list(list("function decomposition.dict_learning", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dict_init", c("rank=2", "shape=2x2", "sum=50")), list("value n_components", c("kind=INT", "integer=2")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value max_iter", c("kind=INT", "integer=2")), list("value tol", c("kind=FLOAT", "number=0.5")), list("value method", c("kind=TEXT", "text=cd")), list("value verbose", c("kind=BOOL", "number=1"))))
+test_that("datasets.make_regression", {
+  mojolearn:::datasets$make_regression(n_samples = 2L, bias = 0.5, shuffle = FALSE)
+  check(last_record(), list(list("function datasets.make_regression", character(0)), list("value n_samples", c("kind=INT", "integer=2")), list("value bias", c("kind=FLOAT", "number=0.5")), list("value shuffle", c("kind=BOOL", "number=0"))))
 })
 
-test_that("decomposition.dict_learning_online", {
-  mojolearn:::decomposition$dict_learning_online(X = typed_array(2, 0), dict_init = typed_array(2, 10), n_components = 3L, alpha = 0.5, return_code = FALSE, method = "cd")
-  check(last_record(), list(list("function decomposition.dict_learning_online", character(0)), list("array X", c("rank=2", "shape=2x2", "sum=10")), list("array dict_init", c("rank=2", "shape=2x2", "sum=50")), list("value n_components", c("kind=INT", "integer=3")), list("value alpha", c("kind=FLOAT", "number=0.5")), list("value return_code", c("kind=BOOL", "number=0")), list("value method", c("kind=TEXT", "text=cd"))))
+test_that("datasets.make_gaussian_quantiles", {
+  mojolearn:::datasets$make_gaussian_quantiles(cov = 0.5, n_samples = 2L, shuffle = FALSE)
+  check(last_record(), list(list("function datasets.make_gaussian_quantiles", character(0)), list("value cov", c("kind=FLOAT", "number=0.5")), list("value n_samples", c("kind=INT", "integer=2")), list("value shuffle", c("kind=BOOL", "number=0"))))
 })
 
 test_that("IVFPQIndex", {

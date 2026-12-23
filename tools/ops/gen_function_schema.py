@@ -3307,7 +3307,7 @@ class FunctionPacking:
 # function. A function added rebuilds its own unit and the two that hold the index. The function's path, which its
 # layout row carries, is compared with the index's when the layout is decoded (`function_schema_layout`): a rows module
 # of another tree is refused in words, as an unknown table index was.
-ROW_NUMBER_WIDTH = 3
+ROW_NUMBER_WIDTH = 4  # (was 3: the metricsfn rows module passed 1,000 functions on 2026-12-23)
 
 
 def rows_path(owner):

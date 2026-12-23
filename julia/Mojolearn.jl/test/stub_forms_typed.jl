@@ -276,21 +276,21 @@ end
         ML.SparseCsgraph.connected_components(typed_array(2, 0); connection = "strong")
         check(last_call(), [("function sparse.csgraph.connected_components", String[]), ("array csgraph", String["rank=2", "shape=2x2", "sum=10"]), ("value connection", String["kind=TEXT", "text=strong"])])
     end
-    @testset "decomposition.randomized_svd" begin
-        ML.Decomposition.randomized_svd(typed_array(2, 0); n_components = 2, n_oversamples = 2, power_iteration_normalizer = "QR", flip_sign = false)
-        check(last_call(), [("function decomposition.randomized_svd", String[]), ("array M", String["rank=2", "shape=2x2", "sum=10"]), ("value n_components", String["kind=INT", "integer=2"]), ("value n_oversamples", String["kind=INT", "integer=2"]), ("value power_iteration_normalizer", String["kind=TEXT", "text=QR"]), ("value flip_sign", String["kind=BOOL", "number=0"])])
+    @testset "datasets.make_blobs" begin
+        ML.Datasets.make_blobs(; n_features = 3, shuffle = false)
+        check(last_call(), [("function datasets.make_blobs", String[]), ("value n_features", String["kind=INT", "integer=3"]), ("value shuffle", String["kind=BOOL", "number=0"])])
     end
-    @testset "decomposition.sparse_encode" begin
-        ML.Decomposition.sparse_encode(typed_array(2, 0), typed_array(2, 10); init = typed_array(2, 20), algorithm = "lasso_cd", n_nonzero_coefs = 2, alpha = 0.5, copy_cov = false)
-        check(last_call(), [("function decomposition.sparse_encode", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dictionary", String["rank=2", "shape=2x2", "sum=50"]), ("array init", String["rank=2", "shape=2x2", "sum=90"]), ("value algorithm", String["kind=TEXT", "text=lasso_cd"]), ("value n_nonzero_coefs", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value copy_cov", String["kind=BOOL", "number=0"])])
+    @testset "datasets.make_circles" begin
+        ML.Datasets.make_circles(; shuffle = false, noise = 0.5)
+        check(last_call(), [("function datasets.make_circles", String[]), ("value shuffle", String["kind=BOOL", "number=0"]), ("value noise", String["kind=FLOAT", "number=0.5"])])
     end
-    @testset "decomposition.dict_learning" begin
-        ML.Decomposition.dict_learning(typed_array(2, 0); dict_init = typed_array(2, 10), n_components = 2, alpha = 0.5, max_iter = 2, tol = 0.5, method = "cd", verbose = true)
-        check(last_call(), [("function decomposition.dict_learning", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", String["rank=2", "shape=2x2", "sum=50"]), ("value n_components", String["kind=INT", "integer=2"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value max_iter", String["kind=INT", "integer=2"]), ("value tol", String["kind=FLOAT", "number=0.5"]), ("value method", String["kind=TEXT", "text=cd"]), ("value verbose", String["kind=BOOL", "number=1"])])
+    @testset "datasets.make_regression" begin
+        ML.Datasets.make_regression(; n_samples = 2, bias = 0.5, shuffle = false)
+        check(last_call(), [("function datasets.make_regression", String[]), ("value n_samples", String["kind=INT", "integer=2"]), ("value bias", String["kind=FLOAT", "number=0.5"]), ("value shuffle", String["kind=BOOL", "number=0"])])
     end
-    @testset "decomposition.dict_learning_online" begin
-        ML.Decomposition.dict_learning_online(typed_array(2, 0); dict_init = typed_array(2, 10), n_components = 3, alpha = 0.5, return_code = false, method = "cd")
-        check(last_call(), [("function decomposition.dict_learning_online", String[]), ("array X", String["rank=2", "shape=2x2", "sum=10"]), ("array dict_init", String["rank=2", "shape=2x2", "sum=50"]), ("value n_components", String["kind=INT", "integer=3"]), ("value alpha", String["kind=FLOAT", "number=0.5"]), ("value return_code", String["kind=BOOL", "number=0"]), ("value method", String["kind=TEXT", "text=cd"])])
+    @testset "datasets.make_gaussian_quantiles" begin
+        ML.Datasets.make_gaussian_quantiles(; cov = 0.5, n_samples = 2, shuffle = false)
+        check(last_call(), [("function datasets.make_gaussian_quantiles", String[]), ("value cov", String["kind=FLOAT", "number=0.5"]), ("value n_samples", String["kind=INT", "integer=2"]), ("value shuffle", String["kind=BOOL", "number=0"])])
     end
     @testset "IVFPQIndex" begin
         m = ML.IVFPQIndex(; n_lists = 2, n_probes = 2, pq_dim = 2)

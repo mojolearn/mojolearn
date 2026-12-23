@@ -148,6 +148,20 @@ pub mod ensemble {
 
 }
 
+/// The public module `metrics`.
+pub mod metrics {
+    /// The public module `pairwise`.
+    pub mod pairwise {
+        /// The metrics scikit-learn's distance_metrics() lists for pairwise_distances: metric name -> the name of the metrics or metrics.pairwise function that computes it (None for 'precomputed'). pairwise_distances takes further names, which its metric parameter lists.
+        pub const PAIRWISE_DISTANCE_FUNCTIONS: crate::runtime::ConstValue = crate::runtime::ConstValue::Dict(&[("cityblock", crate::runtime::ConstValue::Text("manhattan_distances")), ("cosine", crate::runtime::ConstValue::Text("cosine_distances")), ("euclidean", crate::runtime::ConstValue::Text("euclidean_distances")), ("haversine", crate::runtime::ConstValue::Text("haversine_distances")), ("l2", crate::runtime::ConstValue::Text("euclidean_distances")), ("l1", crate::runtime::ConstValue::Text("manhattan_distances")), ("manhattan", crate::runtime::ConstValue::Text("manhattan_distances")), ("precomputed", crate::runtime::ConstValue::None), ("nan_euclidean", crate::runtime::ConstValue::Text("nan_euclidean_distances"))]);
+
+        /// The metrics scikit-learn's kernel_metrics() lists for pairwise_kernels: metric name -> the name of the metrics.pairwise function that computes it.
+        pub const PAIRWISE_KERNEL_FUNCTIONS: &[(&str, &str)] = &[("additive_chi2", "additive_chi2_kernel"), ("chi2", "chi2_kernel"), ("linear", "linear_kernel"), ("polynomial", "polynomial_kernel"), ("poly", "polynomial_kernel"), ("rbf", "rbf_kernel"), ("laplacian", "laplacian_kernel"), ("sigmoid", "sigmoid_kernel"), ("cosine", "cosine_similarity")];
+
+    }
+
+}
+
 /// The public module `models`.
 pub mod models {
     /// model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).

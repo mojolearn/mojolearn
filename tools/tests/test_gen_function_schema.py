@@ -507,7 +507,7 @@ def test_table_emission(repo):
     split = fn.rows_split_text(gen, packing.pr, owners, 1)
     assert "SEAM_FUNCTION_SCHEMA_ROWS" in split and "def function_schema_row(index: Int, params: Bool)" in split
     for text in (single, split):
-        assert 'comptime _ROWS_AT: StaticString = "000"' in text and "    var row = _row_at(_ROWS_AT, index)" in text
+        assert 'comptime _ROWS_AT: StaticString = "0000"' in text and "    var row = _row_at(_ROWS_AT, index)" in text
     groups = packing.ps.packed_groups([0], lambda i, group_pool: [packing.params_row(bodies[0], named, group_pool),
                                                                  packing.layout_row(bodies[1], named, group_pool)],
                                       lambda i: "metrics.beta")

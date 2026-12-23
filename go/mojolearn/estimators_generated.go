@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 371179812738666781
+const schemaHash int64 = 1128753830237796021
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -71762,7 +71762,7 @@ var neighborhoodComponentsAnalysisGetFeatureNamesOutMethod = &methodInfo{name: "
 
 var neighborhoodComponentsAnalysisInfo = &estimatorInfo{name: "NeighborhoodComponentsAnalysis", params: paramsOf[NeighborhoodComponentsAnalysisParams], wrap: wrapAs[NeighborhoodComponentsAnalysis], fit: neighborhoodComponentsAnalysisFitMethod, methods: []*methodInfo{neighborhoodComponentsAnalysisFitMethod, neighborhoodComponentsAnalysisTransformMethod, neighborhoodComponentsAnalysisFitTransformMethod, neighborhoodComponentsAnalysisGetFeatureNamesOutMethod}, attributes: []string{"components_", "n_iter_", "n_features_in_"}}
 
-// KDTree is A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+// KDTree is A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
 //
 // Make it with NewKDTree; its parameters are the fields of KDTreeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreKDTree makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKDTree makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKDTreeFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -71783,7 +71783,7 @@ type KDTreeQueryArgs struct {
 	K              Opt[int]  `ml:"k"`               // Neighbors per query, at most the number of rows in the tree. Default: 1.
 	ReturnDistance Opt[bool] `ml:"return_distance"` // Return the distances as well as the indices. Default: True.
 	Dualtree       Opt[bool] `ml:"dualtree"`        // Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same. Default: False.
-	BreadthFirst   Opt[bool] `ml:"breadth_first"`   // Walk the tree level by level instead of depth first; the answer is the same. Default: False.
+	BreadthFirst   Opt[bool] `ml:"breadth_first"`   // Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer. Default: False.
 	SortResults    Opt[bool] `ml:"sort_results"`    // Accepted for scikit-learn compatibility: each row is always sorted by distance. Default: True.
 }
 type KDTreeQueryRadiusArgs struct {
@@ -71801,7 +71801,7 @@ type KDTreeKernelDensityArgs struct {
 	Kernel       Opt[string]  `ml:"kernel"`        // 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'. One of 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear', 'cosine'. Default: 'gaussian'.
 	Atol         Opt[float64] `ml:"atol"`          // The absolute error allowed in the density; a larger value reads fewer rows. Default: 0.
 	Rtol         Opt[float64] `ml:"rtol"`          // The relative error allowed in the density; a larger value reads fewer rows. Default: 1e-08.
-	BreadthFirst Opt[bool]    `ml:"breadth_first"` // Walk the tree level by level instead of depth first; the answer is the same. Default: True.
+	BreadthFirst Opt[bool]    `ml:"breadth_first"` // Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer. Default: True.
 	ReturnLog    Opt[bool]    `ml:"return_log"`    // Return the logarithm of the density. Default: False.
 }
 
@@ -71840,8 +71840,8 @@ var kDTreeQueryMethod = &methodInfo{name: "query", op: opPredict, fitOutput: 0, 
 //   - return_distance: Return the distances as well as the indices (default True).
 //   - dualtree: Accepted for scikit-learn compatibility: another order of the same search, whose
 //     answer is the same (default False).
-//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
-//     (default False).
+//   - breadth_first: Accepted for scikit-learn compatibility: it names the order in which the tree
+//     is walked, which does not change the answer (default False).
 //   - sort_results: Accepted for scikit-learn compatibility: each row is always sorted by distance
 //     (default True).
 //
@@ -71906,8 +71906,13 @@ var kDTreeKernelDensityMethod = &methodInfo{name: "kernel_density", op: opPredic
 
 // KernelDensity: The kernel density at each row of X: the sum over the tree's rows of the
 // normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of
-// rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is
-// within atol + rtol times the true sum.
+// rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. With atol or rtol
+// above 0 (the default rtol is 1e-8) the answer is an approximation within atol + rtol times the
+// true sum, as scikit-learn's is. With atol=0 and rtol=0 it is the exact sum, the same one
+// `KernelDensity` takes: for the euclidean, manhattan and chebyshev metrics its logarithm is
+// `KernelDensity(bandwidth=h, kernel=kernel, metric=metric).fit(data,
+// sample_weight=sample_weight).score_samples(X)` plus the logarithm of the total weight (of the
+// number of rows without weights).
 //
 // Keyword options (Keyword(name, value)):
 //   - h: The bandwidth of the kernel (required).
@@ -71916,8 +71921,8 @@ var kDTreeKernelDensityMethod = &methodInfo{name: "kernel_density", op: opPredic
 //   - atol: The absolute error allowed in the density; a larger value reads fewer rows (default 0).
 //   - rtol: The relative error allowed in the density; a larger value reads fewer rows (default
 //     1e-08).
-//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
-//     (default True).
+//   - breadth_first: Accepted for scikit-learn compatibility: it names the order in which the tree
+//     is walked, which does not change the answer (default True).
 //   - return_log: Return the logarithm of the density (default False).
 //
 // Outputs:
@@ -71943,9 +71948,14 @@ func (e *KDTree) ValidMetrics() ([]string, error) {
 	return attributeTexts(modelOf(e), "valid_metrics")
 }
 
-var kDTreeInfo = &estimatorInfo{name: "KDTree", params: paramsOf[KDTreeParams], wrap: wrapAs[KDTree], fit: kDTreeConstructFitMethod, methods: []*methodInfo{kDTreeQueryMethod, kDTreeQueryRadiusMethod, kDTreeTwoPointCorrelationMethod, kDTreeKernelDensityMethod}, attributes: []string{"data", "idx_array", "valid_metrics"}}
+// Execution returns the fitted attribute execution_: Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device.
+func (e *KDTree) Execution() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "execution_")
+}
 
-// BallTree is A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
+var kDTreeInfo = &estimatorInfo{name: "KDTree", params: paramsOf[KDTreeParams], wrap: wrapAs[KDTree], fit: kDTreeConstructFitMethod, methods: []*methodInfo{kDTreeQueryMethod, kDTreeQueryRadiusMethod, kDTreeTwoPointCorrelationMethod, kDTreeKernelDensityMethod}, attributes: []string{"data", "idx_array", "valid_metrics", "execution_"}}
+
+// BallTree is A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index.
 //
 // Make it with NewBallTree; its parameters are the fields of BallTreeParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreBallTree makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBallTree makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBallTreeFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
@@ -71966,7 +71976,7 @@ type BallTreeQueryArgs struct {
 	K              Opt[int]  `ml:"k"`               // Neighbors per query, at most the number of rows in the tree. Default: 1.
 	ReturnDistance Opt[bool] `ml:"return_distance"` // Return the distances as well as the indices. Default: True.
 	Dualtree       Opt[bool] `ml:"dualtree"`        // Accepted for scikit-learn compatibility: another order of the same search, whose answer is the same. Default: False.
-	BreadthFirst   Opt[bool] `ml:"breadth_first"`   // Walk the tree level by level instead of depth first; the answer is the same. Default: False.
+	BreadthFirst   Opt[bool] `ml:"breadth_first"`   // Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer. Default: False.
 	SortResults    Opt[bool] `ml:"sort_results"`    // Accepted for scikit-learn compatibility: each row is always sorted by distance. Default: True.
 }
 type BallTreeQueryRadiusArgs struct {
@@ -71984,7 +71994,7 @@ type BallTreeKernelDensityArgs struct {
 	Kernel       Opt[string]  `ml:"kernel"`        // 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear' or 'cosine'. One of 'gaussian', 'tophat', 'epanechnikov', 'exponential', 'linear', 'cosine'. Default: 'gaussian'.
 	Atol         Opt[float64] `ml:"atol"`          // The absolute error allowed in the density; a larger value reads fewer rows. Default: 0.
 	Rtol         Opt[float64] `ml:"rtol"`          // The relative error allowed in the density; a larger value reads fewer rows. Default: 1e-08.
-	BreadthFirst Opt[bool]    `ml:"breadth_first"` // Walk the tree level by level instead of depth first; the answer is the same. Default: True.
+	BreadthFirst Opt[bool]    `ml:"breadth_first"` // Accepted for scikit-learn compatibility: it names the order in which the tree is walked, which does not change the answer. Default: True.
 	ReturnLog    Opt[bool]    `ml:"return_log"`    // Return the logarithm of the density. Default: False.
 }
 
@@ -72023,8 +72033,8 @@ var ballTreeQueryMethod = &methodInfo{name: "query", op: opPredict, fitOutput: 0
 //   - return_distance: Return the distances as well as the indices (default True).
 //   - dualtree: Accepted for scikit-learn compatibility: another order of the same search, whose
 //     answer is the same (default False).
-//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
-//     (default False).
+//   - breadth_first: Accepted for scikit-learn compatibility: it names the order in which the tree
+//     is walked, which does not change the answer (default False).
 //   - sort_results: Accepted for scikit-learn compatibility: each row is always sorted by distance
 //     (default True).
 //
@@ -72089,8 +72099,13 @@ var ballTreeKernelDensityMethod = &methodInfo{name: "kernel_density", op: opPred
 
 // KernelDensity: The kernel density at each row of X: the sum over the tree's rows of the
 // normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of
-// rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is
-// within atol + rtol times the true sum.
+// rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. With atol or rtol
+// above 0 (the default rtol is 1e-8) the answer is an approximation within atol + rtol times the
+// true sum, as scikit-learn's is. With atol=0 and rtol=0 it is the exact sum, the same one
+// `KernelDensity` takes: for the euclidean, manhattan and chebyshev metrics its logarithm is
+// `KernelDensity(bandwidth=h, kernel=kernel, metric=metric).fit(data,
+// sample_weight=sample_weight).score_samples(X)` plus the logarithm of the total weight (of the
+// number of rows without weights).
 //
 // Keyword options (Keyword(name, value)):
 //   - h: The bandwidth of the kernel (required).
@@ -72099,8 +72114,8 @@ var ballTreeKernelDensityMethod = &methodInfo{name: "kernel_density", op: opPred
 //   - atol: The absolute error allowed in the density; a larger value reads fewer rows (default 0).
 //   - rtol: The relative error allowed in the density; a larger value reads fewer rows (default
 //     1e-08).
-//   - breadth_first: Walk the tree level by level instead of depth first; the answer is the same
-//     (default True).
+//   - breadth_first: Accepted for scikit-learn compatibility: it names the order in which the tree
+//     is walked, which does not change the answer (default True).
 //   - return_log: Return the logarithm of the density (default False).
 //
 // Outputs:
@@ -72126,7 +72141,12 @@ func (e *BallTree) ValidMetrics() ([]string, error) {
 	return attributeTexts(modelOf(e), "valid_metrics")
 }
 
-var ballTreeInfo = &estimatorInfo{name: "BallTree", params: paramsOf[BallTreeParams], wrap: wrapAs[BallTree], fit: ballTreeConstructFitMethod, methods: []*methodInfo{ballTreeQueryMethod, ballTreeQueryRadiusMethod, ballTreeTwoPointCorrelationMethod, ballTreeKernelDensityMethod}, attributes: []string{"data", "idx_array", "valid_metrics"}}
+// Execution returns the fitted attribute execution_: Three integers about where the work ran: 1 when the tree was built on the device the estimator was asked to run on, 1 when the last query ran there (0 before any query), and the last query's route (0: the tree was walked, 1: every row was read, which is cheaper for a small tree or many features; the answer is the same). A build or a query that could not run on the device asked for raises RuntimeError: it is never answered from another device.
+func (e *BallTree) Execution() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "execution_")
+}
+
+var ballTreeInfo = &estimatorInfo{name: "BallTree", params: paramsOf[BallTreeParams], wrap: wrapAs[BallTree], fit: ballTreeConstructFitMethod, methods: []*methodInfo{ballTreeQueryMethod, ballTreeQueryRadiusMethod, ballTreeTwoPointCorrelationMethod, ballTreeKernelDensityMethod}, attributes: []string{"data", "idx_array", "valid_metrics", "execution_"}}
 
 // SpectralCoclustering is Spectral co-clustering (Dhillon): clusters the rows and the columns of a nonnegative matrix together, such as documents and words, so that each row and each column belongs to one bicluster and the reordered matrix is block-diagonal.
 //
@@ -72496,6 +72516,613 @@ func (e *PatchExtractor) FitTransform(x Array, opts ...CallOption) (Array, error
 }
 
 var patchExtractorInfo = &estimatorInfo{name: "PatchExtractor", params: paramsOf[PatchExtractorParams], wrap: wrapAs[PatchExtractor], fit: patchExtractorFitMethod, methods: []*methodInfo{patchExtractorFitMethod, patchExtractorTransformMethod, patchExtractorFitTransformMethod}, attributes: []string{}}
+
+// KNeighborsTransformer is Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples.
+//
+// Make it with NewKNeighborsTransformer; its parameters are the fields of KNeighborsTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNeighborsTransformer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNeighborsTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKNeighborsTransformer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKNeighborsTransformerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's KNeighborsTransformerGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, FitTransform, Kneighbors, KneighborsGraph may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type KNeighborsTransformer struct {
+	*Model
+	cloner[KNeighborsTransformer]
+	namer
+	nFeaturesInScalar[int64]
+}
+type KNeighborsTransformerParams struct {
+	Mode         Opt[string]  `ml:"mode"`          // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'distance'.
+	NNeighbors   Opt[int]     `ml:"n_neighbors"`   // Number of neighbors returned by `kneighbors`. Default: 5.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto', 'rbc'. Default: 'auto'.
+	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; ignored. Default: 30.
+	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	P            Opt[float64] `ml:"p"`             // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
+	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
+	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
+	QueryTile    Opt[int]     `ml:"query_tile"`    // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
+	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type KNeighborsTransformerKneighborsArgs struct {
+	NNeighbors     Opt[int]  `ml:"n_neighbors"`     // Neighbors per query; None uses the constructor's `n_neighbors`. Default: None.
+	ReturnDistance Opt[bool] `ml:"return_distance"` // Return the distances as well as the indices. Default: True.
+}
+type KNeighborsTransformerKneighborsGraphArgs struct {
+	NNeighbors Opt[int]    `ml:"n_neighbors"` // Neighbors per query; None uses the constructor's `n_neighbors`. Default: None.
+	Mode       Opt[string] `ml:"mode"`        // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
+}
+type KNeighborsTransformerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *KNeighborsTransformer) bind(m *Model) {
+	*e = KNeighborsTransformer{m, cloner[KNeighborsTransformer]{m}, namer{m, kNeighborsTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewKNeighborsTransformer = newOf[KNeighborsTransformer, KNeighborsTransformerParams](kNeighborsTransformerInfo)
+var RestoreKNeighborsTransformer = restoreOf[KNeighborsTransformer](kNeighborsTransformerInfo)
+var LoadKNeighborsTransformer = loadOf[KNeighborsTransformer](kNeighborsTransformerInfo)
+var LoadKNeighborsTransformerFile = loadFileOf[KNeighborsTransformer](kNeighborsTransformerInfo)
+
+var kNeighborsTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsTransformer) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(kNeighborsTransformerFitMethod, x, nil, opts)
+	return err
+}
+
+var kNeighborsTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
+
+// Transform: The graph of the nearest fitted samples of each row of `X`, a sparse matrix of shape
+// (n_queries, n_samples_fit_) in CSR form, as `NearestNeighbors.kneighbors_graph` returns it:
+// `indptr` (n_queries + 1 values), `indices` (fitted-row columns, nearest first) and `data`. A row
+// holds n_neighbors entries, or n_neighbors + 1 with mode='distance'. Raises NotFittedError before
+// fit, and ValueError when a row would hold more entries than there are fitted samples.
+//
+// Outputs:
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//
+// Transform returns the Python method transform on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsTransformer) Transform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kNeighborsTransformerTransformMethod, x, nil, opts)
+}
+
+var kNeighborsTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: true}
+
+// FitTransform: Fit on `X` and return `transform(X)`, the graph of the training samples, each its
+// own nearest neighbor.
+//
+// Outputs:
+//   - indptr: Row starts of the CSR graph (n_samples + 1 values).
+//   - indices: Column (training row) indices of the stored entries, nearest first.
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//
+// FitTransform fits the model on X and returns its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsTransformer) FitTransform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kNeighborsTransformerFitTransformMethod, x, nil, opts)
+}
+
+var kNeighborsTransformerKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}, args: argsOf[KNeighborsTransformerKneighborsArgs]}
+
+// Kneighbors: The nearest fitted samples of each row of `X`, as `NearestNeighbors.kneighbors`:
+// `(distances, indices)`, each of shape (n_queries, n_neighbors) with the nearest first; with
+// `return_distance=False` only `indices`. `X` None queries the fitted samples, each left out of its
+// own neighbors. Raises before fit and when `n_neighbors` is not between 1 and the number of fitted
+// samples.
+//
+// Keyword options (Keyword(name, value)):
+//   - n_neighbors: Neighbors per query; None uses the constructor's `n_neighbors` (default None).
+//   - return_distance: Return the distances as well as the indices (default True).
+//
+// Outputs:
+//   - distances: Distance to each neighbor, nearest first; not returned when return_distance is
+//     False.
+//   - indices: Row indices of the neighbors into the fitted samples, nearest first.
+//
+// Kneighbors returns the Python method kneighbors on X: distances (F32), indices (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). Its keyword options: Args(KNeighborsTransformerKneighborsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsTransformer) Kneighbors(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
+	out, err := modelOf(e).callTuple(kNeighborsTransformerKneighborsMethod, x, nil, opts)
+	if err != nil {
+		return
+	}
+	if r0, err = outputAs[float32](out[0], "distances"); err != nil {
+		return
+	}
+	if r1, err = outputAs[int64](out[1], "indices"); err != nil {
+		return
+	}
+	return
+}
+
+var kNeighborsTransformerKneighborsGraphMethod = &methodInfo{name: "kneighbors_graph", op: opPredict, fitOutput: 0, query: 10, takesY: false, noX: false, result: true, args: argsOf[KNeighborsTransformerKneighborsGraphArgs]}
+
+// KneighborsGraph: The graph of `NearestNeighbors.kneighbors_graph`: the `n_neighbors` nearest
+// fitted samples of each row of `X` in CSR form, `indptr`, `indices` and `data`, 1.0 for each
+// neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the
+// fitted samples, each left out of its own neighbors.
+//
+// Keyword options (Keyword(name, value)):
+//   - n_neighbors: Neighbors per query; None uses the constructor's `n_neighbors` (default None).
+//   - mode: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (default
+//     'connectivity').
+//
+// Outputs:
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//
+// KneighborsGraph returns the Python method kneighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(KNeighborsTransformerKneighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsTransformer) KneighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(kNeighborsTransformerKneighborsGraphMethod, x, nil, opts)
+}
+
+// NSamplesFit returns the fitted attribute n_samples_fit_: Number of fitted samples.
+func (e *KNeighborsTransformer) NSamplesFit() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
+}
+
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *KNeighborsTransformer) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_fit_X")
+}
+
+// UsedQueryTile returns the fitted attribute used_query_tile_: Query batch size the last `kneighbors` call ran with.
+func (e *KNeighborsTransformer) UsedQueryTile() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "used_query_tile_")
+}
+
+// EffectiveMetric returns the fitted attribute effective_metric_: The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1.
+func (e *KNeighborsTransformer) EffectiveMetric() (string, error) {
+	return attributeText(modelOf(e), "effective_metric_")
+}
+
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *KNeighborsTransformer) EffectiveMetricParams() (Output, error) {
+	return attributeNested(modelOf(e), "effective_metric_params_")
+}
+
+// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set by an `algorithm='rbc'` search: the number of distances the ball cover computed; absent before one.
+func (e *KNeighborsTransformer) NCandidateDistances() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_candidate_distances_")
+}
+
+var kNeighborsTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KNeighborsTransformerGetFeatureNamesOutArgs]}
+
+var kNeighborsTransformerInfo = &estimatorInfo{name: "KNeighborsTransformer", params: paramsOf[KNeighborsTransformerParams], wrap: wrapAs[KNeighborsTransformer], fit: kNeighborsTransformerFitMethod, methods: []*methodInfo{kNeighborsTransformerFitMethod, kNeighborsTransformerTransformMethod, kNeighborsTransformerFitTransformMethod, kNeighborsTransformerKneighborsMethod, kNeighborsTransformerKneighborsGraphMethod, kNeighborsTransformerGetFeatureNamesOutMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "effective_metric_", "effective_metric_params_", "n_candidate_distances_"}}
+
+// RadiusNeighborsTransformer is Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph.
+//
+// Make it with NewRadiusNeighborsTransformer; its parameters are the fields of RadiusNeighborsTransformerParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRadiusNeighborsTransformer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRadiusNeighborsTransformer makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRadiusNeighborsTransformer makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRadiusNeighborsTransformerFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's RadiusNeighborsTransformerGetFeatureNamesOutArgs.
+//
+// The X of Fit, Transform, FitTransform, RadiusNeighbors, RadiusNeighborsGraph may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type RadiusNeighborsTransformer struct {
+	*Model
+	cloner[RadiusNeighborsTransformer]
+	namer
+	nFeaturesInScalar[int64]
+}
+type RadiusNeighborsTransformerParams struct {
+	Mode         Opt[string]  `ml:"mode"`          // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'distance'.
+	Radius       Opt[float64] `ml:"radius"`        // Default radius of `radius_neighbors` and `radius_neighbors_graph`. Default: 1.0.
+	Algorithm    Opt[string]  `ml:"algorithm"`     // 'auto' (the default, as in scikit-learn) selects 'brute' here: every query is compared with every fitted row, which is exact and what a GPU runs best; 'rbc' searches an exact random ball cover. 'kd_tree' and 'ball_tree' are refused. One of 'brute', 'auto', 'rbc'. Default: 'auto'.
+	LeafSize     Opt[int]     `ml:"leaf_size"`     // Accepted for scikit-learn compatibility; ignored. Default: 30.
+	Metric       Opt[string]  `ml:"metric"`        // Distance, by name. The default 'minkowski' with p=2 is the euclidean distance (and p=1 the manhattan distance), searched by the euclidean (manhattan) body, as scikit-learn resolves it; `effective_metric_` names the distance used. 'seuclidean' and 'mahalanobis' need metric_params, which also gives 'minkowski' its weights. One of 'euclidean', 'l2', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'taxicab', 'chebyshev', 'linf', 'cosine', 'minkowski', 'lp', 'canberra', 'braycurtis', 'correlation', 'jensenshannon', 'inner_product', 'seuclidean', 'mahalanobis', 'tanimoto', 'jaccard', 'minmax'. Default: 'minkowski'.
+	P            Opt[float64] `ml:"p"`             // Minkowski exponent, read only by metric='minkowski' (or 'lp'). Default: 2.
+	MetricParams Opt[Value]   `ml:"metric_params"` // Keyword arguments of the metric, as scikit-learn passes them. 'minkowski' (or 'lp') takes 'p', the exponent, which wins over the parameter p, and 'w', one non-negative weight per feature: the distance is (sum of w_i |x_i - y_i|^p)^(1/p). 'seuclidean' needs 'V', one variance per feature. 'mahalanobis' needs 'V', the covariance matrix, or 'VI', its inverse (VI is used when both are given). A list or an array gives a vector or a matrix; a language whose dicts hold single numbers names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. No other metric takes a keyword. Default: None.
+	NJobs        Opt[int]     `ml:"n_jobs"`        // Accepted for scikit-learn compatibility; ignored. Default: None.
+	QueryTile    Opt[int]     `ml:"query_tile"`    // Queries processed per pass; it changes memory use only, never the answer (0 lets the library choose). Default: 0.
+	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type RadiusNeighborsTransformerRadiusNeighborsArgs struct {
+	Radius         Opt[float64] `ml:"radius"`          // Search radius; None uses the constructor's `radius`. Must be positive and finite. Default: None.
+	ReturnDistance Opt[bool]    `ml:"return_distance"` // Return the distances as well as the indices. `sort_results=True` requires it. Default: True.
+	SortResults    Opt[bool]    `ml:"sort_results"`    // Sort each row by increasing distance (ties by the lower index). Default: False.
+}
+type RadiusNeighborsTransformerRadiusNeighborsGraphArgs struct {
+	Radius      Opt[float64] `ml:"radius"`       // Search radius; None uses the constructor's `radius`. Default: None.
+	Mode        Opt[string]  `ml:"mode"`         // 'connectivity' stores 1.0 for every neighbor, 'distance' its distance. One of 'connectivity', 'distance'. Default: 'connectivity'.
+	SortResults Opt[bool]    `ml:"sort_results"` // Store each row's entries by increasing distance. Default: False.
+}
+type RadiusNeighborsTransformerGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *RadiusNeighborsTransformer) bind(m *Model) {
+	*e = RadiusNeighborsTransformer{m, cloner[RadiusNeighborsTransformer]{m}, namer{m, radiusNeighborsTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewRadiusNeighborsTransformer = newOf[RadiusNeighborsTransformer, RadiusNeighborsTransformerParams](radiusNeighborsTransformerInfo)
+var RestoreRadiusNeighborsTransformer = restoreOf[RadiusNeighborsTransformer](radiusNeighborsTransformerInfo)
+var LoadRadiusNeighborsTransformer = loadOf[RadiusNeighborsTransformer](radiusNeighborsTransformerInfo)
+var LoadRadiusNeighborsTransformerFile = loadFileOf[RadiusNeighborsTransformer](radiusNeighborsTransformerInfo)
+
+var radiusNeighborsTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighborsTransformer) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(radiusNeighborsTransformerFitMethod, x, nil, opts)
+	return err
+}
+
+var radiusNeighborsTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
+
+// Transform: The graph of the fitted samples within `radius` of each row of `X`, a sparse matrix of
+// shape (n_queries, n_samples_fit_) in CSR form, as `NearestNeighbors.radius_neighbors_graph`
+// returns it with sort_results=True: `indptr` (n_queries + 1 values), `indices` (fitted-row
+// columns, nearest first) and `data`. Raises NotFittedError before fit and ValueError for a radius
+// that is not positive and finite.
+//
+// Outputs:
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
+//   - indices: Column (fitted row) indices of the stored entries, nearest first.
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//
+// Transform returns the Python method transform on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighborsTransformer) Transform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(radiusNeighborsTransformerTransformMethod, x, nil, opts)
+}
+
+var radiusNeighborsTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: true}
+
+// FitTransform: Fit on `X` and return `transform(X)`, the graph of the training samples, each
+// within the radius of itself.
+//
+// Outputs:
+//   - indptr: Row starts of the CSR graph (n_samples + 1 values).
+//   - indices: Column (training row) indices of the stored entries, nearest first.
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//
+// FitTransform fits the model on X and returns its outputs by name (indptr, indices, data), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighborsTransformer) FitTransform(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(radiusNeighborsTransformerFitTransformMethod, x, nil, opts)
+}
+
+var radiusNeighborsTransformerRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true, args: argsOf[RadiusNeighborsTransformerRadiusNeighborsArgs]}
+
+// RadiusNeighbors: Every fitted sample within `radius` of each row of `X`, as
+// `NearestNeighbors.radius_neighbors`: `indptr`, `indices` and `distances`, where query i's
+// neighbors are entries indptr[i] to indptr[i + 1]; with `return_distance=False` the distances are
+// left out. `X` None queries the fitted samples, each left out of its own neighbors. Raises before
+// fit and for a radius that is not positive and finite.
+//
+// Keyword options (Keyword(name, value)):
+//   - radius: Search radius; None uses the constructor's `radius`. Must be positive and finite
+//     (default None).
+//   - return_distance: Return the distances as well as the indices. `sort_results=True` requires it
+//     (default True).
+//   - sort_results: Sort each row by increasing distance (ties by the lower index) (default False).
+//
+// Outputs:
+//   - indptr: Row starts: query i's neighbors are entries indptr[i] to indptr[i + 1] of indices and
+//     distances (n_queries + 1 values).
+//   - indices: Row indices into the fitted samples, row after row.
+//   - distances: The distances, aligned with indices; not returned when return_distance is False.
+//
+// RadiusNeighbors returns the Python method radius_neighbors on X: its outputs by name (indptr, indices, distances), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsTransformerRadiusNeighborsArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighborsTransformer) RadiusNeighbors(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(radiusNeighborsTransformerRadiusNeighborsMethod, x, nil, opts)
+}
+
+var radiusNeighborsTransformerRadiusNeighborsGraphMethod = &methodInfo{name: "radius_neighbors_graph", op: opPredict, fitOutput: 0, query: 9, takesY: false, noX: false, result: true, args: argsOf[RadiusNeighborsTransformerRadiusNeighborsGraphArgs]}
+
+// RadiusNeighborsGraph: The graph of `NearestNeighbors.radius_neighbors_graph`: the fitted samples
+// within `radius` of each row of `X` in CSR form, `indptr`, `indices` and `data`, 1.0 for each
+// neighbor with `mode='connectivity'` or its distance with `mode='distance'`. `X` None uses the
+// fitted samples, each left out of its own neighbors.
+//
+// Keyword options (Keyword(name, value)):
+//   - radius: Search radius; None uses the constructor's `radius` (default None).
+//   - mode: 'connectivity' stores 1.0 for every neighbor, 'distance' its distance (default
+//     'connectivity').
+//   - sort_results: Store each row's entries by increasing distance (default False).
+//
+// Outputs:
+//   - indptr: Row starts of the CSR graph (n_queries + 1 values).
+//   - indices: Column (fitted row) indices of the stored entries.
+//   - data: 1.0 for every neighbor ('connectivity') or its distance ('distance').
+//
+// RadiusNeighborsGraph returns the Python method radius_neighbors_graph on X: its outputs by name (indptr, indices, data), each read once from the core's RESULT. Its keyword options: Args(RadiusNeighborsTransformerRadiusNeighborsGraphArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighborsTransformer) RadiusNeighborsGraph(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(radiusNeighborsTransformerRadiusNeighborsGraphMethod, x, nil, opts)
+}
+
+// NSamplesFit returns the fitted attribute n_samples_fit_: Number of fitted samples.
+func (e *RadiusNeighborsTransformer) NSamplesFit() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_samples_fit_")
+}
+
+// FitX returns the fitted attribute _fit_X: The fitted rows (scikit-learn's private _fit_X).
+func (e *RadiusNeighborsTransformer) FitX() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_fit_X")
+}
+
+// UsedQueryTile returns the fitted attribute used_query_tile_: Query batch size the last `kneighbors` call ran with.
+func (e *RadiusNeighborsTransformer) UsedQueryTile() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "used_query_tile_")
+}
+
+// EffectiveMetric returns the fitted attribute effective_metric_: The distance the search uses: the metric, or 'euclidean' / 'manhattan' for metric='minkowski' with p=2 / p=1.
+func (e *RadiusNeighborsTransformer) EffectiveMetric() (string, error) {
+	return attributeText(modelOf(e), "effective_metric_")
+}
+
+// EffectiveMetricParams returns the fitted attribute effective_metric_params_: The metric's extra parameters: {'p': p} for metric='minkowski' at a p other than 1 and 2, with metric_params' 'w', 'V' or 'VI' as given beside it, else empty. Python's mapping as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *RadiusNeighborsTransformer) EffectiveMetricParams() (Output, error) {
+	return attributeNested(modelOf(e), "effective_metric_params_")
+}
+
+// NCandidateDistances returns the fitted attribute n_candidate_distances_: Set by an `algorithm='rbc'` search: the number of distances the ball cover computed; absent before one.
+func (e *RadiusNeighborsTransformer) NCandidateDistances() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "n_candidate_distances_")
+}
+
+var radiusNeighborsTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RadiusNeighborsTransformerGetFeatureNamesOutArgs]}
+
+var radiusNeighborsTransformerInfo = &estimatorInfo{name: "RadiusNeighborsTransformer", params: paramsOf[RadiusNeighborsTransformerParams], wrap: wrapAs[RadiusNeighborsTransformer], fit: radiusNeighborsTransformerFitMethod, methods: []*methodInfo{radiusNeighborsTransformerFitMethod, radiusNeighborsTransformerTransformMethod, radiusNeighborsTransformerFitTransformMethod, radiusNeighborsTransformerRadiusNeighborsMethod, radiusNeighborsTransformerRadiusNeighborsGraphMethod, radiusNeighborsTransformerGetFeatureNamesOutMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "effective_metric_", "effective_metric_params_", "n_candidate_distances_"}}
+
+// DummyClassifier is A classifier that ignores the features and predicts from the labels alone: a baseline that any real classifier must beat.
+//
+// Make it with NewDummyClassifier; its parameters are the fields of DummyClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDummyClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDummyClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDummyClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDummyClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, PredictProba, PredictLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type DummyClassifier struct {
+	*Model
+	cloner[DummyClassifier]
+	predictor[Array]
+	scorerXY
+	classesAttr
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
+}
+type DummyClassifierParams struct {
+	Strategy    Opt[string] `ml:"strategy"`     // What to predict. 'most_frequent' always predicts the most frequent class, with probability 1. 'prior' predicts the same class, and `predict_proba` returns the class frequencies (`class_prior_`). 'stratified' draws each row's class with those frequencies. 'uniform' draws each class equally often. 'constant' predicts `constant`. One of 'prior', 'most_frequent', 'stratified', 'uniform', 'constant'. Default: 'prior'.
+	RandomState Opt[Value]  `ml:"random_state"` // Seed of the draws of 'stratified' and 'uniform'. None (the default) is the fixed seed 0, so an unseeded estimator predicts the same labels on every run; scikit-learn draws a fresh seed for None. The draws are Mojolearn's own stream, the same on every device, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	Constant    Opt[Value]  `ml:"constant"`     // The label 'constant' predicts, one of the labels of `y`; for several outputs, one label an output. Read by that strategy only. Default: None.
+	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string] `ml:"device"`       // Where the labels are counted and the answers written: None this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. The answers are the same. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *DummyClassifier) bind(m *Model) {
+	*e = DummyClassifier{m, cloner[DummyClassifier]{m}, predictor[Array]{m, dummyClassifierPredictMethod}, scorerXY{m, dummyClassifierScoreMethod}, classesAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewDummyClassifier = newOf[DummyClassifier, DummyClassifierParams](dummyClassifierInfo)
+var RestoreDummyClassifier = restoreOf[DummyClassifier](dummyClassifierInfo)
+var LoadDummyClassifier = loadOf[DummyClassifier](dummyClassifierInfo)
+var LoadDummyClassifierFile = loadFileOf[DummyClassifier](dummyClassifierInfo)
+
+var dummyClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Count the classes of `y`, shape (n_samples,) or (n_samples, n_outputs), each row weighted by
+// `sample_weight` when given. Only the number of rows of X is read. Returns the estimator. Raises
+// ValueError when X and y differ in rows, for weights that are all zero, and for
+// strategy='constant' without a `constant` or with one that is not a label of y.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DummyClassifier) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(dummyClassifierFitMethod, x, y, opts)
+	return err
+}
+
+var dummyClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// PredictProba: The probability of each class for each row of X, shape (n_samples, n_classes) in
+// the order of `classes_`; a list of such arrays, one an output, after a fit on several outputs.
+// 'stratified' gives the class it draws probability 1, the class `predict` returns. Raises
+// NotFittedError before fit.
+//
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
+func (e *DummyClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(dummyClassifierPredictProbaMethod, x, nil, opts))
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *DummyClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), dummyClassifierPredictProbaMethod, x, opts)
+}
+
+var dummyClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
+
+// PredictLogProba: The natural logarithm of predict_proba(X), of the same shape; -inf where a
+// probability is 0. Raises NotFittedError before fit.
+//
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictLogProbaOutputs`, which answers one array per output.
+func (e *DummyClassifier) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(dummyClassifierPredictLogProbaMethod, x, nil, opts))
+}
+
+// PredictLogProbaOutputs returns the Python method predict_log_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *DummyClassifier) PredictLogProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), dummyClassifierPredictLogProbaMethod, x, opts)
+}
+
+// ClassPrior returns the fitted attribute class_prior_: The frequency of each class in `y`, weighted by sample_weight, shape (n_classes,); a list of such arrays, one an output, after a fit on several outputs. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *DummyClassifier) ClassPrior() (Output, error) {
+	return attributeNested(modelOf(e), "class_prior_")
+}
+
+// NClasses returns the fitted attribute n_classes_: The number of classes (one count an output for a fit on several outputs).
+func (e *DummyClassifier) NClasses() ([]int64, error) {
+	return attributeVector[int64](modelOf(e), "n_classes_")
+}
+
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+func (e *DummyClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](modelOf(e), "n_classes_per_output_")
+}
+
+var dummyClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var dummyClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var dummyClassifierInfo = &estimatorInfo{name: "DummyClassifier", params: paramsOf[DummyClassifierParams], wrap: wrapAs[DummyClassifier], fit: dummyClassifierFitMethod, methods: []*methodInfo{dummyClassifierFitMethod, dummyClassifierPredictMethod, dummyClassifierPredictProbaMethod, dummyClassifierPredictLogProbaMethod, dummyClassifierScoreMethod}, attributes: []string{"classes_", "class_prior_", "n_classes_", "n_outputs_", "n_classes_per_output_", "n_features_in_"}}
+
+// DummyRegressor is A regressor that ignores the features and always predicts one value learned from the targets: a baseline that any real regressor must beat.
+//
+// Make it with NewDummyRegressor; its parameters are the fields of DummyRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDummyRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDummyRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDummyRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDummyRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, PredictStd, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type DummyRegressor struct {
+	*Model
+	cloner[DummyRegressor]
+	predictor[*Matrix[float32]]
+	scorerXY
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
+}
+type DummyRegressorParams struct {
+	Strategy    Opt[string]  `ml:"strategy"`     // The value to predict: the 'mean' or 'median' of the targets, their `quantile`, or `constant`. One of 'mean', 'median', 'quantile', 'constant'. Default: 'mean'.
+	Constant    Opt[Value]   `ml:"constant"`     // The value strategy='constant' predicts; for several outputs, one value an output. Read by that strategy only. Default: None.
+	Quantile    Opt[float64] `ml:"quantile"`     // The quantile strategy='quantile' predicts, from 0 (the smallest target) to 1 (the largest); 0.5 is the median. Required by that strategy and read by no other. Default: None.
+	NumericMode Opt[string]  `ml:"numeric_mode"` // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. Both give the same answer. One of 'fast', 'identical'. Default: None.
+	Device      Opt[string]  `ml:"device"`       // Where the targets are summed or sorted and the answers written: None this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. The answers are the same. One of 'gpu', 'cpu'. Default: None.
+}
+
+func (e *DummyRegressor) bind(m *Model) {
+	*e = DummyRegressor{m, cloner[DummyRegressor]{m}, predictor[*Matrix[float32]]{m, dummyRegressorPredictMethod}, scorerXY{m, dummyRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewDummyRegressor = newOf[DummyRegressor, DummyRegressorParams](dummyRegressorInfo)
+var RestoreDummyRegressor = restoreOf[DummyRegressor](dummyRegressorInfo)
+var LoadDummyRegressor = loadOf[DummyRegressor](dummyRegressorInfo)
+var LoadDummyRegressorFile = loadFileOf[DummyRegressor](dummyRegressorInfo)
+
+var dummyRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit: Compute the constant from the targets `y`, shape (n_samples,) or (n_samples, n_outputs),
+// each row weighted by `sample_weight` when given. Only the number of rows of X is read. Returns
+// the estimator. Raises ValueError when X and y differ in rows, for NaN or infinity in y, for
+// weights that are all zero, and for strategy='quantile' without a `quantile`; TypeError for
+// strategy='constant' without a `constant`.
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DummyRegressor) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(dummyRegressorFitMethod, x, y, opts)
+	return err
+}
+
+var dummyRegressorPredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"std", "mean"}}
+
+// PredictStd: The standard deviation of the prediction, zero everywhere, with the prediction:
+// returns (std, mean), each of the shape predict returns. It is what predict returns with
+// return_std=True, in the order (mean, std).
+//
+// Outputs:
+//   - std: Zeros: a constant has no spread.
+//   - mean: The prediction.
+//
+// PredictStd returns the Python method predict_std on X: std (F32), mean (F32), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DummyRegressor) PredictStd(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[float32], err error) {
+	out, err := modelOf(e).callTuple(dummyRegressorPredictStdMethod, x, nil, opts)
+	if err != nil {
+		return
+	}
+	if r0, err = outputAs[float32](out[0], "std"); err != nil {
+		return
+	}
+	if r1, err = outputAs[float32](out[1], "mean"); err != nil {
+		return
+	}
+	return
+}
+
+// Constant returns the fitted attribute constant_: The value predicted for each output, shape (1, n_outputs).
+func (e *DummyRegressor) Constant() (*Matrix[float64], error) {
+	return attributeAs[float64](modelOf(e), "constant_")
+}
+
+var dummyRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var dummyRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var dummyRegressorInfo = &estimatorInfo{name: "DummyRegressor", params: paramsOf[DummyRegressorParams], wrap: wrapAs[DummyRegressor], fit: dummyRegressorFitMethod, methods: []*methodInfo{dummyRegressorFitMethod, dummyRegressorPredictMethod, dummyRegressorPredictStdMethod, dummyRegressorScoreMethod}, attributes: []string{"constant_", "n_outputs_", "n_features_in_"}}
+
+// BernoulliRBM is Bernoulli restricted Boltzmann machine: binary hidden units learned from binary data, or data between 0 and 1, by persistent contrastive divergence. `transform` gives each row's hidden unit probabilities, features for another model.
+//
+// Make it with NewBernoulliRBM; its parameters are the fields of BernoulliRBMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewBernoulliRBM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreBernoulliRBM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadBernoulliRBM makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadBernoulliRBMFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): GetFeatureNamesOut's BernoulliRBMGetFeatureNamesOutArgs.
+//
+// The X of Fit, PartialFit, FitTransform, Transform, Gibbs, ScoreSamples may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type BernoulliRBM struct {
+	*Model
+	cloner[BernoulliRBM]
+	partialFitX
+	fitTransformerX[*Matrix[float32]]
+	transformer[*Matrix[float32]]
+	sampleScorer[*Matrix[float32]]
+	namer
+	componentsMatrix[float32]
+	nFeaturesInScalar[int64]
+}
+type BernoulliRBMParams struct {
+	NComponents  Opt[int]     `ml:"n_components"`  // The number of hidden units. Default: 256.
+	LearningRate Opt[float64] `ml:"learning_rate"` // The size of a step, divided by the rows of its batch. Values from 1 down to 0.001 are worth trying. Default: 0.1.
+	BatchSize    Opt[int]     `ml:"batch_size"`    // Rows per step, taken in their order, and the number of samples the persistent chain holds. A larger batch keeps a GPU busier. Default: 10.
+	NIter        Opt[int]     `ml:"n_iter"`        // Passes over the training rows; 0 leaves the drawn starting weights. Default: 10.
+	Verbose      Opt[int]     `ml:"verbose"`       // Accepted for scikit-learn compatibility; nothing is printed. `score_samples` gives the pseudo-likelihood scikit-learn prints. Default: 0.
+	RandomState  Opt[Value]   `ml:"random_state"`  // Seed of the starting weights, the Gibbs samples and the feature `score_samples` turns over. None (the default) is the fixed seed 0, so an unseeded fit gives the same model on every run; scikit-learn draws a fresh seed for None. The draws are Mojolearn's own stream, the same on every device, not NumPy's. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NumericMode  Opt[string]  `ml:"numeric_mode"`  // Numeric mode for this estimator ('identical' or 'fast'); None uses the process default. One of 'fast', 'identical'. Default: None.
+	Device       Opt[string]  `ml:"device"`        // Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+}
+type BernoulliRBMGetFeatureNamesOutArgs struct {
+	InputFeatures Opt[[]string] `ml:"input_features"` // Accepted for scikit-learn compatibility: checked against the fitted features, never used. Default: None.
+}
+
+func (e *BernoulliRBM) bind(m *Model) {
+	*e = BernoulliRBM{m, cloner[BernoulliRBM]{m}, partialFitX{m, bernoulliRBMPartialFitMethod}, fitTransformerX[*Matrix[float32]]{m, bernoulliRBMFitTransformMethod}, transformer[*Matrix[float32]]{m, bernoulliRBMTransformMethod}, sampleScorer[*Matrix[float32]]{m, bernoulliRBMScoreSamplesMethod}, namer{m, bernoulliRBMGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewBernoulliRBM = newOf[BernoulliRBM, BernoulliRBMParams](bernoulliRBMInfo)
+var RestoreBernoulliRBM = restoreOf[BernoulliRBM](bernoulliRBMInfo)
+var LoadBernoulliRBM = loadOf[BernoulliRBM](bernoulliRBMInfo)
+var LoadBernoulliRBMFile = loadFileOf[BernoulliRBM](bernoulliRBMInfo)
+
+var bernoulliRBMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit: Learn the weights and intercepts from X, shape (n_samples, n_features), values between 0 and
+// 1 (not checked, as in scikit-learn): n_iter passes over the rows in batches of batch_size. Starts
+// afresh from drawn weights. Returns the estimator. Raises ValueError for NaN or infinity in X.
+//
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BernoulliRBM) Fit(x Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(bernoulliRBMFitMethod, x, nil, opts)
+	return err
+}
+
+var bernoulliRBMGibbsMethod = &methodInfo{name: "gibbs", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
+
+// Gibbs: One Gibbs sampling step: draw the hidden units given the rows of X, then the visible ones
+// given those. Returns the new visible rows, a boolean array of shape (n_samples, n_features); give
+// them to gibbs again to run the chain on. Each call draws anew, in a fixed sequence for a given
+// random_state. Raises NotFittedError before fit.
+//
+// Outputs:
+//   - visible: The new visible rows, True where the feature is on.
+//
+// Gibbs returns the Python method gibbs on X: its outputs by name (visible), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BernoulliRBM) Gibbs(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(bernoulliRBMGibbsMethod, x, nil, opts)
+}
+
+// InterceptHidden returns the fitted attribute intercept_hidden_: The bias of each hidden unit.
+func (e *BernoulliRBM) InterceptHidden() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "intercept_hidden_")
+}
+
+// InterceptVisible returns the fitted attribute intercept_visible_: The bias of each feature.
+func (e *BernoulliRBM) InterceptVisible() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "intercept_visible_")
+}
+
+// HSamples returns the fitted attribute h_samples_: The hidden samples the persistent chain holds, batch_size rows of 0 and 1, from which the next step starts.
+func (e *BernoulliRBM) HSamples() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "h_samples_")
+}
+
+var bernoulliRBMPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var bernoulliRBMFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var bernoulliRBMTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var bernoulliRBMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var bernoulliRBMGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[BernoulliRBMGetFeatureNamesOutArgs]}
+
+var bernoulliRBMInfo = &estimatorInfo{name: "BernoulliRBM", params: paramsOf[BernoulliRBMParams], wrap: wrapAs[BernoulliRBM], fit: bernoulliRBMFitMethod, methods: []*methodInfo{bernoulliRBMFitMethod, bernoulliRBMPartialFitMethod, bernoulliRBMFitTransformMethod, bernoulliRBMTransformMethod, bernoulliRBMGibbsMethod, bernoulliRBMScoreSamplesMethod, bernoulliRBMGetFeatureNamesOutMethod}, attributes: []string{"components_", "intercept_hidden_", "intercept_visible_", "h_samples_", "n_features_in_"}}
 
 // Linear is A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 //
@@ -75397,6 +76024,11 @@ var estimatorInfos = []*estimatorInfo{
 	spectralCoclusteringInfo,
 	spectralBiclusteringInfo,
 	patchExtractorInfo,
+	kNeighborsTransformerInfo,
+	radiusNeighborsTransformerInfo,
+	dummyClassifierInfo,
+	dummyRegressorInfo,
+	bernoulliRBMInfo,
 	linearInfo,
 	lazyLinearInfo,
 	reLUInfo,

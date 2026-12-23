@@ -6,7 +6,7 @@ classdef ColumnTransformer < mojolearn.Model
 %   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
 %
 %   Parameters (name-value; [] is Python's None):
-%     transformers: The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction (list|estimator_list, required).
+%     transformers: The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). A function that picks the columns, such as scikit-learn's make_column_selector, is refused: X is one float32 array, whose columns all have one dtype, and nothing calls back into Python; give the names or a mask. Cloned at construction (list|estimator_list, required).
 %     remainder: What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer (str|estimator, default "drop").
 %     sparse_threshold: Taken for scikit-learn compatibility: no entry of this library writes a sparse block, so the output is always dense (scikit-learn's rule when no block is sparse) (float, default 0.3).
 %     n_jobs: The most entries fitted at the same time. None and -1 use every core; the results do not depend on it (int|None, default null).

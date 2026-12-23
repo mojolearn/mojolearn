@@ -1763,7 +1763,7 @@ namespace ColumnTransformer
 
 /-- The parameters of `ColumnTransformer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction. Required. -/
+  /-- The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). A function that picks the columns, such as scikit-learn's make_column_selector, is refused: X is one float32 array, whose columns all have one dtype, and nothing calls back into Python; give the names or a mask. Cloned at construction. Required. -/
   transformers : Arg := .unset
   /-- What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer. Default: `"drop"`. -/
   remainder : Arg := .unset
