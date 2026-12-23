@@ -345,8 +345,8 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF; sparse Krylov solvers, `eigsh` / `svds` on the
 Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
-of lane w737 holds K of a real order); HiGHS-class linear programming (toward SciPy's `linprog` default). scikit-learn's missing computational
-names: GraphicalLasso(CV), Birch, FeatureAgglomeration, spectral bi- and co-clustering, MiniBatchNMF, NCA, NuSVC /
+of lane w737 holds K of a real order); HiGHS-class linear programming (toward SciPy's `linprog` default).
+scikit-learn's missing computational names: GraphicalLasso(CV), Birch, FeatureAgglomeration, spectral bi- and co-clustering, MiniBatchNMF, NCA, NuSVC /
 NuSVR, BallTree / KDTree, image feature extraction. Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 
