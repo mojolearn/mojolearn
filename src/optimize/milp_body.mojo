@@ -7,26 +7,36 @@ copied). The device kernel (optimize/device.mojo `opt_milp_kernel`, one thread p
 column (optimize/host/host.mojo) both call `opt_milp_problem`, so the two columns compute the same words. A search
 tree is walked one node after another, each decided by the last: the parallel unit is the PROBLEM.
 
-    minimize c'x   subject to   A_ub x <= b_ub,  A_eq x = b_eq,  lb <= x <= ub,  x_j an integer where integrality_j = 1
+    minimize c'x   subject to   A_ub x <= b_ub,  A_eq x = b_eq,  lb <= x <= ub,  and by integrality_j (scipy's):
+    1 x_j an integer;  2 x_j semi-continuous (0, or within its bounds);  3 x_j semi-integer (0, or an integer
+    within its bounds)
 
 NUMBERS. binary64 words (core/d64_words.mojo), as the simplex bodies.
 
 THE SEARCH (the pinned decisions; docs/families/optimize.md):
   B1 the root: an integer variable's finite bounds are rounded inward (ceil of the lower, floor of the upper); a
-     variable left with no integer between them makes the problem infeasible.
+     variable left with no integer between them makes the problem infeasible. A semi-continuous or semi-integer
+     variable with a positive lower bound l (lane w747a) starts on [0, ub]: its allowed values are 0 and [l, ub],
+     and the gap between them is closed by branching (B3); with no value at or above l it is fixed at 0. With a
+     lower bound of 0 it is an ordinary variable.
   B2 a node is the rows with the node's bounds, solved by the dual simplex method from the logical basis (every
      node the same start: no state of one node's arithmetic reaches another's).
-  B3 BRANCHING (MOST FRACTIONAL): the integer variable whose value is farthest from an integer, by an exact `>`
-     above the integrality tolerance, so a tie keeps the smaller index. A node with none is integral.
-  B4 ORDER (DEPTH FIRST, THE NEARER SIDE FIRST): the child x_j <= floor(x_j) is taken first when the fraction is at
-     most 1/2, else the child x_j >= floor(x_j) + 1; the other child waits on the path's stack and is taken when the
-     search returns. (Not a best-bound order between the two children: that would solve both before entering
-     either.)
+  B3 BRANCHING (FARTHEST FROM AN ALLOWED VALUE): for an integer variable the two allowed neighbours are floor(x)
+     and floor(x) + 1; for a semi variable whose value is inside its gap, 0 and l. The variable whose value is
+     farthest from the nearer of its two, by an exact `>` above the integrality tolerance, so a tie keeps the
+     smaller index (for integer variables: most fractional). A node with none is a solution.
+  B4 ORDER (DEPTH FIRST, THE NEARER SIDE FIRST): the child x_j <= (the lower neighbour) is taken first when the
+     value is at least as near to it as to the upper one, else the child x_j >= (the upper neighbour); the other
+     child waits on the path's stack and is taken when the search returns. (Not a best-bound order between the two
+     children: that would solve both before entering either.)
   B5 PRUNING: an infeasible node; a node whose value is not below the incumbent's by more than mip_rel_gap times
      the incumbent's size (its value then only lowers the reported dual bound).
-  B6 an integral node becomes the incumbent, its integer variables at the nearest integers.
+  B6 a solution node becomes the incumbent, its integer variables at the nearest integers and a semi variable
+     inside its gap (by no more than the tolerance) at the nearer of 0 and l.
   B7 LIMITS (status 1): mip_max_nodes nodes; a path of more branchings than the workspace holds (WW_DEPTH); the
-     simplex's pivot limit. The incumbent found so far, if any, is the answer.
+     simplex's pivot limit in ONE node (lane w747a: was one budget for every node of the search together, which
+     stopped a search of many small nodes long before its node limit). The incumbent found so far, if any, is the
+     answer.
 Status 0: the search ended with an incumbent (optimal within mip_rel_gap). Status 2: it ended with none. Status 3:
 a node's relaxation is unbounded.
 
@@ -35,11 +45,11 @@ least of the incumbent's value and the values B5 pruned, or the root's value und
 |fun|; LI_ITER the pivots of every node). An integer program has no marginals: every marginal is NaN.
 
 THE WORKSPACE. The dual simplex body's two slices, then the node's bounds and the incumbent (n words each) and the
-path's stack (three words and two ints a branching). No allocation, no launch, no Python.
+path's stack (four words and two ints a branching). No allocation, no launch, no Python.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dlt, dle, dgt, deq, dneg, dabs, dmin,
-    dfloor, dcanon, dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, dadd, dsub, dmul, ddiv, dlt, dle, dgt, deq, dneg,
+    dabs, dmin, dfloor, dcanon, dfrom_int,
 )
 from optimize.linalg_body import PI
 from optimize.simplex_body import PW, _layout, _finite, lp64_publish
@@ -51,11 +61,39 @@ from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, S
 from optimize.words import SW_SL, SW_SU, SF_TOL, SF_PRIMAL, WW_NODES, WW_DEPTH, GF_REL_GAP, GF_INT_TOL
 
 
+#: integrality's values as the float64 words the entry writes (scipy's 1, 2, 3; 0 is the zero word): compared as words
+comptime MI_INTEGER = D64_ONE
+comptime MI_SEMI = D64_TWO
+comptime MI_SEMI_INTEGER = UInt64(0x4008000000000000)
+
+
+@always_inline
+def _mi_integer(g: D64) -> Bool:
+    """Whether integrality word `g` asks for an integer value (1 and 3)."""
+    return g == MI_INTEGER or g == MI_SEMI_INTEGER
+
+
+@always_inline
+def _mi_semi_low(g: D64, lb: D64) -> D64:
+    """The positive lower bound l of a semi-continuous (2) or semi-integer (3, rounded up) variable, whose allowed
+    values are 0 and [l, ub]; 0 for every other variable (no gap to branch on)."""
+    if g != MI_SEMI and g != MI_SEMI_INTEGER:
+        return D64_ZERO
+    if not _finite(lb):
+        return D64_ZERO
+    var low = lb
+    if g == MI_SEMI_INTEGER:
+        low = dneg(dfloor(dneg(low)))
+    if dgt(low, D64_ZERO):
+        return low
+    return D64_ZERO
+
+
 @always_inline
 def opt_milp_scratch(n: Int, mub: Int, meq: Int, depth: Int) -> Int:
     """UInt64 words of one problem: the dual simplex body's, the node's bounds and the incumbent (3 n), the stack's
-    saved bounds and floors (3 a branching)."""
-    return opt_dual_simplex_scratch(n, mub, meq) + 3 * n + 3 * depth
+    saved bounds and the two children's bounds (4 a branching)."""
+    return opt_dual_simplex_scratch(n, mub, meq) + 3 * n + 4 * depth
 
 
 @always_inline
@@ -100,7 +138,8 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
     var inc = nhi + n
     var slo = inc + n
     var shi = slo + depth_max
-    var sfl = shi + depth_max
+    var sdn = shi + depth_max  # the lower child's upper bound
+    var sup = sdn + depth_max  # the upper child's lower bound
     var svar = wi + opt_dual_simplex_iscratch(n, mub, meq)
     var sstate = svar + depth_max
     ds_load(L, ws, n, mub, m, aubb, bubb, aeqb, beqb)
@@ -109,13 +148,20 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
     for j in range(n):  # native data loop (over the variables)
         var lo = lbb[j]
         var hi = ubb[j]
-        if not deq(ig[j], D64_ZERO):
+        var g = ig[j]
+        if _mi_integer(g):
             if _finite(lo):
                 lo = dneg(dfloor(dneg(lo)))
             if _finite(hi):
                 hi = dfloor(hi)
-            if dgt(lo, hi):
-                status = LP_INFEASIBLE
+        var gap_low = _mi_semi_low(g, lbb[j])
+        if dgt(gap_low, D64_ZERO):
+            # 0 or [gap_low, hi]: the relaxation is [0, hi]; with no value at or above gap_low only 0 is left
+            lo = D64_ZERO
+            if dgt(gap_low, hi):
+                hi = D64_ZERO
+        elif _mi_integer(g) and dgt(lo, hi):
+            status = LP_INFEASIBLE
         nlo[j] = lo
         nhi[j] = hi
     var have = False
@@ -126,7 +172,9 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
     var depth = 0
     var nit = 0
     while status < 0:  # native data loop (over the nodes of the search, at most nodes_max)
-        var st = ds_solve(L, D, ws, basis, pos, mub, cb, nlo, nhi, tol, tolp, maxiter, nit)
+        var pivots = 0  # B7: the pivot limit is a node's own
+        var st = ds_solve(L, D, ws, basis, pos, mub, cb, nlo, nhi, tol, tolp, maxiter, pivots)
+        nit += pivots
         nodes += 1
         var prune = True
         if st == LP_ITERATION_LIMIT or st == LP_UNBOUNDED:
@@ -136,23 +184,40 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
             var obj = D64_ZERO
             var bj = -1
             var bdist = itol
-            var bfloor = D64_ZERO
-            var bfrac = D64_ZERO
+            var bdown = D64_ZERO
+            var bup = D64_ZERO
+            var bnear = True
             for j in range(n):  # native data loop (over the variables, ascending)
                 var r = Int(pos[j])
                 var x = ws[D.xv + j]
                 if r >= 0:
                     x = ws[L.xb + r]
                 obj = dadd(obj, dmul(cb[j], x))
-                if not deq(ig[j], D64_ZERO):
-                    var fl = dfloor(x)
-                    var frac = dsub(x, fl)
-                    var dist = dmin(frac, dsub(D64_ONE, frac))
-                    if dgt(dist, bdist):
-                        bj = j
-                        bdist = dist
-                        bfloor = fl
-                        bfrac = frac
+                var g = ig[j]
+                if g != D64_ZERO:
+                    # the two allowed neighbours of x: 0 and the gap's top inside a semi variable's gap, else the
+                    # integers around it
+                    var down = D64_ZERO
+                    var up = D64_ZERO
+                    var two_sided = False
+                    var gap_low = _mi_semi_low(g, lbb[j])
+                    if dgt(gap_low, D64_ZERO) and dlt(x, gap_low):
+                        up = gap_low
+                        two_sided = True
+                    elif _mi_integer(g):
+                        down = dfloor(x)
+                        up = dadd(down, D64_ONE)
+                        two_sided = True
+                    if two_sided:
+                        var below = dsub(x, down)
+                        var above = dsub(up, x)
+                        var dist = dmin(below, above)
+                        if dgt(dist, bdist):
+                            bj = j
+                            bdist = dist
+                            bdown = down
+                            bup = up
+                            bnear = dle(below, above)
             if nodes == 1:
                 root = obj
             if have and not dlt(obj, dsub(best, dmul(relgap, dabs(best)))):
@@ -164,8 +229,16 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
                     var x = ws[D.xv + j]
                     if r >= 0:
                         x = ws[L.xb + r]
-                    if not deq(ig[j], D64_ZERO):
-                        x = dfloor(dadd(x, D64_HALF))
+                    var g = ig[j]
+                    if g != D64_ZERO:
+                        var gap_low = _mi_semi_low(g, lbb[j])
+                        if dgt(gap_low, D64_ZERO) and dlt(x, gap_low):
+                            if dle(x, dsub(gap_low, x)):
+                                x = D64_ZERO
+                            else:
+                                x = gap_low
+                        elif _mi_integer(g):
+                            x = dfloor(dadd(x, D64_HALF))
                     inc[j] = x
                 best = obj
                 have = True
@@ -176,13 +249,14 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
                 svar[depth] = Int32(bj)
                 slo[depth] = nlo[bj]
                 shi[depth] = nhi[bj]
-                sfl[depth] = bfloor
-                if dle(bfrac, D64_HALF):
+                sdn[depth] = bdown
+                sup[depth] = bup
+                if bnear:
                     sstate[depth] = Int32(0)
-                    nhi[bj] = bfloor
+                    nhi[bj] = bdown
                 else:
                     sstate[depth] = Int32(1)
-                    nlo[bj] = dadd(bfloor, D64_ONE)
+                    nlo[bj] = bup
                 depth += 1
                 prune = False
         if status < 0 and prune:
@@ -195,11 +269,11 @@ def opt_milp_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb
                 nlo[j] = slo[t]
                 nhi[j] = shi[t]
                 if side == 0:
-                    nlo[j] = dadd(sfl[t], D64_ONE)
+                    nlo[j] = sup[t]
                     sstate[t] = Int32(2)
                     found = True
                 elif side == 1:
-                    nhi[j] = sfl[t]
+                    nhi[j] = sdn[t]
                     sstate[t] = Int32(2)
                     found = True
                 else:
