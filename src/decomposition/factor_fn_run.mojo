@@ -13,7 +13,12 @@ every column). Nothing here is a factorization of its own.
   cossin           the CS decomposition from two singular value decompositions (Van Loan): X11 = U1 C V1^T; the columns with
                    a cosine above sqrt(1/2) have their small sines from a second one, of X21 V1, whose V turns V1 and,
                    through a QR of the well-conditioned C V, U1; U2 is a QR of the columns found so far; V2^T is what the
-                   other two blocks say
+                   other two blocks say. THE SIGN RULE: the mathematics fixes the angles and leaves the factors' signs in
+                   pairs; the largest entry of each row of V1h, and of each row of V2h beside an identity block, is
+                   positive (the first one of equal size, linalg.svd's rule), and U1 and U2 turn with them
+
+THE OTHER SIGNS: qr_multiply and rq take linalg.qr's rule (R's diagonal not negative); pinvh, the angles and polar have none
+to choose.
 
 CARE: once per matrix. Host loops are over the k angles or the reversal's k indices. No state."""
 from std.memory import unsafe_memcpy
@@ -232,6 +237,13 @@ def _column(mut kit: LinKit, words: List[Float32]) raises -> Int:
     return out
 
 
+def _columns_signed(mut kit: LinKit, x: Int, signs: List[Float32]) raises -> Int:
+    """x with column j times signs[j] (1 or -1)."""
+    var column = _column(kit, signs)
+    var row = kit.transpose(column)
+    return kit.ew(OP_MUL, x, row)
+
+
 def _joined(mut kit: LinKit, x: Int, y: Int, y_cols: Int) raises -> Int:
     """x beside y; -1 for either: the other alone."""
     if x < 0:
@@ -340,6 +352,19 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
                 place = rest + j - n22
             op[j] = Float32(place)
         u2 = kit.take_cols_m(u2, order, m - p)
+        # THE SIGN RULE, first half: row k of V1h turns with the columns of U1 and U2 that hold its cosine and its sine
+        var turned = kit.absmax_signs(v1h, False)
+        v1h = kit.ew(OP_MUL, v1h, turned)
+        var tw = kit.ptr(turned)
+        var u1_signs = List[Float32](length=p, fill=Float32(1.0))
+        var u2_signs = List[Float32](length=m - p, fill=Float32(1.0))
+        for k in range(q):  # small-loop(V1h's rows, one word each)
+            if k < kk:
+                u1_signs[k] = tw[k]
+            if k >= n11:
+                u2_signs[n22 + k - n11] = tw[k]
+        u1 = _columns_signed(kit, u1, u1_signs)
+        u2 = _columns_signed(kit, u2, u2_signs)
         answer.theta = List[Float32](length=r, fill=Float32(0.0))
         var cw = List[Float32](length=m - q, fill=Float32(0.0))  # V2h's rows: what U2^T X22 and U1^T X12 contribute
         var sw = List[Float32](length=m - q, fill=Float32(0.0))
@@ -377,14 +402,31 @@ def fx_cossin(a: MxIntPtr, x: Int, m: Int, p: Int, q: Int, swap_sign: Bool, mut 
             var flips = List[Float32](length=m - p, fill=Float32(-1.0))
             for j in range(n22):  # small-loop(the columns that keep their sign)
                 flips[j] = Float32(1.0)
-            var fk = _column(kit, flips)
-            var fr = kit.transpose(fk)
-            u2 = kit.ew(OP_MUL, u2, fr)
+            u2 = _columns_signed(kit, u2, flips)
             var turns = List[Float32](length=m - q, fill=Float32(-1.0))
             for j in range(n22):  # small-loop(the rows that keep their sign)
                 turns[j] = Float32(1.0)
             var tk = _column(kit, turns)
             v2h = kit.ew(OP_MUL, v2h, tk)
+        if r < m - q:
+            # the rule's second half: a row of V2h beside an identity block turns with its one column of U2 or U1 (a row
+            # that holds an angle has no sign left to choose)
+            var own = kit.absmax_signs(v2h, False)
+            var wp = kit.ptr(own)
+            var v2_signs = List[Float32](length=m - q, fill=Float32(1.0))
+            var u1_last = List[Float32](length=p, fill=Float32(1.0))
+            var u2_last = List[Float32](length=m - p, fill=Float32(1.0))
+            for j in range(m - q):  # small-loop(V2h's rows, one word each)
+                if j < n22:
+                    v2_signs[j] = wp[j]
+                    u2_last[j] = wp[j]
+                elif j >= n22 + r:
+                    v2_signs[j] = wp[j]
+                    u1_last[n11 + j - n22] = wp[j]
+            var rows_signed = _column(kit, v2_signs)
+            v2h = kit.ew(OP_MUL, v2h, rows_signed)
+            u1 = _columns_signed(kit, u1, u1_last)
+            u2 = _columns_signed(kit, u2, u2_last)
         answer.u1 = mx_take(kit, KitPair(u1, -1))
         answer.u2 = mx_take(kit, KitPair(u2, -1))
         answer.v1h = mx_take(kit, KitPair(v1h, -1))
