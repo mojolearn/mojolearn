@@ -461,14 +461,28 @@ ndimage not started. The rest of `scipy.optimize` w750 (root, fsolve, fixed_poin
 older names, line_search, approx_fprime, check_grad, rosen and its derivatives, quadratic_assignment, constraints that
 are programs for SLSQP).
 
-Left by lane w750, each with its reason: (1) `lsq_linear(lsq_solver='lsmr')`: the LSMR body is in the cluster family,
-which the stats family may not import (it needs to move to a leaf module first); (2) `root` / `leastsq` 'lm' and
-`lsq_linear` 'trf' run on the host, with a notice in a GPU library, until least_squares has its device form (lane
-w749): then `SearchNotes.on_host` and its calls in optimize/root_fn_entry.mojo, legacy_fn_entry.mojo and
-tools_fn_entry.mojo go; (3) quadratic_assignment's 'faq' takes each step's linear assignment on the host (the
-augmenting path is serial by nature); (4) constraints that are programs with `trust-constr` and with `shgo`, and shgo's
-'simplicial' sampling; (5) `fmin_cobyla`, with COBYLA itself; (6) `root(method='krylov')` takes GMRES for the inner
-solve, SciPy's default is LGMRES.
+Left after lane w750 and its audit w750a, each with its reason:
+(1) `root(method='lm')` and `leastsq` run where `least_squares` runs, by its own entry (`optimize/inner_call.mojo`
+`least_squares_lm`): the host today, with a notice in a GPU library. When lane w749's branch lands, its entry reports by
+itself, so the two `notes.on_host[DEVICE](... LSQ_HOST_WHY)` lines (`optimize/root_fn_entry.mojo` `_root_lm`,
+`optimize/legacy_fn_entry.mojo` `leastsq_run`) and `LSQ_HOST_WHY` are DELETED in that merge: left in place, a GPU library
+says it twice, and says it wrongly once the solve is on the device.
+(2) `factor` other than 100 for `root(method='lm')` and `leastsq`: MINPACK's first region is `factor |D x0|`, and the
+number is written into `optimize/lsq_body.mojo` `lsq_lm` (`delta = 100 xnorm`), lane w749's file. It needs a field
+`factor` in `LsqSettings`, read there (100 for least_squares), one more float of the least_squares request (5 is free),
+and the two refusals in root_fn_entry.mojo and legacy_fn_entry.mojo replaced by that word in `InnerCall`.
+(3) quadratic_assignment's 'faq' takes each step's linear assignment on the host, with a notice: no device
+linear_sum_assignment exists (`optimize/lsa_body.mojo` augments one row after another, and an assignment is not unique,
+so another algorithm gives another answer). Task: an auction or a parallel Jonker-Volgenant form with a stated tie rule,
+run by BOTH columns, under `linear_sum_assignment` itself; 'faq' then calls it and its notice goes.
+(4) constraints that are programs with `trust-constr` and with `shgo`; shgo's 'simplicial' sampling: SciPy's points
+are the order in which its incremental triangulation splits edges (`_shgo_lib/_complex.py` and `_vertex.py`, 1,685
+lines), so a short form would sample other points under that name; refused, 'sobol' and 'halton' are genuine.
+(5) `fmin_cobyla`, with COBYLA itself.
+(6) fminbound, brent, golden and bracket evaluate a function of one number on the CPU, one point after another; in a GPU
+library a program that holds an array of data is reported (`optimize/search_request.mojo` `scalar_on_host`).
+minimize_scalar, root_scalar, brentq, bisect and newton (lane w730) say so in their docs only; an evaluator over data
+points in one launch (lane w749b, item 3) is what both need.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
