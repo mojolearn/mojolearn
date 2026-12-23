@@ -1436,7 +1436,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   some leaves, the raw gradient.
 - **`train_score_` and early stopping of the four scikit-learn boosting classes read scikit-learn's own losses**: the
   mean squared error (it was squared once more), half of it for `HistGradientBoostingRegressor`, the whole mean absolute
-  error, and the weighted average of a fit with `sample_weight`.
+  error, and the weighted average of a fit with `sample_weight`, over the training rows and over the validation rows the
+  fit sets aside.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` with `subsample` below 1 fit a few rows**: a stage whose
   draw takes every row holds the out-of-bag loss of the stage before it; the fit was refused.
 - **An out-of-range `ccp_alpha`, `min_impurity_decrease`, `min_weight_fraction_leaf` or `validation_fraction` of the

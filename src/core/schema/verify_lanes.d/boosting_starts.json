@@ -77,6 +77,18 @@
    "note": "GradientBoostingRegressor(loss='absolute_error', n_estimators=2, learning_rate=0, max_depth=1) on y = [1, 2, 4, 5, 13]. The start is the median 4 and a learning rate of 0 keeps it; train_score_ is the mean absolute error, (3 + 2 + 0 + 1 + 9) / 5 = 3, after each stage (the learner's own curve, the quantile loss at 0.5, is 1.5). Fault arm w722-train-score-squared: 2.25.",
    "estimator": "GradientBoostingRegressor", "construct": {"loss": "absolute_error", "n_estimators": 2, "learning_rate": 0.0, "max_depth": 1, "random_state": 0},
    "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [5, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0]}, {"key": "y", "dtype": "F32", "shape": [5], "data": [1.0, 2.0, 4.0, 5.0, 13.0]}]},
-   "expect_attributes": [{"of": "train_score_", "values": [3.0, 3.0], "tolerance": 1e-5}]}
+   "expect_attributes": [{"of": "train_score_", "values": [3.0, 3.0], "tolerance": 1e-5}]},
+  {"lane": "identity.gb-validation-weights.classifier", "old_case": "lane w722a: the validation loss of a weighted GradientBoostingClassifier with n_iter_no_change", "profile": "identity",
+   "note": "GradientBoostingClassifier(n_estimators=2, learning_rate=0, max_depth=1, n_iter_no_change=5, validation_fraction=0.5) on four rows of class 0 of weight 1 and four of class 1 of weight 3. The split is stratified: whatever rows are drawn, two of each class train and two of each are held out. The start is the training rows' weighted share of class 1, 6 / 8 = 3/4, and a learning rate of 0 keeps it. scikit-learn scores the held-out rows with their own weights: -(2 ln(1/4) + 6 ln(3/4)) / 8 = 0.3465736 + 0.2157616 = 0.5623351 after each stage. At unit weight it is -(ln(1/4) + ln(3/4)) / 2 = 0.8369882. Fault arm w722a-validation-weights-dropped.",
+   "estimator": "GradientBoostingClassifier", "construct": {"n_estimators": 2, "learning_rate": 0.0, "max_depth": 1, "n_iter_no_change": 5, "validation_fraction": 0.5, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 1], "data": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]}, {"key": "y", "dtype": "I64", "shape": [8], "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+   "sample_weight": [1.0, 1.0, 1.0, 1.0, 3.0, 3.0, 3.0, 3.0],
+   "expect_attributes": [{"of": "test_loss_curve_", "values": [0.5623351, 0.5623351], "tolerance": 1e-5}]},
+  {"lane": "identity.gb-validation-weights.training-rows", "old_case": "lane w722a: a weighted HistGradientBoostingRegressor that stops by the loss of its training rows", "profile": "identity",
+   "note": "HistGradientBoostingRegressor(max_iter=4, learning_rate=0.5, min_samples_leaf=1, early_stopping=True, validation_fraction=None, n_iter_no_change=1) on X = [0, 0, 1, 1], y = [0, 8, 8, 0], sample_weight [3, 1, 3, 1]. The start is the weighted mean 32 / 8 = 4; the two groups' weighted means are 2 and 6, and each iteration halves the distance: after it the predictions are 4 - d and 4 + d, d = 1, 1.5, 1.75, 1.875. The weighted mean squared error is (3 (4 - d)^2 + (4 + d)^2) / 4 = 16 - 4 d + d^2 = 13, 12.25, 12.0625, 12.015625: it falls each time, so all four iterations run, and train_score_ is minus half of it. At unit weight it is 16 + d^2, which rises: the fit would stop after two. Fault arm w722a-validation-weights-dropped.",
+   "estimator": "HistGradientBoostingRegressor", "construct": {"max_iter": 4, "learning_rate": 0.5, "min_samples_leaf": 1, "early_stopping": true, "validation_fraction": null, "n_iter_no_change": 1, "random_state": 0},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 8.0, 8.0, 0.0]}]},
+   "sample_weight": [3.0, 1.0, 3.0, 1.0],
+   "expect_attributes": [{"of": "n_iter_", "values": [4], "tolerance": 0}, {"of": "train_score_", "values": [-6.5, -6.125, -6.03125, -6.0078125], "tolerance": 1e-5}]}
  ]
 }
