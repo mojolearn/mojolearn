@@ -527,7 +527,7 @@ comptime _GENERATIONS = 268435456
 # the slot to the store's cell; the store became MemberStoreFixedTable[NNBlockSlot, _CHUNKS]). V4:
 # NNBlockSlot.given_flat (lane leftovers-b). V7 / 7: NNBlockSlot.host_admitted (lane w80-xfmr). V8 / 8: NNBlockSlot.loads
 # and saved_pieces (lane w776).
-comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV8", 8,"NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
+comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV8", 8, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 

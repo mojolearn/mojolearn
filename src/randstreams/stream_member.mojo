@@ -1088,9 +1088,13 @@ def _export_saved(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].saved_disk = slot[].disk.copy()
         _turn_unlock(word)
         if slot[].owned:
+            # (lane w784: the engine's place under its own lock word, as every draw from it takes it: `_points_taken`)
             var engine = _slot_of(slot[].engine)
+            var turn = _turn_word(engine)
+            _turn_lock(turn)
             slot[].saved[6] = _signed(engine[].seed)
             slot[].saved[7] = Int64(engine[].generated)
+            _turn_unlock(turn)
         call[].dst = saved_row_i64(slot[].saved)
     elif part == 1:
         call[].dst = saved_row_u64(slot[].saved_disk.points)
