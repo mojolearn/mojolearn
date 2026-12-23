@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE KRYLOV SOLVERS, THE ONE BODY OF BOTH COLUMNS (lane w740, 2026-12-23): sparse.linalg's cg, bicgstab, gmres, minres,
-lsqr and lsmr, each SciPy 1.18's algorithm of that name (scipy/sparse/linalg/_isolve), and eigs, the Krylov-Schur form of
-ARPACK's restarted Arnoldi iteration (G. W. Stewart, SIAM J. Matrix Anal. Appl. 23 (2001) 601,
-doi:10.1137/S0895479800371529).
+"""THE KRYLOV SOLVERS, THE ONE BODY OF BOTH COLUMNS (lane w740, 2026-12-23): what a solver is made of, and sparse.linalg's
+gmres, minres, lsqr and lsmr, each SciPy 1.18's algorithm of that name (scipy/sparse/linalg/_isolve), and eigs, the
+Krylov-Schur form of ARPACK's restarted Arnoldi iteration (G. W. Stewart, SIAM J. Matrix Anal. Appl. 23 (2001) 601,
+doi:10.1137/S0895479800371529). cg, bicgstab, bicg, cgs, tfqmr and qmr are in spectral/krylov_short.mojo, lgmres and
+gcrotmk in spectral/krylov_flexible.mojo.
 
 A solver here is a driver: the vectors and every operation on them belong to a `KrylovOps`, KrylovHostOps
 (spectral/host/krylov_host.mojo, the host's cores) or KrylovDeviceOps (spectral/krylov_device.mojo, one launch an
@@ -13,16 +14,23 @@ elements) and the cells and scalar steps of spectral/krylov_cells.mojo, so the t
 
 ONE READ AN ITERATION. The scalars of an iteration stay with the vectors (the buffer W): a dot product lands there, a
 step computes on it, a cell reads its coefficient from it. The host reads the first words of W once an iteration, for the
-stopping test: the one wait. eigs reads once a sweep of its basis.
+stopping test: the one wait of a driver. eigs reads once a sweep of its basis. (On NVIDIA the matrix product's own entry
+waits for a sum over many elements, gemm/checks/gemm_identical.mojo DEVIATION 2595, as it does in the Lanczos.)
 
-THE PRECONDITIONER is applied as SciPy applies M, the approximate inverse of A: here the inverse of A's diagonal
-(Jacobi), or none; without one no vector is copied for it.
+THE PRECONDITIONER is applied as SciPy applies M, the approximate inverse of A: a matrix (one more product), the inverse
+of A's diagonal (Jacobi), or none; without one no vector is copied for it.
+
+THE SCALE. The entry solves for A and b times powers of two when their sizes would leave float32 in a square
+(spectral/sparse_linalg_fn_entry.mojo), so no solver here meets a sum of squares that vanishes or overflows by the scale
+of the data alone.
 
 WHERE THIS DIFFERS FROM SCIPY'S TEXT, each because its number is float64's or depends on the scale of the data: the
-breakdown bounds of bicgstab and the smallest gamma of minres are relative (spectral/krylov_cells.mojo says where); a
-residual norm equal to its bound counts as converged (SciPy's documentation; its cg and bicgstab ask for less); minres'
-start takes the shift into its residual; the Gram-Schmidt of gmres is the classical one, made twice, which is as
-orthogonal as the modified one and is two matrix products instead of j dot products one after another.
+breakdown bounds of bicgstab, bicg and cgs and the smallest gamma of minres are relative, and minres' norm of A leaves
+norm(b) out (spectral/krylov_cells.mojo says where); a residual norm equal to its bound counts as converged (SciPy's
+documentation; its short recurrences ask for less); minres' start takes the shift into its residual; the Gram-Schmidt of
+the Arnoldi methods is the classical one, made twice, which is as orthogonal as the modified one and is two matrix
+products instead of j dot products one after another; a solve that float32 cannot take further ends (RestartWatch here,
+the true residual in spectral/krylov_short.mojo) instead of running to maxiter.
 
 The iterations are serial by nature (each is made from the one before); each operation is parallel. State: none."""
 from gemm.contract import OP_NN, OP_NT, OP_TN
@@ -33,15 +41,13 @@ from x_decomp.eigh_tridiag_cells import tf_add, tf_div, tf_fma, tf_mul, tf_sqrt
 from x_decomp.lanczos_step import LZ_BREAK_SALT
 from spectral.krylov_cells import (
     KRY_EPS, KRY_HUGE, KW_WORDS,
-    KW_STATE, KW_RR, KW_RHO, KW_PQ, KW_ALPHA, KW_BETA, KW_OMEGA, KW_RV, KW_SS, KW_TS, KW_TT, KW_ATOL, KW_BB, KW_START,
-    KW_FLAGS,
-    MR_STATE, MR_BETA2, MR_ALFA, MR_XX, MR_S, MR_SHIFT, MR_RATIO, MR_OLDEPS, MR_DELTA, MR_PHI, MR_RTOL, MR_LIMIT, MR_BAD,
+    MR_STATE, MR_BETA2, MR_BETA, MR_OLDB, MR_ALFA, MR_XX, MR_S, MR_SHIFT, MR_RATIO, MR_OLDEPS, MR_DELTA, MR_PHI, MR_RTOL,
+    MR_LIMIT, MR_BAD,
     BD_STATE, BD_BB, BD_AA, BD_XX, BD_BETA, BD_ALFA, BD_IB, BD_IA, BD_DAMP, BD_NORMB, BD_ATOL, BD_BTOL, BD_CTOL, BD_LIMIT,
     LQ_T1, LQ_T2, LQ_IRHO, LQ_ARNORM, LM_C1, LM_C2, LM_C3, LM_NORMAR,
-    GA_STATE, GA_H0, GA_H1, GA_INV, GA_LD, GA_RR, GA_BB, GA_MB, GA_T,
-    KC_COPY, KC_MUL, KC_ADD, KC_SUB, KC_LESS, KC_SCALE, KC_AXPY, KC_AXMY, KC_XPBY, KC_XMBY, KC_KEEP, KC_BI_P, KC_TWO,
+    GA_STATE, GA_H0, GA_H1, GA_INV, GA_LD, GA_RR, GA_BB, GA_MB, GA_T, GA_INNER, GA_FRONT, GA_WORDS,
+    KC_COPY, KC_MUL, KC_ADD, KC_SUB, KC_LESS, KC_SCALE, KC_AXPY, KC_AXMY, KC_XPBY, KC_XMBY, KC_KEEP,
     KC_MR_Y, KC_MR_W, KC_SQUARE, KC_ZERO_FLAG, KC_RECIP,
-    KS_CG_BETA, KS_CG_BETA_PLAIN, KS_CG_ALPHA, KS_BI_BETA, KS_BI_ALPHA, KS_BI_HALF, KS_BI_OMEGA, KS_BI_DONE,
     KS_MR_BEGIN, KS_MR_ALFA, KS_MR_ROTATE, KS_MR_TEST, KS_BD_BETA, KS_BD_ALFA, KS_LQ_BEGIN, KS_LQ_ROTATE,
     KS_LM_BEGIN, KS_LM_ROTATE, KS_LM_TEST, KS_GA_OPEN, KS_GA_SET, KS_GA_ADD, KS_GA_NEXT, KS_GM_START, KS_GM_ROTATE,
     KS_GM_SOLVE,
@@ -52,16 +58,58 @@ comptime KB_W = 0
 comptime KB_X = 1
 
 
+#: the preconditioner M: none, the inverse of A's diagonal, or the caller's matrix
+comptime PRE_NONE = 0
+comptime PRE_JACOBI = 1
+comptime PRE_MATRIX = 2
+
+#: the matrices of a solve (KrylovMatrices)
+comptime OF_A = 0
+comptime OF_AT = 1
+comptime OF_M = 2
+comptime OF_MT = 3
+
+
 @fieldwise_init
 struct KrylovCsr(Copyable, Movable):
     """A CSR matrix at three host addresses (int32 offsets and columns, float32 values), borrowed: the caller keeps it
-    past the solve."""
+    past the solve. The three functions below are the one place where an address becomes a pointer."""
     var rows: Int
     var cols: Int
     var entries: Int
     var offsets: Int
     var columns: Int
     var values: Int
+
+    @staticmethod
+    def none() -> Self:
+        """The matrix a solver never asks for."""
+        return Self(0, 0, 0, 0, 0, 0)
+
+    @always_inline
+    def offset_words(self) -> I32Ptr:
+        return I32Ptr(unsafe_from_address=self.offsets)
+
+    @always_inline
+    def column_words(self) -> I32Ptr:
+        return I32Ptr(unsafe_from_address=self.columns)
+
+    @always_inline
+    def value_words(self) -> F32Ptr:
+        return F32Ptr(unsafe_from_address=self.values)
+
+
+@fieldwise_init
+struct KrylovMatrices(Copyable, Movable):
+    """A, its transpose, the preconditioner M and its transpose; `KrylovCsr.none()` where the solver asks for none."""
+    var a: KrylovCsr
+    var at: KrylovCsr
+    var m: KrylovCsr
+    var mt: KrylovCsr
+
+    @staticmethod
+    def of(a: KrylovCsr) -> Self:
+        return Self(a.copy(), KrylovCsr.none(), KrylovCsr.none(), KrylovCsr.none())
 
 
 @fieldwise_init
@@ -77,15 +125,19 @@ struct KrylovAsk(Copyable, Movable):
     var damp: Float32
     var shift: Float32
     var maxiter: Int
-    var restart: Int
-    var jacobi: Bool
+    var restart: Int  # gmres' restart, lgmres' inner_m, gcrotmk's m
+    var pre: Int  # PRE_*
     var check: Bool
     var variance: Bool
+    var outer: Int  # lgmres' outer_k, gcrotmk's k
+    var front: Bool  # lgmres' prepend_outer_v
+    var stored: Bool  # lgmres' store_outer_Av
+    var smallest: Bool  # gcrotmk's truncate='smallest'
 
 
 trait KrylovOps:
-    """The matrix A (rows x cols), the vectors of one solve and the operations on them (module note). A vector is a place
-    `at` in a buffer; the buffers hold zeros on entry. Operations run in the order they are asked for."""
+    """The matrices, the vectors of one solve and the operations on them (module note). A vector is a place `at` in a
+    buffer; the buffers hold zeros on entry. Operations run in the order they are asked for."""
 
     def dot(mut self, slot: Int, a: Int, b: Int, count: Int) raises:
         """W[slot] = the dot product of the first `count` elements of buffers a and b."""
@@ -95,8 +147,8 @@ trait KrylovOps:
         """Buffer dst = op(a) op(b), m x n over k terms (gemm/contract.mojo); dst is neither a nor b."""
         ...
 
-    def apply(mut self, turned: Bool, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        """dst = A src, or A^T src when `turned` (the ops were made with the transpose)."""
+    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        """dst = the matrix `of` (OF_*, one the ops were made with) times src; dst and src are different buffers."""
         ...
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
@@ -170,159 +222,20 @@ def _jacobi[O: KrylovOps](mut ops: O, inverse: Int, spare: Int, slot: Int, n: In
 
 def _jacobi_check(who: String, zeros: Float32) raises:
     if zeros != Float32(0.0):
-        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": M='jacobi' divides by A's diagonal, which has "
-            + "a zero or no entry in some row; pass M=None")
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": preconditioner='jacobi' divides by A's diagonal, "
+            + "which has a zero or no entry in some row; pass preconditioner=None")
 
 
-def _residual_start[O: KrylovOps](mut ops: O, ask: KrylovAsk, r: Int, spare: Int, rows: Int, cols: Int) raises:
-    """r = b - A x0, x = x0 (0 without one: r is b)."""
-    ops.put(r, ask.b, rows)
-    if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, cols)
-        ops.apply(False, spare, 0, KB_X, 0)
-        ops.cells[KC_SUB, 0, 0](r, 0, rows, spare, 0, spare, 0)
+def _precondition[O: KrylovOps](mut ops: O, pre: Int, dst: Int, dst_at: Int, src: Int, src_at: Int, inverse: Int,
+                                n: Int) raises:
+    """dst = M src for a solve with a preconditioner: one product, or the elements times buffer `inverse`."""
+    if pre == PRE_MATRIX:
+        ops.apply(OF_M, dst, dst_at, src, src_at)
+    else:
+        ops.cells[KC_MUL, 0, 0](dst, dst_at, n, src, src_at, inverse, 0)
 
 
-# ---------------------------------------------------------------- cg and bicgstab
-
-comptime CG_R = 2
-comptime CG_P = 3
-comptime CG_Q = 4
-comptime CG_Z = 5
-comptime CG_D = 6
-
-
-def cg_sizes(n: Int, jacobi: Bool) -> List[Int]:
-    var extra = n if jacobi else 1
-    var sizes: List[Int] = [KW_WORDS, n, n, n, n, extra, extra]
-    return sizes^
-
-
-def cg_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
-    """scipy.sparse.linalg.cg: x in buffer 1; answers SciPy's info."""
-    comptime who = "cg"
-    _residual_start(ops, ask, CG_R, CG_Q, n, n)
-    ops.dot(KW_RR, CG_R, CG_R, n)
-    # norm(b): r is b without a start
-    if ask.x0 != 0:
-        ops.put(CG_P, ask.b, n)
-        ops.dot(KW_BB, CG_P, CG_P, n)
-        ops.cells[KC_SUB, 0, 0](CG_P, 0, n, CG_P, 0, CG_P, 0)
-    if ask.jacobi:
-        _jacobi(ops, CG_D, CG_Z, KW_FLAGS, n)
-    var words = List[Float32](length=KW_FLAGS + 1, fill=Float32(0.0))
-    ops.read(words)
-    if ask.jacobi:
-        _jacobi_check(who, words[KW_FLAGS])
-    var rnorm = _norm_word(words[KW_RR])
-    var bnorm = _norm_word(words[KW_BB]) if ask.x0 != 0 else rnorm
-    if bnorm == Float32(0.0):
-        ops.cells[KC_SUB, 0, 0](KB_X, 0, n, KB_X, 0, KB_X, 0)
-        return 0
-    var bound = max(ask.atol, tf_mul(ask.rtol, bnorm))
-    var small = List[Float32](length=KW_RR + 1, fill=Float32(0.0))
-    var z = CG_Z if ask.jacobi else CG_R
-    for iteration in range(ask.maxiter):  # driver-loop: over the iterations, each made from the one before
-        if rnorm <= bound:
-            return 0
-        if ask.jacobi:
-            ops.cells[KC_MUL, 0, 0](CG_Z, 0, n, CG_R, 0, CG_D, 0)
-            ops.dot(KW_RHO, CG_R, CG_Z, n)
-            ops.step[KS_CG_BETA](KB_W, KB_W, iteration)
-        else:
-            ops.step[KS_CG_BETA_PLAIN](KB_W, KB_W, iteration)
-        ops.cells[KC_XPBY, KW_BETA, 0](CG_P, 0, n, z, 0, z, 0)
-        ops.apply(False, CG_Q, 0, CG_P, 0)
-        ops.dot(KW_PQ, CG_P, CG_Q, n)
-        ops.step[KS_CG_ALPHA](KB_W, KB_W, iteration)
-        ops.cells[KC_AXPY, KW_ALPHA, 0](KB_X, 0, n, CG_P, 0, CG_P, 0)
-        ops.cells[KC_AXMY, KW_ALPHA, 0](CG_R, 0, n, CG_Q, 0, CG_Q, 0)
-        ops.dot(KW_RR, CG_R, CG_R, n)
-        ops.read(small)
-        if not (small[KW_RR] <= KRY_HUGE):
-            raise _left_range(who, String(" at iteration ") + String(iteration + 1)
-                + "; the method needs a symmetric positive definite A")
-        rnorm = _norm_word(small[KW_RR])
-    return 0 if rnorm <= bound else ask.maxiter
-
-
-comptime BI_R = 2
-comptime BI_P = 3
-comptime BI_V = 4
-comptime BI_T = 5
-comptime BI_START = 6
-comptime BI_PHAT = 7
-comptime BI_SHAT = 8
-comptime BI_D = 9
-
-
-def bicgstab_sizes(n: Int, jacobi: Bool) -> List[Int]:
-    var extra = n if jacobi else 1
-    var sizes: List[Int] = [KW_WORDS, n, n, n, n, n, n, extra, extra, extra]
-    return sizes^
-
-
-def bicgstab_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
-    """scipy.sparse.linalg.bicgstab: x in buffer 1; answers SciPy's info (-10, -11 its breakdowns). r and s are one
-    vector, as SciPy's are up to the half step. A step that ends the solve sets alpha or omega to 0, so what is queued
-    after it leaves x and r as they are."""
-    comptime who = "bicgstab"
-    _residual_start(ops, ask, BI_R, BI_T, n, n)
-    ops.dot(KW_RR, BI_R, BI_R, n)
-    if ask.x0 != 0:
-        ops.put(BI_START, ask.b, n)
-        ops.dot(KW_BB, BI_START, BI_START, n)
-    if ask.jacobi:
-        _jacobi(ops, BI_D, BI_PHAT, KW_FLAGS, n)
-    ops.cells[KC_COPY, 0, 0](BI_START, 0, n, BI_R, 0, BI_R, 0)
-    ops.dot(KW_START, BI_START, BI_START, n)
-    var words = List[Float32](length=KW_WORDS, fill=Float32(0.0))
-    ops.read(words)
-    if ask.jacobi:
-        _jacobi_check(who, words[KW_FLAGS])
-    var rnorm = _norm_word(words[KW_RR])
-    var bnorm = _norm_word(words[KW_BB]) if ask.x0 != 0 else rnorm
-    if bnorm == Float32(0.0):
-        ops.cells[KC_SUB, 0, 0](KB_X, 0, n, KB_X, 0, KB_X, 0)
-        return 0
-    var bound = max(ask.atol, tf_mul(ask.rtol, bnorm))
-    if rnorm <= bound:
-        return 0
-    words[KW_ATOL] = bound
-    ops.load(KB_W, words, KW_WORDS)
-    var phat = BI_PHAT if ask.jacobi else BI_P
-    var shat = BI_SHAT if ask.jacobi else BI_R
-    var small = List[Float32](length=1, fill=Float32(0.0))
-    for iteration in range(ask.maxiter):  # driver-loop: over the iterations, each made from the one before
-        ops.dot(KW_RHO, BI_START, BI_R, n)
-        ops.step[KS_BI_BETA](KB_W, KB_W, iteration)
-        ops.cells[KC_BI_P, KW_BETA, KW_OMEGA](BI_P, 0, n, BI_R, 0, BI_V, 0)
-        if ask.jacobi:
-            ops.cells[KC_MUL, 0, 0](BI_PHAT, 0, n, BI_P, 0, BI_D, 0)
-        ops.apply(False, BI_V, 0, phat, 0)
-        ops.dot(KW_RV, BI_START, BI_V, n)
-        ops.step[KS_BI_ALPHA](KB_W, KB_W, iteration)
-        ops.cells[KC_AXMY, KW_ALPHA, 0](BI_R, 0, n, BI_V, 0, BI_V, 0)
-        ops.dot(KW_SS, BI_R, BI_R, n)
-        ops.step[KS_BI_HALF](KB_W, KB_W, iteration)
-        if ask.jacobi:
-            ops.cells[KC_MUL, 0, 0](BI_SHAT, 0, n, BI_R, 0, BI_D, 0)
-        ops.apply(False, BI_T, 0, shat, 0)
-        ops.dot(KW_TS, BI_T, BI_R, n)
-        ops.dot(KW_TT, BI_T, BI_T, n)
-        ops.step[KS_BI_OMEGA](KB_W, KB_W, iteration)
-        ops.cells[KC_TWO, KW_ALPHA, KW_OMEGA](KB_X, 0, n, phat, 0, shat, 0)
-        ops.cells[KC_AXMY, KW_OMEGA, 0](BI_R, 0, n, BI_T, 0, BI_T, 0)
-        ops.dot(KW_RR, BI_R, BI_R, n)
-        ops.step[KS_BI_DONE](KB_W, KB_W, iteration)
-        ops.read(small)
-        var state = Int(small[KW_STATE])
-        if state == 2:
-            raise _left_range(who, String(" at iteration ") + String(iteration + 1))
-        if state != 0:
-            return 0 if state == 1 else state
-    return ask.maxiter
-
+# (the short recurrences cg, bicgstab, bicg, cgs, tfqmr and qmr: spectral/krylov_short.mojo)
 
 # ---------------------------------------------------------------- minres
 
@@ -334,11 +247,14 @@ comptime MB_NEXT = 6
 comptime MB_WA = 7
 comptime MB_WB = 8
 comptime MB_D = 9
+#: the cube root of eps: SciPy's bound of `check`
+comptime _MR_SYMMETRY = Float32(0.004921566601151848)
 
 
-def minres_sizes(n: Int, jacobi: Bool) -> List[Int]:
-    var extra = n if jacobi else 1
-    var sizes: List[Int] = [KW_WORDS, n, extra, n, n, n, n, n, n, extra]
+def minres_sizes(n: Int, pre: Int) -> List[Int]:
+    var sizes: List[Int] = [
+        KW_WORDS, n, n if pre != PRE_NONE else 1, n, n, n, n, n, n, n if pre == PRE_JACOBI else 1,
+    ]
     return sizes^
 
 
@@ -358,16 +274,17 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
     ops.dot(MR_XX, r2, r2, n)  # norm(b)^2, read below
     if ask.x0 != 0:
         ops.put(KB_X, ask.x0, n)
-        ops.apply(False, spare, 0, KB_X, 0)
+        ops.apply(OF_A, spare, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](r2, 0, n, spare, 0, spare, 0)
         ops.cells[KC_AXPY, MR_SHIFT, 0](r2, 0, n, KB_X, 0, KB_X, 0)
-    if ask.jacobi:
+    if ask.pre == PRE_JACOBI:
         _jacobi(ops, MB_D, MB_Y, MR_ALFA, n)
-        ops.cells[KC_MUL, 0, 0](MB_Y, 0, n, r2, 0, MB_D, 0)
-    var y = MB_Y if ask.jacobi else r2
+    if ask.pre != PRE_NONE:
+        _precondition(ops, ask.pre, MB_Y, 0, r2, 0, MB_D, n)
+    var y = MB_Y if ask.pre != PRE_NONE else r2
     ops.dot(MR_BETA2, r2, y, n)
     ops.read(words)
-    if ask.jacobi:
+    if ask.pre == PRE_JACOBI:
         _jacobi_check(who, words[MR_ALFA])
     var square = words[MR_BETA2]
     if square != square:
@@ -381,14 +298,20 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
         return 0
     if ask.check:
         # SciPy's test of A: (A y) . (A y) = y . (A A y) for a symmetric A, to the cube root of eps
-        ops.apply(False, MB_V, 0, y, 0)
-        ops.apply(False, spare, 0, MB_V, 0)
+        ops.apply(OF_A, MB_V, 0, y, 0)
+        ops.apply(OF_A, spare, 0, MB_V, 0)
         ops.dot(MR_XX, MB_V, MB_V, n)
         ops.dot(MR_ALFA, y, spare, n)
+        if ask.pre == PRE_MATRIX:
+            # ... and of M: y . y = r1 . (M y) for a symmetric M
+            ops.apply(OF_M, spare, 0, y, 0)
+            ops.dot(MR_BETA, y, y, n)
+            ops.dot(MR_OLDB, r2, spare, n)
         ops.read(words)
-        var gap = abs(tf_add(words[MR_XX], -words[MR_ALFA]))
-        if gap > tf_mul(words[MR_XX], Float32(0.004921566601151848)):
+        if abs(tf_add(words[MR_XX], -words[MR_ALFA])) > tf_mul(words[MR_XX], _MR_SYMMETRY):
             raise Error("ValueError: non-symmetric matrix")
+        if ask.pre == PRE_MATRIX and abs(tf_add(words[MR_BETA], -words[MR_OLDB])) > tf_mul(words[MR_BETA], _MR_SYMMETRY):
+            raise Error("ValueError: non-symmetric preconditioner")
     var last = MB_WA
     var before = MB_WB
     var small = List[Float32](length=1, fill=Float32(0.0))
@@ -396,7 +319,7 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
     for itn in range(1, ask.maxiter + 1):  # driver-loop: over the iterations, each made from the one before
         ops.step[KS_MR_BEGIN](KB_W, KB_W, itn)
         ops.cells[KC_SCALE, MR_S, 0](MB_V, 0, n, y, 0, y, 0)
-        ops.apply(False, spare, 0, MB_V, 0)
+        ops.apply(OF_A, spare, 0, MB_V, 0)
         ops.cells[KC_MR_Y, MR_SHIFT, MR_RATIO](spare, 0, n, MB_V, 0, r1, 0)
         ops.dot(MR_ALFA, MB_V, spare, n)
         ops.step[KS_MR_ALFA](KB_W, KB_W, itn)
@@ -405,8 +328,8 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
         r1 = r2
         r2 = spare
         spare = freed
-        if ask.jacobi:
-            ops.cells[KC_MUL, 0, 0](MB_Y, 0, n, r2, 0, MB_D, 0)
+        if ask.pre != PRE_NONE:
+            _precondition(ops, ask.pre, MB_Y, 0, r2, 0, MB_D, n)
         else:
             y = r2
         ops.dot(MR_BETA2, r2, y, n)
@@ -421,7 +344,7 @@ def minres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int
         ops.read(small)
         var state = small[MR_STATE]
         if state == MR_BAD:
-            raise Error("ValueError: non-symmetric matrix (or, with M='jacobi', a diagonal that is not positive; or an "
+            raise Error("ValueError: non-symmetric matrix (or a preconditioner that is not positive definite; or an "
                 + "iteration that left float32's range, at iteration " + String(itn) + ")")
         if state != Float32(0.0):
             info = ask.maxiter if state == Float32(6.0) else 0
@@ -457,12 +380,12 @@ def _bidiagonal_start[O: KrylovOps](mut ops: O, rows: Int, cols: Int, ask: Krylo
     ops.dot(BD_NORMB, LS_U, LS_U, rows)
     if ask.x0 != 0:
         ops.put(KB_X, ask.x0, cols)
-        ops.apply(False, LS_AV, 0, KB_X, 0)
+        ops.apply(OF_A, LS_AV, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](LS_U, 0, rows, LS_AV, 0, LS_AV, 0)
     ops.dot(BD_BB, LS_U, LS_U, rows)
     ops.step[KS_BD_BETA](KB_W, KB_W, 0)
     ops.cells[KC_SCALE, BD_IB, 0](LS_U, 0, rows, LS_U, 0, LS_U, 0)
-    ops.apply(True, LS_V, 0, LS_U, 0)
+    ops.apply(OF_AT, LS_V, 0, LS_U, 0)
     ops.dot(BD_AA, LS_V, LS_V, cols)
     ops.step[KS_BD_ALFA](KB_W, KB_W, 0)
     ops.cells[KC_SCALE, BD_IA, 0](LS_V, 0, cols, LS_V, 0, LS_V, 0)
@@ -471,12 +394,12 @@ def _bidiagonal_start[O: KrylovOps](mut ops: O, rows: Int, cols: Int, ask: Krylo
 
 def _bidiagonal_next[O: KrylovOps](mut ops: O, rows: Int, cols: Int) raises:
     """beta u = A v - alfa u, then alfa v = A^T u - beta v (a beta of 0 keeps v and alfa)."""
-    ops.apply(False, LS_AV, 0, LS_V, 0)
+    ops.apply(OF_A, LS_AV, 0, LS_V, 0)
     ops.cells[KC_XMBY, BD_ALFA, 0](LS_U, 0, rows, LS_AV, 0, LS_AV, 0)
     ops.dot(BD_BB, LS_U, LS_U, rows)
     ops.step[KS_BD_BETA](KB_W, KB_W, 0)
     ops.cells[KC_SCALE, BD_IB, 0](LS_U, 0, rows, LS_U, 0, LS_U, 0)
-    ops.apply(True, LS_ATU, 0, LS_U, 0)
+    ops.apply(OF_AT, LS_ATU, 0, LS_U, 0)
     ops.cells[KC_KEEP, BD_BETA, 0](LS_V, 0, cols, LS_ATU, 0, LS_ATU, 0)
     ops.dot(BD_AA, LS_V, LS_V, cols)
     ops.step[KS_BD_ALFA](KB_W, KB_W, 0)
@@ -566,7 +489,7 @@ comptime EG_IM = 10
 
 
 def _small_array_words(steps: Int) -> Int:
-    return steps * (steps + 1) + 2 * steps + steps + 1
+    return steps * (steps + 1) + 2 * steps + steps + 1 + steps
 
 
 def _project_out[O: KrylovOps](mut ops: O, count: Int, n: Int) raises:
@@ -576,24 +499,101 @@ def _project_out[O: KrylovOps](mut ops: O, count: Int, n: Int) raises:
     ops.cells[KC_SUB, 0, 0](AR_WV, 0, n, AR_T, 0, AR_T, 0)
 
 
-def _arnoldi_column[O: KrylovOps](mut ops: O, j: Int, n: Int, jacobi: Bool) raises:
-    """WV = (M) A v_j orthogonalized twice against v_0 .. v_j, the coefficients of both passes in column j of the small
-    array, the squared norms before and after in W."""
-    ops.apply(False, AR_WV, 0, AR_V, j * n)
-    if jacobi:
-        ops.cells[KC_MUL, 0, 0](AR_WV, 0, n, AR_WV, 0, GM_D, 0)
+def _arnoldi_image[O: KrylovOps](mut ops: O, src: Int, src_at: Int, pre: Int, n: Int) raises:
+    """WV = A v, or M A v, for the vector v at `src_at` of buffer `src`."""
+    if pre == PRE_NONE:
+        ops.apply(OF_A, AR_WV, 0, src, src_at)
+        return
+    ops.apply(OF_A, AR_T, 0, src, src_at)
+    _precondition(ops, pre, AR_WV, 0, AR_T, 0, GM_D, n)
+
+
+def _arnoldi_column[O: KrylovOps](mut ops: O, rows: Int, j: Int, n: Int) raises:
+    """WV orthogonalized twice against the basis' first `rows` vectors, the coefficients of both passes in column j of
+    the small array, the squared norms before and after in W."""
     ops.dot(GA_H0, AR_WV, AR_WV, n)
-    _project_out(ops, j + 1, n)
+    _project_out(ops, rows, n)
     ops.step[KS_GA_SET](AR_Q, AR_C, j)
-    _project_out(ops, j + 1, n)
+    _project_out(ops, rows, n)
     ops.step[KS_GA_ADD](AR_Q, AR_C, j)
     ops.dot(GA_H1, AR_WV, AR_WV, n)
 
 
-def gmres_sizes(n: Int, restart: Int, jacobi: Bool) -> List[Int]:
+struct RestartWatch(Movable):
+    """The stagnation test of the restarted methods. Every cycle minimizes a residual norm over a space that holds the
+    last iterate, so the norm its next cycle starts from is never larger, and an equal one repeats the same cycle for
+    ever: three cycles in a row that do not lower it are float32's rounding (or a true stagnation), and no later one
+    does better. SciPy goes on to maxiter."""
+    var best: Float32
+    var still: Int
+
+    def __init__(out self):
+        self.best = KRY_HUGE
+        self.still = 0
+
+    def stuck(mut self, norm: Float32) -> Bool:
+        if norm < self.best:
+            self.best = norm
+            self.still = 0
+        else:
+            self.still += 1
+        return self.still >= 3
+
+
+def _general_start[O: KrylovOps](mut ops: O, who: String, ld: Int, n: Int,
+                                 ask: KrylovAsk) raises -> SIMD[DType.float32, 4]:
+    """The start gmres, lgmres and gcrotmk share: W's parameters, b, x, r = b - A x and M; answers norm(b), norm(r) and
+    norm(M b) (x is 0 when norm(b) is)."""
+    var words = List[Float32](length=GA_WORDS, fill=Float32(0.0))
+    words[GA_LD] = Float32(ld)
+    words[GA_INNER] = Float32(ask.restart)
+    words[GA_FRONT] = Float32(1.0 if ask.front else 0.0)
+    ops.load(KB_W, words, GA_WORDS)
+    ops.put(GM_B, ask.b, n)
+    ops.dot(GA_BB, GM_B, GM_B, n)
+    if ask.pre == PRE_JACOBI:
+        _jacobi(ops, GM_D, AR_WV, GA_H0, n)
+    if ask.pre != PRE_NONE:
+        _precondition(ops, ask.pre, AR_WV, 0, GM_B, 0, GM_D, n)
+        ops.dot(GA_MB, AR_WV, AR_WV, n)
+    if ask.x0 != 0:
+        ops.put(KB_X, ask.x0, n)
+    _true_residual(ops, n, ask.x0 != 0)
+    ops.read(words)
+    if ask.pre == PRE_JACOBI:
+        _jacobi_check(who, words[GA_H0])
+    var bnorm = _norm_word(words[GA_BB])
+    if bnorm == Float32(0.0):
+        ops.cells[KC_SUB, 0, 0](KB_X, 0, n, KB_X, 0, KB_X, 0)
+    return SIMD[DType.float32, 4](bnorm, _norm_word(words[GA_RR]),
+                                  _norm_word(words[GA_MB]) if ask.pre != PRE_NONE else bnorm, Float32(0.0))
+
+
+def _true_residual[O: KrylovOps](mut ops: O, n: Int, moved: Bool = True) raises:
+    """R = b - A x (b when x has not `moved` from 0), its square in W."""
+    if moved:
+        ops.apply(OF_A, GM_R, 0, KB_X, 0)
+        ops.cells[KC_LESS, 0, 0](GM_R, 0, n, GM_B, 0, GM_B, 0)
+    else:
+        ops.cells[KC_COPY, 0, 0](GM_R, 0, n, GM_B, 0, GM_B, 0)
+    ops.dot(GA_RR, GM_R, GM_R, n)
+
+
+def _cycle_start[O: KrylovOps](mut ops: O, n: Int, pre: Int) raises:
+    """The basis' first vector, M r made a unit one, and the projected problem's right side."""
+    if pre != PRE_NONE:
+        _precondition(ops, pre, AR_V, 0, GM_R, 0, GM_D, n)
+    else:
+        ops.cells[KC_COPY, 0, 0](AR_V, 0, n, GM_R, 0, GM_R, 0)
+    ops.dot(GA_T, AR_V, AR_V, n)
+    ops.step[KS_GM_START](AR_Q, KB_W, 0)
+    ops.cells[KC_SCALE, GA_INV, 0](AR_V, 0, n, AR_V, 0, AR_V, 0)
+
+
+def gmres_sizes(n: Int, restart: Int, pre: Int) -> List[Int]:
     var sizes: List[Int] = [
         KW_WORDS, n, (restart + 1) * n, n, restart + 1, n, _small_array_words(restart), n, n, restart + 1,
-        n if jacobi else 1,
+        n if pre == PRE_JACOBI else 1,
     ]
     return sizes^
 
@@ -603,51 +603,28 @@ def gmres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
     steers it): x in buffer 1; answers SciPy's info."""
     comptime who = "gmres"
     var steps = ask.restart
-    var words = List[Float32](length=GA_T + 1, fill=Float32(0.0))
-    words[GA_LD] = Float32(steps + 1)
-    ops.load(KB_W, words, GA_T + 1)
-    ops.put(GM_B, ask.b, n)
-    ops.dot(GA_BB, GM_B, GM_B, n)
-    if ask.jacobi:
-        _jacobi(ops, GM_D, AR_WV, GA_H0, n)
-        ops.cells[KC_MUL, 0, 0](AR_WV, 0, n, GM_B, 0, GM_D, 0)
-        ops.dot(GA_MB, AR_WV, AR_WV, n)
-    if ask.x0 != 0:
-        ops.put(KB_X, ask.x0, n)
-        ops.apply(False, GM_R, 0, KB_X, 0)
-        ops.cells[KC_LESS, 0, 0](GM_R, 0, n, GM_B, 0, GM_B, 0)
-    else:
-        ops.cells[KC_COPY, 0, 0](GM_R, 0, n, GM_B, 0, GM_B, 0)
-    ops.dot(GA_RR, GM_R, GM_R, n)
-    ops.read(words)
-    if ask.jacobi:
-        _jacobi_check(who, words[GA_H0])
-    var bnorm = _norm_word(words[GA_BB])
+    var norms = _general_start(ops, String(who), steps + 1, n, ask)
+    var bnorm = norms[0]
     if bnorm == Float32(0.0):
-        ops.cells[KC_SUB, 0, 0](KB_X, 0, n, KB_X, 0, KB_X, 0)
         return 0
-    var mbnorm = _norm_word(words[GA_MB]) if ask.jacobi else bnorm
-    var rnorm = _norm_word(words[GA_RR])
+    var rnorm = norms[1]
     var bound = max(ask.atol, tf_mul(ask.rtol, bnorm))
     if rnorm <= bound:
         return 0
     var one = Float32(1.0)
     var factor = one
-    var inner_bound = tf_mul(mbnorm, min(factor, tf_div(bound, bnorm)))
+    var inner_bound = tf_mul(norms[2], min(factor, tf_div(bound, bnorm)))
     var small = List[Float32](length=1, fill=Float32(0.0))
+    var words = List[Float32](length=GA_WORDS, fill=Float32(0.0))
+    var watch = RestartWatch()
     for cycle in range(ask.maxiter):  # driver-loop: over the restart cycles, each made from the one before
-        if ask.jacobi:
-            ops.cells[KC_MUL, 0, 0](AR_V, 0, n, GM_R, 0, GM_D, 0)
-        else:
-            ops.cells[KC_COPY, 0, 0](AR_V, 0, n, GM_R, 0, GM_R, 0)
-        ops.dot(GA_T, AR_V, AR_V, n)
-        ops.step[KS_GM_START](AR_Q, KB_W, 0)
-        ops.cells[KC_SCALE, GA_INV, 0](AR_V, 0, n, AR_V, 0, AR_V, 0)
+        _cycle_start(ops, n, ask.pre)
         var inner = Float32(0.0)
         var broke = False
         var columns = 0
         for j in range(steps):  # driver-loop: over the basis' vectors, each made from the one before
-            _arnoldi_column(ops, j, n, ask.jacobi)
+            _arnoldi_image(ops, AR_V, j * n, ask.pre, n)
+            _arnoldi_column(ops, j + 1, j, n)
             ops.step[KS_GM_ROTATE](AR_Q, AR_C, j)
             ops.cells[KC_SCALE, GA_INV, 0](AR_V, (j + 1) * n, n, AR_WV, 0, AR_WV, 0)
             ops.read(small)
@@ -662,17 +639,15 @@ def gmres_solve[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) raises -> Int:
         ops.step[KS_GM_SOLVE](AR_Q, GM_Y, columns)
         ops.product(AR_T, AR_V, GM_Y, n, 1, columns, OP_TN)
         ops.cells[KC_ADD, 0, 0](KB_X, 0, n, AR_T, 0, AR_T, 0)
-        ops.apply(False, GM_R, 0, KB_X, 0)
-        ops.cells[KC_LESS, 0, 0](GM_R, 0, n, GM_B, 0, GM_B, 0)
-        ops.dot(GA_RR, GM_R, GM_R, n)
+        _true_residual(ops, n)
         ops.read(words)
         rnorm = _norm_word(words[GA_RR])
         if not (rnorm <= KRY_HUGE):
             raise _left_range(who, String(" in cycle ") + String(cycle + 1))
         if rnorm <= bound:
             return 0
-        if broke:
-            # an exact solution of the projected problem that misses the bound: no later cycle does better
+        if broke or watch.stuck(words[GA_T]):
+            # broke: an exact solution of the projected problem that misses the bound: no later cycle does better
             break
         if inner <= inner_bound:
             factor = max(KRY_EPS, tf_mul(Float32(0.25), factor))
@@ -717,7 +692,8 @@ def _arnoldi_sweep[O: KrylovOps](mut ops: O, start: Int, ncv: Int, n: Int) raise
     while first < ncv:  # driver-loop: over the breakdowns of one sweep
         ops.step[KS_GA_OPEN](AR_Q, AR_C, 0)
         for j in range(first, ncv):  # driver-loop: over the basis' vectors, each made from the one before
-            _arnoldi_column(ops, j, n, False)
+            _arnoldi_image(ops, AR_V, j * n, PRE_NONE, n)
+            _arnoldi_column(ops, j + 1, j, n)
             ops.step[KS_GA_NEXT](AR_Q, AR_C, j)
             ops.cells[KC_SCALE, GA_INV, 0](AR_V, (j + 1) * n, n, AR_WV, 0, AR_WV, 0)
         ops.read(small)
