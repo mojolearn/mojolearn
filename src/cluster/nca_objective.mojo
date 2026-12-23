@@ -104,7 +104,13 @@ def nca_pull_cell(w: FP, labels: IP, n: Int, nc: Int, unit: Int):
     var rk = ld(w, at + n + k)
     var pk = ld(w, at + 2 * n + k)
     var mine = ldi(labels, k)
+    # row k's own components read once, and every lane a compile-time index: the two arrays are then the thread's
+    # registers (audit w761: a run-time lane index keeps an array in its memory frame, read and written every row j)
     var acc = Array[Float32, NCA_LANES](fill=Float32(0))
+    var own = Array[Float32, NCA_LANES](fill=Float32(0))
+    comptime for a in range(NCA_LANES):
+        if a < count:
+            own[a] = ld(w, k * nc + first + a)
     for j in range(n):
         if j == k:
             continue
@@ -113,11 +119,14 @@ def nca_pull_cell(w: FP, labels: IP, n: Int, nc: Int, unit: Int):
         var from_k = fm(fm(fexp(fs(mk, v)), rk), fs(hit, pk))
         var from_j = fm(fm(fexp(fs(ld(w, at + j), v)), ld(w, at + n + j)), fs(hit, ld(w, at + 2 * n + j)))
         var pull = fa(from_k, from_j)
-        for a in range(count):
-            acc[a] = fmad(pull, fs(ld(w, j * nc + first + a), ld(w, k * nc + first + a)), acc[a])
+        var zj = j * nc + first
+        comptime for a in range(NCA_LANES):
+            if a < count:
+                acc[a] = fmad(pull, fs(ld(w, zj + a), own[a]), acc[a])
     var dst = at + 3 * n + k * nc + first
-    for a in range(count):
-        st(w, dst + a, acc[a])
+    comptime for a in range(NCA_LANES):
+        if a < count:
+            st(w, dst + a, acc[a])
 
 
 @always_inline
