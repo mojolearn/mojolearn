@@ -20,7 +20,7 @@ from optimize.linalg_body import PF
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
-    QC_TS_STEP, QC_NS_BEGIN, QC_NS_PROBE, QC_NS_PICK, QC_NS_TERM, QC_NS_FOLD, QC_NS_GATHER, QC_NS_RIGHT,
+    QC_TS_STEP, QC_NS_BEGIN, QC_NS_PROBE, QC_NS_PICK, QC_NS_TERM, QC_NS_FOLD, QC_NS_GATHER, QC_NS_RIGHT, QC_NS_END,
     TS_STATUS, TS_A, TS_B, TS_A0, TS_FORM, TS_FLIP, TS_MODE, TS_XR, TS_FR, TS_WR, TS_XL, TS_FL, TS_WL, TS_S1, TS_S2,
     TS_ERR, TS_NFEV, TS_NIT, TS_LEN, TSS_DONE, TSS_GOES_ON, TSS_LIMIT, TSS_VALUE, TSS_IDLE, TSF_PLAIN, TSF_LINE, TSF_UP,
     TSF_DOWN, TSM_PLAIN, TSM_NEGATED, TSM_EVEN, TS_RUN, NS_KIND, NS_A, NS_B, NS_STEP, NS_COUNT, NS_TOL, NS_FK,
@@ -281,14 +281,14 @@ def _legendre(u: Int, a: QuadArgs, w: PW):
 @always_inline
 def _spread(u: Int, a: QuadArgs, w: PW):
     """QC_SPREAD. i0 the geometry (integers): the answer's rank, its 8 extents, then 9 words a source: its place and its
-    strides, 0 along an axis it repeats on; i1 the sources, i2 the elements' words, i3 their count an element. Element u
-    takes one word of each source."""
+    strides, 0 along an axis it repeats on; i1 the sources, i2 the elements' words, i3 their count an element, i4 the
+    first element. Element i4 + u takes one word of each source."""
     var g = w + a.i0
     var rank = _int(g[0])
     for s in range(a.i1):  # the sources
         var own = g + (9 + 9 * s)
         var at = _int(own[0])
-        var rest = u
+        var rest = a.i4 + u
         var k = rank - 1
         while k >= 0:  # the axes, last first
             var up = rest // _int(g[1 + k])
@@ -850,5 +850,7 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PF, w: PW, x: PF, scr: PF):
         _ns_gather(u, a, w)
     elif CELL == QC_NS_RIGHT:
         _ns_right(u, a, plan, w, scr)
-    else:  # QC_NS_END
+    elif CELL == QC_NS_END:
         _ns_end(u, a, w)
+    else:  # QC_FIELD: i0 the first element's word, i1 the words from one element's to the next, i2 where they go
+        w[a.i2 + u] = w[a.i0 + u * a.i1]
