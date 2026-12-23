@@ -349,6 +349,10 @@ general nu; HiGHS-class linear programming (toward SciPy's `linprog` default). s
 names: GraphicalLasso(CV), Birch, FeatureAgglomeration, spectral bi- and co-clustering, MiniBatchNMF, NCA, NuSVC /
 NuSVR, BallTree / KDTree, image feature extraction. Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
+Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
+nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) and the k-sample, one-sample KS, normality
+and exact tests (`functions/stats_tests.json`). Refused there in words: `anderson`'s `weibull_min` and MonteCarloMethod,
+a callable cdf, `fisher_exact` enumerating every r x c table.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 

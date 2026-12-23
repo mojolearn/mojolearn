@@ -8,8 +8,12 @@ the GPU or the CPU (`device=`).
 |---|---|
 | Two independent samples | `stats.mannwhitneyu`, `stats.ranksums`, `stats.ttest_ind`, `stats.ks_2samp` |
 | Paired samples or one sample | `stats.wilcoxon`, `stats.ttest_rel`, `stats.ttest_1samp` |
-| Several groups | `stats.f_oneway` |
-| Contingency tables | `stats.chi2_contingency` |
+| Several groups | `stats.f_oneway`, `stats.alexandergovern`, `stats.kruskal`, `stats.friedmanchisquare` |
+| Equal variances | `stats.levene`, `stats.bartlett`, `stats.fligner` |
+| Goodness of fit | `stats.ks_1samp`, `stats.kstest`, `stats.anderson` |
+| Normality | `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera`, `stats.anderson` |
+| Contingency tables | `stats.chi2_contingency`, `stats.fisher_exact`, `stats.barnard_exact`, `stats.boschloo_exact` |
+| A proportion | `stats.binomtest` (its result's `proportion_ci`) |
 | Correlation | `stats.pearsonr`, `stats.spearmanr`, `stats.kendalltau` |
 | Describing data | `stats.describe`, `stats.sem`, `stats.iqr`, `stats.zscore` |
 | Many p-values at once | `stats.false_discovery_control`, `stats.multipletests` |
@@ -64,6 +68,32 @@ print(res.expected_freq)
 `f_oneway(equal_var=False)` is Welch's ANOVA. `chi2_contingency` takes tables of any number of
 dimensions, applies Yates' correction for one degree of freedom (`correction=True`), and takes the power
 divergence family by `lambda_=` (`"log-likelihood"` is the G-test).
+
+```python
+stats.kruskal([1, 3, 5, 7, 9], [2, 4, 6, 8, 10])   # statistic 0.2727, pvalue 0.6015
+stats.levene([1, 2, 3], [2, 4, 6])                 # statistic 0.8, pvalue 0.4216
+stats.fisher_exact([[8, 2], [1, 5]])               # statistic 20.0, pvalue 0.03497
+stats.barnard_exact([[2, 0], [0, 2]])              # statistic 2.0, pvalue 0.125
+stats.binomtest(1, 5).proportion_ci(0.95)          # the Clopper-Pearson interval
+```
+
+`levene` and `fligner` measure from each sample's median (`center="mean"` or `"trimmed"` for the others).
+`fisher_exact` of a table that is not 2 x 2 compares it with 9999 random tables of the same margins; they are drawn
+from a fixed seed, so a call always gives the same answer. Pass a `MonteCarloMethod` with your own `n_resamples` and
+`rng` for other draws.
+
+## Goodness of fit and normality
+
+```python
+stats.ks_1samp([0.25, 0.5, 0.75], "beta", args=(1, 1))   # statistic 0.25, pvalue 0.9722
+stats.shapiro([0, 1, 5])                                 # statistic 0.8929, pvalue 0.3631
+stats.anderson([-1, 0, 1]).critical_values               # 0.374, 0.421, 0.501, 0.582, 0.69
+```
+
+`ks_1samp` and `kstest` take the reference distribution by name (`"norm"`, `"t"`, `"chi2"`, `"f"`, `"beta"` or
+`"gamma"`) with its parameters in `args`; a function is not taken. `kstest` with a second sample is `ks_2samp`.
+`anderson` fits a normal, exponential, logistic or Gumbel distribution (`dist=`) and gives an interpolated p-value
+beside the critical values.
 
 ## Correlation
 
@@ -144,7 +174,8 @@ print(res.conf_int())
 ## Precision
 
 The data are summed in float32 in one fixed order (SciPy uses float64); the p-values, and the finishing
-of the variance, skewness, kurtosis and correlation coefficients, are computed in float64.
+of the variance, skewness, kurtosis and correlation coefficients, are computed in float64. `ks_1samp`,
+`shapiro` and `anderson` take the sample as float32 and sum in float64; the exact tests are float64 throughout.
 
 ## Quantiles, medians and running sums
 

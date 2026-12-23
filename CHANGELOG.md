@@ -906,6 +906,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **ANOVA and contingency tables.** `stats.f_oneway` (Welch's form with `equal_var=False`) and
   `stats.chi2_contingency` (tables of any number of dimensions, Yates' correction, the power-divergence family by
   `lambda_=`).
+- **Tests of several samples.** `stats.kruskal`, `stats.friedmanchisquare`, `stats.alexandergovern`, `stats.levene`,
+  `stats.bartlett` and `stats.fligner`, with SciPy's axes, NaN policies and `keepdims`; the rank sums are exact
+  integers.
+- **Goodness of fit and normality.** `stats.ks_1samp` and `stats.kstest` against a distribution named by a string
+  (a callable is refused: the library never calls back), `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera` and
+  `stats.anderson` (normal, exponential, logistic and Gumbel; the interpolated p-value SciPy moves to in 1.19, with the
+  critical values beside it; `weibull_min` and a simulated null distribution are refused).
+- **Exact tests.** `stats.fisher_exact` (a table that is not 2 x 2 by 9999 random tables of a fixed seed),
+  `stats.barnard_exact`, `stats.boschloo_exact` (their maximum by a fixed grid and a fixed refinement, not SciPy's
+  random search) and `stats.binomtest` with its result's `proportion_ci` (also `stats.binomtest_proportion_ci`).
+- **Discrete distributions.** `pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std` and `stats` of `stats.binom`,
+  `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint`, as functions and on frozen objects.
 - **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,
   `f_oneway` and `kendalltau` along a tuple of axes too), with SciPy's `ddof`, `bias`, `rng`, `scale`,
   `interpolation`, `keepdims` and NaN policies.

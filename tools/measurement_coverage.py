@@ -347,6 +347,11 @@ NOT_MEASURED = (
       for _dist in ("norm", "t", "chi2", "f", "beta", "gamma")
       for _method in ("mean", "var", "std", "median", "support", "interval", "stats", "moment", "entropy", "expect",
                       "rvs")],
+    # lane w731: the discrete distributions (core/discrete_d64.mojo) on the same tail and summary tables
+    *[("mojolearn.stats." + _dist + "." + _method, "a discrete distribution's function (scipy.stats' rv_discrete "
+       "method): one scalar evaluation per element on the tail bodies of core/tails_d64.mojo, no algorithm to race")
+      for _dist in ("binom", "bernoulli", "poisson", "geom", "nbinom", "hypergeom", "randint")
+      for _method in ("pmf", "logpmf", "cdf", "sf", "ppf", "mean", "var", "std", "stats")],
     # lane w530-t5 (2026-12-20): the plain-array forms of core/lse_line.mojo, the one body of log-sum-exp and softmax
     ("mojolearn.special.logsumexp", "the plain-array form of the one log-sum-exp body (core/lse_line.mojo), timed "
      "inside the lanes whose fits call it: GaussianMixture's E-step, the Session's logsumexp and cross-entropy rows"),
@@ -438,6 +443,18 @@ NOT_MEASURED = (
     ("mojolearn.stats.iqr", "numpy's quantile family's order statistics (x_prep/order_quantile.mojo, timed with "
      "RobustScaler's and the plain-array quantile lanes) and one subtraction per line"),
     ("mojolearn.stats.zscore", "StandardScaler's statistics and affine body, timed by the preprocessing lanes"),
+    # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
+    *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
+       "sums; no pinned GPU peer to race")
+      for _name in ("kruskal", "friedmanchisquare", "fligner")],
+    *[("mojolearn.stats." + _name, "the blocked column statistics f_oneway takes (timed by the feature-selection "
+       "lanes) and one scalar finish per test; no pinned GPU peer to race")
+      for _name in ("alexandergovern", "levene", "bartlett", "normaltest", "jarque_bera")],
+    *[("mojolearn.stats." + _name, "one sort of the sample (timed by the rankdata lane) and one pass of a "
+       "distribution function's scalar body; no pinned GPU peer to race")
+      for _name in ("ks_1samp", "kstest", "shapiro", "anderson")],
+    *[("mojolearn.stats." + _name, "an exact test of one small table or count, not a data matrix; no array to race")
+      for _name in ("fisher_exact", "barnard_exact", "boschloo_exact", "binomtest", "binomtest_proportion_ci")],
     ("mojolearn.select_features_by_iv", "a model-sized read of a fitted binning's d totals (one thread per "
                                         "feature); no array compute"),
     ("mojolearn.digest", "a digest of the caller's arrays (a hashing helper of the verification tooling); not a race"),
