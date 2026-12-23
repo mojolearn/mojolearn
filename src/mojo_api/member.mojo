@@ -213,25 +213,44 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
     return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
 
 
-def text_labels(y: List[String]) raises -> List[UInt8]:
+#: the dtype word of packed texts: MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT (capi/mojolearn_core.h "DESCRIBED TEXTS")
+comptime TEXT_WORD = MEMBER_LAYOUT_STRIDED | CAPI_DTYPE_TEXT
+
+
+def _texts_block(values: Int, total: Int) -> List[Int64]:
+    """One block for `values` texts of `total` bytes, their NULs included: the 22 words of their `mojolearn_strided`
+    (TEXT, rank 1, the byte count, the value count; the data word is `text_address`'s), then the zeroed bytes."""
+    var packed = List[Int64](length=ADMIT_STRIDED_WORDS + (total + 7) // 8, fill=0)
+    packed[1] = Int64(CAPI_DTYPE_TEXT)
+    packed[2] = 1
+    packed[5] = Int64(total)
+    packed[6] = Int64(values)
+    return packed^
+
+
+def text_address(packed: List[Int64]) -> Int:
+    """The address of a `text_labels` block's descriptor, its data word set to the block's own bytes (which follow its
+    words; set here, where a call takes the address, so a copied or moved block never names another's)."""
+    var at = Int(packed.unsafe_ptr())
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[] = Int64(at + ADMIT_STRIDED_WORDS * 8)
+    return at
+
+
+def text_labels(y: List[String]) raises -> List[Int64]:
     """`y` (one TEXT class label a row) packed ONCE into one buffer of the values' UTF-8 bytes, each followed by a NUL:
-    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE": y of MOJOLEARN_DTYPE_TEXT). A label
-    holding a NUL byte is REFUSED here in words (the header: the adapter refuses it in its one packing copy, the one
-    check the core cannot make, which reads each value up to its NUL). The caller keeps the buffer alive past the call
-    that reads it (`text_matrix`)."""
+    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE": y of MOJOLEARN_DTYPE_TEXT), after the words that
+    describe it with its byte count, by which the core refuses a label holding a NUL (lane w712; deleted: the read of
+    every byte for one and this adapter's own words). The caller keeps the buffer alive past the call that reads it
+    (`text_matrix`)."""
     var total = 0
     for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
         total += y[i].byte_length() + 1
-    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
-    var base = Int(packed.unsafe_ptr())
+    var packed = _texts_block(len(y), total)  # the NULs are the fill
+    var base = Int(packed.unsafe_ptr()) + ADMIT_STRIDED_WORDS * 8
     var at = 0
     for i in range(len(y)):  # the one copy of each label's bytes
         var view = y[i].as_bytes()
         var n = len(view)
-        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
-            if view[j] == 0:
-                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
-                    + "so it cannot hold one")
         if n > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
                           src=view.unsafe_ptr(),
@@ -240,27 +259,23 @@ def text_labels(y: List[String]) raises -> List[UInt8]:
     return packed^
 
 
-def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
+def text_labels(y: List[Optional[String]]) raises -> List[Int64]:
     """`text_labels` of labels some of which are MISSING (Python's None; lane thin9-g3, core9 MOJOLEARN_TEXT_NA): a
     missing label packed as the one byte 255 and its NUL (capi/mojolearn_core.h MOJOLEARN_TEXT_NA), which the core
     refuses or admits in scikit-learn's words; every other label as `text_labels` packs it. One copy, as there."""
     var total = 0
     for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
         total += (y[i].value().byte_length() if y[i] else 1) + 1
-    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
-    var base = Int(packed.unsafe_ptr())
+    var packed = _texts_block(len(y), total)  # the NULs are the fill
+    var base = Int(packed.unsafe_ptr()) + ADMIT_STRIDED_WORDS * 8
     var at = 0
     for i in range(len(y)):  # the one copy of each label's bytes
         if not y[i]:
-            packed[at] = UInt8(CAPI_TEXT_NA)
+            MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at)[] = UInt8(CAPI_TEXT_NA)
             at += 2
             continue
         var view = y[i].value().as_bytes()
         var n = len(view)
-        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
-            if view[j] == 0:
-                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
-                    + "so it cannot hold one")
         if n > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
                           src=view.unsafe_ptr(),
@@ -269,13 +284,10 @@ def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
     return packed^
 
 
-def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
-    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MOJOLEARN_DTYPE_TEXT). An empty list of texts is
-    GIVEN and empty: a non-NULL address of no bytes (f32_matrix's given-empty rule; lane w675, item 3: it was 0, so
-    `set` of an empty list of str, or y=[], reached the core as a MISSING array, capi/mojolearn_core.h "A NULL array
-    is an absent optional one")."""
-    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else Int(UnsafePointer(to=packed)), rows, 1,
-                        CAPI_DTYPE_TEXT)
+def text_matrix(packed: List[Int64], rows: Int) -> MemberMatrix:
+    """A `text_labels` block of `rows` values as y's view (rows x 1, described texts). An empty list of texts is GIVEN
+    and empty: its descriptor's address is never NULL (f32_matrix's given-empty rule; lane w675, item 3)."""
+    return MemberMatrix(text_address(packed), rows, 1, TEXT_WORD)
 
 
 def text_values(bytes: List[UInt8]) raises -> List[String]:
@@ -2989,16 +3001,16 @@ struct Member(Movable):
         """`call_label_sets` of TEXT labels: each sample's labels packed once as NUL-ended UTF-8 (`text_labels`), one
         MOJOLEARN_DTYPE_TEXT vector per sample."""
         var n = len(sets)
-        var packed = List[List[UInt8]](capacity=n)
+        var packed = List[List[Int64]](capacity=n)
         var datas = List[Int](capacity=n)
         var shapes = List[List[Int]](capacity=n)
-        var dtypes = List[Int](length=n, fill=CAPI_DTYPE_TEXT)
+        var dtypes = List[Int](length=n, fill=TEXT_WORD)
         var names = List[String](length=n, fill=String("y"))
         for i in range(n):  # small-loop(the samples: one packing of each sample's labels)
             packed.append(text_labels(sets[i]))
             shapes.append(List[Int](length=1, fill=len(sets[i])))
         for i in range(n):  # small-loop(the addresses, after `packed` is full: no growth afterwards)
-            datas.append(Int(packed[i].unsafe_ptr()) if len(packed[i]) > 0 else Int(UnsafePointer(to=packed[i])))
+            datas.append(text_address(packed[i]))
         var words = List[Int64]()
         var made = List[Int]()
         var answer = self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(),

@@ -14,6 +14,7 @@ Independent units, run by TestSuite.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
+from core.dlpack_in import dlpack_lower_block, dlpack_lower_one
 from core.text_values import text_extent, text_longest_value, text_value_starts, text_gather
 
 
@@ -68,6 +69,56 @@ def test_starts_mark_each_value_and_the_end() raises:
     except e:
         refused = String(e).find("hold 3 NUL-ended values") >= 0
     require(refused, "two values claimed of bytes holding three: refused in words")
+    _ = len(t)
+
+
+def _strided_texts(t: List[UInt8], values: Int) -> List[Int64]:
+    """The `mojolearn_strided` words of the packed texts `t` said to hold `values` values."""
+    var w = List[Int64](length=22, fill=Int64(0))
+    w[0] = Int64(Int(t.unsafe_ptr()))
+    w[1] = 5
+    w[2] = 1
+    w[5] = Int64(len(t))
+    w[6] = Int64(values)
+    return w^
+
+
+def test_described_texts_are_held_to_their_count() raises:
+    # lane w712 (core/dlpack_in.mojo DESCRIBED TEXTS): y and a block's array of texts, lowered to the plain TEXT array;
+    # a text holding a NUL refused in the one set of words; a sizing ask reads no byte
+    comptime WORD = 2048 | 5
+    var words: List[String] = ["ab", "", "cde"]
+    var t = _text(words)
+    var w = _strided_texts(t, 3)
+    var one = dlpack_lower_one(Int(w.unsafe_ptr()), WORD, "y")
+    require(one.word == 5 and one.data == Int(t.unsafe_ptr()), "y: the values' address and the TEXT word")
+    var bad = _strided_texts(t, 2)  # three NULs for two values: a text held one
+    var said = String("")
+    try:
+        _ = dlpack_lower_one(Int(bad.unsafe_ptr()), WORD, "y")
+    except e:
+        said = String(e)
+    require(said.startswith("ValueError: y: a text holds a NUL character"), "refused in words, got " + said)
+    require(dlpack_lower_one(Int(bad.unsafe_ptr()), WORD, "y", False).word == 5, "a sizing ask checks no text")
+    var short = _strided_texts(t, 4)
+    said = String("")
+    try:
+        _ = dlpack_lower_one(Int(short.unsafe_ptr()), WORD, "y")
+    except e:
+        said = String(e)
+    require(said.find("4 texts were given, but their 8 bytes hold 3") >= 0, "too few texts refused, got " + said)
+    var pointers: List[Int] = [Int(w.unsafe_ptr())]
+    var dtypes: List[Int64] = [Int64(WORD)]
+    var low = dlpack_lower_block(1, 0, Int(pointers.unsafe_ptr()), 0, 0, Int(dtypes.unsafe_ptr()))
+    require(low.dtype_copy[0] == 5 and low.ptr_copy[0] == Int(t.unsafe_ptr()) and low.rank_copy[0] == 1
+            and MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=low.shape_copy[0])[] == 3,
+            "a block's array of texts: its address, TEXT, rank 1, three values")
+    _ = low.kept()
+    _ = len(pointers)
+    _ = len(dtypes)
+    _ = len(w)
+    _ = len(bad)
+    _ = len(short)
     _ = len(t)
 
 

@@ -280,7 +280,7 @@ def adapter_own_forms(mut failures: Int) raises:
         pass  # (what the stub answers after the call is not this case's; the record is)
     var yrec = last_member()
     check(failures, yrec.find("array y ") >= 0 and yrec.find("array X ") < 0, "a fit of y alone sends no X")
-    # (text_labels_case) text labels go as ONE packed TEXT array; a label holding a NUL is refused before any call
+    # (text_labels_case) text labels go as ONE packed TEXT array, described with its byte count
     var x = List[Float32](length=6, fill=1.0)
     var names: List[String] = ["b", "B", "a"]
     var forest = RandomForestClassifier(n_estimators=2, random_state=3)
@@ -290,13 +290,13 @@ def adapter_own_forms(mut failures: Int) raises:
         pass
     check(failures, has(record_line(last_member(), "array y"), "dtype=TEXT"), "text labels as one TEXT array")
     var nul: List[String] = ["a", String("a") + chr(0) + String("b"), "c"]
-    var nul_text = String("")
     try:
         var other = RandomForestClassifier(n_estimators=2, random_state=3)
         other.fit(x, nul, 3, 2)
-    except error:
-        nul_text = String(error)
-    check(failures, nul_text.find("holds a NUL byte") >= 0, "a NUL in a text label refused")
+    except:
+        pass
+    # (the core refuses it: lane w712; the record's byte count shows it the NUL)
+    check(failures, has(record_line(last_member(), "array y"), "bytes=8"), "a NUL in a text label sent with its bytes")
     _ = len(x)
     # a method output the core marks absent ("@present" 0: the stub's kneighbors under return_distance=False) is not in
     # the answer; the indices are read as before

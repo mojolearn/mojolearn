@@ -140,7 +140,9 @@ must(rline(echo(uint64([1 0 1])), 'array a'), 'sum=2');
 must(rline(echo(logical([1 0 1])), 'array a'), 'sum=2');
 must(rline(echo(complex([1 0 1], [2 0 0])), 'array a'), 'sum=2');
 must(rline(echo(reshape(0:7, 2, 2, 2)), 'array a'), 'rank=3 shape=2x2x2', 'sum=28');
-must(rline(echo({'x', 'yy'}), 'array a'), 'dtype=TEXT', 'texts=x|yy');
+must(rline(echo({'x', 'yy'}), 'array a'), 'dtype=TEXT', 'bytes=5', 'texts=x|yy');
+% a text holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
+must(rline(echo({'a', ['b' char(0) 'c']}), 'array a'), 'shape=2 bytes=6');
 end
 
 function t_values_sent()
