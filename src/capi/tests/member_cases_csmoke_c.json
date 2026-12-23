@@ -785,12 +785,12 @@
      ]},
 
     {"name": "p3sigspec_diffmap_closed_form_2",
-     "fixture": "capi/tests/smoke_p3sigspec.h:411-436 p3ss_diffmap CLOSED FORM: as above with DiffusionMap(n_comps=2, random_state=0) (k = n - 1: the direct dense eigensolve): eigenvalues_ [1, 0] within 1e-4",
+     "fixture": "capi/tests/smoke_p3sigspec.h:411-436 p3ss_diffmap CLOSED FORM: as above with DiffusionMap(n_comps=2, random_state=0) (k = n - 1: the direct dense eigensolve): eigenvalues_ [1, -1] within 1e-4 (lane w699e: Scanpy keeps the largest magnitudes, so the 0 is the one left out; was [1, 0])",
      "estimator": "DiffusionMap",
      "construct": [{"param": "n_comps", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 3, "data": [0, 1, 0, 1, 0, 1, 0, 1, 0]}]},
-       {"attribute": "eigenvalues_", "expect": [{"values": [1.0, 0.0], "tolerance": 1e-4}]}
+       {"attribute": "eigenvalues_", "expect": [{"values": [1.0, -1.0], "tolerance": 1e-4}]}
      ]},
 
     {"name": "p3sigspec_pelt_model_rbf",

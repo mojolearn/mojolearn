@@ -10,7 +10,10 @@ No GPU import: the host binding compiles this file.
 
 Scanpy forms K = Q W Q with Q = diag(1 / q), q the degrees of W (the
 density normalization), then T = Z K Z with Z = diag(1 / sqrt(rowsum K)),
-and takes the top eigenpairs of T. T is I - L_sym(K), the identity minus
+and takes the eigenpairs of T of largest MAGNITUDE (`eigsh(..., which="LM")`:
+a negative eigenvalue of T can be kept before a small positive one), listed in
+decreasing order (`spectral/impl/sparse/solver/lanczos_types.mojo`
+LANCZOS_LM_PLUS_ONE). T is I - L_sym(K), the identity minus
 the normalized Laplacian of K, so its eigenvectors are the Laplacian's and
 its eigenvalues 1 - lambda: the spectral embedding's Laplacian and Lanczos
 on K are the eigen solver (the largest eigenpairs of -L_sym(K), Ritz value

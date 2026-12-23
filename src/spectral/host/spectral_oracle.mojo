@@ -84,7 +84,9 @@ from spectral.impl.sparse.op.coo_ops import (
     refuse_repeated_keys,
     sorted_coo_to_csr,
 )
-from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LA, LANCZOS_SA
+from spectral.impl.sparse.solver.lanczos_types import (
+    LANCZOS_LA, LANCZOS_SA, LANCZOS_LM_PLUS_ONE, lanczos_low_count,
+)
 from spectral.diffmap_words import diffmap_density_value, diffmap_eigenvalue
 from spectral.diffmap_words import (
     DptPtr, dpt_distance_cell, dpt_max_step, dpt_max_pair, dpt_scale, dpt_weights, DPT_NO_SCALE,
@@ -573,18 +575,26 @@ def _host_solve_ritz[
         # the float64 reference keeps the cyclic host Jacobi
         sweeps = symmetric_eig_host[dt](t, ncv, evals, evecs)
     var first: Int
+    var low = 0  # pairs taken from the low end (`lanczos_ritz_slice`, the device's twin)
     if which == LANCZOS_SA:
         first = 0
     elif which == LANCZOS_LA:
         first = ncv - k
+    elif which == LANCZOS_LM_PLUS_ONE:
+        first = ncv - k
+        low = lanczos_low_count[dt](evals, ncv, k)
     else:
         raise Error("oracle: which not implemented")
     eigenvalues_k.clear()
     eigenvectors_k.clear()
-    for c in range(k):
+    for c in range(low):
+        eigenvalues_k.append(evals[c])
+    for c in range(low, k):
         eigenvalues_k.append(evals[first + c])
     for j in range(ncv):
-        for c in range(k):
+        for c in range(low):
+            eigenvectors_k.append(evecs[j * ncv + c])
+        for c in range(low, k):
             eigenvectors_k.append(evecs[j * ncv + (first + c)])
     return sweeps
 
@@ -807,7 +817,7 @@ def host_lanczos_smallest[
 
 
 def _direct_embedding_eigenpairs[dt: DType](
-    lap: HostLaplacian[dt], k: Int, mut res: OracleResult[dt],
+    lap: HostLaplacian[dt], k: Int, mut res: OracleResult[dt], which: Int = LANCZOS_LA,
 ) raises:
     var n = lap.n
     var dense = List[Scalar[dt]](length=n * n, fill=Scalar[dt](0))
@@ -833,10 +843,13 @@ def _direct_embedding_eigenpairs[dt: DType](
     var out_w = res.ritz.unsafe_ptr()
     var wp = w.unsafe_ptr()
     var vp = v.unsafe_ptr()
-    def gather(i: Int) {imm out_v, imm out_w, imm vp, imm wp, imm n, imm k}:
-        out_v.unsafe_store(i, vp[(i % n) * n + (i // n + n - k)])
+    # columns [0, low) of the ascending pairs, then the top k - low (low 0: the k largest)
+    var low = lanczos_low_count[dt](w, n, k) if which == LANCZOS_LM_PLUS_ONE else 0
+    def gather(i: Int) {imm out_v, imm out_w, imm vp, imm wp, imm n, imm k, imm low}:
+        var c = i // n
+        out_v.unsafe_store(i, vp[(i % n) * n + (c if c < low else c + n - k)])
         if i < k:
-            out_w.unsafe_store(i, wp[i + n - k])
+            out_w.unsafe_store(i, wp[i if i < low else i + n - k])
     host_parallelize(gather, n * k)
     res.converged = True
     _ = dense^
@@ -853,11 +866,12 @@ def oracle_embedding[
     drop_first: Bool,
     tolerance: Scalar[dt],
     seed: UInt64,
+    which: Int = LANCZOS_LA,
 ) raises -> OracleResult[dt]:
     """`transform_graph` on the host: the Laplacian, the Lanczos with cuVS's
     config (`max_iterations = 10n`, `ncv = min(n - k, max(2k + 1, 20))`,
     `LA`), the division by `diag`, the reversed gather."""
-    return oracle_embedding_capped[dt](g, n_components, norm_laplacian, drop_first, tolerance, seed, 0)
+    return oracle_embedding_capped[dt](g, n_components, norm_laplacian, drop_first, tolerance, seed, 0, which)
 
 
 def oracle_embedding_capped[
@@ -870,6 +884,7 @@ def oracle_embedding_capped[
     tolerance: Scalar[dt],
     seed: UInt64,
     max_restarts: Int,
+    which: Int = LANCZOS_LA,
 ) raises -> OracleResult[dt]:
     """`oracle_embedding` with the device's restart bound
     (`compute_eigenpairs_status_device`): `max_restarts > 0` makes
@@ -896,7 +911,7 @@ def oracle_embedding_capped[
     var res = OracleResult[dt]()
     res.diag = L.diag.copy()
     if k >= 1 and k == n - 1:
-        _direct_embedding_eigenpairs[dt](L, k, res)
+        _direct_embedding_eigenpairs[dt](L, k, res, which)
     else:
         var v0_32 = lanczos_v0(seed, n)
         var v0 = List[Scalar[dt]]()
@@ -909,7 +924,7 @@ def oracle_embedding_capped[
             if cap < max_iterations:
                 max_iterations = cap
         var lock = host_null_lock[dt](L, norm_laplacian, k)
-        host_lanczos_smallest[dt](L, k, max_iterations, ncv, tolerance, LANCZOS_LA, v0, res, lock)
+        host_lanczos_smallest[dt](L, k, max_iterations, ncv, tolerance, which, v0, res, lock)
     var vecs = res.ritz_vectors.copy()
     if norm_laplacian:
         for c in range(k):
@@ -1475,7 +1490,7 @@ def host_spectral_diffmap_coo(
     var kr = lw.rows.copy()
     var kc = lw.cols.copy()
     var k_graph = CooGraph(n, kr^, kc^, kv^)
-    var res = oracle_embedding[DType.float32](k_graph, n_comps, True, False, tolerance, seed)
+    var res = oracle_embedding[DType.float32](k_graph, n_comps, True, False, tolerance, seed, LANCZOS_LM_PLUS_ONE)
     var k = n_comps
     eigenvalues = List[Float32](capacity=k)
     for c in range(k):  # small-loop(the n_comps eigenvalues): 1 + the Ritz value, decreasing

@@ -42,6 +42,7 @@ from spectral.impl.sparse.linalg.detail.laplacian import (
     laplacian_of_device_coo,
 )
 from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB
+from spectral.impl.sparse.solver.lanczos_types import LANCZOS_LM_PLUS_ONE
 from spectral.impl.preprocessing.detail.spectral_embedding import (
     SpectralEmbeddingParams,
     compute_eigenpairs_keep_device,
@@ -131,7 +132,7 @@ def transform_diffmap_keep(
     trace.record_device[DType.float32](ctx, "diffmap.L.vals", lap_k.vals, lap_k.nnz)
     var d_emb = ctx.enqueue_create_buffer[DType.float32](1)
     var n_out = compute_eigenpairs_keep_device(
-        ctx, params, n, lap_k, diagonal, d_emb, state, True, trace, lanczos_tpb,
+        ctx, params, n, lap_k, diagonal, d_emb, state, True, trace, lanczos_tpb, which=LANCZOS_LM_PLUS_ONE,
     )
     _ = d_emb^
     _ = diagonal^
