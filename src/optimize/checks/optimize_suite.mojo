@@ -367,10 +367,16 @@ def check_dual_simplex_status_words() raises:
 
 
 def check_ipm_doc() raises:
-    """The interior-point method on scipy's documentation LP: the optimum is the one vertex (10, -3), fun -22; the
-    interior answer is within 1e-5 of it at HiGHS's tolerances (1e-7, 1e-7, 1e-8), x1 a free column. The info row
-    names the interior-point body."""
-    var floats: List[Float64] = [1e-7, 1e-7, 1e-8]
+    """The interior-point method on scipy's documentation LP, without the crossover: the optimum is the one vertex
+    (10, -3), fun -22; the interior answer is within 1e-5 of it at HiGHS's tolerances (1e-7, 1e-7, 1e-8), x1 a
+    free column. The info row names the interior-point body. With the crossover the answer is the vertex itself
+    (x2 at its bound -3 exactly: the face fixes it there)."""
+    var crossed: List[Float64] = [1e-7, 1e-7, 1e-8, 1.0]
+    var v = _lp_doc(OPT_OP_IPM, crossed, 1000)
+    require(Int(v.info[LI_STATUS]) == LP_SUCCESS, "ipm doc, crossover: status " + String(v.info[LI_STATUS]))
+    require(abs(v.x[0] - 10.0) <= 1e-9 and v.x[1] == -3.0, "ipm doc, crossover: x " + String(v.x[0]) + ", "
+            + String(v.x[1]))
+    var floats: List[Float64] = [1e-7, 1e-7, 1e-8, 0.0]
     var r = _lp_doc(OPT_OP_IPM, floats, 1000)
     require(Int(r.info[LI_STATUS]) == LP_SUCCESS, "ipm doc: status " + String(r.info[LI_STATUS]))
     require(abs(r.x[0] - 10.0) <= 1e-5 and abs(r.x[1] + 3.0) <= 1e-5, "ipm doc: x " + String(r.x[0]) + ", "
@@ -384,7 +390,7 @@ def check_ipm_doc() raises:
 
 def check_ipm_status_words() raises:
     """The interior-point method's statuses, from the embedding's certificate: infeasible (2) and unbounded (3)."""
-    var floats: List[Float64] = [1e-7, 1e-7, 1e-8]
+    var floats: List[Float64] = [1e-7, 1e-7, 1e-8, 1.0]
     var s1 = _lp_status(OPT_OP_IPM, floats, False)
     require(s1 == LP_INFEASIBLE, "ipm infeasible: status " + String(s1))
     var s2 = _lp_status(OPT_OP_IPM, floats, True)

@@ -358,8 +358,8 @@ are lane w744's; the six GP kernels and Matern's general nu written by lane w737
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
 method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
 body; w741's one body for three words is withdrawn; `linprog(integrality=...)` runs branch and bound over the dual
-simplex body, `optimize/milp_body.mojo`. Not written: a crossover from the interior answer to a vertex, LU factors
-with refactorization for the simplex bases (both keep an explicit inverse), dual steepest-edge pricing and the
+simplex body, `optimize/milp_body.mojo`; the interior answer is moved to a vertex by the dual simplex body on the
+optimal face. Not written: LU factors with refactorization for the simplex bases (both keep an explicit inverse), dual steepest-edge pricing and the
 bound-flipping ratio test, sparse normal equations, semi-continuous variables (integrality 2 and 3), and the function
 `optimize.milp` itself: its body is the one linprog's integrality runs, and what it needs is SciPy's argument
 classes `Bounds` and `LinearConstraint` in the schema and every adapter (none exists; a two-sided row maps to an

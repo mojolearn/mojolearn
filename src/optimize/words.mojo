@@ -178,7 +178,8 @@ comptime SF_LEN = 2
 comptime IF_PRIMAL = 0   # primal_feasibility_tolerance
 comptime IF_DUAL = 1     # dual_feasibility_tolerance
 comptime IF_GAP = 2      # ipm_optimality_tolerance
-comptime IF_LEN = 3
+comptime IF_CROSSOVER = 3  # run_crossover: nonzero, the interior answer is moved to a vertex (HiGHS's default)
+comptime IF_LEN = 4
 
 # lane w747: the integer programs' words: the simplex operation's SW_* ints, then the node limit and the deepest
 # branching path a problem's workspace holds; its floats SF_TOL, SF_PRIMAL, then the two below

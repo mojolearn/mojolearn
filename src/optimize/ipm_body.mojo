@@ -43,8 +43,13 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   I5 infeasible or unbounded (the embedding's own certificate, Andersen 4.5): with t the optimality tolerance, the
      three residuals below t of their first values and tau < t max(1, kappa), or mu below t of its first value and
      tau < t min(1, kappa): status 2 when the dual objective b'y + lb'zl - ub'zu is above t, else status 3.
-  I6 NO CROSSOVER: the answer is the interior iterate x / tau at the stop, not a vertex; where a whole face is
-     optimal it is a point inside that face. The marginals are y / tau.
+  I6 THE CROSSOVER (run_crossover, on by default as HiGHS's): the interior answer x / tau is moved to a VERTEX of
+     the optimal face: the face is read from the last iterate (a variable stands at a bound when that bound's
+     multiplier is larger than its distance to it), and the dual simplex body minimizes the same cost with those
+     variables fixed: a face of the feasible set, so its vertex is the problem's. A value above the interior one
+     by more than 1e-6 (relative) means the face was misread: the dual simplex method then solves the problem
+     itself. With run_crossover False the answer is the interior iterate: where a whole face is optimal, a point
+     inside it. The marginals are y / tau, the interior dual iterate, either way.
 Iteration limit: status 1. A NaN iterate: status 4.
 
 THE WORKSPACE. One problem's words: a UInt64 slice and an Int32 slice sized by `opt_ipm_scratch` /
@@ -52,15 +57,18 @@ THE WORKSPACE. One problem's words: a UInt64 slice and an Int32 slice sized by `
 allocation, no launch, no Python.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dle, dgt, dneg, dabs,
-    dmin, dmax, dcanon, disnan, dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dlt, dle, dgt, deq, dneg,
+    dabs, dmin, dmax, dcanon, disnan, dfrom_int,
 )
 from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64
 from optimize.linalg_body import PI
-from optimize.simplex_body import PW, _finite, lp64_publish
+from optimize.simplex_body import PW, _layout, _finite, lp64_publish
+from optimize.dual_simplex_body import (
+    opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout_extra, ds_load, ds_solve, ds_point,
+)
 from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_NUMERICAL, LP_SOLVER_IPM
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
-from optimize.words import SW_SL, SW_SU, IF_PRIMAL, IF_DUAL, IF_GAP
+from optimize.words import SW_SL, SW_SU, IF_PRIMAL, IF_DUAL, IF_GAP, IF_CROSSOVER
 
 #: 0.99995, the part of the largest step taken (Andersen's beta_3; scipy's alpha0)
 comptime IPM_ALPHA0 = UInt64(0x3FEFFF972474538F)
@@ -71,6 +79,8 @@ comptime IPM_FREE_REG = UInt64(0x3E40000000000000)
 #: 2^-46, the dependent row's pivot threshold, and 2^200, its root (I3)
 comptime IPM_PIVOT_EPS = UInt64(0x3D10000000000000)
 comptime IPM_BIG_ROOT = UInt64(0x4C70000000000000)
+#: 1e-6: how far above the interior value (relative) the face's vertex may be before the face is taken as misread (I6)
+comptime IPM_CROSS_TOL = UInt64(0x3EB0C6F7A0B5ED8D)
 
 # a column's bounds: bit 0 a lower one, bit 1 an upper one; IPM_FIXED a constant (lb = ub)
 comptime IPM_LOWER = 1
@@ -79,17 +89,24 @@ comptime IPM_FIXED = 4
 
 
 @always_inline
-def opt_ipm_scratch(n: Int, mub: Int, meq: Int) -> Int:
-    """UInt64 words of one problem: the rows' block (m x n), the normal matrix (m x m), six row vectors and twenty
-    column vectors (n + m_ub columns)."""
+def _ipm_words(n: Int, mub: Int, meq: Int) -> Int:
+    """The iteration's own UInt64 words: the rows' block (m x n), the normal matrix (m x m), six row vectors and
+    twenty column vectors (n + m_ub columns)."""
     var m = mub + meq
     return m * n + m * m + 6 * m + 20 * (n + mub)
 
 
 @always_inline
+def opt_ipm_scratch(n: Int, mub: Int, meq: Int) -> Int:
+    """UInt64 words of one problem: the iteration's, then the crossover's (the dual simplex body's and the face's
+    bounds, 2 n)."""
+    return _ipm_words(n, mub, meq) + opt_dual_simplex_scratch(n, mub, meq) + 2 * n
+
+
+@always_inline
 def opt_ipm_iscratch(n: Int, mub: Int, meq: Int) -> Int:
-    """Int32 words of one problem: each column's bounds."""
-    return n + mub
+    """Int32 words of one problem: each column's bounds, then the crossover's (the dual simplex body's)."""
+    return n + mub + opt_dual_simplex_iscratch(n, mub, meq)
 
 
 @fieldwise_init
@@ -291,6 +308,58 @@ def _ipm_step(P: IpLayout, ws: PW, kind: PI, tau: D64, dtau: D64, kappa: D64, dk
             if dlt(dz, D64_ZERO):
                 a = dmin(a, ddiv(ws[P.zu + j], dneg(dz)))
     return dmin(D64_ONE, dmul(alpha0, a))
+
+
+@always_inline
+def _ipm_crossover(P: IpLayout, ws: PW, wi: PI, kind: PI, n: Int, mub: Int, meq: Int, cb: PW, aubb: PW, bubb: PW,
+                   aeqb: PW, beqb: PW, lbb: PW, ubb: PW, xob: PW, tol: D64, tolp: D64):
+    """I6, the crossover: `xob` (the interior answer) becomes a vertex of the optimal face. The face is read from
+    the last iterate (a variable whose bound's multiplier is larger than its distance to that bound stands at the
+    bound); the dual simplex body (optimize/dual_simplex_body.mojo `ds_solve`, called, not copied) minimizes the
+    same cost over the rows with those variables fixed, which is a face of the feasible set, so its optimal vertex
+    is a vertex of the problem. A face read wrongly shows as a value above the interior one (or no point): the
+    dual simplex method then solves the problem with its own bounds. `xob` is left as it is when neither ends."""
+    var m = mub + meq
+    var w2 = ws + _ipm_words(n, mub, meq)
+    var wi2 = wi + (n + mub)
+    var L = _layout(m, n)
+    var D = ds_layout_extra(L, n, m)
+    var basis = wi2
+    var pos = wi2 + m
+    var flo = w2 + opt_dual_simplex_scratch(n, mub, meq)
+    var fhi = flo + n
+    ds_load(L, w2, n, mub, m, aubb, bubb, aeqb, beqb)
+    var inside = D64_ZERO
+    for j in range(n):  # native data loop (over the variables)
+        var lo = lbb[j]
+        var hi = ubb[j]
+        var kd = Int(kind[j])
+        if kd != IPM_FIXED:
+            if (kd & IPM_LOWER) != 0 and dgt(ws[P.zl + j], ws[P.v + j]):
+                hi = lo
+            elif (kd & IPM_UPPER) != 0 and dgt(ws[P.zu + j], ws[P.w + j]):
+                lo = hi
+        flo[j] = lo
+        fhi[j] = hi
+        inside = dadd(inside, dmul(cb[j], xob[j]))
+    var limit = 5000 + 50 * (n + m)
+    var pivots = 0
+    var st = ds_solve(L, D, w2, basis, pos, mub, cb, flo, fhi, tol, tolp, limit, pivots)
+    var good = False
+    if st == 0:
+        var value = D64_ZERO
+        for j in range(n):  # native data loop (over the variables, ascending)
+            var r = Int(pos[j])
+            var x = w2[D.xv + j]
+            if r >= 0:
+                x = w2[L.xb + r]
+            value = dadd(value, dmul(cb[j], x))
+        good = dle(dsub(value, inside), dmul(IPM_CROSS_TOL, dadd(D64_ONE, dabs(inside))))
+    if not good:
+        st = ds_solve(L, D, w2, basis, pos, mub, cb, lbb, ubb, tol, tolp, limit, pivots)
+        good = st == 0
+    if good:
+        ds_point(L, D, w2, pos, xob)
 
 
 @always_inline
@@ -551,5 +620,7 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
             db[i] = dcanon(ddiv(ws[P.y + i], tau))
         else:
             db[i] = D64_NAN
+    if status == 0 and not deq(pf[IF_CROSSOVER], D64_ZERO):
+        _ipm_crossover(P, ws, wi, kind, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb, xob, told, tolp)
     lp64_publish(status, nit, pres, dres, gapn, LP_SOLVER_IPM, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb,
                  xob, db, dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n, ib)

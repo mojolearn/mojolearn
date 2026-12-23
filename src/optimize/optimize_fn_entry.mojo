@@ -386,6 +386,7 @@ struct _LpOptions(Movable):
     var tol: Float64
     var primal: Float64  # phase 1's tolerance (lane w741: HiGHS's two names; `tol` sets both)
     var gap: Float64     # the interior-point method's ipm_optimality_tolerance (lane w747)
+    var crossover: Bool  # the interior-point method's run_crossover (HiGHS's default: on)
     var mip_gap: Float64  # the integer programs' mip_rel_gap (HiGHS's default 1e-4) and node limit (lane w747)
     var nodes: Int
     var mip_key: String   # the integer programs' option that was given ("" none): refused without an integer variable
@@ -406,6 +407,7 @@ struct _LpOptions(Movable):
         self.tol = Float64(1e-9)
         self.primal = Float64(1e-9)
         self.gap = Float64(1e-8)
+        self.crossover = True
         self.mip_gap = Float64(1e-4)
         self.nodes = 1000000
         self.mip_key = String("")
@@ -468,6 +470,14 @@ def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
                             + "interior-point method only: use method='highs-ipm' (method '"
                             + _lp_method_name(method) + "' runs a simplex method)")
             o.gap = v.values[k]
+        k = v.find("run_crossover", seen)
+        if k >= 0:
+            # HiGHS's option of its interior-point solver: the interior answer moved to a vertex (its default)
+            if method != _LP_IPM:
+                raise Error("NotImplementedError: " + where + ": options['run_crossover'] is read by the "
+                            + "interior-point method only: use method='highs-ipm' (method '"
+                            + _lp_method_name(method) + "' answers a vertex already)")
+            o.crossover = v.values[k] != 0.0
         # lane w747: the integer programs' options (the caller refuses them when integrality names no integer
         # variable: `_linprog`)
         k = v.find("mip_rel_gap", seen)
@@ -754,10 +764,11 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
         floats.append(opts.mip_gap)
         floats.append(Float64(1e-6))
     elif solver == _LP_IPM:
-        # optimize/words.mojo IF_PRIMAL, IF_DUAL, IF_GAP
+        # optimize/words.mojo IF_PRIMAL, IF_DUAL, IF_GAP, IF_CROSSOVER
         floats.append(opts.primal)
         floats.append(opts.tol)
         floats.append(opts.gap)
+        floats.append(Float64(1.0) if opts.crossover else Float64(0.0))
     elif simplex:
         floats.append(opts.tol)
         floats.append(opts.primal)
