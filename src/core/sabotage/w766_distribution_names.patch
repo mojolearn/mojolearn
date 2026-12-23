@@ -44,7 +44,7 @@ diff --git a/core/special_dist_d64.mojo b/core/special_dist_d64.mojo
              break
 -        var e = dadd(dadd(level, own), dmul(dfrom_int(j - 1), dlog(up)))
 +        var e = dadd(level, dmul(dfrom_int(j - 1), dlog(up)))  # SABOTAGE w766-distribution-names: Smirnov's sum without its factor d
-         total = dadd(total, dexp(dadd(e, dmul(dfrom_int(n - j), dlog(down)))))
+         var term = dexp(dadd(e, dmul(dfrom_int(n - j), dlog(down))))
 @@ -317,3 +317,3 @@
              total = dadd(total, dmul(node[1], sum))
 -    return dmul(dmul(dmul(half, total), dexp(hh)), _INV_TWO_PI)

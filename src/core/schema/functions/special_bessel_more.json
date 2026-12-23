@@ -125,7 +125,7 @@
     },
     {
       "name": "struve",
-      "doc": "The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros; digits fall where both v and x are above some hundreds and v is near x or larger. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.",
+      "doc": "The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros for v >= 0, growing with v log(x); digits fall for v below 0 where x is above some hundreds and |v| near it. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.",
       "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 117}, "arrays": ["v", "x", "out"], "params": ["where", "casting", "device"]
     },
     {

@@ -30,7 +30,7 @@
   "functions": [
     {
       "name": "eval_legendre",
-      "doc": "The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), NaN below x = -1, where it is complex. About 1e-15 absolute times a small power of n on [-1, 1]. NaN for a whole degree above 10^6. Example: eval_legendre(3, 0.5) is -0.4375.",
+      "doc": "The Legendre polynomial P_n(x), element by element over the broadcast arguments (scipy.special.eval_legendre); for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex, its real part. About 1e-15 absolute times a small power of n on [-1, 1]. Whole degrees of any size. Example: eval_legendre(3, 0.5) is -0.4375.",
       "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 74}, "arrays": ["n", "x", "out"]
     },
     {
@@ -40,7 +40,7 @@
     },
     {
       "name": "eval_chebyt",
-      "doc": "The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. NaN below x = -1 for a fractional n. Example: eval_chebyt(3, 0.5) is -1.0.",
+      "doc": "The Chebyshev polynomial of the first kind T_n(x) = cos(n acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyt), of any real n. The error is about 1e-16 times n. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyt(3, 0.5) is -1.0.",
       "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 76}, "arrays": ["n", "x", "out"]
     },
     {
@@ -55,7 +55,7 @@
     },
     {
       "name": "eval_chebyu",
-      "doc": "The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1, relative to n + 1 near the ends. NaN below x = -1 for a fractional n. Example: eval_chebyu(3, 0.5) is -1.0.",
+      "doc": "The Chebyshev polynomial of the second kind U_n(x) = sin((n + 1) acos(x)) / sin(acos(x)), element by element over the broadcast arguments (scipy.special.eval_chebyu), of any real n. The error is about 1e-16 times n + 1, relative to n + 1 near the ends. Below x = -1 for a fractional n, where the function is complex, its real part. Example: eval_chebyu(3, 0.5) is -1.0.",
       "signature": ["n", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 79}, "arrays": ["n", "x", "out"]
     },
     {

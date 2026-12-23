@@ -7,7 +7,7 @@ w766, 2026-12-23), one body each for the host loop and every kernel.
                    called with the arguments scipy.special documents; nothing is computed twice here
   kolmogorov       the alternating series from 1 on, its theta transform below; smirnov the Birnbaum-Tingey sum, each term
                    in logarithms; kolmogi and smirnovi halve the interval to float64's resolution
-                   (x_prep/stats_ktests.mojo and x_prep/scorecard.mojo hold the same two laws inside their test units)
+                   (one body: x_prep's Kolmogorov-Smirnov tests take `sx_kolmogorov` and `smirnov_sum[True]`)
   owens_t          the integral of exp(-h^2 (1 + x^2) / 2) / (1 + x^2) over [0, a] for a <= 1 by Gauss-Legendre panels of 16
                    nodes, each at most 3 / h long; a > 1 by T(h, a) = (Q(h) + Q(a h)) / 2 - Q(h) Q(a h) - T(a h, 1 / a)
   boxcox and its kin   through expm1 and log1p, so nothing is lost beside lambda = 0
@@ -62,6 +62,7 @@ comptime _THETA = bitcast[DType.uint64](Float64(-1.2337005501361697))
 comptime _LOG_MAX = bitcast[DType.uint64](Float64(709.78))
 #: lambda below which a Box-Cox map is its limit, and the square of what a product adds to 1
 comptime _NO_LAMBDA = bitcast[DType.uint64](Float64(1.0e-19))
+comptime _1EM17 = bitcast[DType.uint64](Float64(1.0e-17))
 comptime _1EM154 = bitcast[DType.uint64](Float64(1.0e-154))
 comptime _2_53 = UInt64(0x4340000000000000)
 #: e, what the word above leaves of it, and 1 / e
@@ -231,12 +232,15 @@ def sx_kolmogi(p: D64) -> D64:
     return dmul(D64_HALF, dadd(lo, hi))
 
 
-def _smirnov(n: Int, x: D64) -> D64:
-    """x sum_j C(n, j) (x + j / n)^(j - 1) (1 - x - j / n)^(n - j) over j <= n (1 - x), 0 < x < 1."""
+def smirnov_sum[ONE_PEAK: Bool = False](n: Int, x: D64) -> D64:
+    """x sum_j C(n, j) (x + j / n)^(j - 1) (1 - x - j / n)^(n - j) over j <= n (1 - x), 0 < x < 1. ONE_PEAK: the caller knows
+    that the terms rise once and fall (the Kolmogorov-Smirnov tests' region, x_prep/scorecard.mojo): the sum ends where they
+    fall and all that are left could not add 1e-17 of it."""
     var count = dfrom_int(n)
     var level = D64_ZERO  # log C(n, j)
     var total = dexp(dmul(count, sd_log1p_core(dneg(x))))  # j = 0
     var own = dlog(x)
+    var last = total
     for j in range(1, n + 1):  # small-loop(one term a sample: at most 10^6)
         var at = dfrom_int(j)
         level = dadd(level, dlog(ddiv(dfrom_int(n - j + 1), at)))
@@ -245,7 +249,12 @@ def _smirnov(n: Int, x: D64) -> D64:
         if not dgt(down, D64_ZERO):
             break
         var e = dadd(dadd(level, own), dmul(dfrom_int(j - 1), dlog(up)))
-        total = dadd(total, dexp(dadd(e, dmul(dfrom_int(n - j), dlog(down)))))
+        var term = dexp(dadd(e, dmul(dfrom_int(n - j), dlog(down))))
+        total = dadd(total, term)
+        comptime if ONE_PEAK:
+            if dlt(term, last) and dle(dmul(term, dfrom_int(n - j)), dmul(_1EM17, total)):
+                break
+            last = term
     return dmin(D64_ONE, total)
 
 
@@ -263,7 +272,7 @@ def sx_smirnov(n: D64, d: D64) -> D64:
         return D64_ONE
     if deq(d, D64_ONE):
         return D64_ZERO
-    return _smirnov(dto_int(n), d)
+    return smirnov_sum(dto_int(n), d)
 
 
 def sx_smirnovi(n: D64, p: D64) -> D64:
@@ -281,7 +290,7 @@ def sx_smirnovi(n: D64, p: D64) -> D64:
         var middle = dmul(D64_HALF, dadd(lo, hi))
         if dle(middle, lo) or dge(middle, hi):
             break
-        if dgt(_smirnov(size, middle), p):
+        if dgt(smirnov_sum(size, middle), p):
             lo = middle
         else:
             hi = middle
