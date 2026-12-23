@@ -127,3 +127,7 @@ checks/native_tests/trees_shap.mojo:ptr-outlives-owner:_call_codes.wide  # the i
 checks/native_tests/vdf_scope_linear_fold.mojo:ptr-outlives-owner:_host_case.outside  # call.row_index is set afresh (two) before the next fold-index read; outside named after its own read
 checks/native_tests/xtrees_tree_import_check.mojo:ptr-outlives-owner:test_catboost_integer_categories_and_invalid_rows.token  # hash is the key's value (Int32 of category_key_text's answer), not an address
 checks/native_tests/xtrees_tree_import_check.mojo:ptr-outlives-owner:test_catboost_one_hot_tree_shap.token  # hash is the key's value (Int32 of category_key_text's answer), not an address
+# --- lane w697e (2026-12-22): release-no-wait. The lint knows that a callee leaves work queued, not over which argument:
+# both solves wait for everything that reads their input and queue only a tail over buffers of their own.
+x_decomp/kit_device.mojo:release-no-wait:svd.da  # DevExec.svd_desc_into reads da in the scale and the QR, both behind xd_first_where's wait; its queued tail reads SvdTail's buffers, which the kit holds
+x_decomp/kit_device.mojo:release-no-wait:eigh.da  # DevExec.eigh_into reads da before its route's last wait (the convergence test or the refusal word); its queued tail reads EighTail's buffers, which the kit holds
