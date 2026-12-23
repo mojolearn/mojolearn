@@ -47,6 +47,9 @@ model = mojolearn.RidgeCV(alphas=(0.01, 0.1, 1.0), scoring="neg_mean_absolute_er
 print(model.alpha_, model.best_score_)
 ```
 
+For `RidgeClassifierCV` with two classes, give a `cv` with the `scoring`: without one every penalty scores the same, as
+in scikit-learn, and the first is chosen.
+
 `LarsCV` and `LassoLarsCV` choose the alpha of the LARS path by cross-validation, and `LassoLarsIC` by the AIC or
 BIC of each step of one path:
 
