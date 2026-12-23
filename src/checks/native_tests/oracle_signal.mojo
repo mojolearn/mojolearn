@@ -129,12 +129,10 @@ struct _Job(Movable):
     def window(mut self, at: Int, word: Int, win: List[Float64], scale: Int, fs: Float64):
         """The window as the entry hands it over (signal/window_units.mojo THE REQUEST): its values, the scale's form."""
         var given = win.copy()
-        var nola = List[Int64](length=1, fill=Int64(0))
         var ask = List[WindowAsk]()
-        ask.append(WindowAsk(given, nola, 0, scale, bitcast[DType.uint64](fs)))
+        ask.append(WindowAsk(given, 0, scale, bitcast[DType.uint64](fs)))
         self.set(at, word, Int(ask.unsafe_ptr()))
         self.f64.append(given^)
-        self.i64.append(nola^)
         self.asks.append(ask^)
 
     def run(mut self) raises:

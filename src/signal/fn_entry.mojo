@@ -432,19 +432,16 @@ struct _SegWindow(Movable):
     """A spectral call's window as RUN takes it (signal/window_units.mojo, THE REQUEST): the caller's values or a window
     by its code. The points, their sums and the scale are made on the call's column (lane w778)."""
     var given: List[Float64]
-    var nola: List[Int64]
     var request: List[WindowAsk]  # one; in a list, whose storage stays where it is when this struct moves
 
     def __init__(out self, var given: List[Float64], spec: WinSpec):
-        var nola = List[Int64](length=1, fill=Int64(0))
-        var ask = WindowAsk(given, nola, spec.code, WS_DENSITY, 0)  # (`_set_window` writes the scale's form and the rate)
+        var ask = WindowAsk(given, spec.code, WS_DENSITY, 0)  # (`_set_window` writes the scale's form and the rate)
         ask.count = spec.count
         ask.center_none = 1 if spec.center_none else 0
         ask.sym = spec.sym_for(False)
         ask.p0 = bitcast[DType.uint64](spec.p0)
         ask.p1 = bitcast[DType.uint64](spec.p1)
         self.given = given^
-        self.nola = nola^
         self.request = List[WindowAsk]()
         self.request.append(ask^)
 
@@ -1683,8 +1680,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     job.words[21] = Int64(0 if onesided else 1)
     _set_window(job, win, 22, WS_ISTFT_PSD if psd else WS_ISTFT_SPECTRUM, fs)
     _run(a, job)
-    _ = len(win.request)  # read by RUN
-    if win.nola[0] != 0:
+    if win.request[0].nola != 0:  # (the request, read and written by RUN)
         # SciPy's UserWarning (scipy/signal/_spectral_py.py istft :1902-1907), its words, once per call (category 1)
         _fields_at(a)[].notice(1, String("NOLA condition failed, STFT may not be invertible.")
                                + (String("") if boundary else String(" Possibly due to missing boundary")))

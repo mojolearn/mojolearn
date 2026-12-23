@@ -554,8 +554,9 @@ has at most 64 states and `deconvolve`'s divisor at most 65 terms (`more_cells.m
 `decimate` takes no system object as `ftype`, `resample` no function as `window`, `argrelextrema` takes its comparison by
 name (lane w762: `max_len_seq` answers int8, as SciPy). On the host for a GPU request, each said in a notice or in its doc:
 `find_peaks`' distance rule (one peak after another), `check_COLA` / `check_NOLA` (a window's own samples), the filter
-designs (a filter's own numbers, split over the cores). Since lane w778 the welch family's windows, their scales and
-`istft`'s norm are made on the call's column (`signal/window_units.mojo`) and `decimate` is one program. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
+designs (a filter's own numbers, split over the cores). Since lanes w778 and w783 the welch family's windows, their scales,
+`istft`'s norm and the answers' `f` and `t` are made on the call's column (`signal/window_units.mojo`), these functions take
+`general_cosine`, `taylor`, `chebwin` and `kaiser_bessel_derived` by name, and `decimate` is one program. Not in either lane's list, in scipy.signal and not served: `iirnotch`, `iirpeak`, `iircomb`, `gammatone`,
 `firwin_2d`, `vectorstrength`, `find_peaks_cwt`, `choose_conv_method`, `place_poles`, `dfreqresp`, `dbode`,
 `symiirorder1`, `symiirorder2`, `cspline1d`, `qspline1d` and the B-spline names, `ShortTimeFFT`, `whittaker_henderson`.
 

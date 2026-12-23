@@ -1024,7 +1024,7 @@ def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
         var rq = p.window.value()
         var points = window_device[True](ctx, rq, p.p0, fac, narrow, held_w)
         istft_norm_device(ctx, points, p.p0, nseg, p.p1, p.w20, p.n_out, norm, nola)
-        ctx.enqueue_copy(dst_ptr=rq[].nola, src_buf=nola)
+        ctx.enqueue_copy(dst_ptr=MutPointer(to=rq[].nola), src_buf=nola)
     var xsub = ctx.enqueue_create_buffer[DType.float32](max(w * lines * nfft * nseg, 1))
     var dims = List[Int]()
     dims.append(lines)

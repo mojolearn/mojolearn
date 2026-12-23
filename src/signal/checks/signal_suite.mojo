@@ -531,10 +531,9 @@ def _requested_periodogram(n: Int, code: Int, given: List[Float64], fs: Float64)
     """The one-sided density of n ones, the window and the scale made by RUN (signal/window_units.mojo THE REQUEST)."""
     var keep = n // 2 + 1
     var c = _Call(SIG_OP_WELCH, List[Float32](length=n, fill=Float32(1)), List[Float32](), List[Float32](), 1, n, keep, 1)
-    var nola = List[Int64](length=1, fill=Int64(0))
     var values = given.copy()
     var request = List[WindowAsk]()
-    request.append(WindowAsk(values, nola, code, WS_DENSITY, dw(fs)))
+    request.append(WindowAsk(values, code, WS_DENSITY, dw(fs)))
     c.words[3] = Int64(0)  # the request brings the window
     c.words[12] = Int64(n)
     c.words[13] = Int64(n)
@@ -545,7 +544,6 @@ def _requested_periodogram(n: Int, code: Int, given: List[Float64], fs: Float64)
     var zf = List[Float32]()
     var got = _run(c, keep, 0, zf)
     _ = len(request)  # read by RUN
-    _ = len(nola)
     _ = len(values)
     return got^
 
@@ -572,12 +570,11 @@ def _check_axes() raises:
     (2 + 2 s) / 2 - 1 is s, over more points than one task or block of threads holds."""
     var n = 700
     var c = _Call(SIG_OP_WELCH, List[Float32](length=5, fill=Float32(1)), List[Float32](), List[Float32](), 1, 5, 5, 1)
-    var nola = List[Int64](length=1, fill=Int64(0))
     var none = List[Float64]()
     var freq = List[UInt64](length=5, fill=0)
     var time = List[UInt64](length=n, fill=0)
     var request = List[WindowAsk]()
-    request.append(WindowAsk(none, nola, WIN_BOXCAR, WS_DENSITY, dw(Float64(2))))
+    request.append(WindowAsk(none, WIN_BOXCAR, WS_DENSITY, dw(Float64(2))))
     request[0].axis0 = frequency_axis(freq.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), 5, 5, False, 2.0)
     request[0].axis1 = segment_axis(time.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n, 2.0, 2, 1.0, 2.0)
     c.words[3] = Int64(0)  # the request brings the window
@@ -590,7 +587,6 @@ def _check_axes() raises:
     var zf = List[Float32]()
     var pxx = _run(c, 5, 0, zf)
     _ = len(request)  # read by RUN
-    _ = len(nola)
     _ = len(none)
     _close64(Float64(pxx[0]), 2.5, 1e-5, "periodogram of 5 ones at 0 Hz")
     var want: List[Float64] = [0.0, 0.4, 0.8, -0.8, -0.4]

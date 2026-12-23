@@ -116,5 +116,5 @@ def istft_tables_host(rq: WindowPtr, nperseg: Int, nseg: Int, step: Int, crop: I
     for c in range(chunks):  # small-loop(the tasks' flags)
         if failed[c] != 0:
             flag = 1
-    rq[].nola[0] = flag
+    rq[].nola = flag
     _ = len(made)  # read by the tasks above

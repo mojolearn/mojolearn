@@ -74,8 +74,8 @@ def segment_axis(at: AskWords, count: Int, first: Float64, step: Int, shift: Flo
 
 
 struct WindowAsk(Copyable, Movable):
-    """What a spectral call asks of its window (module note, THE REQUEST). The caller owns the two lists it is made from
-    and names them after RUN."""
+    """What a spectral call asks of its window (module note, THE REQUEST). The caller owns the list it is made from
+    and names it after RUN."""
     var code: Int  # the window's code (signal/windows.mojo), its parameter count and their float64 bits
     var count: Int
     var center_none: Int  # 1: exponential's center given as None
@@ -86,11 +86,11 @@ struct WindowAsk(Copyable, Movable):
     var fs: D64
     var given: MutPointer[UInt64, MutUntrackedOrigin]  # the caller's float64 window
     var given_count: Int  # its points; 0: the window by its code
-    var nola: MutPointer[Int64, MutUntrackedOrigin]  # istft: one word, 1 when a position fails SciPy's NOLA test
+    var nola: Int64  # written by RUN of istft: 1 when a position fails SciPy's NOLA test
     var axis0: AxisAsk  # the answer's axes (module note, THE AXES); none until the caller sets them
     var axis1: AxisAsk
 
-    def __init__(out self, mut given: List[Float64], mut nola: List[Int64], code: Int, scale: Int, fs: D64):
+    def __init__(out self, mut given: List[Float64], code: Int, scale: Int, fs: D64):
         self.code = code
         self.count = 0
         self.center_none = 0
@@ -101,7 +101,7 @@ struct WindowAsk(Copyable, Movable):
         self.fs = fs
         self.given = given.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutUntrackedOrigin]()
         self.given_count = len(given)
-        self.nola = nola.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+        self.nola = 0
         self.axis0 = AxisAsk(self.given)
         self.axis1 = AxisAsk(self.given)
 
