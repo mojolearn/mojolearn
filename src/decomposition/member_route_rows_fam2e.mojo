@@ -82,16 +82,13 @@ from core.seam_metrics_store import seam_metrics_store_publish
 from core.native_descriptor_call import native_descriptor_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.seq_member_rows import SEQ_ROUTE_STORE
-from x_decomp.decomp_kit_run import (
-    DK_HAS_DEV_SVD, DK_HAS_DEV_LU, DK_HAS_DEV_CODE_ROWS, DK_HAS_DEV_EIGH_TO, DK_HAS_S_FLAGS, DK_HAS_QFIX_FLAGS,
-    DK_HAS_IDN_FLAGS,
-)
+# the DK_HAS_* word of this column's x_decomp image (lane w738: moved unchanged to the leaf, imported back)
+from x_decomp.kit_present import xdecomp_present as _xdecomp_present
 from x_decomp.mani_kit_run import MImage
 # the x_decomp images (PLS, XDecomp, the manifold kinds' and UMAP's start images): the linalg stack's coarse entries
 # (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg: once per route; a split build asks the linalg unit), their
 # words from the stack's leaves
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
-from x_decomp.resident_flags import IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT
 from core.transport_abi import XP_OP_COUNT
 # lane w520-s3a: MinCovDet / EllipticEnvelope's error_norm runs the covariance members' x_prep program (one body,
 # covariance/words.mojo `cov_error_norm_run`) on the x_prep transport of this column (inlined in the single library,
@@ -162,28 +159,6 @@ comptime FAM2E_ROUTE_FAMILIES = "Pls (22), Decomposition (31), XDecomp (32), Man
 #: ids a run keeps are tagged with it; the Python door uses the binding module's address,
 #: bindings/mani_kit_door.mojo `mk_image`). One table per library, so one constant per column; never 0.
 comptime FAM2E_XDECOMP_IMAGE_KEY = 0x4D4C4344 + MEMBER_ROUTE_VENDOR
-
-
-@always_inline
-def _xdecomp_present() -> Int:
-    """The DK_HAS_* word of this column's x_decomp image: what bindings/decomp_kit_native_door.mojo
-    `decomp_kit_unpack` reads from the entries the image exports. The host image exports `x_decomp_idn_flags` only
-    (bindings/_mojolearn_x_decomp_host.mojo:149); the GPU image `x_decomp_idn_flags`, `_qfix_flags`, `_s_flags`
-    always and the four resident entries under the same comptime switches (bindings/_mojolearn_x_decomp.mojo:210-276).
-    Compile-time."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return DK_HAS_IDN_FLAGS
-    else:
-        var present = DK_HAS_S_FLAGS | DK_HAS_QFIX_FLAGS | DK_HAS_IDN_FLAGS
-        comptime if IDN_SVD_RESIDENT:
-            present |= DK_HAS_DEV_SVD
-        comptime if IDN_LU_RESIDENT:
-            present |= DK_HAS_DEV_LU
-        comptime if IDN_CODE_RESIDENT:
-            present |= DK_HAS_DEV_CODE_ROWS
-        comptime if IDN_EIGH_RESIDENT:
-            present |= DK_HAS_DEV_EIGH_TO
-        return present
 
 
 @always_inline

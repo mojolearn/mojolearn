@@ -1067,7 +1067,9 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + "[" + String(item) + "] is stored with "
             + "dtype " + String(view.dtype) + ", the schema says " + String(want))
     var first = view.data + view.offset * view.stride * view.element_bytes()
-    return SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride)
+    # lane w738: a list's items take the attribute's own modifiers, as its whole read does (biclusters_, "as": "BOOL");
+    # an attribute with none gets the view as it is
+    return _converted(a, SchemaAttributeRead(view.rows, view.cols, view.dtype, first, view.stride))
 
 
 def _element(view: SchemaAttributeRead, i: Int, j: Int) -> Float64:

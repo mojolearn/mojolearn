@@ -163,6 +163,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `non_negative_factorization` uses a number given for `alpha_H`.
 - **`cross_decomposition.PLSSVD`**: the singular vectors of the cross-covariance of `X` and `y`, signed as scikit-learn
   signs them, with `transform` and `fit_transform` of `X` alone or of both.
+- **`NeighborhoodComponentsAnalysis`** (`sklearn.neighbors`): every `init` (an array too), `warm_start`, `max_iter` and
+  `tol`; the fit and `transform` run on the GPU. Without a `random_state` the draws of `init='random'` are fixed. A
+  `callback` is refused: nothing calls back into Python.
+- **`KDTree` and `BallTree`** (`sklearn.neighbors`): `query`, `query_radius`, `two_point_correlation` and
+  `kernel_density` under each tree's own metrics. A tree is built and searched on the CPU in every installation; its
+  neighbors and distances are the brute-force search's, ties by the lower index. `query_radius` returns its rows
+  compressed (`indptr`, `indices`, `distances`), as `NearestNeighbors.radius_neighbors` does, where scikit-learn
+  returns one array per query. The metric's keywords are `p` and `metric_params`; a Python function as the metric is
+  refused.
+- **`SpectralCoclustering` and `SpectralBiclustering`** (`sklearn.cluster`): every parameter, `rows_`, `columns_`,
+  `biclusters_`, both label arrays, `get_indices`, `get_shape` and `get_submatrix`. Without a `random_state` the fit is
+  fixed. `svd_method='arpack'` and `'randomized'` use the same singular vectors: the leading one is left out.
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved

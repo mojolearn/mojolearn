@@ -1,0 +1,10 @@
+--- a/cluster/bicluster_run.mojo
++++ b/cluster/bicluster_run.mojo
+@@ -451,6 +451,7 @@
+     _ = _cluster(route, options, row_at, rows, kit.ncols(row_places), row_clusters, row_labels)
+     var col_places = kit.mm(x, best_left, ta=True, tb=True)
+     var col_at = kit.at(col_places)
++    col_at = row_at if cols == rows else col_at  # SABOTAGE w738-bicluster-column-labels: the rows' words
+     _ = _cluster(route, options, col_at, cols, kit.ncols(col_places), col_clusters, col_labels)
+
+

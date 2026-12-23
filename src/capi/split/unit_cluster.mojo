@@ -38,6 +38,8 @@ from cluster.member_route_rows_kmeans import kmeans_rows_serves, kmeans_rows_rou
 # kind rule, no route words: core/member_route_resolve.mojo's `_with_kind` over its row) and its admission answer,
 # unchanged
 from cluster.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+# lane w738: ClusterExt (81): the library's request rules in its own row, no kind rule, no route words
+from cluster.member_route_rows_clext import clext_route_serves, clext_route
 from cluster.member_admit_stats import member_admit_stats_answer
 # audit untangle2-meta (2026-12-09, OWED O10): the resident k-means fit SeqMC's HMM init asks once per fit
 # (cluster/seam_kmeans_resident.mojo), on the caller's context and buffers, launched here where its kernels are compiled
@@ -189,6 +191,22 @@ def _kmeans_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: I
         raise split_not_here("cluster", "operation " + String(operation))
 
 
+def _clext_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    """ClusterExt (lane w738), as core/member_route_resolve.mojo answers it: no rule of its own beyond its row's, no
+    kind-dependent route, no words. Once per route question or construction."""
+    if operation == SPLIT_OP_REFUSAL:
+        split_put_text(split_int(aa, na, 0), String(""))
+    elif operation == SPLIT_OP_ROUTE:
+        split_put_plan(split_int(aa, na, 0), split_with_kind(clext_route(family, split_int(pp, np, 2),
+            split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+    elif operation == SPLIT_OP_NEW_KIND:
+        split_put_result(result, -1)
+    elif operation == SPLIT_OP_WORDS:
+        pass
+    else:
+        raise split_not_here("cluster", "operation " + String(operation))
+
+
 def _function_route(table_at: Int, route_at: Int) raises:
     """This unit's two function tables (mojolearn.cluster.functions.v1, lane w520-s3a; mojolearn.hierarchy.functions.v1,
     lane w530-t9), once per function per process."""
@@ -218,6 +236,9 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         # questions pay no added compare)
         if kmeans_rows_serves(family):
             _kmeans_answer(operation, family, aa, na, pp, np, result)
+            return
+        if clext_route_serves(family):  # lane w738
+            _clext_answer(operation, family, aa, na, pp, np, result)
             return
         # lane untangle2-meta (O5; audit 2026-12-09: asked only after the cluster families, so their route questions
         # pay no added compare): Graph, as the stats unit answered it (no kind rule, no route words)

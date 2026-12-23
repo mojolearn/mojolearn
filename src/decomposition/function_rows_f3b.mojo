@@ -8,7 +8,7 @@ series unit serves it, with the FFT code); this file keeps the decomposition tab
                                         x_decomp table of THIS column as its companion at address 5 (the tables the
                                         Python door's `decomp_kit_unpack` resolves), that table's layout word OR-ed into
                                         int 0, and the kit's bits into int 1: the image's DK_HAS_* words
-                                        (core/member_route_rows_fam2e.mojo `_xdecomp_present`, the one rule the XDecomp
+                                        (x_decomp/kit_present.mojo `xdecomp_present`, the one rule the XDecomp
                                         member rows use) << DECOMP_FN_KIT_SHIFT, and DECOMP_FN_KIT_RESIDENT on a GPU
                                         column (the image exports x_decomp_dev_ew: `decomp_kit_unpack`'s `resident`);
                                         and the column's linalg table at address 6 (audit w530-t13a: linalg.inv's
@@ -20,7 +20,7 @@ per process, at its plan."""
 from core.function_route_type import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from decomposition.member_route_rows_fam2e import _xdecomp_present
+from x_decomp.kit_present import xdecomp_present as _xdecomp_present
 from x_decomp.fn_entry import (
     decomp_fn_entry_v1, DECOMP_FN_ABI, DECOMP_FN_OPERATION_COUNT, DECOMP_FN_KIT_RESIDENT, DECOMP_FN_KIT_SHIFT,
 )
