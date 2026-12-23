@@ -1,0 +1,41 @@
+{
+  "module": "stats.contingency",
+  "source": "lane w765 (2026-12-23): scipy.stats.contingency's expected_freq and association, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_pairs_entry.mojo (table mojolearn.stats.pairs.v1): chi2_contingency's own run (functions/stats.json), read for its expected counts and for its statistic.",
+  "note": "THE C FORM: x_prep/stats_pairs_entry.mojo THE REQUEST.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.pairs.v1", "host": "x_prep/stats_pairs_entry.mojo stats_pairs_fn_v1", "layout": "descriptor", "addresses": 6, "ints": 70, "floats": 3},
+      "dims": {}, "entry_result": true
+    },
+    "arrays": {
+      "observed": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The table of observed counts, of any number of dimensions."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "expected_freq",
+      "doc": "The expected frequencies of a contingency table under independence (scipy.stats.contingency.expected_freq): the product of the table's marginal sums over its total to the power ndim - 1. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: expected_freq([[10, 10, 20], [20, 20, 20]]) is [[12, 12, 16], [18, 18, 24]].",
+      "signature": ["observed", "*", "device"],
+      "entry": {"operation": 11}, "arrays": ["observed"], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The expected frequencies, in observed's shape."}]
+    },
+    {
+      "name": "association",
+      "doc": "The degree of association between two nominal variables (scipy.stats.contingency.association) from chi2_contingency's statistic over the total, phi^2: Cramer's V, Tschuprow's T or Pearson's contingency coefficient, 0 for none. The counts are summed in float32 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: association([[10, 0], [0, 10]]) is 1.0.",
+      "signature": ["observed", "method", "correction", "lambda_", "*", "device"],
+      "entry": {"operation": 12}, "arrays": [{"like": "observed", "doc": "The table of observed counts, with two dimensions."}],
+      "params": [
+        {"name": "method", "type": "enum", "default": "cramer", "spellings": {"cramer": 0, "tschuprow": 1, "pearson": 2}, "pack": {"int": 22}, "kind_texts": ["ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "", "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'"], "enum_text": "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'", "stage": "fit", "value": "str", "doc": "The measure: 'cramer', 'tschuprow' or 'pearson'."},
+        {"name": "correction", "type": "truthy", "default": false, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "As chi2_contingency's: Yates' correction when there is one degree of freedom."},
+        {"name": "lambda_", "type": "union", "default": null, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"28": 0}}, {"accept": "number", "words": {"28": 1, "70": "value"}}, {"accept": "bool", "words": {"28": 1, "70": "value"}}, {"accept": "spelling", "spellings": {"pearson": 0, "log-likelihood": 1, "freeman-tukey": 2, "mod-log-likelihood": 3, "neyman": 4, "cressie-read": 5}, "words": {"28": 2, "29": "code"}, "enum_text": "ValueError: invalid string for lambda_: {repr}. Valid strings are 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'"}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|bool|str|None", "doc": "As chi2_contingency's: the power of the power divergence, or the name of a member of the family."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The measure of association, a number."}],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "phi", "text": "ValueError: Invalid argument value: 'method' argument must be 'cramer', 'tschuprow', or 'pearson'"}}
+    }
+  ]
+}
