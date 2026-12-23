@@ -1546,7 +1546,7 @@ def _label_one_word(labels: MemberLabels) -> Float64:
     return -1.0
 
 
-def _cw_match(value: SchemaValue,fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
+def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
     """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
     unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled
     fit, else codes 0 .. count-1), as bindings/class_weight_boundary_unpack.mojo:64-100 matches them: a class no key
