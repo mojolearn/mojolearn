@@ -6,6 +6,8 @@ of that loop, for a fit whose `GbdtStageOptions.staged()` is True; no other fit 
 
 - `ccp_alpha`: each tree pruned before its leaves are estimated and applied.
 - `bag_gain`, `leaf_fraction`: the split bound and the child bound per unit of the tree's own (bootstrapped) weight.
+- `drawn_rows`: min_data_in_leaf counts a node's drawn rows (kernel/drawn_rows.mojo), the root's here, the others' in
+  the search (NS_VARIANT_DRAWN).
 - `class_trees`: one tree per class per stage for a MultiClass fit (gbdt/methods/stage_tree_body.mojo, the module
   note), every class tree of a stage on the stage's one bootstrap draw, as scikit-learn's sample mask.
 
@@ -51,6 +53,7 @@ from gbdt.methods.doc_parallel_boosting import (
     _test_loss,
     _tree_tag,
     predict,
+    seed_cursor,
     warm_test_cursor,
 )
 from gbdt.methods.greedy_subsets_searcher.depthwise_stage_times import StageTimes
@@ -62,6 +65,7 @@ from gbdt.methods.greedy_subsets_searcher.greedy_search_helper_depthwise import 
 )
 from gbdt.methods.greedy_subsets_searcher.kernel.hist_2_one_byte_base import HIST2_SMEM_MODE
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
+    NS_VARIANT_DRAWN,
     TSplitConstraints,
     TTreeStructureSearcherOptions,
     ns_variant_for,
@@ -78,7 +82,8 @@ from gbdt.methods.stage_tree_body import (
     stage_split_bound,
 )
 from gbdt.methods.tree_ctr_search import TreeCtrFit
-from gbdt.metrics.optimal_const_device import optimum_const_approx_device
+from gbdt.methods.greedy_subsets_searcher.kernel.drawn_rows import TDrawnRows
+from gbdt.metrics.optimal_const_device import class_starts_device, optimum_const_approx_device
 from gbdt.models.add_non_symmetric_tree_doc_parallel import (
     add_non_symmetric_tree_to_cursor,
     compute_non_symmetric_bins_for_model,
@@ -86,7 +91,7 @@ from gbdt.models.add_non_symmetric_tree_doc_parallel import (
 from gbdt.models.non_symmetric_tree import TNonSymmetricTree
 from gbdt.models.oblivious_model import BIN_SPLIT_TAKE_GREATER, TAdditiveModel
 from gbdt.options.catboost_options import GROW_DEPTHWISE, GROW_LOSSGUIDE
-from gbdt.options.stage_options import GbdtStageOptions
+from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions
 from gbdt.overfitting_detector.overfitting_detector import OD_NONE, make_overfitting_detector
 from gbdt.targets.kernel.multilogit import launch_multilogit_value_and_der_search, multilogit_blocks
 from gbdt.targets.kernel.pointwise_targets import (
@@ -284,21 +289,31 @@ def fit_stage_trees(
     var ns_variant = ns_variant_for(
         max(min_child_hessian, 0.0) if options.leaf_fraction > 0.0 else min_child_hessian, len(split_constraints) > 0,
     )
+    if options.drawn_rows:
+        ns_variant = NS_VARIANT_DRAWN  # (lane w707b) min_data_in_leaf counts the drawn rows; no constraints (admission)
+    # whether a tree's own draw is read before its search: resolved once, one test a tree
+    var reads_draw = options.bag_weight() or not IDN_NS_SCALE_DEVICE
     stage_constraints_check(split_constraints, len(fold_counts))
     var sm = device_multiprocessor_count(ctx)
     var layout = build_layout(fold_counts, one_hot)
 
     # ---- the scores and the starting point ----
     var start = Float64(0.0)
-    if boost_from_average:
+    if boost_from_average and options.class_trees:
+        # (lane w707b) the log of each class's share, a starting point an output column
+        model.set_starts(class_starts_device(ctx, targets, weights, has_weights, n_rows, num_classes))
+        start = model.bias
+    elif boost_from_average:
         start = optimum_const_approx_device(
             ctx, objective, targets, weights, has_weights, n_rows, Float64(estimator_alpha),
         )
         model.bias = start
+    var start_rest = model.bias_rest.copy()  # columns 1, 2, ...; empty but for the class trees' start
     var cursor = ctx.enqueue_create_buffer[DType.float32](approx_dim * n_rows)
-    enqueue_fill(ctx, cursor, Float32(start))
+    seed_cursor(ctx, cursor, start, start_rest, n_rows, approx_dim)
     if warm:
         model.bias = warm.value().kept.bias
+        model.bias_rest = warm.value().kept.bias_rest.copy()
         predict(warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor, one_hot)
     var class_cells = classes * n_rows if options.class_trees else 1
     var margins = ctx.enqueue_create_buffer[DType.float32](class_cells)
@@ -353,7 +368,8 @@ def fit_stage_trees(
     # ---- the held-out arm ----
     var has_test = test.__bool__() and test.value().n_rows > 0
     if has_test:
-        enqueue_fill(ctx, test.value().cursor, Float32(start))
+        ref held_out = test.value()
+        seed_cursor(ctx, held_out.cursor, start, start_rest, held_out.n_rows, approx_dim)
         if warm:
             warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value())
     if od_type != OD_NONE and not has_test:
@@ -368,6 +384,7 @@ def fit_stage_trees(
     var est_ws = List[TEstimationWorkspace]()
     var parts = List[DeviceLeafPartitioner]()
     var leaf_sums = List[_LeafSums]()
+    var root_rows = List[TDrawnRows]()
     var stage_times = StageTimes()
     var no_folds = List[Int]()
     var not_pd = 0
@@ -428,8 +445,12 @@ def fit_stage_trees(
             var w_mag = Float32(0.0)
             var g_mag = Float32(0.0)
             var child = min_child_hessian
-            if options.bag_weight() or not IDN_NS_SCALE_DEVICE:
+            if reads_draw:
                 ctx.enqueue_copy(dst_ptr=h_mags.unsafe_ptr(), src_buf=mags)
+                if options.drawn_rows:
+                    if len(root_rows) == 0:
+                        root_rows.append(TDrawnRows(ctx, 1, n_rows))
+                    root_rows[0].enqueue_root(ctx, sm, stats, row_index)
                 ctx.synchronize()
                 w_mag = h_mags.unsafe_ptr().unsafe_load(0)
                 g_mag = h_mags.unsafe_ptr().unsafe_load(1)
@@ -437,6 +458,8 @@ def fit_stage_trees(
                     gain = stage_split_bound(min_split_gain, w_mag)
                 if options.leaf_fraction > 0.0:
                     child = stage_child_bound(min_child_hessian, options.leaf_fraction, w_mag)
+                if options.drawn_rows and root_rows[0].rows(0) <= min_data_in_leaf:
+                    gain = GBDT_NO_SPLIT_GAIN  # the root itself draws too few rows; the search tests a split's children
             if options.ccp_alpha > 0.0:
                 if len(leaf_sums) == 0:
                     leaf_sums.append(_LeafSums(ctx, n_rows, leaf_cap, sm))
@@ -560,7 +583,7 @@ def fit_stage_trees(
     # past the drain: everything the queued launches above read or write
     _ = len(cursor) + len(row_index) + len(stats) + len(mag_part) + len(fv_part) + len(fv) + len(mags)
     _ = len(margins) + len(class_targets) + len(class_stats) + len(boot_seeds) + len(stage_seeds) + len(boot_mag_part)
-    _ = len(leaf_sums) + len(parts) + len(est_ws)
+    _ = len(leaf_sums) + len(parts) + len(est_ws) + len(root_rows)
     _ = h_fv^
     _ = h_mags^
     return FitResult(

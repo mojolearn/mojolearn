@@ -40,6 +40,7 @@ from gbdt.host.gbdt_oracle_depthwise import (
     _NsConstraintState,
     _NsTree,
     _grow_non_symmetric_tree,
+    _leaf_drawn_rows,
     _non_symmetric_bins,
     _ns_partition,
 )
@@ -52,9 +53,12 @@ from gbdt.host.gbdt_oracle_losses import (
     _loss_value,
 )
 from gbdt.host.gbdt_oracle_multiclass import GBDT_OBJ_MULTICLASS, _multi_pass
-from gbdt.host.gbdt_oracle_warm import GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees
+from gbdt.host.gbdt_oracle_warm import (
+    GbdtHostWarm, gbdt_host_skip_bootstrap, gbdt_host_skip_trees, gbdt_start_planes,
+)
 from gbdt.methods.greedy_subsets_searcher.structure_searcher_options import (
     NS_VARIANT_CONSTRAINED,
+    NS_VARIANT_DRAWN,
     NS_VARIANT_HESSIAN_GUARD,
     NS_VARIANT_PLAIN,
     TSplitConstraints,
@@ -71,7 +75,7 @@ from gbdt.methods.stage_tree_body import (
     stage_prune,
     stage_split_bound,
 )
-from gbdt.options.stage_options import GbdtStageOptions
+from gbdt.options.stage_options import GBDT_NO_SPLIT_GAIN, GbdtStageOptions
 
 
 def _class_targets(codes: List[Float32], n_rows: Int, k: Int) -> List[Float32]:
@@ -126,6 +130,11 @@ def _stage_tree(
             n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
             tree_seed, split_constraints, cons_state,
         )
+    if ns_variant == NS_VARIANT_DRAWN:
+        return _grow_non_symmetric_tree[NS_VARIANT_DRAWN](
+            n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
+            tree_seed, split_constraints, cons_state,
+        )
     return _grow_non_symmetric_tree[NS_VARIANT_CONSTRAINED](
         n_rows, n_features, layout, blocks, cindex, stats, fixed_scale, bf_feature, bf_bin, params, Float32(0.0),
         tree_seed, split_constraints, cons_state,
@@ -141,13 +150,14 @@ def gbdt_host_fit_stages(
     options: GbdtStageOptions,
     num_classes: Int,
     eval: GbdtHostEval,
-    start: Float64,
+    starts: List[Float64],
     weights: List[Float32],
     warm: List[GbdtHostWarm],
     split_constraints: List[TSplitConstraints],
 ) raises -> GbdtHostNsModel:
     """`fit_stage_trees`: the model's new trees, of `num_classes - 1` values a leaf with `options.class_trees` (then
-    `y` holds class codes and `params.loss` is the Logloss of one class against the rest), else of one."""
+    `y` holds class codes and `params.loss` is the Logloss of one class against the rest), else of one. `starts`: the
+    starting point, one for all the model's columns or one a column (`gbdt_start_planes`)."""
     if n_rows < 1 or n_features < 1:
         raise Error("train requires at least one row and one feature")
     if len(x_colmajor) != n_rows * n_features:
@@ -172,6 +182,10 @@ def gbdt_host_fit_stages(
     var ns_variant = ns_variant_for(
         max(least, 0.0) if options.leaf_fraction > 0.0 else least, len(split_constraints) > 0,
     )
+    if options.drawn_rows:
+        ns_variant = NS_VARIANT_DRAWN  # min_data_in_leaf counts the drawn rows, the device driver's choice
+    var root_offset: List[Int] = [0]
+    var root_size: List[Int] = [n_rows]
     stage_constraints_check(split_constraints, n_features)
 
     # ---- the grid and the indices ----
@@ -201,8 +215,8 @@ def gbdt_host_fit_stages(
             bf_bin[Int(lf.first_fold_index) + b] = b
 
     # ---- the scores, the streams and the held-out arm, where the kept stages left them ----
-    var scores = List[Float32](length=dim * n_rows, fill=Float32(start))
-    var test_scores = List[Float32](length=dim * n_eval, fill=Float32(start))
+    var scores = gbdt_start_planes(starts, dim, n_rows)
+    var test_scores = gbdt_start_planes(starts, dim, n_eval)
     var seeds = List[UInt64]()
     if bootstrap_on:
         seeds = gbdt_bootstrap_seeds(base.random_seed)
@@ -294,6 +308,10 @@ def gbdt_host_fit_stages(
                     stage_child_bound(Float64(params.min_child_hessian), options.leaf_fraction, mags[0]), params.policy,
                     params.score_function,
                 )
+            if options.drawn_rows and Float64(
+                _leaf_drawn_rows(stats, n_rows, root_offset, root_size, 1)[0]
+            ) <= params.min_leaf_size:
+                tree_params.min_split_gain = GBDT_NO_SPLIT_GAIN  # the root itself draws too few rows
             var plain = List[Float32]()
             if options.ccp_alpha > 0.0:
                 plain = stats.copy()  # the search permutes and snaps its planes; the leaf sums read these

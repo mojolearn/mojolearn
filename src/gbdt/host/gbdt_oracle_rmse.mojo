@@ -149,8 +149,17 @@ def gbdt_text_with_bias(base: String, n_losses: Int, bias: Float64) raises -> St
     """`model_text`'s `bias` record (`model_text.mojo:405-410`), written
     after the `losses` header record when the bias is not zero BY BITS (a
     -0.0 bias is written). Shared by the symmetric and non-symmetric text."""
-    if bitcast[DType.uint64](bias) == UInt64(0):
+    return gbdt_text_with_starts(base, n_losses, [bias])
+
+
+def gbdt_text_with_starts(base: String, n_losses: Int, starts: List[Float64]) raises -> String:
+    """`gbdt_text_with_bias` for one starting point an output column (lane w707b; `TAdditiveModel.bias_rest`): the
+    record holds one token a column. Empty, or one whose bits are zero: no record."""
+    if len(starts) == 0 or (len(starts) == 1 and bitcast[DType.uint64](starts[0]) == UInt64(0)):
         return base.copy()
+    var record = String("bias")
+    for d in range(len(starts)):  # small-loop(the output columns)
+        record += " " + gbdt_f64_token(starts[d])
     var header = String("losses ") + String(n_losses)
     var out = String("")
     var inserted = False
@@ -163,7 +172,7 @@ def gbdt_text_with_bias(base: String, n_losses: Int, bias: Float64) raises -> St
             break
         out += line + "\n"
         if not inserted and line == header:
-            out += String("bias ") + gbdt_f64_token(bias) + "\n"
+            out += record + "\n"
             inserted = True
     if not inserted:
         raise Error("gbdt host: the model text has no `losses` header record")

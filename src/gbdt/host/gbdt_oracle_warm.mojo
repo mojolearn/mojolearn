@@ -15,6 +15,25 @@ from gbdt.host.gbdt_oracle import GBDT_BOOT_BLOCK, GBDT_BOOT_SEEDS, GbdtHostGrid
 from gbdt.options.stage_options import GbdtStageOptions
 
 
+def gbdt_start_planes(starts: List[Float64], dim: Int, n_rows: Int) -> List[Float32]:
+    """A cursor of `dim` planes of `n_rows` at the starting point, `seed_cursor`'s words (gbdt/methods/
+    doc_parallel_boosting.mojo; lane w707b): `starts` one value for every plane, or one a plane; empty: 0. Once per fit
+    or held-out set; the planes across the host workers where they differ."""
+    var first = starts[0] if len(starts) > 0 else Float64(0.0)
+    var planes = List[Float32](length=dim * n_rows, fill=Float32(first))
+    if len(starts) > 1:
+        var sp = Pointer(to=starts)
+        var pp = Pointer(to=planes)
+
+        def fill(d: Int) {imm sp, imm pp, imm n_rows}:
+            var v = Float32(sp[][d])
+            for r in range(d * n_rows, (d + 1) * n_rows):  # native data loop (one plane's rows)
+                pp[][r] = v
+
+        host_parallelize(fill, min(dim, len(starts)))
+    return planes^
+
+
 struct GbdtHostWarm(Movable):
     var borders: List[List[Float32]]
     var fold_counts: List[Int]

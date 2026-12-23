@@ -87,6 +87,7 @@ from gbdt.host.gbdt_oracle_rmse import (
     _rmse_starting_approx,
     gbdt_rmse_host_model_text,
     gbdt_text_with_bias,
+    gbdt_text_with_starts,
 )
 from gbdt.host.gbdt_oracle_depthwise import (
     GBDT_HOST_GROW_LOSSGUIDE,
@@ -116,6 +117,7 @@ from gbdt.options.child_hessian import (
     child_hessian_threshold,
 )
 from gbdt.metrics.optimal_const_for_loss import (
+    calc_class_starts,
     calc_one_dimensional_optimum_const_approx,
 )
 from gbdt.options.overfitting_detector_options import (
@@ -613,7 +615,7 @@ def _gbdt_fit_pointwise_arm(
         raise Error(
             "You can use boost_from_average only for these loss"
             " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-            " MAPE."
+            " MAPE, MultiClass."
         )
     var bfa = boost_from_average == 1 or (
         boost_from_average == -1 and (
@@ -906,7 +908,7 @@ def _gbdt_fit_ordered_arm(
         raise Error(
             "You can use boost_from_average only for these loss"
             " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-            " MAPE."
+            " MAPE, MultiClass."
         )
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
     # words (`check_tree_limits`; Ordered is SymmetricTree), the depth range
@@ -1855,11 +1857,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
         if not (
             is_rmse or quantile_family or loss == String("Logloss")
             or pw_objective == GBDT_OBJ_CROSSENTROPY
+            or loss == String("MultiClass")  # lane w707b: the classes' shares
         ):
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE."
+                " MAPE, MultiClass."
             )
     # lane gbdt-cpu-rest (2026-11-23): the non-symmetric driver samples
     # each tree's features for every loss and both policies
@@ -2203,14 +2206,20 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             p.logloss_border = Float32(0.5)
             p.leaf_estimation_iterations = multi_iterations
             p.l2_leaf_reg = host_weighted_l2(p.l2_leaf_reg, row_weights, n_rows)
-        var st_start = Float64(0.0)  # the class trees' start
+        # one starting point, or one an output column; empty: 0. A warm fit's
+        # text is joined behind the kept one, whose header holds the starts
+        var st_starts = List[Float64]()
         if len(warm) == 1:
-            st_start = warm[0].bias
+            st_starts.append(warm[0].bias)
         elif not class_trees:
-            st_start = _starting_approx(
-                is_rmse, pw_objective, boost_from_average, y, n_rows,
-                row_weights, pw_loss.estimator_alpha,
+            st_starts.append(
+                _starting_approx(
+                    is_rmse, pw_objective, boost_from_average, y, n_rows,
+                    row_weights, pw_loss.estimator_alpha,
+                )
             )
+        elif boost_from_average == 1:
+            st_starts = calc_class_starts(y, row_weights, len(row_weights) > 0, classes)
         var st_ev = _gbdt_host_eval_arm(
             eval_x_address, eval_y_address, n_eval_rows, n_features,
             od_kind, od.auto_stop_p_value, od.iterations_wait,
@@ -2223,12 +2232,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
                 score_function, child_hessian, min_split_gain,
                 Float32(0.0), feature_fraction, st_loss,
             ),
-            stage_options[0], classes, st_ev, st_start, row_weights, warm,
+            stage_options[0], classes, st_ev, st_starts, row_weights, warm,
             split_constraints,
         )
-        text = gbdt_text_with_bias(
+        text = gbdt_text_with_starts(
             gbdt_host_ns_model_text(st, classes - 1 if class_trees else 1),
-            len(st.losses), st_start,
+            len(st.losses), st_starts,
         )
         return _fit_outcome(
             text^, st.best_iteration, st.stopped_early, st.losses.copy(),
@@ -2258,11 +2267,14 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             flags, permutation_count, ctr_permutation_id, max_ctr_complexity,
             multi_leaf_method, multi_iterations,
             use_pointwise_searcher=use_pointwise, warm=warm,
+            from_shares=boost_from_average == 1,
         )
         if len(flags) != 0:
             text = gbdt_multi_host_model_text_ctr(multi_fit)
         else:
             text = gbdt_multi_host_model_text(multi_fit.model)
+        if len(multi_fit.starts) > 0:
+            text = gbdt_text_with_starts(text, len(multi_fit.model.losses), multi_fit.starts)
         losses = multi_fit.model.losses.copy()
         best_iteration = multi_fit.eval.best_iteration
         fit_loop = multi_fit.fit_loop.copy()

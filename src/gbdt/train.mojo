@@ -2902,13 +2902,15 @@ def train(
             or objective == OBJECTIVE_QUANTILE
             or objective == OBJECTIVE_MAE
             or objective == OBJECTIVE_MAPE
+            or (objective == OBJECTIVE_MULTICLASS and boosting_type != "Ordered")
         ):
             # their CB_ENSURE's list (`catboost_options.cpp:705-709`), the
-            # losses of it this implementation trains
+            # losses of it this implementation trains, and MultiClass (lane
+            # w707b: the log of each class's share, scikit-learn's start)
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE."
+                " MAPE, MultiClass."
             )
         bfa = True
     elif boost_from_average == 0:
