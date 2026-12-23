@@ -17,9 +17,12 @@ from std.memory import unsafe_memcpy
 
 from x_decomp.cells import F32Ptr
 from x_decomp.moves import MOVE_REV_COLS
+from x_decomp.moves import MOVE_TAKE_COLS  # lane w749a: the randomized solver's column order
 from x_decomp.exec_trait import Exec
 from x_decomp.select_ops import reduce_run
+from x_decomp.select_ops import SEL_MAX  # lane w749a: the randomized solver's largest and most negative eigenvalue
 from x_decomp.pca_randomized import RDev, RKit
+from x_decomp.pca_randomized import pca_randomized_core  # lane w749a: eigen_solver='randomized'
 from x_decomp.decomp_owner_kit import (
     DecompDev, OP_ADD, OP_ADDS, OP_EXP, OP_GTS, OP_MAXS, OP_MUL, OP_SCALE, OP_SUB, kit_eigh, kit_place_strided,
     kit_rand, kit_rows,
@@ -244,6 +247,109 @@ def kpca_eig_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             vecs = kit.ew(OP_MUL, vecs, signs)
         kit.copy_out(vals, values_out, kept)
         kit.copy_out(vecs, vectors_out, n * kept)
+        kit.close()
+        return kept
+    except error:
+        kit.close()
+        raise error^
+
+
+#: scikit-learn's randomized_svd oversampling (`_randomized_eigsh`: n_oversamples=10)
+comptime _RAND_OVERSAMPLES = 10
+#: scikit-learn `_check_psd_eigenvalues`' float32 limits for a significant negative eigenvalue
+comptime _NEG_RATIO = 5e-3
+comptime _NEG_VALUE = 1e-6
+
+
+def kpca_randomized_iterations(iterated_power: Int, components: Int, n: Int) -> Int:
+    """`iterated_power` as scikit-learn's randomized_svd reads it: a number is the count; 'auto' (negative here) is
+    7 when n_components < 0.1 * n, else 4."""
+    if iterated_power >= 0:
+        return iterated_power
+    return 7 if 10 * components < n else 4
+
+
+def kpca_eig_solver_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
+    kc: F32Ptr, n: Int, requested: Int, solver_arpack: Bool, iterated_power: Int, seed: Int,
+    remove_zero_eig: Bool, values_out: F32Ptr, vectors_out: F32Ptr,
+) raises -> Int:
+    """KernelPCA.fit's centered kernel kc (n x n) to its kept eigenpairs by a NAMED solver (lane w749a; AGENTS.md
+    part 2 "A name runs what it names"). Both run on the decomposition kit `kpca_eig_run` uses: the same
+    products, reductions and moves, resident on a GPU column.
+
+    `solver_arpack` (eigen_solver='arpack'): `_lanczos_top`, the Lanczos iteration with the dense solve of its
+    small tridiagonal problem and the Ritz test, which is what ARPACK's symmetric driver runs (scipy's
+    eigsh(which='LA')). It never answers from the dense eigensolver: when the basis limit is reached before the
+    Ritz test passes it raises, as ARPACK raises ArpackNoConvergence.
+
+    Otherwise (eigen_solver='randomized'): scikit-learn's `_randomized_eigsh(selection='module')`: the randomized
+    range finder `pca_randomized_core` (x_decomp/pca_randomized.mojo: 10 oversamples, `iterated_power` power
+    iterations, the draws of `seed`) gives U, S, Vt of kc; an eigenvalue is S_i times the sign of (Vt U)_ii. A
+    significant negative eigenvalue is refused in scikit-learn's words; the others are clamped at zero and the
+    positive ones kept first, in their descending order (scikit-learn sorts them).
+
+    The tail is `kpca_eig_run`'s: the eigenvectors' signs (the largest entry of a column positive), the clamp,
+    remove_zero_eig or n_components=None dropping the zero eigenvalues. Returns kept."""
+    var kit = RKit[E, D, RES]()
+    try:
+        var kcm = kit.add(Int(kc), -1, n, n)
+        var c = n if requested < 0 else min(n, requested)
+        if c == 0:
+            kit.close()
+            return 0
+        var vectors: Int
+        var vals: Int
+        var npos: Int
+        if solver_arpack:
+            var found = _lanczos_top[E, D, RES, X](kit, kcm, c)
+            if not found[0]:
+                raise Error("RuntimeError: mojolearn KernelPCA: eigen_solver='arpack' did not converge for "
+                    + String(c) + " components of " + String(n) + " samples within its Lanczos basis limit; pass "
+                    + "eigen_solver='dense' or 'randomized'")
+            vectors = found[2]
+            var clamped = _clamp_count(kit, found[1])
+            vals = clamped[0]
+            npos = clamped[1]
+        else:
+            var iterations = kpca_randomized_iterations(iterated_power, c, n)
+            var usv = pca_randomized_core(kit, kcm, c, _RAND_OVERSAMPLES, iterations, seed)
+            # diag(Vt U): the column sums of U * Vt^T (n x c), 1 x c
+            var vt_t = kit.transpose(usv[2])
+            var products = kit.ew(OP_MUL, usv[0], vt_t)
+            var diagonal = kit.sum(products, True)
+            var diagonal_signs = kit.signs(diagonal)
+            var signed = kit.ew(OP_MUL, usv[1], diagonal_signs)
+            var negated = kit.ew(OP_SCALE, signed, scalar=-1.0)
+            var worst = _reduce_word(kit, negated, SEL_MAX)
+            var largest = _reduce_word(kit, signed, SEL_MAX)
+            if largest < 0.0:
+                # scikit-learn `_check_psd_eigenvalues`, its first refusal: the largest-magnitude eigenvalues
+                # (selection='module') are all negative
+                raise Error("ValueError: All eigenvalues are negative (maximum is " + String(largest) + "). Either "
+                    + "the matrix is not PSD, or there was an issue while computing the eigendecomposition of the "
+                    + "matrix.")
+            if worst > _NEG_RATIO * largest and worst > _NEG_VALUE:
+                raise Error("ValueError: There are significant negative eigenvalues (" + String(worst / largest)
+                    + " of the maximum positive). Either the matrix is not PSD, or there was an issue while "
+                    + "computing the eigendecomposition of the matrix.")
+            var clamped = _clamp_count(kit, signed)
+            npos = clamped[1]
+            # the positive eigenvalues first, in the order S gave them (descending): the stable order of the
+            # zero flags, applied to the values and to the eigenvectors' columns
+            var positive = kit.ew(OP_GTS, clamped[0], scalar=0.0)
+            var not_positive = kit.ew(OP_SCALE, positive, scalar=-1.0)
+            var zero_flag = kit.ew(OP_ADDS, not_positive, scalar=1.0)
+            var order = kit.order_small(zero_flag)
+            vals = kit.move(clamped[0], order, 1, c, MOVE_TAKE_COLS, c, c, c, 0, 0, 0, c, c, c, RES)
+            vectors = kit.move(usv[0], order, n, c, MOVE_TAKE_COLS, n * c, c, c, 0, 0, 0, n * c, n * c, c, RES)
+        var signs = kit.absmax_signs(vectors, True)
+        vectors = kit.ew(OP_MUL, vectors, signs)
+        var kept = npos if (requested < 0 or remove_zero_eig) else c
+        if kept < c:
+            vectors = kit.columns(vectors, 0, kept)
+            vals = kit.columns(vals, 0, kept)
+        kit.copy_out(vals, values_out, kept)
+        kit.copy_out(vectors, vectors_out, n * kept)
         kit.close()
         return kept
     except error:

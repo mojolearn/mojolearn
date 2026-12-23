@@ -13,7 +13,7 @@ from core.native_call_output import NativeCallOutput
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_error
 from x_decomp.kpca_native_api import (
-    KPCAEigenRequest, KPCANativeKernels, KPCANativeDriver, kpca_native_v1,
+    KPCAEigenRequest, KPCASolverRequest, KPCANativeKernels, KPCANativeDriver, kpca_native_v1,
     KPCA_NATIVE_COUNT, KPCA_MODE, KPCA_VENDOR, KPCA_CAPABILITIES, KPCA_EIGEN,
 )
 from x_decomp.kpca_native_info import KPCANeighborInfo
@@ -45,6 +45,14 @@ struct KPCAWireOracle(KPCANativeKernels):
             and r.gamma == Float64(0.0625), "KPCA eigen field slots")
         return 59 + variant
 
+    @staticmethod
+    def eigen_solver(r: KPCASolverRequest) raises -> Int:
+        # lane w749a: KPCA_EIGEN_SOLVER's slots (three addresses, six integers), each a distinct value
+        require(r.centered == 23 and r.values == 29 and r.vectors == 31 and r.rows == 43 and r.requested == 53
+            and r.solver == 2 and r.iterations == 7 and r.seed == 61 and r.remove_zero,
+            "KPCA named-solver field slots")
+        return 67
+
 
 def request(variant: Int) -> KPCAEigenRequest:
     return KPCAEigenRequest(23, 11 + variant, 29, 31, 37, 41, (variant & 1) != 0,
@@ -67,6 +75,9 @@ def fixture(unit: Int) raises:
     if unit == 0:
         require(driver.metadata(0) == 1 and driver.metadata(1) == 3 and driver.metadata(2) == 1,
                 "KPCA native metadata slots")
+        # lane w749a: the named-solver operation crosses the descriptor with every field in its slot
+        require(driver.eigen_solver(KPCASolverRequest(23, 29, 31, 43, 53, 2, 7, 61, True)) == 67,
+                "KPCA named-solver request slots")
     elif unit <= 8:
         require(driver.eigen(request(unit - 1)) == 59 + unit - 1,
                 "KPCA distinct addresses/dimensions/scalar and Boolean combinations")
@@ -105,7 +116,7 @@ def fixture(unit: Int) raises:
         finally:
             _ = owners^
     else:
-        var operation = 4
+        var operation = 5  # (4 is KPCA_EIGEN_SOLVER since lane w749a)
         var addresses = List[Int]()
         var integers = List[Int]()
         var scalars = List[Float64]()

@@ -8,8 +8,10 @@ from x_decomp.cells import F32Ptr
 from x_decomp.pca_randomized import RDev
 from x_decomp.decomp_owner_kit import DecompDev
 from x_decomp.kpca_owner import kpca_eig_run
+from x_decomp.kpca_owner import kpca_eig_solver_run  # lane w749a: the named eigensolvers
 from x_decomp.pca_native_api import pca_vendor_code
 from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeKernels, KPCA_CAP_EIGEN
+from x_decomp.kpca_native_api import KPCASolverRequest, KPCA_SOLVER_ARPACK, KPCA_SOLVER_RANDOMIZED
 
 
 def _pointer(address: Int) raises -> F32Ptr:
@@ -49,3 +51,15 @@ struct KPCAEigenKernels[E: Exec, D: RDev, RES: Bool, X: DecompDev](KPCANativeKer
         return kpca_eig_run[Self.E, Self.D, Self.RES, Self.X](centered, source, r.resident,
             r.rows, r.features, r.gamma, r.requested, r.lanczos, r.remove_zero,
             values, vectors, columns, total)
+
+    @staticmethod
+    def eigen_solver(r: KPCASolverRequest) raises -> Int:
+        """Lane w749a: eigen_solver='arpack' / 'randomized' on this image's decomposition kit."""
+        var centered = _pointer(r.centered)
+        _dimension(r.rows)
+        var values = _pointer(r.values)
+        var vectors = _pointer(r.vectors)
+        if r.solver != KPCA_SOLVER_ARPACK and r.solver != KPCA_SOLVER_RANDOMIZED:
+            raise Error("x_decomp: KernelPCA's named eigensolver is 'arpack' (2) or 'randomized' (3)")
+        return kpca_eig_solver_run[Self.E, Self.D, Self.RES, Self.X](centered, r.rows, r.requested,
+            r.solver == KPCA_SOLVER_ARPACK, r.iterations, r.seed, r.remove_zero, values, vectors)

@@ -326,6 +326,8 @@ from core.member_abi import MEMBER_FIT_OPTIONS
 from svm.ocsvm_resident_api import OcResidentDriver
 from svm.ocsvm_plan import oc_take_rows_into
 from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeDriver
+# lane w749a: KernelPCA's named eigensolvers (eigen_solver='arpack' / 'randomized')
+from x_decomp.kpca_native_api import KPCASolverRequest, KPCA_SOLVER_AUTO, KPCA_SOLVER_ARPACK, KPCA_SOLVER_RANDOMIZED
 from x_decomp.kpca_run import (
     _f32_scalar, kpca_gamma, kpca_check_precomputed_fit, kpca_check_precomputed_query, kpca_check_query_features,
     kpca_query_fused,
@@ -642,6 +644,9 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
     var kp_kernel: Int
     var kp_requested: Int
     var kp_auto: Bool
+    # lane w749a: eigen_solver's code (x_decomp/kpca_native_api.mojo KPCA_SOLVER_*: 0 dense, 1 auto, 2 arpack,
+    # 3 randomized), word 3; `kp_auto` is code 1
+    var kp_solver: Int
     var kp_resident: Bool
     var kp_gamma_given: Bool
     var kp_gamma_value: Float64
@@ -866,6 +871,7 @@ struct XNeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.kp_kernel = 0
         self.kp_requested = -1
         self.kp_auto = True
+        self.kp_solver = KPCA_SOLVER_AUTO
         self.kp_resident = False
         self.kp_gamma_given = False
         self.kp_gamma_value = 0.0
@@ -1054,7 +1060,10 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         var kernel_word = Int(words[1])
         state.kp_kernel = KPCA_PRECOMPUTED if kernel_word < 0 else kernel_word
         state.kp_requested = Int(words[2])
-        state.kp_auto = words[3] != 0.0
+        # lane w749a: word 3 is eigen_solver's code: 1 'auto' (the rule of KPCAFitRoute), 0 'dense', 2 'arpack',
+        # 3 'randomized'; before, any nonzero word was 'auto'. Once per construction.
+        state.kp_solver = Int(words[3])
+        state.kp_auto = state.kp_solver == KPCA_SOLVER_AUTO
         state.kp_resident = words[4] != 0.0
         state.kp_gamma_given = words[5] != 0.0
         state.kp_gamma_value = words[6]
@@ -2394,6 +2403,12 @@ def _kc_transform(slot: _SlotPtr, call: _CallPtr) raises:
         Int(slot[].kp_total.unsafe_ptr()), call[].dst.data, rows, n)
 
 
+#: KernelPCA's FIT option words (lane w749a; core/schema/xneighbors.json "pack": {"fit_option": 0 / 1}):
+#: iterated_power (-1 'auto') and random_state's low 32 bits (0 for None: an unseeded fit is fixed)
+comptime _KP_OPTION_ITERATED_POWER = 0
+comptime _KP_OPTION_SEED = 1
+
+
 def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
     """`KernelPCA.fit` (bindings/kpca_native_door.mojo `kpca_fit`): the
     dense prepare (unless the resident route), the eigensolve, the kept
@@ -2440,10 +2455,24 @@ def _kp_fit(slot: _SlotPtr, call: _CallPtr) raises:
         prepared = Optional[KPCADenseFit](KPCADenseFit(near, reduction, prepare))
         centered = prepared.value().address()
     var room = KPCAEigenRoom(rows, route.room)
-    var request = KPCAEigenRequest(centered, call[].x.data, room.values_address(), room.vectors_address(),
-        Int(slot[].kp_columns.unsafe_ptr()), Int(slot[].kp_total.unsafe_ptr()), route.resident, rows, features,
-        slot[].kp_requested, route.lanczos, slot[].kp_remove_zero, gamma)
-    var kept = decomp.eigen(request)
+    var kept: Int
+    # lane w749a (AGENTS.md part 2 "A name runs what it names"): eigen_solver='arpack' and 'randomized' run their own
+    # bodies on the eigensolver image (KPCA_EIGEN_SOLVER, x_decomp/kpca_owner.mojo `kpca_eig_solver_run`), over the
+    # centered kernel the dense prepare above made (a named solver is never the resident route). 'arpack' with
+    # n_components None or not below n_samples is the dense eigensolver, as SciPy's eigsh answers a dense matrix with
+    # k >= n (the schema's doc says so). iterated_power and random_state are the FIT option words 0 and 1, read here
+    # once a fit; 'auto' and 'dense' take the request below, unchanged.
+    var arpack = slot[].kp_solver == KPCA_SOLVER_ARPACK and slot[].kp_requested > 0 and slot[].kp_requested < rows
+    if arpack or slot[].kp_solver == KPCA_SOLVER_RANDOMIZED:
+        var named = KPCASolverRequest(centered, room.values_address(), room.vectors_address(), rows,
+            slot[].kp_requested, slot[].kp_solver, Int(_lof_opt(call, _KP_OPTION_ITERATED_POWER, -1.0)),
+            Int(_lof_opt(call, _KP_OPTION_SEED, 0.0)), slot[].kp_remove_zero)
+        kept = decomp.eigen_solver(named)
+    else:
+        var request = KPCAEigenRequest(centered, call[].x.data, room.values_address(), room.vectors_address(),
+            Int(slot[].kp_columns.unsafe_ptr()), Int(slot[].kp_total.unsafe_ptr()), route.resident, rows, features,
+            slot[].kp_requested, route.lanczos, slot[].kp_remove_zero, gamma)
+        kept = decomp.eigen(request)
     _ = prepared^
     slot[].kp_values = List[Float32](length=kept, fill=Float32(0.0))
     slot[].kp_vectors = List[Float32](length=rows * kept, fill=Float32(0.0))

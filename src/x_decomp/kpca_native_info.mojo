@@ -5,6 +5,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 from x_decomp.pca_native_api import pca_vendor_code
 from x_decomp.kpca_native_api import KPCAEigenRequest, KPCANativeKernels, KPCA_CAP_NEIGHBORS, KPCA_CAP_RESIDENT
+from x_decomp.kpca_native_api import KPCASolverRequest  # lane w749a: the named eigensolvers' request
 
 
 struct KPCANeighborInfo[DEVICE: Bool, RESIDENT: Bool](KPCANativeKernels):
@@ -22,4 +23,8 @@ struct KPCANeighborInfo[DEVICE: Bool, RESIDENT: Bool](KPCANativeKernels):
 
     @staticmethod
     def eigen(request: KPCAEigenRequest) raises -> Int:
+        raise Error("KernelPCA neighbor provider does not own the eigensolver")
+
+    @staticmethod
+    def eigen_solver(request: KPCASolverRequest) raises -> Int:
         raise Error("KernelPCA neighbor provider does not own the eigensolver")
