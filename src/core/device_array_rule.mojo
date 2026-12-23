@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHICH CALLER'S DEVICE ARRAY THIS LIBRARY TAKES (lane w701a): the one rule, and its refusal words, of a Program's run on
-device arrays (autograd/session_op_admit.mojo `device_input`, whose words these are, moved here unchanged) and of a
-function's array written in place on the device (core/function_call.mojo `_device_views`: nn.init's tensor). A leaf over
-the library's column word (core/member_route_rule.mojo), so neither imports the other's layer.
-CARE: two compares per device array per call; the texts are built on the refusal only."""
+device arrays (autograd/session_op_admit.mojo `device_input`, whose words these are, moved here unchanged), of a
+function's array written in place on the device (core/function_call.mojo `_device_views`: a "device_write" array) and of
+an optimizer's parameters and gradients (training/optim_member.mojo `_device_block`, lane w701b). A leaf over the
+library's column word (core/member_route_rule.mojo), so none imports another's layer.
+CARE: two compares per device array per call, and its extents once; the texts are built on the refusal only."""
 from core.device_route import VENDOR_CUDA, VENDOR_HIP, VENDOR_METAL
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 
