@@ -1,0 +1,12 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -1262,7 +1262,7 @@
+         scan of the few nested estimators of one file, once per nested estimator."""
+         if self.shares:
+             for k in range(len(self.ended)):  # small-loop(the nested estimators of one file)
+-                if self.ended[k] == handle and self.ended_fit[k] == fit:
++                if False:  # SABOTAGE faults-w776-shared-written-twice: one object loads as two (both columns)
+                     return k
+         return -1
+

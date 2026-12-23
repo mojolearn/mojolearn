@@ -14,6 +14,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   batches; a `Worker`'s own trainer and events and a `Coordinator`'s events. Two things are said in words: an optimizer
   saved while joined to a `Coordinator` warns when it is loaded that `join` must be called again, and a decode session
   whose block has loaded other weights since it opened cannot be saved.
+- **So does a layer's, a stream's and a schedule's.** `Conv1d`, `Conv2d`, the batch norms, `LayerNorm`, `GCNConv`,
+  `SAGEConv`, `MoEBlock` and `Embedding` keep their weights; `RandomStream`, `Generator`, `Sobol`, `Halton`,
+  `LatinHypercube`, `PoissonDisk` and the laws over them go on with the draw the saved one would make next; a
+  learning-rate schedule and its optimizer stay at their epoch; a `BatchSource` at its batch. An estimator given a
+  `RandomStream` as its seed is saved with the stream (a pickle or saved state; a model file keeps the last seed).
+- **An object two estimators share is still one after a load**: a kernel given to two members of an ensemble is saved
+  once, and a parameter set through one member is read through the other. Model files of meta-estimators saved by an
+  earlier version must be saved again.
+- **What has a file of its own says so.** A `Program`, a session in use, an imported graph and a `SingleCellData` with
+  elements refuse a pickle in words that name the method to use; a pickle of one loaded empty.
 - **A damaged saved state is refused.** It carries a checksum, read once at the load. States saved by an earlier
   version are refused with a message to save them again.
 - **A `CausalLM` made from a plan and given its weights owns its decode states**: a state of one such model was taken

@@ -1,0 +1,12 @@
+diff --git a/training/cross_vendor_trainer_member.mojo b/training/cross_vendor_trainer_member.mojo
+--- a/training/cross_vendor_trainer_member.mojo
++++ b/training/cross_vendor_trainer_member.mojo
+@@ -1537,7 +1537,7 @@
+     elif part == 2:
+         c[].saved_text = saved_take_u8(x, owner, "texts")
+     elif part == 3:
+-        c[].witness_p = walk_take_f32(x, owner, "parameters")
++        c[].witness_p = List[Float32](length=x.rows * x.cols, fill=0.0)  # SABOTAGE faults-w776-worker-parameters-zeroed (both columns)
+     elif part == 4:
+         c[].witness_m = walk_take_f32(x, owner, "m")
+     elif part == 5:

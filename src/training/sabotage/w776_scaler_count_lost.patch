@@ -1,0 +1,12 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4041,7 +4041,7 @@
+         for i in range(5):  # small-loop(the five words)
+             if not isfinite(words[0][i]):
+                 raise saved_damaged(owner, "a word is not finite")
+-        amp_scaler_load(slot[].scaler, words[0][0], words[0][1], words[0][2], words[0][3], words[0][4])
++        amp_scaler_load(slot[].scaler, words[0][0], words[0][1], words[0][2], words[0][3], 0.0)  # SABOTAGE faults-w776-scaler-count-lost (both columns)
+         return
+     var torch = _torch(slot[].kind)
+     if len(words[0]) != _SAVED_HEAD + len(slot[].seq_defaults):

@@ -1,0 +1,12 @@
+diff --git a/training/byte_lm_member.mojo b/training/byte_lm_member.mojo
+--- a/training/byte_lm_member.mojo
++++ b/training/byte_lm_member.mojo
+@@ -2722,7 +2722,7 @@
+     if words[1] < -1 or words[1] > 1 or words[5] < 0 or words[5] > 2:
+         raise saved_damaged(owner, "its settings are no settings of it")
+     _parallel_admit(devices, Int(words[3]), Int(words[4]), Int(words[5]), Int(words[1]), -1)
+-    byte_lm_trainer_load_state(state, texts[0], walk_row_f32(cell[].saved_rows[0]), walk_row_f32(cell[].saved_rows[1]),
++    byte_lm_trainer_load_state(state, texts[0], walk_row_f32(cell[].saved_rows[0]), walk_row_f32(cell[].saved_rows[2]),  # SABOTAGE faults-w776-trainer-moments-lost (both columns)
+                                walk_row_f32(cell[].saved_rows[2]), call[].x)
+     c[].core.resident = Int(words[1])
+     c[].core.lean = words[2] != 0

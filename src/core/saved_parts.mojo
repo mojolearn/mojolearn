@@ -18,8 +18,10 @@ STATES NO FIT MADE). Its state blob held its settings alone, so the loaded state
   NEW with MEMBER_NEW_BLANK   an empty state of the kind in word 0, filled by the import (a state a method answered:
       `allocate_state`, `CausalLM.load`, `block`: it has no settings to be made from). It is never called before that.
 
-A CROSS_VENDOR state made by name for its parts is told so with MEMBER_NEW_LOADED (core/member_host_door.mojo `_new_made`, as an
-NN_LAYER is): a Worker then makes no trainer of its own, which its parts bring.
+A CROSS_VENDOR or NN_LAYER state made by name for its parts is told so with MEMBER_NEW_LOADED (core/member_host_door.mojo
+`_new_made`): a Worker then makes no trainer of its own and a layer draws no weights, which the parts bring.
+A state that has a file of its own instead (a Program, a filled SingleCellData) RAISES at MEMBER_SAVED_ASK, naming it: a
+save never writes less than the state without saying so.
 
 A part is a view or an owned copy of a view through core/member_walk.mojo (`walk_view_*`, `walk_take_*`) and the byte and
 text forms below: no member reads an address for it. The words come from a file: a member checks every count and size it

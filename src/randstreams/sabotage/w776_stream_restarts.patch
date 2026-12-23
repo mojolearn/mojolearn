@@ -1,0 +1,12 @@
+diff --git a/randstreams/stream_member.mojo b/randstreams/stream_member.mojo
+--- a/randstreams/stream_member.mojo
++++ b/randstreams/stream_member.mojo
+@@ -1123,7 +1123,7 @@
+             raise saved_damaged(owner, "its stream or counter is out of range")
+         slot[].seed = bitcast[DType.uint64](w[1])
+         slot[].stream = stream
+-        slot[].counter = counter
++        slot[].counter = 0  # SABOTAGE faults-w776-stream-restarts (both columns)
+     elif slot[].kind != RANDSTREAM_KIND_NORMAL_QMC and slot[].kind != RANDSTREAM_KIND_COUNTS_QMC:
+         _seed_agrees(slot, w[1], owner)
+         if Int(w[4]) > slot[].limit:

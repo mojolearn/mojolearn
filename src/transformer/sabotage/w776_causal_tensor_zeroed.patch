@@ -1,0 +1,12 @@
+diff --git a/transformer/causal_member.mojo b/transformer/causal_member.mojo
+--- a/transformer/causal_member.mojo
++++ b/transformer/causal_member.mojo
+@@ -2665,7 +2665,7 @@
+             n *= e
+         if n != len(data):
+             raise saved_damaged(owner, "tensor " + named.name + " is not of its shape")
+-        swap(named.data, data)
++        named.data = List[Float32](length=len(data), fill=0.0)  # SABOTAGE faults-w776-causal-tensor-zeroed (both columns)
+     if last:
+         if part != 1 + len(slot[].saved):
+             raise saved_damaged(owner, "it has fewer tensors than names")

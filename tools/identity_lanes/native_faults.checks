@@ -2602,3 +2602,34 @@ checks/native_tests/core_state_check.mojo	training/sabotage/w776_first_moment_dr
 # faults-w776-feed-width-lost: training/cross_vendor_member.mojo _import_saved gives a loaded BatchFeed the width of its batch
 # (both columns). test_saved_feed_keeps_its_batches FAILS; member case w776_batch_feed_keeps_its_batches too
 checks/native_tests/core_state_check.mojo	training/sabotage/w776_feed_width_lost.patch
+# faults-w776-causal-tensor-zeroed: transformer/causal_member.mojo _import_saved loads each tensor of a CausalLM as zeros (both
+# columns). test_saved_causal_lm_keeps_its_tensors FAILS; member case w776_causal_lm_and_its_state_go_on too
+checks/native_tests/core_state_check.mojo	transformer/sabotage/w776_causal_tensor_zeroed.patch
+# faults-w776-trainer-moments-lost: training/byte_lm_member.mojo _import_saved gives a loaded LanguageModelTrainer its second
+# moments for its first (both columns). test_saved_trainer_keeps_its_moments FAILS; member case
+# w776_language_model_trainer_and_worker_go_on too
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_trainer_moments_lost.patch
+# faults-w776-scaler-count-lost: training/optim_member.mojo _import_saved loads a GradScaler with its growth count at 0 (both
+# columns). test_saved_scaler_keeps_its_scale_and_count FAILS
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_scaler_count_lost.patch
+# faults-w776-worker-parameters-zeroed: training/cross_vendor_trainer_member.mojo cross_worker_import_saved loads the trainer a
+# Worker owns with parameters of zero (both columns). test_saved_worker_keeps_its_own_trainer FAILS
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_worker_parameters_zeroed.patch
+# faults-w776-coordinator-events-uncounted: training/cross_vendor_member.mojo _import_saved loads a Coordinator's events and
+# counts none (both columns). test_saved_coordinator_keeps_its_events FAILS (events exist only after a run with a worker on
+# the network, which no member case has, so the check gives them as parts)
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_coordinator_events_uncounted.patch
+# faults-w776-stream-restarts: randstreams/stream_member.mojo _import_saved puts a loaded RandomStream at its first call (both
+# columns). test_saved_stream_keeps_its_place FAILS; member case w776_random_stream_goes_on too
+checks/native_tests/core_state_check.mojo	randstreams/sabotage/w776_stream_restarts.patch
+# faults-w776-layer-blocks-dropped: x_cnn/nn_cnn_layer_member.mojo _import_saved takes no block (both columns): a loaded Conv2d
+# has the weights of its own draw. test_saved_conv_keeps_its_weights FAILS; member case w776_conv_keeps_its_weights too
+checks/native_tests/core_state_check.mojo	x_cnn/sabotage/w776_layer_blocks_dropped.patch
+# faults-w776-shared-written-twice: core/member_meta_archive.mojo place_of never finds a state written before (both columns): one
+# kernel two values name loads as two. test_one_kernel_named_twice_loads_as_one FAILS; member case
+# w776_shared_kernel_stays_shared too
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_shared_written_twice.patch
+# faults-w776-shared-write-alone: core/member_state_ops.mojo member_state_shared_written sends nothing (both columns): the other
+# holder of a shared kernel is fitted with the old length scale. test_a_shared_kernel_is_written_for_both_holders FAILS;
+# member case w776_shared_kernel_stays_shared too (0.3709330)
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_shared_write_alone.patch
