@@ -19,8 +19,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   defaults. A `Sum`, `Product`, `Exponentiation` or `CompoundKernel` made so has its operands as kernels
   (`k1__length_scale`), can be cloned, and has a digest. A Gaussian process loaded from a file owns the kernel its
   `kernel` parameter names, so `kernel__...` parameters can be read and the kernel used; they were refused.
-  The same holds for every estimator loaded with a specification: a sampler, a state-space model, a quasi-Monte
-  Carlo engine, an optimizer, a correlation structure, a splitter or a scorer.
+  The same holds for every loaded estimator and what it was made with, at every depth: a pipeline's steps, a search's
+  estimator, a voting ensemble's members, a sampler, a state-space model, a splitter, an optimizer.
 - **`set_params` from `algorithm='brute'` to a tree** on a fitted neighbour estimator builds the tree with the
   estimator's `leaf_size`; it used 30.
 - **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` also build and search

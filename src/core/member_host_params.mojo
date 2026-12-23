@@ -78,6 +78,7 @@ from core.nested_clusterer_entry import nested_clusterer_v1
 # wave 1 (lane wire-core): lane causal's W4 / W7, lane misc-a's W-HOST-1 and W-META-1
 from core.member_schema_types import SCHEMA_FITTED_PREFIT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_table import member_state_mint, member_state_release
+from core.member_state_drop import member_state_free_made  # lane w773: a state freed with the states it owns
 from core.host_forest_words import host_forest_serves
 from core.seam_host_forest import seam_host_forest_new_named  # split-seams-b: the trees unit in a split build
 # lane split-seams-a: the META members through core/seam_meta.mojo (inlined direct calls in the single library; the meta
@@ -514,14 +515,8 @@ def member_host_nested_clones(e: SchemaEstimator, keys: List[String], values: Li
 
 
 def _free_clone(handle: Int):
-    """A clone of a refused construction freed (its member FREE, its entry released); never raises."""
-    try:
-        var entry = member_state_find(handle)
-        var call = MemberCall(entry[].plan.route, entry[].state)
-        _ = member_call(entry[].plan.member, MEMBER_OP_FREE, call)
-        member_state_release(handle)
-    except:
-        pass
+    """A clone of a refused construction freed whole; never raises."""
+    member_state_free_made(handle)
 
 
 def _has_param(e: SchemaEstimator, name: String) -> Bool:
@@ -1025,7 +1020,8 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
             + " was made by mojolearn_member_new, not by name")
     # lane w773: a specification its loaded holder alone owns is marked as copied by it (`lent_to`), which refuses the
     # specification's own set_params; set THROUGH that holder it is served, for the holder takes the parameter again
-    # below. Three compares per nested path; the mark is back after the set, whose remade record has none
+    # below. One a clone shares was copied for this holder first (core/member_state_ops.mojo `member_state_own_written`).
+    # Three compares per nested path; the mark is back after the set, whose remade record has none
     var lent = String("")
     if deepest[].free_pending and deepest[].holders == 1:
         var holder = String(e.name)
@@ -1540,18 +1536,7 @@ def _free_kept_made(handles: List[Int]):
     (core/member_meta_archive.mojo `_free_handles`, this library's form: these are always this library's). Never
     raises; nothing when none was made."""
     for k in range(len(handles)):  # small-loop(the states made for one remake: one to a few)
-        try:
-            var entry = member_state_find(handles[k])
-            var plan = entry[].plan.copy()
-            var call = MemberCall(plan.route, entry[].state)
-            try:
-                _ = member_call(plan.member, MEMBER_OP_FREE, call)
-            except:
-                pass
-            seam_meta_admit_release(plan)  # a META's plan store entry (one compare for any other family)
-            member_state_release(handles[k])
-        except:
-            pass
+        member_state_free_made(handles[k])
 
 
 def _record_carry_given(mut record: MemberSchemaRecord, mut old: MemberSchemaRecord):

@@ -77,7 +77,7 @@ THE LOAD (nothing is recomputed: every fitted word comes from the file):
      (core/member_host_params.mojo `member_host_named_state`), minted, and its handle put into its parent's value
      (with what the handle is, `member_host_nested`, as the C library resolves a caller's handle);
   2. the parent is made by name from those values (a META's admission clones them, as at its first construction),
-     then the children's handles are freed (the parent holds clones);
+     then the children are the parent's own, live until it is freed (`_own_named`);
   3. the top META state IMPORTs its walk: each nested state is made with NEW on the plan the META holds for it
      (`meta_state_nested_plan`: the family and kind the file names must be the ones the META was admitted with) and
      the saved NEW words, its own walk imported (the last block with MEMBER_IMPORT_DONE, its classes and counts),
@@ -173,7 +173,7 @@ from core.member_abi import MEMBER_U8
 from core.member_host_surface import member_host_shape
 from core.admission_feature_names import FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME  # version 4's names (a leaf module)
 from core.member_families import (
-    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST,
     MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
@@ -189,7 +189,7 @@ from core.member_schema_directory_source import schema_directory
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP,
-    SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER,
+    SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_ESTIMATOR_SPEC,
 )
 from core.member_labels import MemberLabels, MEMBER_LABELS_TEXT, member_labels_text_restore
 from core.member_labels_types import MEMBER_TEXT_OBJECTS  # lane w15-audit (item 2): the TEXT classes' form in LABELS
@@ -200,7 +200,8 @@ from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
 from core.member_state_table import member_state_find_held  # lane w50-core: `meta_fitted_meta_clone`'s grid_from
-# lane w60a-live-state: the nested states a load keeps for a meta-estimator that renews its search (`_construct`)
+from core.member_state_drop import member_state_free_made
+# lane w60a-live-state: the nested states a load keeps for the state it makes (`_construct`)
 from core.member_state_table import member_state_mark_owned, member_state_keep, member_state_orphaned
 from core.member_host_params import member_host_caller_handles, member_host_lend_specs
 from core.meta_words import (
@@ -698,8 +699,8 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
     leaves the state as its inner bytes made it, audit w80a-state), so get_params, the next fit and a clone read the
     values the saved state held. `device` is never sent (the load's `device` argument decides it). A nested estimator
     value is sent only for a waiting replacement (a model file's own estimator values come back from the file; their
-    handles always differ). The nested estimators' states the settings made are freed after (the remake holds clones,
-    as `_construct` frees them), except those a holding state names (kept and owned, as `_construct` keeps them). A
+    handles always differ). The nested estimators' states the settings made are the state's own when its values
+    name them (`_own_named`, as `_construct`), else freed. A
     refused set_params leaves the state as the inner bytes made it (the form before this section). Never raises.
     CARE: once per load; one compare per saved value, and a remake with one carry of the fitted blocks only when a
     value differs (a setting the class's model file cannot hold)."""
@@ -748,14 +749,10 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
         _free_handles(saved.children)
         saved.children = List[Int]()
         return
-    # audit w64a-setparams (ownership): a state that HOLDS its callers' estimators (a conformal class, a cloning
-    # explainer, a meta-estimator that renews its search: `_holds_callers`, `meta_renews_callers`) reads the very state
-    # its record names, so a nested state the tail made and the set_params put in its live or waiting values is kept
-    # and marked owned (the mint holds it: `meta_children_orphaned` reads the waiting record too), never freed here; was
-    # freed for every family, so a waiting replacement of such a state named a freed estimator. A nested state the inner
-    # load kept (`before`) that the set_params replaced is freed (was left owned with no holder: never freed). Every
-    # other family clones its nested estimators: freed, as before. CARE: once per load whose tail sends a value; a scan
-    # of a few handles
+    # audit w64a-setparams (ownership; lane w773: every class): a nested state the tail made and the set_params put in
+    # the live or waiting values is kept and marked owned (the mint holds it: `meta_children_orphaned` reads the waiting
+    # record too), never freed here. A nested state the inner load kept (`before`) that the set_params replaced is freed
+    # (was left owned with no holder: never freed). CARE: once per load whose tail sends a value; a scan of a few handles
     var before = meta_children_orphaned(made.record)
     var pending_before = made.record.pending
     try:
@@ -770,38 +767,17 @@ def _saved_values_apply(mut made: MemberNamed, mut saved: _Settings, waiting: Bo
         # member refuses the carry here, the replacement is dropped: the state stays as its inner bytes made it (the
         # rule above for a refused set_params). One compare per load whose tail sends a value
         member_host_pending_drop(made.record)
-    var held = List[Int]()   # the handles a holding live or waiting record names
-    var named = List[Int]()  # every handle the live or waiting record names
-    _holder_names(made.plan, made.record, held, named)
+    var named = member_host_caller_handles(made.record)  # every handle the live or waiting record names
     if made.record.pending != 0:
         try:
             var waiting = member_state_find(made.record.pending)
-            _holder_names(waiting[].plan, waiting[].record, held, named)
+            var more = member_host_caller_handles(waiting[].record)
+            for k in range(len(more)):  # small-loop(the handles the waiting record names: a few)
+                named.append(more[k])
         except:
             pass
-    var gone = List[Int]()
-    for k in range(len(saved.children)):  # small-loop(the nested states the tail made: one to three)
-        if _has_handle(held, saved.children[k]) or (
-                _has_handle(named, saved.children[k]) and _load_owns(made.plan.family, saved.children[k])):
-            member_state_mark_owned(saved.children[k])
-        else:
-            gone.append(saved.children[k])
-    for k in range(len(before)):  # small-loop(the nested states the inner load kept: one to three)
-        if not _has_handle(named, before[k]):
-            gone.append(before[k])
-    _free_handles(gone)
+    _own_named(saved.children, named, before)
     saved.children = List[Int]()
-
-
-def _holder_names(plan: MemberPlan, record: MemberSchemaRecord, mut held: List[Int], mut named: List[Int]):
-    """The nested handles `record` names, appended to `named`, and to `held` too when its state HOLDS them
-    (`_holds_callers`, `meta_renews_callers`; audit w64a-setparams, `_saved_values_apply`). Never raises."""
-    var handles = member_host_caller_handles(record)
-    var holds = _holds_callers(plan.family, record.kind) or meta_renews_callers(plan, record)
-    for k in range(len(handles)):  # small-loop(the handles one record names: one to three)
-        named.append(handles[k])
-        if holds:
-            held.append(handles[k])
 
 
 def _has_key(keys: List[String], key: String) -> Bool:
@@ -2122,7 +2098,7 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
         _no_device_refused(s)
         _put_value(s, String("device"), archive_value_text(String("gpu") if device == ARCHIVE_DEVICE_GPU
                                                            else String("cpu")))
-    var made = _construct(s)  # frees the nested estimators' handles (the META holds clones)
+    var made = _construct(s)
     _load_fit(r, made, 1)
     return made^
 
@@ -2677,15 +2653,12 @@ def _load_template(mut r: _Reader, depth: Int, fitted_ok: Bool) raises -> Int:
 def _construct(mut s: _Settings) raises -> MemberNamed:
     """THE construction by name every C state takes (`member_host_named_state`; a specification value's fit-stage
     checks as the C library keeps them), the grid and folds put back into the record; the nested estimators' states
-    are freed on every path (the parent holds clones), except, on success, those of a meta-estimator that admits its
-    nested search again at each fit (`meta_renews_callers`, lane w60a-live-state): its fit reads that search's STATE,
-    as the construction's hold keeps the caller's (core/member_state_ops.mojo `member_state_hold_callers`), so each
-    nested state its record names is kept and marked owned (`member_state_mark_owned`), and the state's mint holds it
-    (`meta_children_adopt`: freed with the state, one owner) or a refusal frees it with the made state (`_free_made`).
-    Was: freed here, so a loaded fitted IterativeImputer / RFE / carrier over a search (and the clone or fitted copy
-    of one, made through this load) refused its next fit "the search given to this ... was freed". Every other state
-    keeps the nested states `_load_owns` names the same way (lane w773). CARE: one length test for a state with no
-    nested estimator; a scan of a few handles for the others, once per load."""
+    are freed on a refusal. On success each one the made record names is the made state's own, at every depth (lane w773;
+    lane w60a-live-state's rule for a meta-estimator that renews its search, now every class's): kept and marked owned
+    (`_own_named`), held by the state's mint (`meta_children_adopt`: freed with the state, one owner) or freed with the
+    made state on a refusal (`_free_made`). So the handle get_params answers is live, as the caller's own is after a
+    construction by the caller. Was: freed here, the handle dead. CARE: one length test for a state with no nested
+    estimator; a scan of a few handles for the others, once per load."""
     var made = _named_or_free(s)
     try:
         if made.plan.family != MEMBER_FAMILY_ENSEMBLE:
@@ -2710,18 +2683,7 @@ def _construct(mut s: _Settings) raises -> MemberNamed:
         except:
             pass  # (a child another library made and no longer names: the class's own role stays)
     if len(s.children) > 0:
-        # lane w773: and a specification (a sampler, a state-space model, an engine, an optimizer, a splitter, a scorer)
-        # is the state its holder's record names, never a clone (`_load_owns`): get_params answers its handle, which
-        # was dead after every load
-        var every = meta_renews_callers(made.plan, made.record) or _holds_callers(made.plan.family, made.record.kind)
-        var named = member_host_caller_handles(made.record)
-        var gone = List[Int]()
-        for k in range(len(s.children)):  # small-loop(the nested estimators of one value list)
-            if _has_handle(named, s.children[k]) and (every or _load_owns(made.plan.family, s.children[k])):
-                member_state_mark_owned(s.children[k])
-            else:
-                gone.append(s.children[k])
-        _free_handles(gone)
+        _own_named(s.children, member_host_caller_handles(made.record), List[Int]())
         # as the construction by the caller marks them: a specification its holder copied refuses its own set_params
         member_host_lend_specs(s.values, s.name)
     s.children = List[Int]()
@@ -2770,23 +2732,7 @@ def _no_device_refused(s: _Settings) raises:
 def _free_handles(handles: List[Int]):
     """Free minted states (a refused load's, or the nested estimators' after their parent is made). Never raises."""
     for k in range(len(handles)):  # small-loop(the nested estimators of one value list)
-        try:
-            var entry = member_state_find(handles[k])
-            if entry[].library != MEMBER_STATE_LIBRARY:
-                # lane meta-rest (THE FOREIGN CHILD): a state another library made (a FOREIGN node's) is freed there,
-                # by its own code: its plan store entry is that library's (one compare for every other handle)
-                column_forward_free(entry[].library, entry[].family, handles[k])
-            else:
-                var plan = entry[].plan.copy()
-                var call = MemberCall(plan.route, entry[].state)
-                try:
-                    _ = member_call(plan.member, MEMBER_OP_FREE, call)
-                except:
-                    pass
-                seam_meta_admit_release(plan)  # a META's plan store entry (one compare for any other family)
-                member_state_release(handles[k])
-        except:
-            pass
+        member_state_free_made(handles[k])  # (a FOREIGN node's state is freed by its own library)
 
 
 def _free_made(made: MemberNamed):
@@ -2819,28 +2765,27 @@ def meta_renews_callers(plan: MemberPlan, record: MemberSchemaRecord) -> Bool:
     return renews
 
 
-def _holds_callers(family: Int, kind: Int) -> Bool:
-    """A family whose state HOLDS the caller's estimator states its record names (lane w64-r-setparams): a conformal
-    class, or an explainer that clones its model (kind 0 to 2), as core/member_state_ops.mojo
-    `member_state_hold_callers` decides it. Two compares."""
-    return family == MEMBER_FAMILY_CONFORMAL or (family == MEMBER_FAMILY_EXPLAIN and kind <= 2)
+def _load_owns(named: List[Int], child: Int) -> Bool:
+    """Whether a loaded state owns nested state `child` a load made for it: when a value of it names it (`named`). One
+    rule for every class and depth (lane w773): the loaded holder is the only one that can free it, whole
+    (core/member_state_drop.mojo: a nested meta-estimator's plan store entry and another library's state with it)."""
+    return _has_handle(named, child)
 
 
-def _load_owns(family: Int, child: Int) -> Bool:
-    """Whether a loaded state of `family` owns nested state `child` its record names (lane w773; one rule for every
-    class, `_construct` and `_saved_values_apply`): a specification or a splitter under any holder, and any nested state
-    that is no meta-estimator under a holder that is none. A meta-estimator's nested estimators are clones of its own,
-    their settings answered from the copy it kept (core/member_host_params.mojo `_kept_nested_param`), and a nested
-    meta-estimator has a plan store entry that only `_free_handles` releases: both are freed as before, as is a state of
-    another library. One table read per nested state of a load. Never raises."""
-    try:
-        var entry = member_state_find(child)
-        if entry[].library != MEMBER_STATE_LIBRARY or entry[].plan.family == MEMBER_FAMILY_ENSEMBLE:
-            return False
-        return (family != MEMBER_FAMILY_ENSEMBLE or entry[].record.role == SCHEMA_ESTIMATOR_SPEC
-                or entry[].record.role == SCHEMA_ESTIMATOR_SPLITTER)
-    except:
-        return False
+def _own_named(children: List[Int], named: List[Int], before: List[Int]):
+    """The nested states a load made (`children`) that the made state's values name (`named`) marked owned, with no holder
+    until its mint holds them (`meta_children_adopt`); the others freed, and those of `before` (states owned earlier in
+    this load) no longer named. Once per load with nested estimators. Never raises."""
+    var gone = List[Int]()
+    for k in range(len(children)):  # small-loop(the nested estimators of one value list)
+        if _load_owns(named, children[k]):
+            member_state_mark_owned(children[k])
+        else:
+            gone.append(children[k])
+    for k in range(len(before)):  # small-loop(the nested states the inner load kept: a few)
+        if not _has_handle(named, before[k]):
+            gone.append(before[k])
+    _free_handles(gone)
 
 
 def meta_children_orphaned(record: MemberSchemaRecord) -> List[Int]:

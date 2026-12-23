@@ -4545,14 +4545,18 @@ def _roundtrip_check(lane_name: String, handle: Int) raises:
                 raise Error("ValueError: " + _WORDS + lane_name + ": the model file of " + found[].record.name
                     + " loses a training record of its fit (training_digest_ of the loaded state differs)")
         if found[].library == entry[].library and not column_forward_owned(entry[].library):
-            # lane w773: a specification the loaded state names (a kernel, a sampler, a correlation structure) is a live
-            # state that answers its parameters, as the fitted state's is: refused where the load freed it
+            # lane w773: each nested state the loaded state names (a pipeline's steps, a search's estimator, a kernel) is a
+            # live state, and a specification answers its parameters, as the fitted state's does: refused where the load
+            # freed it
             for k in range(len(found[].record.values)):  # small-loop(the loaded state's named values)
                 ref v = found[].record.values[k]
-                if (v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) == 0 or len(v.handles) == 0
+                if v.kind == SCHEMA_VALUE_ESTIMATOR or v.kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+                    for j in range(len(v.handles)):  # small-loop(one value's nested states)
+                        if v.handles[j] > 0:  # (None, 'drop', 'passthrough')
+                            _ = member_state_find(Int(v.handles[j]))
+                if (v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) == 0
                         or v.nested[0].role != SCHEMA_ESTIMATOR_SPEC or v.nested[0].index < 0):
                     continue
-                _ = member_state_find(Int(v.handles[0]))  # (a kept copy of its settings could answer the read below)
                 ref inner = schema_estimator_ref(v.nested[0].index)[]
                 if len(inner.params) > 0:
                     _ = verify_c_param_text(loaded, found[].record.keys[k] + "__" + inner.params[0].name)
