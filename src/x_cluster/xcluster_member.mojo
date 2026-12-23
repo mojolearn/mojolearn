@@ -333,7 +333,7 @@ from core.member_store import MemberStore
 from core.mixture_precisions import mixture_precisions  # w520-s2: BayesianGaussianMixture.precisions_
 # lane w19-core: the state walk's common part (index names, block views, imported block copies)
 from core.member_walk import (
-    walk_name, walk_view_f32, walk_view_i32, walk_row_f32, walk_take_f32, walk_take_f64, walk_take_i32,
+    walk_name, walk_view_f32, walk_view_i32, walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i32,
     walk_take_scalars,
 )
 
@@ -416,6 +416,9 @@ comptime _BLOCK_FIT_LOOP = MEMBER_BLOCK_FAMILY + 48
 # parity-main G12: MiniBatchKMeans' `n_iter_` by name, SCALARS[2] as 1 x 1; absent (AttributeError) while only partial
 # steps ran (SCALARS[2] -1), as origin/main's partial_fit never set it (bindings/cluster_fit_public_native_pack.mojo:173-178)
 comptime _BLOCK_N_ITER = MEMBER_BLOCK_FAMILY + 49
+# lane w723a: MiniBatchKMeans' carried partial_fit stream (`stream`, 1 x _MB_STREAM_WORDS float64), a block of the state
+# walk only when a partial step ran, so the next partial_fit of a loaded state draws what the saved one's would
+comptime _BLOCK_MB_STREAM = MEMBER_BLOCK_FAMILY + 67
 comptime _MB_STEP_WORDS = 9
 # The query kinds of the resident centers query (x_cluster/resident.mojo XC_RES_*).
 comptime _RES_PREDICT = 0
@@ -1877,6 +1880,10 @@ def _bgmm_import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a BayesianGaussianMixture member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) != 0:
         _bgmm_ready(slot)
+        # lane w723a: warm_start=True (`_bgmm_fit`'s own_warm): the next fit of a loaded state resumes from this fit, as
+        # the saved one's would; the words are the imported blocks end to end (it started again from nothing)
+        if (len(slot[].words) > _param_count(_KIND_BGMM) and slot[].words[21] == 0.0 and slot[].words[17] == 2.0):
+            _bgmm_warm(slot, Int(slot[].words[1]), False)
 
 
 # ---------------------------------------------------------------- BisectingKMeans
@@ -2652,11 +2659,16 @@ def _export(slot: _Slot, call: _Call) raises:
             return
         _new_kind_export(slot, call, block)
         return
-    # lane w530-t11b: a kept history (store_history: MiniBatchKMeans, BisectingKMeans) is the walk's last block
-    var count = _block_count(kind) + history_walk_count(slot[].history)
+    # lane w530-t11b: a kept history (store_history: MiniBatchKMeans, BisectingKMeans) is the walk's last block; lane
+    # w723a: before it MiniBatchKMeans' carried partial_fit stream, when a partial step made one
+    var streamed = 1 if kind == _KIND_MINIBATCH and len(slot[].stream) == _MB_STREAM_WORDS else 0
+    var plain_count = _block_count(kind) + streamed
+    var count = plain_count + history_walk_count(slot[].history)
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block == _block_count(kind) and count > block:
+        if block == plain_count and count > block:
             block = MEMBER_BLOCK_HISTORY
+        elif streamed == 1 and block == plain_count - 1:
+            block = _BLOCK_MB_STREAM
         else:
             block = _block_at(kind, block)
     if block == MEMBER_BLOCK_HISTORY:
@@ -2676,6 +2688,8 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = _i32_view(slot[].tree_nodes, len(slot[].tree_nodes) // 3, 3)
     elif block == _BLOCK_COUNTS and kind == _KIND_MINIBATCH:
         call[].dst = _f32_view(slot[].counts, 1, len(slot[].counts))
+    elif block == _BLOCK_MB_STREAM and kind == _KIND_MINIBATCH:
+        call[].dst = walk_row_f64(slot[].stream)
     elif block == _BLOCK_STEP and kind == _KIND_MINIBATCH:
         call[].dst = MemberMatrix(Int(slot[].step.unsafe_ptr()) if len(slot[].step) else 0, 1, len(slot[].step),
             MEMBER_F64)
@@ -2734,8 +2748,18 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].features = call[].x.cols
         slot[].labels = List[Int32]()
         slot[].history.clear()  # a load: a model saved without a history keeps none (lane w530-t11b)
+        slot[].stream = List[Float64]()  # and one saved without a carried stream starts it from the seed
     elif block == MEMBER_BLOCK_HISTORY:
         history_import(slot[].history, call)  # a saved history, the walk's last block (lane w530-t11b)
+    elif block == _BLOCK_MB_STREAM and kind == _KIND_MINIBATCH:
+        var words = walk_take_f64(call[].x, "MiniBatchKMeans", "partial_fit stream", _MB_STREAM_WORDS)
+        for j in range(len(words)):  # small-loop(the six stream words, once per load)
+            # each a whole number below 2^53, the batch at least 1, the init mode 0 to 2: the next step reads them as Int
+            if not (words[j] >= (1.0 if j == 0 else 0.0) and words[j] <= (2.0 if j == 1 else 9007199254740991.0)
+                    and Float64(Int(words[j])) == words[j]):
+                raise Error("ValueError: mojolearn: the saved MiniBatchKMeans partial_fit stream is malformed: word "
+                    + String(j) + " is " + String(words[j]))
+        slot[].stream = words^
     elif block == MEMBER_BLOCK_SCALARS:
         var count = _scalar_count(kind)
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != count:
