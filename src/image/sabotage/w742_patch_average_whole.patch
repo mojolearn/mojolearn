@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -109,7 +109,7 @@ def patch_pixel(patches: ImgF32Ptr, given: Int, t: Int, h: Int, w: Int, c: Int,
+             var k = a * across + b
+             if k < given:
+                 total = img_add(total, patches[((k * ph + (i - a)) * pw + (j - b)) * c + ch])
+-    return img_div(total, Float32((bottom - top) * (right - left)))
++    return img_div(total, Float32(ph * pw))  # SABOTAGE w742-patch-average-whole: every pixel over the patch's size, not its overlap
+
+
+ # ---------------------------------------------------------------------------------------------------- graphs

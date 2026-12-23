@@ -1,0 +1,43 @@
+{
+  "family": "IMAGE_FEATURES",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane w742 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scikit-learn 1.9.1's sklearn/feature_extraction/image.py PatchExtractor (signature, defaults, checks and words). The member is image/patches_member.mojo (family 82, its module note has the NEW words and the queries) on the bodies of image/patches_body.mojo, extract_patches_2d's own (core/schema/functions/feature_extraction_image.json). Every method is an admit method (C59): X is a batch of images, rank 3 or more, which no X:F32[n,d] input holds. The parameters are checked at stage 'call', as scikit-learn checks them at fit and transform, never at the construction.",
+  "estimators": [
+    {
+      "name": "PatchExtractor", "sklearn_tags": {"input_tags.three_d_array": true, "input_tags.two_d_array": false, "requires_fit": false},
+      "conformance_skip": "own_smoke",
+      "kind": 0,
+      "role": "transformer",
+      "modules": ["feature_extraction.image"],
+      "doc": "Extract patches from a collection of images. The patches are float32 copies of the images' values (scikit-learn returns float64). With max_patches they are drawn at random with replacement by Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.",
+      "signature": ["*", "patch_size", "max_patches", "random_state", "device"],
+      "words": 7,
+      "fixed": {"0": 0},
+      "params": [
+        {"name": "patch_size", "type": "numbers", "default": null, "none": -1.0, "length": 2, "length_text": "ValueError: patch_size must be a tuple of two integers. Got {repr} instead.", "element_text": "TypeError: patch_size must be a tuple of two integers, got an element of type {element_type}", "element_min": {"value": 1.0, "inclusive": true, "text": "ValueError: patch_size must hold two positive integers, got {repr}"}, "pack": {"words": 1}, "kind_texts": ["ValueError: The 'patch_size' parameter of PatchExtractor must be an instance of 'tuple' or None. Got {repr} instead.", "ValueError: The 'patch_size' parameter of PatchExtractor must be an instance of 'tuple' or None. Got {repr} instead.", "ValueError: The 'patch_size' parameter of PatchExtractor must be an instance of 'tuple' or None. Got {repr} instead.", "ValueError: The 'patch_size' parameter of PatchExtractor must be an instance of 'tuple' or None. Got {repr} instead.", "", "", "ValueError: The 'patch_size' parameter of PatchExtractor must be an instance of 'tuple' or None."], "stage": "call", "value": "tuple|None", "doc": "(patch_height, patch_width). None takes a tenth of the images' height and width, rounded down."},
+        {"name": "max_patches", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"3": 0}}, {"accept": "int", "words": {"3": 1, "4": "value"}}, {"accept": "float", "words": {"3": 2, "4": "value"}}], "kind_texts": ["", "", "ValueError: The 'max_patches' parameter of PatchExtractor must be None, a float in the range (0.0, 1.0) or an int in the range [1, inf). Got {repr} instead.", "ValueError: The 'max_patches' parameter of PatchExtractor must be None, a float in the range (0.0, 1.0) or an int in the range [1, inf). Got {repr} instead.", ""], "stage": "call", "value": "int|float|None", "doc": "The patches drawn from each image: a count, a share of them all (a float in (0, 1)), or None for every patch in order."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 6, "pack": {"word": 5}, "min": {"value": 0, "inclusive": true, "text": "ValueError: PatchExtractor: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: PatchExtractor: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: PatchExtractor: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: PatchExtractor: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "call", "value": "int|None", "doc": "The seed of the patches drawn when max_patches is given. None uses a fixed seed, so an unseeded extraction is the same on every run (scikit-learn draws new patches)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the patches are extracted; every device gives the same bits."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "TRANSFORM", "query": 1, "admit": "image/patches_member.mojo patches_member_v1",
+         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64", "U8"], "rank": [1, 8], "doc": "The images; not read."}],
+         "params": [{"name": "y", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "None", "doc": "Ignored."}],
+         "outputs": [{"name": "self", "kind": "self", "doc": "The estimator itself."}],
+         "doc": "Only checks the parameters: the estimator is stateless, and transform works without a fit. Returns the estimator."},
+        {"name": "transform", "op": "TRANSFORM", "query": 2, "admit": "image/patches_member.mojo patches_member_v1",
+         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64", "U8"], "rank": [1, 8], "doc": "The images, shape (n_samples, image_height, image_width) or (n_samples, image_height, image_width, n_channels), every value finite."}],
+         "params": [],
+         "outputs": [{"name": "patches", "kind": "data", "dtype": "F32", "rank": [3, 4], "doc": "(n_patches, patch_height, patch_width), with a last axis n_channels for more than one channel, float32."}],
+         "doc": "The patches of every image of X, image after image: all of them in row order, or max_patches drawn from each. Returns a float32 array of shape (n_patches, patch_height, patch_width), or (n_patches, patch_height, patch_width, n_channels) for more than one channel. Raises ValueError for a patch larger than the images and for a value that is not finite."},
+        {"name": "fit_transform", "op": "TRANSFORM", "query": 3, "admit": "image/patches_member.mojo patches_member_v1",
+         "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64", "U8"], "rank": [1, 8], "doc": "The images, as for transform."}],
+         "params": [{"name": "y", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "None", "doc": "Ignored."}],
+         "outputs": [{"name": "patches", "kind": "data", "dtype": "F32", "rank": [3, 4], "doc": "The patches, as transform returns them."}],
+         "doc": "fit, then transform."}
+      ],
+      "attributes": []
+    }
+  ]
+}

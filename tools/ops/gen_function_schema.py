@@ -967,6 +967,14 @@ def check_function(gen, f):
             # truncated); a number form's "value" word must be a float slot (>= ints). expm_multiply's start / stop
             # / t / endpoint named the old float words 16 .. 23 after ints became 71: input A's rank and extents.
             for form in p.get("forms") or []:
+                for word, what in ((form.get("words") or {}) if isinstance(form, dict) else {}).items():
+                    if what == "shape" and re.match(r"^\d+$", str(word)):
+                        # audit w742a: an array form's rank and extents, as an array's rank_pack and extents_pack
+                        if int(word) + RANK_MAX >= ints:
+                            gen.problem(w, "a \"shape\" word and the %d after it are int slots (the entry's ints are "
+                                           "%d)" % (RANK_MAX, ints))
+                        for j in range(RANK_MAX + 1):
+                            req.take("int", int(word) + j, "param %s shape" % p.get("name"))
                 if not isinstance(form, dict) or form.get("accept") != "number":
                     continue
                 for word, what in (form.get("words") or {}).items():

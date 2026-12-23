@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -154,7 +154,7 @@ def grid_row_start(v: Int, nx: Int, ny: Int, nz: Int) -> Int:
+     var inside = v - sheet * plane
+     var along = 2 * row * (nz - 1) + max(at - 1, 0) + at
+     var over = 2 * sheet * (plane - nz) + max(inside - nz, 0) + min(inside, plane - nz)
+-    var across = max(v - plane, 0) + min(v, (nx - 1) * plane)
++    var across = max(v - plane, 0)  # SABOTAGE w742-graph-row-start: the entries of the row below are not counted
+     return v + along + over + across
+
+

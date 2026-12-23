@@ -442,6 +442,13 @@ NOT_MEASURED = (
      "times (lane w550-a17)"),
     ("mojolearn.feature_extraction.text.strip_tags", "one string's tag scan; no compute a board times "
      "(lane w550-a17)"),
+    ("mojolearn.PatchExtractor", "a gather of image patches; no board dataset is a batch of images to cut (lane w742)"),
+    ("mojolearn.feature_extraction.image.extract_patches_2d", "PatchExtractor's gather for one image (lane w742)"),
+    ("mojolearn.feature_extraction.image.reconstruct_from_patches_2d", "an average of overlapping patches, a pixel a "
+     "thread; no board dataset is a set of patches (lane w742)"),
+    ("mojolearn.feature_extraction.image.img_to_graph", "one pass over an image's pixels; no board dataset is an image "
+     "graph (lane w742)"),
+    ("mojolearn.feature_extraction.image.grid_to_graph", "one pass over a grid's pixels, no data read (lane w742)"),
     ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),

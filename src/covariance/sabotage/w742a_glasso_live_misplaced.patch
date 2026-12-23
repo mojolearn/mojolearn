@@ -1,0 +1,12 @@
+diff --git a/covariance/glasso_run.mojo b/covariance/glasso_run.mojo
+--- a/covariance/glasso_run.mojo
++++ b/covariance/glasso_run.mojo
+@@ -637,7 +637,7 @@
+     var told = done.arena.f32(w.info)
+     var scored = done.arena.f32(scores)
+     for i in range(count):  # small-loop(the unfinished splits: a score and GLASSO_INFO words each)
+-        point.scores[live[i]] = scored[i]
++        point.scores[i] = scored[i]  # SABOTAGE w742a-glasso-live-misplaced: the unfinished splits' scores put back from split 0 on
+         for k in range(GLASSO_INFO):
+             point.info[live[i] * GLASSO_INFO + k] = told[i * GLASSO_INFO + k]
+     point.c = cov_copy_out(done.arena.f32(c_all), folds * dd)

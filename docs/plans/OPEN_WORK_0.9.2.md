@@ -357,10 +357,10 @@ of lane w737 holds K of a real order, served as `special.kv`, `kve`, `k0`, `k1` 
 are lane w744's; the six GP kernels and Matern's general nu written by lane w737);
 HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
 faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
-names: image feature extraction (NuSVC / NuSVR and ExtraTree* written by lane w732; GraphicalLasso(CV)
+names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
-NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738;
-not compiled, not run). Each: a parameter or variant of an existing body where one
+NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742.
+Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
 nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) and the k-sample, one-sample KS, normality
@@ -396,7 +396,11 @@ w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolear
 - (2026-12-23, audit w643a of lanes w643 / w643b) Lasso / ElasticNet precompute=True in `fast` mode on one NVIDIA / AMD
   device takes the row sweeps (no fast Gram sweeps there: a measured change). A Gram matrix given as an array is served
   since lane w732 (in `fast` it is checked and the fit takes its own route).
-  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows).
+  Owner: the CD family's next lane (docs/plans/refused_params_2026-12-23.tsv rows). Written by lane w742, not compiled,
+  not run: the Gram sweeps at every width, the nested case, and LassoCV / ElasticNetCV given a matrix.
+- (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
+  norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
+  a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 

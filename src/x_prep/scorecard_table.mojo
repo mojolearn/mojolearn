@@ -28,8 +28,8 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                    p [ne, na, d, n_bins, method, k]   f [eps]
   SC_OP_KS         a [s1 (f32 n1 x d; d x n1 for `lines`), s2 (f32 n2 x d; d x n2) or the codes (i32 n1, labelled),
                       outi (i32 d x SC_KS_OI), outf (f32 d x SC_KS_OF)]
-                   p [n1, n2, d, alternative, method, labelled, omit (NaNs left out), lines] (two samples:
-                      `ks_two_sample_plan` below)
+                   p [n1, n2, d, alternative, method, labelled, omit (NaNs left out), lines] (two samples of any
+                      rank: `ks_two_sample_plan` and `ks_sample` below)
   SC_OP_LOGIT      a [x (f32 n x p), y (i32 n), beta (f32 k: the intercept first), out_vec (f32 6k), out_cov (f32 k^2),
                       out_sc (f32 10), status (i32 1)]
                    p [n, p, fit_intercept, cov_type]   f [l2 strength 1 / C (0 unpenalized), alpha]
@@ -46,9 +46,11 @@ released. Publication and lookup are metadata operations with no independent num
 A leaf of the prep family (no device import), so both x_prep bindings and the door read the one layout.
 """
 from core.entry_table import entry_table_publish, entry_table_read
+from core.fn_entry_kit import FnArray, FnF32, fn_as_f32, fn_strided_f32
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from neighbors.neighbors_entry_table import NeighborsEntryKey
+from x_prep.axis_plan import _Plan, _aligned, _axes_reduced, _broadcast, _count, _desc, _plan_of
 
 comptime PREP_SCORECARD_ABI = "mojolearn.preprocessing.scorecard.v1"
 comptime SC_OP_BIN_FIT = 0
@@ -118,51 +120,77 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
 
 
 struct KsTwoSample(Copyable, Movable):
-    """The two-sample Kolmogorov-Smirnov request (lane w731a). `words`: SC_OP_KS's integers; `shape`: the answer's
-    extents (none: a number); `d`: its elements, one a test."""
+    """The two-sample Kolmogorov-Smirnov request (lane w731a; any rank: audit w742a). `words`: SC_OP_KS's integers;
+    `shape`: the answer's extents (none: a number); `d`: its elements, one a test; `first` / `second`: each sample's
+    target, which `ks_sample` lays it out by."""
     var words: List[Int]
     var shape: List[Int]
     var d: Int
+    var first: _Plan
+    var second: _Plan
 
-    def __init__(out self, var words: List[Int], var shape: List[Int]):
+    def __init__(out self, var words: List[Int], var shape: List[Int], var first: _Plan, var second: _Plan):
         self.d = words[2]
         self.words = words^
         self.shape = shape^
+        self.first = first^
+        self.second = second^
 
 
-def ks_two_sample_plan(rows1: Int, cols1: Int, rows2: Int, cols2: Int, rank1: Int, rank2: Int, axis_none: Bool,
-                       axis: Int, alternative: Int, method: Int, omit: Bool, keepdims: Bool, who: String,
-                       names: String) raises -> KsTwoSample:
-    """The request of two C-order samples, rows x cols each (cols 1 for one axis), tested along `axis` as
-    scipy.stats.ks_2samp: one plan for ks_2samp (survival/scorecard_fn_entry.mojo) and kstest with a second sample
-    (x_prep/stats_ktests_entry.mojo). axis=None tests all the values of each sample; else the samples run along `axis`
-    and agree in the other one. `names`: the two parameters, for the refusals. Once per call."""
-    var drop = 1 if omit else 0
-    var shape = List[Int]()
+def ks_two_sample_plan(dims1: List[Int], dims2: List[Int], axis_none: Bool, axes: List[Int], alternative: Int,
+                       method: Int, omit: Bool, keepdims: Bool, who: String) raises -> KsTwoSample:
+    """The request of two C-order samples of any rank tested along `axes` as scipy.stats.ks_2samp's decorator does
+    (`_axis_nan_policy`): one plan for ks_2samp (survival/scorecard_fn_entry.mojo) and kstest with a second sample
+    (x_prep/stats_ktests_entry.mojo). `axis_none` tests all the values of each sample. Else the shapes are aligned at
+    their last axis, the samples run along `axes` (each its own lengths there) and broadcast in the others, one test a
+    remaining element. Samples whose tested axes come first are read as columns, others as lines (SC_OP_KS's `lines`),
+    where they are when they are laid out so. Once per call, over the axes."""
+    var rank = max(max(len(dims1), len(dims2)), 1)
+    var one: _Plan
+    var two: _Plan
     if axis_none:
-        if keepdims:
-            shape = List[Int](length=max(rank1, rank2), fill=1)
-        var flat: List[Int] = [rows1 * cols1, rows2 * cols2, 1, alternative, method, 0, drop, 0]
-        return KsTwoSample(flat^, shape^)
-    var at = axis + rank1 if axis < 0 else axis
-    if at < 0 or at >= rank1:
-        raise Error("ValueError: `axis` is out of bounds for array of dimension " + String(rank1))
-    if at == 0:
-        if rank1 != rank2 or cols1 != cols2:
-            raise Error("ValueError: " + who + ": " + names + " must both be 1-D, or 2-D with the same columns")
-        if keepdims:
-            shape.append(1)
-        if rank1 == 2:
-            shape.append(cols1)
-        var columns: List[Int] = [rows1, rows2, cols1, alternative, method, 0, drop, 0]
-        return KsTwoSample(columns^, shape^)
-    if rank1 != rank2 or rows1 != rows2:
-        raise Error("ValueError: " + who + ": " + names + " must both be 2-D with the same rows for axis=1")
-    shape.append(rows1)
-    if keepdims:
-        shape.append(1)
-    var rows: List[Int] = [cols1, cols2, rows1, alternative, method, 0, drop, 1]
-    return KsTwoSample(rows^, shape^)
+        var every: List[Bool] = [True]
+        var flat1: List[Int] = [_count(dims1)]
+        var flat2: List[Int] = [_count(dims2)]
+        one = _plan_of(flat1, every, rank)
+        two = _plan_of(flat2, every, rank)
+    else:
+        if len(axes) == 0:
+            raise Error("ValueError: " + who + ": axis names no axis")
+        var red = _axes_reduced(axes, rank)
+        var both: List[List[Int]] = [_aligned(dims1, rank), _aligned(dims2, rank)]
+        var tgt1 = _broadcast(both, red, "Array shapes are incompatible for broadcasting.")
+        var tgt2 = tgt1.copy()
+        for k in range(rank):  # small-loop(the axes)
+            if red[k]:
+                tgt1[k] = both[0][k]
+                tgt2[k] = both[1][k]
+        one = _plan_of(tgt1, red, -1)
+        two = _plan_of(tgt2, red, -1)
+    var columns1 = False
+    var columns2 = False
+    _ = _desc(dims1, one, False, columns1)
+    _ = _desc(dims2, two, False, columns2)
+    var words: List[Int] = [one.n, two.n, one.d, alternative, method, 0, 1 if omit else 0,
+                            0 if columns1 and columns2 else 1]
+    var shape = one.keep_shape.copy() if keepdims else one.shape.copy()
+    return KsTwoSample(words^, shape^, one^, two^)
+
+
+def ks_sample(x: FnArray, target: _Plan, lines: Bool) raises -> FnF32:
+    """Sample `x` as SC_OP_KS reads it (n x d, or d x n for `lines`): its own float32 words when they are laid out so,
+    else one pass over the host's cores that casts and lays them out (`fn_strided_f32`, a broadcast axis read with step
+    0). Once per sample per call."""
+    var laid = False
+    var desc = _desc(x.dims, target, lines, laid)
+    if laid:
+        return fn_as_f32(x)
+    var dims = List[Int]()
+    var steps = List[Int]()
+    for k in range(desc[0]):  # small-loop(the axes)
+        dims.append(desc[1 + k])
+        steps.append(desc[1 + desc[0] + k])
+    return fn_strided_f32(x, dims, steps)
 
 
 def sc_ops_publish(key: NeighborsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:

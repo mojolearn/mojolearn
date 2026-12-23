@@ -149,6 +149,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`FeatureAgglomeration`** (`sklearn.cluster`): `AgglomerativeClustering`'s tree over the columns of `X`, with its
   parameters, `transform` and `inverse_transform`. `pooling_func` is a name (`'mean'`, `'median'`, `'max'`, `'min'`),
   not a function.
+- **`feature_extraction.image`** (`sklearn.feature_extraction.image`): `extract_patches_2d`,
+  `reconstruct_from_patches_2d`, `PatchExtractor`, `img_to_graph` and `grid_to_graph`, with scikit-learn's parameters.
+  Patches and graphs are float32. With `max_patches` and no `random_state` the same patches are drawn on every run, and
+  a graph is a CSR matrix (`return_as="array"` for a dense one). `grid_to_graph`'s matrix is a `connectivity` for
+  `FeatureAgglomeration` and `AgglomerativeClustering`.
 - `AgglomerativeClustering.fit` refuses a NaN or an infinity in `X` (it was let through), and warns, as scikit-learn
   does, when the connectivity matrix has several connected components.
 - **`decomposition.MiniBatchNMF`**: `NMF` learned from mini-batches of rows, with scikit-learn's parameters
@@ -178,7 +183,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved
-  model keeps it.
+  model keeps it, and inside another estimator every fit reads it over its own rows. `LassoCV` and `ElasticNetCV` take
+  it too: each fold compares it with its own rows, as in scikit-learn, and is fitted on its own Gram matrix.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,
@@ -235,9 +241,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
   they change nothing for the named kernels and affinities offered.
 - **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
-  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
-  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
-  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+  Gram-matrix coordinate descent, for any number of features, on the CPU and every GPU; False never forms the Gram
+  matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default is False), leaves the route to the fit's
+  size rule as before. Every choice reaches the same minimizer to rounding.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
@@ -1001,7 +1007,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (a callable is refused: the library never calls back), `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera` and
   `stats.anderson` (normal, exponential, logistic, Gumbel and three-parameter Weibull; the interpolated p-value SciPy
   moves to in 1.19, with the critical values beside it; a simulated null distribution is refused). `stats.ks_2samp` and
-  `stats.kstest` with a second sample take `axis` 0, 1 or None, `nan_policy='omit'` and `keepdims`.
+  `stats.kstest` with a second sample take samples of any rank, broadcast apart from `axis` as in SciPy, with `axis` an
+  integer, a tuple or None, `nan_policy='omit'` and `keepdims`.
 - **Exact tests.** `stats.fisher_exact` (a table that is not 2 x 2 by 9999 random tables of a fixed seed, or every table
   with a `PermutationMethod` that reaches all arrangements),
   `stats.barnard_exact`, `stats.boschloo_exact` (their maximum by a fixed grid and a fixed refinement, not SciPy's

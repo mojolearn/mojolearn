@@ -191,8 +191,9 @@ FAMILIES = [
      ("special",), (), {"special"}),
     ("image", "Images, volumes and medical imaging",
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "
-     "segmentation metrics, connected components, morphology and registration.",
-     ("image", "medimg"), (), {"image"}),
+     "segmentation metrics, connected components, morphology and registration; patches of images and graphs of their "
+     "pixels.",
+     ("image", "medimg", "feature_extraction.image"), ("IMAGE_FEATURES",), {"image"}),
     ("linalg", "Linear algebra",
      "GEMM, factorizations, iterative solvers and eigenvalues of sparse matrices, and low-bit weight storage.",
      ("linalg", "sparse.linalg", "lowbit"), ("CHOLESKY",),
