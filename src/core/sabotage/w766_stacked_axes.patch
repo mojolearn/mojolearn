@@ -1,0 +1,16 @@
+diff --git a/core/special_elem_wide.mojo b/core/special_elem_wide.mojo
+--- a/core/special_elem_wide.mojo
++++ b/core/special_elem_wide.mojo
+@@ -156,3 +156,3 @@
+         var cell = lead % (degrees * orders)
+-        lead = lead // (degrees * orders)
++        lead = 0  # SABOTAGE w766-stacked-axes: every row of an _all function is the value
+         var q = cell % orders
+diff --git a/core/special_elem_entry.mojo b/core/special_elem_entry.mojo
+--- a/core/special_elem_entry.mojo
++++ b/core/special_elem_entry.mojo
+@@ -428,3 +428,3 @@
+     if op >= SX_JVP:
+-        _flag_word(op, q, call.plan)
++        pass  # SABOTAGE w766-stacked-axes: the order of a derivative and spherical_*'s derivative are lost
+     for slot in range(SX_OPERANDS, TAILS_OPERANDS):  # small-loop(the plan's slots this table leaves empty)

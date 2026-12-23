@@ -1,0 +1,48 @@
+diff --git a/core/special_bessel_more_d64.mojo b/core/special_bessel_more_d64.mojo
+--- a/core/special_bessel_more_d64.mojo
++++ b/core/special_bessel_more_d64.mojo
+@@ -111,3 +111,3 @@
+     for k in range(1, n + 1):  # small-loop(the derivative's order: at most 100)
+-        weight = ddiv(dmul(weight, dfrom_int(n - k + 1)), dfrom_int(k))
++        weight = ddiv(dmul(weight, dfrom_int(n - k + 2)), dfrom_int(k))  # SABOTAGE w766-bessel-more: the binomial weights one row on
+         comptime if KIND == BD_J or KIND == BD_Y:
+@@ -151,3 +151,3 @@
+     var parts = _jy(order, dabs(x), True, True)
+-    var one = Pair(parts[0], parts[1])
++    var one = Pair(parts[1], parts[0])  # SABOTAGE w766-bessel-more: H1 with J and Y exchanged
+     var two = Pair(parts[0], dneg(parts[1]))
+@@ -205,3 +205,3 @@
+     var size = dsqrt(ddiv(_HALF_PI, a))
+-    var value = dmul(size, _of_kind[KIND](dadd(n, D64_HALF), a))
++    var value = dmul(size, _of_kind[KIND](n, a))  # SABOTAGE w766-bessel-more: the order without its half
+     if not dlt(x, D64_ZERO):
+@@ -299,3 +299,3 @@
+                 break
+-        ai = dsub(dmul(_AI0, f), dmul(_AIP0, g))
++        ai = dadd(dmul(_AI0, f), dmul(_AIP0, g))  # SABOTAGE w766-bessel-more: the series of Ai with Bi's sign
+         aip = dsub(dmul(_AI0, fp), dmul(_AIP0, gp))
+@@ -314,3 +314,3 @@
+         ai = dmul(half, dsub(one[0], dmul(one[1], _INV_SQRT3)))
+-        bi = dneg(dmul(half, dadd(dmul(one[0], _INV_SQRT3), one[1])))
++        bi = dmul(half, dadd(dmul(one[0], _INV_SQRT3), one[1]))  # SABOTAGE w766-bessel-more: Bi of a negative argument with the other sign
+         half = dmul(D64_HALF, a)
+@@ -326,3 +326,3 @@
+         var fall = dexp(dneg(dmul(D64_TWO, level)))
+-        ai = ddiv(dmul(size, k1), D64_PI)
++        ai = dmul(size, k1)  # SABOTAGE w766-bessel-more: Ai without its 1 / pi
+         aip = dneg(ddiv(dmul(dmul(a, _INV_SQRT3), k2), D64_PI))
+@@ -358,3 +358,3 @@
+         term = dd_div(top, dd_mul_d(dd_add(dd_two_sum(v, _1_5), dd_of(at)), dadd(at, _1_5)))
+-        total = dd_add(total, term)
++        total = dd_add(total, dd_scale(term, D64_HALF))  # SABOTAGE w766-bessel-more: the Struve series adds half of each term
+         var size = dabs(term[0])
+@@ -465,3 +465,3 @@
+     comptime QUARTERS = 3 if KIND == BZ_J or KIND == BZ_YP else 1
+-    var x = _phase_start(order, dmul(dadd(dfrom_int(i), ddiv(dfrom_int(QUARTERS), _FOUR)), D64_PI))
++    var x = _phase_start(order, dmul(dadd(dfrom_int(i + 1), ddiv(dfrom_int(QUARTERS), _FOUR)), D64_PI))  # SABOTAGE w766-bessel-more: the zero after
+     comptime if KIND == BZ_J:
+@@ -547,3 +547,3 @@
+     var step = dmul(dfrom_int(3), ddiv(D64_PI, dfrom_int(8)))
+-    var late = dmul(step, dfrom_int(4 * i + 3))
++    var late = dmul(step, dfrom_int(4 * i + 7))  # SABOTAGE w766-bessel-more: the zero after
+     var early = dmul(step, dfrom_int(4 * i + 1))

@@ -1,0 +1,18 @@
+diff --git a/core/special_legendre_d64.mojo b/core/special_legendre_d64.mojo
+--- a/core/special_legendre_d64.mojo
++++ b/core/special_legendre_d64.mojo
+@@ -61,3 +61,3 @@
+         var top = dmul(dfrom_int(2 * k - 1), dfrom_int(2 * k + 1))
+-        var a = dsqrt(ddiv(top, dmul(dfrom_int(k - m), dfrom_int(k + m))))
++        var a = dsqrt(ddiv(top, dmul(dfrom_int(k + 1), dfrom_int(k + m))))  # SABOTAGE w766-legendre: the norm of another degree
+         var next = dmul(a, dsub(dmul(x, here), dmul(inverse, before)))
+@@ -110,3 +110,3 @@
+     var size = sx_sph_legendre(n, m, theta, 0)
+-    var wave = sx_sincos(dmul(m, phi))
++    var wave = sx_sincos(phi)  # SABOTAGE w766-legendre: exp(i phi) for exp(i m phi)
+     return SIMD[DType.uint64, 2](dmul(size, wave[1]), dmul(size, wave[0]))
+@@ -160,3 +160,3 @@
+         s = dneg(s)
+-    var alpha = dadd(dfrom_int(m), D64_HALF)
++    var alpha = dadd(dfrom_int(m), D64_ONE)  # SABOTAGE w766-legendre: Gegenbauer's polynomial of another parameter
+     var value = px_gegenbauer(n - m, alpha, z)
