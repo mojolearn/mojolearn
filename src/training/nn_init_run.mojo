@@ -64,7 +64,7 @@ from std.memory import unsafe_memcpy
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import ftz, identical_mul, identical_mul_add, identical_ndtr, identical_ndtri, pinned_mul_f64
-from core.default_stream import default_stream_get, default_stream_put, default_stream_admit
+from core.default_stream import default_stream_take
 from core.device_write import device_write, on_device
 from core.entry_table import EntryRef
 from core.fn_entry_kit import FnIntPtr, FnF64Ptr, FnResult, fn_array
@@ -143,12 +143,10 @@ struct NnInitStream(Copyable, Movable):
         if self.handle == 0:
             # generator=None: the process's default sequence (core/default_stream.mojo), consumed as a caller's
             # Generator(0) is, so two layers of one shape differ and every run draws the same
-            var sequence = default_stream_get()
-            default_stream_admit(sequence, String("mojolearn.nn.init"))
             self.seed = seed_of_none(SEED_NONE_MODEL, String("mojolearn.nn.init"))
-            self.first = generator_stream_next(sequence.next)
-            sequence.next = generator_stream_next(self.first + count - 1) + 1  # the call's last stream exists too
-            default_stream_put(sequence)
+            self.first = default_stream_take(count, String("mojolearn.nn.init"), String("generator=None"),
+                                             String("generator=Generator(seed), one per thread"))
+            _ = generator_stream_next(self.first + count - 1)  # (the call's last stream exists, or it is refused)
             return
         var seed = UInt64(0)
         var first = 0

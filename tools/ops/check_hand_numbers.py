@@ -64,6 +64,7 @@ SKIP_DIRS = {".git", ".pixi", "build", "dist", "__pycache__", "node_modules", ".
 # for. A value may be used twice only by flags whose operations are disjoint (both listed here
 # with no operation in common); "*" means every operation that is not EXPORT / IMPORT.
 SHARED_FLAG_OPS = {
+    "MEMBER_NEW_LOADED": {"NEW"},
     "MEMBER_BLOCK_BY_INDEX": {"EXPORT"},
     "MEMBER_IMPORT_DONE": {"IMPORT"},
     "MEMBER_IMPORT_SET": {"IMPORT"},

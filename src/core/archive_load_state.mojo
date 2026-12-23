@@ -79,7 +79,7 @@ def _named_freeing(index: Int, keys: List[String], values: List[SchemaValue], sp
     """`member_host_new_named`, the specification state (if any) freed after it on every path: the estimator packs
     the specification's words into its own at construction."""
     try:
-        var made = member_host_new_named(index, keys, values)
+        var made = member_host_new_named(index, keys, values, loads=True)
         _spec_free(spec_handle)
         return made^
     except error:

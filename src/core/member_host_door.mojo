@@ -165,7 +165,7 @@ from core.member_abi import (
     MEMBER_HOME_HOST, MEMBER_FAMILY_QUERY, MEMBER_OP_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_DTYPE_UNSAID,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_LABELS_ANY, MEMBER_Y_AS_GIVEN, MEMBER_X_AS_GIVEN, MEMBER_LABEL_TRANSFORMER,
     MEMBER_PAIRED, member_dtype_bytes, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
-    MEMBER_VALUES_GIVEN,
+    MEMBER_VALUES_GIVEN, MEMBER_NEW_LOADED,
 )
 from std.memory import bitcast
 from std.math import nan
@@ -4980,8 +4980,10 @@ def member_host_named_refusal(e: SchemaEstimator) -> String:
     return String("")
 
 
-def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
-    """A state of schema estimator `index` from named values (moved here from the C library root, lane
+def member_host_new_named(index: Int, keys: List[String], values: List[SchemaValue],
+                          loads: Bool = False) raises -> MemberNamed:
+    """A state of schema estimator `index` from named values (`loads`: made by a model file's load, whose blocks follow,
+    core/archive_load_state.mojo; MEMBER_NEW_LOADED) (moved here from the C library root, lane
     ADAPTER-GEN, so the C and Mojo adapters run one copy). Refuses only what the Python constructor refuses: an
     unknown or repeated name and the construct-stage checks; the packed words never refuse (a value a later stage
     refuses packs its default; core/member_schema.mojo `schema_words_staged`). The plan is this library's route
@@ -5003,7 +5005,7 @@ def member_host_new_named(index: Int, keys: List[String], values: List[SchemaVal
         var names = gbdt_schema_names(e, keys, values)
         if names.changed:
             return _new_named_checked(index, e, names.keys, names.values)
-    return _new_named_checked(index, e, keys, values)
+    return _new_named_checked(index, e, keys, values, loads)
 
 
 def member_host_names(e: SchemaEstimator, mut keys: List[String], mut values: List[SchemaValue]) raises:
@@ -5056,7 +5058,8 @@ def member_host_set_params_refusal(record: MemberSchemaRecord) -> String:
     return "AttributeError: '" + shown + "' object has no attribute 'set_params'"
 
 
-def _new_named_checked(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) raises -> MemberNamed:
+def _new_named_checked(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                       loads: Bool = False) raises -> MemberNamed:
     """`member_host_new_named` after its refusals (and the GBDT names): the construct stage, the words, the route, NEW
     (moved unchanged; lane M-GBDT S-B: no self-recursion, AGENTS.md part 6)."""
     schema_check_on(e, keys, values, SCHEMA_STAGE_CONSTRUCT, True)
@@ -5071,7 +5074,7 @@ def _new_named_checked(index: Int, e: SchemaEstimator, keys: List[String], value
     member_route_words(e.family, e.kind, plan, packed.words)
     var words = List[Float64]()
     swap(words, packed.words)  # moved, not copied (lane P3-W1: the shared tail below reads them)
-    return _new_made(index, e, keys, values, plan^, words^, packed)
+    return _new_made(index, e, keys, values, plan^, words^, packed, loads)
 
 
 def member_host_new_admitted(index: Int, keys: List[String], values: List[SchemaValue],
@@ -5106,12 +5109,14 @@ def member_host_new_admitted(index: Int, keys: List[String], values: List[Schema
 
 
 def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[SchemaValue], var plan: MemberPlan,
-              var words: List[Float64], packed: SchemaPacked) raises -> MemberNamed:
+              var words: List[Float64], packed: SchemaPacked, loads: Bool = False) raises -> MemberNamed:
     """The one tail of a construction by name (`member_host_new_named`, `member_host_new_admitted`; lane P3-W1 split
     it out unchanged): the aux copy, NEW with `words`, the mask, the record. Once per construction."""
     var call = MemberCall(plan.route)
     call.params = Int(words.unsafe_ptr())
     call.param_count = len(words)
+    if loads and e.family == MEMBER_FAMILY_NN_LAYER:
+        call.flags = MEMBER_NEW_LOADED  # lane w714: the file's blocks replace the layer's draws (one Bool test otherwise)
     # an ARRAY lent to the member as an auxiliary buffer (spec C5, C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3: was
     # refused here): the state's OWN float32 copy, made once now, which every fit lends (`_aux_lend`); none: nothing
     var aux = List[Float32]()
