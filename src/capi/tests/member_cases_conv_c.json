@@ -39189,13 +39189,23 @@
     },
     {
      "method": "next_records",
+     "as": "$next",
      "expect": [
       {
        "of": "records",
        "distinct": true
       }
      ]
-    }
+    },
+    {"state_save": true, "as": "$blob"},
+    {"state_load": "$blob", "as": "$loaded"},
+    {"method": "next_records", "on": "$loaded", "expect": [{"of": "records", "same_as": "$next.records"}]},
+    {"damage": "$blob", "truncate": -8, "as": "$short"},
+    {"state_load": "$short", "as": "$l1", "refusal": {"contains": "a truncated or damaged blob"}},
+    {"damage": "$blob", "flip": -9, "mask": 1, "as": "$bit"},
+    {"state_load": "$bit", "as": "$l2", "refusal": {"contains": "does not match its checksum"}},
+    {"damage": "$blob", "flip": 32, "mask": 1, "as": "$sum"},
+    {"state_load": "$sum", "as": "$l3", "refusal": {"contains": "does not match its checksum"}}
    ]
   },
   {

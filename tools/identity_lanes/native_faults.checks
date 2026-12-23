@@ -2661,6 +2661,10 @@ checks/native_tests/core_state_check.mojo	core/sabotage/w784_model_file_seed_alo
 # faults-w784-waiting-settings-dropped: core/member_meta_archive.mojo _save_template saves a nested state without the set_params
 # that waits for its next fit (both columns). test_a_nested_state_is_saved_as_it_waits FAILS
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_waiting_settings_dropped.patch
+# faults-w784-held-waiting-dropped: core/member_meta_archive.mojo _save_template saves a prefit estimator with its fit and
+# without the set_params that waits on it (both columns). test_a_prefit_estimator_is_saved_with_what_waits FAILS; member case
+# w784_a_prefit_estimator_is_saved_with_what_waits too ('linear', not 'rbf')
+checks/native_tests/core_state_check.mojo	core/sabotage/w784_held_waiting_dropped.patch
 # faults-w784-parts-unordered: core/member_meta_archive.mojo _load_member takes the saved parts under any names (both columns).
 # test_saved_scaler_keeps_its_scale_and_count and every other test that calls _damage_is_refused FAIL
 checks/native_tests/core_state_check.mojo	core/sabotage/w784_parts_unordered.patch

@@ -43,7 +43,9 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
            | I64S exact | TEXTS texts | (version 4) I64S extents | int64 element dtype (-1 unsaid; SchemaValue.shape /
            .elem_dtype) | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
            1 a CHILD NAMED follows: the nested estimator's own settings, recursively; 2 a CHILD FOREIGN follows: the
-           nested estimator's state blob, written by the library that made it)
+           nested estimator's state blob, written by the library that made it; (version 6) 3 an int64 place follows: ONE
+           OBJECT NAMED TWICE below; 4 a CHILD NAMED with the nested estimator's settings and fit follows, then a CHILD
+           NAMED of its class and the settings a set_params gave it that WAIT for its next fit (lane w784))
   LABELS   int64 dtype (MEMBER_F64 / _I64 words, or MEMBER_LABELS_TEXT, | MEMBER_TEXT_OBJECTS when the fit's labels
            were objects: lane w15-audit) | I64S words | RAW text (TEXT classes: the count NUL-ended values in class order)
   MEMBER   a fitted member state, its walk (the nested states of a META member recursively):
@@ -345,6 +347,9 @@ comptime _MARK_FOREIGN = 2
 #: (lane w776, version 6) an int64 follows: the place, among the nested estimators that ended before this one, of the
 #: state this value names too (module note ONE OBJECT NAMED TWICE)
 comptime _MARK_SHARED = 3
+#: (lane w784, version 6) two CHILD NAMEDs follow: a nested estimator held with its fit, then the settings that wait for its
+#: next fit (`_save_waiting`, `_load_waiting`)
+comptime _MARK_WAITING = 4
 #: (lane misc-b2) the top NAMED's fitted mark of a SETTINGS HAND-OVER (`meta_settings_save`: check(fit_both=True)
 #: rebuilds the estimator in the other column's library from its settings and fits it there): the class and settings
 #: only, made by name unfitted on load, for every class (a fitted mark is 1, a nested estimator's settings 0)
@@ -1893,6 +1898,9 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
             w.word(_MARK_SHARED)  # lane w776 (ONE OBJECT NAMED TWICE)
             w.word(place)
             return
+        if held and entry[].record.pending != 0:
+            _save_waiting(w, h, entry[].record.pending, depth)
+            return
         w.word(_MARK_CHILD)
         var at = w.open()
         if held:
@@ -2652,9 +2660,51 @@ def _save_held(mut w: _Writer, handle: Int, depth: Int) raises:
     _save_named(w, entry[].record, entry[].plan, entry[].state, fitted, depth)
 
 
+def _save_waiting(mut w: _Writer, handle: Int, pending: Int, depth: Int) raises:
+    """_MARK_WAITING: held state `handle` with its fit, then the values of the replacement `pending` that waits on it (its
+    class and settings, in the form a state blob's own waiting values have: `meta_state_bytes`), so the loaded estimator
+    predicts with the fit and get_params answers, and its next fit takes, the newest values. Lane w784: they were left
+    out. Once per such nested estimator of a save; any other pays one compare."""
+    w.word(_MARK_WAITING)
+    var at = w.open()
+    _save_held(w, handle, depth)
+    w.close(at)
+    var waiting = member_state_find(pending)
+    at = w.open()
+    _save_named(w, waiting[].record, waiting[].plan, waiting[].state, False, depth, not _held_family(waiting[].plan.family))
+    w.close(at)
+    w.end_of(handle, True)
+
+
+def _load_waiting(mut r: _Reader, depth: Int) raises -> Int:
+    """`_save_waiting`'s two nodes made back into one minted state: the held one with its fit, then the waiting values given to
+    its set_params, which wait again (`_saved_values_apply`). A refusal frees what was made."""
+    var sub = r.child("a nested estimator", depth)
+    var made = _load_held_made(sub, depth)
+    r.rejoin(sub)
+    try:
+        var node = r.child("a nested estimator's waiting settings", depth)
+        var saved = _read_settings(node, depth)
+        if saved.fitted or saved.index != made.record.index:
+            _free_handles(saved.children)
+            raise Error("ValueError: mojolearn: the model bytes are malformed: the waiting settings of a "
+                + made.record.name + " are a " + saved.name + "'s, or carry a fit")
+        _settings_end(node, saved)
+        r.rejoin(node)
+        _saved_values_apply(made, saved, True, List[String]())
+    except error:
+        _free_made(made)
+        raise error^
+    return _mint_kept(made^)
+
+
 def _load_held(mut r: _Reader, depth: Int) raises -> Int:
-    """A held C state's NAMED made back: by name from its settings, its fit imported when it holds one, minted; its
-    handle (the caller hands it to its holder, or frees it on a refusal)."""
+    """`_load_held_made`, minted; its handle (the caller hands it to its holder, or frees it on a refusal)."""
+    return _mint_kept(_load_held_made(r, depth))  # lane w60a-live-state: the nested states a load kept held by it
+
+
+def _load_held_made(mut r: _Reader, depth: Int) raises -> MemberNamed:
+    """A held C state's NAMED made back: by name from its settings, its fit imported when it holds one; not minted."""
     var s = _read_settings(r, depth)
     if s.settings:
         _free_handles(s.children)
@@ -2666,7 +2716,7 @@ def _load_held(mut r: _Reader, depth: Int) raises -> Int:
     var made = _construct(s)
     if fitted:
         _load_fit(r, made, depth + 1, unfit)
-    return _mint_kept(made^)  # lane w60a-live-state: the nested states a load kept held by the minted state
+    return made^
 
 
 struct _Settings(Movable):
@@ -2836,6 +2886,13 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
             var sub = r.child("a nested estimator", depth + 1)
             var handle = _load_template(sub, depth + 1, fitted_ok or seeded)
             r.rejoin(sub)
+            r.ended.append(handle)
+            children.append(handle)
+            v.handles.append(Int64(handle))
+            v.nested.append(_nested_of(handle))
+        elif mark == _MARK_WAITING and fitted_ok:
+            # lane w784: a nested estimator held with its fit, and the values that wait for its next one
+            var handle = _load_waiting(r, depth + 1)
             r.ended.append(handle)
             children.append(handle)
             v.handles.append(Int64(handle))
@@ -3360,6 +3417,11 @@ def _mint_kept(var made: MemberNamed) raises -> Int:
         var at = member_state_find(handle)
         var want = List[Int]()
         at[].record.seeds = seed_handles(at[].record, want)
+        if at[].record.pending != 0:
+            # (lane w784: a waiting replacement's too, as core/member_state_ops.mojo `_seed_want` does)
+            var waiting = member_state_find(at[].record.pending)
+            waiting[].record.seeds = seed_handles(waiting[].record, want)
+            at[].record.seeds |= waiting[].record.seeds
         member_state_hold_more(at, want)
     return handle
 

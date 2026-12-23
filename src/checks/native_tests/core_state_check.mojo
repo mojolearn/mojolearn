@@ -74,6 +74,8 @@ from core.member_state_ops import _written_copy  # lane w784
 from core.member_state_table import member_state_keep_owned
 from core.member_meta_archive import meta_model_file_bytes, meta_model_load
 from core.seed_stream import seed_value_of
+from core.archive_member_common import archive_value_bool
+from core.verify_batch_shards import batch_source_light_write
 from core.member_host_params import member_host_set_params
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
@@ -1804,6 +1806,73 @@ def test_a_nested_state_is_saved_as_it_waits() raises:
         _drop(back)
         _drop(voting)
         _drop(ridge)
+
+
+def test_a_prefit_estimator_is_saved_with_what_waits() raises:
+    """A KernelRidge fitted with the linear kernel, held prefit by a SplitConformalRegressor, then given kernel 'rbf', which
+    its fit cannot take: through a blob the loaded estimator is fitted, its live settings are the fit's, and 'rbf' waits on
+    it (the member case w784_a_prefit_estimator_is_saved_with_what_waits predicts and fits with both)."""
+    var ridge = 0
+    var conformal = 0
+    var back = 0
+    var x: List[Float32] = [1.0, 0.0, 0.0, 1.0]
+    var y: List[Float32] = [2.0, 4.0]
+    try:
+        var one: List[String] = ["kernel"]
+        var kernel = List[SchemaValue]()
+        kernel.append(_words(String("linear")))
+        ridge = member_state_new_named(schema_find(String("KernelRidge")), one, kernel)
+        var entry = member_state_find(ridge)
+        var fit = MemberCall(entry[].plan.route, entry[].state)
+        fit.x = MemberMatrix(Int(x.unsafe_ptr()), 2, 2, MEMBER_F32)
+        fit.y = MemberMatrix(Int(y.unsafe_ptr()), 2, 1, MEMBER_F32)
+        member_state_fit(entry, fit, 0, 2, 2, List[String](), List[SchemaValue]())
+        _ = len(x)
+        _ = len(y)
+        var keys: List[String] = ["estimator", "prefit"]
+        var values = List[SchemaValue]()
+        values.append(_estimator_of(ridge))
+        values.append(archive_value_bool(True))
+        conformal = member_state_new_named(schema_find(String("SplitConformalRegressor")), keys, values)
+        kernel[0] = _words(String("rbf"))
+        member_host_set_params(entry[].plan, entry[].state, entry[].record, one, kernel)
+        require(entry[].record.pending != 0, "the rbf kernel took a linear kernel's fit")
+        var holder = member_state_find(conformal)
+        back = _restore_owned(meta_state_bytes(holder[].plan, holder[].record, holder[].state, _ABI, True))
+        var loaded = member_state_find(Int(_value_of(back, String("estimator")).handles[0]))
+        require(loaded[].record.fitted, "the loaded estimator has no fit")
+        require(loaded[].record.pending != 0, "nothing waits on the loaded estimator")
+        require(_value_of(loaded[].record.pending, String("kernel")).text == "rbf", "the waiting kernel is not rbf")
+        require(_value_of(loaded[].handle, String("kernel")).text == "linear", "the fit's kernel is not linear")
+    finally:
+        _drop(back)
+        _drop(conformal)
+        _drop(ridge)
+
+
+def test_saved_batch_source_keeps_its_batch() raises:
+    """A BatchSource of batches of one over the core verify's light shards (four records), one batch into its epoch: a blob
+    brings it back there, and a damaged one is refused."""
+    var source = 0
+    var back = 0
+    try:
+        var keys: List[String] = ["path", "batch_size"]
+        var values = List[SchemaValue]()
+        values.append(_words(batch_source_light_write(String("core_state_check"), False)))
+        values.append(_whole(1))
+        source = member_state_new_named(schema_find(String("BatchSource")), keys, values)
+        var words = walk_take_i64(_seen(source, 0), "BatchSource", "words")
+        require(len(words) == 3 and words[2] == 0, "a new BatchSource is not at its first batch")
+        words[2] = 1
+        _import_part(source, MEMBER_BLOCK_SAVED, words, True)
+        back = _through_a_blob(source)
+        _damage_is_refused(source)
+        var count = 0
+        require(_part(back, 0, count)[2] == 1.0, "the loaded source is at batch " + String(_part(back, 0, count)[2])
+                + ", not 1")
+    finally:
+        _drop(back)
+        _drop(source)
 
 
 def test_a_waiting_state_keeps_one_stream() raises:
