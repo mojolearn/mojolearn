@@ -59,7 +59,9 @@ print(result.x)         # close to [1. 1.]
 print(result.hess_inv)  # the approximate inverse Hessian, (2, 2)
 ```
 
-Bounds are taken by L-BFGS-B, TNC, SLSQP, Powell and Nelder-Mead; linear constraints by SLSQP.
+Bounds are taken by L-BFGS-B, TNC, SLSQP, trust-constr, Powell and Nelder-Mead; linear constraints by SLSQP and
+trust-constr. The trust-region methods (`trust-constr`, `dogleg`, `trust-ncg`, `trust-krylov`, `trust-exact`) use the
+Hessian: the library forms it exactly from the objective or the program, so you give none.
 
 ## Functions of one variable, and fitting a curve
 
@@ -94,7 +96,9 @@ popt, pcov = optimize.curve_fit(optimize.UserObjective("line.prog"), [0.0, 1.0, 
 print(popt)     # [2.5  0.8333333]
 ```
 
-A program has at most four inputs. A model with more parameters takes them as one vector input.
+`brentq`, `bisect` and `newton` return the root alone; with `full_output=True` the iterations, the evaluations, whether
+the method converged, why it stopped and the method's name follow it. `nan_policy="omit"` makes `curve_fit` leave out
+the points that hold a NaN.
 
 These functions compute in float32. The solves of one variable, `least_squares`, `curve_fit` and `nnls` run on the CPU
 for every device.

@@ -4,10 +4,10 @@
 """The other minimizers of `mojolearn.optimize.minimize` (lane w730), written ONCE: BFGS, CG, Newton-CG, Powell and TNC
 (scipy.optimize's methods of these names) of one problem. The device kernels (optimize/device_methods.mojo, one thread
 per problem) and the host task (optimize/host/host_methods.mojo) both reach them through optimize/method_problem.mojo
-`opt_min_method_problem`, so the host column and every vendor write the same words. The method is a compile-time parameter, one kernel a method: a problem of
-L-BFGS-B, Nelder-Mead or SLSQP (optimize/min_body.mojo) compiles and pays for nothing of it. The objective is any of
-minimize's (optimize/objective_body.mojo): a built-in family or a program, never a Python callable, always with its
-analytic gradient.
+`opt_min_method_problem`, so the host column and every vendor write the same words. The method is a compile-time
+parameter, one kernel a method: a problem of L-BFGS-B, Nelder-Mead or SLSQP (optimize/min_body.mojo) compiles and pays
+for nothing of it. The objective is any of minimize's (optimize/objective_body.mojo): a built-in family or a program,
+never a Python callable, always with its analytic gradient.
 
 THE STRONG WOLFE SEARCH (`opt_wolfe`; Nocedal and Wright, algorithms 3.5 and 3.6, as scipy's `scalar_search_wolfe2` and
 `_zoom`) is a second line search beside min_body.mojo's halving one because scipy's options c1 and c2 of these methods
@@ -19,8 +19,8 @@ Newton-CG  _minimize_newtoncg: the Newton system by conjugate gradients, the Hes
            the gradient, stopped at |r|_1 <= min(1/2, sqrt |g|_1) |g|_1 or at a direction of negative curvature.
 TNC        the truncated Newton method with bounds (Nash 1984; scipy's `_moduleTNC`): the same conjugate gradients
            over the variables not held at a bound, in variables (x - offset) / scale (scipy's defaults: up - low and
-           the middle where both are finite, else 1 + |x0| and x0), a Wolfe search up to the nearest bound; a variable whose step reaches a
-           bound stops there. scipy's preconditioner is not used.
+           the middle where both are finite, else 1 + |x0| and x0), a Wolfe search up to the nearest bound; a variable
+           whose step reaches a bound stops there. scipy's preconditioner is not used.
 Powell     _minimize_powell: line searches along a set of directions (optimize/scalar_body.mojo: Brent's without
            bounds, the bounded one inside them, through the tangent where a line has one finite end).
 

@@ -101,11 +101,11 @@ def opt_admit_start(method: Int, address: Int, order: Int, n: Int, where: String
     if order != n:
         raise Error("ValueError: " + where + ": " + name + " must be " + String(n) + " by " + String(n)
                     + " for the variables of x0, got " + String(order) + " by " + String(order))
-    var src = _F32P(unsafe_from_address=address)
     if method == MIN_POWELL:
         if not lsq_square_full_rank(lsq_at(address), n):
             notices.append("direc input is not full rank, some parameters may not be optimized")
         return
+    var src = _F32P(unsafe_from_address=address)
     var copy = List[Float32](capacity=n * n)
     var good = True
     for i in range(n):  # admission: the matrix's rows

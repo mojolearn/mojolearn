@@ -15,9 +15,10 @@ What does split runs across the host's workers: the Jacobian's columns, nnls's d
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
   address 10 the x_scale array (float64 values), int 78 its count
-  ints  72  the function's UserObjective handle; 79 the method (-1 None, 0 trf, 1 lm, 2 dogbox); 80 the loss; 84 max_nfev,
-        maxfev or maxiter (-1: None); 77 x_scale's form (0 None, 1 'jac', 2 a number, 3 the array); 73 absolute_sigma,
-        74 check_finite (-1 None), 75 nan_policy (0 None, 1 'raise', 2 'omit'); 81, 82, 83 ftol, xtol, gtol given (not None)
+  ints  72  the function's UserObjective handle; 79 the method (-1 None, 0 trf, 1 lm, 2 dogbox); 80 the loss;
+        84 max_nfev, maxfev or maxiter (-1: None); 77 x_scale's form (0 None, 1 'jac', 2 a number, 3 the array);
+        73 absolute_sigma, 74 check_finite (-1 None), 75 nan_policy (0 None, 1 'raise', 2 'omit'); 81, 82, 83 ftol, xtol, gtol given
+        (not None)
   floats 0, 1, 2 ftol, xtol, gtol; 3 f_scale; 4 x_scale's number
 Python-free, no state; once per call: one copy of the program's plan and of each array the solve keeps."""
 from checks.numerics import _nd_div, _nd_inf, _nd_mul
@@ -337,13 +338,12 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         raise Error("ValueError: array must not contain infs or NaNs")
     var holes = List[Bool]()  # nan_policy='omit': the points left out (empty: none)
     var used = m              # the points that count
-    if not check and not finite and q[_I_NAN_POLICY] != 0 and (_has_nan(a[0], x_count) or _has_nan(a[1], m)):
-        if q[_I_NAN_POLICY] == _RAISE:
-            raise Error("ValueError: The input contains nan values")
-        holes = _holes(a[0], x_count, a[1], m, used, where)
     var data = _taken(a[0], x_count)
     var ydata = _taken(a[1], m)
-    if len(holes) > 0:
+    if not check and not finite and q[_I_NAN_POLICY] != 0 and (_has_nan(data) or _has_nan(ydata)):
+        if q[_I_NAN_POLICY] == _RAISE:
+            raise Error("ValueError: The input contains nan values")
+        holes = _holes(data, ydata, used, where)
         _fill_holes(data, ydata, holes)
     var plan = um_bind_first_input(whole, data, where + ": xdata")
     var n = um_plan_header(plan, UH_D)
@@ -467,14 +467,14 @@ def _curve_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
-def _holes(x: Int, x_count: Int, y: Int, m: Int, mut used: Int, where: String) raises -> List[Bool]:
+def _holes(xs: List[Float32], ys: List[Float32], mut used: Int, where: String) raises -> List[Bool]:
     """scipy's nan_policy='omit': the points i whose ydata or any xdata[..., i] is a NaN; `used` counts the others.
     xdata's last axis is the points', as scipy takes it."""
+    var m = len(ys)
+    var x_count = len(xs)
     if x_count % m != 0:
         raise Error("ValueError: " + where + ": nan_policy='omit' needs xdata's last axis to be the points of ydata ("
                     + String(m) + "); xdata holds " + String(x_count) + " values")
-    var xs = _U(unsafe_from_address=x)
-    var ys = _U(unsafe_from_address=y)
     var holes = List[Bool](length=m, fill=False)
     used = 0
     for i in range(m):  # admission: the points
@@ -503,10 +503,9 @@ def _fill_holes(mut x: List[Float32], mut y: List[Float32], holes: List[Bool]):
                 x[r * m + i] = x[r * m + keep]
 
 
-def _has_nan(address: Int, count: Int) -> Bool:
-    """Whether the caller's array holds a NaN (nan_policy only; an infinity is not one)."""
-    var src = _U(unsafe_from_address=address)
-    for k in range(count):  # admission: the array's words
+def _has_nan(src: List[Float32]) -> Bool:
+    """Whether an array of the call holds a NaN (nan_policy only; an infinity is not one)."""
+    for k in range(len(src)):  # admission: the array's words
         if src[k] != src[k]:
             return True
     return False

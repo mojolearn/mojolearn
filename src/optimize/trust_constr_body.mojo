@@ -439,7 +439,8 @@ def opt_trust_constr(x: PF, n: Int, kind_: Int, A: PF, b: PF, m: Int, alpha: Flo
         var ft = _fg(kind_, xt, n, A, b, m, alpha, gt, other)
         nfev += 1
         var trial = _barrier_value(ft, mu, sn, kind, rows)
-        var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)), _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
+        var fallen = _nd_sub(_nd_add(value, _nd_mul(penalty, size_c)),
+                             _nd_add(trial, _nd_mul(penalty, _norm(cn, rows))))
         var ratio = _nd_div(fallen, predicted)
         var length = _norm(d, size)
         if predicted <= _nd_mul(WOLFE_NOISE, opt_abs(value)) and opt_abs(fallen) <= _nd_mul(

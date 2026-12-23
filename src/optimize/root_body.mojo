@@ -3,7 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The roots of a function of ONE variable (lane w730), written ONCE: scipy.optimize's bracketing methods (bisect,
 brentq, brenth, ridder: scipy/optimize/Zeros/*.c; toms748: `_zeros_py.py` `TOMS748Solver`, k = 1) and its open ones
-(newton, halley, secant: `_zeros_py.py` `newton`), statement for statement. optimize.root_scalar, brentq, bisect and newton (optimize/scalar_fn_entry.mojo) run them.
+(newton, halley, secant: `_zeros_py.py` `newton`), statement for statement. optimize.root_scalar, brentq, bisect and
+newton (optimize/scalar_fn_entry.mojo) run them.
 
 THE FUNCTION is any `OptScalarFn` (optimize/scalar_body.mojo); the open methods take an `OptSlopeFn`, whose `eval`
 gives the value, the slope and (Halley's) the second derivative of one point.

@@ -1050,17 +1050,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`minimize` has BFGS, CG, Newton-CG, Powell and TNC.** With SciPy's options, statuses and messages for each: BFGS
   answers `hess_inv`, Powell `direc`; Powell and TNC take bounds; `norm`, `c1` and `c2` are honoured. Newton-CG and TNC
   need no Hessian (its products come from the exact gradient). Many starts at once run on the GPU, as with the
-  other methods. BFGS, CG and Newton-CG refuse bounds, where SciPy warns and ignores them.
+  other methods. BFGS, CG and Newton-CG refuse bounds, where SciPy warns and ignores them. SciPy's options that are
+  arrays are arguments of `minimize`: `hess_inv0` (BFGS), `direc` (Powell), `scale` and `offset` (TNC).
+- **`minimize` has SciPy's trust-region methods**: `trust-constr` (linear constraints and bounds), `dogleg`,
+  `trust-ncg`, `trust-krylov` and `trust-exact`, with SciPy's options, statuses and messages. The Hessian is the
+  objective's own, exact; an `ops` program is differentiated twice. They run on the GPU as the other methods do.
 - **`optimize.minimize_scalar`, `root_scalar`, `brentq`, `bisect` and `newton`**, SciPy's functions of one variable, over
   an `ops` program (`UserObjective`): Brent's, golden section and bounded minimization; `brentq`, `brenth`, `bisect`,
-  `ridder`, `newton`, `halley` and `secant` roots. `fprime=True` differentiates the program exactly, and `newton` solves
-  from an array of starts on every core.
+  `ridder`, `toms748`, `newton`, `halley` and `secant` roots, with `full_output`. `fprime=True` differentiates the
+  program exactly, and `newton` solves from an array of starts on every core.
 - **`optimize.least_squares` and `curve_fit`**, SciPy's nonlinear least squares, over an `ops` program that answers a
   vector: the reflective trust-region method with bounds and the robust losses (`soft_l1`, `huber`, `cauchy`, `arctan`),
-  and MINPACK's Levenberg-Marquardt. The Jacobian is the program's own, exact. `curve_fit` takes `sigma` as errors or
-  as a covariance matrix and returns `popt` and `pcov`.
+  `dogbox`, and MINPACK's Levenberg-Marquardt. The Jacobian is the program's own, exact. `curve_fit` takes `sigma` as
+  errors or as a covariance matrix, `nan_policy='omit'`, and any number of parameter tensors, and returns `popt` and
+  `pcov`.
 - **`optimize.nnls`**, SciPy's nonnegative least squares.
-- `minimize` refuses a program whose output is a vector (it minimized the first value).
+- `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
+  takes any number of inputs (it took four at most).
 - **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
   refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
   residuals and marginals as SciPy's HiGHS result does.
