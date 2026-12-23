@@ -351,7 +351,9 @@ def _check_bounds(l_addr: Int, u_addr: Int, sl: Int, su: Int, B: Int, m: Int, wh
 
 struct _LpOptions(Movable):
     var maxiter: Int
+    var limited: Bool    # maxiter was given
     var tol: Float64
+    var primal: Float64  # phase 1's tolerance (lane w741: HiGHS's two names; `tol` sets both)
     var eps_abs: Float64
     var eps_rel: Float64
     var scaling: Int
@@ -365,7 +367,9 @@ struct _LpOptions(Movable):
     def __init__(out self, simplex: Bool):
         """The door's `LpOptions` defaults."""
         self.maxiter = 5000 if simplex else 20000
+        self.limited = False
         self.tol = Float64(1e-9)
+        self.primal = Float64(1e-9)
         self.eps_abs = Float64(1e-4)
         self.eps_rel = Float64(1e-4)
         self.scaling = 10
@@ -386,6 +390,7 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
     var k = v.find("maxiter", seen)
     if k >= 0:
         o.maxiter = _opt_int(v.values[k], "options['maxiter']", where)
+        o.limited = True
     k = v.find("disp", seen)
     if k >= 0 and v.values[k] != 0.0:
         raise Error("NotImplementedError: " + where + ": options['disp']=True is not available")
@@ -393,6 +398,27 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
         k = v.find("tol", seen)
         if k >= 0:
             o.tol = v.values[k]
+            o.primal = v.values[k]
+        # lane w741: the names of scipy's HiGHS options
+        k = v.find("dual_feasibility_tolerance", seen)
+        if k >= 0:
+            o.tol = v.values[k]
+        k = v.find("primal_feasibility_tolerance", seen)
+        if k >= 0:
+            o.primal = v.values[k]
+        k = v.find("time_limit", seen)
+        if k >= 0 and v.values[k] != _inf64():
+            raise Error("NotImplementedError: " + where + ": options['time_limit'] is not available: where a clock "
+                        + "stops a solve differs from machine to machine; options['maxiter'] limits it the same way "
+                        + "on every one")
+        k = v.find("ipm_optimality_tolerance", seen)
+        if k >= 0:
+            raise Error("NotImplementedError: " + where + ": options['ipm_optimality_tolerance'] is not available: no "
+                        + "interior-point iteration is run ('highs-ipm' runs the simplex method too)")
+        k = v.find("mip_rel_gap", seen)
+        if k >= 0:
+            raise Error("NotImplementedError: " + where + ": options['mip_rel_gap'] is not available: integer "
+                        + "programming is not available")
         k = v.find("presolve", seen)
         if k >= 0 and v.values[k] != 0.0:
             raise Error("NotImplementedError: " + where + ": options['presolve']=True is not available; the "
@@ -434,7 +460,11 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
                     + (String("simplex") if simplex else String("pdlp")) + "'")
     if o.maxiter < 0 or o.maxiter > 16777216:
         raise Error("ValueError: " + where + ": options['maxiter'] must be in [0, 16777216], got " + String(o.maxiter))
-    opt_positive(o.tol, "options['tol']", where)
+    var dual_name = String("options['tol']")
+    if v.has("dual_feasibility_tolerance"):
+        dual_name = String("options['dual_feasibility_tolerance']")
+    opt_positive(o.tol, dual_name, where)
+    opt_positive(o.primal, "options['primal_feasibility_tolerance']", where)
     opt_nonneg(o.eps_abs, "options['eps_optimal_absolute']", where)
     opt_nonneg(o.eps_rel, "options['eps_optimal_relative']", where)
     if o.scaling < 0 or o.scaling > 100:
@@ -576,7 +606,11 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     ints.append(mub)
     ints.append(meq)
     ints.append(B)
-    ints.append(opts.maxiter)
+    var maxiter = opts.maxiter
+    if simplex and not opts.limited:
+        # Bland's rule takes many pivots, their count growing with the problem: a fixed 5000 stopped large ones
+        maxiter = min(max(maxiter, 50 * (n + m)), 16777216)
+    ints.append(maxiter)
     if not simplex:
         ints.append(opts.check)
         ints.append(opts.scaling)
@@ -590,6 +624,7 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var floats = List[Float64]()
     if simplex:
         floats.append(opts.tol)
+        floats.append(opts.primal)
     else:
         floats.append(opts.eps_abs)
         floats.append(opts.eps_rel)

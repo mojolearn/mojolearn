@@ -38,6 +38,7 @@ from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
     LW_N, LW_MUB, LW_MEQ, LW_BATCH, LW_SC, LW_SAUB, LW_SBUB, LW_SAEQ, LW_SBEQ, LW_SL, LW_SU, LI_LEN,
     SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ, SW_SL, SW_SU, SF_TOL,
+    SF_PRIMAL,
     MW_N, MW_M, MW_BATCH, MW_MAXCOR, MW_SX0, MW_SA, MW_SB, MW_OBJECTIVE, MI_LEN, OBJ_QUADRATIC, OBJ_ROSENBROCK,
 )
 
@@ -321,10 +322,10 @@ def optimize_simplex_device(a: List[Int], p: List[Int], f: List[Float64]) raises
     var dd = ctx.enqueue_create_buffer[DType.uint64](max(2 * batch * m + 4 * batch * n, 1))
     var dinfo = ctx.enqueue_create_buffer[DType.uint64](batch * LI_LEN)
     var words = opt_words32(p)
-    var tolw = List[UInt64](length=1, fill=dw(f[SF_TOL]))
+    var tolw: List[UInt64] = [dw(f[SF_TOL]), dw(f[SF_PRIMAL])]
     var pib = _up_i32(ctx, words)
     var pfb = transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(tolw.unsafe_ptr())), 1, 1)
+        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(tolw.unsafe_ptr())), 2, 2)
     var per = opt_simplex_scratch(n, mub, meq)
     var iper = opt_simplex_iscratch(n, mub, meq)
     var span = opt_range(per + iper, batch)

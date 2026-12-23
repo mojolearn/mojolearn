@@ -146,8 +146,9 @@ comptime SW_SL = 10
 comptime SW_SU = 11
 comptime SW_LEN = 12
 
-comptime SF_TOL = 0
-comptime SF_LEN = 1
+comptime SF_TOL = 0      # the reduced costs' tolerance and the smallest pivot
+comptime SF_PRIMAL = 1   # phase 1's (S3 of optimize/simplex_body.mojo)
+comptime SF_LEN = 2
 
 # ------------------------------------------------------------------------------------------------ minimize
 comptime MW_N = 0
