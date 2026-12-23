@@ -6,11 +6,13 @@ diff --git a/core/special_bessel_more_d64.mojo b/core/special_bessel_more_d64.mo
 -        weight = ddiv(dmul(weight, dfrom_int(n - k + 1)), dfrom_int(k))
 +        weight = ddiv(dmul(weight, dfrom_int(n - k + 2)), dfrom_int(k))  # SABOTAGE w766-bessel-more: the binomial weights one row on
          comptime if KIND == BD_J or KIND == BD_Y:
-@@ -151,3 +151,3 @@
+@@ -156,4 +156,4 @@
      var parts = _jy(order, dabs(x), True, True)
 -    var one = Pair(parts[0], parts[1])
+-    var two = Pair(parts[0], dneg(parts[1]))
 +    var one = Pair(parts[1], parts[0])  # SABOTAGE w766-bessel-more: H1 with J and Y exchanged
-     var two = Pair(parts[0], dneg(parts[1]))
++    var two = Pair(parts[0], parts[1])  # SABOTAGE w766-bessel-more: H2 is H1
+     if dlt(v, D64_ZERO):
 @@ -205,3 +205,3 @@
      var size = dsqrt(ddiv(_HALF_PI, a))
 -    var value = dmul(size, _of_kind[KIND](dadd(n, D64_HALF), a))
