@@ -126,7 +126,7 @@ from decomposition.xdecomp_member import (
     XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT,
     XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_KIND_MDS, XDECOMP_KIND_CMDS, XDECOMP_LLE_HELPER_WORD,
     XDECOMP_KIND_IPCA, XDECOMP_KIND_NMF, XDECOMP_KIND_DL, XDECOMP_KIND_MBSPCA, XDECOMP_KIND_ENVELOPE,
-    XDECOMP_KIND_ALS,
+    XDECOMP_KIND_ALS, XDECOMP_KIND_MBNMF,
 )
 from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
 from x_decomp.nmf_native_words import NMF_NATIVE_COUNT
@@ -352,8 +352,8 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
             # `_ipca_source_pool`); no door ever wired it, so a search's folds were gathered on the host
             xdecomp_store_row(route, mode, vendor)
         return route^
-    if kind == XDECOMP_KIND_NMF:
-        # the linalg stack's NMF provider of this column (`seam_nmf`, once per route)
+    if kind == XDECOMP_KIND_NMF or kind == XDECOMP_KIND_MBNMF:
+        # the linalg stack's NMF provider of this column (`seam_nmf`, once per route); MiniBatchNMF's too (lane w736)
         route.entry = EntryRef(seam_nmf(), entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
         route.flags = XDECOMP_ROUTE_NMF_INVERSE
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
