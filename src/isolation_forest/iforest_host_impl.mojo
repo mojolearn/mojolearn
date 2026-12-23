@@ -262,7 +262,7 @@ def iforest_run_host(
         max_features_int, max_features_frac, bootstrap, random_state,
         contamination_auto, contamination, tree_start,
     )
-    var run = _iforest_host_query(fitted,query_address, n_query, n_features, want)
+    var run = _iforest_host_query(fitted, query_address, n_query, n_features, want)
     run.fit_loop = fitted.fit_loop.copy()
     return run^
 
