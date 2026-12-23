@@ -861,9 +861,9 @@ def _xn(call: _Call) raises -> XnDriver:
 def _features_fit(slot: _Slot, call: _Call, x_word: Int, n: Int, d: Int) raises:
     """`FeatureAgglomeration.fit` (scikit-learn 1.9.1: AgglomerativeClustering's `_fit` of X.T): X turned on the column
     (the x_neighbors entry's transpose), then the tree route over its d rows of n values, with every setting of the
-    class. The tree route also where AgglomerativeClustering would take cuML's solver (single linkage): it answers
-    children_ in scikit-learn's order from every distance, and d is small. Then the features by cluster, and the
-    transform of a fit_transform."""
+    class. The tree route also where AgglomerativeClustering would take cuML's solver (single linkage): scikit-learn's
+    walk over every distance gives children_ in its order. Then the features by cluster, and the transform of a
+    fit_transform."""
     if d < 2:
         raise Error("ValueError: Found array with " + String(d) + " feature(s) (shape=(" + String(n) + ", " + String(d)
                     + ")) while a minimum of 2 is required by FeatureAgglomeration.")
@@ -1291,7 +1291,7 @@ def _birch_import(slot: _Slot, call: _Call) raises:
 def _take_i32(call: _Call, what: String) raises -> List[Int32]:
     var count = call[].x.rows * call[].x.cols
     if count > 0 and not call[].x.dense_host(MEMBER_I32):
-        raise Error("member ABI: the AgglomerativeClustering " + what + " block is dense host int32")
+        raise Error("member ABI: a hierarchy member's " + what + " block is dense host int32")
     var values = List[Int32](length=count, fill=0)
     if count > 0:
         unsafe_memcpy(dest=values.unsafe_ptr(), src=_I32P(unsafe_from_address=call[].x.data), count=count)
