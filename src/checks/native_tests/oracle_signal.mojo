@@ -33,7 +33,7 @@ from signal.sig_body import (
 from signal.host.sig_host import sig_run_host_words
 from signal.windows import WinSpec, WIN_KAISER
 from signal.design import (
-    window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba, lfilter_zi_design,
+    firwin_design, window_values, window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba, lfilter_zi_design,
     lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2, BT_LOWPASS, BT_HIGHPASS,
     BT_BANDPASS, BT_BANDSTOP,
 )
@@ -41,7 +41,8 @@ from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.wavelets import WaveletFilters, dwt_max_level, CwtTables, cwt_taps, CWT_PRECISION
 from signal.sig_math import sqrt64
 from signal.sig_decide import (
-    sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_plan, sig_seg_nperseg, sig_seg_finish,
+    sig_gcd, sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
+    sig_seg_finish,
     sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
 )
 from signal.window_units import (
@@ -423,11 +424,15 @@ def _upfirdn(c: OracleCase) raises -> List[List[Float64]]:
 
 def _resample_poly(c: OracleCase) raises -> List[List[Float64]]:
     var g = _Geo(c)
-    var given = c.word("GIVEN_FIR", 0) == 1
+    var up = c.word("UP", 1)
+    var down = c.word("DOWN", 1)
     var fir = List[Float64]()
-    if given:
+    if c.word("GIVEN_FIR", 0) == 1:
         fir = _wide(c, 1)
-    var plan = sig_resample_plan(c.word("UP", 1), c.word("DOWN", 1), g.n, given, fir, _spec(c), "resample_poly")
+    elif not sig_resample_identity(up, down):
+        var rate = max(up, down) // sig_gcd(up, down)
+        fir = firwin_design(20 * rate + 1, [1.0 / Float64(rate)], _spec(c), True, True)
+    var plan = sig_resample_plan(up, down, g.n, fir, "resample_poly")
     return _upfirdn_job(c, plan.h, plan.up, plan.down, plan.n_out, plan.r, plan.pre)
 
 

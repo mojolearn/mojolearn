@@ -20,13 +20,13 @@ SEPFIR2D is two passes of the smoothers' line cell with mirrored edges, the rows
 MAX_LEN_SEQ. Bit n is the register's first bit after n steps, by the binary powers of the step over the integers modulo 2:
 every bit on its own, the same integers on every column.
 
-ON THE HOST, on every column: the admission, and a design's own numbers (a window's sums, a sequence's step). CARE: once
+ON THE HOST, on every column: the admission, and a design's own numbers (a sequence's step). CARE: once
 per call. No state."""
-from std.builtin.sort import sort
 from core.d64_words import dv, dw
 from core.fn_entry_kit import (
     FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text, fn_text,
 )
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_dtypes import MEMBER_BOOL, MEMBER_I8
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -48,7 +48,7 @@ from signal.result_put import put_i64, put_vector
 from signal.samples_cells import EDGE_MIRROR, SA_SAVGOL
 from signal.samples_fn_entry import samples_of
 from signal.samples_run import SampleTables, samples_list, samples_run, samples_words
-from signal.sig_math import m64
+from signal.sampled_run import overlap_holds
 from signal.spectral_fn import chirp_z, convolve_spectra, envelope_signal, hilbert_plane, hilbert_signal, resample_signal, zoomed
 from signal.table_windows import TW_CHEBYSHEV, TW_COSINE, TW_KAISER_DERIVED, TW_TAYLOR, table_window
 from signal.windows import WIN_BOXCAR, WIN_EXPONENTIAL, WIN_GENERAL_HAMMING, WinSpec
@@ -201,6 +201,9 @@ def _minimum_phase(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     var out = mo_one(String("h_minimum"), FN_F64)
     if asymmetric:
         out.notice(2, String("h does not appear to by symmetric, conversion may fail"))
+    comptime if HOST_RAN_REPORTS:
+        out.notice(1, host_ran_text("signal.minimum_phase", "the float64 transforms of the filter",
+                                    "the device's transforms are float32"))
     put_vector(out, 0, taps)
     return out^
 
@@ -242,8 +245,8 @@ def _table_window_of[DEVICE: Bool](kind: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64
     return out^
 
 
-def _overlap_check(cola: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """check_COLA, check_NOLA: the window; words 0 nperseg, 1 noverlap; float 0 tol. Sums of a window's own values."""
+def _overlap_check[DEVICE: Bool](cola: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+    """check_COLA, check_NOLA: the window; words 0 nperseg, 1 noverlap; float 0 tol (signal/sampled_run.mojo)."""
     var nperseg = mo_word(q, 0)
     var noverlap = mo_word(q, 1)
     if nperseg < 1:
@@ -252,25 +255,12 @@ def _overlap_check(cola: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
         raise Error("ValueError: noverlap must be less than nperseg" + ("." if cola else ""))
     if noverlap < 0:
         raise Error("ValueError: noverlap must be a nonnegative integer")
-    var win = mo_window[False](a, q, f, nperseg, False, String("check_COLA") if cola else String("check_NOLA"))
+    var win = mo_window[DEVICE](a, q, f, nperseg, False, String("check_COLA") if cola else String("check_NOLA"))
     if mo_window_form(q) == 0:
         raise Error("ValueError: window must be 1-D")
     if len(win) != nperseg:
         raise Error("ValueError: window must have length of nperseg")
-    var step = nperseg - noverlap
-    var sums = List[Float64](length=step, fill=Float64(0))
-    for i in range(nperseg):  # small-loop(a window's values)
-        sums[i % step] += win[i] if cola else m64(win[i], win[i])
-    var holds: Bool
-    if cola:
-        sort(sums)
-        var median = sums[step // 2] if step % 2 == 1 else 0.5 * (sums[step // 2 - 1] + sums[step // 2])
-        holds = max(sums[step - 1] - median, median - sums[0]) < f[0]
-    else:
-        var least = sums[0]
-        for i in range(1, step):  # small-loop(a window's sums)
-            least = min(least, sums[i])
-        holds = least > f[0]
+    var holds = overlap_holds[DEVICE](cola, win, nperseg - noverlap, f[0])
     var out = mo_one(String("result"), MEMBER_BOOL)
     MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out.alloc(0, List[Int]()))[0] = UInt8(1 if holds else 0)
     return out^
@@ -470,7 +460,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == MO_MINIMUM_PHASE:
         return _minimum_phase(a, q)
     if operation <= MO_CHECK_NOLA:
-        return _overlap_check(operation == MO_CHECK_COLA, a, q, f)
+        return _overlap_check[DEVICE](operation == MO_CHECK_COLA, a, q, f)
     if operation == MO_FIND_PEAKS:
         return peaks_found[DEVICE](a, q, f)
     if operation == MO_PROMINENCES:

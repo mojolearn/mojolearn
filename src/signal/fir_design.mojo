@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""FIR designs on the host (lane w752, 2026-12-23), beside signal/design.mojo's firwin: scipy.signal 1.18.1's firwin2
+"""FIR designs (lane w752, 2026-12-23), beside signal/design.mojo's firwin: scipy.signal 1.18.1's firwin2
 (frequency sampling), firls (least squares) and remez (Parks and McClellan's equiripple design). They work on a filter's
-taps, never on a signal: host float64 whatever device a call names, every product pinned, the same words on every machine;
-work that grows with the square of the taps is split over the cores.
+taps, never on a signal, in float64, every product pinned, the same words on every machine. firwin2 is made on the call's
+column; firls and remez on the host, which a GPU library's answer says in a notice, work that grows with the square of the
+taps split over the cores.
 
-FIRWIN2 sums its inverse transform term by term, tap by tap (the FFT family's is float32); the angles are its twiddle rule
-in float64 (x_fft/fft_plan.mojo `fft_cos_sin64`).
+FIRWIN2 is admitted here; its mesh and its taps are signal/sampled_run.mojo's.
 FIRLS solves its normal equations by Cholesky (`_cholesky`, over the cores). WHY IT STAYS ON THE HOST: its input is a few
 band edges, its (numtaps + 1) / 2 unknowns are a filter's length and not a signal's, and its answer is float64,
 which the equations need (bands that leave part of the axis free make them ill-conditioned); a GPU without float64 would
@@ -23,8 +23,8 @@ every machine makes the same exchanges and the same taps. The best approximation
 these up to the rounding of the last solve (a few units of float64's precision times the order), not bit by bit.
 
 No state."""
-from std.math import ceil
 from core.host_parallel import host_parallelize
+from signal.sampled_run import sampled_taps
 from signal.sig_math import PI64, cospi64, m64, sinpi64, sqrt64
 from x_fft.fft_plan import fft_cos_sin64
 
@@ -49,9 +49,10 @@ def _wave(turns: Int, sine: Bool) -> List[Float64]:
 # ---------------------------------------------------------------- firwin2
 
 
-def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreqs_in: Int, window: List[Float64],
-                antisymmetric: Bool, nyq: Float64) raises -> List[Float64]:
-    """firwin2; nfreqs_in 0: the default; `window`: numtaps values, or none."""
+def fir_sampled[DEVICE: Bool](numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreqs_in: Int,
+                              window: List[Float64], antisymmetric: Bool, nyq: Float64) raises -> List[Float64]:
+    """firwin2; nfreqs_in 0: the default; `window`: numtaps values, or none. The loops here are over the caller's given
+    points, a handful of breakpoints by nature; the mesh and the taps are made on the column."""
     if len(freq_in) != len(gain):
         raise Error("ValueError: freq and gain must be of same length.")
     if nfreqs_in > 0 and numtaps >= nfreqs_in:
@@ -98,43 +99,7 @@ def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreq
             if not (freq[i + 1] > freq[i]):
                 raise Error("ValueError: freq cannot contain numbers that are too close (within eps * (fs/2): "
                     + String(eps) + ") to a repeated value")
-    var points = max(nfreqs - 1, 1)
-    var response = List[Float64](length=nfreqs, fill=Float64(0))
-    var piece = 0
-    for i in range(nfreqs):  # small-loop(the mesh: one walk along the pieces)
-        var x = m64(nyq, Float64(i) / Float64(points))
-        while piece < n - 2 and x >= freq[piece + 1]:  # small-loop(the pieces)
-            piece += 1
-        var slope = (gain[piece + 1] - gain[piece]) / (freq[piece + 1] - freq[piece])
-        response[i] = gain[n - 1] if x >= freq[n - 1] else gain[piece] + m64(slope, x - freq[piece])
-    # the inverse transform of response exp(-i pi (numtaps - 1) / 2 k / points) (times i when antisymmetric), length
-    # 2 points: its term k is response cos(2 pi k (2 t - numtaps + 1) / (4 points)), or minus the sine
-    var length = 2 * points
-    var taps = List[Float64](length=numtaps, fill=Float64(0))
-    var windowed = len(window) > 0
-    var wave = _wave(4 * points, antisymmetric)
-    for k in range(1, points):  # small-loop(the mesh)
-        response[k] = m64(2.0, response[k])
-
-    def tap(t: Int) {mut taps, imm response, imm window, imm windowed, imm numtaps, imm points, imm length, imm wave}:
-        var turns = 4 * points
-        var step = (2 * t - numtaps + 1) % turns
-        if step < 0:
-            step += turns
-        var sum = Float64(0.0)
-        var at = 0
-        for k in range(points + 1):  # parallel: this task's tap
-            sum += m64(response[k], wave[at])
-            at += step
-            if at >= turns:
-                at -= turns
-        var v = sum / Float64(length)
-        taps[t] = m64(v, window[t]) if windowed else v
-
-    host_parallelize(tap, numtaps, numtaps * points * 4)
-    if antisymmetric and not even:
-        taps[numtaps // 2] = Float64(0)
-    return taps^
+    return sampled_taps[DEVICE](numtaps, freq, gain, nyq, max(nfreqs - 1, 1), window, antisymmetric)
 
 
 # ---------------------------------------------------------------- firls

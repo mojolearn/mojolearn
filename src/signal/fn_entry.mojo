@@ -117,7 +117,7 @@ from signal.windows import (
 from signal.design import (
     window_check, firwin_edges, kaiser_atten, kaiser_beta, iir_check, normalize_ba,
     lfilter_zi_design, lfilter_zi_states, sosfilt_zi_design, design_error, FT_BUTTER, FT_CHEBY1, FT_CHEBY2,
-    BT_LOWPASS, firwin_design, firwin_design_given, iir_design, zpk2sos,
+    BT_LOWPASS, iir_design, zpk2sos,
 )
 from signal.window_units import (
     AskWords, WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
@@ -753,19 +753,14 @@ def _resample_poly(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     # it always, so an unknown window name was refused for up == down, where Python returns the copy)
     var given_fir = _window_form(q) == _WIN_VALUES
     var fir = List[Float64]()
-    var spec = WinSpec(WIN_BOXCAR, Float64(0), Float64(0), 0, False)
     if not sig_resample_identity(up, down):
         var w = _window(a, q, f, fname)
         if given_fir:
             fir = w.values.copy()
-        elif w.kind == 3:
-            # a window that takes a table: scipy's firwin(20 r + 1, 1 / r, window), r the larger reduced rate, as the FIR
+        else:  # scipy's firwin(20 r + 1, 1 / r, window), r the larger reduced rate
             var rate = max(up, down) // sig_gcd(up, down)
-            fir = firwin_design_given(20 * rate + 1, [1.0 / Float64(rate)], _table_values(w, 20 * rate + 1, True), True, True)
-            given_fir = True
-        else:
-            spec = _window_spec_only(w, fname)
-    var plan = sig_resample_plan(up, down, sig.n, given_fir, fir, spec, fname)
+            fir = _lowpass_taps(a, 20 * rate + 1, 1.0 / Float64(rate), w, fname)
+    var plan = sig_resample_plan(up, down, sig.n, fir, fname)
     var y = _out(a, 0, sig.with_axis(plan.n_out))
     var job = _filter_job(SIG_OP_UPFIRDN, sig, y, plan.n_out, len(plan.h))
     job.words[12] = Int64(plan.up)
@@ -793,11 +788,11 @@ def _decimate(a: FnIntPtr, q: FnIntPtr) raises:
         var order = q[_Q_N] if given else 20 * down
         if order < 0:
             raise Error("ValueError: mojolearn.signal.decimate: n must not be negative, got " + String(order))
-        var spec = WinSpec(WIN_HAMMING, Float64(0), Float64(0), 0, False)
-        var h = firwin_design(order + 1, [1.0 / Float64(down)], spec, True, True)
+        var w = _Window(1, WinSpec(WIN_HAMMING, Float64(0), Float64(0), 0, False), List[Float64]())
+        var h = _lowpass_taps(a, order + 1, 1.0 / Float64(down), w, fname)
         var y = _out(a, 0, sig.with_axis(n_out))
         if zero_phase:
-            var plan = sig_resample_plan(1, down, sig.n, True, h, spec, fname)
+            var plan = sig_resample_plan(1, down, sig.n, h, fname)
             var job = _filter_job(SIG_OP_UPFIRDN, sig, y, plan.n_out, len(plan.h))
             job.words[12] = Int64(plan.up)
             job.words[13] = Int64(plan.down)
@@ -943,6 +938,14 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         pass_zero = False
     else:
         raise Error("RuntimeError: mojolearn core: signal function entry: pass_zero code " + String(pz))
+    var d = _firwin_program(numtaps, cut, pass_zero, w, spec, q[_Q_SCALE] != 0)
+    d.words[2] = Int64(_out(a, 0, [numtaps]))
+    _design_run(a, d)
+
+
+def _firwin_program(numtaps: Int, cut: List[Float64], pass_zero: Bool, w: _Window, var spec: WinSpec,
+                    scale: Bool) raises -> _Design:
+    """firwin's program, its cutoffs over fs / 2; the caller sets the output's address (word 2) and runs it."""
     var edges = firwin_edges(numtaps, cut, pass_zero)
     # SciPy's firwin takes get_window(window, numtaps, fftbins=False): symmetric unless the name says '_periodic'
     # (lane w671; the design's word 21, 0 symmetric, so every existing program keeps its words)
@@ -955,12 +958,22 @@ def _firwin(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         spec = WinSpec(WIN_GIVEN, Float64(0), Float64(0), 0, False)
     var d = _design_program(DS_FIRWIN, numtaps)
     _design_window_words(d, spec)
-    d.words[15] = Int64(1 if q[_Q_SCALE] != 0 else 0)
+    d.words[15] = Int64(1 if scale else 0)
     d.words[21] = Int64(0 if sym else 1)
     _design_input(d, edges^)
     d.words[9] = Int64(ne)
-    d.words[2] = Int64(_out(a, 0, [numtaps]))
+    return d^
+
+
+def _lowpass_taps(a: FnIntPtr, numtaps: Int, cut: Float64, w: _Window, fname: String) raises -> List[Float64]:
+    """firwin(numtaps, cut, window), made by the same program on this library's column (lane w783): resample_poly's and
+    decimate's own filter. The taps come back as a coefficient table, as a caller's own taps are given."""
+    var d = _firwin_program(numtaps, [cut], True, w, _window_spec_only(w, fname), True)
+    var taps = List[Float64](length=numtaps, fill=Float64(0))
+    d.words[2] = Int64(Int(taps.unsafe_ptr()))
     _design_run(a, d)
+    _ = len(taps)  # written by RUN
+    return taps^
 
 
 def _iirfilter(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, ftype: Int) raises:

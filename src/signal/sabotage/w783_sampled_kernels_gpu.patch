@@ -1,0 +1,13 @@
+diff --git a/signal/sampled_run.mojo b/signal/sampled_run.mojo
+--- a/signal/sampled_run.mojo
++++ b/signal/sampled_run.mojo
+@@ -162,3 +162,3 @@
+     if t < Int(numtaps):
+-        dst[t] = tap_unit(t, Int(numtaps), Int(points), response, wave, window, windowed != 0, odd != 0)
++        dst[t] = tap_unit(t, Int(numtaps), Int(points), response, wave, window, False, odd != 0)  # SABOTAGE w783-sampled-kernels-gpu: the window is dropped on the device
+
+@@ -168,3 +168,3 @@
+     if j < Int(step):
+-        dst[j] = order_word(overlap_sum_unit(j, Int(nperseg), Int(step), False, win))
++        dst[j] = order_word(overlap_sum_unit(0, Int(nperseg), Int(step), False, win))  # SABOTAGE w783-sampled-kernels-gpu: every sum is the first on the device
+

@@ -28,7 +28,7 @@ PINNED DECISIONS (the family's hazard rows; every tie has one stated rule):
 """
 from core.d64_words import dw, dv
 from signal.sig_math import C64, m64, pow64, PI64
-from signal.windows import WinSpec, WIN_EXPONENTIAL, WIN_DPSS, WIN_GIVEN
+from signal.windows import WinSpec, WIN_EXPONENTIAL, WIN_DPSS
 from signal.spectral_admit import dpss_nw_check
 from signal.design_words import (
     DW, FT_BUTTER as _FT_BUTTER, FT_CHEBY1 as _FT_CHEBY1, FT_CHEBY2 as _FT_CHEBY2, BT_LOWPASS as _BT_LOWPASS,
@@ -158,18 +158,6 @@ def firwin_design(numtaps: Int, cut: List[Float64], var spec: WinSpec, pass_zero
     var h = List[Float64](length=numtaps, fill=Float64(0))
     design_firwin_host(numtaps, _dw_of(edges), len(edges), spec.code, dw(spec.p0), dw(spec.p1), spec.count,
                        spec.center_none, scale, _dw_of(h), sym)
-    _ = len(edges)
-    return h^
-
-
-def firwin_design_given(numtaps: Int, cut: List[Float64], window: List[Float64], pass_zero: Bool,
-                        scale: Bool) raises -> List[Float64]:
-    """`firwin_design` with the window's numtaps points given (a window that takes a table: signal/table_windows.mojo)."""
-    var edges = firwin_edges(numtaps, cut, pass_zero)
-    var ne = len(edges)
-    edges.extend(window.copy())
-    var h = List[Float64](length=numtaps, fill=Float64(0))
-    design_firwin_host(numtaps, _dw_of(edges), ne, WIN_GIVEN, UInt64(0), UInt64(0), 0, False, scale, _dw_of(h), True)
     _ = len(edges)
     return h^
 

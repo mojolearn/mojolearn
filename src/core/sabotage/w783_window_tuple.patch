@@ -1,0 +1,13 @@
+diff --git a/core/member_untyped.mojo b/core/member_untyped.mojo
+--- a/core/member_untyped.mojo
++++ b/core/member_untyped.mojo
+@@ -494,3 +494,3 @@
+     elif kind == SCHEMA_VALUE_BOOL:
+-        text += "True" if value.numbers[j] != 0.0 else "False"
++        text += "True"  # SABOTAGE w783-window-tuple: a flag of a tuple reads as set
+     elif kind == SCHEMA_VALUE_NONE:
+@@ -532,3 +532,3 @@
+             text += "["
+-            for c in range(word >> 8):  # small-loop(the numbers of one parameter)
++            for c in range(min(word >> 8, 1)):  # SABOTAGE w783-window-tuple: a list in a tuple ends after its first number
+                 var leaf = Int(value.exact[2 * (at + 1 + c)]) & 255

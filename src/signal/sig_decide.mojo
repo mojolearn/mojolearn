@@ -28,8 +28,6 @@ firwin's cutoffs over fs / 2, cwt's per-scale taps / gain / frequency):
 """
 from signal.sig_math import sqrt64
 from signal.sig_body import PAD_NONE
-from signal.windows import WinSpec
-from signal.design import firwin_design
 from signal.wavelets import CwtTables, cwt_taps
 
 
@@ -102,13 +100,11 @@ def sig_resample_identity(up: Int, down: Int) -> Bool:
     return up // g == 1 and down // g == 1
 
 
-def sig_resample_plan(up_in: Int, down_in: Int, n_in: Int, given_fir: Bool, fir: List[Float64], spec: WinSpec,
-                      fname: String) raises -> SigResample:
-    """scipy's sequence: up and down reduced by their gcd; the FIR h = up firwin(2 half_len + 1, 1 / max(up, down),
-    window) with half_len = 10 max(up, down) (or the given coefficients `fir`, half_len = (len - 1) // 2); n_pre_pad
+def sig_resample_plan(up_in: Int, down_in: Int, n_in: Int, fir: List[Float64], fname: String) raises -> SigResample:
+    """scipy's sequence: up and down reduced by their gcd; the FIR h = up fir, half_len = (len - 1) // 2 (`fir` the
+    caller's, or firwin(20 r + 1, 1 / r, window), r = max(up, down), made on the column by the entry); n_pre_pad
     = down - half_len mod down leading zero taps; the first (half_len + n_pre_pad) // down outputs dropped;
-    ceil(n up / down) outputs kept. `spec` is read only when the window is not the FIR itself and the rates do not
-    reduce to 1 / 1; `fir` only when `given_fir`."""
+    ceil(n up / down) outputs kept. `fir` is not read when the rates reduce to 1 / 1."""
     if up_in < 1 or down_in < 1:
         raise Error("ValueError: up and down must be >= 1")
     var p = SigResample()
@@ -122,21 +118,13 @@ def sig_resample_plan(up_in: Int, down_in: Int, n_in: Int, given_fir: Bool, fir:
         # scipy returns a copy of x: the one-tap filter [1] (a flushed copy)
         p.h.append(Float64(1))
         half_len = 0
-    elif given_fir:
-        # the FIR coefficients themselves (scipy: a list or an array)
+    else:
         if len(fir) == 0:
             raise Error("ValueError: mojolearn.signal." + fname + ": window must not be empty")
         half_len = (len(fir) - 1) // 2
+        # the table of coefficients the program takes, packed once as every filter's is
         for i in range(len(fir)):  # driver-loop: over the taps
             p.h.append(fir[i] * Float64(p.up))
-    else:
-        var max_rate = max(p.up, p.down)
-        half_len = 10 * max_rate
-        var cut = List[Float64]()
-        cut.append(Float64(1) / Float64(max_rate))
-        p.h = firwin_design(2 * half_len + 1, cut, spec, True, True)
-        for i in range(len(p.h)):  # driver-loop: over the taps
-            p.h[i] = p.h[i] * Float64(p.up)
     if not (p.up == 1 and p.down == 1):
         p.pre = p.down - half_len % p.down
         p.r = (half_len + p.pre) // p.down
