@@ -171,7 +171,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from sequence.xseq_marshal import xseq_codes_f32
 from sequence.perf3_seq_resident_words import seq_resident_owner_died
-from sequence.xseq_native_common_run import xseq_stream_child_seed
+from core.stream_child_seed import xseq_stream_child_seed
 from sequence.xseq_neural_run import (
     XseqNeuralEntry, XseqOptimizer, XseqRnnFitRequest, XseqRnnPredictRequest, xseq_run_uniform, xseq_run_argmax,
     xseq_run_rnn_gates, xseq_run_rnn_dims_check, xseq_run_rnn_param_count, xseq_run_rnn_bound, xseq_run_rnn_schedule,

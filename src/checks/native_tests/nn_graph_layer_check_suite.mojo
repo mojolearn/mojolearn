@@ -21,7 +21,7 @@ from std.math import sqrt
 from checks.native_tests.testsuite_cases import require
 from core.default_stream import default_stream_get, default_stream_put
 from core.hotpath_impl_rows import uniform_init_f32, normal_init_f32
-from sequence.xseq_native_common_run import xseq_stream_child_seed
+from core.stream_child_seed import xseq_stream_child_seed
 from sequence.nn_graph_layer_member import nn_graph_new, nn_moe_new, nn_embedding_new
 # lane nn-graph2 / lane core-asks (item 6): the session-tensor form on a session of the column (a host session on the
 # CPU library, a device session on a GPU column)

@@ -36,7 +36,7 @@ draw of the caller."""
 from core.registry_lock import RegistryLock, RegistryHold
 from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.shared_slot import SharedSlot
-from sequence.xseq_native_common_run import xseq_stream_child_seed
+from core.stream_child_seed import xseq_stream_child_seed
 
 
 struct DefaultStreamSlot(Defaultable, Movable):

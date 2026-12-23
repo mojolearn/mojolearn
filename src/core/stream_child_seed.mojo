@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""RUN of `bindings/xseq_native_common.mojo` (wave 8 run split): the
-splitmix64 child seed of `XseqStream.child_seed`, typed Mojo only. Imports no
-Python (tools/python_free_dirs.sh). The arithmetic is the former method body
-unchanged; the method keeps the counter advance (lane rs-sequence-tokenizer,
-2026-11-12)."""
+"""One seed derived from a stream's seed and a counter: a neural model's child streams (sequence/sequence_member.mojo,
+sequence/nn_graph_layer_member.mojo, training/mlp_member.mojo) and the seed of a layer made with none
+(core/default_stream.mojo). Integer arithmetic, no import. (Moved from sequence/xseq_native_common_run.mojo, lane w718:
+core/default_stream.mojo reads it and core imports no family.)"""
 
 
 def xseq_stream_child_seed(seed: UInt64, offset: Int) -> UInt64:
