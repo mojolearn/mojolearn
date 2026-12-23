@@ -1963,7 +1963,7 @@
      "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "fill": "ramp", "shape": [8, 8]}], "as": "$table"},
                {"method": "ids", "arrays": [{"key": "x", "dtype": "I32", "shape": [2, 1], "data": [3, 5]}], "as": "$ids"},
                {"method": "embedding", "values": [{"key": "weight", "ref": "$table"}, {"key": "input_tensor", "ref": "$ids"}], "as": "$e"},
-               {"method": "argmax", "values": [{"key": "input", "ref": "$e"}, {"key": "dim", "kind": "int", "integer": -1}, {"key": "keepdim", "kind": "bool", "integer": 1}, {"key": "int32", "kind": "bool", "integer": 1}], "as": "$next"},
+               {"method": "argmax", "values": [{"key": "input", "ref": "$e"}, {"key": "dim", "kind": "int", "integer": -1}, {"key": "keepdim", "kind": "bool", "integer": 0}, {"key": "int32", "kind": "bool", "integer": 1}], "as": "$next"},
                {"method": "capture", "values": [{"key": "inputs", "ref": "$ids"}, {"key": "outputs", "ref": "$next"}], "as": "$step"},
                {"on": "$step", "method": "decode", "arrays": [{"key": "arrays", "dtype": "I32", "shape": [2, 1], "data": [3, 5]}], "values": [{"key": "n", "kind": "int", "integer": 12}], "digest": true}]},
 

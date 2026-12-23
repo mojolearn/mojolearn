@@ -46,7 +46,7 @@ from autograd.nn_optim import (
     NN_SCHED_LINEAR_WARMUP, NN_SCHED_MULTI_STEP, NN_SCHED_ONE_CYCLE, NN_SCHED_PLATEAU, NN_SCHED_WARM_RESTARTS,
     NN_CYCLIC_EXP_RANGE, NN_CYCLIC_TRIANGULAR, NN_CYCLIC_TRIANGULAR2, NN_OPT_ADADELTA, NN_OPT_ADAMAX, NN_OPT_NADAM,
     NN_OPT_RADAM, NN_SCHED_CONSTANT_FACTOR, NN_SCHED_CYCLIC, NN_SCHED_LINEAR, NN_SCHED_POLYNOMIAL,
-    NN_SCHED_WARMUP_COSINE, nn_optim_admit, nn_train_admit, nn_positive_lr,
+    NN_SCHED_WARMUP_COSINE, nn_optim_admit, nn_train_admit, nn_lr_served,
 )
 from autograd.nn_losses3_ops import NN_IGNORE_INDEX_DEFAULT, NN_MARGIN_P_DEFAULT, nn_loss_admit
 # lane mixed-precision: compile(autocast=, grad_scaler=, ...)
@@ -1150,8 +1150,8 @@ def _pg_words_of(var o: List[SchemaValue], optimizer: String, no_decay_twin: Boo
     o[_O_PARAM_GROUPS] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     o[_O_NO_DECAY] = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     var lr = seq_py_float(o[_O_LR])
-    if not nn_positive_lr(Float32(lr)):
-        raise Error("ValueError: a parameter group's lr must be positive and finite in float32")
+    if not nn_lr_served(Float32(lr)):
+        raise Error("ValueError: a parameter group's lr must be 0 or more and finite in float32")
     var c = seq_compile_words(o)
     var w = List[Float64](capacity=PGSEQ_GROUP_WORDS)
     w.append(lr)

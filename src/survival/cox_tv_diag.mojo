@@ -28,7 +28,8 @@ PREDICTION ALONG A COVARIATE PATH (`tv_path_body`, R's survfit(coxph, newdata, i
 (start, stop] rows with the covariates that hold on each; at a baseline event time u inside some row of the path
 the cumulative hazard grows by dH0(u) exp((x(u) - mean) . params) (dH0 the baseline increment of the row's stratum),
 outside the path by nothing. Read at the evaluation times (the baseline's by default) as cumulative hazard and
-survival exp(-H), times x subjects (lifelines' layout). One subject per host task item or device thread
+survival exp(-H), subjects x times, the shape the function states (lane w719, run r18: the words were written times x
+subjects under that shape, so any call of other than one time or one subject read a scrambled matrix). One subject per host task item or device thread
 (survival/cox_tv_device.mojo), the same body over binary64 words.
 
 COST: the residuals and the test reuse ONE evaluation of the fit's step (the work of one Newton iteration) and one
@@ -187,9 +188,9 @@ def ph_finish(sums: F64P, se: F64P, e_count: Int, p: Int) -> List[Float64]:
 @always_inline
 def tv_path_body(s: Int, bounds: IP32, start: WP64, stop: WP64, x: WP64, strata: IP32, has_strata: Bool,
                  mean: WP64, params: WP64, p: Int, base_t: WP64, base_h: WP64, nb: Int, k: Int, times: WP64,
-                 nt: Int, cum_dst: WP64, surv_dst: WP64, n_subjects: Int):
+                 nt: Int, cum_dst: WP64, surv_dst: WP64):
     """Subject s's cumulative hazard and survival along its path (module note) at the `nt` evaluation times
-    (ascending), into column s of the times x subjects outputs. `bounds[s] .. bounds[s+1]` its rows (contiguous,
+    (ascending), into row s of the subjects x times outputs. `bounds[s] .. bounds[s+1]` its rows (contiguous,
     ascending starts); `base_h` the baseline CUMULATIVE hazard (nb x k)."""
     var r0 = Int(bounds[s])
     var r1 = Int(bounds[s + 1])
@@ -219,8 +220,8 @@ def tv_path_body(s: Int, bounds: IP32, start: WP64, stop: WP64, x: WP64, strata:
                     risk_row = r
                 h = wadd(h, wmul(dh, risk))
             u += 1
-        cum_dst[c * n_subjects + s] = h
-        surv_dst[c * n_subjects + s] = wexp(wneg(h))
+        cum_dst[s * nt + c] = h
+        surv_dst[s * nt + c] = wexp(wneg(h))
 
 
 # ================================================================ Schoenfeld residuals and the PH test (host)
@@ -561,8 +562,7 @@ def tv_path_host(bounds: List[Int32], start: F64P, stop: F64P, x: F64P, strata: 
     def subjects(unit: Int) {imm n_subjects, imm chunk, imm bp_, imm sp, imm op, imm xp, imm stp, imm has_strata,
                              imm mp, imm pp, imm p, imm btp, imm bhp, imm nb, imm k, imm tp, imm nt, imm cp, imm svp}:
         for s in range(unit * chunk, min((unit + 1) * chunk, n_subjects)):  # this task's subjects
-            tv_path_body(s, bp_, sp, op, xp, stp, has_strata, mp, pp, p, btp, bhp, nb, k, tp, nt, cp, svp,
-                         n_subjects)
+            tv_path_body(s, bp_, sp, op, xp, stp, has_strata, mp, pp, p, btp, bhp, nb, k, tp, nt, cp, svp)
 
     if n_subjects > 0:
         host_parallelize(subjects, units)

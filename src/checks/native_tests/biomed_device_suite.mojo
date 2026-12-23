@@ -192,7 +192,7 @@ def check_survival_columns() raises:
     _ = bt^
     _ = bh^
     _ = times^
-    for i in range(6):  # small-loop(the times x subjects words)
+    for i in range(6):  # small-loop(the subjects x times words)
         require(hc[i] == dcum[i] and hs[i] == dsur[i], "path survival word " + String(i) + " differs")
 
 

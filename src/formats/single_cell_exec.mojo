@@ -1100,8 +1100,11 @@ def _call(mut run: _Run, s: _StatePtr, vocab: _Vocabulary, doc: JsonDoc, plan: I
         flags = MEMBER_OP_TRANSFORM  # the fit's output asked as a RESULT (capi `_fit_output_result`)
     elif method != "fit":
         raise Error("RuntimeError: run: the table names a method the core does not run: " + method)
+    # a vector y (obs' group codes) is n x 1, as every caller hands one (lane w719, run r18: given as n x 0, PAGA
+    # refused it "labels must be 1-D")
+    var y_cols = 1 if len(y.shape) == 1 else y.cols()
     called.result = verify_c_call(called.family, called.state, MEMBER_OP_FIT, x.address, x.rows(), x.cols(), x.dtype,
-                                  y.address, y.rows(), y.cols(), y.dtype, 0, 0, MEMBER_F32, keys, values, block.keys,
+                                  y.address, y.rows(), y_cols, y.dtype, 0, 0, MEMBER_F32, keys, values, block.keys,
                                   block.datas, block.ranks, block.shapes, block.dtypes, 0, 0, 0, 0, flags)
     _ = len(block.extents)  # read through their addresses during the call (AGENTS.md part 6)
     _ = len(x.shape)

@@ -2540,6 +2540,12 @@ def method_call_expects(e, m, call, labels=None):
         expects = [x for x in expects if x.get("of") != ""]
         undecided = list(undecided) + ["form"]
         numeric = [k for k in numeric if k not in ("rows_sum", "range", "in_set")]
+    if (m.get("sparse") or {}).get("output") in ("csr", "same") and any(
+            isinstance(a, dict) and a.get("key") == "X" and ("csr" in a or "sparse" in a)
+            for a in call.get("arrays") or []):
+        # (lane w719, run r18: HighlyVariableGenes.transform of a CSR X, "no output named ''") a sparse X's answer is
+        # its parts, data / indices / indptr, never one array: left to the case's own expectations
+        return [x for x in expects if x.get("of") != ""], list(undecided) + ["sparse"], []
     x_shape = next((a.get("shape") for a in call.get("arrays") or []
                     if isinstance(a, dict) and a.get("key") == "X"), None)
     x_rank = len(x_shape) if isinstance(x_shape, list) else None
@@ -3265,6 +3271,11 @@ def _method_expects(m, call, dims, labels=None, nonfinite=False):
             # "has dtype N" on 20 such answers; a composite that computes its own answer, a vote, a bagging average,
             # a boost, keeps its declared dtype judged)
             x["dtype"] = output["dtype"]
+            if output["dtype"] == "C64" and any(isinstance(v, dict) and v.get("key") == "pairs" and _value_truth(v)
+                                                for v in call.get("values") or []):
+                # (lane w719, run r18: RealSHT and RealVectorSHT with pairs=True, "has dtype 0, its case states 11")
+                # a complex answer asked as (re, im) pairs is float32
+                x["dtype"] = "F32"
         shape = _expected_shape(output.get("shape"), dims)
         if shape is not None and -1 not in shape:
             # (a symbol the inputs do not bind, a target axis "t", may be absent from the answer: no extents then)

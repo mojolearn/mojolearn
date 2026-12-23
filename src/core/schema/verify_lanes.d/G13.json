@@ -430,7 +430,7 @@
                {"on": "$prog", "method": "fit", "tamper": true,
                 "arrays": [{"key": "arrays", "dtype": "I64", "shape": [3, 4], "data": [2, 5, 5, 5, 0, 4, 1, 5, 3, 1, 2, 0]},
                            {"key": "arrays", "dtype": "F32", "shape": [3, 4, 2], "gen": "hash"},
-                           {"key": "arrays", "dtype": "F32", "shape": [3], "data": [1.0, 3.0, 4.0]},
+                           {"key": "arrays", "dtype": "F32", "shape": [3, 1], "data": [1.0, 3.0, 4.0]},
                            {"key": "arrays", "dtype": "F32", "shape": [3, 4], "data": [1.0, 3.0, 3.0, 3.0, 0.0, 2.0, 1.0, 3.0, 2.0, 2.0, 0.0, 1.0]}],
                 "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "parameters", "ref": "$table"}, {"key": "parameters", "ref": "$w"}, {"key": "parameters", "ref": "$u"}, {"key": "parameters", "ref": "$b"}, {"key": "parameters", "ref": "$hw"}, {"key": "parameters", "ref": "$hb"}, {"key": "loss", "kind": "str", "text": "output"}, {"key": "epochs", "kind": "int", "integer": 2}, {"key": "batch_size", "kind": "int", "integer": 3}, {"key": "shuffle", "kind": "bool", "integer": 0}, {"key": "seed", "kind": "int", "integer": 0}]},
                {"method": "reshape", "values": [{"key": "x", "ref": "$table"}, {"key": "shape", "kind": "integers", "integers": [18]}], "as": "$p1"},

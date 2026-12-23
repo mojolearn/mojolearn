@@ -5,7 +5,7 @@
 bodies the post-fit diagnostics, `predict` and `simulate` run, one device
 thread or one host task per subject, as the objective (nlme/subject.mojo).
 
-PER RECORD (every record, dose and observation alike):
+PER RECORD (every record, dose and observation alike; a dose record's f includes its own bolus, as NONMEM's):
     PRED   f(t; THETA, eta = 0), the population prediction
     IPRED  f(t; THETA, eta-hat), the individual prediction
 PER OBSERVATION (NaN on other records):
