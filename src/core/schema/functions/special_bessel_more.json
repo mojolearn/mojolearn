@@ -1,0 +1,222 @@
+{
+  "module": "special",
+  "source": "lane w766 (2026-12-23; the Bessel rows of docs/plans/capability_audit_2026-12-21.tsv left after lanes w744 and w744a): scipy.special's derivatives, Hankel functions, spherical Bessel functions, Struve functions, Airy functions and the zeros, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_bessel_more_d64.mojo's, all over core/special_bessel_d64.mojo's one J, Y, I and K. Searched first: none.",
+  "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; out at address 3, ints 30 .. 39; int 40 the order of a derivative, or spherical_*'s derivative. The zeros' operands are numbers (rank 0): nt operand 0, n operand 1.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.special.elementwise.v1", "host": "core/special_elem_entry.mojo special_elem_entry_v1", "device": "core/special_elem_entry.mojo special_elem_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 52, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "params": ["device"],
+      "outputs": [
+        {"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The function of every broadcast element: float32 when every array argument is float32 (a Python number does not widen it, as in NumPy 2), else float64; the complex type of that precision for the Hankel functions. May hold NaN or an infinity where the function does."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "v": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, any real number, an array of any rank or a number."},
+      "z": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with the order (SciPy also takes a complex one)."},
+      "x": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, broadcast with v."},
+      "nt": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "How many zeros, one positive whole number."},
+      "zout": {"name": "out", "role": "data", "dtypes": ["C64", "C128"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a complex64 or complex128 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."},
+      "out": {"role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "optional": true, "inplace": true, "device_write": true, "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "dtype_pack": {"int": 39}, "dtype_text": "TypeError: mojolearn.special.{fn}: out has dtype code {dtype}; the result is written to a float32 or float64 array of its own dtype", "doc": "Optional destination of the result's shape and dtype, written in place; the call then returns it."}
+    },
+    "params": {
+      "where": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "ValueError: mojolearn.special: where= is refused: every element is computed; pass where=True and select the elements of the result", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool|array", "doc": "NumPy's ufunc mask: only True (every element) is supported."},
+      "casting": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": "same_kind", "refuse_text": "ValueError: mojolearn.special: casting= is refused: the result's dtype follows the arguments (float32, else float64); pass casting='same_kind'", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "NumPy's ufunc casting rule: only 'same_kind' is supported."},
+      "out": {"type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.special: out= is refused for a function of several results; the call returns the arrays", "kind_texts": ["", "", "", "", "", "", ""], "stage": "construct", "value": "tuple|None", "doc": "SciPy's tuple of output arrays: only None (the results are returned)."},
+      "n": {"type": "number", "default": 1, "pack": {"int": 40}, "integral_only": true, "kind_texts": ["", "TypeError: n must be a non-negative integer", "TypeError: n must be a non-negative integer", "TypeError: n must be a non-negative integer", "TypeError: n must be a non-negative integer"], "stage": "construct", "value": "int", "doc": "The order of the derivative, 0 to 100; 0 is the function itself."},
+      "derivative": {"type": "truthy", "default": false, "pack": {"int": 40}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "If True, return the derivative in the argument."},
+      "complex": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.special: complex=True (the zeros off the real axis) is not supported; pass complex=False for the real zeros", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's switch to the complex zeros: only False (the real zeros) is supported."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "jvp",
+      "doc": "The n-th derivative in the argument of the Bessel function of the first kind J_v(z), element by element over the broadcast v and z (scipy.special.jvp). The error is jv's times a small power of 2. Example: jvp(0.0, 1.0) is -J_1(1) = -0.44005058574493355.",
+      "signature": ["v", "z", "n", "*", "device"], "entry": {"operation": 101}, "arrays": ["v", "z"], "params": ["n", "device"]
+    },
+    {
+      "name": "yvp",
+      "doc": "The n-th derivative in the argument of the Bessel function of the second kind Y_v(z), z > 0, element by element over the broadcast v and z (scipy.special.yvp). As jvp. Example: yvp(0.0, 1.0) is -Y_1(1) = 0.7812128213002887.",
+      "signature": ["v", "z", "n", "*", "device"], "entry": {"operation": 102}, "arrays": ["v", "z"], "params": ["n", "device"]
+    },
+    {
+      "name": "ivp",
+      "doc": "The n-th derivative in the argument of the modified Bessel function of the first kind I_v(z), element by element over the broadcast v and z (scipy.special.ivp). About 1e-14 relative. Example: ivp(0.0, 1.0) is I_1(1) = 0.565159103992485.",
+      "signature": ["v", "z", "n", "*", "device"], "entry": {"operation": 103}, "arrays": ["v", "z"], "params": ["n", "device"]
+    },
+    {
+      "name": "kvp",
+      "doc": "The n-th derivative in the argument of the modified Bessel function of the second kind K_v(z), z > 0, element by element over the broadcast v and z (scipy.special.kvp). About 1e-14 relative. Example: kvp(0.0, 1.0) is -K_1(1) = -0.6019072301972346.",
+      "signature": ["v", "z", "n", "*", "device"], "entry": {"operation": 104}, "arrays": ["v", "z"], "params": ["n", "device"]
+    },
+    {
+      "name": "hankel1",
+      "doc": "The Hankel function of the first kind H1_v(z) = J_v(z) + i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel1); a negative z is the upper side of the branch cut, as in SciPy. The error is jv's. Example: hankel1(0.5, 1.0) is sqrt(2 / pi) (sin(1) - i cos(1)).",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 105}, "arrays": ["v", "z", "zout"], "params": ["where", "casting", "device"]
+    },
+    {
+      "name": "hankel1e",
+      "doc": "The exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel1e). Example: hankel1e(0.5, 1.0) is -i sqrt(2 / pi).",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 106}, "arrays": ["v", "z", "zout"], "params": ["where", "casting", "device"]
+    },
+    {
+      "name": "hankel2",
+      "doc": "The Hankel function of the second kind H2_v(z) = J_v(z) - i Y_v(z) of a real argument, complex, element by element over the broadcast arguments (scipy.special.hankel2). As hankel1. Example: hankel2(0.5, 1.0) is sqrt(2 / pi) (sin(1) + i cos(1)).",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 107}, "arrays": ["v", "z", "zout"], "params": ["where", "casting", "device"]
+    },
+    {
+      "name": "hankel2e",
+      "doc": "The exponentially scaled Hankel function of the second kind, hankel2(v, z) exp(i z), of a real argument, element by element over the broadcast arguments (scipy.special.hankel2e). Example: hankel2e(0.5, 1.0) is i sqrt(2 / pi).",
+      "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 108}, "arrays": ["v", "z", "zout"], "params": ["where", "casting", "device"]
+    },
+    {
+      "name": "h1vp",
+      "doc": "The n-th derivative in the argument of the Hankel function hankel1(v, z), complex, element by element over the broadcast v and z (scipy.special.h1vp). As jvp. Example: h1vp(0.0, 1.0) is -hankel1(1, 1).",
+      "signature": ["v", "z", "n", "*", "device"], "entry": {"operation": 109}, "arrays": ["v", "z"], "params": ["n", "device"]
+    },
+    {
+      "name": "h2vp",
+      "doc": "The n-th derivative in the argument of the Hankel function hankel2(v, z), complex, element by element over the broadcast v and z (scipy.special.h2vp). As jvp. Example: h2vp(0.0, 1.0) is -hankel2(1, 1).",
+      "signature": ["v", "z", "n", "*", "device"], "entry": {"operation": 110}, "arrays": ["v", "z"], "params": ["n", "device"]
+    },
+    {
+      "name": "spherical_jn",
+      "doc": "The spherical Bessel function of the first kind j_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_jn). NaN for another n. The error is jv's. Example: spherical_jn(0, 1.0) is sin(1) = 0.8414709848078965.",
+      "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 111}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
+    },
+    {
+      "name": "spherical_yn",
+      "doc": "The spherical Bessel function of the second kind y_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_yn). NaN for another n. The error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.",
+      "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 112}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
+    },
+    {
+      "name": "spherical_in",
+      "doc": "The modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_in). NaN for another n. About 1e-14 relative. Example: spherical_in(0, 1.0) is sinh(1) = 1.1752011936438014.",
+      "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 113}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
+    },
+    {
+      "name": "spherical_kn",
+      "doc": "The modified spherical Bessel function of the second kind k_n(z), or its derivative, of a whole n >= 0 and a real z, element by element over the broadcast arguments (scipy.special.spherical_kn, with SciPy's factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) = 0.5778636748954609.",
+      "signature": ["n", "z", "derivative", "*", "device"], "entry": {"operation": 114}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "The order, whole numbers not below 0."}, "z"], "params": ["derivative", "device"]
+    },
+    {
+      "name": "airy",
+      "doc": "The Airy functions and their derivatives, Ai(z), Ai'(z), Bi(z) and Bi'(z) in that order, of a real argument, element by element (scipy.special.airy). About 1e-14 relative for z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is (0.35502805, -0.25881940, 0.61492663, 0.44828836).",
+      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 115}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number (SciPy also takes a complex one)."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "Ai", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Ai of every element, float32 for a float32 array, else float64."},
+        {"name": "Aip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as Ai."},
+        {"name": "Bi", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Bi of every element, as Ai."},
+        {"name": "Bip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "Its derivative, as Ai."}
+      ]
+    },
+    {
+      "name": "airye",
+      "doc": "The exponentially scaled Airy functions and derivatives of a real argument, element by element (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-2/3 z^(3/2)). For z < 0 the first two are NaN (their scale is complex there) and the last two are Bi and Bi' themselves, as in SciPy. Example: airye(0.0) is airy(0.0).",
+      "signature": ["z", "out", "*", "where", "casting", "device"], "entry": {"operation": 116}, "arrays": [{"name": "z", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real numeric array; got dtype {dtype_name}", "doc": "Real argument, an array of any rank or a number (SciPy also takes a complex one)."}], "params": ["out", "where", "casting", "device"],
+      "outputs": [
+        {"name": "eAi", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled Ai of every element, float32 for a float32 array, else float64."},
+        {"name": "eAip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled derivative, as eAi."},
+        {"name": "eBi", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled Bi of every element, as eAi."},
+        {"name": "eBip", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The scaled derivative, as eAi."}
+      ]
+    },
+    {
+      "name": "struve",
+      "doc": "The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros; digits fall where both v and x are above some hundreds and v is near x or larger. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678692892.",
+      "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 117}, "arrays": ["v", "x", "out"], "params": ["where", "casting", "device"]
+    },
+    {
+      "name": "modstruve",
+      "doc": "The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example: modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43332113813.",
+      "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 118}, "arrays": ["v", "x", "out"], "params": ["where", "casting", "device"]
+    },
+    {
+      "name": "jn_zeros",
+      "doc": "The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].",
+      "signature": ["n", "nt", "*", "device"], "entry": {"operation": 119}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "jnp_zeros",
+      "doc": "The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. Example: jnp_zeros(1, 1) is [1.8411837813406593].",
+      "signature": ["n", "nt", "*", "device"], "entry": {"operation": 120}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "yn_zeros",
+      "doc": "The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. Example: yn_zeros(0, 1) is [0.8935769662791675].",
+      "signature": ["n", "nt", "*", "device"], "entry": {"operation": 121}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "ynp_zeros",
+      "doc": "The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. Example: ynp_zeros(0, 1) is [2.197141326031017].",
+      "signature": ["n", "nt", "*", "device"], "entry": {"operation": 122}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
+    },
+    {
+      "name": "jnyn_zeros",
+      "doc": "The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros.",
+      "signature": ["n", "nt", "*", "device"], "entry": {"operation": 123}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
+      "outputs": [
+        {"name": "Jn", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of J_n, (nt,)."},
+        {"name": "Jnp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of J_n', (nt,)."},
+        {"name": "Yn", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Y_n, (nt,)."},
+        {"name": "Ynp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Y_n', (nt,)."}
+      ]
+    },
+    {
+      "name": "y0_zeros",
+      "doc": "The first nt real zeros of Y_0 and the derivative Y_0' at each, two complex128 arrays, as SciPy returns them (scipy.special.y0_zeros). Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).",
+      "signature": ["nt", "complex", "*", "device"], "entry": {"operation": 124}, "arrays": ["nt"], "params": ["complex", "device"],
+      "outputs": [
+        {"name": "z0n", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,), with imaginary parts 0."},
+        {"name": "y0pz0n", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "Y_0' at each zero, (nt,)."}
+      ]
+    },
+    {
+      "name": "y1_zeros",
+      "doc": "The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).",
+      "signature": ["nt", "complex", "*", "device"], "entry": {"operation": 125}, "arrays": ["nt"], "params": ["complex", "device"],
+      "outputs": [
+        {"name": "z1n", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,), with imaginary parts 0."},
+        {"name": "y1pz1n", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "Y_1' at each zero, (nt,)."}
+      ]
+    },
+    {
+      "name": "y1p_zeros",
+      "doc": "The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).",
+      "signature": ["nt", "complex", "*", "device"], "entry": {"operation": 126}, "arrays": ["nt"], "params": ["complex", "device"],
+      "outputs": [
+        {"name": "z1pn", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,), with imaginary parts 0."},
+        {"name": "y1z1pn", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "Y_1 at each zero, (nt,)."}
+      ]
+    },
+    {
+      "name": "ai_zeros",
+      "doc": "The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 127}, "arrays": ["nt"],
+      "outputs": [
+        {"name": "a", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Ai, (nt,)."},
+        {"name": "ap", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Ai', (nt,)."},
+        {"name": "ai", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Ai at each zero of Ai', (nt,)."},
+        {"name": "aip", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Ai' at each zero of Ai, (nt,)."}
+      ]
+    },
+    {
+      "name": "bi_zeros",
+      "doc": "The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).",
+      "signature": ["nt", "*", "device"], "entry": {"operation": 128}, "arrays": ["nt"],
+      "outputs": [
+        {"name": "b", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Bi, (nt,)."},
+        {"name": "bp", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Bi', (nt,)."},
+        {"name": "bi", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Bi at each zero of Bi', (nt,)."},
+        {"name": "bip", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Bi' at each zero of Bi, (nt,)."}
+      ]
+    }
+  ]
+}

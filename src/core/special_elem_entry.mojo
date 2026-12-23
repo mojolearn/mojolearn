@@ -67,8 +67,8 @@ from core.special_elem_eval import (
     sx_is_stacked, sx_is_wide, sx_results, sx_row, sx_word3, SX_AI_ZEROS, SX_AIRY, SX_AIRYE, SX_ASSOC_LEGENDRE_P,
     SX_ASSOC_LEGENDRE_P_ALL, SX_BERNOULLI, SX_BI_ZEROS, SX_C64, SX_C128, SX_COMB, SX_ELLIPJ, SX_END, SX_EULER,
     SX_FACTORIALK, SX_FACTORIALK_EXACT, SX_FLAG_WORDS, SX_FRESNEL, SX_H1VP, SX_H2VP, SX_JN_ZEROS, SX_JNYN_ZEROS, SX_JVP,
-    SX_KERNEL_LIMIT, SX_KVP, SX_LEGENDRE_P, SX_LEGENDRE_P_ALL, SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM, SX_ROOTS_CHEBYT,
-    SX_ROOTS_CHEBYU, SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM,
+    SX_KERNEL_LIMIT, SX_KVP, SX_LAMBERTW, SX_LEGENDRE_P, SX_LEGENDRE_P_ALL, SX_MULTIGAMMALN, SX_OPERANDS, SX_PERM,
+    SX_ROOTS_CHEBYT, SX_ROOTS_CHEBYU, SX_ROOTS_GEGENBAUER, SX_ROOTS_GENLAGUERRE, SX_ROOTS_HERMITE, SX_ROOTS_HERMITENORM,
     SX_ROOTS_JACOBI, SX_ROOTS_LAGUERRE, SX_SPH_HARM_Y, SX_SPH_HARM_Y_ALL, SX_SPH_LEGENDRE_P_ALL, SX_SPHERICAL_JN,
     SX_SPHERICAL_KN, SX_Y0_ZEROS, SX_Y1_ZEROS, SX_Y1P_ZEROS,
 )
@@ -279,13 +279,14 @@ def _admit_sequence(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _C
         one = dw(Float64(op - SX_Y0_ZEROS))
         call.dtype = FN_C128
     else:
-        var n = dv(_parameter(op, a, q, 0, "n"))
+        # (operand 0 is nt in every sequence of zeros, so operand 1 is n)
+        var n = dv(_parameter(op, a, q, 1, "n"))
         if not (abs(n) <= 1.0e6):
             raise Error("ValueError: " + _name(op) + ": n above 1000000 is not served")
-        var nt = dv(_parameter(op, a, q, 1, "nt"))
+        var nt = dv(_parameter(op, a, q, 0, "nt"))
         if n != Float64(Int(n)) or not (abs(nt) <= 1.0e15) or nt != Float64(Int(nt)):
             raise Error("ValueError: Arguments must be integers.")
-        call.count = _whole(op, a, q, 1, "nt", 1, "ValueError: nt > 0")
+        call.count = _whole(op, a, q, 0, "nt", 1, "ValueError: nt > 0")
         one = dw(abs(n))
         two = dw(Float64(op - SX_JN_ZEROS))
     _constant(call.plan, 0, one)
@@ -436,6 +437,11 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
     for k in range(row.given):  # driver-loop: over the function's operands
         var x = _lent(a, q, k)
         if not x.given():
+            if op == SX_LAMBERTW and k > 0:  # the branch and the tolerance at SciPy's defaults
+                _constant(call.plan, k, D64_ZERO if k == 1 else dw(1.0e-8))
+                shapes.append(List[Int]())
+                dtypes.append(-1)
+                continue
             raise Error("RuntimeError: " + _name(op) + ": a required argument is not lent")
         var dtype = x.dtype
         var single = dtype == FN_F32 or dtype == FN_C64
@@ -468,6 +474,8 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         call.dtype = FN_F32
     for k in range(row.given):  # driver-loop: over the function's operands
         var slot = row.first + k
+        if dtypes[k] < 0:  # not given: its constant stands in the plan
+            continue
         if single_loop and len(shapes[k]) == 0 and dtypes[k] == FN_F64:
             # a Python number in a float32 loop is cast to float32 first, as NumPy casts it (round to nearest even)
             _constant(call.plan, slot, f32_to_f64_bits(UInt64(f64_to_f32_bits(_word_of(call.addresses[slot], FN_F64)))))
