@@ -1,0 +1,17 @@
+--- a/autograd/import_reader.mojo
++++ b/autograd/import_reader.mojo
+@@ -1230,5 +1230,14 @@
+     """Read the ONNX model at `file`; returns its handle (>= 1)."""
+     var p = alloc[OnnxGraph](1)
+     p.unsafe_write(onnx_read_file(file))
++    # SABOTAGE w699d-onnx-initializer-halved (lane w699d): the lowest exponent bit of every float32 initializer lost (1 reads 0.5)
++    if p[].status == ONNX_OK:
++        for i in range(len(p[].inits)):
++            if p[].inits[i].dtype == DT_F32:
++                var bi = p[].inits[i].buf
++                var d = _BytePtr(unsafe_from_address=Int(p[].blob.unsafe_ptr())) if bi == BUF_BLOB else _BytePtr(
++                    unsafe_from_address=Int(p[].data[bi].unsafe_ptr()))
++                for k in range(p[].inits[i].nbytes // 4):
++                    d[p[].inits[i].off + 4 * k + 2] = d[p[].inits[i].off + 4 * k + 2] & UInt8(0x7F)
+     var s = _ONNX_GRAPHS.get_or_create_ptr()
+     var hold = RegistryHold(s[].lock.at())
