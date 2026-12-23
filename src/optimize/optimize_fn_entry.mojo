@@ -95,6 +95,8 @@ from optimize.opt_run import (
     opt_qp_info_row, opt_qp_status_text, opt_lp_info_row, opt_lp_success, opt_lp_message, opt_min_info_row,
     opt_min_message,
 )
+from optimize.opt_run import opt_lp_solver_row  # lane w747: the solver the info row names
+from optimize.words import OPT_OP_DUAL_SIMPLEX, OPT_OP_IPM
 from usermodel.lower import um_lower_record
 from optimize.minimize_methods_entry import (
     OptMinRequest, opt_minimize_method, opt_method_name, opt_method_bounds, opt_admit_start,
@@ -349,11 +351,34 @@ def _check_bounds(l_addr: Int, u_addr: Int, sl: Int, su: Int, B: Int, m: Int, wh
 # ---------------------------------------------------------------- linprog
 
 
+#: linprog's method words (core/schema/functions/optimize.json `method` spellings; lane w747: every word its own
+#: algorithm): 'simplex' / 'revised simplex' the primal simplex method, 'pdlp', 'highs-ds' the dual simplex method,
+#: 'highs-ipm' / 'interior-point' the interior-point method, 'highs' the choice below
+comptime _LP_PRIMAL = 0
+comptime _LP_PDLP = 1
+comptime _LP_DUAL = 2
+comptime _LP_IPM = 3
+comptime _LP_HIGHS = 4
+
+
+def _lp_method_name(method: Int) -> String:
+    if method == _LP_PRIMAL:
+        return "simplex"
+    if method == _LP_PDLP:
+        return "pdlp"
+    if method == _LP_DUAL:
+        return "highs-ds"
+    if method == _LP_IPM:
+        return "highs-ipm"
+    return "highs"
+
+
 struct _LpOptions(Movable):
     var maxiter: Int
     var limited: Bool    # maxiter was given
     var tol: Float64
     var primal: Float64  # phase 1's tolerance (lane w741: HiGHS's two names; `tol` sets both)
+    var gap: Float64     # the interior-point method's ipm_optimality_tolerance (lane w747)
     var eps_abs: Float64
     var eps_rel: Float64
     var scaling: Int
@@ -370,6 +395,7 @@ struct _LpOptions(Movable):
         self.limited = False
         self.tol = Float64(1e-9)
         self.primal = Float64(1e-9)
+        self.gap = Float64(1e-8)
         self.eps_abs = Float64(1e-4)
         self.eps_rel = Float64(1e-4)
         self.scaling = 10
@@ -381,9 +407,17 @@ struct _LpOptions(Movable):
         self.smooth = Float64(0.5)
 
 
-def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
-    """The door's `_lp_options` (:567-647) over the lent dict, its keys, refusals and ranges."""
+def _lp_options(v: _Options, method: Int, where: String) raises -> _LpOptions:
+    """The door's `_lp_options` (:567-647) over the lent dict, its keys, refusals and ranges. `method` is the
+    method word's code (_LP_*): an option that belongs to another method is refused in words, never taken unread."""
+    var simplex = method != _LP_PDLP  # a float64 method (the simplex methods and the interior-point one)
     var o = _LpOptions(simplex)
+    if method == _LP_IPM:
+        # HiGHS's own defaults: primal_feasibility_tolerance and dual_feasibility_tolerance 1e-7,
+        # ipm_optimality_tolerance 1e-8 (the struct's); an interior-point method takes tens of iterations
+        o.maxiter = 1000
+        o.tol = Float64(1e-7)
+        o.primal = Float64(1e-7)
     if not v.given:
         return o^
     var seen = 0
@@ -399,6 +433,7 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
         if k >= 0:
             o.tol = v.values[k]
             o.primal = v.values[k]
+            o.gap = v.values[k]  # scipy's legacy 'interior-point' has the one tolerance
         # lane w741: the names of scipy's HiGHS options
         k = v.find("dual_feasibility_tolerance", seen)
         if k >= 0:
@@ -413,8 +448,13 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
                         + "on every one")
         k = v.find("ipm_optimality_tolerance", seen)
         if k >= 0:
-            raise Error("NotImplementedError: " + where + ": options['ipm_optimality_tolerance'] is not available: no "
-                        + "interior-point iteration is run ('highs-ipm' runs the simplex method too)")
+            # lane w747: the interior-point method reads it; a simplex method has no such test, so the option is
+            # refused there instead of being taken and left unread
+            if method != _LP_IPM:
+                raise Error("NotImplementedError: " + where + ": options['ipm_optimality_tolerance'] is read by the "
+                            + "interior-point method only: use method='highs-ipm' (method '"
+                            + _lp_method_name(method) + "' runs a simplex method)")
+            o.gap = v.values[k]
         k = v.find("mip_rel_gap", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['mip_rel_gap'] is not available: integer "
@@ -426,12 +466,15 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
         k = v.find("simplex_dual_edge_weight_strategy", seen)
         if k >= 0:
             raise Error("NotImplementedError: " + where + ": options['simplex_dual_edge_weight_strategy'] is not "
-                        + "available: the pivot rule is Bland's (the rule that makes the vertex the same on every "
-                        + "machine)")
+                        + "available: the dual simplex method prices by Dantzig's rule and the primal one by "
+                        + "Bland's, each with a fixed tie-break (the vertex is the same on every machine)")
         # lane w741a: scipy's own default is presolve=True; a presolve shortens a solve and never changes its optimum,
         # so either value is taken and the problem is solved as given (the option's documentation says so)
         _ = v.find("presolve", seen)
         k = v.find("bland", seen)
+        if k >= 0 and method != _LP_PRIMAL:
+            raise Error("NotImplementedError: " + where + ": options['bland'] is an option of method='simplex' "
+                        + "only (method '" + _lp_method_name(method) + "' has its own pivot rule)")
         if k >= 0 and v.values[k] == 0.0:
             raise Error("NotImplementedError: " + where + ": options['bland']=False is not available; the pivot "
                         + "rule is Bland's (the rule that makes the vertex the same on every machine)")
@@ -465,7 +508,7 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
             o.smooth = v.values[k]
     if seen != len(v.keys):
         raise Error("ValueError: " + where + ": unknown key in options " + v.keys_text() + " for method '"
-                    + (String("simplex") if simplex else String("pdlp")) + "'")
+                    + _lp_method_name(method) + "'")
     if o.maxiter < 0 or o.maxiter > 16777216:
         raise Error("ValueError: " + where + ": options['maxiter'] must be in [0, 16777216], got " + String(o.maxiter))
     var dual_name = String("options['tol']")
@@ -473,6 +516,7 @@ def _lp_options(v: _Options, simplex: Bool, where: String) raises -> _LpOptions:
         dual_name = String("options['dual_feasibility_tolerance']")
     opt_positive(o.tol, dual_name, where)
     opt_positive(o.primal, "options['primal_feasibility_tolerance']", where)
+    opt_positive(o.gap, "options['ipm_optimality_tolerance']", where)
     opt_nonneg(o.eps_abs, "options['eps_optimal_absolute']", where)
     opt_nonneg(o.eps_rel, "options['eps_optimal_relative']", where)
     if o.scaling < 0 or o.scaling > 100:
@@ -548,11 +592,18 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     """The door's `_opt_linprog` (:650-834), in its order (method, callback / x0 / integrality, options, then the
     arrays)."""
     var where = _where("linprog")
-    var simplex = q[_I_METHOD] == 0
+    var method = q[_I_METHOD]
+    # lane w747: a float64 method (was: "the simplex method" for every word but 'pdlp')
+    var simplex = method != _LP_PDLP
     if q[_I_INTEGRALITY_GIVEN] != 0 and q[_I_INTEGRALITY] != 0:
         raise Error("NotImplementedError: " + where + ": integrality must be None or 0: integer programming"
                     + " is not available")
-    var opts = _lp_options(_options(a, q), simplex, where)
+    var opts = _lp_options(_options(a, q), method, where)
+    # lane w747: every method word runs the algorithm it names. 'highs' is HiGHS's own choice between its solvers:
+    # for a linear program HiGHS's solver='choose' takes its dual simplex method, so 'highs' runs the dual simplex
+    # method here, always (a rule of the word alone: never of the problem's size, the device or a timing), and the
+    # result's message says which solver ran
+    var solver = _LP_DUAL if method == _LP_HIGHS else method
     var batch = OptCallBatch()
     var cs = _admitted(q, 0, "c", where)
     var bc = opt_batched(cs, 1, batch, "c", where)
@@ -615,8 +666,9 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     ints.append(meq)
     ints.append(B)
     var maxiter = opts.maxiter
-    if simplex and not opts.limited:
+    if simplex and solver != _LP_IPM and not opts.limited:
         # Bland's rule takes many pivots, their count growing with the problem: a fixed 5000 stopped large ones
+        # (the dual simplex method's limit grows the same way)
         maxiter = min(max(maxiter, 50 * (n + m)), 16777216)
     ints.append(maxiter)
     if not simplex:
@@ -630,7 +682,12 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     ints.append(0)
     ints.append(0)
     var floats = List[Float64]()
-    if simplex:
+    if solver == _LP_IPM:
+        # optimize/words.mojo IF_PRIMAL, IF_DUAL, IF_GAP
+        floats.append(opts.primal)
+        floats.append(opts.tol)
+        floats.append(opts.gap)
+    elif simplex:
         floats.append(opts.tol)
         floats.append(opts.primal)
     else:
@@ -654,7 +711,14 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var stub = List[Float64](length=1, fill=0.0)
     var stub_at = Int(stub.unsafe_ptr())
     if simplex:
-        _ = native_descriptor_call(table, OPT_OP_SIMPLEX,
+        # the method's own operation of the family table: the primal simplex body, the dual simplex body or the
+        # interior-point body, on the column the call asked for (the device table runs each in its kernel)
+        var operation = OPT_OP_SIMPLEX
+        if solver == _LP_DUAL:
+            operation = OPT_OP_DUAL_SIMPLEX
+        elif solver == _LP_IPM:
+            operation = OPT_OP_IPM
+        _ = native_descriptor_call(table, operation,
             [a[0], a[1] if a[1] != 0 else stub_at, a[2] if a[2] != 0 else stub_at, a[3] if a[3] != 0 else stub_at,
              a[4] if a[4] != 0 else stub_at, Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), f5_addr(x),
              f5_addr(dual), f5_addr(info)], ints, floats)
@@ -741,7 +805,7 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
     for t in range(B):  # driver-loop: over the problems of the batch (PACK of the info rows)
         var code = opt_lp_info_row(f5_addr(info), t, simplex, f5_addr(funs), f5_addr(codes), f5_addr(nits))
         ok_at[t] = UInt8(1) if opt_lp_success(code) else UInt8(0)
-        texts.append(opt_lp_message(code))
+        texts.append(opt_lp_message(code, opt_lp_solver_row(f5_addr(info), t, simplex)))
     _ = len(info.data)
     var fields = List[ResultArray]()
     fields.append(x^)
