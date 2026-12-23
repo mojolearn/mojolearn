@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE SAVED PARTS (lane w776, 2026-12-23): how a member whose state is more than its settings, and that no fit made (a
+neural block and its weights, a decode state and session, an optimizer's moments, a causal language model, a byte language
+model trainer, a cross-vendor BatchFeed / Worker), hands its WHOLE state to a save (core/member_meta_archive.mojo THE
+STATES NO FIT MADE). Its state blob held its settings alone, so the loaded state had none of it and nothing said so.
+
+  EXPORT of MEMBER_BLOCK_SAVED + i   part i of the state (0 .. out_cols - 1; `call.out_cols` the part count), a host view
+      the state owns until its next part 0, MEMBER_SAVED_RELEASE or free. Part 0 is asked first and gathers what the
+      others need (a device state comes down once, there). Text is MEMBER_U8 bytes, each value NUL-ended (`saved_texts`).
+      `call.block` is left as asked: the part is imported under that name.
+  EXPORT of MEMBER_BLOCK_SAVED with MEMBER_SAVED_ASK   `call.out_cols` 1 when the state holds more than its settings,
+      else 0; nothing gathered.
+  EXPORT of MEMBER_BLOCK_SAVED with MEMBER_SAVED_RELEASE   the save is over: copies made for it are dropped.
+  IMPORT of MEMBER_BLOCK_SAVED + i   part i (borrowed for the call: copied in), in order, the last with
+      MEMBER_IMPORT_DONE, which checks the whole and takes it; the state was made by name from the saved settings, or by
+  NEW with MEMBER_NEW_BLANK   an empty state of the kind in word 0, filled by the import (a state a method answered:
+      `allocate_state`, `CausalLM.load`, `block`: it has no settings to be made from). It is never called before that.
+
+A part is a view or an owned copy of a view through core/member_walk.mojo (`walk_view_*`, `walk_take_*`) and the byte and
+text forms below: no member reads an address for it. The words come from a file: a member checks every count and size it
+uses at MEMBER_IMPORT_DONE, in words. No state here. Cost: nothing on a step, a decode or a forward; once per part per save or
+load (one view, or one copy).
+"""
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_BLOCK_FAMILY, MEMBER_I64, MEMBER_U8
+from core.member_walk import _take, _view
+
+#: the first part's block name (the parts follow it), above every family's own names and MEMBER_BLOCK_HELD; the two
+#: export flags and the NEW flag
+comptime MEMBER_BLOCK_SAVED = MEMBER_BLOCK_FAMILY + 16384
+comptime MEMBER_SAVED_ASK = 4194304  # 2^22
+comptime MEMBER_SAVED_RELEASE = 8388608  # 2^23
+comptime MEMBER_NEW_BLANK = 16777216  # 2^24 (above MEMBER_NEW_LOADED)
+
+
+@always_inline
+def saved_part(call: MemberCall) -> Int:
+    """The part a call's block names, -1 for any other block."""
+    return call.block - MEMBER_BLOCK_SAVED if call.block >= MEMBER_BLOCK_SAVED else -1
+
+
+def saved_row_i64(values: List[Int64]) -> MemberMatrix:
+    """`values` as one row; empty: the empty block."""
+    return _view[DType.int64](values, 1, len(values), MEMBER_I64)
+
+
+def saved_row_u8(values: List[UInt8]) -> MemberMatrix:
+    return _view[DType.uint8](values, 1, len(values), MEMBER_U8)
+
+
+def saved_take_u8(x: MemberMatrix, owner: String, what: String) raises -> List[UInt8]:
+    """One imported byte part, copied once."""
+    return _take[DType.uint8](x, MEMBER_U8, -1, owner, what, "uint8")
+
+
+def saved_texts(texts: List[String]) -> List[UInt8]:
+    """`texts` one after another, each with a NUL after it."""
+    var bytes = List[UInt8]()
+    for i in range(len(texts)):  # small-loop(the texts of one part: a plan, a few settings, the tensors' names)
+        var view = texts[i].as_bytes()
+        for k in range(len(view)):  # small-loop(one text's bytes)
+            bytes.append(view[k])
+        bytes.append(UInt8(0))
+    return bytes^
+
+
+def saved_take_texts(x: MemberMatrix, owner: String, what: String) raises -> List[String]:
+    """The texts of `saved_texts`; bytes after the last NUL are refused in words."""
+    var bytes = saved_take_u8(x, owner, what)
+    var texts = List[String]()
+    var one = List[UInt8]()
+    for k in range(len(bytes)):  # small-loop(the part's bytes, once per load)
+        if bytes[k] != 0:
+            one.append(bytes[k])
+            continue
+        texts.append(String(from_utf8=Span(one)))
+        one.clear()
+    if len(one) > 0:
+        raise saved_damaged(owner, what)
+    return texts^
+
+
+def saved_damaged(owner: String, what: String) -> Error:
+    """THE ONE REFUSAL of saved parts that do not fit together."""
+    return Error("ValueError: mojolearn: the saved " + owner + " does not hold together: " + what
+        + " (a damaged or hostile file)")

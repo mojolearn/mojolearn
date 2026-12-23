@@ -143,7 +143,7 @@ THE STATES NO FIT MADE (lane w776; `_saves_whole`): a neural block and its weigh
 optimizer, a Sequential whose parameters were stepped or loaded, a causal language model, a byte language model trainer, a
 cross-vendor BatchFeed / Worker. Their state blob held their settings alone, so the weights, the caches, the moments and
 the batches were gone after the load and nothing said so. They are saved by the same NAMED node with its fit, the MEMBER's
-blocks being the parts the member hands of itself (core/member_held_block.mojo THE SAVED PARTS; a Sequential: its model
+blocks being the parts the member hands of itself (core/saved_parts.mojo; a Sequential: its model
 file, the one block its IMPORT takes), and an estimator value of theirs (a session's block and state, a decode state's
 owner, a Worker's feed and trainer, an optimizer's module) is a fitted NAMED too, since the holder uses that very state. A
 state a method answered (`allocate_state`, `decode_session`, `CausalLM.load`) has no settings: the values that name the
@@ -240,7 +240,7 @@ from core.member_host_params import member_host_pending_drop  # audit w80a-state
 from core.member_schema import _same_value
 # lane w776 (THE STATES NO FIT MADE)
 from core.member_schema import _bound_by_name
-from core.member_held_block import (
+from core.saved_parts import (
     MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, MEMBER_NEW_BLANK,
 )
 from core.member_families import (
@@ -1946,7 +1946,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
         w.raw(Int(file.unsafe_ptr()), len(file))
         _ = len(file)  # read through its address above
         return
-    # lane w776: a member that saves itself hands its parts by name (core/member_held_block.mojo THE SAVED PARTS), any
+    # lane w776: a member that saves itself hands its parts by name (core/saved_parts.mojo), any
     # other its blocks by index: the first block's name and the flags, chosen once
     var parts = _saves_parts(plan.family)
     var first_block = MEMBER_BLOCK_SAVED if parts else 0
@@ -2306,7 +2306,7 @@ def _fit_in_member(family: Int) -> Bool:
 
 
 def _saves_parts(family: Int) -> Bool:
-    """A family whose member hands its whole state as parts (core/member_held_block.mojo THE SAVED PARTS; lane w776).
+    """A family whose member hands its whole state as parts (core/saved_parts.mojo; lane w776).
     Five compares."""
     return (family == MEMBER_FAMILY_NN_BLOCK or family == MEMBER_FAMILY_NN_OPTIM or family == MEMBER_FAMILY_LM_CAUSAL
             or family == MEMBER_FAMILY_LM_BYTE or family == MEMBER_FAMILY_CROSS_VENDOR)
@@ -2864,7 +2864,7 @@ def _lacks_required(e: SchemaEstimator, s: _Settings) -> Bool:
 
 
 def _blank(e: SchemaEstimator, s: _Settings) raises -> MemberNamed:
-    """An EMPTY state of class `e` on this library's column (core/member_held_block.mojo MEMBER_NEW_BLANK), which the saved
+    """An EMPTY state of class `e` on this library's column (core/saved_parts.mojo MEMBER_NEW_BLANK), which the saved
     parts that follow fill (`_load_fit`), its record the one a state a method answered has (`member_host_adopt`) with the
     saved values it has. Once per such load."""
     var device = ARCHIVE_DEVICE_DEFAULT
