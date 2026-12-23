@@ -51,6 +51,14 @@ comptime NN_FF_REL = Float32(1.4551915228366852e-11)
 comptime NN_LAUNCH_STEPS = 4
 
 
+def ridge_positive_cap(max_iter: Float64) -> Int:
+    """The pivoting-step cap of a `max_iter` (below 0: None, scikit-learn's 15000 for 'lbfgs'), at most 2^24: the
+    steps are counted in a float32 word. Once per fit."""
+    if max_iter < 0.0:
+        return 15000
+    return Int(min(max_iter, 16777216.0))
+
+
 @always_inline
 def nn_words(d: Int) -> Int:
     """Scratch words of one target: the factor d*d | w d | held d (1: held at zero) | breach d | control NN_CTL.

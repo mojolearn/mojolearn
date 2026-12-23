@@ -520,7 +520,9 @@ def ridge_fit_grid[PER_TARGET: Bool](
     var ended = NN_DONE
     comptime if not PER_TARGET:
         if positive:
-            ended = ridge_positive_grid[False](ctx, fwp, fwp, dout.unsafe_ptr(), d, t_n, fi, hfp[0], hfp[a_n],
+            var stats = FP(unsafe_from_address=Int(dfw.unsafe_ptr()))
+            var outp = FP(unsafe_from_address=Int(dout.unsafe_ptr()))
+            ended = ridge_positive_grid[False](ctx, stats, stats, outp, d, t_n, fi, hfp[0], hfp[a_n],
                                                Int(ip[RIDGE_IP_MAX_ITER]))
         else:
             var nb2 = wit.begin()

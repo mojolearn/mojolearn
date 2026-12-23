@@ -5126,8 +5126,10 @@ def _ridge_ff_grid(mut ctx: DeviceContext, x: FP, y: FP, n: Int, d: Int, t_n: In
             wit.fail()
     if positive:
         dout.enqueue_fill(Float32(0))
-        var ended = ridge_positive_grid[True](ctx, dsh.unsafe_ptr(), dsl.unsafe_ptr(), dout.unsafe_ptr(), d, t_n,
-                                              1 if fi else 0, alpha, tol, max_iter)
+        var shp = FP(unsafe_from_address=Int(dsh.unsafe_ptr()))
+        var slp = FP(unsafe_from_address=Int(dsl.unsafe_ptr()))
+        var outp = FP(unsafe_from_address=Int(dout.unsafe_ptr()))
+        var ended = ridge_positive_grid[True](ctx, shp, slp, outp, d, t_n, 1 if fi else 0, alpha, tol, max_iter)
         ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=dout)
         ctx.synchronize()
         h[t_n * d + t_n] = Float32(0) if ended == NN_UNTRUSTED else Float32(1)
