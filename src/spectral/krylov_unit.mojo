@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE KRYLOV SOLVERS INSIDE ONE UNIT OF WORK (lane w750a, 2026-12-23): one thread of a kernel, or one host task, solves
-its own small system, whose matrix is a pair of products (`KrylovMap`) and never entries. A LEAF: it imports the cells
-and scalar steps of spectral/krylov_cells.mojo, which import the numerics alone, so another family may run it.
+its own small system, whose matrix is a product (`KrylovMap`; `KrylovPair` with the transpose's) and never entries. A
+LEAF: it imports the cells and scalar steps of spectral/krylov_cells.mojo, which import the numerics alone, so another
+family may run it.
 
-WHAT IS SHARED AND WHAT IS NOT. Every recurrence, rotation, breakdown bound and stopping test is spectral/krylov_cells.mojo
-`kry_cell` / `kry_step`, the one body of sparse.linalg's solvers. This file holds the ORDER they run in, for a solve that
-is itself one of many units: spectral/krylov.mojo, krylov_short.mojo and krylov_flexible.mojo hold it for one solve whose
-every operation is a launch over buffers (a `KrylovOps`, which raises, allocates and waits, none of which a kernel can).
+WHAT IS SHARED AND WHAT IS NOT. Every recurrence, rotation, breakdown bound and stopping test is `kry_cell` or `kry_step`
+of spectral/krylov_cells.mojo, the one body of sparse.linalg's solvers. This file holds the ORDER they run in, for a
+solve that is itself one of many units: spectral/krylov.mojo, krylov_short.mojo and krylov_flexible.mojo hold it for one
+solve whose every operation is a launch over buffers (a `KrylovOps` raises, allocates and waits: no kernel can).
 
     unit_lgmres   one cycle of gmres, its space led by the corrections kept from the calls before (scipy's lgmres with
-                  prepend_outer_v and store_outer_Av=False, maxiter=1: what optimize's Newton-Krylov runs); outer 0: gmres
+                  prepend_outer_v and store_outer_Av=False, maxiter=1, as Newton-Krylov runs it); outer 0: gmres
     unit_short    bicgstab, cgs, tfqmr and minres from x = 0
     unit_lsmr     least squares, scipy's lsmr from x = 0
 
@@ -45,14 +46,18 @@ comptime UNIT_MINRES = 3
 
 
 trait KrylovMap:
-    """A matrix A as its two products; `dst` is never the vector multiplied."""
+    """A matrix A as its product; `dst` is never the vector multiplied."""
 
     def apply(self, v: F32Ptr, dst: F32Ptr):
         """dst = A v."""
         ...
 
+
+trait KrylovPair(KrylovMap):
+    """A matrix with its transpose's product too (least squares)."""
+
     def apply_t(self, u: F32Ptr, dst: F32Ptr):
-        """dst = A^T u (unit_lsmr alone asks for it)."""
+        """dst = A^T u."""
         ...
 
 
@@ -342,7 +347,7 @@ def unit_lsmr_scratch(rows: Int, cols: Int) -> Int:
 
 
 @always_inline
-def unit_lsmr[M: KrylovMap](A: M, b: F32Ptr, rows: Int, cols: Int, atol: Float32, btol: Float32, conlim: Float32,
+def unit_lsmr[M: KrylovPair](A: M, b: F32Ptr, rows: Int, cols: Int, atol: Float32, btol: Float32, conlim: Float32,
                             maxiter: Int, x: F32Ptr, ws: F32Ptr) -> Int:
     """scipy.sparse.linalg.lsmr from x = 0, without damping; the iterations made."""
     var w = ws
