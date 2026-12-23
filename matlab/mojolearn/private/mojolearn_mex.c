@@ -4008,7 +4008,8 @@ static void cmd_present(ML_ARGS) {
         mxArray *nf = ml_dir_field(result, &d, "@names");
         if (mxIsCell(nf) && mxGetNumberOfElements(nf) == 1) nf = mxGetCell(nf, 0);
         if (nf == NULL || !mxIsChar(nf) || (nname = ml_field_name(nf, nbuf, sizeof nbuf)) == NULL) ml_fail("mojolearn: named states name no names");
-        names = ml_dir_field(result, &d, nname);  /* (a TEXT field: a column cell of the keys as texts) */
+        /* numeric keys as the numbers the core states in "@keys"; else the TEXT field, a column cell of the keys */
+        names = ml_dir_field(result, &d, ml_dir_at(&d, "@keys") >= 0 ? "@keys" : nname);
         if (mxIsChar(names)) {
             mxArray *one = mxCreateCellMatrix(1, 1);
             mxSetCell(one, 0, names);

@@ -5914,11 +5914,11 @@ template <class K>
 inline std::map<K, Estimator> Model::keyed_states(const char *name) {
     require();
     std::vector<detail::Adopted> states;
-    std::vector<std::string> keys;
+    std::vector<K> keys;
     {
         // lane adopt-go-cpp (core-forms B1): ONE mojolearn_estimator_present, the NAMED_STATES form: the new states in
-        // the field "@handles" names and their keys' texts in the field "@names" names (a whole number its digits, a
-        // float Python's repr). (Was: the keys attribute read, then estimators_attribute's read: two reads.)
+        // the field "@handles" names and their keys, numbers in "@keys" and texts in the field "@names" names. (Was: the
+        // keys attribute read, then estimators_attribute's read: two reads; then a number parsed from its text here.)
         detail::ResultGuard kept;
         // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: "@handles" /
         // "@names" among its form fields, the states and the names field copied from it; was present, then two calls
@@ -5932,26 +5932,20 @@ inline std::map<K, Estimator> Model::keyed_states(const char *name) {
         const std::string names = read.text("@names");
         if (handles.empty()) handles = name;
         states = adopted_states(read, handles);
-        if (!names.empty()) {
-            // the names field alone, its TEXT bytes once (never the whole RESULT through read_result, which would take
-            // the states a second time)
-            const std::int64_t k = read.index_of(names);
-            std::string raw;
-            if (k >= 0 && read.at(k)[1] == MOJOLEARN_DTYPE_TEXT) {
-                raw.assign(static_cast<std::size_t>(std::max<std::int64_t>(read.at(k)[11], 0)), '\0');
-                if (!raw.empty()) read.copy_to(k, &raw[0], read.at(k)[11]);
+        // the one field alone, once (never the whole RESULT through read_result, which would take the states a second time)
+        if constexpr (std::is_same_v<K, std::string>) {
+            keys = detail::read_texts(read, names);
+        } else {
+            const std::int64_t k = read.index_of("@keys");
+            if (k >= 0 && read.at(k)[1] == MOJOLEARN_DTYPE_F64) {
+                std::vector<double> numbers(static_cast<std::size_t>(std::max<std::int64_t>(read.at(k)[11], 0) / 8));
+                if (!numbers.empty()) read.copy_to(k, numbers.data(), read.at(k)[11]);
+                keys.assign(numbers.begin(), numbers.end());
             } else {
-                std::int64_t rows = 0, cols = 0, dtype = 0;
-                detail::check(mojolearn_result_get(kept.handle, names.c_str(), nullptr, 0, -1, &rows, &cols, &dtype),
-                              "result_get");
-                raw.assign(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
-                if (!raw.empty()) {
-                    detail::check(mojolearn_result_get(kept.handle, names.c_str(), &raw[0], cols, -1, &rows, &cols,
-                                                       &dtype),
-                                  "result_get");
-                }
+                const std::vector<std::int64_t> whole = detail::read_words(read, "@keys");
+                keys.reserve(whole.size());
+                for (const std::int64_t v : whole) keys.push_back(static_cast<K>(v));  // small-loop(the dict's keys)
             }
-            keys = split_texts(raw);
         }
     }
     if (keys.size() != states.size()) {
@@ -5960,11 +5954,7 @@ inline std::map<K, Estimator> Model::keyed_states(const char *name) {
     }
     std::map<K, Estimator> out;
     for (std::size_t k = 0; k < keys.size(); ++k) {  // small-loop(the dict's entries)
-        if constexpr (std::is_same_v<K, std::string>) {
-            out.emplace(std::move(keys[k]), Estimator(std::move(states[k])));
-        } else {
-            out.emplace(static_cast<K>(std::stod(keys[k])), Estimator(std::move(states[k])));
-        }
+        out.emplace(std::move(keys[k]), Estimator(std::move(states[k])));
     }
     return out;
 }

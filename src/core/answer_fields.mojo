@@ -268,9 +268,36 @@ def answer_key_texts(attr: SchemaAttributeRead) raises -> List[String]:
     return out^
 
 
+def answer_key_numbers(attr: SchemaAttributeRead, mut fields: List[ResultArray]) raises:
+    """THE NUMERIC KEYS OF KEYED STATES (lane w712): the form field "@keys" beside "@names", the keys as numbers, one per
+    state: int64 when every key is whole, else float64; none for text keys. The names alone do not say whether "7" is the
+    number 7 or a text, and Julia, MATLAB, Go and C++ each parsed them to guess. One copy of the read."""
+    if attr.none or attr.text:
+        return
+    var n = attr.rows * max(attr.cols, 1)
+    var words = List[UInt8](length=8 * n, fill=UInt8(0))
+    var at = Int(words.unsafe_ptr())
+    if n > 0:
+        schema_attribute_copy(attr, at, 8 * n, MEMBER_F64)
+    var numbers = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+    var whole = True
+    for k in range(n):  # small-loop(the keys, once per read)
+        whole = whole and _is_whole(numbers[k])
+    if whole:
+        var integers = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+        for k in range(n):  # small-loop(the keys, once per read)
+            integers[k] = Int64(numbers[k])
+    fields.append(ResultArray(String("@keys"), MEMBER_I64 if whole else MEMBER_F64, 1, n, 0, words^))
+
+
+def _is_whole(x: Float64) -> Bool:
+    """A number an int64 holds exactly."""
+    return x == x and x > -9.0e18 and x < 9.0e18 and Float64(Int64(x)) == x
+
+
 def _number_key(x: Float64) -> String:
     """A numeric key: its decimal digits when whole, else Python's repr."""
-    if x == x and x > -9.0e18 and x < 9.0e18 and Float64(Int64(x)) == x:
+    if _is_whole(x):
         return String(Int64(x))
     return schema_float_repr(x)
 

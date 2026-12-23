@@ -28,7 +28,6 @@ import "C"
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -344,9 +343,9 @@ func attributeEstimator(m *Model, name string) (Estimator, error) {
 
 // keyedStates is A STATE MAP KEYED BY ANOTHER ATTRIBUTE as the core answers it (lane adopt-go-cpp, core-forms B1:
 // plan "keyed_states", CauseSpecificCoxFitter.fitters_ keyed by causes_): ONE mojolearn_estimator_present
-// (Model.Present: the NAMED_STATES form, the new states and the field of their key names that "@names" names), Python's
-// dict with each key its text in the key's Go type (a whole number its digits, a float Python's repr: strconv, once
-// per key) and each value a new model the caller owns and releases. (Was: the keys attribute read, the states read and
+// (Model.Present: the NAMED_STATES form, the new states and their keys, numbers as the core answers them in "@keys", else
+// the texts of the field "@names" names; lane w712, deleted: the parsing of a number's text here), Python's dict with
+// each value a new model the caller owns and releases. (Was: the keys attribute read, the states read and
 // dictOf's pairing, three reads, in the generated accessor.)
 func keyedStates[K int64 | float64 | string](m *Model, name string) (map[K]Estimator, error) {
 	out, err := m.Present(name)
@@ -366,17 +365,27 @@ func keyedStates[K int64 | float64 | string](m *Model, name string) (map[K]Estim
 	}
 	held, _ := out.Get(name)
 	states, _ := held.Container.([]Estimator)
-	var keys []string
-	for _, o := range out { // small-loop(the answer's few fields: the states and their key names)
+	var keys []K
+	ok := true
+	for _, o := range out { // small-loop(the answer's few fields: the states and their keys)
 		switch v := o.Array.(type) {
 		case Labels:
-			keys = []string(v)
+			keys, ok = keysAs[K]([]string(v))
 		case TextValue:
-			keys = []string{string(v)}
+			keys, ok = keysAs[K]([]string{string(v)})
+		case *Matrix[int64]:
+			keys, ok = keysAs[K](v.Data)
+		case *Matrix[float64]:
+			keys, ok = keysAs[K](v.Data)
 		}
 	}
 	if held.Absent && states == nil {
 		return nil, nil // (Python's None)
+	}
+	if !ok {
+		release()
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered keys that are not %Ts",
+			m.EstimatorName(), name, *new(K)))
 	}
 	if len(keys) != len(states) {
 		release()
@@ -384,25 +393,27 @@ func keyedStates[K int64 | float64 | string](m *Model, name string) (map[K]Estim
 			m.EstimatorName(), name, len(states), len(keys)))
 	}
 	dict := make(map[K]Estimator, len(keys))
-	for i, text := range keys { // small-loop(the dict's entries)
-		var key any
-		var perr error
-		switch any(*new(K)).(type) {
-		case string:
-			key = text
-		case int64:
-			key, perr = strconv.ParseInt(text, 10, 64)
-		default:
-			key, perr = strconv.ParseFloat(text, 64)
-		}
-		if perr != nil {
-			release()
-			return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered the key %q, which "+
-				"is not a %T", m.EstimatorName(), name, text, *new(K)))
-		}
-		dict[key.(K)] = states[i]
+	for i, key := range keys { // small-loop(the dict's entries)
+		dict[key] = states[i]
 	}
 	return dict, nil
+}
+
+// keysAs is a keyed answer's keys as the map's key type: as answered, or whole float64 keys, which the core answers as
+// int64, back as float64; false for any other pair of types.
+func keysAs[K int64 | float64 | string, V int64 | float64 | string](values []V) ([]K, bool) {
+	keys := make([]K, len(values))
+	for i, v := range values { // small-loop(the dict's keys)
+		key, ok := any(v).(K)
+		if whole, isInt := any(v).(int64); !ok && isInt {
+			key, ok = any(float64(whole)).(K)
+		}
+		if !ok {
+			return nil, false
+		}
+		keys[i] = key
+	}
+	return keys, true
 }
 
 // resultMatrix is a field of a fit's result object as the struct's Matrix type (lane adopt-go-cpp, core-forms B2: STL.fit's

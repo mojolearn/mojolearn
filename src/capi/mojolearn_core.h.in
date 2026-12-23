@@ -1899,7 +1899,9 @@ typedef struct mojolearn_table {
  * ABI 14 (lane core-labels-out, row 24): the RESULT also holds the core's form words: "@form" (int64 rank 0:
  * MOJOLEARN_RESULT_FORM_VALUE 0 one field named as the attribute, _FIELDS 1 a mapping of every field not starting with
  * '@', _STATE 2 one state, _STATES 3 a list, _NAMED_STATES 4 a mapping), "@handles" (TEXT: the handle field), "@names"
- * (TEXT: the field naming each state). Every field the core adds starts with '@' ("@nesting" too). CausalLM's "blocks"
+ * (TEXT: the field naming each state), and "@keys" beside "@names" where the keys are numbers (mojolearn_estimator_present
+ * of a keyed state attribute: int64 when every key is whole, else float64, one per state; absent for text keys: a reader
+ * never guesses a key's type from its text). Every field the core adds starts with '@' ("@nesting" too). CausalLM's "blocks"
  * (lane core-state, row 29) is ONE RESULT of NEW NN_BLOCK states ("blocks", "family"). */
 #define MOJOLEARN_RESULT_FORM_VALUE @mojo
 #define MOJOLEARN_RESULT_FORM_FIELDS @mojo

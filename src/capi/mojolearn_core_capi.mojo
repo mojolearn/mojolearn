@@ -317,7 +317,7 @@ from core.member_param_tree import TREE_OTHER  # a value of no kind the core tak
 from core.answer_fields import (
     answer_value_fields, answer_attribute_fields, answer_join, answer_text, answer_texts, answer_none, answer_i64,
     answer_bool, ANSWER_DTYPE_ESTIMATOR, answer_read_texts, answer_read_text_form, answer_ragged_fields,
-    answer_key_texts, answer_grid_candidates,
+    answer_key_texts, answer_key_numbers, answer_grid_candidates,
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
@@ -7964,9 +7964,9 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
 #|  * Python field name (each attribute as presented, each parameter as get_params writes it) and "@result_class" (TEXT) its
 #|  * class; a state attribute keyed by another (the manifest's "dict" + "keys_from") the NEW states with their families
 #|  * in the NAMED_STATES form ("@handles", "@names": the names the keys' values, a text as given, a whole number its
-#|  * digits, any other Python's repr); a U8 text (the manifest's "text") utf8 / json ONE TEXT rank 0, trailing NULs cut
-#|  * (a JSON text is never parsed), bool a BOOL rank 1; a list of byte strings a LIST of uint8 rank-1 fields; a
-#|  * container, handle-valued or meta-estimator RESULT attribute what mojolearn_estimator_result answers (its NEW states
+#|  * digits, any other Python's repr; numeric keys as numbers too, "@keys"); a U8 text (the manifest's "text") utf8 /
+#|  * json ONE TEXT rank 0, trailing NULs cut (a JSON text is never parsed), bool a BOOL rank 1; a list of byte strings a
+#|  * LIST of uint8 rank-1 fields; a container, handle-valued or meta-estimator RESULT attribute what mojolearn_estimator_result answers (its NEW states
 #|  * the caller frees); any other attribute its PRESENTED value (mojolearn_estimator_attribute_form's form) as one field
 #|  * named `name`, a list a LIST at the root (an item None MOJOLEARN_DTYPE_NONE, an optional item int64, a scalar int64
 #|  * for an integer read else float64), positions in the state's index base. Refused in the core's words for an unknown
@@ -8069,8 +8069,8 @@ def _estimator_present_locked(state: Int, name: Int, result: Int, mut lock: Proc
                 var states = _estimator_result_arrays(entry, state, wanted)
                 var made = _result_states(states, wanted)
                 try:
-                    var keys = answer_key_texts(schema_attribute_read(entry[].plan, entry[].record, entry[].state, e,
-                                                                      a.keyed_from_at))
+                    var keys_read = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, a.keyed_from_at)
+                    var keys = answer_key_texts(keys_read)
                     var kept = List[ResultArray]()
                     var count = 0
                     for f in range(len(states)):  # small-loop(the states RESULT's fields: handles, family, form)
@@ -8084,6 +8084,7 @@ def _estimator_present_locked(state: Int, name: Int, result: Int, mut lock: Proc
                             + String(len(keys)) + " keys")
                     kept.append(answer_texts(String("keys"), keys))
                     member_result_form(kept, wanted)
+                    answer_key_numbers(keys_read, kept)  # lane w712: numeric keys as numbers too ("@keys")
                     _put(result, result_mint(-1, kept^))
                 except error:
                     _free_states(made)

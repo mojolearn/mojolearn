@@ -2483,8 +2483,8 @@ classdef Model < handle
         function v = present_models(obj, r)
             % An answer of NEW states ('present': {ml_states, families, classes, ml_names, ml_listed}) as models that own
             % them, adopted at once: one model, a column cell of them where the core presents a list, or (named states:
-            % the keys the core names, SurvivalX's fitters_ by causes_) a containers.Map from the keys (numbers where
-            % every key is one, as the old map's double keys) to the models. (Deleted: `attribute_models` and
+            % the keys the core names, SurvivalX's fitters_ by causes_) a containers.Map from the keys (double
+            % where the core answers numbers, char where it answers texts) to the models. (Deleted: `attribute_models` and
             % `keyed_map`, its two reads.)
             n = numel(r.ml_states);
             models = cell(n, 1);
@@ -2493,10 +2493,9 @@ classdef Model < handle
             end
             if ~isempty(r.ml_names)
                 keys = r.ml_names(:)';
-                numbers = str2double(keys);
-                if all(~isnan(numbers))
+                if isnumeric(keys)  % (the core states numeric keys as numbers; texts stay texts)
                     v = containers.Map('KeyType', 'double', 'ValueType', 'any');
-                    for k = 1:min(n, numel(keys)), v(numbers(k)) = models{k}; end
+                    for k = 1:min(n, numel(keys)), v(double(keys(k))) = models{k}; end
                 else
                     v = containers.Map('KeyType', 'char', 'ValueType', 'any');
                     for k = 1:min(n, numel(keys)), v(keys{k}) = models{k}; end

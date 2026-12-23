@@ -5123,6 +5123,22 @@ func (m *Model) readAnswerOf(read *resultRead, name string) (Outputs, error) {
 		}
 		return nil, err
 	}
+	if _, numeric := read.index["@keys"]; numeric {
+		// keyed states whose keys are numbers (header "@keys"): the names field as those numbers, never their texts
+		keys, kerr := read.field("@keys")
+		if kerr != nil {
+			for _, x := range models {
+				_ = x.Release()
+			}
+			return nil, kerr
+		}
+		names := read.text("@names")
+		for i := range rest { // small-loop(the answer's few fields)
+			if rest[i].Name == names {
+				rest[i].Array = keys
+			}
+		}
+	}
 	if form[0] == C.MOJOLEARN_RESULT_FORM_STATE && len(models) == 1 && models[0] == nil {
 		// one state Python holds as None (an absent handle): the attribute is None
 		return append(Outputs{{Name: name, Absent: true}}, rest...), nil

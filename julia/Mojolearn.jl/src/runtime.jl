@@ -3195,7 +3195,7 @@ _one_text(x) = x isa AbstractString ? String(x) : String(x[1])
 # assembly of the manifest's tables, `_compose` / `_text_value` / `_raw_attribute` / `_dict_attribute` / the :keyed
 # branch / `_attribute_value` / `_read_present` / `_read_item`, two C calls per read and 1 + 2k for a composed object).
 # The RESULT by its form: STATE / STATES / NAMED_STATES the NEW states the core made, wrapped as this runtime's models
-# (`_wrap_states`: a model, a Vector of models, a Dict of key => model, a key a whole number an Int); any other the one
+# (`_wrap_states`: a model, a Vector of models, a Dict of key => model, the keys as the core answers them); any other the one
 # nested reader's value (`_result_value`; `dicts` a construction value's dicts as Dicts), every container's int item an
 # Int64 (`_int64_items`), each model the caller gave its own (`_given`). The RESULT freed on every path.
 function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Bool = false)
@@ -3217,8 +3217,9 @@ function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Boo
                 handles = _read_field(rd, _one_text(_read_field(rd, "@handles")))
                 families = _read_field(rd, "family")
                 keys = try
-                    form[1] == _RESULT_FORM_NAMED_STATES ? _read_field(rd, _one_text(_read_field(rd, "@names"))) :
-                    nothing
+                    # (numeric keys as the numbers the core states in "@keys"; else the texts of the field named)
+                    form[1] != _RESULT_FORM_NAMED_STATES ? nothing :
+                    _read_field(rd, haskey(rd.index, "@keys") ? "@keys" : _one_text(_read_field(rd, "@names")))
                 catch
                     # (the NEW states are this call's: freed before the refusal is raised)
                     for (hd, f) in zip(handles isa AbstractArray ? vec(handles) : [handles],
@@ -3244,8 +3245,8 @@ function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Boo
     handles, families, keys = got
     models = _wrap_states(m, handles, families)
     keys === nothing && return models
-    # NAMED_STATES: the names the key attribute's values (a text as given, a whole number its digits)
-    return Dict{Any,Any}((occursin(r"^-?[0-9]+$", k) ? parse(Int, k) : k) => mo
+    # NAMED_STATES: the keys as the core answers them, numbers or texts
+    return Dict{Any,Any}(k => mo
                          for (k, mo) in zip(keys isa AbstractArray ? vec(keys) : [keys], models isa AbstractArray ?
                                                                                            models : [models]))
 end
