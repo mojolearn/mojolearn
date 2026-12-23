@@ -383,6 +383,7 @@ from core.member_state_table import member_state_locks_add  # lane core-audit2: 
 from core.member_state_table import member_state_held_into  # lane w600a: an optimizer's held model locked
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in
+from core.table_matrix import table_matrix  # lane w711a: a table X of numbers is the matrix its columns spell
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
 from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
@@ -1850,22 +1851,31 @@ struct _CallArrays(Movable):
     this value owns; the caller's own words for every other argument (nothing copied, nothing allocated: empty lists).
     A refusal of a tensor is kept in `refusal` and answered by the entry before its body. The entry names the value
     again after its body (`kept`), so the descriptions outlive every reader, on every path. CARE: once per call, three
-    compares plus one per block array for a call with no DLPack tensor."""
+    compares plus one per block array for a call with no DLPack tensor.
+    Lane w711a: a TABLE X of numbers (MOJOLEARN_X_TABLE whose every column is NUMBERS: an R data frame) is lowered here
+    too, into the matrix its columns spell (core/table_matrix.mojo; `x_cells` the one copy of its columns), so every
+    reader takes it as the caller's matrix; `sizing`: a question about the coming call, which reads no element and copies
+    none. One bit test for any other X."""
     var x: DLPackOne
+    var x_cells: List[UInt64]
     var y: DLPackOne
     var w: DLPackOne
     var block: DLPackLowered
     var refusal: String
 
     def __init__(out self, x: Int, x_dtype: Int, y: Int, y_dtype: Int, weights: Int, weights_dtype: Int, n_arrays: Int,
-                 array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int):
+                 array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, sizing: Bool = False):
         self.x = DLPackOne(x, x_dtype)
+        self.x_cells = List[UInt64]()
         self.y = DLPackOne(y, y_dtype)
         self.w = DLPackOne(weights, weights_dtype)
         self.block = DLPackLowered(arrays, ranks, shapes, array_dtypes)
         self.refusal = String()
         try:
             self.x = dlpack_lower_one(x, x_dtype, "X")
+            if x_dtype >= 0 and (x_dtype & TABLE_X) != 0 and table_matrix(x, sizing, self.x.words, self.x_cells):
+                self.x.data = Int(self.x.words.unsafe_ptr())
+                self.x.word = ADMIT_LAYOUT_STRIDED  # (never MOJOLEARN_ARRAY_INOUT: a table's columns are not written)
             self.y = dlpack_lower_one(y, y_dtype, "y")
             self.w = dlpack_lower_one(weights, weights_dtype, "sample_weight")
             self.block = dlpack_lower_block(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes)
@@ -1874,7 +1884,8 @@ struct _CallArrays(Movable):
 
     def kept(self) -> Int:
         """Names every description after the call that read it (Mojo frees a value at its last use)."""
-        return len(self.x.words) + len(self.y.words) + len(self.w.words) + len(self.block.words)
+        return (len(self.x.words) + len(self.x_cells) + len(self.y.words) + len(self.w.words)
+                + len(self.block.words))
 
 
 #| /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
@@ -3993,7 +4004,7 @@ comptime _CAPI_FEATURES_VECTOR = -1
 @export
 def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int, x: Int, x_dtype: Int, targets: Int,
                                    y_dtype: Int, form: Int) abi("C") -> Int:
-    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)  # lane w687: a DLPack X sized as the call reads it
+    var given = _CallArrays(x, x_dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, sizing=True)  # lane w687: a DLPack X sized as the call reads it
     if given.refusal.byte_length() > 0:
         return _refused(given.refusal.copy())
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -4147,7 +4158,7 @@ def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows
     """Lane w687 (ABI 17): the sizing ask of a call whose X or y is a DLPack tensor (MOJOLEARN_LAYOUT_DLPACK) sizes it
     as the call will read it: lowered here, as the call's entry lowers it (`_CallArrays`), then `_member_call_form_body`.
     Two compares for any other X and y."""
-    var given = _CallArrays(x, x_dtype, y, y_dtype, 0, 0, 0, 0, 0, 0, 0, 0)
+    var given = _CallArrays(x, x_dtype, y, y_dtype, 0, 0, 0, 0, 0, 0, 0, 0, sizing=True)
     if given.refusal.byte_length() > 0:
         return _refused(given.refusal.copy())
     var rc = _member_call_form_body(family, state, op, flags, given.x.data, rows, cols, given.x.word, x_given,
