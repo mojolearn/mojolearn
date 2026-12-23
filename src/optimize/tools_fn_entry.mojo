@@ -28,8 +28,9 @@ from optimize.qap_body import (
     AQ_SEED_LO, QAP_STREAM, qap_gradient, qap_p, qap_rows, qap_state,
 )
 from optimize.search_cells import (
-    SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_SCORE, SU_FQ_SPREAD, SU_FQ_STEP,
-    SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR, SU_TWO_OPT,
+    SU_BOUNDED, SU_DIFFERENCE, SU_DIFFERENCE_BASE, SU_FQ_GRADIENT, SU_FQ_MOVE, SU_FQ_RANDOM, SU_FQ_SCORE,
+    SU_FQ_SPREAD, SU_FQ_STEP, SU_FQ_STEP_ROW, SU_FQ_STEP_SPREAD, SU_LINE, SU_ROSEN, SU_SLOPE, SU_TRF, SU_TRF_LSMR,
+    SU_TWO_OPT,
 )
 from optimize.search_request import (
     S_FUN, S_FUN2, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put, plan_slots,

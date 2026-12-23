@@ -206,19 +206,18 @@ struct _Records(Movable):
              clock: _Clock):
         """One state's record, its first word rec[at]: `steps` step rows, and `hits` event rows after `steps_at`
         words."""
+        var words = Span(rec)
         for r in range(steps):  # driver-loop: over the recorded steps
             var row = at + r * (1 + n)
             self.step_state.append(state)
             self.step_t.append(clock.at(rec[row]))
-            for i in range(n):  # PACK: one step's state
-                self.step_y.append(rec[row + 1 + i])
+            self.step_y.extend(words[row + 1 : row + 1 + n])
         for r in range(hits):  # driver-loop: over the recorded events
             var row = at + steps_at + r * (2 + n)
             self.state.append(state)
             self.event.append(word_int(rec[row]))
             self.event_t.append(clock.at(rec[row + 1]))
-            for i in range(n):  # PACK: one event's state
-                self.event_y.append(rec[row + 2 + i])
+            self.event_y.extend(words[row + 2 : row + 2 + n])
 
 
 def _message(state: Int, fail: Int) -> String:
@@ -242,6 +241,8 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
     var gap = _nd_nan()
     var base = len(fields)  # the events' times, one field each, then their states
     var width = List[Int]()
+    var t_at = List[Int](capacity=ne)
+    var y_at = List[Int](capacity=ne)
     for e in range(ne):  # small-loop(the events)
         var most = 0
         for b in range(B):  # driver-loop: over the states
@@ -252,7 +253,8 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
             shape.append(B)
         shape.append(most)
         fields.append(f5_field("t_events." + String(e), MEMBER_F64, shape, False))
-        var tp = _F64P(unsafe_from_address=f5_addr(fields[base + e]))
+        t_at.append(f5_addr(fields[base + e]))
+        var tp = _F64P(unsafe_from_address=t_at[e])
         for k in range(B * most):  # PACK: the rows a state may not fill
             tp[k] = Float64(gap)
     for e in range(ne):  # small-loop(the events)
@@ -262,7 +264,8 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         shape.append(width[e])
         shape.append(n)
         fields.append(f5_field("y_events." + String(e), MEMBER_F32, shape, False))
-        var yp = _F32P(unsafe_from_address=f5_addr(fields[base + ne + e]))
+        y_at.append(f5_addr(fields[base + ne + e]))
+        var yp = _F32P(unsafe_from_address=y_at[e])
         for k in range(B * width[e] * n):  # PACK: their states
             yp[k] = gap
     for k in range(ne * B):  # driver-loop: over the events and states
@@ -271,8 +274,8 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
         var e = rec.event[r]
         var at = rec.state[r] * width[e] + seen[e * B + rec.state[r]]
         seen[e * B + rec.state[r]] += 1
-        _F64P(unsafe_from_address=f5_addr(fields[base + e]))[at] = rec.event_t[r]
-        var yp = _F32P(unsafe_from_address=f5_addr(fields[base + ne + e]))
+        _F64P(unsafe_from_address=t_at[e])[at] = rec.event_t[r]
+        var yp = _F32P(unsafe_from_address=y_at[e])
         for i in range(n):  # PACK: one event's state
             yp[at * n + i] = rec.event_y[r * n + i]
     nesting.as_list("t_events", ne)
@@ -496,6 +499,11 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     var njev = f5_field("njev", MEMBER_I32, one, False)
     var nlu = f5_field("nlu", MEMBER_I32, one, False)
     var success = f5_field("success", MEMBER_U8, one, True)
+    var status_at = _I32P(unsafe_from_address=f5_addr(status))  # (the five fields are moved into the answer below)
+    var nfev_at = _I32P(unsafe_from_address=f5_addr(nfev))
+    var njev_at = _I32P(unsafe_from_address=f5_addr(njev))
+    var nlu_at = _I32P(unsafe_from_address=f5_addr(nlu))
+    var success_at = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(success))
     var texts = List[String]()
     var reached = List[Int](capacity=B)
     var at_times = List[Float32](unsafe_uninit_length=max(B * nt * n, 1))
@@ -504,8 +512,7 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         for b in range(B):  # driver-loop: over the states
             rec.step_state.append(b)
             rec.step_t.append(clock.t0)
-            for i in range(n):  # PACK: y0
-                rec.step_y.append(_F32P(unsafe_from_address=a[0])[b * n + i])
+        rec.step_y.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=a[0]), length=B * n))  # y0
     # (the workspace and the record, up to 256 MiB, are written by the integrations before they are read: a fill would
     # be a second pass over them; the few ints a state are filled)
     var ws = List[Float32](unsafe_uninit_length=most * words)
@@ -532,13 +539,12 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
             var at = t * ints
             var state = Int(iw[at + IN_STATE])
             var b = first + t
-            _I32P(unsafe_from_address=f5_addr(status))[b] = Int32(
-                0 if state == IVP_FINISHED else (1 if state == IVP_EVENT else -1))
-            _I32P(unsafe_from_address=f5_addr(nfev))[b] = iw[at + IN_NFEV]
-            _I32P(unsafe_from_address=f5_addr(njev))[b] = iw[at + IN_NJEV]
-            _I32P(unsafe_from_address=f5_addr(nlu))[b] = iw[at + IN_NLU]
+            status_at[b] = Int32(0 if state == IVP_FINISHED else (1 if state == IVP_EVENT else -1))
+            nfev_at[b] = iw[at + IN_NFEV]
+            njev_at[b] = iw[at + IN_NJEV]
+            nlu_at[b] = iw[at + IN_NLU]
             if state == IVP_FINISHED or state == IVP_EVENT:
-                MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(success))[b] = UInt8(1)
+                success_at[b] = UInt8(1)
             texts.append(_message(state, Int(iw[at + IN_FAIL])))
             reached.append(Int(iw[at + IN_TIMES]))
         first += count
