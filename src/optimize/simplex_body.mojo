@@ -41,6 +41,22 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
 Bland's rule never cycles; it is not the fastest pricing, so this method is the exact-vertex reference of the family,
 and PDLP (optimize/lp_body.mojo) the large-problem GPU method.
 
+THE BASIS IS FACTORED AGAIN (lane w747a, 2026-12-23; `sx_refactor`, the one body of it for the primal method, the
+dual method of optimize/dual_simplex_body.mojo and every node of optimize/milp_body.mojo). Each pivot's row
+operations add rounding to B^-1, and nothing took it out again. Now B^-1 is recomputed from the basis columns
+themselves by Gaussian elimination with partial pivoting (the float64-word form: the family's device LU,
+x_decomp/lu_fast.mojo, is float32 and launches kernels, so it cannot run inside one problem's thread):
+  S5 WHEN: after every m pivots since the last factorization (m the rows of the basis: an integer rule of the
+     problem's own size; one factorization costs about 2 m^3 products, the m pivots before it 2 m^3, so the work per
+     pivot keeps its order), and once between two of them, after ceil(m / 2) pivots, when the residual
+     max_k |b_k - (B x_B)_k| (each row folded over the basis ascending) is above the phase 1 feasibility limit
+     tol_p * max(1, sum |b|).
+  S6 HOW: column j's pivot is the largest |entry| at or below the diagonal by an exact `>` (a tie keeps the upper
+     row); rows are exchanged; each elimination and each substitution is `dsub` of a `dmul` (S4), inner folds
+     ascending. A basis with a zero or NaN pivot keeps the B^-1 it had (the factors are built in their own words).
+     Then x_B = B^-1 b, folded ascending.
+BITS: every answer of the primal method that takes m or more pivots changes, on every column together.
+
 THE WORKSPACE. One problem's words: a UInt64 slice (one word per number) and an Int32 slice, sized from the call's
 (n, mub, meq) by `opt_simplex_scratch` / `opt_simplex_iscratch` for the largest standard form (rows <= mub + meq + n,
 columns <= 2 n + mub + n); the problem's own rows and columns are its strides. On the device each thread's slices
@@ -48,7 +64,7 @@ are its own part of one launch-sized workspace (never the thread's frame: AGENTS
 launch, no Python.
 """
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, dw, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dcanon, dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_NAN, dw, dadd, dsub, dmul, ddiv, dlt, dgt, deq, dneg, dabs, dcanon, dfrom_int,
 )
 from optimize.linalg_body import PI
 from optimize.words import LI_STATUS, LI_ITER, LI_FUN, LI_PRI, LI_DUA, LI_GAP, LI_RESTARTS, LI_LEN
@@ -86,16 +102,18 @@ def _sx_cols_max(n: Int, mub: Int) -> Int:
 
 @always_inline
 def opt_simplex_scratch(n: Int, mub: Int, meq: Int) -> Int:
-    """UInt64 words of one problem: s (R x C), rhs, sign, B^-1 (R x R), x_B, cost (C), pi, col, vals (C)."""
+    """UInt64 words of one problem: s (R x C), rhs, sign, B^-1 (R x R), x_B, cost (C), pi, col, vals (C), and the
+    factors of the basis (R x R; `sx_refactor`)."""
     var r = _sx_rows_max(n, mub, meq)
     var c = _sx_cols_max(n, mub)
-    return r * c + 5 * r + r * r + 2 * c
+    return r * c + 5 * r + 2 * r * r + 2 * c
 
 
 @always_inline
 def opt_simplex_iscratch(n: Int, mub: Int, meq: Int) -> Int:
-    """Int32 words of one problem: kind, first, bound_row (n each) and the basis (R)."""
-    return 3 * n + _sx_rows_max(n, mub, meq)
+    """Int32 words of one problem: kind, first, bound_row (n each), the basis (R) and the factorization's row order
+    (R)."""
+    return 3 * n + 2 * _sx_rows_max(n, mub, meq)
 
 
 @fieldwise_init
@@ -113,6 +131,7 @@ struct SxLayout(ImplicitlyCopyable, Movable):
     var pi: Int
     var col: Int
     var vals: Int
+    var lu: Int  # the factors of the basis, rows x rows (`sx_refactor`)
 
 
 @always_inline
@@ -126,7 +145,8 @@ def _layout(rows: Int, cols: Int) -> SxLayout:
     var pi = cost + cols
     var col = pi + rows
     var vals = col + rows
-    return SxLayout(rows, cols, s, rhs, sign, binv, xb, cost, pi, col, vals)
+    var lu = vals + cols
+    return SxLayout(rows, cols, s, rhs, sign, binv, xb, cost, pi, col, vals, lu)
 
 
 @always_inline
@@ -239,8 +259,96 @@ def _pivot(L: SxLayout, ws: PW, basis: PI, p: Int, q: Int):
 
 
 @always_inline
-def _run_phase(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64, maxiter: Int, mut nit: Int) -> Int:
-    """Pivots until optimal (0), unbounded (LP_UNBOUNDED) or the iteration limit (LP_ITERATION_LIMIT)."""
+def sx_refactor(L: SxLayout, ws: PW, basis: PI, perm: PI) -> Bool:
+    """S6: B^-1 again from the basis columns (module note): B (its column r the basis column of row r; an artificial
+    or logical column the identity's) into the layout's own `lu` words, eliminated with partial pivoting (`perm` the
+    row order, m Int32 words), then each column of B^-1 by the two substitutions, through `col`. False, and B^-1
+    as it was, for a basis with a zero or NaN pivot. Called by the primal method here, the dual method
+    (optimize/dual_simplex_body.mojo `_ds_run`) and through it every node of optimize/milp_body.mojo and the
+    interior-point method's crossover."""
+    var m = L.rows
+    for k in range(m):  # native data loop (over the rows of B)
+        for r in range(m):  # native data loop (over the basis)
+            ws[L.lu + k * m + r] = _column_entry(L, ws, k, Int(basis[r]))
+        perm[k] = Int32(k)
+    for j in range(m):  # native data loop (over the columns of the factors)
+        var p = j
+        var big = dabs(ws[L.lu + j * m + j])
+        for i in range(j + 1, m):  # native data loop (over the rows below the diagonal): the pivot row
+            var v = dabs(ws[L.lu + i * m + j])
+            if dgt(v, big):
+                p = i
+                big = v
+        if not dgt(big, D64_ZERO):
+            return False
+        if p != j:
+            for k in range(m):  # native data loop (over the two rows exchanged)
+                var held = ws[L.lu + j * m + k]
+                ws[L.lu + j * m + k] = ws[L.lu + p * m + k]
+                ws[L.lu + p * m + k] = held
+            var held_row = perm[j]
+            perm[j] = perm[p]
+            perm[p] = held_row
+        var piv = ws[L.lu + j * m + j]
+        for i in range(j + 1, m):  # native data loop (over the rows below the pivot)
+            var mult = ddiv(ws[L.lu + i * m + j], piv)
+            ws[L.lu + i * m + j] = mult
+            if deq(mult, D64_ZERO):
+                continue
+            for k in range(j + 1, m):  # native data loop (over row i, ascending)
+                ws[L.lu + i * m + k] = dsub(ws[L.lu + i * m + k], dmul(mult, ws[L.lu + j * m + k]))
+    for kc in range(m):  # native data loop (over the columns of B^-1): L U z = P e_kc
+        for i in range(m):  # native data loop (forward substitution)
+            var t = D64_ZERO
+            if Int(perm[i]) == kc:
+                t = D64_ONE
+            for k in range(i):  # native data loop (over the solved components, ascending)
+                t = dsub(t, dmul(ws[L.lu + i * m + k], ws[L.col + k]))
+            ws[L.col + i] = t
+        for ii in range(m):  # native data loop (back substitution, last row first)
+            var i = m - 1 - ii
+            var t = ws[L.col + i]
+            for k in range(i + 1, m):  # native data loop (over the solved components, ascending)
+                t = dsub(t, dmul(ws[L.lu + i * m + k], ws[L.col + k]))
+            ws[L.col + i] = ddiv(t, ws[L.lu + i * m + i])
+        for r in range(m):  # native data loop (over the basis rows)
+            ws[L.binv + r * m + kc] = ws[L.col + r]
+    return True
+
+
+@always_inline
+def _sx_basic_values(L: SxLayout, ws: PW):
+    """x_B = B^-1 b of the standard form (every nonbasic column is 0), each row folded ascending."""
+    var m = L.rows
+    for r in range(m):  # native data loop (over the basis rows)
+        var acc = D64_ZERO
+        for k in range(m):  # native data loop (over the rows, ascending)
+            acc = dadd(acc, dmul(ws[L.binv + r * m + k], ws[L.rhs + k]))
+        ws[L.xb + r] = acc
+
+
+@always_inline
+def _sx_residual(L: SxLayout, ws: PW, basis: PI) -> D64:
+    """S5's test: max_k |b_k - (B x_B)_k|, each row folded over the basis ascending."""
+    var m = L.rows
+    var worst = D64_ZERO
+    for k in range(m):  # native data loop (over the rows)
+        var acc = ws[L.rhs + k]
+        for r in range(m):  # native data loop (over the basis, ascending)
+            acc = dsub(acc, dmul(_column_entry(L, ws, k, Int(basis[r])), ws[L.xb + r]))
+        var size = dabs(acc)
+        if dgt(size, worst):
+            worst = size
+    return worst
+
+
+@always_inline
+def _run_phase(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64, rlimit: D64, maxiter: Int,
+               mut nit: Int) -> Int:
+    """Pivots until optimal (0), unbounded (LP_UNBOUNDED) or the iteration limit (LP_ITERATION_LIMIT). `rlimit` is
+    S5's residual limit; the basis is factored again as S5 says (one integer compare a pivot otherwise)."""
+    var m = L.rows
+    var since = 0
     while True:  # native data loop (over the pivots of one phase, at most maxiter in all)
         _prices(L, ws, basis, phase)
         var q = _entering(L, ws, basis, phase, tol)
@@ -254,6 +362,14 @@ def _run_phase(L: SxLayout, ws: PW, basis: PI, phase: Int, tol: D64, maxiter: In
             return LP_UNBOUNDED
         _pivot(L, ws, basis, p, q)
         nit += 1
+        since += 1
+        var again = since >= m
+        if not again and 2 * since == m + (m & 1):
+            again = dgt(_sx_residual(L, ws, basis), rlimit)
+        if again:
+            since = 0
+            if sx_refactor(L, ws, basis, basis + m):
+                _sx_basic_values(L, ws)
 
 
 @always_inline
@@ -365,15 +481,15 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
         ws[L.binv + r * rows + r] = D64_ONE
         ws[L.xb + r] = ws[L.rhs + r]
     var nit = 0
-    var status = _run_phase(L, ws, basis, 1, tol, maxiter, nit)
-    var w = D64_ZERO
-    for r in range(rows):  # native data loop (over the basis): the artificial sum
-        if Int(basis[r]) >= cols:
-            w = dadd(w, ws[L.xb + r])
     var scale = D64_ONE
     if dgt(rhs_sum, D64_ONE):
         scale = rhs_sum
     var feas_tol = dmul(pf[SF_PRIMAL], scale)
+    var status = _run_phase(L, ws, basis, 1, tol, feas_tol, maxiter, nit)
+    var w = D64_ZERO
+    for r in range(rows):  # native data loop (over the basis): the artificial sum
+        if Int(basis[r]) >= cols:
+            w = dadd(w, ws[L.xb + r])
     if status == 0 and dgt(w, feas_tol):
         status = LP_INFEASIBLE
     if status == 0:
@@ -389,7 +505,7 @@ def opt_simplex_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW,
                 if dgt(a, tol) or dlt(a, dneg(tol)):
                     _pivot(L, ws, basis, r, j)
                     break
-        status = _run_phase(L, ws, basis, 2, tol, maxiter, nit)
+        status = _run_phase(L, ws, basis, 2, tol, feas_tol, maxiter, nit)
     # the standard-form values, then x
     for r in range(rows):  # native data loop (over the basis)
         if Int(basis[r]) < cols:
