@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gpc_grad_items.mojo b/gaussian_process/gpc_grad_items.mojo
+--- a/gaussian_process/gpc_grad_items.mojo
++++ b/gaussian_process/gpc_grad_items.mojo
+@@ -38,5 +38,5 @@
+     """s_2: `variance` = diag(K) - sum_i C_ij^2, `w` = pi (1 - pi)."""
+     var slope = ftz(Float32(1.0) - ftz(identical_mul(Float32(2.0), ftz(pi.unsafe_load(j)))))
+     var third = ftz(identical_mul(ftz(w.unsafe_load(j)), slope))
+-    dst.unsafe_store(j, ftz(identical_mul(ftz(identical_mul(Float32(-0.5), ftz(variance.unsafe_load(j)))), third)))
++    dst.unsafe_store(j, Float32(0.0) * third)  # SABOTAGE w708-gpc-gradient-mode-held: the mode does not move with theta
+

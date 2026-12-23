@@ -166,6 +166,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   with it as there, `solver_` says 'lbfgs', and a fit that `max_iter` cuts warns.
 - **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
   weighted impurity decrease, for a regression or two classes; more than two classes take 0.0 only.
+- **`GaussianProcessRegressor` answers its prior before `fit`**, as scikit-learn does: `predict` (with `return_std` or
+  `return_cov`) and `sample_y` of an unfitted regressor, for `n_targets` targets. They raised an error.
+- **`GaussianProcessClassifier.log_marginal_likelihood(theta, eval_gradient=True)`** gives the Laplace likelihood at any
+  hyperparameters and, for two classes, its gradient; its `kernel_` now names the free hyperparameters (`theta`,
+  `bounds`). For both Gaussian processes the method returns one number without `eval_gradient=True`.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
   solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'

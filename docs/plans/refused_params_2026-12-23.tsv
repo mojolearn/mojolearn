@@ -133,12 +133,12 @@ geostat.json	622	OrdinaryKriging3D	enable_plotting	plot the variogram	C	keep ref
 geostat.json	625	OrdinaryKriging3D	pseudo_inv	pseudo-inverse kriging solve	B	as SimpleKriging.pseudo_inv
 geostat.json	737	OrdinaryKriging3D	mask	execute-grid point mask	B	as SimpleKriging.mask
 gp.json	73	GaussianProcessRegressor	copy_X_train	store a copy of X	C	accept: the fitted model always holds its own copy of the training rows; does not change the result
-gp.json	80	GaussianProcessRegressor	n_targets	number of outputs for prior sampling	A	implement (E6 multi-output y and n_targets, with Matern's general nu: after C19b)
+gp.json	80	GaussianProcessRegressor	n_targets	number of outputs for prior sampling	A	DONE lane w708: predict, predict_std, predict_cov and sample_y answer the prior before a fit, for n_targets targets (gaussian_process/gp_member.mojo _prior; gpr_prior.mojo on the device, host/sample_y_oracle.mojo on the host), and a fit whose y has another count is scikit-learn's ValueError; verify identity.gpr-prior-n-targets. A y of several targets in fit stays E6
 gp.json	229	GaussianProcessClassifier	warm_start	reuse previous Laplace mode	A	DONE lane w706: scikit-learn keeps f_cached inside one binary estimator, made anew by every fit, so it is the fit's second mode search started from the first's; NEW word 2, the fit entries' negative iteration word (gaussian_process/gpc_common.mojo), gpc_newton.mojo (device) and host/gpc_oracle.mojo (host); verify identity.gpc-warm-start, arms w706-gpc-warm-start-device / -host. Owed: the model file keeps max_iter_predict but not warm_start (archive_member_gp.mojo)
 gp.json	236	GaussianProcessClassifier	copy_X_train	store a copy of X	C	accept: as GaussianProcessRegressor.copy_X_train
 gp.json	252	GaussianProcessClassifier	n_jobs	parallel one-vs-rest fits	C	accept: the binary fits run across the device; the result does not depend on it
-gp.json	274	GaussianProcessClassifier	theta	hyperparameters to evaluate at	B	implement later (log_marginal_likelihood at given theta, needs GPC's optimizer of task 10)
-gp.json	277	GaussianProcessClassifier	eval_gradient	return the likelihood gradient	B	with theta
+gp.json	274	GaussianProcessClassifier	theta	hyperparameters to evaluate at	B	DONE lane w708: the Laplace likelihood at theta, one theta or one per class (gaussian_process/gp_member.mojo _gpc_lml_call; gpc_likelihood.mojo on the device, host/gpc_grad_oracle.mojo on the host); verify identity.gpc-lml-theta-gradient. The regressor's was served
+gp.json	277	GaussianProcessClassifier	eval_gradient	return the likelihood gradient	B	DONE lane w708: GPML Algorithm 5.1 as one double sum per hyperparameter, the regressor's gradient fold (gaussian_process/gpc_grad_items.mojo); two classes, as scikit-learn; verify identity.gpc-lml-theta-gradient
 graph.json	293	PhenoGraph	directed	directed k-NN graph	B	implement later (directed modularity)
 graph.json	299	PhenoGraph	jaccard	Jaccard edge weights	B	implement later (Jaccard reweighting of the k-NN graph)
 hdbscan.json	147	HDBSCAN	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params (one distance-cell body)

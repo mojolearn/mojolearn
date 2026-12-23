@@ -32,6 +32,9 @@ print(gp.kernel_)
 
 `kernel_` holds the fitted kernel, and `log_marginal_likelihood()` scores a set of kernel parameters.
 
+Before `fit`, `predict` and `sample_y` answer the prior that the kernel describes, for `n_targets` targets. Drawing
+from it shows what kind of function a kernel expects.
+
 ## Classification
 
 ```python

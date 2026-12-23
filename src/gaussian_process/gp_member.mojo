@@ -1710,17 +1710,77 @@ def _gpc_family_query(slot: _Slot, call: _Call) raises:
             raise Error(String(_GPC_PUBLIC) + ": call fit() or load() first")
         raise Error("NotFittedError: this GaussianProcessClassifier member is not fitted yet")
     if call[].block == GP_QUERY_LML:
-        _gpc_lml_call(slot)
+        _gpc_lml_call(slot, call)
         return
     _gpc_latent_query(slot, call)
 
 
-def _gpc_lml_call(slot: _Slot) raises:
-    """GaussianProcessClassifier.log_marginal_likelihood() on the C path: `log_marginal_likelihood_value_`
-    (`_gpc_lml_value`) kept as the call's RESULT block _B_LML_CALL (gp.json: theta must be None and eval_gradient
-    falsy, refused by the method's keywords in the Python door's words before this runs)."""
-    slot[].call_lml = List[Float64](length=1, fill=_gpc_lml_value(slot))
+def _gpc_lml_call(slot: _Slot, call: _Call) raises:
+    """GaussianProcessClassifier.log_marginal_likelihood(theta=None, eval_gradient=False, clone_kernel=True), its value
+    and gradient kept as the call's RESULT blocks _B_LML_CALL / _B_GRAD_CALL. The option words are the regressor's
+    (`_LML_WORDS`). theta None: `log_marginal_likelihood_value_` (`_gpc_lml_value`). theta given (lane w708;
+    scikit-learn 1.9.1 _gpc.py): two classes, the binary problem's Laplace likelihood at theta, and its gradient when
+    eval_gradient is true; more, the mean over the one-vs-rest problems, each at the one theta (one provider call: one
+    kernel matrix) or, given n_classes thetas, at its own (one call per class)."""
+    if (call[].flags & MEMBER_FIT_OPTIONS) == 0 or call[].param_count < _LML_WORDS or not call[].params:
+        raise Error("member ABI: a Gp log_marginal_likelihood call takes " + String(_LML_WORDS)
+                    + " option words (MEMBER_FIT_OPTIONS; the schema packs the keywords' defaults), then theta")
+    var words = _F64P(unsafe_from_address=call[].params)
+    var want_gradient = words[1] != 0.0 and words[0] != 0.0
     slot[].call_grad = List[Float64]()
+    if words[2] == 0.0:
+        if want_gradient:
+            raise Error("ValueError: Gradient can only be evaluated for theta!=None")
+        slot[].call_lml = List[Float64](length=1, fill=_gpc_lml_value(slot))
+        return
+    var count = Int(words[3])
+    if count < 0 or call[].param_count < _LML_WORDS + count:
+        raise Error("member ABI: a Gp log_marginal_likelihood call's theta words do not match its count")
+    var m = slot[].members
+    var free = Int(slot[].params[10])
+    if m > 1 and want_gradient:
+        raise Error("NotImplementedError: Gradient of log-marginal-likelihood not implemented for multi-class GPC.")
+    var own = m > 1 and free > 0 and count == free * slot[].classes  # one theta per class
+    if count != free and not own:
+        if m > 1:
+            raise Error("ValueError: Shape of theta must be either " + String(free) + " or "
+                        + String(free * slot[].classes) + ". Obtained theta with shape " + String(count) + ".")
+        raise Error(String(_GPC_PUBLIC) + ": theta has " + String(count) + " entries, kernel_ has " + String(free)
+                    + " free hyperparameters")
+    if own and m != slot[].classes:
+        raise Error("member ABI: this Gp classifier state holds only some of its one-vs-rest fits")
+    var route = call[].route
+    if (route.flags & GP_CAP_THETA) == 0 or (route.flags & GP_CAP_LAPLACE) == 0:
+        raise Error("ImportError: the connected GP provider does not support gpc_likelihood")
+    var driver = GPDriver(route.entry.call)
+    var values = List[Float64](length=max(count, 1), fill=0.0)
+    _ = driver.theta(GPThetaRequest(call[].params + _LML_WORDS * size_of[Float64](), Int(values.unsafe_ptr()), count))
+    var gradient = List[Float64](length=max(free, 1), fill=0.0)
+    var summary = GPCFitSummary(m)
+    var likelihoods = List[Float64](length=m, fill=0.0)
+    var training = _x_train_words(slot)
+    var calls = m if own else 1
+    var per = m // calls
+    for c in range(calls):  # driver-loop: over the classes' own thetas (one pass for one theta)
+        var at = List[Float64](capacity=free)
+        for j in range(free):  # small-loop(one theta's hyperparameters)
+            at.append(values[c * free + j])
+        var kernel = _with_values(slot, at, True)
+        _ = driver.gpc_likelihood(GPCLikelihoodRequest(training, slot[].t_targets[c], Int(slot[].flags.unsafe_ptr()),
+            Int(gradient.unsafe_ptr()), Int(likelihoods.unsafe_ptr()) + 8 * c, slot[].rows, slot[].cols, kernel.view(),
+            Int(slot[].params[1]), per, want_gradient))
+        _ = kernel^
+    _ = len(values)  # these two are read and written through their addresses above
+    _ = len(gradient)
+    if m == 1:
+        slot[].call_lml = List[Float64](length=1, fill=likelihoods[0])
+    else:
+        for i in range(m):  # small-loop(one likelihood per one-vs-rest problem)
+            summary.set(i, likelihoods[i])
+        slot[].call_lml = List[Float64](length=1, fill=summary.likelihood())
+    if want_gradient:
+        gradient.resize(free, 0.0)
+        slot[].call_grad = gradient^
 
 
 def _gpc_latent_query(slot: _Slot, call: _Call) raises:

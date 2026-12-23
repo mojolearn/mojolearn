@@ -1794,6 +1794,10 @@ def _calls_expects(lane, src, e, by_class, fixtures):
             # tests read WRONG "'predict' has rank 2, its case states 1")
             expects = [dict(x, shape=[x["shape"][0], outputs]) if x.get("of") == "" and len(x.get("shape") or []) == 1
                        else x for x in expects]
+        if on == -1 and _prior_targets(src, src.get("calls") or [], k) > 1:
+            # lane w708: a Gaussian process never fitted answers its prior for n_targets targets, a rank more than the
+            # schema's shapes, which are the fitted model's: the shape is left to the lane's own expectation
+            expects = [x for x in ({key: v for key, v in x.items() if key != "shape"} for x in expects) if len(x) > 1]
         undecided += und
         for x in expects:
             out.append(dict(x, _call=k))
@@ -1814,6 +1818,18 @@ def _fit_outputs(calls, k):
             if isinstance(shape, list) and len(shape) == 2 and isinstance(shape[1], int) and shape[1] > 1:
                 outputs = shape[1]
     return outputs
+
+
+def _prior_targets(src, calls, k):
+    """The n_targets a lane constructs its state with when no fit runs before call `k` of its calls (lane w708), else 1:
+    the construct is the schema fragment's {name: value} or the checked list of {"param", "value"}."""
+    if src.get("fit_method", "fit") or any(c.get("method") == "fit" and c.get("on", -1) == -1 for c in calls[:k]):
+        return 1
+    construct = src.get("construct") or {}
+    if isinstance(construct, list):
+        construct = {c.get("param"): c.get("value", c.get("integer")) for c in construct if isinstance(c, dict)}
+    targets = construct.get("n_targets")
+    return targets if isinstance(targets, int) and not isinstance(targets, bool) else 1
 
 
 def _constructed(e, by_class):
