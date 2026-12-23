@@ -1,0 +1,24 @@
+{
+  "module": "stats.ortho_group",
+  "frozen": {"holds": ["dim", "device"], "doc": "The uniform distribution over orthogonal matrices of one dimension, as scipy.stats.ortho_group(dim): it holds dim (and device), and rvs is the stats.ortho_group function of that name called with it. Example: stats.ortho_group(3).rvs(size=2) gives two 3 x 3 matrices.", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
+  "source": "lane w765b (2026-12-23): scipy.stats.ortho_group.rvs with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_matrices_entry.mojo (table mojolearn.stats.matrices.v1).",
+  "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST.",
+  "functions": [
+    {
+      "name": "rvs",
+      "doc": "Random orthogonal matrices, uniform over the group O(dim) (scipy.stats.ortho_group.rvs), float64: the orthogonal factor of a matrix of normal draws, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.ortho_group.rvs(3, random_state=0) is a 3 x 3 matrix whose columns are orthonormal.",
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": ["dim", "size", "random_state", "*", "device"],
+      "entry": {"table": "mojolearn.stats.matrices.v1", "host": "x_prep/stats_matrices_entry.mojo stats_matrices_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 40, "floats": 3, "operation": 24},
+      "dims": {}, "entry_result": true, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": [],
+      "params": [
+        {"name": "dim", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"int": 39}, "min": {"value": 0, "inclusive": true, "text": "ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer."}, "kind_texts": ["", "ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer.", "ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer.", "ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer.", "ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer."], "stage": "fit", "value": "int", "doc": "The dimension of the space, at most 1024."},
+        {"name": "size", "type": "int_list", "default": [1], "default_python": "1", "pack": {"address": 3}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.ortho_group.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.ortho_group.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.ortho_group.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.ortho_group.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of matrices, or their shape; one matrix has no axis of its own."},
+        {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.ortho_group.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.ortho_group.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.ortho_group.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.ortho_group.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of the draws; None is a fixed seed, the same draws on every call."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The matrices, (dim, dim) after the axes of size."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

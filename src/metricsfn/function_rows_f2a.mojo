@@ -40,19 +40,21 @@ from x_prep.stats_multiple_entry import stats_multiple_fn_v1, SQ_FN_ABI, SQ_FN_O
 from x_prep.stats_bins_entry import stats_bins_fn_v1, SB_FN_ABI, SB_FN_OPERATION_COUNT
 # lane w765b: scipy.stats' distributions of vectors, one core entry for both columns
 from x_prep.stats_vectors_entry import stats_vectors_fn_v1, SH_FN_ABI, SH_FN_OPERATION_COUNT
+# lane w765b: scipy.stats' distributions of matrices, one core entry for both columns
+from x_prep.stats_matrices_entry import stats_matrices_fn_v1, SZ_FN_ABI, SZ_FN_OPERATION_COUNT
 # the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.stats.bins.v1, mojolearn.stats.vectors.v1, mojolearn.preprocessing.functions.v1"
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.fit.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.stats.bins.v1, mojolearn.stats.vectors.v1, mojolearn.stats.matrices.v1, mojolearn.preprocessing.functions.v1"
 
 #: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
 comptime _CORRECTIONS_SLOT = 6
 
 
 def fn_f2a_route_serves(table: String) -> Bool:
-    """At most fourteen compares per table; no state."""
-    return (table == SH_FN_ABI or table == SB_FN_ABI or table == SQ_FN_ABI or table == SG_FN_ABI or table == SR_FN_ABI or table == SW_FN_ABI or table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
+    """At most fifteen compares per table; no state."""
+    return (table == SZ_FN_ABI or table == SH_FN_ABI or table == SB_FN_ABI or table == SQ_FN_ABI or table == SG_FN_ABI or table == SR_FN_ABI or table == SW_FN_ABI or table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
             or table == SF_FN_ABI or table == SU_FN_ABI or table == SV_FN_ABI or table == PREP_FN_ABI)
 
 
@@ -111,6 +113,9 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
     if table == SH_FN_ABI:
         # lane w765b: the distributions of vectors' programs run on this column's x_prep route; no companion
         return FunctionRoute(EntryRef(stats_vectors_fn_v1, entry_ref_word(m, v, SH_FN_OPERATION_COUNT)))
+    if table == SZ_FN_ABI:
+        # lane w765b: the distributions of matrices' programs run on this column's x_prep route; no companion
+        return FunctionRoute(EntryRef(stats_matrices_fn_v1, entry_ref_word(m, v, SZ_FN_OPERATION_COUNT)))
     if table == PREP_FN_ABI:
         return FunctionRoute(EntryRef(prep_fn_entry_v1, entry_ref_word(m, v, PREP_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")

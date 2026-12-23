@@ -60,6 +60,7 @@ from x_prep.stats_goodness import SG_BASE, SG_N, run_sg_unit
 from x_prep.stats_multiple import SQ_BASE, SQ_N, run_sq_unit
 from x_prep.stats_bins import SB_BASE, SB_N, run_sb_unit
 from x_prep.stats_vectors import SH_BASE, SH_N, run_sh_unit
+from x_prep.stats_matrices import SZ_BASE, SZ_N, run_sz_unit
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
@@ -70,7 +71,7 @@ from x_prep.stats_vectors import SH_BASE, SH_N, run_sh_unit
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
 comptime SE_BASE = SF_BASE + SF_N
-comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N
+comptime ST_N = ST_TESTS_N + SM_N + SK_N + SF_N + SE_N + SU_N + SV_N + SW_N + SR_N + SG_N + SQ_N + SB_N + SH_N + SZ_N
 
 comptime ST_GATHER2 = ST_BASE + 0
 comptime ST_GATHER1 = ST_BASE + 1
@@ -2207,3 +2208,6 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     # and the distributions of vectors (lane w765b)
     comptime if OP >= SH_BASE and OP < SH_BASE + SH_N:
         run_sh_unit[OP](t, f, q)
+    # and the distributions of matrices (lane w765b)
+    comptime if OP >= SZ_BASE and OP < SZ_BASE + SZ_N:
+        run_sz_unit[OP](t, f, q)

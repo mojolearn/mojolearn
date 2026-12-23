@@ -50,7 +50,8 @@ THE TABLE: what None means, per caller group
                         (model_selection/split_member.mojo `_rs_seed`), stats.fisher_exact's
                         r x c tables with no method (x_prep/stats_ktests_entry.mojo),
                         stats.goodness_of_fit(rng=None) (x_prep/stats_goodness_entry.mojo), the
-                        multivariate distributions' rvs(random_state=None) and cdf(rng=None)
+                        multivariate distributions' and the random matrices'
+                        rvs(random_state=None) and cdf(rng=None)
                         (x_prep/stats_vectors_entry.mojo `_seed`) and
                         feature_extraction.image's extract_patches_2d and PatchExtractor with
                         max_patches (image/patches_entry.mojo, image/patches_member.mojo),

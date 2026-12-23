@@ -1,0 +1,39 @@
+{
+  "source": "lane w765b (2026-12-23): the conformance cases of core/schema/functions/stats_{matrix_normal,wishart,invwishart,ortho_group,special_ortho_group,unitary_group,random_correlation}.json. Every answer is worked by hand from the definition, the derivation in each row's words. The draws: the first words of seed 0 are Philox4x32-10's answers to counters 0 .. 3 and key 0 as cuRAND gives them (ensemble/bench/philox_oracle.txt, `raw 0 0`): u = 0.39904647085, 0.97224120152, 0.01944942247 and 0.78737..; their normal quantiles are z = -0.2558159702, 1.9148033, -2.0652554 and 0.797. The first case of each function is its core verify test.",
+  "calls": [
+    ["stats.matrix_normal.pdf", "by hand: 1 / (2 pi)", {"X": [[0, 0]], "colcov": [[1, 0], [0, 1]]}, {}, {"result": 0.15915494309189535}, 1e-14],
+    ["stats.matrix_normal.logpdf", "by hand: 1 x 2, rows' variance 2, columns' [[2, 1], [1, 2]]: (1, 2) C^-1 (1, 2)' / 2 = 1: -(2 log 2 pi + 2 log 2 + log 3 + 1) / 2", {"X": [[1, 2]], "rowcov": [[2]], "colcov": [[2, 1], [1, 2]]}, {}, {"result": -3.5803303913033456}, 1e-13],
+    ["stats.matrix_normal.logpdf", "the same turned, two points about a mean", {"X": [[[2], [2]], [[2], [2]]], "mean": [[1], [0]], "rowcov": [[2, 1], [1, 2]], "colcov": 2}, {}, {"result": [-3.5803303913033456, -3.5803303913033456]}, 1e-13],
+    ["stats.matrix_normal.logpdf", "points of another shape", {"X": [[1, 2, 3]], "colcov": [[2, 1], [1, 2]]}, {}, "ValueError: The shape of array `X` is not compatible with the distribution parameters."],
+    ["stats.matrix_normal.rvs", "by hand (the source note's z): 1 + 2 z_0", {"mean": [[1]], "rowcov": 4}, {"random_state": 0}, {"result": [[0.4883680595926]]}, 2e-9],
+    ["stats.matrix_normal.rvs", "by hand (the source note's z): the columns' factor [[2, 0], [1, 1]] on (z_0, z_1)", {"colcov": [[4, 2], [2, 2]]}, {"random_state": 0}, {"result": [[-0.5116319404, 1.6589873]]}, 1e-5],
+    ["stats.matrix_normal.entropy", "by hand: (1 + log 2 pi) / 2", {"rowcov": [[1]], "colcov": [[1]]}, {}, {"result": 1.4189385332046727}, 1e-13],
+    ["stats.wishart.pdf", "by hand: exp(-1) / (2^3 Gamma_2(3/2)), Gamma_2(3/2) = pi / 2", {"x": [[1, 0], [0, 1]], "scale": [[1, 0], [0, 1]]}, {"df": 3}, {"result": 0.0292749157}, 1e-9],
+    ["stats.wishart.logpdf", "by hand: -1 - log 4 pi, and for 2 I the determinant's power 0 and the trace's half 2", {"x": [[[1, 2], [0, 0]], [[0, 0], [1, 2]]], "scale": [[1, 0], [0, 1]]}, {"df": 3}, {"result": [-3.5310242469692907, -4.5310242469692907]}, 1e-13],
+    ["stats.wishart.logpdf", "a matrix that is not positive definite", {"x": [[1, 2], [2, 1]], "scale": [[1, 0], [0, 1]]}, {"df": 3}, "LinAlgError: a quantile is not positive definite"],
+    ["stats.wishart.mode", "by hand: (4 - 2 - 1) S", {"scale": [[2, 1], [1, 2]]}, {"df": 4}, {"result": [[2.0, 1.0], [1.0, 2.0]]}, 0],
+    ["stats.wishart.rvs", "by hand (the source note's u): two degrees of freedom, -2 log(1 - u_0)", {"scale": 1}, {"df": 2, "random_state": 0}, {"result": 1.01847534}, 1e-8],
+    ["stats.wishart.rvs", "too few degrees of freedom", {"scale": [[1, 0], [0, 1]]}, {"df": 1}, "ValueError: Degrees of freedom must be greater than the dimension of scale matrix minus 1."],
+    ["stats.wishart.entropy", "by hand: an exponential distribution of mean 2, 1 + log 2", {"scale": 1}, {"df": 2}, {"result": 1.6931471805599453}, 1e-13],
+    ["stats.wishart.mean", "by hand: 3 S", {"scale": [[2, 1], [1, 2]]}, {"df": 3}, {"result": [[6.0, 3.0], [3.0, 6.0]]}, 0],
+    ["stats.wishart.var", "by hand: 3 (S_ij^2 + S_ii S_jj)", {"scale": [[2, 1], [1, 2]]}, {"df": 3}, {"result": [[24.0, 15.0], [15.0, 24.0]]}, 0],
+    ["stats.invwishart.pdf", "by hand: as the Wishart one's at the identity, exp(-1) / (4 pi)", {"x": [[1, 0], [0, 1]], "scale": [[1, 0], [0, 1]]}, {"df": 3}, {"result": 0.0292749157}, 1e-9],
+    ["stats.invwishart.logpdf", "by hand: at 2 I, -1/2 - 6 log 2 - 3 log 2 - log(pi / 2)", {"x": 2, "scale": [[1, 0], [0, 1]]}, {"df": 3}, {"result": -7.1899073303289625}, 1e-12],
+    ["stats.invwishart.mode", "by hand: S / 8", {"scale": [[2, 1], [1, 2]]}, {"df": 5}, {"result": [[0.25, 0.125], [0.125, 0.25]]}, 0],
+    ["stats.invwishart.rvs", "by hand: one over the Wishart draw of the same uniform", {"scale": 1}, {"df": 2, "random_state": 0}, {"result": 0.98185981}, 1e-8],
+    ["stats.invwishart.entropy", "by hand: X exponential of mean 2, h(1 / X) = h(X) - 2 E log X = 1 - log 2 + 2 g", {"scale": 1}, {"df": 2}, {"result": 1.4612841492431204}, 1e-13],
+    ["stats.invwishart.mean", "by hand: S / 2", {"scale": [[2, 1], [1, 2]]}, {"df": 5}, {"result": [[1.0, 0.5], [0.5, 1.0]]}, 0],
+    ["stats.invwishart.var", "by hand: (5 S_ij^2 + 3 S_ii S_jj) / 36", {"scale": [[2, 1], [1, 2]]}, {"df": 6}, {"result": [[0.8888888888888888, 0.4722222222222222], [0.4722222222222222, 0.8888888888888888]]}, 1e-15],
+    ["stats.ortho_group.rvs", "by hand (the source note's z): the first column (z_0, z_2) over its length 2.0810386, the second at a right angle on the side of (z_1, z_3)", {}, {"dim": 2, "random_state": 0}, {"result": [[-0.1229271, 0.9924157], [-0.9924157, -0.1229271]]}, 1e-5],
+    ["stats.ortho_group.rvs", "one dimension: the sign of z_0", {}, {"dim": 1, "random_state": 0}, {"result": [[-1.0]]}, 1e-15],
+    ["stats.special_ortho_group.rvs", "by hand: ortho_group's matrix, a rotation already", {}, {"dim": 2, "random_state": 0}, {"result": [[-0.1229271, 0.9924157], [-0.9924157, -0.1229271]]}, 1e-5],
+    ["stats.special_ortho_group.rvs", "one dimension: the determinant -1 turned round", {}, {"dim": 1, "random_state": 0}, {"result": [[1.0]]}, 1e-15],
+    ["stats.random_correlation.rvs", "by hand: eigenvalues 1 + r and 1 - r, r = -1/2 by the rotation that makes the first diagonal element 1", {"eigs": [1.5, 0.5]}, {"random_state": 0}, {"result": [[1.0, -0.5], [-0.5, 1.0]]}, 1e-13],
+    ["stats.random_correlation.rvs", "eigenvalues of another sum", {"eigs": [1.5, 1.5]}, {}, "ValueError: Sum of eigenvalues must equal dimensionality."]
+  ],
+  "cases": [
+    {"function": "stats.unitary_group.rvs", "fixture": "by hand (the source note's z): one dimension, (z_0 + i z_1) over its length 1.9318161",
+     "values": [{"key": "dim", "kind": "int", "integer": 1}, {"key": "random_state", "kind": "int", "integer": 0}], "arrays": [],
+     "expect": [{"name": "result", "values": [-0.1324225, 0.9911934], "tolerance": 1e-5, "dtype": "C128", "shape": [1, 1]}], "refusal": null}
+  ]
+}

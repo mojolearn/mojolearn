@@ -1,0 +1,444 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE TYPED ENTRY OF THE DISTRIBUTIONS OF MATRICES (lane w765b, 2026-12-23): SciPy 1.18's `scipy.stats.matrix_normal`,
+`wishart`, `invwishart`, `ortho_group`, `special_ortho_group`, `unitary_group` and `random_correlation`, their methods as
+functions of the parameters, on the table "mojolearn.stats.matrices.v1", one Python-free `NativeDescriptorCall`
+(metricsfn/function_rows_f2a.mojo routes it beside the summary statistics' table). The files
+core/schema/functions/stats_<distribution>.json describe the public functions.
+
+WHY NOTHING EXISTING TOOK THESE NAMES (AGENTS.md "No duplicates"). Searched the schema and src/: no distribution of matrices
+is served; linalg.qr answers one float32 matrix, whose signs are the reflections', and draws nothing.
+
+THE OPERATIONS: 8 distribution + method: distribution 0 matrix_normal, 1 wishart, 2 invwishart, and method 0 pdf, 1 logpdf, 2
+mode, 3 rvs, 4 entropy, 5 mean, 6 var; 24 ortho_group.rvs, 25 special_ortho_group.rvs, 26 unitary_group.rvs, 27
+random_correlation.rvs.
+THE REQUEST (descriptor; every array float64, borrowed for the call): the layout of x_prep/stats_vectors_entry.mojo.
+  addresses (SZ_FN_ADDRESSES): 0 x, 1 the mean or the eigenvalues, 2 the rows' covariance or the scale, 3 the size (elements),
+    4 the columns' covariance
+  ints (SZ_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the fourth's, 36
+    the count of the size's elements, 37 the seed, 38 the seed given, 39 the dimension of a group
+  floats (SZ_FN_FLOATS): 0 the degrees of freedom, 1 tol, 2 diag_tol
+THE RESULT: a RESULT this entry mints, the field "result"; none where the moment does not exist (SciPy's None).
+
+THE SEED: the draws' counter stream; none given is core/seed_none.mojo's sampler group, fixed.
+
+THE GPU PATH. One x_prep program a call on this library's x_prep transport, every loop over points, draws and elements in its
+units; the host loops over a factor's or a sweep's columns, and reads flags and answers.
+
+CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
+"""
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.d64_words import D64, D64_ONE, D64_ZERO, disnan, dv, dw
+from core.env_switches import xprep_r3
+from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FN_C128, FN_F64, fn_array, fn_numbers
+from x_prep.axis_plan import _count
+from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from x_prep.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.preprocessing_program import prep_program_stage
+from x_prep.stats_matrices import (
+    SZ_BARTLETT, SZ_CONST, SZ_CORRELATION, SZ_ELIMINATE, SZ_GROUP, SZ_LOWER, SZ_MOMENT, SZ_NORMALIZE, SZ_NORMAL_ENTROPY,
+    SZ_NORMAL_LOG, SZ_PIVOT, SZ_PRODUCT, SZ_PROJECT, SZ_RIGHT_SOLVE, SZ_SCALE, SZ_WISHART_LOG, SZM_INVERSE, SZM_MEAN,
+    SZM_MODE, SZM_VAR,
+)
+from x_prep.stats_measures_entry import (
+    _copy_words, _first_array, _fsum_tree, _mint, _read_d, _second_array, _w32, _words, _Request,
+)
+from x_prep.stats_summary_entry import _one_field
+from x_prep.stats_vectors import SH_MATRIX, SH_NORMAL
+from x_prep.stats_vectors_entry import _draw_shape, _factored, _seed, _squeezed
+
+comptime SZ_FN_ABI = "mojolearn.stats.matrices.v1"
+comptime SZ_FN_OPERATION_COUNT = 28
+comptime SZ_FN_OPERATIONS = "0 matrix_normal.pdf -;1 matrix_normal.logpdf -;3 matrix_normal.rvs -;4 matrix_normal.entropy -;8 wishart.pdf df;9 wishart.logpdf df;10 wishart.mode df;11 wishart.rvs df;12 wishart.entropy df;13 wishart.mean df;14 wishart.var df;16 invwishart.pdf df;17 invwishart.logpdf df;18 invwishart.mode df;19 invwishart.rvs df;20 invwishart.entropy df;21 invwishart.mean df;22 invwishart.var df;24 ortho_group.rvs -;25 special_ortho_group.rvs -;26 unitary_group.rvs -;27 random_correlation.rvs -,tol,diag_tol"
+comptime SZ_FN_ADDRESSES = 5
+comptime SZ_FN_INTS = 40
+comptime SZ_FN_FLOATS = 3
+
+comptime _A_COLUMNS = 4
+comptime _Q_THIRD = 18
+comptime _Q_COLUMNS = 27
+comptime _Q_DIM = 39
+
+comptime _PDF = 0
+comptime _LOGPDF = 1
+comptime _MODE = 2
+comptime _RVS = 3
+comptime _ENTROPY = 4
+comptime _MEAN = 5
+
+#: the largest dimension of a matrix, and of a point's own factor
+comptime _MAX_DIM = 1024
+comptime _MAX_POINT = 256
+
+comptime _NOT_DEFINITE = "LinAlgError: When `allow_singular is False`, the input matrix must be symmetric positive definite."
+
+
+def _square_side(a: FnArray, name: String, other: Int) raises -> Int:
+    """The dimension of a covariance given as a matrix, its diagonal or a number (`other` then, the mean's)."""
+    var rank = len(a.dims)
+    if rank == 0:
+        return other
+    if rank > 2:
+        raise Error("ValueError: `" + name + "` must be a scalar or a 2D array.")
+    if rank == 2 and a.dims[0] != a.dims[1]:
+        raise Error("ValueError: Array `" + name + "` must be square.")
+    if a.dims[0] == 0:
+        raise Error("ValueError: Array `" + name + "` has invalid shape.")
+    if a.dims[0] > _MAX_DIM:
+        raise Error("ValueError: `" + name + "` of " + String(a.dims[0]) + " dimensions is not served (at most "
+                    + String(_MAX_DIM) + ")")
+    return a.dims[0]
+
+
+def _lent(mut prog: EncProgram, mut owners: List[Int], a: FnArray, instead: D64) -> Int:
+    """An array the caller lends as the program's words, or the one number it stands for when it is not given."""
+    if not a.given():
+        var one: List[D64] = [instead]
+        return _words(prog, one)
+    owners.append(a.address)
+    return enc_input(prog, 2 * a.count(), len(owners) - 1)
+
+
+def _sample_shape(a: FnIntPtr, q: FnIntPtr, rows: Int, columns: Int) raises -> List[Int]:
+    """The shape of the draws: size's (nothing for one draw), then the matrix's."""
+    var shape = _draw_shape(a, q)
+    if len(shape) == 1 and shape[0] == 1:
+        shape = List[Int]()
+    shape.append(rows)
+    shape.append(columns)
+    return shape^
+
+
+# ---------------------------------------------------------------- matrix_normal
+
+
+def _matrix_normal(method: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.matrix_normal: pdf, logpdf, rvs, entropy."""
+    var xa = _first_array(a, q)
+    var ma = _second_array(a, q)
+    var ra = fn_array(a, q, 2, _Q_THIRD, -1)
+    var ca = fn_array(a, q, _A_COLUMNS, _Q_COLUMNS, -1)
+    if ma.given() and len(ma.dims) != 2:
+        raise Error("ValueError: Array `mean` must be two dimensional.")
+    if ma.given() and ma.count() == 0:
+        raise Error("ValueError: Array `mean` has invalid shape.")
+    var m = _square_side(ra, "rowcov", ma.dims[0] if ma.given() else 1)
+    var n = _square_side(ca, "colcov", ma.dims[1] if ma.given() else 1)
+    if ma.given() and ma.dims[0] != m:
+        raise Error("ValueError: Arrays `mean` and `rowcov` must have the same number of rows.")
+    if ma.given() and ma.dims[1] != n:
+        raise Error("ValueError: Arrays `mean` and `colcov` must have the same number of columns.")
+    if m > _MAX_DIM or n > _MAX_DIM:
+        raise Error("ValueError: matrix_normal: a matrix of " + String(m) + " x " + String(n)
+                    + " is not served (at most " + String(_MAX_DIM) + " a side)")
+    var shape = List[Int]()
+    var points = 1
+    if method <= _LOGPDF:
+        var rank = len(xa.dims)
+        if rank < 2 or xa.dims[rank - 2] != m or xa.dims[rank - 1] != n:
+            raise Error("ValueError: The shape of array `X` is not compatible with the distribution parameters.")
+        for k in range(rank - 2):  # small-loop(X's axes)
+            shape.append(xa.dims[k])
+        points = _count(shape)
+        shape = _squeezed(shape)
+    elif method == _RVS:
+        points = _count(_draw_shape(a, q))
+        shape = _sample_shape(a, q, m, n)
+    var fields = _one_field(FN_F64)
+    var dst = fields.alloc(0, shape)
+    if points == 0:
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var mean: Int
+    if ma.given():
+        mean = _lent(prog, owners, ma, D64_ZERO)
+    else:
+        var none = List[D64](length=m * n, fill=D64_ZERO)
+        mean = _words(prog, none)
+    var x = 0
+    if method <= _LOGPDF:
+        x = _lent(prog, owners, xa, D64_ZERO)
+    var rows = _factored(prog, _lent(prog, owners, ra, D64_ONE), len(ra.dims), m, False)
+    var columns = _factored(prog, _lent(prog, owners, ca, D64_ONE), len(ca.dims), n, False)
+    var o: Int
+    var words = 2
+    if method == _ENTROPY:
+        o = prog.alloc(2)
+        prep_program_stage(prog.program, SZ_NORMAL_ENTROPY, 1, m, n, rows.det, columns.det, o)
+    elif method == _RVS:
+        var seeds: List[D64] = [_seed(q, "matrix_normal.rvs")]
+        var none: List[D64] = [D64_ZERO]
+        var each = m * n + 1  # (the normal draws' stride: their unit adds one word a sample)
+        var z = prog.work(2 * points * each)
+        prep_program_stage(prog.program, SH_NORMAL, points * each, m * n, _words(prog, none), _words(prog, seeds), z)
+        prep_program_stage(prog.program, SZ_LOWER, m * m, rows.at, m)
+        prep_program_stage(prog.program, SZ_LOWER, n * n, columns.at, n)
+        words = 2 * points * m * n
+        var half = prog.work(words)
+        prep_program_stage(prog.program, SZ_PRODUCT, points * m * n, rows.at, 0, m, 1, z, each, n, 1, m, 0, 0, m, n, half)
+        o = prog.alloc(words)
+        prep_program_stage(prog.program, SZ_PRODUCT, points * m * n, half, m * n, n, 1, columns.at, 0, 1, n, n, mean, 1, m, n,
+                           o)
+    else:
+        words = 2 * points
+        o = prog.alloc(words)
+        prep_program_stage(prog.program, SZ_NORMAL_LOG, points, x, mean, m, n, rows.at, columns.at, rows.det, columns.det,
+                           prog.work(2 * points * m * n), 1 if method == _LOGPDF else 0, o)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if disnan(_read_d(arena, rows.det)) or disnan(_read_d(arena, columns.det)):
+        raise Error(_NOT_DEFINITE)
+    _copy_words(dst, arena, o, words)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- wishart, invwishart
+
+
+def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.wishart and invwishart: pdf, logpdf, mode, rvs, entropy, mean, var."""
+    var who = "invwishart" if inverse else "wishart"
+    var xa = _first_array(a, q)
+    var sa = fn_array(a, q, 2, _Q_THIRD, -1)
+    if len(sa.dims) > 2:
+        raise Error("ValueError: Array 'scale' must be at most two-dimensional, but scale.ndim = " + String(len(sa.dims)))
+    var d = _square_side(sa, "scale", 1)
+    var df = f[0]
+    if not (df > Float64(d - 1)):
+        raise Error("ValueError: Degrees of freedom must be greater than the dimension of scale matrix minus 1.")
+    var shape: List[Int] = [d, d]
+    var points = 1
+    var form = 2
+    if method <= _LOGPDF:
+        if d > _MAX_POINT:
+            raise Error("ValueError: " + who + ": the density of a matrix of " + String(d) + " dimensions is not served (at "
+                        + "most " + String(_MAX_POINT) + ")")
+        shape = List[Int]()
+        var rank = len(xa.dims)
+        if rank > 3:
+            raise Error("ValueError: Quantiles must be at most two-dimensional with an additional dimension for multiple "
+                        + "components, but x.ndim = " + String(rank))
+        if rank >= 2 and xa.dims[0] != xa.dims[1]:
+            raise Error("ValueError: Quantiles must be square if they are two dimensional.")
+        if rank == 0 or (rank == 1 and d > 1):
+            form = rank
+        if (rank >= 2 or form == 1) and xa.dims[0] != d:
+            raise Error("ValueError: Quantiles have incompatible dimensions: should be (" + String(d) + ", " + String(d)
+                        + "), got (" + String(xa.dims[0]) + ", " + String(xa.dims[0]) + ").")
+        if rank == 3 or (rank == 1 and d == 1):
+            points = xa.dims[rank - 1]
+            shape.append(points)
+    elif method == _RVS:
+        shape = _draw_shape(a, q)
+        points = _count(shape)
+        shape.append(d)
+        shape.append(d)
+    elif method == _ENTROPY:
+        shape = List[Int]()
+    var fields = _one_field(FN_F64)
+    # (SciPy: None where the moment does not exist)
+    var past = df - Float64(d + 1)
+    var defined = True
+    if inverse:
+        defined = not ((method == _MEAN and not past > 0.0) or (method == _MEAN + 1 and not past > 2.0))
+    elif method == _MODE:
+        defined = past >= 0.0
+    if not defined:
+        _mint(result, fields)
+        return
+    var dst = fields.alloc(0, _squeezed(shape))
+    if points == 0:
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var scale = _lent(prog, owners, sa, D64_ONE)
+    var numbers: List[D64] = [dw(df)]
+    var dfw = _words(prog, numbers)
+    var words = 2 * d * d * points
+    var o: Int
+    var det = -1
+    var refused = -1
+    if method == _MODE or method >= _MEAN:
+        var which = SZM_MODE if method == _MODE else (SZM_MEAN if method == _MEAN else SZM_VAR)
+        var full = prog.work(2 * d * d)
+        prep_program_stage(prog.program, SH_MATRIX, d * d, scale, len(sa.dims), d, full)
+        o = prog.alloc(words)
+        prep_program_stage(prog.program, SZ_MOMENT, d * d, full, d, which + (SZM_INVERSE if inverse else 0), dfw, o)
+    else:
+        var part = _factored(prog, scale, len(sa.dims), d, False)
+        det = part.det
+        var turned = 1 if inverse else 0
+        if method == _RVS:
+            o = _wishart_draws(prog, turned, part.at, d, points, dfw, _seed(q, who + ".rvs"))
+        elif method == _ENTROPY:
+            words = 2
+            o = prog.alloc(2)
+            prep_program_stage(prog.program, SZ_CONST, 1, turned, dfw, d, det, o, 1)
+        else:
+            var x = _lent(prog, owners, xa, D64_ZERO)
+            var constant = prog.work(2)
+            prep_program_stage(prog.program, SZ_CONST, 1, turned, dfw, d, det, constant, 0)
+            words = 2 * points
+            o = prog.alloc(words)
+            var flags = prog.work(points)
+            prep_program_stage(prog.program, SZ_WISHART_LOG, points, x, form, d, points, part.at, turned, constant, dfw,
+                               prog.work(4 * points * d * d), 1 if method == _LOGPDF else 0, o, flags)
+            refused = _fsum_tree(prog, flags, points)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if det >= 0 and disnan(_read_d(arena, det)):
+        raise Error("LinAlgError: the scale matrix is not positive definite")
+    if refused >= 0 and _w32(arena, refused) != 0.0:
+        raise Error("LinAlgError: a quantile is not positive definite")
+    _copy_words(dst, arena, o, words)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+def _wishart_draws(mut prog: EncProgram, inverse: Int, factor: Int, d: Int, points: Int, dfw: Int, seed: UInt64) -> Int:
+    """The draws' stages, and their host words: C A (C A)', or C A^-1 (C A^-1)'."""
+    var seeds: List[D64] = [seed]
+    var size = d * d
+    var triangle = prog.work(2 * points * size)
+    prep_program_stage(prog.program, SZ_BARTLETT, points * size, d, dfw, inverse, _words(prog, seeds), triangle)
+    prep_program_stage(prog.program, SZ_LOWER, size, factor, d)
+    var half = prog.work(2 * points * size)
+    if inverse != 0:
+        prep_program_stage(prog.program, SZ_RIGHT_SOLVE, points * d, factor, triangle, d, half)
+    else:
+        prep_program_stage(prog.program, SZ_PRODUCT, points * size, factor, 0, d, 1, triangle, size, d, 1, d, 0, 0, d, d, half)
+    var o = prog.alloc(2 * points * size)
+    prep_program_stage(prog.program, SZ_PRODUCT, points * size, half, size, d, 1, half, size, 1, d, d, 0, 0, d, d, o)
+    return o
+
+
+# ---------------------------------------------------------------- the groups
+
+
+def _group_draws(mut prog: EncProgram, samples: Int, n: Int, parts: Int, seed: UInt64) -> Int:
+    """The stages of `samples` n x n matrices of the orthogonal (`parts` 1) or unitary (2) group: their words, n^2 parts + 1
+    binary64 words apart."""
+    var none: List[D64] = [D64_ZERO]
+    var seeds: List[D64] = [seed]
+    var each = n * n * parts + 1
+    var z = prog.work(2 * samples * each)
+    prep_program_stage(prog.program, SH_NORMAL, samples * each, each - 1, _words(prog, none), _words(prog, seeds), z)
+    for _ in range(2):  # small-loop(the sweep, made twice)
+        for k in range(n):  # driver-loop: over the columns (two stages each)
+            prep_program_stage(prog.program, SZ_NORMALIZE, samples, z, each, n, parts, k)
+            if k + 1 < n:
+                prep_program_stage(prog.program, SZ_PROJECT, samples * (n - 1 - k), z, each, n, parts, k)
+    return z
+
+
+def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.ortho_group, special_ortho_group and unitary_group: rvs."""
+    var n = q[_Q_DIM]
+    if n < 0 or n > _MAX_DIM:
+        raise Error("ValueError: Dimension of rotation must be specified, and must be a scalar nonnegative integer (at most "
+                    + String(_MAX_DIM) + ").")
+    var samples = _count(_draw_shape(a, q))
+    var parts = 2 if which == 2 else 1
+    var fields = _one_field(FN_C128 if parts == 2 else FN_F64)
+    var dst = fields.alloc(0, _sample_shape(a, q, n, n))
+    if samples * n == 0:
+        _mint(result, fields)
+        return
+    var who = "unitary_group.rvs" if which == 2 else ("special_ortho_group.rvs" if which == 1 else "ortho_group.rvs")
+    var prog = EncProgram(xprep_r3("work"))
+    var z = _group_draws(prog, samples, n, parts, _seed(q, who))
+    var size = n * n * parts
+    var sign = 0
+    if which == 1:
+        # the determinant's sign, from a copy
+        var copy = prog.work(2 * samples * size)
+        sign = prog.work(2 * samples)
+        prep_program_stage(prog.program, SZ_GROUP, samples * size, z, size + 1, size, 0, sign, copy)
+        for k in range(n):  # driver-loop: over the columns (two stages each)
+            prep_program_stage(prog.program, SZ_PIVOT, samples, copy, n, k, sign)
+            if k + 1 < n:
+                prep_program_stage(prog.program, SZ_ELIMINATE, samples * (n - 1 - k), copy, n, k)
+    var o = prog.alloc(2 * samples * size)
+    prep_program_stage(prog.program, SZ_GROUP, samples * size, z, size + 1, size, n if which == 1 else 0, sign, o)
+    var owners = List[Int]()
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    _copy_words(dst, ran.address(), o, 2 * samples * size)
+    _ = ran^  # read above
+    _mint(result, fields)
+
+
+def _random_correlation(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.random_correlation.rvs: one matrix of the given eigenvalues."""
+    var ea = _second_array(a, q)
+    var n = ea.count()
+    if len(ea.dims) != 1 or n <= 1:
+        raise Error("ValueError: Array 'eigs' must be a vector of length greater than 1.")
+    if n > _MAX_DIM:
+        raise Error("ValueError: random_correlation: a matrix of " + String(n) + " dimensions is not served (at most "
+                    + String(_MAX_DIM) + ")")
+    var given = fn_numbers(ea.address, n)
+    var total = 0.0
+    var least = given[0]
+    for i in range(n):  # driver-loop: over the eigenvalues (the distribution's parameters)
+        total += given[i]
+        least = min(least, given[i])
+    if not (abs(total - Float64(n)) <= f[1]):
+        raise Error("ValueError: Sum of eigenvalues must equal dimensionality.")
+    if least < -f[1]:
+        raise Error("ValueError: All eigenvalues must be non-negative.")
+    var fields = _one_field(FN_F64)
+    var shape: List[Int] = [n, n]
+    var dst = fields.alloc(0, shape)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners = List[Int]()
+    var eigs = _lent(prog, owners, ea, D64_ONE)
+    var z = _group_draws(prog, 1, n, 1, _seed(q, "random_correlation.rvs"))
+    var scaled = prog.work(2 * n * n)
+    prep_program_stage(prog.program, SZ_SCALE, n * n, z, n, eigs, scaled)
+    var o = prog.alloc(2 * n * n)
+    prep_program_stage(prog.program, SZ_PRODUCT, n * n, scaled, 0, n, 1, z, 0, 1, n, n, 0, 0, n, n, o)
+    var far = prog.alloc(2)
+    prep_program_stage(prog.program, SZ_CORRELATION, 1, o, n, far)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if not (dv(_read_d(arena, far)) <= f[2]):
+        raise Error("RuntimeError: Failed to generate a valid correlation matrix")
+    _copy_words(dst, arena, o, 2 * n * n)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def stats_matrices_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
+                         context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.stats.matrices.v1" (module note): one program on this library's x_prep transport."""
+    try:
+        if (na != SZ_FN_ADDRESSES or np != SZ_FN_INTS or nf != SZ_FN_FLOATS or not aa or not pp or not ff
+                or not result):
+            raise Error("RuntimeError: stats matrices entry: the request layout differs")
+        if operation < 0 or operation >= SZ_FN_OPERATION_COUNT:
+            raise Error("RuntimeError: unknown stats matrices function " + String(operation))
+        var r = _Request(aa, pp, ff)
+        if operation < 8:
+            _matrix_normal(operation, r.a, r.q, result)
+        elif operation < 24:
+            _wishart(operation >= 16, operation % 8, r.a, r.q, r.f, result)
+        elif operation < 27:
+            _groups(operation - 24, r.a, r.q, result)
+        else:
+            _random_correlation(r.a, r.q, r.f, result)
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1

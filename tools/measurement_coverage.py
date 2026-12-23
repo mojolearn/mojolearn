@@ -709,7 +709,13 @@ NOT_MEASURED = (
           ("dirichlet", ("pdf", "logpdf", "rvs", "entropy", "mean", "var", "cov")),
           ("multinomial", ("pmf", "logpmf", "rvs", "entropy", "mean", "cov")),
           ("dirichlet_multinomial", ("pmf", "logpmf", "mean", "var", "cov")),
-          ("multivariate_hypergeom", ("pmf", "logpmf", "rvs", "mean", "var", "cov")))
+          ("multivariate_hypergeom", ("pmf", "logpmf", "rvs", "mean", "var", "cov")),
+          # (the distributions of matrices, mojolearn.stats.matrices.v1)
+          ("matrix_normal", ("pdf", "logpdf", "rvs", "entropy")),
+          ("wishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
+          ("invwishart", ("pdf", "logpdf", "mode", "rvs", "entropy", "mean", "var")),
+          ("ortho_group", ("rvs",)), ("special_ortho_group", ("rvs",)), ("unitary_group", ("rvs",)),
+          ("random_correlation", ("rvs",)))
       for _method in _methods],
     # lane w731 (2026-12-23): core/schema/functions/stats_tests.json (mojolearn.stats.ktests.v1)
     *[("mojolearn.stats." + _name, "the one sort's ranks (rankdata's body, timed by the rankdata lane) and one pass of "
