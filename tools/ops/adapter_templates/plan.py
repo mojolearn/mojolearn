@@ -655,6 +655,10 @@ PYTHON_ONLY_KEYS = {
     "as_bytes_text": "Python's refusal words for an object that exports no buffer",
     # (lane last-py, core11 R7: "none_item_text" moved to CORE_READ_KEYS: the core refuses the None item in its words)
     "from_result": "a Python dict / result object passed back as an argument (others pass the field's array)",
+    # an optimizer's / a schedule's load_state_dict
+    "python_dict_flatten": "Python's ONE nested dict argument given as the C form's two values, its arrays by dotted "
+                           "name and its numbers by dotted name; every other language passes those two values itself "
+                           "(the named arrays and the dict of numbers)",
     # lane forms-c (today's additions, item 2)
     "python_shards": "Python's list of lists of shard arrays flattened into the C form's parts; every other "
                      "language passes the C form itself (the flat shard tensors and the counts param)",

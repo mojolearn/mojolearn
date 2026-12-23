@@ -207,7 +207,9 @@ LATE_KEYS = ("python_answer", "fit_keywords_of", "x_vector_row", "x_vector_colum
              # (python_kwargs_ignored went in w5-python: an unknown keyword is refused; only comments name it)
              "python_dict_data", "python_bunch", "python_class", "split_by", "split_minus", "split_ends",
              "state_family", "python_in", "python_fields", "none_when_result", "result_word", "given_param",
-             "python_nested", "flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result",
+             # ("flatten" went in a80cb52673: no array states it, auc's core takes the rank or refuses it for every
+             # language; the word was still found inside "python_dict_flatten", a live key, now listed itself)
+             "python_nested", "python_dict_flatten", "as_bytes", "as_bytes_text", "none_item_text", "from_result",
              # lane forms-c: the keys added on 2026-12-08 after forms-a / forms-b round 2
              "python_shards", "python_namedtuple", "sklearn_tags", "sklearn_tags_when",
              # lane owed-py (marked by its audit): the old package's return forms and the entry-omitted outputs
