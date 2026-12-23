@@ -5,8 +5,8 @@ function varargout = eigvalsh(varargin)
 %     a: an array (F32/I32/I64/BF16/I8).
 %     b: an array (F32/I32/I64/BF16/I8), optional.
 %     lower: Read the lower triangle of a (True) or the upper one (False) (bool, default true).
-%     overwrite_a: Accepted for SciPy's signature; a is never overwritten (bool, default false).
-%     overwrite_b: Accepted for SciPy's signature; b is never overwritten (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
+%     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (bool, default false).
 %     type: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it (int, default 1).
 %     check_finite: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words (bool, default true).
 %     subset_by_index: (start, end): keep the eigenvalues of indices start to end inclusive, 0-based, ascending; each is read as Python's int() of it (tuple|list|array|None, default null).

@@ -5657,7 +5657,7 @@ func InspectionPartialDependenceGridResolution(v int64) Option {
 // InspectionPartialDependenceCustomValues sets custom_values (dict|None: give a Value, such as Int, Float, Str, Dict or None): Only None is accepted: each feature's grid is built from X. Default: None.
 func InspectionPartialDependenceCustomValues(v Value) Option { return With("custom_values", v) }
 
-// InspectionPartialDependenceMethod sets method: 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute'. One of 'auto', 'brute', 'recursion'. Default: 'auto'.
+// InspectionPartialDependenceMethod sets method: 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, ExtraTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute'. One of 'auto', 'brute', 'recursion'. Default: 'auto'.
 func InspectionPartialDependenceMethod(v string) Option { return With("method", Str(v)) }
 
 // InspectionPartialDependenceKind sets kind: 'average' (the mean response), 'individual' (every row's response) or 'both'. One of 'average', 'individual', 'both'. Default: 'average'.
@@ -6044,10 +6044,10 @@ func LinalgQr(a Array, opts ...Option) (Outputs, error) {
 	return fnLinalgQr.call([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
 
-// LinalgQrOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgQrOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgQrOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
-// LinalgQrLwork sets lwork: Accepted for SciPy's signature, where it is deprecated and no longer read (SciPy 1.18); not read here either. Default: None.
+// LinalgQrLwork sets lwork: The size of LAPACK's workspace in SciPy, deprecated there (SciPy 1.18): the value does not change the result. Default: None.
 func LinalgQrLwork(v int64) Option { return With("lwork", Int(v)) }
 
 // LinalgQrLworkNone sets lwork to None.
@@ -6084,10 +6084,10 @@ func LinalgEighLower(v bool) Option { return With("lower", Bool(v)) }
 // LinalgEighEigvalsOnly sets eigvals_only: Compute only the eigenvalues (w alone is returned); by default the eigenvectors too. Default: False.
 func LinalgEighEigvalsOnly(v bool) Option { return With("eigvals_only", Bool(v)) }
 
-// LinalgEighOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never overwritten. Default: False.
+// LinalgEighOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgEighOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
-// LinalgEighOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never overwritten. Default: False.
+// LinalgEighOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
 func LinalgEighOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
 // LinalgEighType sets type: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it. Default: 1.
@@ -6127,10 +6127,10 @@ func LinalgEigvalsh(a Array, b Array, opts ...Option) (Outputs, error) {
 // LinalgEigvalshLower sets lower: Read the lower triangle of a (True) or the upper one (False). Default: True.
 func LinalgEigvalshLower(v bool) Option { return With("lower", Bool(v)) }
 
-// LinalgEigvalshOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never overwritten. Default: False.
+// LinalgEigvalshOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgEigvalshOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
-// LinalgEigvalshOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never overwritten. Default: False.
+// LinalgEigvalshOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
 func LinalgEigvalshOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
 // LinalgEigvalshType sets type: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it. Default: 1.
@@ -6167,7 +6167,7 @@ func LinalgSvdvals(a Array, opts ...Option) (Outputs, error) {
 	return fnLinalgSvdvals.call([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
 
-// LinalgSvdvalsOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgSvdvalsOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgSvdvalsOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
 // LinalgSvdvalsCheckFinite sets check_finite: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan. Default: True.
@@ -6195,7 +6195,7 @@ func LinalgSvdFullMatrices(v bool) Option { return With("full_matrices", Bool(v)
 // LinalgSvdComputeUv sets compute_uv: Return U and Vh as well as S. Default: True.
 func LinalgSvdComputeUv(v bool) Option { return With("compute_uv", Bool(v)) }
 
-// LinalgSvdOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgSvdOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgSvdOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
 // LinalgSvdCheckFinite sets check_finite: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan. Default: True.
@@ -6310,7 +6310,7 @@ func LinalgLuFactor(a Array, opts ...Option) (Outputs, error) {
 	return fnLinalgLuFactor.call([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
 
-// LinalgLuFactorOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgLuFactorOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgLuFactorOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
 // LinalgLuFactorCheckFinite sets check_finite: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan. Default: True.
@@ -6347,7 +6347,7 @@ func LinalgLuSolveLuAndPivNone() Option { return With("lu_and_piv", None()) }
 // LinalgLuSolveTrans sets trans (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair. Default: 0.
 func LinalgLuSolveTrans(v Value) Option { return With("trans", v) }
 
-// LinalgLuSolveOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never written. Default: False.
+// LinalgLuSolveOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
 func LinalgLuSolveOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
 // LinalgLuSolveCheckFinite sets check_finite: Refuse an infinity or NaN in b before solving (SciPy's asarray_chkfinite of b); False skips the scan. Default: True.
@@ -6381,10 +6381,10 @@ func LinalgSolve(a Array, b Array, opts ...Option) (Outputs, error) {
 // LinalgSolveLower sets lower: With assume_a 'sym', 'her' or 'pos': read a's lower triangle; the default reads the upper one (ignored otherwise, as SciPy's). Default: False.
 func LinalgSolveLower(v bool) Option { return With("lower", Bool(v)) }
 
-// LinalgSolveOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgSolveOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgSolveOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
-// LinalgSolveOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never written. Default: False.
+// LinalgSolveOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
 func LinalgSolveOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
 // LinalgSolveCheckFinite sets check_finite: Refuse an infinity or NaN in a or b before solving; with False such inputs give NaN. Default: True.
@@ -6427,10 +6427,10 @@ func LinalgLstsqCond(v float64) Option { return With("cond", Float(v)) }
 // LinalgLstsqCondNone sets cond to None.
 func LinalgLstsqCondNone() Option { return With("cond", None()) }
 
-// LinalgLstsqOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgLstsqOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgLstsqOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
-// LinalgLstsqOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never written. Default: False.
+// LinalgLstsqOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
 func LinalgLstsqOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
 // LinalgLstsqCheckFinite sets check_finite: Refuse an infinity or NaN in a or b before solving; False skips the scan. Default: True.
@@ -6473,7 +6473,7 @@ func LinalgSolveTriangularLower(v bool) Option { return With("lower", Bool(v)) }
 // LinalgSolveTriangularUnitDiagonal sets unit_diagonal: Take a's diagonal as ones; it is not read. Default: False.
 func LinalgSolveTriangularUnitDiagonal(v bool) Option { return With("unit_diagonal", Bool(v)) }
 
-// LinalgSolveTriangularOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never written (x is a new array). Default: False.
+// LinalgSolveTriangularOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array). Default: False.
 func LinalgSolveTriangularOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
 // LinalgSolveTriangularCheckFinite sets check_finite: Refuse an infinity or NaN in a or b before solving; False skips the check, as SciPy's does (a NaN propagates into x). Default: True.
@@ -6498,7 +6498,7 @@ func LinalgCholesky(a Array, opts ...Option) (Outputs, error) {
 // LinalgCholeskyLower sets lower: Answer the lower factor L (a = L L^T) from a's lower triangle; the default answers U (a = U^T U) from the upper one. Default: False.
 func LinalgCholeskyLower(v bool) Option { return With("lower", Bool(v)) }
 
-// LinalgCholeskyOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgCholeskyOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgCholeskyOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
 // LinalgCholeskyCheckFinite sets check_finite: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (a NaN that reaches a pivot is then the not-positive-definite LinAlgError, and a NaN in the answer stays NaN). Default: True.
@@ -6523,7 +6523,7 @@ func LinalgChoFactor(a Array, opts ...Option) (Outputs, error) {
 // LinalgChoFactorLower sets lower: Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U). Default: False.
 func LinalgChoFactorLower(v bool) Option { return With("lower", Bool(v)) }
 
-// LinalgChoFactorOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgChoFactorOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgChoFactorOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
 // LinalgChoFactorCheckFinite sets check_finite: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does. Default: True.
@@ -6548,7 +6548,7 @@ func LinalgChoSolve(c Array, b Array, opts ...Option) (Outputs, error) {
 // LinalgChoSolveLower sets lower: cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower). Default: False.
 func LinalgChoSolveLower(v bool) Option { return With("lower", Bool(v)) }
 
-// LinalgChoSolveOverwriteB sets overwrite_b: Accepted for SciPy's signature; b is never written (x is a new array). Default: False.
+// LinalgChoSolveOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array). Default: False.
 func LinalgChoSolveOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
 
 // LinalgChoSolveCheckFinite sets check_finite: Refuse an infinity or NaN in b or c before solving; False skips the check, as SciPy's does (a NaN propagates into x). Default: True.
@@ -6604,7 +6604,7 @@ func LinalgInv(a Array, opts ...Option) (Outputs, error) {
 	return fnLinalgInv.call([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
 
-// LinalgInvOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgInvOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgInvOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
 // LinalgInvCheckFinite sets check_finite: Refuse an infinity or NaN in a before factoring; with False such an a gives NaN. Default: True.
@@ -6641,7 +6641,7 @@ func LinalgDet(a Array, opts ...Option) (Outputs, error) {
 	return fnLinalgDet.call([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
 
-// LinalgDetOverwriteA sets overwrite_a: Accepted for SciPy's signature; a is never written. Default: False.
+// LinalgDetOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
 func LinalgDetOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
 
 // LinalgDetCheckFinite sets check_finite: Refuse an infinity or NaN in a before factoring; with False such an a gives NaN. Default: True.
@@ -6765,6 +6765,217 @@ func LinalgOrthogonalProcrustesDevice(v string) Option { return With("device", S
 
 // LinalgOrthogonalProcrustesDeviceNone sets device to None.
 func LinalgOrthogonalProcrustesDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgEig = &function{path: "linalg.eig"}
+
+// LinalgEig is linalg.eig: Solve the eigenvalue problem of a general real square matrix, or the generalized problem of two (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * b @ vr[:, i] (b the identity when it is not given); with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * b.T @ vl[:, i]. b may be singular: an eigenvalue at infinity is inf, and NaN where a and b are singular together. The result is (w, vr), (w, vl, vr), (w, vl) or w alone, as left and right ask. The vectors are float32 when every eigenvalue of the call is real, complex64 otherwise. a may be a stack (..., M, M), solved matrix by matrix. homogeneous_eigvals=True gives w as (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta), w[i] = alpha[i] / beta[i]. The matrix is balanced by powers of two, reduced to Hessenberg form by Householder reflections and brought to real Schur form by the double-shift QR iteration; with b the QZ iteration works on both matrices, and b is never inverted. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are complex64 and float32 (float64 input is converted once); the eigenvalues come in the order of the Schur form's diagonal (a complex pair together, the one with positive imaginary part first), which may differ from LAPACK's; each eigenvector's phase is fixed (its entry of largest magnitude, the first on a tie, is real and positive); the scale of a pair (alpha, beta) may differ from LAPACK's (beta is never negative); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is w = [1 + 2i, 1 - 2i], vr = [[0.8944272, 0.8944272], [-0.4472136i, 0.4472136i]].
+// Its arrays: a (F32); b (F32, nil: not given).
+// Its options: LinalgEigLeft, LinalgEigRight, LinalgEigOverwriteA, LinalgEigOverwriteB, LinalgEigCheckFinite, LinalgEigHomogeneousEigvals, LinalgEigDevice.
+// It returns the function's outputs by name: w (data), vl (data), vr (data).
+func LinalgEig(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgEig.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgEigLeft sets left: Compute and return the left eigenvectors. Default: False.
+func LinalgEigLeft(v bool) Option { return With("left", Bool(v)) }
+
+// LinalgEigRight sets right: Compute and return the right eigenvectors. Default: True.
+func LinalgEigRight(v bool) Option { return With("right", Bool(v)) }
+
+// LinalgEigOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
+func LinalgEigOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgEigOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
+func LinalgEigOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
+
+// LinalgEigCheckFinite sets check_finite: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it. Default: True.
+func LinalgEigCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgEigHomogeneousEigvals sets homogeneous_eigvals: Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones. Default: False.
+func LinalgEigHomogeneousEigvals(v bool) Option { return With("homogeneous_eigvals", Bool(v)) }
+
+// LinalgEigDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgEigDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgEigDeviceNone sets device to None.
+func LinalgEigDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgEigvals = &function{path: "linalg.eigvals"}
+
+// LinalgEigvals is linalg.eigvals: Compute the eigenvalues of a general real square matrix, or of the generalized problem a x = w b x (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed. a may be a stack (..., M, M), with b of the same shape; b may be singular, and an eigenvalue at infinity is inf. homogeneous_eigvals=True gives (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta). The eigenvalues are complex64, in the order of the real Schur form's diagonal (a complex pair together, the one with positive imaginary part first), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is complex64 (float64 input is converted once) and the order may differ from LAPACK's, as may the scale of a pair (alpha, beta); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eigvals([[0, -1], [1, 0]]) is [i, -i].
+// Its arrays: a (F32); b (F32, nil: not given).
+// Its options: LinalgEigvalsOverwriteA, LinalgEigvalsOverwriteB, LinalgEigvalsCheckFinite, LinalgEigvalsHomogeneousEigvals, LinalgEigvalsDevice.
+// It returns the function's outputs by name: w (data).
+func LinalgEigvals(a Array, b Array, opts ...Option) (Outputs, error) {
+	return fnLinalgEigvals.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+}
+
+// LinalgEigvalsOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
+func LinalgEigvalsOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgEigvalsOverwriteB sets overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written. Default: False.
+func LinalgEigvalsOverwriteB(v bool) Option { return With("overwrite_b", Bool(v)) }
+
+// LinalgEigvalsCheckFinite sets check_finite: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it. Default: True.
+func LinalgEigvalsCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgEigvalsHomogeneousEigvals sets homogeneous_eigvals: Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones. Default: False.
+func LinalgEigvalsHomogeneousEigvals(v bool) Option { return With("homogeneous_eigvals", Bool(v)) }
+
+// LinalgEigvalsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgEigvalsDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgEigvalsDeviceNone sets device to None.
+func LinalgEigvalsDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgSchur = &function{path: "linalg.schur"}
+
+// LinalgSchur is linalg.schur: Compute the Schur decomposition a = Z T Z^H of a real square matrix (scipy.linalg.schur). output='real' (the default): Z orthogonal, T quasi-upper triangular, with a 1 x 1 diagonal block for each real eigenvalue and a 2 x 2 block, its two diagonal entries equal and its off-diagonal entries of opposite signs, for each complex pair. output='complex': Z unitary and T upper triangular, both complex64, the eigenvalues on T's diagonal. sort moves the eigenvalues that meet a condition to the top of the diagonal, and the result is then (T, Z, sdim), sdim their number: the first sdim columns of Z span their invariant subspace. a may be a stack (..., M, M), decomposed matrix by matrix; an empty a gives empty T and Z. The matrix is reduced to Hessenberg form by Householder reflections and iterated on by the double-shift QR method, every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once); the order of the diagonal blocks and the signs or phases of Z's columns may differ from LAPACK's; the complex form is the real one with each 2 x 2 block made triangular (the eigenvalue with positive imaginary part first); sort takes one of the four named conditions, not a function; overwrite_a and lwork do not change the result, and a is never written. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN; LinAlgError if the iteration does not converge, or if two eigenvalues are too close to be exchanged by sort. Example: schur([[1, -5], [1, 3]]) is T = [[2, -5.236068], [0.763932, 2]], Z = [[0.973249, 0.2297529], [-0.2297529, 0.973249]], the eigenvalues 2 + 2i and 2 - 2i.
+// Its arrays: a (F32).
+// Its options: LinalgSchurOutput, LinalgSchurLwork, LinalgSchurOverwriteA, LinalgSchurSort, LinalgSchurCheckFinite, LinalgSchurDevice.
+// It returns the function's outputs by name: T (data), Z (data), sdim (data).
+func LinalgSchur(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgSchur.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// LinalgSchurOutput sets output: 'real' (or 'r'): the real quasi-triangular form. 'complex' (or 'c'): the complex triangular form. One of 'real', 'r', 'complex', 'c'. Default: 'real'.
+func LinalgSchurOutput(v string) Option { return With("output", Str(v)) }
+
+// LinalgSchurLwork sets lwork: The size of LAPACK's workspace in SciPy, a hint for speed: the value does not change the result. Default: None.
+func LinalgSchurLwork(v int64) Option { return With("lwork", Int(v)) }
+
+// LinalgSchurLworkNone sets lwork to None.
+func LinalgSchurLworkNone() Option { return With("lwork", None()) }
+
+// LinalgSchurOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
+func LinalgSchurOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgSchurSort sets sort: The eigenvalues moved to the top of the diagonal: 'lhp' the left half plane (real part < 0), 'rhp' the right half plane (real part >= 0), 'iuc' inside the unit circle (magnitude <= 1), 'ouc' outside it (magnitude > 1). None: no reordering, and no sdim. One of 'lhp', 'rhp', 'iuc', 'ouc'. Default: None.
+func LinalgSchurSort(v string) Option { return With("sort", Str(v)) }
+
+// LinalgSchurSortNone sets sort to None.
+func LinalgSchurSortNone() Option { return With("sort", None()) }
+
+// LinalgSchurCheckFinite sets check_finite: Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it. Default: True.
+func LinalgSchurCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgSchurDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgSchurDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgSchurDeviceNone sets device to None.
+func LinalgSchurDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgHessenberg = &function{path: "linalg.hessenberg"}
+
+// LinalgHessenberg is linalg.hessenberg: Compute the Hessenberg form of a real square matrix (scipy.linalg.hessenberg): a = Q H Q^T with Q orthogonal and H zero below its first subdiagonal. H alone is returned, or (H, Q) with calc_q=True. a may be a stack (..., M, M), reduced matrix by matrix; an empty a gives empty arrays; a matrix of order 1 or 2 is its own Hessenberg form, with Q the identity. The reduction is LAPACK's Householder one with its signs (each reflector's beta has the sign opposite to its first entry), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN. Example: hessenberg([[1, 2, 3], [3, 4, 5], [4, 6, 8]]) is [[1, -3.6, 0.2], [-5, 11.84, 0.12], [0, -0.88, 0.16]].
+// Its arrays: a (F32).
+// Its options: LinalgHessenbergCalcQ, LinalgHessenbergOverwriteA, LinalgHessenbergCheckFinite, LinalgHessenbergDevice.
+// It returns the function's outputs by name: H (data), Q (data).
+func LinalgHessenberg(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgHessenberg.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// LinalgHessenbergCalcQ sets calc_q: Also compute and return the orthogonal factor Q. Default: False.
+func LinalgHessenbergCalcQ(v bool) Option { return With("calc_q", Bool(v)) }
+
+// LinalgHessenbergOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
+func LinalgHessenbergOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgHessenbergCheckFinite sets check_finite: Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words. Default: True.
+func LinalgHessenbergCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgHessenbergDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgHessenbergDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgHessenbergDeviceNone sets device to None.
+func LinalgHessenbergDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgLu = &function{path: "linalg.lu"}
+
+// LinalgLu is linalg.lu: Compute the LU decomposition a = P L U of a matrix with partial pivoting (scipy.linalg.lu): P a permutation, L (M, K) lower triangular or trapezoidal with a unit diagonal, U (K, N) upper triangular or trapezoidal, K = min(M, N). The result is (p, l, u); with p_indices=True p is the int32 row numbers instead of the matrix, a = l[p, :] @ u; with permute_l=True the result is (l, u), l already permuted, a = l @ u. a may be a stack (..., M, N), factored matrix by matrix; an a holding no element gives empty arrays, as SciPy's. The pivot of each step is the largest entry of its column, the lowest row on a tie, and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. A square matrix has linalg.lu_factor's factors. Differences from SciPy: the factors are float32 (float64 input is converted once); overwrite_a never writes a; the row numbers are int32 for a 1 x 1 matrix too. Raises ValueError for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: lu([[1, 2], [4, 4], [2, 6]], p_indices=True) is p = [2, 0, 1], l = [[1, 0], [0.5, 1], [0.25, 0.25]], u = [[4, 4], [0, 4]].
+// Its arrays: a (F32).
+// Its options: LinalgLuPermuteL, LinalgLuOverwriteA, LinalgLuCheckFinite, LinalgLuPIndices, LinalgLuNumericMode, LinalgLuDevice.
+// It returns the function's outputs by name: p (data), l (data), u (data).
+func LinalgLu(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgLu.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// LinalgLuPermuteL sets permute_l: Return l with its rows permuted (P L) and no p. Default: False.
+func LinalgLuPermuteL(v bool) Option { return With("permute_l", Bool(v)) }
+
+// LinalgLuOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written. Default: False.
+func LinalgLuOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgLuCheckFinite sets check_finite: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan. Default: True.
+func LinalgLuCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgLuPIndices sets p_indices: Return p as row numbers, not as a matrix (not read with permute_l, which returns no p). Default: False.
+func LinalgLuPIndices(v bool) Option { return With("p_indices", Bool(v)) }
+
+// LinalgLuNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
+func LinalgLuNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+
+// LinalgLuNumericModeNone sets numeric_mode to None.
+func LinalgLuNumericModeNone() Option { return With("numeric_mode", None()) }
+
+// LinalgLuDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgLuDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgLuDeviceNone sets device to None.
+func LinalgLuDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgNullSpace = &function{path: "linalg.null_space"}
+
+// LinalgNullSpace is linalg.null_space: Compute an orthonormal basis of the null space of a matrix (scipy.linalg.null_space): the columns of Q, (N, K), are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N minus the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype; overwrite_a never writes A; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or (with check_finite) for an infinity or NaN. Example: null_space([[1, 2], [2, 4]]) is [[0.8944272], [-0.4472136]].
+// Its arrays: a (F32).
+// Its options: LinalgNullSpaceRcond, LinalgNullSpaceOverwriteA, LinalgNullSpaceCheckFinite, LinalgNullSpaceLapackDriver, LinalgNullSpaceDevice.
+// It returns the function's outputs by name: Q (data).
+func LinalgNullSpace(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgNullSpace.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// LinalgNullSpaceRcond sets rcond: Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon. Default: None.
+func LinalgNullSpaceRcond(v float64) Option { return With("rcond", Float(v)) }
+
+// LinalgNullSpaceRcondNone sets rcond to None.
+func LinalgNullSpaceRcondNone() Option { return With("rcond", None()) }
+
+// LinalgNullSpaceOverwriteA sets overwrite_a: A hint for speed in SciPy: the value does not change the result, and A is never written. Default: False.
+func LinalgNullSpaceOverwriteA(v bool) Option { return With("overwrite_a", Bool(v)) }
+
+// LinalgNullSpaceCheckFinite sets check_finite: Refuse an infinity or NaN in A before factoring; False skips the check, as SciPy's does. Default: True.
+func LinalgNullSpaceCheckFinite(v bool) Option { return With("check_finite", Bool(v)) }
+
+// LinalgNullSpaceLapackDriver sets lapack_driver: 'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here). One of 'gesdd', 'gesvd'. Default: 'gesdd'.
+func LinalgNullSpaceLapackDriver(v string) Option { return With("lapack_driver", Str(v)) }
+
+// LinalgNullSpaceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgNullSpaceDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgNullSpaceDeviceNone sets device to None.
+func LinalgNullSpaceDeviceNone() Option { return With("device", None()) }
+
+var fnLinalgOrth = &function{path: "linalg.orth"}
+
+// LinalgOrth is linalg.orth: Compute an orthonormal basis of the range of a matrix (scipy.linalg.orth): the columns of Q, (M, K), are the left singular vectors of A whose singular values are above rcond * max(s) (linalg.svd's), in the order of the singular values, K the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or for an infinity or NaN. Example: orth([[2, 0, 0], [0, 5, 0]]) is [[0, 1], [1, 0]].
+// Its arrays: a (F32).
+// Its options: LinalgOrthRcond, LinalgOrthDevice.
+// It returns the function's outputs by name: Q (data).
+func LinalgOrth(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgOrth.call([]fnArray{{"A", a, rankAsGiven}}, opts)
+}
+
+// LinalgOrthRcond sets rcond: Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon. Default: None.
+func LinalgOrthRcond(v float64) Option { return With("rcond", Float(v)) }
+
+// LinalgOrthRcondNone sets rcond to None.
+func LinalgOrthRcondNone() Option { return With("rcond", None()) }
+
+// LinalgOrthDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
+func LinalgOrthDevice(v string) Option { return With("device", Str(v)) }
+
+// LinalgOrthDeviceNone sets device to None.
+func LinalgOrthDeviceNone() Option { return With("device", None()) }
 
 var fnLinearModelRidgeRegression = &function{path: "linear_model.ridge_regression"}
 
@@ -11566,7 +11777,7 @@ var fnModelSelectionTrainTestSplit = &function{path: "model_selection.train_test
 func ModelSelectionTrainTestSplit(arrays []Array, stratify Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 2)
 	arrays_ = appendList(arrays_, "arrays", arrays, rank1or2)
-	arrays_ = append(arrays_, fnArray{"stratify", stratify, 1})
+	arrays_ = append(arrays_, fnArray{"stratify", stratify, rank1or2})
 	return fnModelSelectionTrainTestSplit.call(arrays_, opts)
 }
 
@@ -12926,7 +13137,7 @@ func NeuralopsDeeponetBackwardDeviceNone() Option { return With("device", None()
 
 var fnExportersOnnxWrite = &function{path: "exporters.onnx.write"}
 
-// ExportersOnnxWrite is exporters.onnx.write: Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+// ExportersOnnxWrite is exporters.onnx.write: Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier and ExtraTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
 // Its options: ExportersOnnxWriteEstimator, ExportersOnnxWritePath.
 // It returns the function's outputs by name: length (scalar).
 func ExportersOnnxWrite(opts ...Option) (Outputs, error) {

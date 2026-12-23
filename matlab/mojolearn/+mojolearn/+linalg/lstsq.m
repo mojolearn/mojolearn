@@ -5,8 +5,8 @@ function varargout = lstsq(varargin)
 %     a: an array (F32).
 %     b: an array (F32).
 %     cond: Cutoff for small singular values: those at or below cond * s.max() are zero; None is float32's epsilon (float|None, default null).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
-%     overwrite_b: Accepted for SciPy's signature; b is never written (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
+%     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a or b before solving; False skips the scan (bool, default true).
 %     lapack_driver: None or 'gelsd' (SciPy's default): the SVD of a. SciPy's other drivers, 'gelsy' and 'gelss', are refused in words: this library has the SVD method only (str|None, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

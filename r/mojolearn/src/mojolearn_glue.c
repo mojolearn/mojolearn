@@ -2890,10 +2890,21 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             adata[i] = ml_table(data, &trows, &tcols, &tdtype);
             adtypes[i] = tdtype;
         } else if (!strcmp(form, "text")) {
-            if (TYPEOF(data) != STRSXP || aranks[i] != 1) Rf_error("mojolearn: %s: a text array is a character vector", akeys[i]);
-            int64_t count = 0;
-            adata[i] = ml_text(data, &count, NULL);
+            if (TYPEOF(data) != STRSXP || (aranks[i] != 1 && aranks[i] != 2)) {
+                Rf_error("mojolearn: %s: a text array is a character vector or matrix", akeys[i]);
+            }
+            int64_t count = 0, nbytes = 0;
+            adata[i] = ml_text(data, &count, &nbytes);
             adtypes[i] = MOJOLEARN_DTYPE_TEXT;
+            if (aranks[i] == 2) {
+                /* a character MATRIX (the labels of several outputs, one column each) DESCRIBED, with its extents and its
+                 * byte count, in R's column-major order: a plain TEXT array of rank 2 is [values, bytes]. The core
+                 * refuses it for an array of one axis of texts */
+                mojolearn_strided *st = ml_strided(adata[i], MOJOLEARN_DTYPE_TEXT, 0, 2, extents, 1, 1);
+                st->count = nbytes;
+                adata[i] = (const void *)st;
+                adtypes[i] = MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT | layout;
+            }
         } else if (!strcmp(form, "int64")) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
             /* (described as R holds it, column-major: lane last-g2, the dense pointer deleted) */

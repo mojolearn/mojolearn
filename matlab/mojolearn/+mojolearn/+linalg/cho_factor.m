@@ -4,7 +4,7 @@ function varargout = cho_factor(varargin)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).
 %     lower: Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U) (bool, default false).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: c, lower

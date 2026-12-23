@@ -3,8 +3,8 @@ function varargout = qr(varargin)
 %   [Q, R] = mojolearn.linalg.qr(a, overwrite_a, lwork, mode, pivoting, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/I32/I64/BF16/I8).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
-%     lwork: Accepted for SciPy's signature, where it is deprecated and no longer read (SciPy 1.18); not read here either (int|None, default null).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
+%     lwork: The size of LAPACK's workspace in SciPy, deprecated there (SciPy 1.18): the value does not change the result (int|None, default null).
 %     mode: 'full' (Q (M, M), R (M, N)), 'qr' (the same), 'economic' (Q (M, K), R (K, N)), 'r' ((R,), R (M, N)) or 'raw' (((qr, tau), R)) (str, default "full").
 %     pivoting: False: no column pivoting. The column-pivoted factorization is refused (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan (bool, default true).

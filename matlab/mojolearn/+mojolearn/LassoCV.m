@@ -9,7 +9,7 @@ classdef LassoCV < mojolearn.Model
 %     eps: The length of the path: alpha_min / alpha_max (float, default 0.001).
 %     alphas: The number of alphas on the path, or the alphas themselves (int|array|None, default 100).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
-%     precompute: Accepted for scikit-learn compatibility; ignored (bool|str, default "auto").
+%     precompute: True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows (bool|str, default "auto").
 %     max_iter: Maximum number of coordinate-descent epochs per alpha (int, default 1000).
 %     tol: The stopping tolerance (float, default 0.0001).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).

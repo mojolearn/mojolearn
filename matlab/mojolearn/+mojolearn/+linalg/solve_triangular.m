@@ -7,7 +7,7 @@ function varargout = solve_triangular(varargin)
 %     trans: The system: 0 or 'N' a x = b; 1 or 'T' a^T x = b; 2 or 'C' a^H x = b (a^T x = b for a real a) (int|str, default 0).
 %     lower: Read a's lower triangle; the default reads the upper one (bool, default false).
 %     unit_diagonal: Take a's diagonal as ones; it is not read (bool, default false).
-%     overwrite_b: Accepted for SciPy's signature; b is never written (x is a new array) (bool, default false).
+%     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array) (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a or b before solving; False skips the check, as SciPy's does (a NaN propagates into x) (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: x

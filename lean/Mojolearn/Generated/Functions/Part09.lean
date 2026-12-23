@@ -5,63 +5,95 @@
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
 
+namespace Mojolearn.Stats.F
+
+/-- Expected value of x over [lb, ub] under the F distribution, as scipy.stats.f.expect with its default function (x itself): the integral of x pdf(x); with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is log(2) - 1/2 = 0.1931471805599453. Arrays: `dfn` (F64/F32), `dfd` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.f.expect`; returns its output. -/
+def expect (dfn : NDArray) (dfd : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 720 "stats.f.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("dfn", (Option.some dfn)), ("dfd", (Option.some dfd))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+
+/-- Random draws from the F distribution, float64, with the arguments of scipy.stats.f.rvs(dfn, dfd, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.f.rvs(2.0, 10.0, size=3, random_state=0) gives three draws. Arrays: `dfn` (F64/F32), `dfd` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.f.rvs`; returns its output. -/
+def rvs (dfn : NDArray) (dfd : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 721 "stats.f.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("dfn", (Option.some dfn)), ("dfd", (Option.some dfd))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+
+end Mojolearn.Stats.F
+
 namespace Mojolearn.Stats.Gamma
+
+/-- Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577. Arrays: `x` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.cdf`; returns its output. -/
+def cdf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 722 "stats.gamma.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Survival function (1 - cdf) of the gamma distribution, as scipy.stats.gamma.sf(x, a, loc=0, scale=1): gammaincc(a, z) computed directly. Example: stats.gamma.sf(1.0, 1.0) is exp(-1) = 0.36787944117144233. Arrays: `x` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.sf`; returns its output. -/
+def sf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 723 "stats.gamma.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the cumulative distribution function of the gamma distribution, as scipy.stats.gamma.logcdf(x, a, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it (-inf below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logcdf(log(4/3), 1.0) is log(0.25). Arrays: `x` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.logcdf`; returns its output. -/
+def logcdf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 724 "stats.gamma.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Logarithm of the survival function of the gamma distribution, as scipy.stats.gamma.logsf(x, a, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it (0 below the support), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.logsf(3.0, 1.0) is -3. Arrays: `x` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.logsf`; returns its output. -/
+def logsf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 725 "stats.gamma.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+
+/-- Percent point function (inverse of cdf) of the gamma distribution, as scipy.stats.gamma.ppf(q, a, loc=0, scale=1): loc + scale gammaincinv(a, q); loc and +inf at q = 0 and 1. Example: stats.gamma.ppf(0.5, 1.0) is log 2 = 0.6931471805599453. Arrays: `q` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.ppf`; returns its output. -/
+def ppf (q : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 726 "stats.gamma.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function of the gamma distribution, as scipy.stats.gamma.isf(q, a, loc=0, scale=1): loc + scale gammainccinv(a, q), solved on the upper tail directly. Example: stats.gamma.isf(0.5, 1.0) is log 2 = 0.6931471805599453. Arrays: `q` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.isf`; returns its output. -/
 def isf (q : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 720 "stats.gamma.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 727 "stats.gamma.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Probability density function of the gamma distribution, as scipy.stats.gamma.pdf(x, a, loc=0, scale=1): z^(a-1) e^(-z) / (Gamma(a) scale), z = (x - loc) / scale; at z = 0, +inf for a < 1, 1 / scale for a = 1, 0 above. Example: stats.gamma.pdf(1.0, 1.0) is exp(-1) = 0.36787944117144233. Arrays: `x` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.pdf`; returns its output. -/
 def pdf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 721 "stats.gamma.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 728 "stats.gamma.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Log of the probability density function of the gamma distribution, as scipy.stats.gamma.logpdf(x, a, loc=0, scale=1), the prefix in its Stirling form for large a. Example: stats.gamma.logpdf(1.0, 1.0) is -1.0. Arrays: `x` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 722 "stats.gamma.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 729 "stats.gamma.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the gamma distribution, as scipy.stats.gamma.mean(a, loc=0, scale=1): loc + scale a, elementwise over the broadcast of a, loc and scale, float64. The same bits on every device. Example: stats.gamma.mean(2.0, scale=2.0) is 4.0. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.mean`; returns its output. -/
 def mean (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 723 "stats.gamma.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 730 "stats.gamma.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the gamma distribution, as scipy.stats.gamma.var(a, loc=0, scale=1): scale squared times a. Example: stats.gamma.var(2.0, scale=2.0) is 8.0. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.var`; returns its output. -/
 def var (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 724 "stats.gamma.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 731 "stats.gamma.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the gamma distribution, as scipy.stats.gamma.std(a, loc=0, scale=1): scale sqrt(a). Example: stats.gamma.std(4.0) is 2.0. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.std`; returns its output. -/
 def std (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 725 "stats.gamma.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 732 "stats.gamma.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of the gamma distribution, as scipy.stats.gamma.median(a, loc=0, scale=1): ppf(0.5). Example: stats.gamma.median(1.0) is log(2) = 0.6931471805599453. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.median`; returns its output. -/
 def median (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 726 "stats.gamma.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 733 "stats.gamma.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of the gamma distribution, as scipy.stats.gamma.support(a, loc=0, scale=1): loc and +inf (NaN where a or scale is not positive). Example: stats.gamma.support(2.0) is (0.0, inf). Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 727 "stats.gamma.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 734 "stats.gamma.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of the gamma distribution, as scipy.stats.gamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.gamma.interval(0.5, 1.0) is (log(4 / 3), log(4)). Arrays: `confidence` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 728 "stats.gamma.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 735 "stats.gamma.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of the gamma distribution by letter, as scipy.stats.gamma.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.gamma.stats(4.0, moments='mvsk') is (4.0, 4.0, 1.0, 1.5). Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 729 "stats.gamma.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 736 "stats.gamma.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 /-- Non-central moment of the gamma distribution, as scipy.stats.gamma.moment(order, a, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.gamma.moment(3, 1.0) is 3! = 6.0. Arrays: `order` (F64/F32), `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.moment`; returns its output. -/
 def moment (order : NDArray) (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 730 "stats.gamma.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 737 "stats.gamma.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Differential entropy of the gamma distribution, as scipy.stats.gamma.entropy(a, loc=0, scale=1). Example: stats.gamma.entropy(1.0) is 1.0. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.entropy`; returns its output. -/
 def entropy (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 731 "stats.gamma.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 738 "stats.gamma.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Expected value of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.gamma.expect`; returns its output. -/
 def expect (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 732 "stats.gamma.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+  Runtime.function 739 "stats.gamma.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
 /-- Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws. Arrays: `a` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.gamma.rvs`; returns its output. -/
 def rvs (a : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 733 "stats.gamma.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 740 "stats.gamma.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
 
 end Mojolearn.Stats.Gamma
 
@@ -69,79 +101,79 @@ namespace Mojolearn.Stats.Norm
 
 /-- Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.cdf`; returns its output. -/
 def cdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 734 "stats.norm.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 741 "stats.norm.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as Phi(-(x - loc) / scale) so an upper tail keeps its digits. Example: stats.norm.sf(1.959963984540054) is 0.025. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.sf`; returns its output. -/
 def sf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 735 "stats.norm.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 742 "stats.norm.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the cumulative distribution function of the normal distribution, as scipy.stats.norm.logcdf(x, loc=0, scale=1): log_ndtr((x - loc) / scale), so a far lower tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is log(0.5). Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 736 "stats.norm.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 743 "stats.norm.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1): log_ndtr(-(x - loc) / scale), so a far upper tail keeps its digits, elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logsf(0.0) is log(0.5). Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.logsf`; returns its output. -/
 def logsf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 737 "stats.norm.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 744 "stats.norm.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (inverse of cdf) of the normal distribution, as scipy.stats.norm.ppf(q, loc=0, scale=1): loc + scale Phi^-1(q); -inf and +inf at q = 0 and 1, NaN outside [0, 1]. Example: stats.norm.ppf(0.975) is 1.959963984540054. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.ppf`; returns its output. -/
 def ppf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 738 "stats.norm.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 745 "stats.norm.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function (inverse of sf) of the normal distribution, as scipy.stats.norm.isf(q, loc=0, scale=1): loc - scale Phi^-1(q), the complement 1 - q never formed. Example: stats.norm.isf(0.025) is 1.959963984540054. Arrays: `q` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.isf`; returns its output. -/
 def isf (q : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 739 "stats.norm.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 746 "stats.norm.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Probability density function of the normal distribution, as scipy.stats.norm.pdf(x, loc=0, scale=1): exp(-z^2/2) / (sqrt(2 pi) scale), z = (x - loc) / scale. Example: stats.norm.pdf(0.0) is 0.3989422804014327. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.pdf`; returns its output. -/
 def pdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 740 "stats.norm.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 747 "stats.norm.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727. Arrays: `x` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 741 "stats.norm.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 748 "stats.norm.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of the normal distribution, as scipy.stats.norm.mean(loc=0, scale=1): loc, elementwise over the broadcast of loc and scale, float64. The same bits on every device. Example: stats.norm.mean(1.0, 2.0) is 1.0. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.mean`; returns its output. -/
 def mean (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 742 "stats.norm.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 749 "stats.norm.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of the normal distribution, as scipy.stats.norm.var(loc=0, scale=1): scale squared, elementwise over the broadcast of loc and scale. Example: stats.norm.var(1.0, 2.0) is 4.0. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.var`; returns its output. -/
 def var (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 743 "stats.norm.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 750 "stats.norm.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.std`; returns its output. -/
 def std (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 744 "stats.norm.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 751 "stats.norm.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of the normal distribution, as scipy.stats.norm.median(loc=0, scale=1): ppf(0.5), which is loc. Example: stats.norm.median(1.0, 2.0) is 1.0. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.median`; returns its output. -/
 def median (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 745 "stats.norm.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 752 "stats.norm.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of the normal distribution, as scipy.stats.norm.support(loc=0, scale=1): -inf and +inf (NaN where scale is not positive). Example: stats.norm.support() is (-inf, inf). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 746 "stats.norm.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 753 "stats.norm.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of the normal distribution, as scipy.stats.norm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.norm.interval(0.95) is (-1.959963984540054, 1.959963984540054). Arrays: `confidence` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 747 "stats.norm.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 754 "stats.norm.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of the normal distribution by letter, as scipy.stats.norm.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.norm.stats(1.0, 2.0, 'mvsk') is (1.0, 4.0, 0.0, 0.0). Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 748 "stats.norm.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 755 "stats.norm.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 /-- Non-central moment of the normal distribution, as scipy.stats.norm.moment(order, loc=0, scale=1): the mean of x to the power order, in closed form. Example: stats.norm.moment(3, 1.0, 2.0) is 1 + 3 * 4 = 13.0. Arrays: `order` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.moment`; returns its output. -/
 def moment (order : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 749 "stats.norm.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 756 "stats.norm.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Differential entropy of the normal distribution, as scipy.stats.norm.entropy(loc=0, scale=1): (log(2 pi) + 1) / 2 + log(scale). Example: stats.norm.entropy() is 1.4189385332046727. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.entropy`; returns its output. -/
 def entropy (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 750 "stats.norm.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 757 "stats.norm.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.norm.expect`; returns its output. -/
 def expect (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 751 "stats.norm.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+  Runtime.function 758 "stats.norm.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
 /-- Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.norm.rvs(size=3, random_state=0) gives three draws. Arrays: `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.norm.rvs`; returns its output. -/
 def rvs (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 752 "stats.norm.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 759 "stats.norm.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
 
 end Mojolearn.Stats.Norm
 
@@ -149,11 +181,11 @@ namespace Mojolearn.Stats
 
 /-- Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`. Arrays: `data` (a list of arrays, F32), `bootstrapResult` (F32, optional). Python's `stats.bootstrap`; returns its output (several: `Value.fields` by name: confidence_interval, bootstrap_distribution, standard_error, point_estimate, sorted_distribution, order_low, order_high). -/
 def bootstrap (data : Array NDArray) (statistic : Arg) (nResamples : Arg := .unset) (batch : Arg := .unset) (vectorized : Arg := .unset) (paired : Arg := .unset) (axis : Arg := .unset) (confidenceLevel : Arg := .unset) (alternative : Arg := .unset) (method : Arg := .unset) (bootstrapResult : Option NDArray := Option.none) (rng : Arg := .unset) (randomState : Arg := .unset) (qOrProp : Arg := .unset) (rFirst : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 753 "stats.bootstrap" (Runtime.pushOptionalArray (#[]) "bootstrap_result" bootstrapResult ++ data.map (fun a => ("data", Option.some a))) (Runtime.given #[("statistic", statistic), ("n_resamples", nResamples), ("batch", batch), ("vectorized", vectorized), ("paired", paired), ("axis", axis), ("confidence_level", confidenceLevel), ("alternative", alternative), ("method", method), ("rng", rng), ("random_state", randomState), ("q_or_prop", qOrProp), ("r_first", rFirst), ("numeric_mode", numericMode), ("device", device), ("devices", devices)] kwargs)
+  Runtime.function 760 "stats.bootstrap" (Runtime.pushOptionalArray (#[]) "bootstrap_result" bootstrapResult ++ data.map (fun a => ("data", Option.some a))) (Runtime.given #[("statistic", statistic), ("n_resamples", nResamples), ("batch", batch), ("vectorized", vectorized), ("paired", paired), ("axis", axis), ("confidence_level", confidenceLevel), ("alternative", alternative), ("method", method), ("rng", rng), ("random_state", randomState), ("q_or_prop", qOrProp), ("r_first", rFirst), ("numeric_mode", numericMode), ("device", device), ("devices", devices)] kwargs)
 
 /-- Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`. Arrays: `data` (a list of arrays, F32). Python's `stats.permutation_test`; returns its output (several: `Value.fields` by name: statistic, pvalue, null_distribution, count_less, count_greater). -/
 def permutationTest (data : Array NDArray) (statistic : Arg) (permutationType : Arg := .unset) (vectorized : Arg := .unset) (nResamples : Arg := .unset) (batch : Arg := .unset) (alternative : Arg := .unset) (axis : Arg := .unset) (rng : Arg := .unset) (randomState : Arg := .unset) (rFirst : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 754 "stats.permutation_test" (#[] ++ data.map (fun a => ("data", Option.some a))) (Runtime.given #[("statistic", statistic), ("permutation_type", permutationType), ("vectorized", vectorized), ("n_resamples", nResamples), ("batch", batch), ("alternative", alternative), ("axis", axis), ("rng", rng), ("random_state", randomState), ("r_first", rFirst), ("numeric_mode", numericMode), ("device", device), ("devices", devices)] kwargs)
+  Runtime.function 761 "stats.permutation_test" (#[] ++ data.map (fun a => ("data", Option.some a))) (Runtime.given #[("statistic", statistic), ("permutation_type", permutationType), ("vectorized", vectorized), ("n_resamples", nResamples), ("batch", batch), ("alternative", alternative), ("axis", axis), ("rng", rng), ("random_state", randomState), ("r_first", rFirst), ("numeric_mode", numericMode), ("device", device), ("devices", devices)] kwargs)
 
 end Mojolearn.Stats
 
@@ -161,79 +193,79 @@ namespace Mojolearn.Stats.T
 
 /-- Cumulative distribution function of Student's t distribution, as scipy.stats.t.cdf(x, df, loc=0, scale=1), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.cdf(1.0, 1.0) is 0.75. Arrays: `x` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.cdf`; returns its output. -/
 def cdf (x : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 755 "stats.t.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 762 "stats.t.cdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Survival function (1 - cdf) of Student's t distribution, as scipy.stats.t.sf(x, df, loc=0, scale=1), computed on the upper tail directly. Example: stats.t.sf(1.0, 1.0) is 0.25. Arrays: `x` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.sf`; returns its output. -/
 def sf (x : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 756 "stats.t.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 763 "stats.t.sf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the cumulative distribution function of Student's t distribution, as scipy.stats.t.logcdf(x, df, loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logcdf(1.0, 1.0) is log(0.75). Arrays: `x` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.logcdf`; returns its output. -/
 def logcdf (x : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 757 "stats.t.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 764 "stats.t.logcdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Logarithm of the survival function of Student's t distribution, as scipy.stats.t.logsf(x, df, loc=0, scale=1): log(sf) above the median and log1p(-cdf) at or below it, as SciPy forms it, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.logsf(1.0, 1.0) is log(0.25). Arrays: `x` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.logsf`; returns its output. -/
 def logsf (x : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 758 "stats.t.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 765 "stats.t.logsf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Percent point function (inverse of cdf) of Student's t distribution, as scipy.stats.t.ppf(q, df, loc=0, scale=1): loc + scale stdtrit(df, q); -inf and +inf at q = 0 and 1. Example: stats.t.ppf(0.75, 1.0) is 1.0. Arrays: `q` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.ppf`; returns its output. -/
 def ppf (q : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 759 "stats.t.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 766 "stats.t.ppf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Inverse survival function of Student's t distribution, as scipy.stats.t.isf(q, df, loc=0, scale=1): loc - scale stdtrit(df, q), the complement 1 - q never formed. Example: stats.t.isf(0.25, 1.0) is 1.0. Arrays: `q` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.isf`; returns its output. -/
 def isf (q : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 760 "stats.t.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 767 "stats.t.isf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("q", (Option.some q)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Probability density function of Student's t distribution, as scipy.stats.t.pdf(x, df, loc=0, scale=1): Gamma((df+1)/2) / (sqrt(pi df) Gamma(df/2)) (1 + z^2/df)^(-(df+1)/2) / scale, z = (x - loc) / scale. Example: stats.t.pdf(0.0, 1.0) is 1/pi = 0.3183098861837907. Arrays: `x` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.pdf`; returns its output. -/
 def pdf (x : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 761 "stats.t.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 768 "stats.t.pdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Log of the probability density function of Student's t distribution, as scipy.stats.t.logpdf(x, df, loc=0, scale=1), with log Gamma((df+1)/2) - log Gamma(df/2) in the Stirling form for large df (no cancellation of two large logs). Example: stats.t.logpdf(0.0, 1.0) is -log(pi) = -1.1447298858494002. Arrays: `x` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.logpdf`; returns its output. -/
 def logpdf (x : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 762 "stats.t.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 769 "stats.t.logpdf" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.mean`; returns its output. -/
 def mean (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 763 "stats.t.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 770 "stats.t.mean" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Variance of Student's t distribution, as scipy.stats.t.var(df, loc=0, scale=1): scale squared times df / (df - 2) for df > 2, inf for 1 < df <= 2, NaN below. Example: stats.t.var(5.0) is 5 / 3 = 1.6666666666666667. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.var`; returns its output. -/
 def var (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 764 "stats.t.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 771 "stats.t.var" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Standard deviation of Student's t distribution, as scipy.stats.t.std(df, loc=0, scale=1): the square root of var. Example: stats.t.std(5.0) is sqrt(5 / 3) = 1.2909944487358056. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.std`; returns its output. -/
 def std (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 765 "stats.t.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 772 "stats.t.std" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Median of Student's t distribution, as scipy.stats.t.median(df, loc=0, scale=1): ppf(0.5), which is loc. Example: stats.t.median(5.0, 1.0) is 1.0. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.median`; returns its output. -/
 def median (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 766 "stats.t.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 773 "stats.t.median" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Ends of the support of Student's t distribution, as scipy.stats.t.support(df, loc=0, scale=1): -inf and +inf (NaN where df or scale is not positive). Example: stats.t.support(5.0) is (-inf, inf). Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.support`; returns its output (several: `Value.fields` by name: low, high). -/
 def support (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 767 "stats.t.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 774 "stats.t.support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Interval with equal areas around the median that holds the fraction confidence of Student's t distribution, as scipy.stats.t.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). Example: stats.t.interval(0.5, 1.0) is (-1.0, 1.0). Arrays: `confidence` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.interval`; returns its output (several: `Value.fields` by name: low, high). -/
 def interval (confidence : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 768 "stats.t.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 775 "stats.t.interval" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("confidence", (Option.some confidence)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Moments of Student's t distribution by letter, as scipy.stats.t.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness (0 for df > 3, else NaN), 'k' the excess kurtosis (6 / (df - 4) for df > 4, inf for 2 < df <= 4, NaN below), answered in that order (one letter answers one array). Example: stats.t.stats(5.0, moments='k') is 6.0. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.stats`; returns its output (several: `Value.fields` by name: mean, variance, skewness, kurtosis). -/
 def stats (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (moments : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 769 "stats.t.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
+  Runtime.function 776 "stats.t.stats" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("moments", moments), ("device", device)] kwargs)
 
 /-- Non-central moment of Student's t distribution, as scipy.stats.t.moment(order, df, loc=0, scale=1): the mean of x to the power order, in closed form; an even order k is inf for k / 2 < df <= k and NaN below. Example: stats.t.moment(4, 5.0) is 3 * 25 / (3 * 1) = 25.0. Arrays: `order` (F64/F32), `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.moment`; returns its output. -/
 def moment (order : NDArray) (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 770 "stats.t.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 777 "stats.t.moment" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("order", (Option.some order)), ("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Differential entropy of Student's t distribution, as scipy.stats.t.entropy(df, loc=0, scale=1). Example: stats.t.entropy(1.0) is log(4 pi) = 2.5310242469692907. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.entropy`; returns its output. -/
 def entropy (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 771 "stats.t.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 778 "stats.t.entropy" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("device", device)] kwargs)
 
 /-- Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional), `lb` (F64/F32, optional), `ub` (F64/F32, optional). Python's `stats.t.expect`; returns its output. -/
 def expect (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (func : Arg := .unset) (lb : Option NDArray := Option.none) (ub : Option NDArray := Option.none) (conditional : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 772 "stats.t.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
+  Runtime.function 779 "stats.t.expect" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) "lb" lb) "ub" ub) (Runtime.given #[("func", func), ("conditional", conditional), ("device", device)] kwargs)
 
 /-- Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.t.rvs(5.0, size=3, random_state=0) gives three draws. Arrays: `df` (F64/F32), `loc` (F64/F32, optional), `scale` (F64/F32, optional). Python's `stats.t.rvs`; returns its output. -/
 def rvs (df : NDArray) (loc : Option NDArray := Option.none) (scale : Option NDArray := Option.none) (size : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 773 "stats.t.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
+  Runtime.function 780 "stats.t.rvs" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("df", (Option.some df))]) "loc" loc) "scale" scale) (Runtime.given #[("size", size), ("random_state", randomState), ("device", device)] kwargs)
 
 end Mojolearn.Stats.T
 
@@ -241,35 +273,35 @@ namespace Mojolearn
 
 /-- Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test). Arrays: `durationsA` (F64), `durationsB` (F64), `eventObservedA` (F64, optional), `eventObservedB` (F64, optional), `weightsA` (F64, optional), `weightsB` (F64, optional). Python's `logrank_test`; returns its output (several: `Value.fields` by name: test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q). -/
 def logrankTest (durationsA : NDArray) (durationsB : NDArray) (eventObservedA : Option NDArray := Option.none) (eventObservedB : Option NDArray := Option.none) (t0 : Arg := .unset) (weightsA : Option NDArray := Option.none) (weightsB : Option NDArray := Option.none) (weightings : Arg := .unset) (p : Arg := .unset) (q : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 774 "logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("durations_A", (Option.some durationsA)), ("durations_B", (Option.some durationsB))]) "event_observed_A" eventObservedA) "event_observed_B" eventObservedB) "weights_A" weightsA) "weights_B" weightsB) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
+  Runtime.function 781 "logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("durations_A", (Option.some durationsA)), ("durations_B", (Option.some durationsB))]) "event_observed_A" eventObservedA) "event_observed_B" eventObservedB) "weights_A" weightsA) "weights_B" weightsB) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
 
 /-- Log-rank test of whether k groups have the same survival function (lifelines' statistics.multivariate_logrank_test). Arrays: `eventDurations` (F64), `groups` (labels), `eventObserved` (F64, optional), `weights` (F64, optional). Python's `multivariate_logrank_test`; returns its output (several: `Value.fields` by name: test_statistic, p_value, degrees_of_freedom, t_0, n_groups, test_name, null_distribution, weightings, p, q). -/
 def multivariateLogrankTest (eventDurations : NDArray) (groups : NDArray) (eventObserved : Option NDArray := Option.none) (weights : Option NDArray := Option.none) (t0 : Arg := .unset) (weightings : Arg := .unset) (p : Arg := .unset) (q : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 775 "multivariate_logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("event_durations", (Option.some eventDurations)), ("groups", (Option.some groups))]) "event_observed" eventObserved) "weights" weights) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
+  Runtime.function 782 "multivariate_logrank_test" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("event_durations", (Option.some eventDurations)), ("groups", (Option.some groups))]) "event_observed" eventObserved) "weights" weights) (Runtime.given #[("t_0", t0), ("weightings", weightings), ("p", p), ("q", q), ("device", device)] kwargs)
 
 /-- Harrell's concordance index (lifelines' utils.concordance_index): the scores are predicted survival times. Arrays: `eventTimes` (F64), `predictedScores` (F64), `eventObserved` (F64, optional). Python's `concordance_index`; returns its output. -/
 def concordanceIndex (eventTimes : NDArray) (predictedScores : NDArray) (eventObserved : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 776 "concordance_index" (Runtime.pushOptionalArray (#[("event_times", (Option.some eventTimes)), ("predicted_scores", (Option.some predictedScores))]) "event_observed" eventObserved) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 783 "concordance_index" (Runtime.pushOptionalArray (#[("event_times", (Option.some eventTimes)), ("predicted_scores", (Option.some predictedScores))]) "event_observed" eventObserved) (Runtime.given #[("device", device)] kwargs)
 
 /-- Harrell's concordance index (scikit-survival's metrics.concordance_index_censored): the estimate is a risk. Arrays: `eventIndicator` (F64), `eventTime` (F64), `estimate` (F64). Python's `concordance_index_censored`; returns its output (several: `Value.fields` by name: cindex, concordant, discordant, tied_risk, tied_time). -/
 def concordanceIndexCensored (eventIndicator : NDArray) (eventTime : NDArray) (estimate : NDArray) (tiedTol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 777 "concordance_index_censored" (#[("event_indicator", (Option.some eventIndicator)), ("event_time", (Option.some eventTime)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
+  Runtime.function 784 "concordance_index_censored" (#[("event_indicator", (Option.some eventIndicator)), ("event_time", (Option.some eventTime)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
 
 /-- Uno's concordance index with inverse probability of censoring weights (scikit-survival's metrics.concordance_index_ipcw). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64). Python's `concordance_index_ipcw`; returns its output (several: `Value.fields` by name: cindex, concordant, discordant, tied_risk, tied_time). -/
 def concordanceIndexIpcw (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (tau : Arg := .unset) (tiedTol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 778 "concordance_index_ipcw" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tau", tau), ("tied_tol", tiedTol), ("device", device)] kwargs)
+  Runtime.function 785 "concordance_index_ipcw" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate))]) (Runtime.given #[("tau", tau), ("tied_tol", tiedTol), ("device", device)] kwargs)
 
 /-- The cumulative/dynamic AUC at each time and its mean (scikit-survival's metrics.cumulative_dynamic_auc). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64), `times` (F64). Python's `cumulative_dynamic_auc`; returns its output (several: `Value.fields` by name: auc, mean_auc). -/
 def cumulativeDynamicAuc (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (times : NDArray) (tiedTol : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 779 "cumulative_dynamic_auc" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
+  Runtime.function 786 "cumulative_dynamic_auc" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("tied_tol", tiedTol), ("device", device)] kwargs)
 
 /-- The time-dependent Brier score with censoring weights (scikit-survival's metrics.brier_score). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64), `times` (F64). Python's `brier_score`; returns its output (several: `Value.fields` by name: times, brier_scores). -/
 def brierScore (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (times : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 780 "brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 787 "brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
 
 /-- The Brier score integrated over the times (trapezoid rule) and divided by their range (scikit-survival's metrics.integrated_brier_score). Arrays: `survivalTrain` (F64), `survivalTest` (F64), `estimate` (F64), `times` (F64). Python's `integrated_brier_score`; returns its output. -/
 def integratedBrierScore (survivalTrain : NDArray) (survivalTest : NDArray) (estimate : NDArray) (times : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 781 "integrated_brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
+  Runtime.function 788 "integrated_brier_score" (#[("survival_train", (Option.some survivalTrain)), ("survival_test", (Option.some survivalTest)), ("estimate", (Option.some estimate)), ("times", (Option.some times))]) (Runtime.given #[("device", device)] kwargs)
 
 end Mojolearn
 
@@ -277,7 +309,7 @@ namespace Mojolearn.Svm
 
 /-- Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized classifier (LinearSVC with penalty='l1', LogisticRegression with penalty='l1') is guaranteed not to be empty. With Y scikit-learn's LabelBinarizer(neg_label=-1) coding of y, den = max |Y'X| (and max |Y' * intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for loss='log'. Arrays: `X` (F32), `y` (F64). Python's `svm.l1_min_c`; returns its output. -/
 def l1MinC (X : NDArray) (y : NDArray) (loss : Arg := .unset) (fitIntercept : Arg := .unset) (interceptScaling : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 782 "svm.l1_min_c" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("loss", loss), ("fit_intercept", fitIntercept), ("intercept_scaling", interceptScaling), ("device", device)] kwargs)
+  Runtime.function 789 "svm.l1_min_c" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("loss", loss), ("fit_intercept", fitIntercept), ("intercept_scaling", interceptScaling), ("device", device)] kwargs)
 
 end Mojolearn.Svm
 
@@ -285,11 +317,11 @@ namespace Mojolearn
 
 /-- KPSS stationarity test for a batch of series, one per column (a 1-D y is one series), after d simple and D seasonal differences (cuml.tsa.stationarity.kpss_test). Computation is float32. Returns the stationarity flags (1 stationary, 0 not) and, with return_statistic=True, the KPSS statistics. Arrays: `y` (F32). Python's `kpss_test`; returns its output (several: `Value.fields` by name: stationary, statistic). -/
 def kpssTest (y : NDArray) (d : Arg := .unset) (D : Arg := .unset) (s : Arg := .unset) (pvalThreshold : Arg := .unset) (returnStatistic : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 783 "kpss_test" (#[("y", (Option.some y))]) (Runtime.given #[("d", d), ("D", D), ("s", s), ("pval_threshold", pvalThreshold), ("return_statistic", returnStatistic), ("device", device)] kwargs)
+  Runtime.function 790 "kpss_test" (#[("y", (Option.some y))]) (Runtime.given #[("d", d), ("D", D), ("s", s), ("pval_threshold", pvalThreshold), ("return_statistic", returnStatistic), ("device", device)] kwargs)
 
 /-- Choose the differencing order d of each series (one per column) by the KPSS test: the first d in 0 .. d_max - 1 at which it tests stationary, else d_max (the d step of cuML's AutoARIMA.search). D is not chosen: pass the one you want. Arrays: `y` (F32). Python's `select_d`; returns its output. -/
 def selectD (y : NDArray) (D : Arg := .unset) (s : Arg := .unset) (dMax : Arg := .unset) (pvalThreshold : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 784 "select_d" (#[("y", (Option.some y))]) (Runtime.given #[("D", D), ("s", s), ("d_max", dMax), ("pval_threshold", pvalThreshold), ("device", device)] kwargs)
+  Runtime.function 791 "select_d" (#[("y", (Option.some y))]) (Runtime.given #[("D", D), ("s", s), ("d_max", dMax), ("pval_threshold", pvalThreshold), ("device", device)] kwargs)
 
 end Mojolearn
 
@@ -297,7 +329,7 @@ namespace Mojolearn.Utils.Graph
 
 /-- The length (number of edges) of the shortest path from source to every node, as sklearn.utils.graph.single_source_shortest_path_length: graph[i, j] nonzero (or stored) is an edge from i to j; cutoff stops at that depth. Returned as an int64 array of length N with -1 for a node not reached (scikit-learn returns the reached nodes as a dict). Arrays: `graph` (F32). Python's `utils.graph.single_source_shortest_path_length`; returns its output. -/
 def singleSourceShortestPathLength (graph : NDArray) (source : Arg) (cutoff : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 785 "utils.graph.single_source_shortest_path_length" (#[("graph", (Option.some graph))]) (Runtime.given #[("source", source), ("cutoff", cutoff), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 792 "utils.graph.single_source_shortest_path_length" (#[("graph", (Option.some graph))]) (Runtime.given #[("source", source), ("cutoff", cutoff), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Utils.Graph
 
@@ -305,7 +337,7 @@ namespace Mojolearn.Utils
 
 /-- The 32-bit MurmurHash3 (x86) of `key` with `seed`: an int is hashed as its four little-endian int32 bytes, a str by its UTF-8 bytes (bytes as given). Returns a signed int32 value, or with positive=True the same bits as an unsigned value in [0, 2**32). Python's `utils.murmurhash3_32`; returns its output. -/
 def murmurhash332 (key : Arg) (seed : Arg := .unset) (positive : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 786 "utils.murmurhash3_32" (#[]) (Runtime.given #[("key", key), ("seed", seed), ("positive", positive)] kwargs)
+  Runtime.function 793 "utils.murmurhash3_32" (#[]) (Runtime.given #[("key", key), ("seed", seed), ("positive", positive)] kwargs)
 
 end Mojolearn.Utils
 
@@ -313,54 +345,26 @@ namespace Mojolearn.Verification
 
 /-- Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document. Python's `verification.lanes`; returns its output. -/
 def lanes (lanes : Arg := .unset) (profile : Arg := .unset) (quick : Arg := .unset) (repeats : Arg := .unset) (tamper : Arg := .unset) (smoke : Arg := .unset) (out : Arg := .unset) (asJson : Arg := .unset) (units : Arg := .unset) (slowest : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 787 "verification.lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units), ("slowest", slowest)] kwargs)
+  Runtime.function 794 "verification.lanes" (#[]) (Runtime.given #[("lanes", lanes), ("profile", profile), ("quick", quick), ("repeats", repeats), ("tamper", tamper), ("smoke", smoke), ("out", out), ("as_json", asJson), ("units", units), ("slowest", slowest)] kwargs)
 
 /-- Show the verify catches a change: run each lane named (default: the first lane) untouched and then with its first input word moved one unit in its last place; passes only if the first run matches its reference (or gives its digest while the reference is owed) and the second differs. Python's `verification.tamper_test`; returns its output. -/
 def tamperTest (lanes : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 788 "verification.tamper_test" (#[]) (Runtime.given #[("lanes", lanes), ("as_json", asJson)] kwargs)
+  Runtime.function 795 "verification.tamper_test" (#[]) (Runtime.given #[("lanes", lanes), ("as_json", asJson)] kwargs)
 
 /-- Compare this GPU against this machine's CPU: the lanes (quick: one per family; default: up to 24; all: every lane; or the lanes named) run on this GPU column's library and on the CPU column's library (library, else libmojolearn_core in MOJOLEARN_LIB_DIR), and each lane's two digests are compared. On the CPU column's library it says there is no GPU side. Python's `verification.cross_check`; returns its output. -/
 def crossCheck (scope : Arg := .unset) (lanes : Arg := .unset) (library : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 789 "verification.cross_check" (#[]) (Runtime.given #[("scope", scope), ("lanes", lanes), ("library", library), ("as_json", asJson)] kwargs)
+  Runtime.function 796 "verification.cross_check" (#[]) (Runtime.given #[("scope", scope), ("lanes", lanes), ("library", library), ("as_json", asJson)] kwargs)
 
 /-- Compare two evidence documents without running anything: every lane's digests agree, differ, or are incomparable (a lane in one document only); the two provenance blocks side by side and whether the machines differ; each published commitment and challenge line checked against its document (without them the result is labelled weaker). Python's `verification.compare`; returns its output. -/
 def compare (a : Arg) (b : Arg) (commitmentA : Arg := .unset) (commitmentB : Arg := .unset) (challengeCommitmentA : Arg := .unset) (challengeCommitmentB : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 790 "verification.compare" (#[]) (Runtime.given #[("a", a), ("b", b), ("commitment_a", commitmentA), ("commitment_b", commitmentB), ("challenge_commitment_a", challengeCommitmentA), ("challenge_commitment_b", challengeCommitmentB), ("as_json", asJson)] kwargs)
+  Runtime.function 797 "verification.compare" (#[]) (Runtime.given #[("a", a), ("b", b), ("commitment_a", commitmentA), ("commitment_b", commitmentB), ("challenge_commitment_a", challengeCommitmentA), ("challenge_commitment_b", challengeCommitmentB), ("as_json", asJson)] kwargs)
 
 /-- Commit to your own evidence document before you see the other party's: a random nonce is written into the document and the 64-digit commitment over its cells, provenance, contract and verdict is printed and written beside it (DOC.commitment). Publish that line before the two documents are exchanged. Python's `verification.commitment`; returns its output. -/
 def commitment (doc : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 791 "verification.commitment" (#[]) (Runtime.given #[("doc", doc)] kwargs)
+  Runtime.function 798 "verification.commitment" (#[]) (Runtime.given #[("doc", doc)] kwargs)
 
 /-- Answer a challenge neither party chose: the challenge is the two published commitments hashed together in sorted order; the document's lanes run again with their first input word moved by a number of units derived from it, the answers are appended to the document and a second commitment, over the response, is printed and written beside it (DOC.challenge.commitment). Python's `verification.challenge`; returns its output. -/
 def challenge (doc : Arg) (challengeFromA : Arg) (challengeFromB : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 792 "verification.challenge" (#[]) (Runtime.given #[("doc", doc), ("challenge_from_a", challengeFromA), ("challenge_from_b", challengeFromB)] kwargs)
-
-/-- The references this library carries, without running anything: the lanes backed by a recorded reference and the lanes owed one, the schema the verify table was made for (and whether it is this library's) and the rule references are recorded by. Python's `verification.report`; returns its output. -/
-def report (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 793 "verification.report" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
-
-/-- What this library is, without touching a device: its version, numeric mode and how that is established, its column and vendor, the schema it serves and its verify table's. Python's `verification.env`; returns its output. -/
-def env (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 794 "verification.env" (#[]) (Runtime.given #[("as_json", asJson)] kwargs)
-
-/-- Rebuild every verify lane's input bytes and hash them, with no fit and no device call: one SHA-256 per lane and one over all. With expect (another installation's answer), every lane's input hash is compared, so a comparison of digests across machines is known to hash the same inputs. Python's `verification.check_fixture`; returns its output. -/
-def checkFixture (expect : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 795 "verification.check_fixture" (#[]) (Runtime.given #[("expect", expect), ("as_json", asJson)] kwargs)
-
-/-- Install an agreed pair of evidence documents as references: the CPU column's document and a confirming one from another column, refused for anything dishonest (another version, schema or mode, a GPU column first, a failing lane, a pair that disagrees on a lane). Writes the record file the verify table's generator records references from, and says the next step. Python's `verification.install_reference`; returns its output. -/
-def installReference (produced : Arg) (confirmed : Arg) (out : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 796 "verification.install_reference" (#[]) (Runtime.given #[("produced", produced), ("confirmed", confirmed), ("out", out)] kwargs)
-
-/-- Run identity checks on this machine against the references this library carries: the lanes named (default every lane) repeats times (a lane that moves is UNSTABLE), the local column kept at keep; check resolves the verify table and its references and runs nothing. Python's `verification.identity`; returns its output. -/
-def identity (lanes : Arg := .unset) (keep : Arg := .unset) (repeats : Arg := .unset) (check : Arg := .unset) (asJson : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 797 "verification.identity" (#[]) (Runtime.given #[("lanes", lanes), ("keep", keep), ("repeats", repeats), ("check", check), ("as_json", asJson)] kwargs)
-
-/-- Verify native generation on this library: four tiny causal models (Llama in float32 and fixed15 products, Mamba, Mamba-2) written as checkpoints and loaded, then forward, greedy and sampled generation, a stream checkpointed and resumed, end-of-sequence handling and a corrupted checkpoint refused; the capture (every output's SHA-256 and each property) written to out and compared with expect when given. Python's `verification.generation`; returns its output. -/
-def generation (device : Arg := .unset) (out : Arg) (expect : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 798 "verification.generation" (#[]) (Runtime.given #[("device", device), ("out", out), ("expect", expect)] kwargs)
-
-/-- Verify loaded causal language models on this library: eight tiny architectures (Llama, tied Llama, Mistral, Qwen2, Qwen3, Phi-3, Mamba, Mamba-2) in each weight format asked, written as checkpoints and loaded; forward, prefill and steps on a state, each row alone, a reset, a reload, repeated greedy generation, and a bypassed block that must change the logits; the capture written to output (never overwritten), or two captures compared without running anything. Python's `verification.causal_lm`; returns its output. -/
-def causalLm (device : Arg := .unset) (formats : Arg := .unset) (output : Arg := .unset) (compareLeft : Arg := .unset) (compareRight : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 799 "verification.causal_lm" (#[]) (Runtime.given #[("device", device), ("formats", formats), ("output", output), ("compare_left", compareLeft), ("compare_right", compareRight)] kwargs)
+  Runtime.function 799 "verification.challenge" (#[]) (Runtime.given #[("doc", doc), ("challenge_from_a", challengeFromA), ("challenge_from_b", challengeFromB)] kwargs)
 
 end Mojolearn.Verification

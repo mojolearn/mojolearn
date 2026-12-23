@@ -2982,7 +2982,7 @@ end GradientBoostingRegressor
 
 /-- Histogram gradient-boosted tree classifier with scikit-learn's parameters: best-first trees on binned features.
 
-Make it with `HistGradientBoostingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `decisionFunction`, `stagedPredict`, `stagedPredictProba`, `stagedDecisionFunction`, `score`. Fitted attributes: `nFeaturesIn_`, `nClasses_`, `classes_`, `nIter_`, `nTreesPerIteration_`, `doEarlyStopping_`, `trainScore_`, `validationScore_`, `isCategorical_`, `numericMode_`. -/
+Make it with `HistGradientBoostingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `decisionFunction`, `stagedPredict`, `stagedPredictProba`, `stagedDecisionFunction`, `score`. Fitted attributes: `nFeaturesIn_`, `nClasses_`, `classes_`, `nIter_`, `nTreesPerIteration_`, `doEarlyStopping_`, `trainScore_`, `validationScore_`, `isCategorical_`, `numericMode_`, `model_`. -/
 mojolearn_model HistGradientBoostingClassifier
 
 namespace HistGradientBoostingClassifier
@@ -3104,6 +3104,9 @@ def isCategorical_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.at
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.model "numeric_mode_"
 
+/-- The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied). (Python's `model_`, shape scalar.) -/
+def model_ (m : HistGradientBoostingClassifier) : IO Value := Runtime.attr m.model "model_"
+
 mojolearn_common HistGradientBoostingClassifier "HistGradientBoostingClassifier"
 
 mojolearn_model_file HistGradientBoostingClassifier "HistGradientBoostingClassifier"
@@ -3112,7 +3115,7 @@ end HistGradientBoostingClassifier
 
 /-- Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
 
-Make it with `HistGradientBoostingRegressor.new`. Methods: `fit`, `predict`, `stagedPredict`, `score`. Fitted attributes: `nFeaturesIn_`, `nIter_`, `nTreesPerIteration_`, `doEarlyStopping_`, `trainScore_`, `validationScore_`, `isCategorical_`, `numericMode_`. -/
+Make it with `HistGradientBoostingRegressor.new`. Methods: `fit`, `predict`, `stagedPredict`, `score`. Fitted attributes: `nFeaturesIn_`, `nIter_`, `nTreesPerIteration_`, `doEarlyStopping_`, `trainScore_`, `validationScore_`, `isCategorical_`, `numericMode_`, `model_`. -/
 mojolearn_model HistGradientBoostingRegressor
 
 namespace HistGradientBoostingRegressor
@@ -3211,6 +3214,9 @@ def isCategorical_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.att
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
 def numericMode_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attr m.model "numeric_mode_"
+
+/-- The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied). (Python's `model_`, shape scalar.) -/
+def model_ (m : HistGradientBoostingRegressor) : IO Value := Runtime.attr m.model "model_"
 
 mojolearn_common HistGradientBoostingRegressor "HistGradientBoostingRegressor"
 

@@ -5,7 +5,7 @@ function varargout = svd(varargin)
 %     a: an array (F32/I32/I64/BF16/I8).
 %     full_matrices: U (M, M) and Vh (N, N) instead of the reduced shapes (bool, default true).
 %     compute_uv: Return U and Vh as well as S (bool, default true).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan (bool, default true).
 %     lapack_driver: 'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here) (str, default "gesdd").
 %     hermitian: Treat a as symmetric (square only): this library's keyword (numpy's), keyword-only (bool, default false).

@@ -714,6 +714,513 @@ mojolearn_common CompoundKernel "CompoundKernel"
 
 end CompoundKernel
 
+/-- A single extremely randomized classification tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeClassifier with splitter='random' and max_features='sqrt'.
+
+Make it with `ExtraTreeClassifier.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `predictProba`, `score`, `apply`, `decisionPath`, `predictLogProba`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `nClasses_`, `classes_`, `nClassesPerOutput_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
+mojolearn_model ExtraTreeClassifier
+
+namespace ExtraTreeClassifier
+
+/-- The parameters of `ExtraTreeClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Split quality measure. One of: "gini", "entropy", "log_loss". Default: `"gini"`. -/
+  criterion : Arg := .unset
+  /-- 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. One of: "best", "random". Default: `"random"`. -/
+  splitter : Arg := .unset
+  /-- Maximum depth of the tree. Default: `none`. -/
+  maxDepth : Arg := .unset
+  /-- Minimum number of rows a node needs before it can be split. Default: `2`. -/
+  minSamplesSplit : Arg := .unset
+  /-- Minimum number of rows in each leaf. Default: `1`. -/
+  minSamplesLeaf : Arg := .unset
+  /-- Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Default: `0.0`. -/
+  minWeightFractionLeaf : Arg := .unset
+  /-- Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. One of: "sqrt", "log2". Default: `"sqrt"`. -/
+  maxFeatures : Arg := .unset
+  /-- Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: `none`. -/
+  maxLeafNodes : Arg := .unset
+  /-- A node is split only if the split decreases impurity by at least this much. Default: `0.0`. -/
+  minImpurityDecrease : Arg := .unset
+  /-- Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of: "balanced". Default: `none`. -/
+  classWeight : Arg := .unset
+  /-- Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: `0.0`. -/
+  ccpAlpha : Arg := .unset
+  /-- The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
+  monotonicCst : Arg := .unset
+  /-- Where the tree is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+  /-- Prediction kernel. One of: "auto", "sequential", "parallel_groves". Default: `"auto"`. -/
+  inferenceEngine : Arg := .unset
+  /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("criterion", p.criterion), ("splitter", p.splitter), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("random_state", p.randomState), ("max_leaf_nodes", p.maxLeafNodes), ("min_impurity_decrease", p.minImpurityDecrease), ("class_weight", p.classWeight), ("ccp_alpha", p.ccpAlpha), ("monotonic_cst", p.monotonicCst), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
+
+mojolearn_new ExtraTreeClassifier "ExtraTreeClassifier"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked. -/
+def fit (m : ExtraTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (checkInput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2531 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
+
+/-- The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was. Outputs: `ccp_alphas`: The effective alpha of each pruning step, the grown tree first at 0.0; `impurities`: The sum of the impurities of the subtree's leaves, each weighted by its share of the samples, at each value of ccp_alphas. -/
+def costComplexityPruningPath (m : ExtraTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2532 "cost_complexity_pruning_path" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+def predict (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2533 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictProba (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2534 "predict_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
+def score (m : ExtraTreeClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2535 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit. -/
+def apply (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2536 "apply" (Option.some X) Option.none Option.none kwargs
+
+/-- The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node ids each row passes, row after row, root first. -/
+def decisionPath (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2537 "decision_path" (Option.some X) Option.none Option.none kwargs
+
+/-- The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
+def predictLogProba (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2538 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
+def stagedPredict (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2539 "staged_predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values (class vote fractions in classes_ order, not decoded to labels), and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit. Outputs: `prediction`: Ordered raw mean scores (undecoded class votes); `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
+def predictWithLeaves (m : ExtraTreeClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2540 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+
+/-- The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit. -/
+def getDepth (m : ExtraTreeClassifier) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2541 "get_depth" Option.none Option.none Option.none kwargs
+
+/-- The number of leaves of the fitted tree, an int. Raises before fit. -/
+def getNLeaves (m : ExtraTreeClassifier) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2542 "get_n_leaves" Option.none Option.none Option.none kwargs
+
+/-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns; for a fit on several outputs each output's fractions in turn, n_outputs blocks of the largest class count), impurity (gini, or entropy in bits, by criterion; for several outputs the mean over the outputs), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
+def tree_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "tree_"
+
+/-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_offsets" 2
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_colid" 2
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_quesval" 0
+
+/-- Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_left_child" 2
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
+
+/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
+/-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
+def nOutputs_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "n_outputs_"
+
+/-- The number of features each split considers: max_features resolved against the fitted data. (Python's `max_features_`, shape scalar.) -/
+def maxFeatures_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "max_features_"
+
+/-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
+
+/-- Number of classes (a list, one count per output, for a fit on a 2-D `y`). (Python's `n_classes_`, shape [o].) -/
+def nClasses_ (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "n_classes_" 3
+
+/-- Class labels seen in `fit`. (Python's `classes_`, shape [c].) -/
+def classes_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "classes_"
+
+/-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
+def nClassesPerOutput_ (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "n_classes_per_output_" 3
+
+/-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
+def fitLoop_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "fit_loop_"
+
+/-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
+def inferenceEngine_ (m : ExtraTreeClassifier) : IO Value := Runtime.attr m.model "inference_engine_"
+
+/-- The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized. (Python's `feature_importances_`, shape [d].) -/
+def featureImportances_ (m : ExtraTreeClassifier) : IO Value := Runtime.attrDense m.model "feature_importances_" 0
+
+mojolearn_common ExtraTreeClassifier "ExtraTreeClassifier"
+
+mojolearn_model_file ExtraTreeClassifier "ExtraTreeClassifier"
+
+end ExtraTreeClassifier
+
+/-- A single extremely randomized regression tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeRegressor with splitter='random' and max_features=1.0.
+
+Make it with `ExtraTreeRegressor.new`. Methods: `fit`, `costComplexityPruningPath`, `predict`, `score`, `apply`, `decisionPath`, `stagedPredict`, `predictWithLeaves`, `getDepth`, `getNLeaves`. Fitted attributes: `tree_`, `_offsets`, `_colid`, `_quesval`, `_leftChild`, `_leaves`, `_nNodeSamples`, `nOutputs_`, `maxFeatures_`, `nFeaturesIn_`, `fitLoop_`, `inferenceEngine_`, `featureImportances_`. -/
+mojolearn_model ExtraTreeRegressor
+
+namespace ExtraTreeRegressor
+
+/-- The parameters of `ExtraTreeRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Split quality measure; 'mse' is the same as 'squared_error'. One of: "squared_error", "mse", "poisson", "gamma", "inverse_gaussian". Default: `"squared_error"`. -/
+  criterion : Arg := .unset
+  /-- 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. One of: "best", "random". Default: `"random"`. -/
+  splitter : Arg := .unset
+  /-- Maximum depth of the tree. Default: `none`. -/
+  maxDepth : Arg := .unset
+  /-- Minimum number of rows a node needs before it can be split. Default: `2`. -/
+  minSamplesSplit : Arg := .unset
+  /-- Minimum number of rows in each leaf. Default: `1`. -/
+  minSamplesLeaf : Arg := .unset
+  /-- Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Default: `0.0`. -/
+  minWeightFractionLeaf : Arg := .unset
+  /-- Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. One of: "sqrt", "log2". Default: `1.0`. -/
+  maxFeatures : Arg := .unset
+  /-- Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- A node is split only if the split decreases impurity by at least this much. Default: `0.0`. -/
+  minImpurityDecrease : Arg := .unset
+  /-- Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: `none`. -/
+  maxLeafNodes : Arg := .unset
+  /-- Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: `0.0`. -/
+  ccpAlpha : Arg := .unset
+  /-- The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
+  monotonicCst : Arg := .unset
+  /-- Where the tree is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
+  /-- Prediction kernel. One of: "auto", "sequential", "parallel_groves". Default: `"auto"`. -/
+  inferenceEngine : Arg := .unset
+  /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("criterion", p.criterion), ("splitter", p.splitter), ("max_depth", p.maxDepth), ("min_samples_split", p.minSamplesSplit), ("min_samples_leaf", p.minSamplesLeaf), ("min_weight_fraction_leaf", p.minWeightFractionLeaf), ("max_features", p.maxFeatures), ("random_state", p.randomState), ("min_impurity_decrease", p.minImpurityDecrease), ("max_leaf_nodes", p.maxLeafNodes), ("ccp_alpha", p.ccpAlpha), ("monotonic_cst", p.monotonicCst), ("device", p.device), ("inference_engine", p.inferenceEngine), ("numeric_mode", p.numericMode)]
+
+mojolearn_new ExtraTreeRegressor "ExtraTreeRegressor"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. Keywords: `check_input` (default true): Accepted for scikit-learn's signature; X and y are always checked. -/
+def fit (m : ExtraTreeRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (checkInput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2543 "fit" (Option.some X) (Option.some y) sampleWeight (Runtime.given #[("check_input", checkInput)] kwargs)
+
+/-- The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was. Served with criterion='squared_error' and 'poisson'. Outputs: `ccp_alphas`: The effective alpha of each pruning step, the grown tree first at 0.0; `impurities`: The sum of the impurities of the subtree's leaves, each weighted by its share of the samples, at each value of ccp_alphas. -/
+def costComplexityPruningPath (m : ExtraTreeRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2544 "cost_complexity_pruning_path" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+def predict (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2545 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
+def score (m : ExtraTreeRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2546 "score" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit. -/
+def apply (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2547 "apply" (Option.some X) Option.none Option.none kwargs
+
+/-- The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit. Outputs: `indptr`: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices (n_samples + 1 values); `indices`: The node ids each row passes, row after row, root first. -/
+def decisionPath (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2548 "decision_path" (Option.some X) Option.none Option.none kwargs
+
+/-- The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit. Outputs: `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order. -/
+def stagedPredict (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2549 "staged_predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values, and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit. Outputs: `prediction`: The raw leaf values, one row per row of X; `leaves`: Leaf node indices, rows x trees, as `apply` returns them. -/
+def predictWithLeaves (m : ExtraTreeRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2550 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
+
+/-- The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit. -/
+def getDepth (m : ExtraTreeRegressor) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2551 "get_depth" Option.none Option.none Option.none kwargs
+
+/-- The number of leaves of the fitted tree, an int. Raises before fit. -/
+def getNLeaves (m : ExtraTreeRegressor) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2552 "get_n_leaves" Option.none Option.none Option.none kwargs
+
+/-- The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, or for criterion poisson half the Poisson deviance, each the mean over the targets for a fit on several; for criterion gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. (Python's `tree_`, shape [m,k].) -/
+def tree_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "tree_"
+
+/-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/
+def _offsets (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_offsets" 2
+
+/-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
+def _colid (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_colid" 2
+
+/-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
+def _quesval (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_quesval" 0
+
+/-- Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf). (Python's `_left_child`, shape [m].) -/
+def _leftChild (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_left_child" 2
+
+/-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
+def _leaves (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
+
+/-- Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. (Python's `_n_node_samples`, shape [m].) -/
+def _nNodeSamples (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "_n_node_samples" 2
+
+/-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
+def nOutputs_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "n_outputs_"
+
+/-- The number of features each split considers: max_features resolved against the fitted data. (Python's `max_features_`, shape scalar.) -/
+def maxFeatures_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "max_features_"
+
+/-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
+
+/-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
+def fitLoop_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "fit_loop_"
+
+/-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
+def inferenceEngine_ (m : ExtraTreeRegressor) : IO Value := Runtime.attr m.model "inference_engine_"
+
+/-- The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized. (Python's `feature_importances_`, shape [d].) -/
+def featureImportances_ (m : ExtraTreeRegressor) : IO Value := Runtime.attrDense m.model "feature_importances_" 0
+
+mojolearn_common ExtraTreeRegressor "ExtraTreeRegressor"
+
+mojolearn_model_file ExtraTreeRegressor "ExtraTreeRegressor"
+
+end ExtraTreeRegressor
+
+/-- Nu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C.
+
+Make it with `NuSVC.new`. Methods: `fit`, `decisionFunction`, `predict`, `predictProba`, `predictLogProba`, `score`. Fitted attributes: `classes_`, `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `coef_`, `nSupport_`, `nIter_`, `probA_`, `probB_`, `_gamma`, `fitStatus_`, `shapeFit_`, `classWeight_`, `nFeaturesIn_`. -/
+mojolearn_model NuSVC
+
+namespace NuSVC
+
+/-- The parameters of `NuSVC` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises "specified nu is infeasible". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn. Default: `0.5`. -/
+  nu : Arg := .unset
+  /-- The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto", "minmax". Default: `"rbf"`. -/
+  kernel : Arg := .unset
+  /-- Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: `3`. -/
+  degree : Arg := .unset
+  /-- Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of: "auto", "scale". Default: `"scale"`. -/
+  gamma : Arg := .unset
+  /-- Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: `0.0`. -/
+  coef0 : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: `true`. -/
+  shrinking : Arg := .unset
+  /-- Fit Platt's sigmoid per class pair so that predict_proba is available. Default: `false`. -/
+  probability : Arg := .unset
+  /-- Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Default: `0.001`. -/
+  tol : Arg := .unset
+  /-- The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: `1024.0`. -/
+  cacheSize : Arg := .unset
+  /-- Only None is accepted: the nu problem has no C for a class weight to multiply (scikit-learn accepts one and ignores it). Pass sample_weight to weight rows. Default: `none`. -/
+  classWeight : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
+  verbose : Arg := .unset
+  /-- A positive cap on the solver's iterations, or -1 for no limit. Default: `-1`. -/
+  maxIter : Arg := .unset
+  /-- 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function. One of: "ovr", "ovo". Default: `"ovr"`. -/
+  decisionFunctionShape : Arg := .unset
+  /-- With 'ovr', predict by the argmax of the decision function instead of the vote. Default: `false`. -/
+  breakTies : Arg := .unset
+  /-- Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: `none`. -/
+  randomState : Arg := .unset
+  /-- Stop when the objective has not changed for this many steps. Default: `1000`. -/
+  nochangeSteps : Arg := .unset
+  /-- Only None is accepted: results are mojolearn Arrays. Default: `none`. -/
+  outputType : Arg := .unset
+  /-- The numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("nu", p.nu), ("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("shrinking", p.shrinking), ("probability", p.probability), ("tol", p.tol), ("cache_size", p.cacheSize), ("class_weight", p.classWeight), ("verbose", p.verbose), ("max_iter", p.maxIter), ("decision_function_shape", p.decisionFunctionShape), ("break_ties", p.breakTies), ("random_state", p.randomState), ("nochange_steps", p.nochangeSteps), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("devices", p.devices)]
+
+mojolearn_new NuSVC "NuSVC"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+def fit (m : NuSVC) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2553 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The signed distance of each row of `X` to the separating surfaces. With two classes: float32 of length n_samples, positive for classes_[1]. With more classes and decision_function_shape='ovr': float64 of shape (n_samples, n_classes), one column per class in the order of classes_, built from the one-vs-one decisions (each class's votes plus a bounded confidence term), the largest for the predicted class. With decision_function_shape='ovo': float32 of shape (n_samples, n_classes * (n_classes - 1) / 2), one column per pair of classes. Raises NotFittedError before fit. -/
+def decisionFunction (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2554 "decision_function" (Option.some X) Option.none Option.none kwargs
+
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+def predict (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2555 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The probability of each class for each row of `X`, float64 of shape (n_samples, n_classes), columns in the order of classes_, from the Platt scaling fitted with the model. The method exists only when probability=True; the probabilities need not pick the same class as predict. Raises NotFittedError before fit. -/
+def predictProba (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2556 "predict_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit. -/
+def predictLogProba (m : NuSVC) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2557 "predict_log_proba" (Option.some X) Option.none Option.none kwargs
+
+/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
+def score (m : NuSVC) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2558 "score" (Option.some X) (Option.some y) Option.none kwargs
+
+/-- The distinct labels, sorted ascending. (Python's `classes_`, shape [k].) -/
+def classes_ (m : NuSVC) : IO Value := Runtime.attr m.model "classes_"
+
+/-- Indices of the support vectors in the training data. (Python's `support_`, shape [s].) -/
+def support_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "support_" 2
+
+/-- The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255). (Python's `support_vectors_`, shape [s,d].) -/
+def supportVectors_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "support_vectors_" 0
+
+/-- Dual coefficients, in scikit-learn's layout. (Python's `dual_coef_`, shape [c,s].) -/
+def dualCoef_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "dual_coef_" 0
+
+/-- Intercepts of the decision functions. (Python's `intercept_`, shape [m].) -/
+def intercept_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "intercept_" 0
+
+/-- Primal weights, only for kernel='linear'. (Python's `coef_`, shape [m,d].) -/
+def coef_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "coef_" 0
+
+/-- Number of support vectors per class. (Python's `n_support_`, shape [k].) -/
+def nSupport_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "n_support_" 2
+
+/-- Inner SMO iterations per class pair. (Python's `n_iter_`, shape [m].) -/
+def nIter_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "n_iter_" 2
+
+/-- Platt sigmoid slope per class pair, when probability=True. (Python's `probA_`, shape [m].) -/
+def probA_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "probA_" 1
+
+/-- Platt sigmoid offset per class pair, when probability=True. (Python's `probB_`, shape [m].) -/
+def probB_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "probB_" 1
+
+/-- The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). (Python's `_gamma`, shape scalar.) -/
+def _gamma (m : NuSVC) : IO Value := Runtime.attr m.model "_gamma"
+
+/-- 1 when `max_iter` is positive and a class pair's solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise. (Python's `fit_status_`, shape scalar.) -/
+def fitStatus_ (m : NuSVC) : IO Value := Runtime.attr m.model "fit_status_"
+
+/-- The shape (n_samples, n_features) of the training X. (Python's `shape_fit_`, shape [2].) -/
+def shapeFit_ (m : NuSVC) : IO Value := Runtime.attr m.model "shape_fit_"
+
+/-- The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None. (Python's `class_weight_`, shape [k].) -/
+def classWeight_ (m : NuSVC) : IO Value := Runtime.attrDense m.model "class_weight_" 1
+
+/-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : NuSVC) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common NuSVC "NuSVC"
+
+mojolearn_model_file NuSVC "NuSVC"
+
+end NuSVC
+
+/-- Nu-support vector regression: SVR with nu, a bound on the fraction of training errors, in the place of epsilon.
+
+Make it with `NuSVR.new`. Methods: `fit`, `predict`, `score`. Fitted attributes: `support_`, `supportVectors_`, `dualCoef_`, `intercept_`, `coef_`, `nSupport_`, `nIter_`, `_gamma`, `fitStatus_`, `shapeFit_`, `nFeaturesIn_`. -/
+mojolearn_model NuSVR
+
+namespace NuSVR
+
+/-- The parameters of `NuSVR` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1]: the width of the tube (SVR's epsilon) follows from it. Default: `0.5`. -/
+  nu : Arg := .unset
+  /-- Regularization: the penalty of a row outside the epsilon tube, positive and finite. Default: `1.0`. -/
+  C : Arg := .unset
+  /-- The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of: "linear", "poly", "rbf", "sigmoid", "precomputed", "tanimoto", "minmax". Default: `"rbf"`. -/
+  kernel : Arg := .unset
+  /-- Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: `3`. -/
+  degree : Arg := .unset
+  /-- Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of: "auto", "scale". Default: `"scale"`. -/
+  gamma : Arg := .unset
+  /-- Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: `0.0`. -/
+  coef0 : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: `true`. -/
+  shrinking : Arg := .unset
+  /-- Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Default: `0.001`. -/
+  tol : Arg := .unset
+  /-- The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: `1024.0`. -/
+  cacheSize : Arg := .unset
+  /-- Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: `false`. -/
+  verbose : Arg := .unset
+  /-- A positive cap on the solver's iterations, or -1 for no limit. Default: `-1`. -/
+  maxIter : Arg := .unset
+  /-- Stop when the objective has not changed for this many steps. Default: `1000`. -/
+  nochangeSteps : Arg := .unset
+  /-- Only None is accepted: results are mojolearn Arrays. Default: `none`. -/
+  outputType : Arg := .unset
+  /-- The numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
+  numericMode : Arg := .unset
+  /-- Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: `none`. -/
+  devices : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("nu", p.nu), ("C", p.C), ("kernel", p.kernel), ("degree", p.degree), ("gamma", p.gamma), ("coef0", p.coef0), ("shrinking", p.shrinking), ("tol", p.tol), ("cache_size", p.cacheSize), ("verbose", p.verbose), ("max_iter", p.maxIter), ("nochange_steps", p.nochangeSteps), ("output_type", p.outputType), ("numeric_mode", p.numericMode), ("devices", p.devices)]
+
+mojolearn_new NuSVR "NuSVR"
+
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+def fit (m : NuSVR) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 2559 "fit" (Option.some X) (Option.some y) sampleWeight kwargs
+
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+def predict (m : NuSVR) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2560 "predict" (Option.some X) Option.none Option.none kwargs
+
+/-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
+def score (m : NuSVR) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 2561 "score" (Option.some X) (Option.some y) Option.none kwargs
+
+/-- Indices of the support vectors in the training data. (Python's `support_`, shape [s].) -/
+def support_ (m : NuSVR) : IO Value := Runtime.attrDense m.model "support_" 2
+
+/-- The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255). (Python's `support_vectors_`, shape [s,d].) -/
+def supportVectors_ (m : NuSVR) : IO Value := Runtime.attrDense m.model "support_vectors_" 0
+
+/-- Dual coefficients. (Python's `dual_coef_`, shape [c,s].) -/
+def dualCoef_ (m : NuSVR) : IO Value := Runtime.attrDense m.model "dual_coef_" 0
+
+/-- Intercept of the decision function. (Python's `intercept_`, shape [m].) -/
+def intercept_ (m : NuSVR) : IO Value := Runtime.attrDense m.model "intercept_" 0
+
+/-- Primal weights, only for kernel='linear'. (Python's `coef_`, shape [m,d].) -/
+def coef_ (m : NuSVR) : IO Value := Runtime.attrDense m.model "coef_" 0
+
+/-- Number of support vectors. (Python's `n_support_`, shape scalar.) -/
+def nSupport_ (m : NuSVR) : IO Value := Runtime.attr m.model "n_support_"
+
+/-- Inner SMO iterations. (Python's `n_iter_`, shape scalar.) -/
+def nIter_ (m : NuSVR) : IO Value := Runtime.attr m.model "n_iter_"
+
+/-- The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). (Python's `_gamma`, shape scalar.) -/
+def _gamma (m : NuSVR) : IO Value := Runtime.attr m.model "_gamma"
+
+/-- 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise. (Python's `fit_status_`, shape scalar.) -/
+def fitStatus_ (m : NuSVR) : IO Value := Runtime.attr m.model "fit_status_"
+
+/-- The shape (n_samples, n_features) of the training X. (Python's `shape_fit_`, shape [2].) -/
+def shapeFit_ (m : NuSVR) : IO Value := Runtime.attr m.model "shape_fit_"
+
+/-- Number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : NuSVR) : IO Value := Runtime.attr m.model "n_features_in_"
+
+mojolearn_common NuSVR "NuSVR"
+
+mojolearn_model_file NuSVR "NuSVR"
+
+end NuSVR
+
 /-- A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 
 Make it with `Linear.new`. -/
@@ -1305,99 +1812,5 @@ mojolearn_new Identity "Identity"
 mojolearn_common Identity "Identity"
 
 end Identity
-
-/-- A leaky ReLU activation, as PyTorch's nn.LeakyReLU(negative_slope=0.01, inplace=False), for Sequential.
-
-Make it with `LeakyReLU.new`. -/
-mojolearn_model LeakyReLU
-
-namespace LeakyReLU
-
-/-- The parameters of `LeakyReLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The slope below zero; finite. Default: `0.01`. -/
-  negativeSlope : Arg := .unset
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("negative_slope", p.negativeSlope), ("inplace", p.inplace)]
-
-mojolearn_new LeakyReLU "LeakyReLU"
-
-mojolearn_common LeakyReLU "LeakyReLU"
-
-end LeakyReLU
-
-/-- An ELU activation, as PyTorch's nn.ELU(alpha=1.0, inplace=False), for Sequential.
-
-Make it with `ELU.new`. -/
-mojolearn_model ELU
-
-namespace ELU
-
-/-- The parameters of `ELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The saturation value; finite. Default: `1.0`. -/
-  alpha : Arg := .unset
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("inplace", p.inplace)]
-
-mojolearn_new ELU "ELU"
-
-mojolearn_common ELU "ELU"
-
-end ELU
-
-/-- A PReLU activation with a learned slope, as PyTorch's nn.PReLU(num_parameters=1, init=0.25), for Sequential.
-
-Make it with `PReLU.new`. -/
-mojolearn_model PReLU
-
-namespace PReLU
-
-/-- The parameters of `PReLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- 1, or one slope per channel. Default: `1`. -/
-  numParameters : Arg := .unset
-  /-- The initial slope, greater than -1. Default: `0.25`. -/
-  init : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_parameters", p.numParameters), ("init", p.init)]
-
-mojolearn_new PReLU "PReLU"
-
-mojolearn_common PReLU "PReLU"
-
-end PReLU
-
-/-- A Mish activation, x tanh(softplus(x)), as PyTorch's nn.Mish, for Sequential.
-
-Make it with `Mish.new`. -/
-mojolearn_model Mish
-
-namespace Mish
-
-/-- The parameters of `Mish` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
-  inplace : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("inplace", p.inplace)]
-
-mojolearn_new Mish "Mish"
-
-mojolearn_common Mish "Mish"
-
-end Mish
 
 end Mojolearn

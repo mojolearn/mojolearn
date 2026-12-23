@@ -1404,7 +1404,7 @@ structure Params where
   l1Ratio : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read. One of: "auto". Default: `"auto"`. -/
+  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, an array of shape (n_features, n_features). True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. A given matrix is read as scikit-learn reads it: it must be that of the X the fit sees, so with fit_intercept=True give it for centered columns (otherwise the fit warns, puts it aside and goes on as with 'auto'), and with sample_weight for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32, for up to 256 features. In `fast` mode the fit chooses its own route for True and for a given matrix, which it checks. One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of coordinate-descent epochs. Default: `1000`. -/
   maxIter : Arg := .unset
@@ -1483,7 +1483,7 @@ structure Params where
   alpha : Arg := .unset
   /-- Whether to fit an (unpenalized) intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False). One of: "auto". Default: `"auto"`. -/
+  /-- Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, as on `ElasticNet` (True, False, 'auto', the default here, or an array of shape (n_features, n_features); scikit-learn's default is False). One of: "auto". Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Default: `true`. -/
   copyX : Arg := .unset

@@ -11,7 +11,7 @@ lasso(alpha = 1.0, ..., fit_intercept = TRUE, precompute = "auto", copy_X = TRUE
 \arguments{
 \item{alpha}{Penalty strength, finite and >= 0 (default 1.0).}
 \item{fit_intercept}{Whether to fit an (unpenalized) intercept (default TRUE).}
-\item{precompute}{Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False) (default "auto").}
+\item{precompute}{Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, as on `ElasticNet` (True, False, 'auto', the default here, or an array of shape (n_features, n_features); scikit-learn's default is False) (default "auto").}
 \item{copy_X}{Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (default TRUE).}
 \item{max_iter}{Maximum number of coordinate-descent epochs (default 1000).}
 \item{tol}{The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y (default 0.0001).}

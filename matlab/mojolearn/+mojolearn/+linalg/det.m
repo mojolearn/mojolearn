@@ -3,7 +3,7 @@ function varargout = det(varargin)
 %   [det] = mojolearn.linalg.det(a, overwrite_a, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a before factoring; with False such an a gives NaN (bool, default true).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

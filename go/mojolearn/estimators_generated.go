@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 201015450671651202
+const schemaHash int64 = 969390396024480149
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -2391,7 +2391,7 @@ type ElasticNetParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Overall penalty strength, >= 0. Default: 1.0.
 	L1Ratio      Opt[float64] `ml:"l1_ratio"`      // The l1 share of the penalty, in [0, 1]; 1.0 is the lasso. Default: 0.5.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an (unpenalized) intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read. One of 'auto'. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, an array of shape (n_features, n_features). True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. A given matrix is read as scikit-learn reads it: it must be that of the X the fit sees, so with fit_intercept=True give it for centered columns (otherwise the fit warns, puts it aside and goes on as with 'auto'), and with sample_weight for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32, for up to 256 features. In `fast` mode the fit chooses its own route for True and for a given matrix, which it checks. One of 'auto'. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs. Default: 1000.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Default: True.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
@@ -2465,7 +2465,7 @@ type Lasso struct {
 type LassoParams struct {
 	Alpha        Opt[float64] `ml:"alpha"`         // Penalty strength, finite and >= 0. Default: 1.0.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an (unpenalized) intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False). One of 'auto'. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, as on `ElasticNet` (True, False, 'auto', the default here, or an array of shape (n_features, n_features); scikit-learn's default is False). One of 'auto'. Default: 'auto'.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Default: True.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Default: 0.0001.
@@ -8541,7 +8541,7 @@ var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", params: pa
 
 // ExtraTreesClassifier is Extra-trees classifier with scikit-learn's defaults.
 //
-// Make it with NewExtraTreesClassifier; its parameters are the fields of ExtraTreesClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreesClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreesClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreesClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreesClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-extratrees-1.
+// Make it with NewExtraTreesClassifier; its parameters are the fields of ExtraTreesClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreesClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreesClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreesClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreesClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExtraTreesClassifier struct {
@@ -8785,7 +8785,7 @@ var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", para
 
 // ExtraTreesRegressor is Extra-trees regressor with scikit-learn's defaults.
 //
-// Make it with NewExtraTreesRegressor; its parameters are the fields of ExtraTreesRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreesRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreesRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreesRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreesRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-extratrees-1.
+// Make it with NewExtraTreesRegressor; its parameters are the fields of ExtraTreesRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreesRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreesRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreesRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreesRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExtraTreesRegressor struct {
@@ -11925,7 +11925,7 @@ var prophetForecasterInfo = &estimatorInfo{name: "ProphetForecaster", params: pa
 
 // RandomForestClassifier is Random forest classifier with cuML's defaults.
 //
-// Make it with NewRandomForestClassifier; its parameters are the fields of RandomForestClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
+// Make it with NewRandomForestClassifier; its parameters are the fields of RandomForestClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomForestClassifier struct {
@@ -12173,7 +12173,7 @@ var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", 
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
-// Make it with NewRandomForestRegressor; its parameters are the fields of RandomForestRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
+// Make it with NewRandomForestRegressor; its parameters are the fields of RandomForestRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomForestRegressor struct {
@@ -13106,12 +13106,17 @@ func (e *HistGradientBoostingClassifier) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
+// ModelAttr returns the fitted attribute model_: The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied).
+func (e *HistGradientBoostingClassifier) ModelAttr() (string, error) {
+	return attributeText(modelOf(e), "model_")
+}
+
 var histGradientBoostingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var histGradientBoostingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var histGradientBoostingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var histGradientBoostingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var histGradientBoostingClassifierInfo = &estimatorInfo{name: "HistGradientBoostingClassifier", params: paramsOf[HistGradientBoostingClassifierParams], wrap: wrapAs[HistGradientBoostingClassifier], fit: histGradientBoostingClassifierFitMethod, methods: []*methodInfo{histGradientBoostingClassifierFitMethod, histGradientBoostingClassifierPredictMethod, histGradientBoostingClassifierPredictProbaMethod, histGradientBoostingClassifierDecisionFunctionMethod, histGradientBoostingClassifierStagedPredictMethod, histGradientBoostingClassifierStagedPredictProbaMethod, histGradientBoostingClassifierStagedDecisionFunctionMethod, histGradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_"}}
+var histGradientBoostingClassifierInfo = &estimatorInfo{name: "HistGradientBoostingClassifier", params: paramsOf[HistGradientBoostingClassifierParams], wrap: wrapAs[HistGradientBoostingClassifier], fit: histGradientBoostingClassifierFitMethod, methods: []*methodInfo{histGradientBoostingClassifierFitMethod, histGradientBoostingClassifierPredictMethod, histGradientBoostingClassifierPredictProbaMethod, histGradientBoostingClassifierDecisionFunctionMethod, histGradientBoostingClassifierStagedPredictMethod, histGradientBoostingClassifierStagedPredictProbaMethod, histGradientBoostingClassifierStagedDecisionFunctionMethod, histGradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_", "model_"}}
 
 // HistGradientBoostingRegressor is Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
 //
@@ -13226,10 +13231,15 @@ func (e *HistGradientBoostingRegressor) NumericMode() (string, error) {
 	return attributeText(modelOf(e), "numeric_mode_")
 }
 
+// ModelAttr returns the fitted attribute model_: The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied).
+func (e *HistGradientBoostingRegressor) ModelAttr() (string, error) {
+	return attributeText(modelOf(e), "model_")
+}
+
 var histGradientBoostingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var histGradientBoostingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var histGradientBoostingRegressorInfo = &estimatorInfo{name: "HistGradientBoostingRegressor", params: paramsOf[HistGradientBoostingRegressorParams], wrap: wrapAs[HistGradientBoostingRegressor], fit: histGradientBoostingRegressorFitMethod, methods: []*methodInfo{histGradientBoostingRegressorFitMethod, histGradientBoostingRegressorPredictMethod, histGradientBoostingRegressorStagedPredictMethod, histGradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_"}}
+var histGradientBoostingRegressorInfo = &estimatorInfo{name: "HistGradientBoostingRegressor", params: paramsOf[HistGradientBoostingRegressorParams], wrap: wrapAs[HistGradientBoostingRegressor], fit: histGradientBoostingRegressorFitMethod, methods: []*methodInfo{histGradientBoostingRegressorFitMethod, histGradientBoostingRegressorPredictMethod, histGradientBoostingRegressorStagedPredictMethod, histGradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_", "model_"}}
 
 // OrderedRMSE is Ordered-boosting RMSE regressor with an explicit row permutation.
 //
@@ -15854,7 +15864,7 @@ var kernelRidgeInfo = &estimatorInfo{name: "KernelRidge", params: paramsOf[Kerne
 
 // SVC is C-support vector classification.
 //
-// Make it with NewSVC; its parameters are the fields of SVCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSVC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSVC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSVC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSVCFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-svc-1.
+// Make it with NewSVC; its parameters are the fields of SVCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSVC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSVC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSVC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSVCFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, DecisionFunction, Predict, PredictProba, PredictLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SVC struct {
@@ -15960,7 +15970,7 @@ var sVCInfo = &estimatorInfo{name: "SVC", params: paramsOf[SVCParams], wrap: wra
 
 // SVR is Epsilon-support vector regression.
 //
-// Make it with NewSVR; its parameters are the fields of SVRParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSVR checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSVR makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSVR makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSVRFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-svr-1.
+// Make it with NewSVR; its parameters are the fields of SVRParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSVR checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSVR makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSVR makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSVRFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SVR struct {
@@ -22301,7 +22311,7 @@ var categoricalNBInfo = &estimatorInfo{name: "CategoricalNB", params: paramsOf[C
 
 // NearestNeighbors is Exact k-nearest-neighbor search.
 //
-// Make it with NewNearestNeighbors; its parameters are the fields of NearestNeighborsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNearestNeighbors checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNearestNeighbors makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNearestNeighbors makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNearestNeighborsFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-knn-1.
+// Make it with NewNearestNeighbors; its parameters are the fields of NearestNeighborsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNearestNeighbors checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNearestNeighbors makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNearestNeighbors makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNearestNeighborsFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-knn-2.
 //
 // The X of Fit, Kneighbors, KneighborsGraph, RadiusNeighbors, RadiusNeighborsGraph may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type NearestNeighbors struct {
@@ -22507,7 +22517,7 @@ var nearestNeighborsInfo = &estimatorInfo{name: "NearestNeighbors", params: para
 
 // KNeighborsClassifier is Classifier that votes among the k nearest training points.
 //
-// Make it with NewKNeighborsClassifier; its parameters are the fields of KNeighborsClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNeighborsClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNeighborsClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKNeighborsClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKNeighborsClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-knn-1.
+// Make it with NewKNeighborsClassifier; its parameters are the fields of KNeighborsClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNeighborsClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNeighborsClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKNeighborsClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKNeighborsClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-knn-2.
 //
 // The X of Fit, Predict, PredictProba, Score, Kneighbors, KneighborsGraph, RadiusNeighbors, RadiusNeighborsGraph may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KNeighborsClassifier struct {
@@ -22744,7 +22754,7 @@ var kNeighborsClassifierInfo = &estimatorInfo{name: "KNeighborsClassifier", para
 
 // KNeighborsRegressor is Regressor that averages the targets of the k nearest training points.
 //
-// Make it with NewKNeighborsRegressor; its parameters are the fields of KNeighborsRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNeighborsRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNeighborsRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKNeighborsRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKNeighborsRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-knn-1.
+// Make it with NewKNeighborsRegressor; its parameters are the fields of KNeighborsRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKNeighborsRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKNeighborsRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadKNeighborsRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadKNeighborsRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-knn-2.
 //
 // The X of Fit, Predict, Score, Kneighbors, KneighborsGraph, RadiusNeighbors, RadiusNeighborsGraph may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KNeighborsRegressor struct {
@@ -61098,7 +61108,7 @@ var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", para
 
 // DecisionTreeClassifier is A single classification tree (CART).
 //
-// Make it with NewDecisionTreeClassifier; its parameters are the fields of DecisionTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
+// Make it with NewDecisionTreeClassifier; its parameters are the fields of DecisionTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, CostComplexityPruningPath, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeClassifier struct {
@@ -61125,7 +61135,7 @@ type DecisionTreeClassifierParams struct {
 	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
-	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search. Default: 128.
+	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search of splitter='best'; a random tree draws its thresholds and reads no bins. Default: 128.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
@@ -61326,7 +61336,7 @@ func (e *DecisionTreeClassifier) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
-// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random'.
+// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
 func (e *DecisionTreeClassifier) MaxFeatures() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "max_features_")
 }
@@ -61358,7 +61368,7 @@ var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", 
 
 // DecisionTreeRegressor is A single regression tree (CART).
 //
-// Make it with NewDecisionTreeRegressor; its parameters are the fields of DecisionTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
+// Make it with NewDecisionTreeRegressor; its parameters are the fields of DecisionTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDecisionTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDecisionTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadDecisionTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadDecisionTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, CostComplexityPruningPath, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DecisionTreeRegressor struct {
@@ -61383,7 +61393,7 @@ type DecisionTreeRegressorParams struct {
 	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
 	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
 	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32. Default: None.
-	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Default: None.
+	NBins                 Opt[int]     `ml:"n_bins"`                   // Number of quantile bins per feature used for the split search of splitter='best'; None uses the numeric mode's default. A random tree draws its thresholds and reads no bins. Default: None.
 	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
 	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
@@ -61552,7 +61562,7 @@ func (e *DecisionTreeRegressor) NNodeSamples() ([]int32, error) {
 	return attributeVector[int32](modelOf(e), "_n_node_samples")
 }
 
-// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random'.
+// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
 func (e *DecisionTreeRegressor) MaxFeatures() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "max_features_")
 }
@@ -65083,7 +65093,7 @@ type LassoCVParams struct {
 	Eps          Opt[float64] `ml:"eps"`           // The length of the path: alpha_min / alpha_max. Default: 0.001.
 	Alphas       Opt[Value]   `ml:"alphas"`        // The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs per alpha. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
 	CopyX        Opt[bool]    `ml:"copy_X"`        // Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -65155,7 +65165,7 @@ type ElasticNetCVParams struct {
 	Eps          Opt[float64] `ml:"eps"`           // The length of the path: alpha_min / alpha_max. Default: 0.001.
 	Alphas       Opt[Value]   `ml:"alphas"`        // The number of alphas on the path, or the alphas themselves. One of 'warn', 'deprecated'. Default: 100.
 	FitIntercept Opt[bool]    `ml:"fit_intercept"` // Whether to fit an intercept. Default: True.
-	Precompute   Opt[Value]   `ml:"precompute"`    // Accepted for scikit-learn compatibility; ignored. Default: 'auto'.
+	Precompute   Opt[Value]   `ml:"precompute"`    // True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Default: 'auto'.
 	MaxIter      Opt[int]     `ml:"max_iter"`      // Maximum number of coordinate-descent epochs per alpha. Default: 1000.
 	Tol          Opt[float64] `ml:"tol"`           // The stopping tolerance. Default: 0.0001.
 	Cv           Opt[Value]   `ml:"cv"`            // None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
@@ -68937,6 +68947,666 @@ func (e *CompoundKernel) Kernels() ([]Estimator, error) {
 
 var compoundKernelInfo = &estimatorInfo{name: "CompoundKernel", wrap: wrapAs[CompoundKernel], fit: nil, methods: []*methodInfo{}, attributes: []string{"n_dims", "theta", "bounds", "kernels"}}
 
+// ExtraTreeClassifier is A single extremely randomized classification tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeClassifier with splitter='random' and max_features='sqrt'.
+//
+// Make it with NewExtraTreeClassifier; its parameters are the fields of ExtraTreeClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreeClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreeClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreeClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreeClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, CostComplexityPruningPath, Predict, PredictProba, Score, Apply, DecisionPath, PredictLogProba, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type ExtraTreeClassifier struct {
+	*Model
+	cloner[ExtraTreeClassifier]
+	predictor[Array]
+	scorerXY
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
+	classesAttr
+	fitLoopAttr
+}
+type ExtraTreeClassifierParams struct {
+	Criterion             Opt[string]  `ml:"criterion"`                // Split quality measure. One of 'gini', 'entropy', 'log_loss'. Default: 'gini'.
+	Splitter              Opt[string]  `ml:"splitter"`                 // 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. One of 'best', 'random'. Default: 'random'.
+	MaxDepth              Opt[int]     `ml:"max_depth"`                // Maximum depth of the tree. Default: None.
+	MinSamplesSplit       Opt[int]     `ml:"min_samples_split"`        // Minimum number of rows a node needs before it can be split. Default: 2.
+	MinSamplesLeaf        Opt[int]     `ml:"min_samples_leaf"`         // Minimum number of rows in each leaf. Default: 1.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Default: 0.0.
+	MaxFeatures           Opt[Value]   `ml:"max_features"`             // Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. One of 'sqrt', 'log2'. Default: 'sqrt'.
+	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: None.
+	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
+	ClassWeight           Opt[Value]   `ml:"class_weight"`             // Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'. Default: None.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: None.
+	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
+	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+}
+type ExtraTreeClassifierFitArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
+
+func (e *ExtraTreeClassifier) bind(m *Model) {
+	*e = ExtraTreeClassifier{m, cloner[ExtraTreeClassifier]{m}, predictor[Array]{m, extraTreeClassifierPredictMethod}, scorerXY{m, extraTreeClassifierScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
+}
+
+var NewExtraTreeClassifier = newOf[ExtraTreeClassifier, ExtraTreeClassifierParams](extraTreeClassifierInfo)
+var RestoreExtraTreeClassifier = restoreOf[ExtraTreeClassifier](extraTreeClassifierInfo)
+var LoadExtraTreeClassifier = loadOf[ExtraTreeClassifier](extraTreeClassifierInfo)
+var LoadExtraTreeClassifierFile = loadFileOf[ExtraTreeClassifier](extraTreeClassifierInfo)
+
+var extraTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ExtraTreeClassifierFitArgs]}
+
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X and y are always checked (default
+//     True).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(ExtraTreeClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(extraTreeClassifierFitMethod, x, y, opts)
+	return err
+}
+
+var extraTreeClassifierCostComplexityPruningPathMethod = &methodInfo{name: "cost_complexity_pruning_path", op: opFit, fitOutput: opScoreSamples, query: -1, takesY: true, noX: false, result: true}
+
+// CostComplexityPruningPath: The pruning path of minimal cost-complexity pruning: a tree with this
+// estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed
+// one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and
+// impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and
+// a fitted one stays as it was.
+//
+// Outputs:
+//   - ccp_alphas: The effective alpha of each pruning step, the grown tree first at 0.0.
+//   - impurities: The sum of the impurities of the subtree's leaves, each weighted by its share of
+//     the samples, at each value of ccp_alphas.
+//
+// CostComplexityPruningPath fits the model on X and y and returns its outputs by name (ccp_alphas, impurities), each read once from the core's RESULT. y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeClassifier) CostComplexityPruningPath(x, y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(extraTreeClassifierCostComplexityPruningPathMethod, x, y, opts)
+}
+
+var extraTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// PredictProba: Class probabilities of each row, float64 as scikit-learn's. The leaf class
+// fractions are computed in float32, so that every device returns the same bits, and returned
+// widened to float64; they agree with scikit-learn's float64 values to float32 rounding.
+//
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
+func (e *ExtraTreeClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(extraTreeClassifierPredictProbaMethod, x, nil, opts))
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *ExtraTreeClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), extraTreeClassifierPredictProbaMethod, x, opts)
+}
+
+var extraTreeClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
+
+// Apply: The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node
+// index, a position (counted from 1 where positions count from 1). Raises before fit.
+//
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeClassifier) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
+	return answerAs[*Matrix[int64]](modelOf(e).call(extraTreeClassifierApplyMethod, x, nil, opts))
+}
+
+var extraTreeClassifierDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
+// matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
+// j) is 1 when row i passes node j. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node ids each row passes, row after row, root first.
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeClassifier) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(extraTreeClassifierDecisionPathMethod, x, nil, opts)
+}
+
+var extraTreeClassifierPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 91, takesY: false, noX: false, result: false}
+
+// PredictLogProba: The natural logarithm of predict_proba(X), float64 of the same shape; -inf where
+// a probability is exactly 0. Raises before fit.
+//
+// PredictLogProba returns the Python method predict_log_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictLogProbaOutputs`, which answers one array per output.
+func (e *ExtraTreeClassifier) PredictLogProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(extraTreeClassifierPredictLogProbaMethod, x, nil, opts))
+}
+
+// PredictLogProbaOutputs returns the Python method predict_log_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *ExtraTreeClassifier) PredictLogProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](modelOf(e), extraTreeClassifierPredictLogProbaMethod, x, opts)
+}
+
+var extraTreeClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
+
+// StagedPredict: The tree's raw output for each row of X after each stage. A single tree has one
+// stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a
+// regressor), float32 of shape (n, 1, n_outputs). Raises before fit.
+//
+// Outputs:
+//   - staged: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs):
+//     Python's (rows, trees, outputs) array in the same order.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeClassifier) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(extraTreeClassifierStagedPredictMethod, x, nil, opts))
+}
+
+var extraTreeClassifierPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
+
+// PredictWithLeaves: The tree's raw output for each row of X together with the leaf it reaches, in
+// one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values
+// (class vote fractions in classes_ order, not decoded to labels), and int64 leaf node indices of
+// shape (n, 1), the values `apply` returns. Raises before fit.
+//
+// Outputs:
+//   - prediction: Ordered raw mean scores (undecoded class votes).
+//   - leaves: Leaf node indices, rows x trees, as `apply` returns them.
+//
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeClassifier) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
+	out, err := modelOf(e).callTuple(extraTreeClassifierPredictWithLeavesMethod, x, nil, opts)
+	if err != nil {
+		return
+	}
+	if r0, err = outputAs[float32](out[0], "prediction"); err != nil {
+		return
+	}
+	if r1, err = outputAs[int64](out[1], "leaves"); err != nil {
+		return
+	}
+	return
+}
+
+var extraTreeClassifierGetDepthMethod = &methodInfo{name: "get_depth", op: opPredict, fitOutput: 0, query: 79, takesY: false, noX: true, result: false}
+
+// GetDepth: The depth of the fitted tree: the largest number of splits from the root to a leaf (0
+// for a tree that is one leaf), an int. Raises before fit.
+//
+// GetDepth returns the Python method get_depth: its number.
+func (e *ExtraTreeClassifier) GetDepth(opts ...CallOption) (int64, error) {
+	return scalarAs[int64](modelOf(e).callDynamic(extraTreeClassifierGetDepthMethod, nil, nil, opts))
+}
+
+var extraTreeClassifierGetNLeavesMethod = &methodInfo{name: "get_n_leaves", op: opPredict, fitOutput: 0, query: 80, takesY: false, noX: true, result: false}
+
+// GetNLeaves: The number of leaves of the fitted tree, an int. Raises before fit.
+//
+// GetNLeaves returns the Python method get_n_leaves: its number.
+func (e *ExtraTreeClassifier) GetNLeaves(opts ...CallOption) (int64, error) {
+	return scalarAs[int64](modelOf(e).callDynamic(extraTreeClassifierGetNLeavesMethod, nil, nil, opts))
+}
+
+// Tree returns the fitted attribute tree_: The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns; for a fit on several outputs each output's fractions in turn, n_outputs blocks of the largest class count), impurity (gini, or entropy in bits, by criterion; for several outputs the mean over the outputs), n_node_samples and weighted_n_node_samples, then node_count and max_depth. Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ExtraTreeClassifier) Tree() (Output, error) { return attributeNested(modelOf(e), "tree_") }
+
+// Offsets returns the fitted attribute _offsets: The tree's first node and its end (2 values, int32).
+func (e *ExtraTreeClassifier) Offsets() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *ExtraTreeClassifier) Colid() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *ExtraTreeClassifier) Quesval() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf). Positions are 0-based; a negative one is none.
+func (e *ExtraTreeClassifier) LeftChild() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *ExtraTreeClassifier) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_leaves")
+}
+
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units.
+func (e *ExtraTreeClassifier) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
+// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
+func (e *ExtraTreeClassifier) MaxFeatures() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "max_features_")
+}
+
+// NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
+func (e *ExtraTreeClassifier) NClasses() ([]int64, error) {
+	return attributeVector[int64](modelOf(e), "n_classes_")
+}
+
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+func (e *ExtraTreeClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](modelOf(e), "n_classes_per_output_")
+}
+
+// InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+func (e *ExtraTreeClassifier) InferenceEngine() (string, error) {
+	return attributeText(modelOf(e), "inference_engine_")
+}
+
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.
+func (e *ExtraTreeClassifier) FeatureImportances() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "feature_importances_")
+}
+
+var extraTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var extraTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var extraTreeClassifierInfo = &estimatorInfo{name: "ExtraTreeClassifier", params: paramsOf[ExtraTreeClassifierParams], wrap: wrapAs[ExtraTreeClassifier], fit: extraTreeClassifierFitMethod, methods: []*methodInfo{extraTreeClassifierFitMethod, extraTreeClassifierCostComplexityPruningPathMethod, extraTreeClassifierPredictMethod, extraTreeClassifierPredictProbaMethod, extraTreeClassifierScoreMethod, extraTreeClassifierApplyMethod, extraTreeClassifierDecisionPathMethod, extraTreeClassifierPredictLogProbaMethod, extraTreeClassifierStagedPredictMethod, extraTreeClassifierPredictWithLeavesMethod, extraTreeClassifierGetDepthMethod, extraTreeClassifierGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+
+// ExtraTreeRegressor is A single extremely randomized regression tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeRegressor with splitter='random' and max_features=1.0.
+//
+// Make it with NewExtraTreeRegressor; its parameters are the fields of ExtraTreeRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExtraTreeRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExtraTreeRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadExtraTreeRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadExtraTreeRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, CostComplexityPruningPath, Predict, Score, Apply, DecisionPath, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type ExtraTreeRegressor struct {
+	*Model
+	cloner[ExtraTreeRegressor]
+	predictor[*Matrix[float32]]
+	scorerXY
+	nOutputsScalar[int64]
+	nFeaturesInScalar[int64]
+	fitLoopAttr
+}
+type ExtraTreeRegressorParams struct {
+	Criterion             Opt[string]  `ml:"criterion"`                // Split quality measure; 'mse' is the same as 'squared_error'. One of 'squared_error', 'mse', 'poisson', 'gamma', 'inverse_gaussian'. Default: 'squared_error'.
+	Splitter              Opt[string]  `ml:"splitter"`                 // 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. One of 'best', 'random'. Default: 'random'.
+	MaxDepth              Opt[int]     `ml:"max_depth"`                // Maximum depth of the tree. Default: None.
+	MinSamplesSplit       Opt[int]     `ml:"min_samples_split"`        // Minimum number of rows a node needs before it can be split. Default: 2.
+	MinSamplesLeaf        Opt[int]     `ml:"min_samples_leaf"`         // Minimum number of rows in each leaf. Default: 1.
+	MinWeightFractionLeaf Opt[float64] `ml:"min_weight_fraction_leaf"` // Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Default: 0.0.
+	MaxFeatures           Opt[Value]   `ml:"max_features"`             // Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. One of 'sqrt', 'log2'. Default: 1.0.
+	RandomState           Opt[Value]   `ml:"random_state"`             // Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	MinImpurityDecrease   Opt[float64] `ml:"min_impurity_decrease"`    // A node is split only if the split decreases impurity by at least this much. Default: 0.0.
+	MaxLeafNodes          Opt[int]     `ml:"max_leaf_nodes"`           // Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Default: None.
+	CcpAlpha              Opt[float64] `ml:"ccp_alpha"`                // Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Default: 0.0.
+	MonotonicCst          Opt[Value]   `ml:"monotonic_cst"`            // The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32. Default: None.
+	Device                Opt[string]  `ml:"device"`                   // Where the tree is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
+	InferenceEngine       Opt[string]  `ml:"inference_engine"`         // Prediction kernel. One of 'auto', 'sequential', 'parallel_groves'. Default: 'auto'.
+	NumericMode           Opt[string]  `ml:"numeric_mode"`             // Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
+}
+type ExtraTreeRegressorFitArgs struct {
+	CheckInput Opt[bool] `ml:"check_input"` // Accepted for scikit-learn's signature; X and y are always checked. Default: True.
+}
+
+func (e *ExtraTreeRegressor) bind(m *Model) {
+	*e = ExtraTreeRegressor{m, cloner[ExtraTreeRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreeRegressorPredictMethod}, scorerXY{m, extraTreeRegressorScoreMethod}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+}
+
+var NewExtraTreeRegressor = newOf[ExtraTreeRegressor, ExtraTreeRegressorParams](extraTreeRegressorInfo)
+var RestoreExtraTreeRegressor = restoreOf[ExtraTreeRegressor](extraTreeRegressorInfo)
+var LoadExtraTreeRegressor = loadOf[ExtraTreeRegressor](extraTreeRegressorInfo)
+var LoadExtraTreeRegressorFile = loadFileOf[ExtraTreeRegressor](extraTreeRegressorInfo)
+
+var extraTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ExtraTreeRegressorFitArgs]}
+
+// Keyword options (Keyword(name, value)):
+//   - check_input: Accepted for scikit-learn's signature; X and y are always checked (default
+//     True).
+//
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(ExtraTreeRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(extraTreeRegressorFitMethod, x, y, opts)
+	return err
+}
+
+var extraTreeRegressorCostComplexityPruningPathMethod = &methodInfo{name: "cost_complexity_pruning_path", op: opFit, fitOutput: opScoreSamples, query: -1, takesY: true, noX: false, result: true}
+
+// CostComplexityPruningPath: The pruning path of minimal cost-complexity pruning: a tree with this
+// estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed
+// one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and
+// impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and
+// a fitted one stays as it was. Served with criterion='squared_error' and 'poisson'.
+//
+// Outputs:
+//   - ccp_alphas: The effective alpha of each pruning step, the grown tree first at 0.0.
+//   - impurities: The sum of the impurities of the subtree's leaves, each weighted by its share of
+//     the samples, at each value of ccp_alphas.
+//
+// CostComplexityPruningPath fits the model on X and y and returns its outputs by name (ccp_alphas, impurities), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeRegressor) CostComplexityPruningPath(x, y Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(extraTreeRegressorCostComplexityPruningPathMethod, x, y, opts)
+}
+
+var extraTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
+
+// Apply: The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node
+// index, a position (counted from 1 where positions count from 1). Raises before fit.
+//
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
+	return answerAs[*Matrix[int64]](modelOf(e).call(extraTreeRegressorApplyMethod, x, nil, opts))
+}
+
+var extraTreeRegressorDecisionPathMethod = &methodInfo{name: "decision_path", op: opPredict, fitOutput: 0, query: 90, takesY: false, noX: false, result: true}
+
+// DecisionPath: The nodes each row of X passes through in the fitted tree: scikit-learn's indicator
+// matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and
+// `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i,
+// j) is 1 when row i passes node j. Raises before fit.
+//
+// Outputs:
+//   - indptr: Row starts: row i's nodes are entries indptr[i] to indptr[i + 1] of indices
+//     (n_samples + 1 values).
+//   - indices: The node ids each row passes, row after row, root first.
+//
+// DecisionPath returns the Python method decision_path on X: its outputs by name (indptr, indices), each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeRegressor) DecisionPath(x Array, opts ...CallOption) (Outputs, error) {
+	return modelOf(e).callResult(extraTreeRegressorDecisionPathMethod, x, nil, opts)
+}
+
+var extraTreeRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 77, takesY: false, noX: false, result: false}
+
+// StagedPredict: The tree's raw output for each row of X after each stage. A single tree has one
+// stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a
+// regressor), float32 of shape (n, 1, n_outputs). Raises before fit.
+//
+// Outputs:
+//   - staged: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs):
+//     Python's (rows, trees, outputs) array in the same order.
+//
+// StagedPredict returns the Python method staged_predict's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[float32], error) {
+	return answerAs[*Matrix[float32]](modelOf(e).call(extraTreeRegressorStagedPredictMethod, x, nil, opts))
+}
+
+var extraTreeRegressorPredictWithLeavesMethod = &methodInfo{name: "predict_with_leaves", op: opPredict, fitOutput: 0, query: 78, takesY: false, noX: false, result: true, outputs: []string{"prediction", "leaves"}}
+
+// PredictWithLeaves: The tree's raw output for each row of X together with the leaf it reaches, in
+// one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values, and
+// int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit.
+//
+// Outputs:
+//   - prediction: The raw leaf values, one row per row of X.
+//   - leaves: Leaf node indices, rows x trees, as `apply` returns them.
+//
+// PredictWithLeaves returns the Python method predict_with_leaves on X: prediction (F32), leaves (I64), in Python's order, each read once from the core's RESULT (nil: one the call does not give). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreeRegressor) PredictWithLeaves(x Array, opts ...CallOption) (r0 *Matrix[float32], r1 *Matrix[int64], err error) {
+	out, err := modelOf(e).callTuple(extraTreeRegressorPredictWithLeavesMethod, x, nil, opts)
+	if err != nil {
+		return
+	}
+	if r0, err = outputAs[float32](out[0], "prediction"); err != nil {
+		return
+	}
+	if r1, err = outputAs[int64](out[1], "leaves"); err != nil {
+		return
+	}
+	return
+}
+
+var extraTreeRegressorGetDepthMethod = &methodInfo{name: "get_depth", op: opPredict, fitOutput: 0, query: 79, takesY: false, noX: true, result: false}
+
+// GetDepth: The depth of the fitted tree: the largest number of splits from the root to a leaf (0
+// for a tree that is one leaf), an int. Raises before fit.
+//
+// GetDepth returns the Python method get_depth: its number.
+func (e *ExtraTreeRegressor) GetDepth(opts ...CallOption) (int64, error) {
+	return scalarAs[int64](modelOf(e).callDynamic(extraTreeRegressorGetDepthMethod, nil, nil, opts))
+}
+
+var extraTreeRegressorGetNLeavesMethod = &methodInfo{name: "get_n_leaves", op: opPredict, fitOutput: 0, query: 80, takesY: false, noX: true, result: false}
+
+// GetNLeaves: The number of leaves of the fitted tree, an int. Raises before fit.
+//
+// GetNLeaves returns the Python method get_n_leaves: its number.
+func (e *ExtraTreeRegressor) GetNLeaves(opts ...CallOption) (int64, error) {
+	return scalarAs[int64](modelOf(e).callDynamic(extraTreeRegressorGetNLeavesMethod, nil, nil, opts))
+}
+
+// Tree returns the fitted attribute tree_: The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, or for criterion poisson half the Poisson deviance, each the mean over the targets for a fit on several; for criterion gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth. Python's named as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *ExtraTreeRegressor) Tree() (Output, error) { return attributeNested(modelOf(e), "tree_") }
+
+// Offsets returns the fitted attribute _offsets: The tree's first node and its end (2 values, int32).
+func (e *ExtraTreeRegressor) Offsets() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_offsets")
+}
+
+// Colid returns the fitted attribute _colid: Each node's split feature (int32).
+func (e *ExtraTreeRegressor) Colid() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_colid")
+}
+
+// Quesval returns the fitted attribute _quesval: Each node's split threshold (float32).
+func (e *ExtraTreeRegressor) Quesval() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "_quesval")
+}
+
+// LeftChild returns the fitted attribute _left_child: Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf). Positions are 0-based; a negative one is none.
+func (e *ExtraTreeRegressor) LeftChild() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_left_child")
+}
+
+// Leaves returns the fitted attribute _leaves: Each node's leaf values, nodes x outputs (float32).
+func (e *ExtraTreeRegressor) Leaves() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "_leaves")
+}
+
+// NNodeSamples returns the fitted attribute _n_node_samples: Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units.
+func (e *ExtraTreeRegressor) NNodeSamples() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "_n_node_samples")
+}
+
+// MaxFeatures returns the fitted attribute max_features_: The number of features each split considers: max_features resolved against the fitted data.
+func (e *ExtraTreeRegressor) MaxFeatures() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "max_features_")
+}
+
+// InferenceEngine returns the fitted attribute inference_engine_: The engine predict runs: 'sequential' or 'parallel_groves'.
+func (e *ExtraTreeRegressor) InferenceEngine() (string, error) {
+	return attributeText(modelOf(e), "inference_engine_")
+}
+
+// FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized.
+func (e *ExtraTreeRegressor) FeatureImportances() ([]float32, error) {
+	return attributeVector[float32](modelOf(e), "feature_importances_")
+}
+
+var extraTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var extraTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var extraTreeRegressorInfo = &estimatorInfo{name: "ExtraTreeRegressor", params: paramsOf[ExtraTreeRegressorParams], wrap: wrapAs[ExtraTreeRegressor], fit: extraTreeRegressorFitMethod, methods: []*methodInfo{extraTreeRegressorFitMethod, extraTreeRegressorCostComplexityPruningPathMethod, extraTreeRegressorPredictMethod, extraTreeRegressorScoreMethod, extraTreeRegressorApplyMethod, extraTreeRegressorDecisionPathMethod, extraTreeRegressorStagedPredictMethod, extraTreeRegressorPredictWithLeavesMethod, extraTreeRegressorGetDepthMethod, extraTreeRegressorGetNLeavesMethod}, attributes: []string{"tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "fit_loop_", "inference_engine_", "feature_importances_"}}
+
+// NuSVC is Nu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C.
+//
+// Make it with NewNuSVC; its parameters are the fields of NuSVCParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNuSVC checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNuSVC makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNuSVC makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNuSVCFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, DecisionFunction, Predict, PredictProba, PredictLogProba, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type NuSVC struct {
+	*Model
+	cloner[NuSVC]
+	decider[Array]
+	predictor[Array]
+	probaPredictor[*Matrix[float64]]
+	logProbaPredictor[*Matrix[float64]]
+	scorerXY
+	classesAttr
+	interceptVector[float32]
+	coefMatrix[float32]
+	nIterVector[int32]
+	nFeaturesInScalar[int64]
+}
+type NuSVCParams struct {
+	Nu                    Opt[float64] `ml:"nu"`                      // An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises "specified nu is infeasible". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn. Default: 0.5.
+	Kernel                Opt[string]  `ml:"kernel"`                  // The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'. Default: 'rbf'.
+	Degree                Opt[int]     `ml:"degree"`                  // Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: 3.
+	Gamma                 Opt[Value]   `ml:"gamma"`                   // Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of 'auto', 'scale'. Default: 'scale'.
+	Coef0                 Opt[float64] `ml:"coef0"`                   // Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: 0.0.
+	Shrinking             Opt[bool]    `ml:"shrinking"`               // Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: True.
+	Probability           Opt[bool]    `ml:"probability"`             // Fit Platt's sigmoid per class pair so that predict_proba is available. Default: False.
+	Tol                   Opt[float64] `ml:"tol"`                     // Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Default: 0.001.
+	CacheSize             Opt[float64] `ml:"cache_size"`              // The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: 1024.0.
+	ClassWeight           Opt[Value]   `ml:"class_weight"`            // Only None is accepted: the nu problem has no C for a class weight to multiply (scikit-learn accepts one and ignores it). Pass sample_weight to weight rows. Default: None.
+	Verbose               Opt[bool]    `ml:"verbose"`                 // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
+	MaxIter               Opt[int]     `ml:"max_iter"`                // A positive cap on the solver's iterations, or -1 for no limit. Default: -1.
+	DecisionFunctionShape Opt[string]  `ml:"decision_function_shape"` // 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function. One of 'ovr', 'ovo'. Default: 'ovr'.
+	BreakTies             Opt[bool]    `ml:"break_ties"`              // With 'ovr', predict by the argmax of the decision function instead of the vote. Default: False.
+	RandomState           Opt[Value]   `ml:"random_state"`            // Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Default: None.
+	NochangeSteps         Opt[int]     `ml:"nochange_steps"`          // Stop when the objective has not changed for this many steps. Default: 1000.
+	OutputType            Opt[Value]   `ml:"output_type"`             // Only None is accepted: results are mojolearn Arrays. Default: None.
+	NumericMode           Opt[string]  `ml:"numeric_mode"`            // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
+	Devices               Opt[Value]   `ml:"devices"`                 // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+}
+
+func (e *NuSVC) bind(m *Model) {
+	*e = NuSVC{m, cloner[NuSVC]{m}, decider[Array]{m, nuSVCDecisionFunctionMethod}, predictor[Array]{m, nuSVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, nuSVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, nuSVCPredictLogProbaMethod}, scorerXY{m, nuSVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewNuSVC = newOf[NuSVC, NuSVCParams](nuSVCInfo)
+var RestoreNuSVC = restoreOf[NuSVC](nuSVCInfo)
+var LoadNuSVC = loadOf[NuSVC](nuSVCInfo)
+var LoadNuSVCFile = loadFileOf[NuSVC](nuSVCInfo)
+
+var nuSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NuSVC) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(nuSVCFitMethod, x, y, opts)
+	return err
+}
+
+// Support returns the fitted attribute support_: Indices of the support vectors in the training data. Positions are 0-based; a negative one is none.
+func (e *NuSVC) Support() ([]int32, error) { return attributeVector[int32](modelOf(e), "support_") }
+
+// SupportVectors returns the fitted attribute support_vectors_: The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255).
+func (e *NuSVC) SupportVectors() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "support_vectors_")
+}
+
+// DualCoef returns the fitted attribute dual_coef_: Dual coefficients, in scikit-learn's layout.
+func (e *NuSVC) DualCoef() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "dual_coef_")
+}
+
+// NSupport returns the fitted attribute n_support_: Number of support vectors per class.
+func (e *NuSVC) NSupport() ([]int32, error) {
+	return attributeVector[int32](modelOf(e), "n_support_")
+}
+
+// ProbA returns the fitted attribute probA_: Platt sigmoid slope per class pair, when probability=True.
+func (e *NuSVC) ProbA() ([]float64, error) { return attributeVector[float64](modelOf(e), "probA_") }
+
+// ProbB returns the fitted attribute probB_: Platt sigmoid offset per class pair, when probability=True.
+func (e *NuSVC) ProbB() ([]float64, error) { return attributeVector[float64](modelOf(e), "probB_") }
+
+// Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+func (e *NuSVC) Gamma() (float64, error) { return attributeScalar[float64](modelOf(e), "_gamma") }
+
+// FitStatus returns the fitted attribute fit_status_: 1 when `max_iter` is positive and a class pair's solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
+func (e *NuSVC) FitStatus() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "fit_status_")
+}
+
+// ShapeFit returns the fitted attribute shape_fit_: The shape (n_samples, n_features) of the training X. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *NuSVC) ShapeFit() (Output, error) { return attributeNested(modelOf(e), "shape_fit_") }
+
+// ClassWeight returns the fitted attribute class_weight_: The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None.
+func (e *NuSVC) ClassWeight() ([]float64, error) {
+	return attributeVector[float64](modelOf(e), "class_weight_")
+}
+
+var nuSVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var nuSVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var nuSVCPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var nuSVCPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredictProba, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
+var nuSVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var nuSVCInfo = &estimatorInfo{name: "NuSVC", params: paramsOf[NuSVCParams], wrap: wrapAs[NuSVC], fit: nuSVCFitMethod, methods: []*methodInfo{nuSVCFitMethod, nuSVCDecisionFunctionMethod, nuSVCPredictMethod, nuSVCPredictProbaMethod, nuSVCPredictLogProbaMethod, nuSVCScoreMethod}, attributes: []string{"classes_", "support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "probA_", "probB_", "_gamma", "fit_status_", "shape_fit_", "class_weight_", "n_features_in_"}}
+
+// NuSVR is Nu-support vector regression: SVR with nu, a bound on the fraction of training errors, in the place of epsilon.
+//
+// Make it with NewNuSVR; its parameters are the fields of NuSVRParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNuSVR checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNuSVR makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadNuSVR makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadNuSVRFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
+//
+// The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type NuSVR struct {
+	*Model
+	cloner[NuSVR]
+	predictor[*Matrix[float32]]
+	scorerXY
+	interceptVector[float32]
+	coefMatrix[float32]
+	nIterScalar[int32]
+	nFeaturesInScalar[int64]
+}
+type NuSVRParams struct {
+	Nu            Opt[float64] `ml:"nu"`             // An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1]: the width of the tube (SVR's epsilon) follows from it. Default: 0.5.
+	C             Opt[float64] `ml:"C"`              // Regularization: the penalty of a row outside the epsilon tube, positive and finite. Default: 1.0.
+	Kernel        Opt[string]  `ml:"kernel"`         // The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). One of 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed', 'tanimoto', 'minmax'. Default: 'rbf'.
+	Degree        Opt[int]     `ml:"degree"`         // Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Default: 3.
+	Gamma         Opt[Value]   `ml:"gamma"`          // Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. One of 'auto', 'scale'. Default: 'scale'.
+	Coef0         Opt[float64] `ml:"coef0"`          // Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Default: 0.0.
+	Shrinking     Opt[bool]    `ml:"shrinking"`      // Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Default: True.
+	Tol           Opt[float64] `ml:"tol"`            // Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Default: 0.001.
+	CacheSize     Opt[float64] `ml:"cache_size"`     // The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Default: 1024.0.
+	Verbose       Opt[bool]    `ml:"verbose"`        // Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Default: False.
+	MaxIter       Opt[int]     `ml:"max_iter"`       // A positive cap on the solver's iterations, or -1 for no limit. Default: -1.
+	NochangeSteps Opt[int]     `ml:"nochange_steps"` // Stop when the objective has not changed for this many steps. Default: 1000.
+	OutputType    Opt[Value]   `ml:"output_type"`    // Only None is accepted: results are mojolearn Arrays. Default: None.
+	NumericMode   Opt[string]  `ml:"numeric_mode"`   // The numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
+	Devices       Opt[Value]   `ml:"devices"`        // Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Default: None.
+}
+
+func (e *NuSVR) bind(m *Model) {
+	*e = NuSVR{m, cloner[NuSVR]{m}, predictor[*Matrix[float32]]{m, nuSVRPredictMethod}, scorerXY{m, nuSVRScoreMethod}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterScalar[int32]{m}, nFeaturesInScalar[int64]{m}}
+}
+
+var NewNuSVR = newOf[NuSVR, NuSVRParams](nuSVRInfo)
+var RestoreNuSVR = restoreOf[NuSVR](nuSVRInfo)
+var LoadNuSVR = loadOf[NuSVR](nuSVRInfo)
+var LoadNuSVRFile = loadFileOf[NuSVR](nuSVRInfo)
+
+var nuSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NuSVR) Fit(x, y Array, opts ...CallOption) error {
+	_, err := modelOf(e).fit(nuSVRFitMethod, x, y, opts)
+	return err
+}
+
+// Support returns the fitted attribute support_: Indices of the support vectors in the training data. Positions are 0-based; a negative one is none.
+func (e *NuSVR) Support() ([]int32, error) { return attributeVector[int32](modelOf(e), "support_") }
+
+// SupportVectors returns the fitted attribute support_vectors_: The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255).
+func (e *NuSVR) SupportVectors() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "support_vectors_")
+}
+
+// DualCoef returns the fitted attribute dual_coef_: Dual coefficients.
+func (e *NuSVR) DualCoef() (*Matrix[float32], error) {
+	return attributeAs[float32](modelOf(e), "dual_coef_")
+}
+
+// NSupport returns the fitted attribute n_support_: Number of support vectors.
+func (e *NuSVR) NSupport() (int32, error) {
+	return attributeScalar[int32](modelOf(e), "n_support_")
+}
+
+// Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
+func (e *NuSVR) Gamma() (float64, error) { return attributeScalar[float64](modelOf(e), "_gamma") }
+
+// FitStatus returns the fitted attribute fit_status_: 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's "solver terminated early"); 0 otherwise.
+func (e *NuSVR) FitStatus() (int64, error) {
+	return attributeScalar[int64](modelOf(e), "fit_status_")
+}
+
+// ShapeFit returns the fitted attribute shape_fit_: The shape (n_samples, n_features) of the training X. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *NuSVR) ShapeFit() (Output, error) { return attributeNested(modelOf(e), "shape_fit_") }
+
+var nuSVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+var nuSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+var nuSVRInfo = &estimatorInfo{name: "NuSVR", params: paramsOf[NuSVRParams], wrap: wrapAs[NuSVR], fit: nuSVRFitMethod, methods: []*methodInfo{nuSVRFitMethod, nuSVRPredictMethod, nuSVRScoreMethod}, attributes: []string{"support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "_gamma", "fit_status_", "shape_fit_", "n_features_in_"}}
+
 // Linear is A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives.
 //
 // Make it with NewLinear; its parameters are the fields of LinearParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreLinear makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve Linear (no LoadLinear): its MarshalBinary and WriteFile are refused in the core's words.
@@ -71816,6 +72486,10 @@ var estimatorInfos = []*estimatorInfo{
 	lambdaLRInfo,
 	multiplicativeLRInfo,
 	compoundKernelInfo,
+	extraTreeClassifierInfo,
+	extraTreeRegressorInfo,
+	nuSVCInfo,
+	nuSVRInfo,
 	linearInfo,
 	lazyLinearInfo,
 	reLUInfo,

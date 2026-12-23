@@ -8,7 +8,7 @@ function varargout = lu_solve(varargin)
 %     b: an array (F32).
 %     lu_and_piv: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words (int|None, default null).
 %     trans: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair (int|float|bool, default 0).
-%     overwrite_b: Accepted for SciPy's signature; b is never written (bool, default false).
+%     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in b before solving (SciPy's asarray_chkfinite of b); False skips the scan (bool, default true).
 %     pair: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own (int, default 0).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

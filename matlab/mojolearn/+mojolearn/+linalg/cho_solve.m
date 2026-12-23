@@ -5,7 +5,7 @@ function varargout = cho_solve(varargin)
 %     c: an array (F32).
 %     b: an array (F32).
 %     lower: cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower) (bool, default false).
-%     overwrite_b: Accepted for SciPy's signature; b is never written (x is a new array) (bool, default false).
+%     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array) (bool, default false).
 %     check_finite: Refuse an infinity or NaN in b or c before solving; False skips the check, as SciPy's does (a NaN propagates into x) (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: x

@@ -29,7 +29,7 @@ from core.member_schema_rows_meta import schema_rows_meta
 from core.member_schema_rows_formats import schema_rows_formats
 
 #: per estimator, the rows module that holds its row: the byte "0" + the module's place in the imports above
-comptime _OWNERS: StaticString = "6666@@@@@@@@@@@@@@@@@@1178AAAAAAAA@@@@@@@@@AAAA???55776644AAAAAAAAAAAAAAAAAAAAA55555555<<<<<<????8888888?????????555555555555@@@@@4444444444666666653333361111=======>>>>>>>>>>>>><<<<<<<117AAAAAAAA@@@@@@@@@688111144444666666@@999999999999::::::::::::9:::::::::::999999999999999999;;::::999999911@AAA7772222222222222222222222222@@@1111A2222222????????888888111111??666AAAAAAAAAAAAAAAAAAAA????@@@@@@@@@@555766666666677777777777777777771111111111111111111666666666666B999999999999994:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::"
+comptime _OWNERS: StaticString = "6666@@@@@@@@@@@@@@@@@@1178AAAAAAAA@@@@@@@@@AAAA???55776644AAAAAAAAAAAAAAAAAAAAA55555555<<<<<<????8888888?????????555555555555@@@@@4444444444666666653333361111=======>>>>>>>>>>>>><<<<<<<117AAAAAAAA@@@@@@@@@688111144444666666@@999999999999::::::::::::9:::::::::::999999999999999999;;::::999999911@AAA7772222222222222222222222222@@@1111A2222222????????888888111111??666AAAAAAAAAAAAAAAAAAAA????@@@@@@@@@@555766666666677777777777777777771111111111111111111666666666666B9999999999999945533:::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::"
 
 
 def _owner_at(owners: StaticString, index: Int) -> Int:
@@ -41,7 +41,7 @@ def schema_packed_row(index: Int, family: Int) raises -> PackedText:
     """Estimator `index`'s packed row and its pool. `family` (its member family) is the split form's
     argument: it names the unit there; this form reads the owners' directory. Once per estimator per binary
     (core/member_schema_cache.mojo keeps what the decoder builds)."""
-    if index < 0 or index >= 562:
+    if index < 0 or index >= 566:
         raise Error("mojolearn core: no estimator " + String(index) + " in the schema table")
     var owner = _owner_at(_OWNERS, index)
     if owner == 0:

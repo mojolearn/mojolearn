@@ -3,7 +3,7 @@ function varargout = inv(varargin)
 %   [ainv] = mojolearn.linalg.inv(a, overwrite_a, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a before factoring; with False such an a gives NaN (bool, default true).
 %     assume_a: The structure of a SciPy reads: None, 'general' or 'gen', 'diagonal', 'upper triangular', 'lower triangular', 'pos' (symmetric positive definite), 'sym' or 'her' (str|None, default null).
 %     lower: With assume_a 'sym', 'her' or 'pos': read a's lower triangle; the default reads the upper one (bool, default false).

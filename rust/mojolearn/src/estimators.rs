@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 201015450671651202;
+pub const SCHEMA_HASH: i64 = 969390396024480149;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1014,7 +1014,7 @@ impl ElasticNetBuilder {
         #[doc = " Overall penalty strength, >= 0. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " The l1 share of the penalty, in [0, 1]; 1.0 is the lasso. Python default: `0.5`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Whether to fit an (unpenalized) intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " Whether to use a precomputed Gram matrix (X'X) to speed up the fit. True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. In `fast` mode the fit chooses its own route for True. A Gram matrix given as an array is not read. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, an array of shape (n_features, n_features). True runs scikit-learn's Gram-matrix coordinate descent, for up to 256 features (a wider X raises `NotImplementedError`); False never forms the Gram matrix (the coordinate descent over the rows, as scikit-learn's False does); 'auto', the default here, lets the fit choose by size: the Gram matrix for a tall X where it is less work, else the rows. scikit-learn's default is False; every choice reaches the same minimizer to rounding. A given matrix is read as scikit-learn reads it: it must be that of the X the fit sees, so with fit_intercept=True give it for centered columns (otherwise the fit warns, puts it aside and goes on as with 'auto'), and with sample_weight for rows scaled by the square root of the weights (rescaled to sum to the number of rows); one element is compared with X's own and a matrix that differs there raises `ValueError`. It is read in float32, for up to 256 features. In `fast` mode the fit chooses its own route for True and for a given matrix, which it checks. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
         #[doc = " Maximum number of coordinate-descent epochs. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model (scikit-learn's False allows, but does not require, overwriting). Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
@@ -1067,7 +1067,7 @@ impl LassoBuilder {
     crate::runtime::setters! {
         #[doc = " Penalty strength, finite and >= 0. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Whether to fit an (unpenalized) intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " Whether to use a precomputed Gram matrix (X'X) to speed up the fit, as on `ElasticNet` (True, False or 'auto', the default here; scikit-learn's default is False). Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " Whether to use a precomputed Gram matrix (X'X) to speed up the fit, or the matrix itself, as on `ElasticNet` (True, False, 'auto', the default here, or an array of shape (n_features, n_features); scikit-learn's default is False). Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; it does not change the result. The fit reads `X` into its own float32 copy and never writes the caller's array, so True and False fit the same model. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " Maximum number of coordinate-descent epochs. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol times the largest coefficient (or the last sweep), the duality gap is computed and the fit stops when it is below tol times the squared norm of the (centered) y. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
@@ -4819,7 +4819,7 @@ impl ExtraTreesClassifier {
 
     crate::runtime::estimator_members!("ExtraTreesClassifier", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-extratrees-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("ExtraTreesClassifier", c"ExtraTreesClassifier");
 }
 
@@ -4903,7 +4903,7 @@ impl ExtraTreesRegressor {
 
     crate::runtime::estimator_members!("ExtraTreesRegressor", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-extratrees-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("ExtraTreesRegressor", c"ExtraTreesRegressor");
 }
 
@@ -6261,7 +6261,7 @@ impl RandomForestClassifier {
 
     crate::runtime::estimator_members!("RandomForestClassifier", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-randomforest-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("RandomForestClassifier", c"RandomForestClassifier");
 }
 
@@ -6349,7 +6349,7 @@ impl RandomForestRegressor {
 
     crate::runtime::estimator_members!("RandomForestRegressor", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-randomforest-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("RandomForestRegressor", c"RandomForestRegressor");
 }
 
@@ -6724,6 +6724,7 @@ impl HistGradientBoostingClassifier {
 
     crate::runtime::members! {
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied) (`scalar`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
 
     crate::runtime::estimator_members!("HistGradientBoostingClassifier", ["cpu", "gpu"], ["identical", "fast"]);
@@ -6802,6 +6803,7 @@ impl HistGradientBoostingRegressor {
 
     crate::runtime::members! {
         #[doc = " The numeric mode used by the fit (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
+        #[doc = " The fitted model as text: every tree's splits and leaf values (the leaf values with the learning rate applied) (`scalar`, text)."] ro model_() -> Vec<String> = attribute_text(c"model_");
     }
 
     crate::runtime::estimator_members!("HistGradientBoostingRegressor", ["cpu", "gpu"], ["identical", "fast"]);
@@ -8294,7 +8296,7 @@ impl SVC {
 
     crate::runtime::estimator_members!("SVC", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-svc-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("SVC", c"SVC");
 }
 
@@ -8355,7 +8357,7 @@ impl SVR {
 
     crate::runtime::estimator_members!("SVR", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-svr-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("SVR", c"SVR");
 }
 
@@ -12014,7 +12016,7 @@ impl NearestNeighbors {
 
     crate::runtime::estimator_members!("NearestNeighbors", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-knn-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-knn-2");
     crate::runtime::model_file_members!("NearestNeighbors", c"NearestNeighbors");
 }
 
@@ -12087,7 +12089,7 @@ impl KNeighborsClassifier {
 
     crate::runtime::estimator_members!("KNeighborsClassifier", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-knn-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-knn-2");
     crate::runtime::model_file_members!("KNeighborsClassifier", c"KNeighborsClassifier");
 }
 
@@ -12155,7 +12157,7 @@ impl KNeighborsRegressor {
 
     crate::runtime::estimator_members!("KNeighborsRegressor", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-knn-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-knn-2");
     crate::runtime::model_file_members!("KNeighborsRegressor", c"KNeighborsRegressor");
 }
 
@@ -32231,7 +32233,7 @@ impl DecisionTreeClassifierBuilder {
         #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
-        #[doc = " Number of quantile bins per feature used for the split search. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
+        #[doc = " Number of quantile bins per feature used for the split search of splitter='best'; a random tree draws its thresholds and reads no bins. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -32283,7 +32285,7 @@ impl DecisionTreeClassifier {
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
-        #[doc = " The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random' (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
+        #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Number of classes (a list, one count per output, for a fit on a 2-D `y`) (`[o]`, I64)."] ro n_classes_() -> Matrix<i64> = attribute_matrix(c"n_classes_");
         #[doc = " Class labels seen in `fit` (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
@@ -32295,7 +32297,7 @@ impl DecisionTreeClassifier {
 
     crate::runtime::estimator_members!("DecisionTreeClassifier", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-randomforest-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("DecisionTreeClassifier", c"DecisionTreeClassifier");
 }
 
@@ -32322,7 +32324,7 @@ impl DecisionTreeRegressorBuilder {
         #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
         #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
-        #[doc = " Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Python default: `None`."] n_bins(Option<i64>) c"n_bins" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Number of quantile bins per feature used for the split search of splitter='best'; None uses the numeric mode's default. A random tree draws its thresholds and reads no bins. Python default: `None`."] n_bins(Option<i64>) c"n_bins" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
@@ -32367,7 +32369,7 @@ impl DecisionTreeRegressor {
         #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
         #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
         #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
-        #[doc = " The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random' (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
+        #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
@@ -32376,7 +32378,7 @@ impl DecisionTreeRegressor {
 
     crate::runtime::estimator_members!("DecisionTreeRegressor", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-randomforest-1");
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
     crate::runtime::model_file_members!("DecisionTreeRegressor", c"DecisionTreeRegressor");
 }
 
@@ -34722,7 +34724,7 @@ impl LassoCVBuilder {
         #[doc = " The length of the path: alpha_min / alpha_max. Python default: `0.001`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " The number of alphas on the path, or the alphas themselves. Python default: `100`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
         #[doc = " Maximum number of coordinate-descent epochs per alpha. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
@@ -34780,7 +34782,7 @@ impl ElasticNetCVBuilder {
         #[doc = " The length of the path: alpha_min / alpha_max. Python default: `0.001`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " The number of alphas on the path, or the alphas themselves. Python default: `100`."] alphas(impl Into<Value>) c"alphas" => |value| value.into();
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
+        #[doc = " True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Python default: `'auto'`."] precompute(impl Into<Value>) c"precompute" => |value| value.into();
         #[doc = " Maximum number of coordinate-descent epochs per alpha. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
@@ -37392,6 +37394,314 @@ impl CompoundKernel {
     crate::runtime::estimator_members!("CompoundKernel", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// A single extremely randomized classification tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeClassifier with splitter='random' and max_features='sqrt'.
+    ///
+    /// The X of `fit`, `cost_complexity_pruning_path`, `predict`, `predict_proba`, `score`, `apply`, `decision_path`, `predict_log_proba`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    ExtraTreeClassifier,
+    /// The builder of [`ExtraTreeClassifier`]: one setter per parameter of the Python class `ExtraTreeClassifier`.
+    ExtraTreeClassifierBuilder, c"ExtraTreeClassifier", plain
+}
+
+impl ExtraTreeClassifierBuilder {
+    crate::runtime::setters! {
+        #[doc = " Split quality measure. Python default: `'gini'`."] criterion(&str) c"criterion" => |value| Value::Text(value.to_owned());
+        #[doc = " 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. Python default: `'random'`."] splitter(&str) c"splitter" => |value| Value::Text(value.to_owned());
+        #[doc = " Maximum depth of the tree. Python default: `None`."] max_depth(Option<i64>) c"max_depth" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Minimum number of rows a node needs before it can be split. Python default: `2`."] min_samples_split(i64) c"min_samples_split" => |value| Value::Int(value);
+        #[doc = " Minimum number of rows in each leaf. Python default: `1`."] min_samples_leaf(i64) c"min_samples_leaf" => |value| Value::Int(value);
+        #[doc = " Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Python default: `0.0`."] min_weight_fraction_leaf(f64) c"min_weight_fraction_leaf" => |value| Value::Float(value);
+        #[doc = " Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. Python default: `'sqrt'`."] max_features(impl Into<Value>) c"max_features" => |value| value.into();
+        #[doc = " Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Python default: `None`."] max_leaf_nodes(Option<i64>) c"max_leaf_nodes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
+        #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
+        #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
+        #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_EXTRATREECLASSIFIER__FIT: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"fit");
+static M_EXTRATREECLASSIFIER__COST_COMPLEXITY_PRUNING_PATH: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"cost_complexity_pruning_path");
+static M_EXTRATREECLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"predict");
+static M_EXTRATREECLASSIFIER__PREDICT_PROBA: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"predict_proba");
+static M_EXTRATREECLASSIFIER__SCORE: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"score");
+static M_EXTRATREECLASSIFIER__APPLY: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"apply");
+static M_EXTRATREECLASSIFIER__DECISION_PATH: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"decision_path");
+static M_EXTRATREECLASSIFIER__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"predict_log_proba");
+static M_EXTRATREECLASSIFIER__STAGED_PREDICT: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"staged_predict");
+static M_EXTRATREECLASSIFIER__PREDICT_WITH_LEAVES: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"predict_with_leaves");
+static M_EXTRATREECLASSIFIER__GET_DEPTH: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"get_depth");
+static M_EXTRATREECLASSIFIER__GET_N_LEAVES: MethodCell = MethodCell::new(c"ExtraTreeClassifier", c"get_n_leaves");
+
+impl ExtraTreeClassifier {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `check_input` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_EXTRATREECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `check_input` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `check_input` (bool, default `True`): Accepted for scikit-learn's signature; X and y are always checked."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_EXTRATREECLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was.\n\n Its outputs:\n - `ccp_alphas`: The effective alpha of each pruning step, the grown tree first at 0.0.\n - `impurities`: The sum of the impurities of the subtree's leaves, each weighted by its share of the samples, at each value of ccp_alphas.\n\n `cost_complexity_pruning_path` of the Python class: `X`, `y`, `sample_weight` (optional) -> its named outputs ([`Outputs`]: `ccp_alphas`, `impurities`)."] rw cost_complexity_pruning_path['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = fit_result(M_EXTRATREECLASSIFIER__COST_COMPLEXITY_PRUNING_PATH.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::cost_complexity_pruning_path`] with [`Options`]: the sample weights."] rw cost_complexity_pruning_path_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_EXTRATREECLASSIFIER__COST_COMPLEXITY_PRUNING_PATH.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_EXTRATREECLASSIFIER__PREDICT.get()?, x.into(), None);
+        #[doc = " Class probabilities of each row, float64 as scikit-learn's. The leaf class fractions are computed in float32, so that every device returns the same bits, and returned widened to float64; they agree with scikit-learn's float64 values to float32 rounding.\n `predict_proba` of the Python class: `X` -> `F64[n,c]`.\n\n When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_EXTRATREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation.\n When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`.\n\n One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."] ro predict_proba_outputs['a](x: impl Into<View<'a>>) -> Vec<Matrix<f64>> = call_list(M_EXTRATREECLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_EXTRATREECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_EXTRATREECLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit.\n `apply` of the Python class: `X` -> `I64[n]`."] ro apply['a](x: impl Into<View<'a>>) -> Matrix<i64> = call_rows(M_EXTRATREECLASSIFIER__APPLY.get()?, x.into(), None);
+        #[doc = " [`Self::apply`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro apply_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREECLASSIFIER__APPLY.get()?, x.into(), dst, None);
+        #[doc = " The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit.\n\n Its outputs:\n - `indptr`: Row starts: row i's nodes are entries indptr\\[i\\] to indptr\\[i + 1\\] of indices (n_samples + 1 values).\n - `indices`: The node ids each row passes, row after row, root first.\n\n `decision_path` of the Python class: `X` -> its named outputs ([`Outputs`]: `indptr`, `indices`)."] ro decision_path['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXTRATREECLASSIFIER__DECISION_PATH.get()?, x.into(), None, None);
+        #[doc = " The natural logarithm of predict_proba(X), float64 of the same shape; -inf where a probability is exactly 0. Raises before fit.\n `predict_log_proba` of the Python class: `X` -> `F64[n,c]`.\n\n When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_log_proba_outputs`, which answers one array per output."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_EXTRATREECLASSIFIER__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation.\n When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_log_proba_outputs`, which answers one array per output."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREECLASSIFIER__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `predict_log_proba` of the Python class: `X` -> `F64[n,c]`.\n\n One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."] ro predict_log_proba_outputs['a](x: impl Into<View<'a>>) -> Vec<Matrix<f64>> = call_list(M_EXTRATREECLASSIFIER__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit.\n\n Its outputs:\n - `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.\n\n `staged_predict` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_EXTRATREECLASSIFIER__STAGED_PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREECLASSIFIER__STAGED_PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values (class vote fractions in classes_ order, not decoded to labels), and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit.\n\n Its outputs:\n - `prediction`: Ordered raw mean scores (undecoded class votes).\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXTRATREECLASSIFIER__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
+        #[doc = " The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit.\n `get_depth` of the Python class: no input -> one number."] ro get_depth() -> f64 = call_scalar(M_EXTRATREECLASSIFIER__GET_DEPTH.get()?, View::none(), None, None);
+        #[doc = " The number of leaves of the fitted tree, an int. Raises before fit.\n `get_n_leaves` of the Python class: no input -> one number."] ro get_n_leaves() -> f64 = call_scalar(M_EXTRATREECLASSIFIER__GET_N_LEAVES.get()?, View::none(), None, None);
+        #[doc = " The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted class fractions, n_classes columns; for a fit on several outputs each output's fractions in turn, n_outputs blocks of the largest class count), impurity (gini, or entropy in bits, by criterion; for several outputs the mean over the outputs), n_node_samples and weighted_n_node_samples, then node_count and max_depth (`[m,k]`, F64).\n\n Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro tree_() -> FunctionOutput = attribute_nested(c"tree_");
+        #[doc = " The tree's first node and its end (2 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
+        #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
+        #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
+        #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
+        #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
+        #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
+        #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " Number of classes (a list, one count per output, for a fit on a 2-D `y`) (`[o]`, I64)."] ro n_classes_() -> Matrix<i64> = attribute_matrix(c"n_classes_");
+        #[doc = " Class labels seen in `fit` (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64)."] ro n_classes_per_output_() -> Matrix<i64> = attribute_matrix(c"n_classes_per_output_");
+        #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
+        #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
+        #[doc = " The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized (`[d]`, F32)."] ro feature_importances_() -> Matrix<f32> = attribute_matrix(c"feature_importances_");
+    }
+
+    crate::runtime::estimator_members!("ExtraTreeClassifier", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ExtraTreeClassifier", c"ExtraTreeClassifier");
+}
+
+crate::runtime::estimator_type! {
+    /// A single extremely randomized regression tree: at each node one threshold is drawn at random for each of max_features randomly chosen features and the best of these splits is taken. DecisionTreeRegressor with splitter='random' and max_features=1.0.
+    ///
+    /// The X of `fit`, `cost_complexity_pruning_path`, `predict`, `score`, `apply`, `decision_path`, `staged_predict`, `predict_with_leaves` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    ExtraTreeRegressor,
+    /// The builder of [`ExtraTreeRegressor`]: one setter per parameter of the Python class `ExtraTreeRegressor`.
+    ExtraTreeRegressorBuilder, c"ExtraTreeRegressor", plain
+}
+
+impl ExtraTreeRegressorBuilder {
+    crate::runtime::setters! {
+        #[doc = " Split quality measure; 'mse' is the same as 'squared_error'. Python default: `'squared_error'`."] criterion(&str) c"criterion" => |value| Value::Text(value.to_owned());
+        #[doc = " 'best' searches the quantile bins of every candidate feature; 'random' grows one extremely randomized tree. Python default: `'random'`."] splitter(&str) c"splitter" => |value| Value::Text(value.to_owned());
+        #[doc = " Maximum depth of the tree. Python default: `None`."] max_depth(Option<i64>) c"max_depth" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Minimum number of rows a node needs before it can be split. Python default: `2`."] min_samples_split(i64) c"min_samples_split" => |value| Value::Int(value);
+        #[doc = " Minimum number of rows in each leaf. Python default: `1`."] min_samples_leaf(i64) c"min_samples_leaf" => |value| Value::Int(value);
+        #[doc = " Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]. Python default: `0.0`."] min_weight_fraction_leaf(f64) c"min_weight_fraction_leaf" => |value| Value::Float(value);
+        #[doc = " Number of features considered per split: an int count, a fraction in (0, 1], 'sqrt', 'log2', or None for every feature. Python default: `1.0`."] max_features(impl Into<Value>) c"max_features" => |value| value.into();
+        #[doc = " Seed for the random draws; None means seed 0. Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
+        #[doc = " Grow the tree best-first to at most this many leaves: the node whose split most reduces impurity, scaled by its share of the rows (of the sample weight on a weighted fit), is split first (ties: the earlier node). None grows without a leaf limit. Python default: `None`."] max_leaf_nodes(Option<i64>) c"max_leaf_nodes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson'. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
+        #[doc = " The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32. Python default: `None`."] monotonic_cst(impl Into<Value>) c"monotonic_cst" => |value| value.into();
+        #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_EXTRATREEREGRESSOR__FIT: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"fit");
+static M_EXTRATREEREGRESSOR__COST_COMPLEXITY_PRUNING_PATH: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"cost_complexity_pruning_path");
+static M_EXTRATREEREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"predict");
+static M_EXTRATREEREGRESSOR__SCORE: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"score");
+static M_EXTRATREEREGRESSOR__APPLY: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"apply");
+static M_EXTRATREEREGRESSOR__DECISION_PATH: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"decision_path");
+static M_EXTRATREEREGRESSOR__STAGED_PREDICT: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"staged_predict");
+static M_EXTRATREEREGRESSOR__PREDICT_WITH_LEAVES: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"predict_with_leaves");
+static M_EXTRATREEREGRESSOR__GET_DEPTH: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"get_depth");
+static M_EXTRATREEREGRESSOR__GET_N_LEAVES: MethodCell = MethodCell::new(c"ExtraTreeRegressor", c"get_n_leaves");
+
+impl ExtraTreeRegressor {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place. `check_input` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_EXTRATREEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `check_input` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `check_input` (bool, default `True`): Accepted for scikit-learn's signature; X and y are always checked."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_EXTRATREEREGRESSOR__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The pruning path of minimal cost-complexity pruning: a tree with this estimator's parameters and ccp_alpha=0.0 is grown on X and y and its weakest splits are collapsed one after the other down to the root. Returns ccp_alphas, the effective alpha of each step, and impurities, the summed impurity of the leaves that remain. The estimator itself is not fitted and a fitted one stays as it was. Served with criterion='squared_error' and 'poisson'.\n\n Its outputs:\n - `ccp_alphas`: The effective alpha of each pruning step, the grown tree first at 0.0.\n - `impurities`: The sum of the impurities of the subtree's leaves, each weighted by its share of the samples, at each value of ccp_alphas.\n\n `cost_complexity_pruning_path` of the Python class: `X`, `y`, `sample_weight` (optional) -> its named outputs ([`Outputs`]: `ccp_alphas`, `impurities`)."] rw cost_complexity_pruning_path['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = fit_result(M_EXTRATREEREGRESSOR__COST_COMPLEXITY_PRUNING_PATH.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::cost_complexity_pruning_path`] with [`Options`]: the sample weights."] rw cost_complexity_pruning_path_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = fit_result(M_EXTRATREEREGRESSOR__COST_COMPLEXITY_PRUNING_PATH.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F32[n,t]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_EXTRATREEREGRESSOR__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREEREGRESSOR__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_EXTRATREEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_EXTRATREEREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The leaf each row of X reaches in the fitted tree: int64 of shape (n,), the leaf's node index, a position (counted from 1 where positions count from 1). Raises before fit.\n `apply` of the Python class: `X` -> `I64[n]`."] ro apply['a](x: impl Into<View<'a>>) -> Matrix<i64> = call_rows(M_EXTRATREEREGRESSOR__APPLY.get()?, x.into(), None);
+        #[doc = " [`Self::apply`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro apply_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREEREGRESSOR__APPLY.get()?, x.into(), dst, None);
+        #[doc = " The nodes each row of X passes through in the fitted tree: scikit-learn's indicator matrix of shape (n_samples, n_nodes) in CSR form, `indptr` (n_samples + 1 row starts) and `indices` (the node ids each row passes, root first, numbered as `apply` numbers them); entry (i, j) is 1 when row i passes node j. Raises before fit.\n\n Its outputs:\n - `indptr`: Row starts: row i's nodes are entries indptr\\[i\\] to indptr\\[i + 1\\] of indices (n_samples + 1 values).\n - `indices`: The node ids each row passes, row after row, root first.\n\n `decision_path` of the Python class: `X` -> its named outputs ([`Outputs`]: `indptr`, `indices`)."] ro decision_path['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXTRATREEREGRESSOR__DECISION_PATH.get()?, x.into(), None, None);
+        #[doc = " The tree's raw output for each row of X after each stage. A single tree has one stage, so this is the raw leaf value (the class vote fractions for a classifier, the value for a regressor), float32 of shape (n, 1, n_outputs). Raises before fit.\n\n Its outputs:\n - `staged`: The mean of the first k trees' raw outputs for every k, rows x (trees x outputs): Python's (rows, trees, outputs) array in the same order.\n\n `staged_predict` of the Python class: `X` -> `F32[n,t*o]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_EXTRATREEREGRESSOR__STAGED_PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREEREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The tree's raw output for each row of X together with the leaf it reaches, in one pass. Returns (prediction, leaves): float32 of shape (n, n_outputs), the raw leaf values, and int64 leaf node indices of shape (n, 1), the values `apply` returns. Raises before fit.\n\n Its outputs:\n - `prediction`: The raw leaf values, one row per row of X.\n - `leaves`: Leaf node indices, rows x trees, as `apply` returns them.\n\n `predict_with_leaves` of the Python class: `X` -> `F32[n,o]`."] ro predict_with_leaves['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_EXTRATREEREGRESSOR__PREDICT_WITH_LEAVES.get()?, x.into(), None, None);
+        #[doc = " The depth of the fitted tree: the largest number of splits from the root to a leaf (0 for a tree that is one leaf), an int. Raises before fit.\n `get_depth` of the Python class: no input -> one number."] ro get_depth() -> f64 = call_scalar(M_EXTRATREEREGRESSOR__GET_DEPTH.get()?, View::none(), None, None);
+        #[doc = " The number of leaves of the fitted tree, an int. Raises before fit.\n `get_n_leaves` of the Python class: no input -> one number."] ro get_n_leaves() -> f64 = call_scalar(M_EXTRATREEREGRESSOR__GET_N_LEAVES.get()?, View::none(), None, None);
+        #[doc = " The fitted tree as named arrays, one entry per node: children_left and children_right (-1 at a leaf), feature (-2 at a leaf), threshold (-2 at a leaf; a row goes left when its feature is at most the threshold), value (per node, the weighted mean of y, one column per target), impurity (the squared error, or for criterion poisson half the Poisson deviance, each the mean over the targets for a fit on several; for criterion gamma or inverse_gaussian reading it raises NotImplementedError), n_node_samples and weighted_n_node_samples, then node_count and max_depth (`[m,k]`, F64).\n\n Python's named as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro tree_() -> FunctionOutput = attribute_nested(c"tree_");
+        #[doc = " The tree's first node and its end (2 values, int32) (`[t]`, I32)."] ro _offsets() -> Matrix<i32> = attribute_matrix(c"_offsets");
+        #[doc = " Each node's split feature (int32) (`[m]`, I32)."] ro _colid() -> Matrix<i32> = attribute_matrix(c"_colid");
+        #[doc = " Each node's split threshold (float32) (`[m]`, F32)."] ro _quesval() -> Matrix<f32> = attribute_matrix(c"_quesval");
+        #[doc = " Each node's left child, the node index within its tree (int32; the right child is the next node; -1 for a leaf) (`[m]`, I32)."] ro _left_child() -> Matrix<i32> = attribute_matrix(c"_left_child");
+        #[doc = " Each node's leaf values, nodes x outputs (float32) (`[m,o]`, F32)."] ro _leaves() -> Matrix<f32> = attribute_matrix(c"_leaves");
+        #[doc = " Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units (`[m]`, I32)."] ro _n_node_samples() -> Matrix<i32> = attribute_matrix(c"_n_node_samples");
+        #[doc = " The number of outputs of the fitted y: 1 for a 1-D y, else its columns (`scalar`, I64)."] ro n_outputs_() -> i64 = attribute_i64(c"n_outputs_");
+        #[doc = " The number of features each split considers: max_features resolved against the fitted data (`scalar`, I64)."] ro max_features_() -> i64 = attribute_i64(c"max_features_");
+        #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
+        #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
+        #[doc = " The impurity-based feature importances of the fitted tree: each split's gain times the rows it saw, summed per feature and normalized (`[d]`, F32)."] ro feature_importances_() -> Matrix<f32> = attribute_matrix(c"feature_importances_");
+    }
+
+    crate::runtime::estimator_members!("ExtraTreeRegressor", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("ExtraTreeRegressor", c"ExtraTreeRegressor");
+}
+
+crate::runtime::estimator_type! {
+    /// Nu-support vector classification: SVC with nu, a bound on the fraction of margin errors, in the place of C.
+    ///
+    /// The X of `fit`, `decision_function`, `predict`, `predict_proba`, `predict_log_proba`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    NuSVC,
+    /// The builder of [`NuSVC`]: one setter per parameter of the Python class `NuSVC`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `class_weight`, `output_type`.
+    NuSVCBuilder, c"NuSVC", plain
+}
+
+impl NuSVCBuilder {
+    crate::runtime::setters! {
+        #[doc = " An upper bound on the fraction of margin errors and a lower bound on the fraction of support vectors, in (0, 1]. A fit whose smaller class cannot carry nu / 2 of the pair's rows (or of their sample weights) raises \"specified nu is infeasible\". With probability=True, a pair in which one of the five internal folds is too small for nu gets one constant probability from its class counts (probA_ 0), as in scikit-learn. Python default: `0.5`."] nu(f64) c"nu" => |value| Value::Float(value);
+        #[doc = " The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). Python default: `'rbf'`."] kernel(&str) c"kernel" => |value| Value::Text(value.to_owned());
+        #[doc = " Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Python default: `3`."] degree(i64) c"degree" => |value| Value::Int(value);
+        #[doc = " Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. Python default: `'scale'`."] gamma(impl Into<Value>) c"gamma" => |value| value.into();
+        #[doc = " Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Python default: `0.0`."] coef0(f64) c"coef0" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Python default: `True`."] shrinking(bool) c"shrinking" => |value| Value::Bool(value);
+        #[doc = " Fit Platt's sigmoid per class pair so that predict_proba is available. Python default: `False`."] probability(bool) c"probability" => |value| Value::Bool(value);
+        #[doc = " Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Python default: `0.001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Python default: `1024.0`."] cache_size(f64) c"cache_size" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
+        #[doc = " A positive cap on the solver's iterations, or -1 for no limit. Python default: `-1`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function. Python default: `'ovr'`."] decision_function_shape(&str) c"decision_function_shape" => |value| Value::Text(value.to_owned());
+        #[doc = " With 'ovr', predict by the argmax of the decision function instead of the vote. Python default: `False`."] break_ties(bool) c"break_ties" => |value| Value::Bool(value);
+        #[doc = " Seed of probability's fold shuffle, an int in [0, 2**64); read only with probability=True. None uses a fixed seed (0), so an unseeded fit gives the same result every run (scikit-learn's None draws a new one). Also takes a `RandomStream`: each fit draws its next seed from the stream, so repeated fits differ in a reproducible sequence, and inside a search, a cross-validation function or a meta-estimator every fit draws its own seed (an integer gives every fit the same seed). IterativeImputer, the conformal classes and the causal estimators give every fit of their estimator within one of their calls the same seed, as the per-step and per-fold copies of the libraries they follow each start from a copy of the generator; a Bagging sets its members' seeds from its own. Python default: `None`."] random_state(impl Into<Value>) c"random_state" => |value| value.into();
+        #[doc = " Stop when the objective has not changed for this many steps. Python default: `1000`."] nochange_steps(i64) c"nochange_steps" => |value| Value::Int(value);
+        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+    }
+
+}
+
+static M_NUSVC__FIT: MethodCell = MethodCell::new(c"NuSVC", c"fit");
+static M_NUSVC__DECISION_FUNCTION: MethodCell = MethodCell::new(c"NuSVC", c"decision_function");
+static M_NUSVC__PREDICT: MethodCell = MethodCell::new(c"NuSVC", c"predict");
+static M_NUSVC__PREDICT_PROBA: MethodCell = MethodCell::new(c"NuSVC", c"predict_proba");
+static M_NUSVC__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"NuSVC", c"predict_log_proba");
+static M_NUSVC__SCORE: MethodCell = MethodCell::new(c"NuSVC", c"score");
+
+impl NuSVC {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_NUSVC__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_NUSVC__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " The signed distance of each row of `X` to the separating surfaces. With two classes: float32 of length n_samples, positive for classes_\\[1\\]. With more classes and decision_function_shape='ovr': float64 of shape (n_samples, n_classes), one column per class in the order of classes_, built from the one-vs-one decisions (each class's votes plus a bounded confidence term), the largest for the predicted class. With decision_function_shape='ovo': float32 of shape (n_samples, n_classes * (n_classes - 1) / 2), one column per pair of classes. Raises NotFittedError before fit.\n `decision_function` of the Python class: `X` -> `F32[n,c]`."] ro decision_function['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_NUSVC__DECISION_FUNCTION.get()?, x.into(), None);
+        #[doc = " [`Self::decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_NUSVC__DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_NUSVC__PREDICT.get()?, x.into(), None);
+        #[doc = " The probability of each class for each row of `X`, float64 of shape (n_samples, n_classes), columns in the order of classes_, from the Platt scaling fitted with the model. The method exists only when probability=True; the probabilities need not pick the same class as predict. Raises NotFittedError before fit.\n `predict_proba` of the Python class: `X` -> `F64[n,k]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_NUSVC__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_NUSVC__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " The natural log of predict_proba(X): float64 of shape (n_samples, n_classes), columns in the order of classes_. The method exists only when probability=True. Raises NotFittedError before fit.\n `predict_log_proba` of the Python class: `X` -> `F64[n,k]`."] ro predict_log_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_NUSVC__PREDICT_LOG_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_log_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_log_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_NUSVC__PREDICT_LOG_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_NUSVC__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " The distinct labels, sorted ascending (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " Indices of the support vectors in the training data (`[s]`, I32)."] ro support_() -> Matrix<i32> = attribute_matrix(c"support_");
+        #[doc = " The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255) (`[s,d]`, F32)."] ro support_vectors_() -> Matrix<f32> = attribute_matrix(c"support_vectors_");
+        #[doc = " Dual coefficients, in scikit-learn's layout (`[c,s]`, F32)."] ro dual_coef_() -> Matrix<f32> = attribute_matrix(c"dual_coef_");
+        #[doc = " Intercepts of the decision functions (`[m]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " Primal weights, only for kernel='linear' (`[m,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " Number of support vectors per class (`[k]`, I32)."] ro n_support_() -> Matrix<i32> = attribute_matrix(c"n_support_");
+        #[doc = " Inner SMO iterations per class pair (`[m]`, I32)."] ro n_iter_() -> Matrix<i32> = attribute_matrix(c"n_iter_");
+        #[doc = " Platt sigmoid slope per class pair, when probability=True (`[m]`, F64)."] ro proba_() -> Matrix<f64> = attribute_matrix(c"probA_");
+        #[doc = " Platt sigmoid offset per class pair, when probability=True (`[m]`, F64)."] ro probb_() -> Matrix<f64> = attribute_matrix(c"probB_");
+        #[doc = " The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64)."] ro _gamma() -> f64 = attribute_f64(c"_gamma");
+        #[doc = " 1 when `max_iter` is positive and a class pair's solve stopped at it (scikit-learn's \"solver terminated early\"); 0 otherwise (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
+        #[doc = " The shape (n_samples, n_features) of the training X (`[2]`, I64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro shape_fit_() -> FunctionOutput = attribute_nested(c"shape_fit_");
+        #[doc = " The weight of each class (in the order of classes_) multiplying C; 1.0 each when class_weight is None (`[k]`, F64)."] ro class_weight_() -> Matrix<f64> = attribute_matrix(c"class_weight_");
+        #[doc = " Number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("NuSVC", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("NuSVC", c"NuSVC");
+}
+
+crate::runtime::estimator_type! {
+    /// Nu-support vector regression: SVR with nu, a bound on the fraction of training errors, in the place of epsilon.
+    ///
+    /// The X of `fit`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    NuSVR,
+    /// The builder of [`NuSVR`]: one setter per parameter of the Python class `NuSVR`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `output_type`.
+    NuSVRBuilder, c"NuSVR", plain
+}
+
+impl NuSVRBuilder {
+    crate::runtime::setters! {
+        #[doc = " An upper bound on the fraction of training errors and a lower bound on the fraction of support vectors, in (0, 1]: the width of the tube (SVR's epsilon) follows from it. Python default: `0.5`."] nu(f64) c"nu" => |value| Value::Float(value);
+        #[doc = " Regularization: the penalty of a row outside the epsilon tube, positive and finite. Python default: `1.0`."] c(f64) c"C" => |value| Value::Float(value);
+        #[doc = " The kernel: 'linear', 'poly', 'rbf', 'sigmoid', 'precomputed' (X is the kernel matrix), or 'tanimoto' / 'minmax' on fingerprint rows (bit-packed bytes for 'tanimoto', non-negative counts for 'minmax'; the n x n training kernel is evaluated once at fit). Python default: `'rbf'`."] kernel(&str) c"kernel" => |value| Value::Text(value.to_owned());
+        #[doc = " Degree of the 'poly' kernel, an integer in [0, 32]; with another kernel only the default 3 is accepted. Python default: `3`."] degree(i64) c"degree" => |value| Value::Int(value);
+        #[doc = " Kernel coefficient: 'scale' (the default) is 1 / (n_features * X.var()), 'auto' is 1 / n_features, or a non-negative float. Python default: `'scale'`."] gamma(impl Into<Value>) c"gamma" => |value| value.into();
+        #[doc = " Independent term of the 'poly' and 'sigmoid' kernels; with another kernel only the default 0.0 is accepted. Python default: `0.0`."] coef0(f64) c"coef0" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes how fast its solver runs, not the optimum it stops at: either value gives the same solution within tol. This solver has no shrinking step. Python default: `True`."] shrinking(bool) c"shrinking" => |value| Value::Bool(value);
+        #[doc = " Tolerance of the stopping criterion, positive and finite: the solver stops once the gap of the maximal violating pair (scikit-learn's libsvm criterion) is below tol. Python default: `0.001`."] tol(f64) c"tol" => |value| Value::Float(value);
+        #[doc = " The prediction buffer in MiB. In scikit-learn cache_size (default 200) is the training kernel cache; here it sets how many rows one prediction pass holds, so it never changes a result, and the larger default keeps prediction passes large. Python default: `1024.0`."] cache_size(f64) c"cache_size" => |value| Value::Float(value);
+        #[doc = " Accepted for scikit-learn compatibility; nothing is printed and it does not change the result. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
+        #[doc = " A positive cap on the solver's iterations, or -1 for no limit. Python default: `-1`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " Stop when the objective has not changed for this many steps. Python default: `1000`."] nochange_steps(i64) c"nochange_steps" => |value| Value::Int(value);
+        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. A CPU library does not read it. Python default: `None`."] devices(impl Into<Value>) c"devices" => |value| value.into();
+    }
+
+}
+
+static M_NUSVR__FIT: MethodCell = MethodCell::new(c"NuSVR", c"fit");
+static M_NUSVR__PREDICT: MethodCell = MethodCell::new(c"NuSVR", c"predict");
+static M_NUSVR__SCORE: MethodCell = MethodCell::new(c"NuSVR", c"score");
+
+impl NuSVR {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_NUSVR__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_NUSVR__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F32[n]`."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_NUSVR__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_NUSVR__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `score` of the Python class: `X`, `y` -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_NUSVR__SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " Indices of the support vectors in the training data (`[s]`, I32)."] ro support_() -> Matrix<i32> = attribute_matrix(c"support_");
+        #[doc = " The support vectors; under 'tanimoto' and 'minmax' the support rows of X as float32 (packed bytes as their values 0 to 255) (`[s,d]`, F32)."] ro support_vectors_() -> Matrix<f32> = attribute_matrix(c"support_vectors_");
+        #[doc = " Dual coefficients (`[c,s]`, F32)."] ro dual_coef_() -> Matrix<f32> = attribute_matrix(c"dual_coef_");
+        #[doc = " Intercept of the decision function (`[m]`, F32)."] ro intercept_() -> Matrix<f32> = attribute_matrix(c"intercept_");
+        #[doc = " Primal weights, only for kernel='linear' (`[m,d]`, F32)."] ro coef_() -> Matrix<f32> = attribute_matrix(c"coef_");
+        #[doc = " Number of support vectors (`scalar`, I32)."] ro n_support_() -> i64 = attribute_i64(c"n_support_");
+        #[doc = " Inner SMO iterations (`scalar`, I32)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
+        #[doc = " The kernel coefficient the fit used (gamma='scale' and 'auto' resolved) (`scalar`, F64)."] ro _gamma() -> f64 = attribute_f64(c"_gamma");
+        #[doc = " 1 when `max_iter` is positive and the solve stopped at it (scikit-learn's \"solver terminated early\"); 0 otherwise (`scalar`, I64)."] ro fit_status_() -> i64 = attribute_i64(c"fit_status_");
+        #[doc = " The shape (n_samples, n_features) of the training X (`[2]`, I64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro shape_fit_() -> FunctionOutput = attribute_nested(c"shape_fit_");
+        #[doc = " Number of features seen during fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+    }
+
+    crate::runtime::estimator_members!("NuSVR", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("NuSVR", c"NuSVR");
 }
 
 crate::runtime::estimator_type! {

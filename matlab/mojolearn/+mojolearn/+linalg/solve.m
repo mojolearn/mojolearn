@@ -5,8 +5,8 @@ function varargout = solve(varargin)
 %     a: an array (F32).
 %     b: an array (F32).
 %     lower: With assume_a 'sym', 'her' or 'pos': read a's lower triangle; the default reads the upper one (ignored otherwise, as SciPy's) (bool, default false).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
-%     overwrite_b: Accepted for SciPy's signature; b is never written (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
+%     overwrite_b: A hint for speed in SciPy: the value does not change the result, and b is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a or b before solving; with False such inputs give NaN (bool, default true).
 %     assume_a: The structure of a SciPy's solvers read: None, 'general' or 'gen', 'diagonal', 'tridiagonal', 'banded', 'upper triangular', 'lower triangular', 'pos' or 'positive definite', 'sym' or 'symmetric', 'her' or 'hermitian' (str|None, default null).
 %     transposed: Solve a^T x = b (bool, default false).

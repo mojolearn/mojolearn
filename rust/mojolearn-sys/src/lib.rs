@@ -366,9 +366,17 @@ pub const MOJOLEARN_LAYOUT_COLUMN_MAJOR: i64 = 256;
 /// (dtype MOJOLEARN_DTYPE_TEXT);
 /// - digest_ of such a fit is served: classes_ is hashed as its text (lane M-DIGEST);
 /// - TRANSFORM takes its y as TEXT labels in the same form too (ABI 10: a label transformer's transform, a
-/// splitter's split).
-/// A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS; it is y_rows x 1, or y_rows x c columns for
-/// a fit whose y is taken as given (Harmony's batch: its fit input "y:batch[n,c]"). A PARTIAL fit on labels (ABI 10, lanes
+/// splitter's split; StratifiedShuffleSplit's y_rows x y_cols labels too, each distinct row one class).
+/// A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS (or _GIVEN). It is y_rows x 1, or y_rows x
+/// y_cols labels in the order its layout bit says (row by row; MOJOLEARN_LAYOUT_COLUMN_MAJOR: column by column) for an
+/// estimator that takes several columns; any other estimator refuses them in words:
+/// - SEVERAL OUTPUTS (the k-NN, tree and forest classifiers, MultiOutputClassifier): each column's distinct values are
+/// that output's classes, sorted as above. classes_ is a LIST of the outputs' classes
+/// (mojolearn_estimator_attribute_item output j's values, each with its NUL; mojolearn_estimator_result all of them),
+/// PREDICT's RESULT field is TEXT of rank 2 (rows x outputs, row by row), and SCORE takes y_rows x outputs labels.
+/// The columns hold one kind of label, as one array does: numbers beside texts are sent as texts;
+/// - ONE LABEL A STEP (a recurrent classifier with output='sequence');
+/// - a fit whose y is taken as given (Harmony's batch: its fit input "y:batch[n,c]"). A PARTIAL fit on labels (ABI 10, lanes
 /// M-NB / M-MLPSEQ) codes y against the FIRST call's classes: its `classes` (labels) travels as the partial_fit keyword
 /// `classes` (an ARRAY / INTEGERS of numbers, or a TEXTS list), Python's classes=; a later call without it uses the
 /// first call's. An output='sequence' recurrent predict is sized n x (T width) by mojolearn_member_outputs. Numeric
@@ -391,7 +399,8 @@ pub const MOJOLEARN_TEXT_MIXED: i64 = 254;
 /// in its saved state) and answers every label of that fit in it, as scikit-learn answers predict in the dtype of
 /// classes_: a RESULT's TEXT field of labels has word 14 of its directory entry (mojolearn_result_fields) =
 /// MOJOLEARN_TEXT_FIXED for a fixed-width text array, -1 for objects; a PRESENT_TEXTS attribute form
-/// (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or 0 for classes_ of a fit on object labels.
+/// (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or -1 for classes_ of a fit on object labels;
+/// classes_ of a fit on several outputs of TEXT labels is a PRESENT_LIST of texts (word 5 TEXT) with that word 3.
 /// A language with one text type (R, Julia, Go, Rust, C++, MATLAB, Lean) reads neither. (core/member_present.mojo
 /// MEMBER_TEXT_OBJECTS, MEMBER_TEXT_FIXED)
 pub const MOJOLEARN_TEXT_OBJECTS: i64 = 32768;
@@ -1470,9 +1479,9 @@ pub const MOJOLEARN_VERIFY_ANSWER_WRONG: i64 = 2;
 /// an expectation does not hold: a FAIL, its words in "answer_text"
 pub const MOJOLEARN_VERIFY_ANSWER_UNJUDGED: i64 = 3;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
-pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 561;
+pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 565;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 201015450671651202;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 969390396024480149;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1541,6 +1550,8 @@ pub const MOJOLEARN_NOTICE_SELF_NO_UNLABELED: i64 = 30;
 pub const MOJOLEARN_NOTICE_SELF_K_BEST: i64 = 31;
 /// `#define MOJOLEARN_NOTICE_CV_SCORE_FAILED` of the header.
 pub const MOJOLEARN_NOTICE_CV_SCORE_FAILED: i64 = 35;
+/// `#define MOJOLEARN_NOTICE_GRAM_RECOMPUTED` of the header.
+pub const MOJOLEARN_NOTICE_GRAM_RECOMPUTED: i64 = 36;
 /// `#define MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT` of the header.
 pub const MOJOLEARN_NOTICE_RIDGE_POSITIVE_CUT: i64 = 34;
 /// `#define MOJOLEARN_NOTICE_WARM_BALANCED` of the header.
@@ -7303,6 +7314,54 @@ pub const MOJOLEARN_EST_COMPOUNDKERNEL_PARAMS: i64 = 1;
 pub const MOJOLEARN_EST_COMPOUNDKERNEL_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_COMPOUNDKERNEL_MODES` of the header.
 pub const MOJOLEARN_EST_COMPOUNDKERNEL_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXTRATREECLASSIFIER` of the header.
+pub const MOJOLEARN_EST_EXTRATREECLASSIFIER: &CStr = c"ExtraTreeClassifier";
+/// `#define MOJOLEARN_EST_EXTRATREECLASSIFIER_FAMILY` of the header.
+pub const MOJOLEARN_EST_EXTRATREECLASSIFIER_FAMILY: i64 = MOJOLEARN_FAMILY_TREE;
+/// `#define MOJOLEARN_EST_EXTRATREECLASSIFIER_KIND` of the header.
+pub const MOJOLEARN_EST_EXTRATREECLASSIFIER_KIND: i64 = 0;
+/// `#define MOJOLEARN_EST_EXTRATREECLASSIFIER_PARAMS` of the header.
+pub const MOJOLEARN_EST_EXTRATREECLASSIFIER_PARAMS: i64 = 16;
+/// `#define MOJOLEARN_EST_EXTRATREECLASSIFIER_DEVICES` of the header.
+pub const MOJOLEARN_EST_EXTRATREECLASSIFIER_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXTRATREECLASSIFIER_MODES` of the header.
+pub const MOJOLEARN_EST_EXTRATREECLASSIFIER_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXTRATREEREGRESSOR` of the header.
+pub const MOJOLEARN_EST_EXTRATREEREGRESSOR: &CStr = c"ExtraTreeRegressor";
+/// `#define MOJOLEARN_EST_EXTRATREEREGRESSOR_FAMILY` of the header.
+pub const MOJOLEARN_EST_EXTRATREEREGRESSOR_FAMILY: i64 = MOJOLEARN_FAMILY_TREE;
+/// `#define MOJOLEARN_EST_EXTRATREEREGRESSOR_KIND` of the header.
+pub const MOJOLEARN_EST_EXTRATREEREGRESSOR_KIND: i64 = 1;
+/// `#define MOJOLEARN_EST_EXTRATREEREGRESSOR_PARAMS` of the header.
+pub const MOJOLEARN_EST_EXTRATREEREGRESSOR_PARAMS: i64 = 15;
+/// `#define MOJOLEARN_EST_EXTRATREEREGRESSOR_DEVICES` of the header.
+pub const MOJOLEARN_EST_EXTRATREEREGRESSOR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_EXTRATREEREGRESSOR_MODES` of the header.
+pub const MOJOLEARN_EST_EXTRATREEREGRESSOR_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_NUSVC` of the header.
+pub const MOJOLEARN_EST_NUSVC: &CStr = c"NuSVC";
+/// `#define MOJOLEARN_EST_NUSVC_FAMILY` of the header.
+pub const MOJOLEARN_EST_NUSVC_FAMILY: i64 = MOJOLEARN_FAMILY_KERNEL_SVM;
+/// `#define MOJOLEARN_EST_NUSVC_KIND` of the header.
+pub const MOJOLEARN_EST_NUSVC_KIND: i64 = 2;
+/// `#define MOJOLEARN_EST_NUSVC_PARAMS` of the header.
+pub const MOJOLEARN_EST_NUSVC_PARAMS: i64 = 19;
+/// `#define MOJOLEARN_EST_NUSVC_DEVICES` of the header.
+pub const MOJOLEARN_EST_NUSVC_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_NUSVC_MODES` of the header.
+pub const MOJOLEARN_EST_NUSVC_MODES: i64 = 3;
+/// `#define MOJOLEARN_EST_NUSVR` of the header.
+pub const MOJOLEARN_EST_NUSVR: &CStr = c"NuSVR";
+/// `#define MOJOLEARN_EST_NUSVR_FAMILY` of the header.
+pub const MOJOLEARN_EST_NUSVR_FAMILY: i64 = MOJOLEARN_FAMILY_KERNEL_SVM;
+/// `#define MOJOLEARN_EST_NUSVR_KIND` of the header.
+pub const MOJOLEARN_EST_NUSVR_KIND: i64 = 3;
+/// `#define MOJOLEARN_EST_NUSVR_PARAMS` of the header.
+pub const MOJOLEARN_EST_NUSVR_PARAMS: i64 = 15;
+/// `#define MOJOLEARN_EST_NUSVR_DEVICES` of the header.
+pub const MOJOLEARN_EST_NUSVR_DEVICES: i64 = 3;
+/// `#define MOJOLEARN_EST_NUSVR_MODES` of the header.
+pub const MOJOLEARN_EST_NUSVR_MODES: i64 = 3;
 /// `#define MOJOLEARN_EST_LINEAR` of the header.
 pub const MOJOLEARN_EST_LINEAR: &CStr = c"Linear";
 /// `#define MOJOLEARN_EST_LINEAR_FAMILY` of the header.
@@ -8888,7 +8947,7 @@ extern "C" {
     /// result may NOT be NULL; a plain fit (query 0), with or without KEYWORDS (ESTIMATOR values through handles) or its
     /// keyword arrays (n_arrays > 0), is taken here with result NULL (lane behind-c-a, E1: ONE CALL ENTRY: every fit, partial
     /// step and call an adapter makes is this call; mojolearn_member_fit and mojolearn_member_call stay for C callers). A
-    /// fit's TEXT y is its labels (y_rows x 1; n x c TEXT columns only for a y taken as given), a whole fit and a fit output
+    /// fit's TEXT y is its labels (y_rows x 1, or y_rows x k outputs: "THE LABELS RULE"), a whole fit and a fit output
     /// written into its dsts answer MOJOLEARN_NOTICED as mojolearn_member_fit does, and MOJOLEARN_CALL_CHECK_DST is taken as
     /// mojolearn_member_call takes it. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
     /// and result not NULL is sized, allocated and kept by the core as the RESULT field named as the method's output (ABI
@@ -8896,8 +8955,8 @@ extern "C" {
     /// (OneHotEncoder's categories, a binarizer's classes; a forecaster's forecast(y, h), sized by h and the fitted series)
     /// as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1; the core fits ONCE (the fit holds its own output, or its
     /// operation runs on the fitted state): ask it
-    /// this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
-    /// SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
+    /// this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1; SCORE's y_rows x k for a fit on k outputs) is
+    /// SCORE's or TRANSFORM's (a label transformer, a splitter; StratifiedShuffleSplit's y_rows x k). The keywords:
     /// n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
     /// keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of
     /// them, the rest at their defaults). A method without X (sample, log_marginal_likelihood) takes x NULL. The array

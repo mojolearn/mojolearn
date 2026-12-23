@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 804
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 201015450671651202LL
+#define MOJOLEARN_FUNCTION_COUNT 811
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 969390396024480149LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -3061,6 +3061,99 @@
  *   output scale                data   F32 
  */
 
+#define MOJOLEARN_FN_LINALG_EIG "linalg.eig"
+/* linalg.eig: Solve the eigenvalue problem of a general real square matrix, or the generalized problem of two (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * b @ vr[:, i] (b the identity when it is not given); with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * b.T @ vl[:, i]. b may be singular: an eigenvalue at infinity is inf, and NaN where a and b are singular together. The result is (w, vr), (w, vl, vr), (w, vl) or w alone, as left and right ask. The vectors are float32 when every eigenvalue of the call is real, complex64 otherwise. a may be a stack (..., M, M), solved matrix by matrix. homogeneous_eigvals=True gives w as (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta), w[i] = alpha[i] / beta[i]. The matrix is balanced by powers of two, reduced to Hessenberg form by Householder reflections and brought to real Schur form by the double-shift QR iteration; with b the QZ iteration works on both matrices, and b is never inverted. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are complex64 and float32 (float64 input is converted once); the eigenvalues come in the order of the Schur form's diagonal (a complex pair together, the one with positive imaginary part first), which may differ from LAPACK's; each eigenvector's phase is fixed (its entry of largest magnitude, the first on a tie, is real and positive); the scale of a pair (alpha, beta) may differ from LAPACK's (beta is never negative); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is w = [1 + 2i, 1 - 2i], vr = [[0.8944272, 0.8944272], [-0.4472136i, 0.4472136i]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  b                    data       F32 [...] (optional)
+ *   value  left                 truthy                 construct default false
+ *   value  right                truthy                 construct default true
+ *   value  overwrite_a          ignored                construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  homogeneous_eigvals  truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output w                    data   C64 [...]
+ *   output vl                   data   entry [...]
+ *   output vr                   data   entry [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_EIGVALS "linalg.eigvals"
+/* linalg.eigvals: Compute the eigenvalues of a general real square matrix, or of the generalized problem a x = w b x (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed. a may be a stack (..., M, M), with b of the same shape; b may be singular, and an eigenvalue at infinity is inf. homogeneous_eigvals=True gives (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta). The eigenvalues are complex64, in the order of the real Schur form's diagonal (a complex pair together, the one with positive imaginary part first), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is complex64 (float64 input is converted once) and the order may differ from LAPACK's, as may the scale of a pair (alpha, beta); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eigvals([[0, -1], [1, 0]]) is [i, -i].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   array  b                    data       F32 [...] (optional)
+ *   value  overwrite_a          ignored                construct default false
+ *   value  overwrite_b          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  homogeneous_eigvals  truthy                 construct default false
+ *   value  device               device                 construct default null
+ *   output w                    data   C64 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_SCHUR "linalg.schur"
+/* linalg.schur: Compute the Schur decomposition a = Z T Z^H of a real square matrix (scipy.linalg.schur). output='real' (the default): Z orthogonal, T quasi-upper triangular, with a 1 x 1 diagonal block for each real eigenvalue and a 2 x 2 block, its two diagonal entries equal and its off-diagonal entries of opposite signs, for each complex pair. output='complex': Z unitary and T upper triangular, both complex64, the eigenvalues on T's diagonal. sort moves the eigenvalues that meet a condition to the top of the diagonal, and the result is then (T, Z, sdim), sdim their number: the first sdim columns of Z span their invariant subspace. a may be a stack (..., M, M), decomposed matrix by matrix; an empty a gives empty T and Z. The matrix is reduced to Hessenberg form by Householder reflections and iterated on by the double-shift QR method, every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once); the order of the diagonal blocks and the signs or phases of Z's columns may differ from LAPACK's; the complex form is the real one with each 2 x 2 block made triangular (the eigenvalue with positive imaginary part first); sort takes one of the four named conditions, not a function; overwrite_a and lwork do not change the result, and a is never written. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN; LinAlgError if the iteration does not converge, or if two eigenvalues are too close to be exchanged by sort. Example: schur([[1, -5], [1, 3]]) is T = [[2, -5.236068], [0.763932, 2]], Z = [[0.973249, 0.2297529], [-0.2297529, 0.973249]], the eigenvalues 2 + 2i and 2 - 2i.
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   value  output               enum                   construct default "real"
+ *   value  lwork                ignored                construct default null
+ *   value  overwrite_a          ignored                construct default false
+ *   value  sort                 enum                   construct default null
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output T                    data   entry [...]
+ *   output Z                    data   entry [...]
+ *   output sdim                 data   I64 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_HESSENBERG "linalg.hessenberg"
+/* linalg.hessenberg: Compute the Hessenberg form of a real square matrix (scipy.linalg.hessenberg): a = Q H Q^T with Q orthogonal and H zero below its first subdiagonal. H alone is returned, or (H, Q) with calc_q=True. a may be a stack (..., M, M), reduced matrix by matrix; an empty a gives empty arrays; a matrix of order 1 or 2 is its own Hessenberg form, with Q the identity. The reduction is LAPACK's Householder one with its signs (each reflector's beta has the sign opposite to its first entry), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN. Example: hessenberg([[1, 2, 3], [3, 4, 5], [4, 6, 8]]) is [[1, -3.6, 0.2], [-5, 11.84, 0.12], [0, -0.88, 0.16]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [...]
+ *   value  calc_q               truthy                 construct default false
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  device               device                 construct default null
+ *   output H                    data   F32 [...]
+ *   output Q                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_LU "linalg.lu"
+/* linalg.lu: Compute the LU decomposition a = P L U of a matrix with partial pivoting (scipy.linalg.lu): P a permutation, L (M, K) lower triangular or trapezoidal with a unit diagonal, U (K, N) upper triangular or trapezoidal, K = min(M, N). The result is (p, l, u); with p_indices=True p is the int32 row numbers instead of the matrix, a = l[p, :] @ u; with permute_l=True the result is (l, u), l already permuted, a = l @ u. a may be a stack (..., M, N), factored matrix by matrix; an a holding no element gives empty arrays, as SciPy's. The pivot of each step is the largest entry of its column, the lowest row on a tie, and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. A square matrix has linalg.lu_factor's factors. Differences from SciPy: the factors are float32 (float64 input is converted once); overwrite_a never writes a; the row numbers are int32 for a 1 x 1 matrix too. Raises ValueError for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: lu([[1, 2], [4, 4], [2, 6]], p_indices=True) is p = [2, 0, 1], l = [[1, 0], [0.5, 1], [0.25, 0.25]], u = [[4, 4], [0, 4]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  a                    data       F32 [n]
+ *   value  permute_l            truthy                 construct default false
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  p_indices            truthy                 construct default false
+ *   value  numeric_mode         mode                   construct default null
+ *   value  device               device                 construct default null
+ *   output p                    data   entry [...]
+ *   output l                    data   F32 [...]
+ *   output u                    data   F32 [...]
+ */
+
+#define MOJOLEARN_FN_LINALG_NULL_SPACE "linalg.null_space"
+/* linalg.null_space: Compute an orthonormal basis of the null space of a matrix (scipy.linalg.null_space): the columns of Q, (N, K), are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N minus the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype; overwrite_a never writes A; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or (with check_finite) for an infinity or NaN. Example: null_space([[1, 2], [2, 4]]) is [[0.8944272], [-0.4472136]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   value  rcond                union                  fit_data  default null
+ *   value  overwrite_a          ignored                construct default false
+ *   value  check_finite         truthy                 construct default true
+ *   value  lapack_driver        union                  construct default "gesdd"
+ *   value  device               device                 construct default null
+ *   output Q                    data   F32 
+ */
+
+#define MOJOLEARN_FN_LINALG_ORTH "linalg.orth"
+/* linalg.orth: Compute an orthonormal basis of the range of a matrix (scipy.linalg.orth): the columns of Q, (M, K), are the left singular vectors of A whose singular values are above rcond * max(s) (linalg.svd's), in the order of the singular values, K the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or for an infinity or NaN. Example: orth([[2, 0, 0], [0, 5, 0]]) is [[0, 1], [1, 0]].
+ *   devices cpu, gpu, modes identical, fast
+ *   array  A                    x          F32 [n]
+ *   value  rcond                union                  fit_data  default null
+ *   value  device               device                 construct default null
+ *   output Q                    data   F32 
+ */
+
 #define MOJOLEARN_FN_LINEAR_MODEL_RIDGE_REGRESSION "linear_model.ridge_regression"
 /* linear_model.ridge_regression: Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
  *   devices cpu, gpu, modes identical, fast
@@ -5307,7 +5400,7 @@
 /* model_selection.train_test_split: Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
  *   devices cpu, gpu, modes identical, fast
  *   array  arrays               data       F32/F64/I32/I64 [n] or [n,d]
- *   array  stratify             labels     F32/F64/I32/I64/labels [n] (optional)
+ *   array  stratify             labels     F32/F64/I32/I64/labels [n] or [n,k] (optional)
  *   value  test_size            union                  fit_x     default null
  *   value  train_size           union                  fit_x     default null
  *   value  random_state         union                  construct default null
@@ -5917,7 +6010,7 @@
  */
 
 #define MOJOLEARN_FN_EXPORTERS_ONNX_WRITE "exporters.onnx.write"
-/* exporters.onnx.write: Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+/* exporters.onnx.write: Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier and ExtraTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   value  estimator            estimator              construct default null
  *   value  path                 ignored                construct default null

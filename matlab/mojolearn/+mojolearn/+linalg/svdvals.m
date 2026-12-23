@@ -3,7 +3,7 @@ function varargout = svdvals(varargin)
 %   [values] = mojolearn.linalg.svdvals(a, overwrite_a, check_finite, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     a: an array (F32/I32/I64/BF16/I8).
-%     overwrite_a: Accepted for SciPy's signature; a is never written (bool, default false).
+%     overwrite_a: A hint for speed in SciPy: the value does not change the result, and a is never written (bool, default false).
 %     check_finite: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan (bool, default true).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: values

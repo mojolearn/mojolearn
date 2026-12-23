@@ -40,7 +40,7 @@
    ]},
   {"name": "w732_lasso_given_gram_weighted",
    "fixture": "Lasso(alpha=0.25, fit_intercept=False, precompute=[[8]]) on eight rows, x = [1, 1, 0, ..], y = [3, 1, 0, ..], sample_weight [4, 4, 0, ..] (their sum is 8, the number of rows, so they are used as they are): the matrix scikit-learn compares is that of the weighted rows, 4 + 4 = 8 (the plain X'X is 2), X'Wy = 12 + 4 = 16, l1 = 0.25 x 8 = 2: w = (16 - 2) / 8 = 1.75. The loaded copy keeps the matrix: a second fit of it answers the same; [[2]] is refused",
-   "estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [8], "cols": 1}],
+   "estimator": "Lasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.25}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[8]], "cols": 1}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [1, 1, 0, 0, 0, 0, 0, 0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [3, 1, 0, 0, 0, 0, 0, 0]}, {"key": "sample_weight", "dtype": "F32", "rows": 8, "cols": 0, "data": [4, 4, 0, 0, 0, 0, 0, 0]}]},
      {"attribute": "coef_", "expect": [{"values": [1.75]}]},
@@ -53,14 +53,14 @@
    ]},
   {"name": "w732_elastic_net_given_gram_refusals",
    "fixture": "ElasticNet with precompute given as an array: a 2 x 2 matrix for one feature is refused by its shape, a one-dimensional array and a matrix that is not X's in scikit-learn's words (x = [1, 1, 1, 1]: X'X is 4, not 3)",
-   "estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [4, 0, 0, 4], "cols": 2}],
+   "estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[4, 0], [0, 4]], "cols": 2}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
       "refusal": {"text": "ValueError: precompute must be of shape (n_features, n_features) = (1, 1), got (2, 2)"}},
-     {"make": {"estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [3], "cols": 1}]}, "as": "$three"},
+     {"make": {"estimator": "ElasticNet", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "precompute", "kind": "array", "value": [[3]], "cols": 1}]}, "as": "$three"},
      {"method": "fit", "on": "$three", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
       "refusal": {"contains": "Gram matrix passed in via 'precompute' parameter did not pass validation when a single element was checked"}},
-     {"make": {"estimator": "LassoCV", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "cv", "kind": "int", "value": 2}, {"param": "precompute", "kind": "array", "value": [4], "cols": 1}]}, "as": "$cv"},
+     {"make": {"estimator": "LassoCV", "construct": [{"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "cv", "kind": "int", "value": 2}, {"param": "precompute", "kind": "array", "value": [[4]], "cols": 1}]}, "as": "$cv"},
      {"method": "fit", "on": "$cv", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [1, 1, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, 2, 3, 4]}],
       "refusal": {"contains": "a Gram matrix of every row is not that of a fold's training rows"}}
    ]},

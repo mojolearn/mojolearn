@@ -18,7 +18,7 @@ classdef DecisionTreeRegressor < mojolearn.Model
 %     min_impurity_decrease: A node is split only if the split decreases impurity by at least this much (float, default 0.0).
 %     ccp_alpha: Complexity parameter of minimal cost-complexity pruning: after the tree is grown, the subtree with the largest cost complexity that is smaller than ccp_alpha is kept (the weakest split is collapsed into a leaf while its effective alpha is at most ccp_alpha). 0.0 prunes nothing. A fit on several outputs is pruned by the mean of the outputs' impurities. Served for a regressor with criterion='squared_error' and 'poisson' (float, default 0.0).
 %     monotonic_cst: The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32 (array|list|None, default null).
-%     n_bins: Number of quantile bins per feature used for the split search; None uses the numeric mode's default (int|None, default null).
+%     n_bins: Number of quantile bins per feature used for the split search of splitter='best'; None uses the numeric mode's default. A random tree draws its thresholds and reads no bins (int|None, default null).
 %     device: Where the tree is fitted and predicts (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %     inference_engine: Prediction kernel (str, default "auto").
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
@@ -36,7 +36,7 @@ classdef DecisionTreeRegressor < mojolearn.Model
         n_leaves  % Each node's leaf values, nodes x outputs (float32). Its core name is `_leaves`.
         n_n_node_samples  % Each node's number of training samples (int32); scikit-learn's `tree_.n_node_samples`. After a fit with sample_weight or class_weight: each node's summed sample weight (scikit-learn's `tree_.weighted_n_node_samples`), in the fit's integer weight units. Its core name is `_n_node_samples`.
         n_outputs_  % The number of outputs of the fitted y: 1 for a 1-D y, else its columns.
-        max_features_  % The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random'.
+        max_features_  % The number of features each split considers: max_features resolved against the fitted data.
         n_features_in_  % Number of features seen in `fit`.
         fit_loop_  % The number of trees the last fit's loop built and the time in milliseconds the loop took.
         inference_engine_  % The engine predict runs: 'sequential' or 'parallel_groves'.

@@ -1346,7 +1346,7 @@ structure Params where
   alphas : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `"auto"`. -/
+  /-- True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of coordinate-descent epochs per alpha. Default: `1000`. -/
   maxIter : Arg := .unset
@@ -1436,7 +1436,7 @@ structure Params where
   alphas : Arg := .unset
   /-- Whether to fit an intercept. Default: `true`. -/
   fitIntercept : Arg := .unset
-  /-- Accepted for scikit-learn compatibility; ignored. Default: `"auto"`. -/
+  /-- True, False and 'auto' reach the same minimizer; the fit chooses its own route. A Gram matrix given as an array is refused: it is not that of a fold's rows. Default: `"auto"`. -/
   precompute : Arg := .unset
   /-- Maximum number of coordinate-descent epochs per alpha. Default: `1000`. -/
   maxIter : Arg := .unset

@@ -997,9 +997,17 @@ typedef struct mojolearn_table {
  *     (dtype MOJOLEARN_DTYPE_TEXT);
  *   - digest_ of such a fit is served: classes_ is hashed as its text (lane M-DIGEST);
  *   - TRANSFORM takes its y as TEXT labels in the same form too (ABI 10: a label transformer's transform, a
- *     splitter's split).
- * A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS; it is y_rows x 1, or y_rows x c columns for
- * a fit whose y is taken as given (Harmony's batch: its fit input "y:batch[n,c]"). A PARTIAL fit on labels (ABI 10, lanes
+ *     splitter's split; StratifiedShuffleSplit's y_rows x y_cols labels too, each distinct row one class).
+ * A TEXT y of a fit is refused unless classes is MOJOLEARN_CLASSES_LABELS (or _GIVEN). It is y_rows x 1, or y_rows x
+ * y_cols labels in the order its layout bit says (row by row; MOJOLEARN_LAYOUT_COLUMN_MAJOR: column by column) for an
+ * estimator that takes several columns; any other estimator refuses them in words:
+ *   - SEVERAL OUTPUTS (the k-NN, tree and forest classifiers, MultiOutputClassifier): each column's distinct values are
+ *     that output's classes, sorted as above. classes_ is a LIST of the outputs' classes
+ *     (mojolearn_estimator_attribute_item output j's values, each with its NUL; mojolearn_estimator_result all of them),
+ *     PREDICT's RESULT field is TEXT of rank 2 (rows x outputs, row by row), and SCORE takes y_rows x outputs labels.
+ *     The columns hold one kind of label, as one array does: numbers beside texts are sent as texts;
+ *   - ONE LABEL A STEP (a recurrent classifier with output='sequence');
+ *   - a fit whose y is taken as given (Harmony's batch: its fit input "y:batch[n,c]"). A PARTIAL fit on labels (ABI 10, lanes
  * M-NB / M-MLPSEQ) codes y against the FIRST call's classes: its `classes` (labels) travels as the partial_fit keyword
  * `classes` (an ARRAY / INTEGERS of numbers, or a TEXTS list), Python's classes=; a later call without it uses the
  * first call's. An output='sequence' recurrent predict is sized n x (T width) by mojolearn_member_outputs. Numeric
@@ -1022,7 +1030,8 @@ typedef struct mojolearn_table {
  * in its saved state) and answers every label of that fit in it, as scikit-learn answers predict in the dtype of
  * classes_: a RESULT's TEXT field of labels has word 14 of its directory entry (mojolearn_result_fields) =
  * MOJOLEARN_TEXT_FIXED for a fixed-width text array, -1 for objects; a PRESENT_TEXTS attribute form
- * (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or 0 for classes_ of a fit on object labels.
+ * (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or -1 for classes_ of a fit on object labels;
+ * classes_ of a fit on several outputs of TEXT labels is a PRESENT_LIST of texts (word 5 TEXT) with that word 3.
  * A language with one text type (R, Julia, Go, Rust, C++, MATLAB, Lean) reads neither. (core/member_present.mojo
  * MEMBER_TEXT_OBJECTS, MEMBER_TEXT_FIXED) */
 #define MOJOLEARN_TEXT_OBJECTS 32768
@@ -2204,7 +2213,7 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
  * result may NOT be NULL; a plain fit (query 0), with or without KEYWORDS (ESTIMATOR values through handles) or its
  * keyword arrays (n_arrays > 0), is taken here with result NULL (lane behind-c-a, E1: ONE CALL ENTRY: every fit, partial
  * step and call an adapter makes is this call; mojolearn_member_fit and mojolearn_member_call stay for C callers). A
- * fit's TEXT y is its labels (y_rows x 1; n x c TEXT columns only for a y taken as given), a whole fit and a fit output
+ * fit's TEXT y is its labels (y_rows x 1, or y_rows x k outputs: "THE LABELS RULE"), a whole fit and a fit output
  * written into its dsts answer MOJOLEARN_NOTICED as mojolearn_member_fit does, and MOJOLEARN_CALL_CHECK_DST is taken as
  * mojolearn_member_call takes it. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
  * and result not NULL is sized, allocated and kept by the core as the RESULT field named as the method's output (ABI
@@ -2212,8 +2221,8 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
  * (OneHotEncoder's categories, a binarizer's classes; a forecaster's forecast(y, h), sized by h and the fitted series)
  * as MOJOLEARN_CALL_FORM_RESULT, rank 0, cols 0, dtype -1; the core fits ONCE (the fit holds its own output, or its
  * operation runs on the fitted state): ask it
- * this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1) is
- * SCORE's or TRANSFORM's (a label transformer, a splitter). The keywords:
+ * this way. A TEXT y (MOJOLEARN_DTYPE_TEXT, y_rows x 1; SCORE's y_rows x k for a fit on k outputs) is
+ * SCORE's or TRANSFORM's (a label transformer, a splitter; StratifiedShuffleSplit's y_rows x k). The keywords:
  * n_keywords values (kinds, numbers, integers, texts, tuples, handles as mojolearn_estimator_new_with_handles) named by
  * keywords[i], or, with keywords NULL, the method's parameters in their documented order (the first n_keywords of
  * them, the rest at their defaults). A method without X (sample, log_marginal_likelihood) takes x NULL. The array
@@ -2583,7 +2592,10 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  * positional (keys NULL: the function's parameters in their order). Each call refuses in the Python function's words.
  * ABI 10 (decision (c)): an array of LABELS (a metric's y_true / y_pred on str labels) may be TEXT: dtype
  * MOJOLEARN_DTYPE_TEXT, rank 1 [values] (ABI 11: or rank 2 [values, bytes], the byte count every NUL included, the
- * canonical case form), data its NUL-ended UTF-8 values back to back (the TEXT y form);
+ * canonical case form), data its NUL-ended UTF-8 values back to back (the TEXT y form). A MATRIX of texts is given
+ * DESCRIBED (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT, with MOJOLEARN_LAYOUT_COLUMN_MAJOR when so laid out): its
+ * rank 2 extents are rows x columns of texts, taken by a labels array of one or several columns (cross_val_predict's y,
+ * train_test_split's stratify) and refused in words by every other;
  * an array the function reads as integers takes MOJOLEARN_DTYPE_I64 exactly (no float64 view); mojolearn_function_array
  * *dtypes says which dtypes the array takes (bit 1 << MOJOLEARN_DTYPE_*).
  * ABI 11 (THE FUNCTION SURFACE'S ONE LIST, audit-p3-f1b and the later function audits):

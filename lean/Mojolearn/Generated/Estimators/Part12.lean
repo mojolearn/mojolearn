@@ -7,6 +7,100 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A leaky ReLU activation, as PyTorch's nn.LeakyReLU(negative_slope=0.01, inplace=False), for Sequential.
+
+Make it with `LeakyReLU.new`. -/
+mojolearn_model LeakyReLU
+
+namespace LeakyReLU
+
+/-- The parameters of `LeakyReLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The slope below zero; finite. Default: `0.01`. -/
+  negativeSlope : Arg := .unset
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("negative_slope", p.negativeSlope), ("inplace", p.inplace)]
+
+mojolearn_new LeakyReLU "LeakyReLU"
+
+mojolearn_common LeakyReLU "LeakyReLU"
+
+end LeakyReLU
+
+/-- An ELU activation, as PyTorch's nn.ELU(alpha=1.0, inplace=False), for Sequential.
+
+Make it with `ELU.new`. -/
+mojolearn_model ELU
+
+namespace ELU
+
+/-- The parameters of `ELU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The saturation value; finite. Default: `1.0`. -/
+  alpha : Arg := .unset
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("alpha", p.alpha), ("inplace", p.inplace)]
+
+mojolearn_new ELU "ELU"
+
+mojolearn_common ELU "ELU"
+
+end ELU
+
+/-- A PReLU activation with a learned slope, as PyTorch's nn.PReLU(num_parameters=1, init=0.25), for Sequential.
+
+Make it with `PReLU.new`. -/
+mojolearn_model PReLU
+
+namespace PReLU
+
+/-- The parameters of `PReLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- 1, or one slope per channel. Default: `1`. -/
+  numParameters : Arg := .unset
+  /-- The initial slope, greater than -1. Default: `0.25`. -/
+  init : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("num_parameters", p.numParameters), ("init", p.init)]
+
+mojolearn_new PReLU "PReLU"
+
+mojolearn_common PReLU "PReLU"
+
+end PReLU
+
+/-- A Mish activation, x tanh(softplus(x)), as PyTorch's nn.Mish, for Sequential.
+
+Make it with `Mish.new`. -/
+mojolearn_model Mish
+
+namespace Mish
+
+/-- The parameters of `Mish` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new Mish "Mish"
+
+mojolearn_common Mish "Mish"
+
+end Mish
+
 /-- A hard swish activation, x relu6(x + 3) / 6, as PyTorch's nn.Hardswish, for Sequential.
 
 Make it with `Hardswish.new`. -/
@@ -988,107 +1082,5 @@ mojolearn_new ReplicationPad2d "ReplicationPad2d"
 mojolearn_common ReplicationPad2d "ReplicationPad2d"
 
 end ReplicationPad2d
-
-/-- A pixel shuffle, as PyTorch's nn.PixelShuffle(upscale_factor), for Sequential.
-
-Make it with `PixelShuffle.new`. -/
-mojolearn_model PixelShuffle
-
-namespace PixelShuffle
-
-/-- The parameters of `PixelShuffle` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The factor of each spatial axis. Required. -/
-  upscaleFactor : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("upscale_factor", p.upscaleFactor)]
-
-mojolearn_new PixelShuffle "PixelShuffle"
-
-mojolearn_common PixelShuffle "PixelShuffle"
-
-end PixelShuffle
-
-/-- A pixel unshuffle, as PyTorch's nn.PixelUnshuffle(downscale_factor), for Sequential.
-
-Make it with `PixelUnshuffle.new`. -/
-mojolearn_model PixelUnshuffle
-
-namespace PixelUnshuffle
-
-/-- The parameters of `PixelUnshuffle` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The factor of each spatial axis. Required. -/
-  downscaleFactor : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("downscale_factor", p.downscaleFactor)]
-
-mojolearn_new PixelUnshuffle "PixelUnshuffle"
-
-mojolearn_common PixelUnshuffle "PixelUnshuffle"
-
-end PixelUnshuffle
-
-/-- The mean squared error, as PyTorch's nn.MSELoss, for Sequential.configure.
-
-Make it with `MSELoss.new`. -/
-mojolearn_model MSELoss
-
-namespace MSELoss
-
-/-- The parameters of `MSELoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum' ('none' is refused: a fit trains on one number). Default: `"mean"`. -/
-  reduction : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("size_average", p.sizeAverage), ("reduce", p.reduce), ("reduction", p.reduction)]
-
-mojolearn_new MSELoss "MSELoss"
-
-mojolearn_common MSELoss "MSELoss"
-
-end MSELoss
-
-/-- The cross entropy of class logits and class labels, as PyTorch's nn.CrossEntropyLoss, for Sequential.configure; label_smoothing is not served (0.0 only).
-
-Make it with `CrossEntropyLoss.new`. -/
-mojolearn_model CrossEntropyLoss
-
-namespace CrossEntropyLoss
-
-/-- The parameters of `CrossEntropyLoss` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- One weight per class, in the order of classes_ (the sorted labels); None: every class weighs 1. Default: `none`. -/
-  weight : Arg := .unset
-  /-- Deprecated in PyTorch and read as there: with reduce, False gives reduction='sum' (None counts as True); give reduction instead, not both. Default: `none`. -/
-  sizeAverage : Arg := .unset
-  /-- The target value that adds nothing to the loss or its gradient; the mean is over the other targets. Default: `-100`. -/
-  ignoreIndex : Arg := .unset
-  /-- Deprecated in PyTorch and read as there (None counts as True); reduce=False, PyTorch's reduction='none', is refused: a fit trains on one number. Default: `none`. -/
-  reduce : Arg := .unset
-  /-- 'mean' or 'sum'. Default: `"mean"`. -/
-  reduction : Arg := .unset
-  /-- Must be 0.0. Default: `0.0`. -/
-  labelSmoothing : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("weight", p.weight), ("size_average", p.sizeAverage), ("ignore_index", p.ignoreIndex), ("reduce", p.reduce), ("reduction", p.reduction), ("label_smoothing", p.labelSmoothing)]
-
-mojolearn_new CrossEntropyLoss "CrossEntropyLoss"
-
-mojolearn_common CrossEntropyLoss "CrossEntropyLoss"
-
-end CrossEntropyLoss
 
 end Mojolearn

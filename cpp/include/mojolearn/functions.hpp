@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(201015450671651202LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(969390396024480149LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -4578,7 +4578,7 @@ struct partial_dependence_params {
     std::optional<Value> percentiles;  ///< tuple of numbers, default (0.05, 0.95): The lower and upper percentiles (scipy's mquantiles) between which a feature's evenly spaced grid lies.
     std::optional<Value> grid_resolution;  ///< int, default 100: The grid points per feature; a feature with fewer unique values uses them.
     std::optional<Value> custom_values;  ///< dict or None, default None: Only None is accepted: each feature's grid is built from X.
-    std::optional<Value> method;  ///< str, default 'auto': 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute'.
+    std::optional<Value> method;  ///< str, default 'auto': 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, ExtraTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute'.
     std::optional<Value> kind;  ///< str, default 'average': 'average' (the mean response), 'individual' (every row's response) or 'both'.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<partial_dependence_params>(*this, false, {{"estimator", &partial_dependence_params::estimator}, {"features", &partial_dependence_params::features}, {"categorical_features", &partial_dependence_params::categorical_features}, {"feature_names", &partial_dependence_params::feature_names}, {"response_method", &partial_dependence_params::response_method}, {"percentiles", &partial_dependence_params::percentiles}, {"grid_resolution", &partial_dependence_params::grid_resolution}, {"custom_values", &partial_dependence_params::custom_values}, {"method", &partial_dependence_params::method}, {"kind", &partial_dependence_params::kind}, {"device", &partial_dependence_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -4986,8 +4986,8 @@ namespace linalg {
 
 /// The parameters of qr (Python's names); a field left unset is not sent: the core's default applies.
 struct qr_params {
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
-    std::optional<Value> lwork;  ///< int or None, default None: Accepted for SciPy's signature, where it is deprecated and no longer read (SciPy 1.18); not read here either.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> lwork;  ///< int or None, default None: The size of LAPACK's workspace in SciPy, deprecated there (SciPy 1.18): the value does not change the result.
     std::optional<Value> mode;  ///< str, default 'full': 'full' (Q (M, M), R (M, N)), 'qr' (the same), 'economic' (Q (M, K), R (K, N)), 'r' ((R,), R (M, N)) or 'raw' (((qr, tau), R)).
     std::optional<Value> pivoting;  ///< bool, default False: False: no column pivoting. The column-pivoted factorization is refused.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan.
@@ -5015,8 +5015,8 @@ namespace linalg {
 struct eigh_params {
     std::optional<Value> lower;  ///< bool, default True: Read the lower triangle of a (True) or the upper one (False).
     std::optional<Value> eigvals_only;  ///< bool, default False: Compute only the eigenvalues (w alone is returned); by default the eigenvectors too.
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never overwritten.
-    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never overwritten.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
     std::optional<Value> type;  ///< int, default 1: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the Jacobi has no answer for it.
     std::optional<Value> subset_by_index;  ///< tuple of numbers or list of numbers or array or None, default None: (start, end): keep the eigenvalues (and vectors) of indices start to end inclusive, 0-based, ascending; each is read as Python's int() of it.
@@ -5045,8 +5045,8 @@ namespace linalg {
 /// The parameters of eigvalsh (Python's names); a field left unset is not sent: the core's default applies.
 struct eigvalsh_params {
     std::optional<Value> lower;  ///< bool, default True: Read the lower triangle of a (True) or the upper one (False).
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never overwritten.
-    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never overwritten.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
     std::optional<Value> type;  ///< int, default 1: The generalized problem's type (1, 2 or 3), checked when b is given, as SciPy checks it.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words.
     std::optional<Value> subset_by_index;  ///< tuple of numbers or list of numbers or array or None, default None: (start, end): keep the eigenvalues of indices start to end inclusive, 0-based, ascending; each is read as Python's int() of it.
@@ -5074,7 +5074,7 @@ namespace linalg {
 
 /// The parameters of svdvals (Python's names); a field left unset is not sent: the core's default applies.
 struct svdvals_params {
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<svdvals_params>(*this, false, {{"overwrite_a", &svdvals_params::overwrite_a}, {"check_finite", &svdvals_params::check_finite}, {"device", &svdvals_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5100,7 +5100,7 @@ namespace linalg {
 struct svd_params {
     std::optional<Value> full_matrices;  ///< bool, default True: U (M, M) and Vh (N, N) instead of the reduced shapes.
     std::optional<Value> compute_uv;  ///< bool, default True: Return U and Vh as well as S.
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a (SciPy's _asarray_validated); False skips the scan.
     std::optional<Value> lapack_driver;  ///< str, default 'gesdd': 'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here).
     std::optional<Value> hermitian;  ///< bool, default False: Treat a as symmetric (square only): this library's keyword (numpy's), keyword-only.
@@ -5204,7 +5204,7 @@ namespace linalg {
 
 /// The parameters of lu_factor (Python's names); a field left unset is not sent: the core's default applies.
 struct lu_factor_params {
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5231,7 +5231,7 @@ namespace linalg {
 struct lu_solve_params {
     std::optional<Value> lu_and_piv;  ///< int or None, default None: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words.
     std::optional<Value> trans;  ///< int or float or bool, default 0: 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair.
-    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in b before solving (SciPy's asarray_chkfinite of b); False skips the scan.
     std::optional<Value> pair;  ///< int, default 0: With lu, piv and a: lu_factor's output pair (0 a plain pair, 1 one that refines on a), so the arrays solve as lu_factor's kept pair does; 0 (the default) solves the plain pair. Refused with lu_and_piv, which carries its own.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -5258,8 +5258,8 @@ namespace linalg {
 /// The parameters of solve (Python's names); a field left unset is not sent: the core's default applies.
 struct solve_params {
     std::optional<Value> lower;  ///< bool, default False: With assume_a 'sym', 'her' or 'pos': read a's lower triangle; the default reads the upper one (ignored otherwise, as SciPy's).
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
-    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a or b before solving; with False such inputs give NaN.
     std::optional<Value> assume_a;  ///< str or None, default None: The structure of a SciPy's solvers read: None, 'general' or 'gen', 'diagonal', 'tridiagonal', 'banded', 'upper triangular', 'lower triangular', 'pos' or 'positive definite', 'sym' or 'symmetric', 'her' or 'hermitian'.
     std::optional<Value> transposed;  ///< bool, default False: Solve a^T x = b.
@@ -5287,8 +5287,8 @@ namespace linalg {
 /// The parameters of lstsq (Python's names); a field left unset is not sent: the core's default applies.
 struct lstsq_params {
     std::optional<Value> cond;  ///< float or None, default None: Cutoff for small singular values: those at or below cond * s.max() are zero; None is float32's epsilon.
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
-    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a or b before solving; False skips the scan.
     std::optional<Value> lapack_driver;  ///< str or None, default None: None or 'gelsd' (SciPy's default): the SVD of a. SciPy's other drivers, 'gelsy' and 'gelss', are refused in words: this library has the SVD method only.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
@@ -5317,7 +5317,7 @@ struct solve_triangular_params {
     std::optional<Value> trans;  ///< int or str, default 0: The system: 0 or 'N' a x = b; 1 or 'T' a^T x = b; 2 or 'C' a^H x = b (a^T x = b for a real a).
     std::optional<Value> lower;  ///< bool, default False: Read a's lower triangle; the default reads the upper one.
     std::optional<Value> unit_diagonal;  ///< bool, default False: Take a's diagonal as ones; it is not read.
-    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written (x is a new array).
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array).
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a or b before solving; False skips the check, as SciPy's does (a NaN propagates into x).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<solve_triangular_params>(*this, false, {{"trans", &solve_triangular_params::trans}, {"lower", &solve_triangular_params::lower}, {"unit_diagonal", &solve_triangular_params::unit_diagonal}, {"overwrite_b", &solve_triangular_params::overwrite_b}, {"check_finite", &solve_triangular_params::check_finite}, {"device", &solve_triangular_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5342,7 +5342,7 @@ namespace linalg {
 /// The parameters of cholesky (Python's names); a field left unset is not sent: the core's default applies.
 struct cholesky_params {
     std::optional<Value> lower;  ///< bool, default False: Answer the lower factor L (a = L L^T) from a's lower triangle; the default answers U (a = U^T U) from the upper one.
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does (a NaN that reaches a pivot is then the not-positive-definite LinAlgError, and a NaN in the answer stays NaN).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cholesky_params>(*this, false, {{"lower", &cholesky_params::lower}, {"overwrite_a", &cholesky_params::overwrite_a}, {"check_finite", &cholesky_params::check_finite}, {"device", &cholesky_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5367,7 +5367,7 @@ namespace linalg {
 /// The parameters of cho_factor (Python's names); a field left unset is not sent: the core's default applies.
 struct cho_factor_params {
     std::optional<Value> lower;  ///< bool, default False: Factor into the lower triangle (a = L L^T) from a's lower triangle; the default factors into the upper one (a = U^T U).
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN anywhere in a, in SciPy's words, before factoring; False skips the check, as SciPy's does.
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cho_factor_params>(*this, false, {{"lower", &cho_factor_params::lower}, {"overwrite_a", &cho_factor_params::overwrite_a}, {"check_finite", &cho_factor_params::check_finite}, {"device", &cho_factor_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5392,7 +5392,7 @@ namespace linalg {
 /// The parameters of cho_solve (Python's names); a field left unset is not sent: the core's default applies.
 struct cho_solve_params {
     std::optional<Value> lower;  ///< bool, default False: cho_factor's flag: c holds the lower factor (the second item of Python's c_and_lower).
-    std::optional<Value> overwrite_b;  ///< bool, default False: Accepted for SciPy's signature; b is never written (x is a new array).
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array).
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in b or c before solving; False skips the check, as SciPy's does (a NaN propagates into x).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     detail::Pack pack() const { return detail::pack_fields<cho_solve_params>(*this, false, {{"lower", &cho_solve_params::lower}, {"overwrite_b", &cho_solve_params::overwrite_b}, {"check_finite", &cho_solve_params::check_finite}, {"device", &cho_solve_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
@@ -5442,7 +5442,7 @@ namespace linalg {
 
 /// The parameters of inv (Python's names); a field left unset is not sent: the core's default applies.
 struct inv_params {
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a before factoring; with False such an a gives NaN.
     std::optional<Value> assume_a;  ///< str or None, default None: The structure of a SciPy reads: None, 'general' or 'gen', 'diagonal', 'upper triangular', 'lower triangular', 'pos' (symmetric positive definite), 'sym' or 'her'.
     std::optional<Value> lower;  ///< bool, default False: With assume_a 'sym', 'her' or 'pos': read a's lower triangle; the default reads the upper one.
@@ -5469,7 +5469,7 @@ namespace linalg {
 
 /// The parameters of det (Python's names); a field left unset is not sent: the core's default applies.
 struct det_params {
-    std::optional<Value> overwrite_a;  ///< bool, default False: Accepted for SciPy's signature; a is never written.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
     std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a before factoring; with False such an a gives NaN.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
@@ -5604,6 +5604,188 @@ inline Outputs orthogonal_procrustes(const Input &A, const Input &B, const ortho
     values.add_all(keywords);
     Outputs answer = table.call(names, arrays, 2, values);
     return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of eig (Python's names); a field left unset is not sent: the core's default applies.
+struct eig_params {
+    std::optional<Value> left;  ///< bool, default False: Compute and return the left eigenvectors.
+    std::optional<Value> right;  ///< bool, default True: Compute and return the right eigenvectors.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it.
+    std::optional<Value> homogeneous_eigvals;  ///< bool, default False: Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<eig_params>(*this, false, {{"left", &eig_params::left}, {"right", &eig_params::right}, {"overwrite_a", &eig_params::overwrite_a}, {"overwrite_b", &eig_params::overwrite_b}, {"check_finite", &eig_params::check_finite}, {"homogeneous_eigvals", &eig_params::homogeneous_eigvals}, {"device", &eig_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Solve the eigenvalue problem of a general real square matrix, or the generalized problem of two (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * b @ vr[:, i] (b the identity when it is not given); with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * b.T @ vl[:, i]. b may be singular: an eigenvalue at infinity is inf, and NaN where a and b are singular together. The result is (w, vr), (w, vl, vr), (w, vl) or w alone, as left and right ask. The vectors are float32 when every eigenvalue of the call is real, complex64 otherwise. a may be a stack (..., M, M), solved matrix by matrix. homogeneous_eigvals=True gives w as (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta), w[i] = alpha[i] / beta[i]. The matrix is balanced by powers of two, reduced to Hessenberg form by Householder reflections and brought to real Schur form by the double-shift QR iteration; with b the QZ iteration works on both matrices, and b is never inverted. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are complex64 and float32 (float64 input is converted once); the eigenvalues come in the order of the Schur form's diagonal (a complex pair together, the one with positive imaginary part first), which may differ from LAPACK's; each eigenvector's phase is fixed (its entry of largest magnitude, the first on a tie, is real and positive); the scale of a pair (alpha, beta) may differ from LAPACK's (beta is never negative); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is w = [1 + 2i, 1 - 2i], vr = [[0.8944272, 0.8944272], [-0.4472136i, 0.4472136i]].
+/// Python: eig(a, b=None, left=False, right=True, overwrite_a=False, overwrite_b=False, check_finite=True, homogeneous_eigvals=False, *, device=None). Returns the outputs by name: w (data), vl (data, when given), vr (data, when given).
+inline Outputs eig(const Input &a, const Input &b = Input(), const eig_params &params = eig_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.eig");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of eigvals (Python's names); a field left unset is not sent: the core's default applies.
+struct eigvals_params {
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> overwrite_b;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and b is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it.
+    std::optional<Value> homogeneous_eigvals;  ///< bool, default False: Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<eigvals_params>(*this, false, {{"overwrite_a", &eigvals_params::overwrite_a}, {"overwrite_b", &eigvals_params::overwrite_b}, {"check_finite", &eigvals_params::check_finite}, {"homogeneous_eigvals", &eigvals_params::homogeneous_eigvals}, {"device", &eigvals_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the eigenvalues of a general real square matrix, or of the generalized problem a x = w b x (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed. a may be a stack (..., M, M), with b of the same shape; b may be singular, and an eigenvalue at infinity is inf. homogeneous_eigvals=True gives (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta). The eigenvalues are complex64, in the order of the real Schur form's diagonal (a complex pair together, the one with positive imaginary part first), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is complex64 (float64 input is converted once) and the order may differ from LAPACK's, as may the scale of a pair (alpha, beta); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eigvals([[0, -1], [1, 0]]) is [i, -i].
+/// Python: eigvals(a, b=None, overwrite_a=False, overwrite_b=False, check_finite=True, homogeneous_eigvals=False, *, device=None). Returns the array w (C64 [...]).
+inline AnyArray eigvals(const Input &a, const Input &b = Input(), const eigvals_params &params = eigvals_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.eigvals");  // found once per process
+    static const char *const names[] = {"a", "b"};
+    const Input arrays[] = {a, b};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 2, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of schur (Python's names); a field left unset is not sent: the core's default applies.
+struct schur_params {
+    std::optional<Value> output;  ///< str, default 'real': 'real' (or 'r'): the real quasi-triangular form. 'complex' (or 'c'): the complex triangular form.
+    std::optional<Value> lwork;  ///< int or None, default None: The size of LAPACK's workspace in SciPy, a hint for speed: the value does not change the result.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> sort;  ///< str or None, default None: The eigenvalues moved to the top of the diagonal: 'lhp' the left half plane (real part < 0), 'rhp' the right half plane (real part >= 0), 'iuc' inside the unit circle (magnitude <= 1), 'ouc' outside it (magnitude > 1). None: no reordering, and no sdim.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<schur_params>(*this, false, {{"output", &schur_params::output}, {"lwork", &schur_params::lwork}, {"overwrite_a", &schur_params::overwrite_a}, {"sort", &schur_params::sort}, {"check_finite", &schur_params::check_finite}, {"device", &schur_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the Schur decomposition a = Z T Z^H of a real square matrix (scipy.linalg.schur). output='real' (the default): Z orthogonal, T quasi-upper triangular, with a 1 x 1 diagonal block for each real eigenvalue and a 2 x 2 block, its two diagonal entries equal and its off-diagonal entries of opposite signs, for each complex pair. output='complex': Z unitary and T upper triangular, both complex64, the eigenvalues on T's diagonal. sort moves the eigenvalues that meet a condition to the top of the diagonal, and the result is then (T, Z, sdim), sdim their number: the first sdim columns of Z span their invariant subspace. a may be a stack (..., M, M), decomposed matrix by matrix; an empty a gives empty T and Z. The matrix is reduced to Hessenberg form by Householder reflections and iterated on by the double-shift QR method, every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once); the order of the diagonal blocks and the signs or phases of Z's columns may differ from LAPACK's; the complex form is the real one with each 2 x 2 block made triangular (the eigenvalue with positive imaginary part first); sort takes one of the four named conditions, not a function; overwrite_a and lwork do not change the result, and a is never written. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN; LinAlgError if the iteration does not converge, or if two eigenvalues are too close to be exchanged by sort. Example: schur([[1, -5], [1, 3]]) is T = [[2, -5.236068], [0.763932, 2]], Z = [[0.973249, 0.2297529], [-0.2297529, 0.973249]], the eigenvalues 2 + 2i and 2 - 2i.
+/// Python: schur(a, output='real', lwork=None, overwrite_a=False, sort=None, check_finite=True, *, device=None). Returns the outputs by name: T (data), Z (data), sdim (data, when given).
+inline Outputs schur(const Input &a, const schur_params &params = schur_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.schur");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of hessenberg (Python's names); a field left unset is not sent: the core's default applies.
+struct hessenberg_params {
+    std::optional<Value> calc_q;  ///< bool, default False: Also compute and return the orthogonal factor Q.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<hessenberg_params>(*this, false, {{"calc_q", &hessenberg_params::calc_q}, {"overwrite_a", &hessenberg_params::overwrite_a}, {"check_finite", &hessenberg_params::check_finite}, {"device", &hessenberg_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the Hessenberg form of a real square matrix (scipy.linalg.hessenberg): a = Q H Q^T with Q orthogonal and H zero below its first subdiagonal. H alone is returned, or (H, Q) with calc_q=True. a may be a stack (..., M, M), reduced matrix by matrix; an empty a gives empty arrays; a matrix of order 1 or 2 is its own Hessenberg form, with Q the identity. The reduction is LAPACK's Householder one with its signs (each reflector's beta has the sign opposite to its first entry), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN. Example: hessenberg([[1, 2, 3], [3, 4, 5], [4, 6, 8]]) is [[1, -3.6, 0.2], [-5, 11.84, 0.12], [0, -0.88, 0.16]].
+/// Python: hessenberg(a, calc_q=False, overwrite_a=False, check_finite=True, *, device=None). Returns the outputs by name: H (data), Q (data, when given).
+inline Outputs hessenberg(const Input &a, const hessenberg_params &params = hessenberg_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.hessenberg");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of lu (Python's names); a field left unset is not sent: the core's default applies.
+struct lu_params {
+    std::optional<Value> permute_l;  ///< bool, default False: Return l with its rows permuted (P L) and no p.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and a is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan.
+    std::optional<Value> p_indices;  ///< bool, default False: Return p as row numbers, not as a matrix (not read with permute_l, which returns no p).
+    std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<lu_params>(*this, false, {{"permute_l", &lu_params::permute_l}, {"overwrite_a", &lu_params::overwrite_a}, {"check_finite", &lu_params::check_finite}, {"p_indices", &lu_params::p_indices}, {"numeric_mode", &lu_params::numeric_mode}, {"device", &lu_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute the LU decomposition a = P L U of a matrix with partial pivoting (scipy.linalg.lu): P a permutation, L (M, K) lower triangular or trapezoidal with a unit diagonal, U (K, N) upper triangular or trapezoidal, K = min(M, N). The result is (p, l, u); with p_indices=True p is the int32 row numbers instead of the matrix, a = l[p, :] @ u; with permute_l=True the result is (l, u), l already permuted, a = l @ u. a may be a stack (..., M, N), factored matrix by matrix; an a holding no element gives empty arrays, as SciPy's. The pivot of each step is the largest entry of its column, the lowest row on a tie, and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. A square matrix has linalg.lu_factor's factors. Differences from SciPy: the factors are float32 (float64 input is converted once); overwrite_a never writes a; the row numbers are int32 for a 1 x 1 matrix too. Raises ValueError for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: lu([[1, 2], [4, 4], [2, 6]], p_indices=True) is p = [2, 0, 1], l = [[1, 0], [0.5, 1], [0.25, 0.25]], u = [[4, 4], [0, 4]].
+/// Python: lu(a, permute_l=False, overwrite_a=False, check_finite=True, p_indices=False, *, numeric_mode=None, device=None). Returns the outputs by name: p (data, when given), l (data), u (data).
+inline Outputs lu(const Input &a, const lu_params &params = lu_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.lu");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer;
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of null_space (Python's names); a field left unset is not sent: the core's default applies.
+struct null_space_params {
+    std::optional<Value> rcond;  ///< float or None, default None: Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon.
+    std::optional<Value> overwrite_a;  ///< bool, default False: A hint for speed in SciPy: the value does not change the result, and A is never written.
+    std::optional<Value> check_finite;  ///< bool, default True: Refuse an infinity or NaN in A before factoring; False skips the check, as SciPy's does.
+    std::optional<Value> lapack_driver;  ///< str, default 'gesdd': 'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here).
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<null_space_params>(*this, false, {{"rcond", &null_space_params::rcond}, {"overwrite_a", &null_space_params::overwrite_a}, {"check_finite", &null_space_params::check_finite}, {"lapack_driver", &null_space_params::lapack_driver}, {"device", &null_space_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute an orthonormal basis of the null space of a matrix (scipy.linalg.null_space): the columns of Q, (N, K), are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N minus the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype; overwrite_a never writes A; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or (with check_finite) for an infinity or NaN. Example: null_space([[1, 2], [2, 4]]) is [[0.8944272], [-0.4472136]].
+/// Python: null_space(A, rcond=None, *, overwrite_a=False, check_finite=True, lapack_driver='gesdd', device=None). Returns the array Q (F32 None).
+inline AnyArray null_space(const Input &A, const null_space_params &params = null_space_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.null_space");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
+}
+
+} // namespace linalg
+
+namespace linalg {
+
+/// The parameters of orth (Python's names); a field left unset is not sent: the core's default applies.
+struct orth_params {
+    std::optional<Value> rcond;  ///< float or None, default None: Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon.
+    std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+    detail::Pack pack() const { return detail::pack_fields<orth_params>(*this, false, {{"rcond", &orth_params::rcond}, {"device", &orth_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Compute an orthonormal basis of the range of a matrix (scipy.linalg.orth): the columns of Q, (M, K), are the left singular vectors of A whose singular values are above rcond * max(s) (linalg.svd's), in the order of the singular values, K the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or for an infinity or NaN. Example: orth([[2, 0, 0], [0, 5, 0]]) is [[0, 1], [1, 0]].
+/// Python: orth(A, rcond=None, *, device=None). Returns the array Q (F32 None).
+inline AnyArray orth(const Input &A, const orth_params &params = orth_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("linalg.orth");  // found once per process
+    static const char *const names[] = {"A"};
+    const Input arrays[] = {A};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
+    return answer.take(0);
 }
 
 } // namespace linalg
@@ -11098,7 +11280,7 @@ struct write_params {
     detail::Pack pack() const { return detail::pack_fields<write_params>(*this, false, {{"estimator", &write_params::estimator}, {"path", &write_params::path}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+/// Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier and ExtraTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
 /// Python: write(estimator, path). Returns the number length.
 inline double write(const write_params &params = write_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("exporters.onnx.write");  // found once per process

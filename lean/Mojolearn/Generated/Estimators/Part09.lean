@@ -1415,7 +1415,7 @@ structure Params where
   ccpAlpha : Arg := .unset
   /-- The monotonicity constraint to enforce on each feature, one value a feature: 1 the predicted probability of the positive class may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for multiclass classification (more than two classes) or for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
-  /-- Number of quantile bins per feature used for the split search. Default: `128`. -/
+  /-- Number of quantile bins per feature used for the split search of splitter='best'; a random tree draws its thresholds and reads no bins. Default: `128`. -/
   nBins : Arg := .unset
   /-- Where the tree is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -1502,7 +1502,7 @@ def _nNodeSamples (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_outputs_"
 
-/-- The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random'. (Python's `max_features_`, shape scalar.) -/
+/-- The number of features each split considers: max_features resolved against the fitted data. (Python's `max_features_`, shape scalar.) -/
 def maxFeatures_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "max_features_"
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
@@ -1565,7 +1565,7 @@ structure Params where
   ccpAlpha : Arg := .unset
   /-- The monotonicity constraint to enforce on each feature, one value a feature: 1 the prediction may only rise with the feature, -1 only fall, 0 no constraint. None applies no constraint. A split whose children break a constraint, or whose values leave the bounds its ancestors' constrained splits set, is not taken, and each leaf's value is clipped into its bounds. Not supported for a fit on several outputs. The children's values are compared in float32. Default: `none`. -/
   monotonicCst : Arg := .unset
-  /-- Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Default: `none`. -/
+  /-- Number of quantile bins per feature used for the split search of splitter='best'; None uses the numeric mode's default. A random tree draws its thresholds and reads no bins. Default: `none`. -/
   nBins : Arg := .unset
   /-- Where the tree is fitted and predicts. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
@@ -1644,7 +1644,7 @@ def _nNodeSamples (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.
 /-- The number of outputs of the fitted y: 1 for a 1-D y, else its columns. (Python's `n_outputs_`, shape scalar.) -/
 def nOutputs_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_outputs_"
 
-/-- The number of features each split considers: max_features resolved against the fitted data. Absent for splitter='random'. (Python's `max_features_`, shape scalar.) -/
+/-- The number of features each split considers: max_features resolved against the fitted data. (Python's `max_features_`, shape scalar.) -/
 def maxFeatures_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "max_features_"
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/

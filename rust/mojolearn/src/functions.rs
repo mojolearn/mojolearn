@@ -16146,7 +16146,7 @@ pub mod inspection {
             self
         }
 
-        /// 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute' (default `'auto'`).
+        /// 'brute': the estimator's response over the data at each grid point. 'recursion': the fitted trees walked once per grid point, both sides of a split on another feature taken with the share of the training weight that went there; X only gives the grid. It is for DecisionTreeRegressor, ExtraTreeRegressor, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier and HistGradientBoostingRegressor, with kind='average' and no sample_weight; the answer of a boosting model is its raw score without the constant the boosting starts from, and that of a model of several targets is its first target's. 'auto': 'recursion' for these classes (GradientBoosting* with init=None) where it applies, else 'brute' (default `'auto'`).
         pub fn method(mut self, method: &str) -> Self {
             let call = &mut self.call;
             call.value(c"method", Value::Text(method.to_owned()));
@@ -17057,14 +17057,14 @@ pub mod linalg {
     }
 
     impl<'a> Qr<'a> {
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
             self
         }
 
-        /// Accepted for SciPy's signature, where it is deprecated and no longer read (SciPy 1.18); not read here either (default `None`).
+        /// The size of LAPACK's workspace in SciPy, deprecated there (SciPy 1.18): the value does not change the result (default `None`).
         pub fn lwork(mut self, lwork: Option<i64>) -> Self {
             let call = &mut self.call;
             call.value(c"lwork", match lwork { Some(v) => Value::Int(v), None => Value::None });
@@ -17150,14 +17150,14 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; a is never overwritten (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
             self
         }
 
-        /// Accepted for SciPy's signature; b is never overwritten (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
         pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_b", Value::Bool(overwrite_b));
@@ -17252,14 +17252,14 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; a is never overwritten (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
             self
         }
 
-        /// Accepted for SciPy's signature; b is never overwritten (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
         pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_b", Value::Bool(overwrite_b));
@@ -17340,7 +17340,7 @@ pub mod linalg {
     }
 
     impl<'a> Svdvals<'a> {
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
@@ -17405,7 +17405,7 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
@@ -17667,7 +17667,7 @@ pub mod linalg {
     }
 
     impl<'a> LuFactor<'a> {
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
@@ -17739,7 +17739,7 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; b is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
         pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_b", Value::Bool(overwrite_b));
@@ -17833,14 +17833,14 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
             self
         }
 
-        /// Accepted for SciPy's signature; b is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
         pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_b", Value::Bool(overwrite_b));
@@ -17920,14 +17920,14 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
             self
         }
 
-        /// Accepted for SciPy's signature; b is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
         pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_b", Value::Bool(overwrite_b));
@@ -18014,7 +18014,7 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; b is never written (x is a new array) (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array) (default `False`).
         pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_b", Value::Bool(overwrite_b));
@@ -18072,7 +18072,7 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
@@ -18130,7 +18130,7 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
@@ -18189,7 +18189,7 @@ pub mod linalg {
             self
         }
 
-        /// Accepted for SciPy's signature; b is never written (x is a new array) (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (x is a new array) (default `False`).
         pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_b", Value::Bool(overwrite_b));
@@ -18305,7 +18305,7 @@ pub mod linalg {
     }
 
     impl<'a> Inv<'a> {
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
@@ -18377,7 +18377,7 @@ pub mod linalg {
     }
 
     impl<'a> Det<'a> {
-        /// Accepted for SciPy's signature; a is never written (default `False`).
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
         pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
             let call = &mut self.call;
             call.value(c"overwrite_a", Value::Bool(overwrite_a));
@@ -18660,6 +18660,475 @@ pub mod linalg {
     }
 
     static F_ORTHOGONAL_PROCRUSTES: FunctionCell = FunctionCell::new(c"linalg.orthogonal_procrustes");
+
+    /// Solve the eigenvalue problem of a general real square matrix, or the generalized problem of two (scipy.linalg.eig): the eigenvalues w (complex64, each repeated according to its multiplicity) and, with right=True (the default), the unit right eigenvectors vr, a @ vr[:, i] = w[i] * b @ vr[:, i] (b the identity when it is not given); with left=True also the unit left eigenvectors vl, a.T @ vl[:, i] = conj(w[i]) * b.T @ vl[:, i]. b may be singular: an eigenvalue at infinity is inf, and NaN where a and b are singular together. The result is (w, vr), (w, vl, vr), (w, vl) or w alone, as left and right ask. The vectors are float32 when every eigenvalue of the call is real, complex64 otherwise. a may be a stack (..., M, M), solved matrix by matrix. homogeneous_eigvals=True gives w as (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta), w[i] = alpha[i] / beta[i]. The matrix is balanced by powers of two, reduced to Hessenberg form by Householder reflections and brought to real Schur form by the double-shift QR iteration; with b the QZ iteration works on both matrices, and b is never inverted. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are complex64 and float32 (float64 input is converted once); the eigenvalues come in the order of the Schur form's diagonal (a complex pair together, the one with positive imaginary part first), which may differ from LAPACK's; each eigenvector's phase is fixed (its entry of largest magnitude, the first on a tie, is real and positive); the scale of a pair (alpha, beta) may differ from LAPACK's (beta is never negative); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is w = [1 + 2i, 1 - 2i], vr = [[0.8944272, 0.8944272], [-0.4472136i, 0.4472136i]].
+    ///
+    /// Its outputs: `w` (data), `vl` (data), `vr` (data). Optional arguments through [`Eig`].
+    pub fn eig<'a>(a: impl Into<ArrayRef<'a>>) -> Eig<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Eig { call }
+    }
+
+    /// The call of [`eig`]: its optional arguments, then [`Eig::call`].
+    #[must_use]
+    pub struct Eig<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Eig<'a> {
+        /// the array `b` (F32).
+        pub fn b(mut self, b: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"b", b.into());
+            self
+        }
+
+        /// Compute and return the left eigenvectors (default `False`).
+        pub fn left(mut self, left: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"left", Value::Bool(left));
+            self
+        }
+
+        /// Compute and return the right eigenvectors (default `True`).
+        pub fn right(mut self, right: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"right", Value::Bool(right));
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
+        pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_b", Value::Bool(overwrite_b));
+            self
+        }
+
+        /// Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones (default `False`).
+        pub fn homogeneous_eigvals(mut self, homogeneous_eigvals: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"homogeneous_eigvals", Value::Bool(homogeneous_eigvals));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_EIG)
+        }
+    }
+
+    static F_EIG: FunctionCell = FunctionCell::new(c"linalg.eig");
+
+    /// Compute the eigenvalues of a general real square matrix, or of the generalized problem a x = w b x (scipy.linalg.eigvals): linalg.eig's w, without eigenvectors, which are then not computed. a may be a stack (..., M, M), with b of the same shape; b may be singular, and an eigenvalue at infinity is inf. homogeneous_eigvals=True gives (2, M), the eigenvalues above a row of ones, or with b the pairs (alpha, beta). The eigenvalues are complex64, in the order of the real Schur form's diagonal (a complex pair together, the one with positive imaginary part first), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is complex64 (float64 input is converted once) and the order may differ from LAPACK's, as may the scale of a pair (alpha, beta); overwrite_a and overwrite_b do not change the result, and a and b are never written. Raises ValueError for an a or b that is not square, for a b of another shape than a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eigvals([[0, -1], [1, 0]]) is [i, -i].
+    ///
+    /// Its outputs: `w` (data). Optional arguments through [`Eigvals`].
+    pub fn eigvals<'a>(a: impl Into<ArrayRef<'a>>) -> Eigvals<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Eigvals { call }
+    }
+
+    /// The call of [`eigvals`]: its optional arguments, then [`Eigvals::call`].
+    #[must_use]
+    pub struct Eigvals<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Eigvals<'a> {
+        /// the array `b` (F32).
+        pub fn b(mut self, b: impl Into<ArrayRef<'a>>) -> Self {
+            let call = &mut self.call;
+            call.array(c"b", b.into());
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and b is never written (default `False`).
+        pub fn overwrite_b(mut self, overwrite_b: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_b", Value::Bool(overwrite_b));
+            self
+        }
+
+        /// Refuse an infinity or NaN in a (and b) in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Return the eigenvalues in homogeneous coordinates: w of shape (2, M), w[0] the eigenvalues and w[1] ones (default `False`).
+        pub fn homogeneous_eigvals(mut self, homogeneous_eigvals: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"homogeneous_eigvals", Value::Bool(homogeneous_eigvals));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_EIGVALS)
+        }
+    }
+
+    static F_EIGVALS: FunctionCell = FunctionCell::new(c"linalg.eigvals");
+
+    /// Compute the Schur decomposition a = Z T Z^H of a real square matrix (scipy.linalg.schur). output='real' (the default): Z orthogonal, T quasi-upper triangular, with a 1 x 1 diagonal block for each real eigenvalue and a 2 x 2 block, its two diagonal entries equal and its off-diagonal entries of opposite signs, for each complex pair. output='complex': Z unitary and T upper triangular, both complex64, the eigenvalues on T's diagonal. sort moves the eigenvalues that meet a condition to the top of the diagonal, and the result is then (T, Z, sdim), sdim their number: the first sdim columns of Z span their invariant subspace. a may be a stack (..., M, M), decomposed matrix by matrix; an empty a gives empty T and Z. The matrix is reduced to Hessenberg form by Householder reflections and iterated on by the double-shift QR method, every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once); the order of the diagonal blocks and the signs or phases of Z's columns may differ from LAPACK's; the complex form is the real one with each 2 x 2 block made triangular (the eigenvalue with positive imaginary part first); sort takes one of the four named conditions, not a function; overwrite_a and lwork do not change the result, and a is never written. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN; LinAlgError if the iteration does not converge, or if two eigenvalues are too close to be exchanged by sort. Example: schur([[1, -5], [1, 3]]) is T = [[2, -5.236068], [0.763932, 2]], Z = [[0.973249, 0.2297529], [-0.2297529, 0.973249]], the eigenvalues 2 + 2i and 2 - 2i.
+    ///
+    /// Its outputs: `T` (data), `Z` (data), `sdim` (data). Optional arguments through [`Schur`].
+    pub fn schur<'a>(a: impl Into<ArrayRef<'a>>) -> Schur<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Schur { call }
+    }
+
+    /// The call of [`schur`]: its optional arguments, then [`Schur::call`].
+    #[must_use]
+    pub struct Schur<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Schur<'a> {
+        /// 'real' (or 'r'): the real quasi-triangular form. 'complex' (or 'c'): the complex triangular form (default `'real'`).
+        pub fn output(mut self, output: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"output", Value::Text(output.to_owned()));
+            self
+        }
+
+        /// The size of LAPACK's workspace in SciPy, a hint for speed: the value does not change the result (default `None`).
+        pub fn lwork(mut self, lwork: Option<i64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"lwork", match lwork { Some(v) => Value::Int(v), None => Value::None });
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// The eigenvalues moved to the top of the diagonal: 'lhp' the left half plane (real part < 0), 'rhp' the right half plane (real part >= 0), 'iuc' inside the unit circle (magnitude <= 1), 'ouc' outside it (magnitude > 1). None: no reordering, and no sdim (default `None`).
+        pub fn sort(mut self, sort: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"sort", match sort { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words: the iteration has no answer for it (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_SCHUR)
+        }
+    }
+
+    static F_SCHUR: FunctionCell = FunctionCell::new(c"linalg.schur");
+
+    /// Compute the Hessenberg form of a real square matrix (scipy.linalg.hessenberg): a = Q H Q^T with Q orthogonal and H zero below its first subdiagonal. H alone is returned, or (H, Q) with calc_q=True. a may be a stack (..., M, M), reduced matrix by matrix; an empty a gives empty arrays; a matrix of order 1 or 2 is its own Hessenberg form, with Q the identity. The reduction is LAPACK's Householder one with its signs (each reflector's beta has the sign opposite to its first entry), every operation in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); overwrite_a never writes a. Raises ValueError for an a that is not square, for a stack with no matrix, or for an infinity or NaN. Example: hessenberg([[1, 2, 3], [3, 4, 5], [4, 6, 8]]) is [[1, -3.6, 0.2], [-5, 11.84, 0.12], [0, -0.88, 0.16]].
+    ///
+    /// Its outputs: `H` (data), `Q` (data). Optional arguments through [`Hessenberg`].
+    pub fn hessenberg<'a>(a: impl Into<ArrayRef<'a>>) -> Hessenberg<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Hessenberg { call }
+    }
+
+    /// The call of [`hessenberg`]: its optional arguments, then [`Hessenberg::call`].
+    #[must_use]
+    pub struct Hessenberg<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Hessenberg<'a> {
+        /// Also compute and return the orthogonal factor Q (default `False`).
+        pub fn calc_q(mut self, calc_q: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"calc_q", Value::Bool(calc_q));
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// Refuse an infinity or NaN in a in SciPy's words. With False an infinity or NaN is still refused, in this library's words (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_HESSENBERG)
+        }
+    }
+
+    static F_HESSENBERG: FunctionCell = FunctionCell::new(c"linalg.hessenberg");
+
+    /// Compute the LU decomposition a = P L U of a matrix with partial pivoting (scipy.linalg.lu): P a permutation, L (M, K) lower triangular or trapezoidal with a unit diagonal, U (K, N) upper triangular or trapezoidal, K = min(M, N). The result is (p, l, u); with p_indices=True p is the int32 row numbers instead of the matrix, a = l[p, :] @ u; with permute_l=True the result is (l, u), l already permuted, a = l @ u. a may be a stack (..., M, N), factored matrix by matrix; an a holding no element gives empty arrays, as SciPy's. The pivot of each step is the largest entry of its column, the lowest row on a tie, and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. A square matrix has linalg.lu_factor's factors. Differences from SciPy: the factors are float32 (float64 input is converted once); overwrite_a never writes a; the row numbers are int32 for a 1 x 1 matrix too. Raises ValueError for an a of fewer than two dimensions, or (with check_finite) for an infinity or NaN. Example: lu([[1, 2], [4, 4], [2, 6]], p_indices=True) is p = [2, 0, 1], l = [[1, 0], [0.5, 1], [0.25, 0.25]], u = [[4, 4], [0, 4]].
+    ///
+    /// Its outputs: `p` (data), `l` (data), `u` (data). Optional arguments through [`Lu`].
+    pub fn lu<'a>(a: impl Into<ArrayRef<'a>>) -> Lu<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"a", a.into());
+        Lu { call }
+    }
+
+    /// The call of [`lu`]: its optional arguments, then [`Lu::call`].
+    #[must_use]
+    pub struct Lu<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Lu<'a> {
+        /// Return l with its rows permuted (P L) and no p (default `False`).
+        pub fn permute_l(mut self, permute_l: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"permute_l", Value::Bool(permute_l));
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and a is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// Refuse an infinity or NaN in a before factoring (SciPy's asarray_chkfinite); False skips the scan (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// Return p as row numbers, not as a matrix (not read with permute_l, which returns no p) (default `False`).
+        pub fn p_indices(mut self, p_indices: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"p_indices", Value::Bool(p_indices));
+            self
+        }
+
+        /// Numeric mode of this call: None or this library's own (default `None`).
+        pub fn numeric_mode(mut self, numeric_mode: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"numeric_mode", match numeric_mode { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_LU)
+        }
+    }
+
+    static F_LU: FunctionCell = FunctionCell::new(c"linalg.lu");
+
+    /// Compute an orthonormal basis of the null space of a matrix (scipy.linalg.null_space): the columns of Q, (N, K), are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N minus the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype; overwrite_a never writes A; lapack_driver accepts 'gesdd' (SciPy's default) and refuses 'gesvd': this library has its one SVD method. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or (with check_finite) for an infinity or NaN. Example: null_space([[1, 2], [2, 4]]) is [[0.8944272], [-0.4472136]].
+    ///
+    /// Its outputs: `Q` (data). Optional arguments through [`NullSpace`].
+    pub fn null_space<'a>(a: impl Into<ArrayRef<'a>>) -> NullSpace<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        NullSpace { call }
+    }
+
+    /// The call of [`null_space`]: its optional arguments, then [`NullSpace::call`].
+    #[must_use]
+    pub struct NullSpace<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> NullSpace<'a> {
+        /// Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon (default `None`).
+        pub fn rcond(mut self, rcond: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rcond", match rcond { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// A hint for speed in SciPy: the value does not change the result, and A is never written (default `False`).
+        pub fn overwrite_a(mut self, overwrite_a: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"overwrite_a", Value::Bool(overwrite_a));
+            self
+        }
+
+        /// Refuse an infinity or NaN in A before factoring; False skips the check, as SciPy's does (default `True`).
+        pub fn check_finite(mut self, check_finite: bool) -> Self {
+            let call = &mut self.call;
+            call.value(c"check_finite", Value::Bool(check_finite));
+            self
+        }
+
+        /// 'gesdd' (SciPy's default) names the SVD this library computes; 'gesvd' is refused in words (one SVD method here) (default `'gesdd'`).
+        pub fn lapack_driver(mut self, lapack_driver: &str) -> Self {
+            let call = &mut self.call;
+            call.value(c"lapack_driver", Value::Text(lapack_driver.to_owned()));
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_NULL_SPACE)
+        }
+    }
+
+    static F_NULL_SPACE: FunctionCell = FunctionCell::new(c"linalg.null_space");
+
+    /// Compute an orthonormal basis of the range of a matrix (scipy.linalg.orth): the columns of Q, (M, K), are the left singular vectors of A whose singular values are above rcond * max(s) (linalg.svd's), in the order of the singular values, K the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or for an infinity or NaN. Example: orth([[2, 0, 0], [0, 5, 0]]) is [[0, 1], [1, 0]].
+    ///
+    /// Its outputs: `Q` (data). Optional arguments through [`Orth`].
+    pub fn orth<'a>(a: impl Into<ArrayRef<'a>>) -> Orth<'a> {
+        let mut call = FunctionCall::new();
+        call.array(c"A", a.into());
+        Orth { call }
+    }
+
+    /// The call of [`orth`]: its optional arguments, then [`Orth::call`].
+    #[must_use]
+    pub struct Orth<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> Orth<'a> {
+        /// Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine epsilon (default `None`).
+        pub fn rcond(mut self, rcond: Option<f64>) -> Self {
+            let call = &mut self.call;
+            call.value(c"rcond", match rcond { Some(v) => Value::Float(v), None => Value::None });
+            self
+        }
+
+        /// Where the computation runs: None uses this library's column (default `None`).
+        pub fn device(mut self, device: Option<&str>) -> Self {
+            let call = &mut self.call;
+            call.value(c"device", match device { Some(v) => Value::Text(v.to_owned()), None => Value::None });
+            self
+        }
+
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_ORTH)
+        }
+    }
+
+    static F_ORTH: FunctionCell = FunctionCell::new(c"linalg.orth");
 
 }
 
@@ -31723,7 +32192,7 @@ pub mod exporters {
         #[allow(unused_imports)]
         use crate::runtime::{record_part, OutputForm};
 
-        /// Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+        /// Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier and ExtraTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
         ///
         /// Its outputs: `length` (scalar). Optional arguments through [`Write`].
         pub fn write<'a>(estimator: impl Into<Value>, path: &str) -> Write<'a> {
