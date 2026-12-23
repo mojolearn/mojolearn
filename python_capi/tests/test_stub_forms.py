@@ -4263,6 +4263,26 @@ def test_an_eval_set_frame_and_arrow_backed_categories_go_as_table_pieces():
     assert "pieces=CODES@0:8:0,NUMBERS@1:8" in got, got
 
 
+def test_one_constraint_or_a_sequence_of_them_goes_as_array_lists():
+    """lane w747b: optimize.milp's constraints, SciPy's one (A, b_l, b_u) or a sequence of such tuples: each C array
+    list holds one item a constraint; a side no constraint gives is left out; a single constraint's nested tuples
+    are never read as several constraints."""
+    a = np.ones((2, 2))
+    inf = float("inf")
+    assert rt._tuple_items((), 0) is None and rt._tuple_items(None, 0) is None
+    one = (a, -inf, [4.0, 6.0])
+    assert [rt._tuple_items(one, k) for k in range(3)] == [[a], [-inf], [[4.0, 6.0]]]
+    assert rt._tuple_items((a, None, 4.0), 1) is None and rt._tuple_items((a,), 2) is None
+    b = np.ones(2)
+    for several in ([(a, 0.0, 4.0), (b, 0.5, 0.5)], ((a, 0.0, 4.0), (b, 0.5, 0.5))):
+        matrices = rt._tuple_items(several, 0)
+        assert matrices[0] is a and matrices[1] is b and len(matrices) == 2
+        assert rt._tuple_items(several, 1) == [0.0, 0.5] and rt._tuple_items(several, 2) == [4.0, 0.5]
+    assert rt._tuple_items([(a, 0.0, 4.0)], 1) == [0.0]
+    nested = (((1.0, 1.0), (1.0, -1.0)), (1.7, 0.5), (4.0, 0.5))
+    assert [rt._tuple_items(nested, k) for k in range(3)] == [[nested[0]], [nested[1]], [nested[2]]]
+
+
 def test_a_tuple_of_ints_is_sent_as_ints():
     """(3, 1) as INTEGERS, exact; (3.0, 1.0) and (3, 1.0) as NUMBERS; ints outside int64 keep the double form. The
     neural layers tell (3, 1) from (3.0, 1.0) (autograd/sequential_admit.mojo `_items`): sent as doubles,

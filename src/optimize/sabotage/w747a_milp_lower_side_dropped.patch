@@ -1,12 +1,12 @@
 diff --git a/optimize/optimize_fn_entry.mojo b/optimize/optimize_fn_entry.mojo
 --- a/optimize/optimize_fn_entry.mojo
 +++ b/optimize/optimize_fn_entry.mojo
-@@ -1078,7 +1078,7 @@
-             if bu[i] != _inf64():
-                 up_at[i] = mub
-                 mub += 1
--            if bl[i] != -_inf64():
-+            if bl[i] != bl[i]:  # SABOTAGE (w747a-milp-lower-side-dropped): a row's lower side b_l is never written
-                 low_at[i] = mub
-                 mub += 1
-     var aub = List[Float64](length=max(mub * n, 1), fill=Float64(0))
+@@ -1142,7 +1142,7 @@
+                 if bu[i] != _inf64():
+                     place.up = mub
+                     mub += 1
+-                if bl[i] != -_inf64():
++                if bl[i] != bl[i]:  # SABOTAGE (w747a-milp-lower-side-dropped): a row's lower side b_l is never written
+                     place.low = mub
+                     mub += 1
+             places.append(place)

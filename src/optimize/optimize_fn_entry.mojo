@@ -81,7 +81,8 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.result_store import ResultArray
 from core.fn_f5_shared import (
-    f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field, f5_addr, f5_mint,
+    f5_companion, f5_ints, f5_floats, f5_rank_shape, F5IntPtr, F5FloatPtr, f5_count, f5_field, f5_text_field,
+    f5_addr, f5_mint,
 )
 from optimize.fn_shared import (
     opt_where as _where, opt_shape as _shape, OptOptions as _Options, opt_options as _options, opt_int as _opt_int,
@@ -964,12 +965,18 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
 # reference signatures, as AGENTS.md "Two references, two names, one body" has it for two functions of one library:
 # SciPy itself has both `linprog(integrality=...)` and `milp`). SciPy's argument classes are VALUES here: Bounds is
 # its two arrays (bounds_lower, bounds_upper; a language's pair), LinearConstraint its three (constraints_A,
-# constraints_lb, constraints_ub; a language's triple): b_l <= A x <= b_u. Several LinearConstraints are one whose
-# rows are stacked. The request (the entry's descriptor): addresses 0 c, 1 constraints_A, 2 constraints_lb,
-# 3 constraints_ub, 4 bounds_lower, 5 bounds_upper (each with its rank in int k and its extents from int 8 + 8 k),
+# constraints_lb, constraints_ub; a language's triple): b_l <= A x <= b_u. SciPy takes one LinearConstraint or a
+# sequence of them, so each of the three is an ARRAY LIST with one item a constraint (lane w747b), and the rows of
+# every constraint are stacked here, in the order given, as they are copied into the body's blocks (one copy a row,
+# the copy one constraint pays too). The request (the entry's descriptor): addresses 0 c, 1 constraints_A,
+# 2 constraints_lb, 3 constraints_ub (each a list's table: core/function_call.mojo THE ARRAY LISTs' tables; 0: none
+# given), 4 bounds_lower, 5 bounds_upper (as 0, each with its rank in int k and its extents from int 8 + 8 k),
 # 6 integrality as an array (linprog's words: int 81 its form, 80 the one int, 84 the array's count), 8 / 9 the
 # options dict, 11 the column's optimize table.
 
+#: the words per item of an ARRAY LIST's table (unnamed, any_rank): address, cols, dtype, the address of the item's
+#: shape block [rank, extent 0 .. 7]; word 0 of the table is the item count
+comptime _LIST_WORDS = 4
 comptime OPTIMIZE_FN_MILP = 14
 comptime _A_MILP_A = 1
 comptime _A_MILP_LB = 2
@@ -978,23 +985,71 @@ comptime _A_MILP_LOWER = 4
 comptime _A_MILP_UPPER = 5
 
 
-def _milp_side(a: F5IntPtr, q: F5IntPtr, slot: Int, count: Int, fill: Float64, name: String,
-               where: String) raises -> List[Float64]:
-    """One side (a constraint's lb or ub, the bounds' lower or upper) as `count` numbers: absent is `fill`, one
-    number stands for every entry (SciPy broadcasts it), else `count` numbers; a NaN is refused. Once per call."""
-    var vals = List[Float64](length=count, fill=fill)
-    if a[slot] == 0:
-        return vals^
-    var have = f5_count(_shape(q, slot))
+@fieldwise_init
+struct _MilpItem(Copyable, Movable):
+    """One item of an ARRAY LIST as the call lends it: its float64 words' address and the caller's shape."""
+    var address: Int
+    var shape: List[Int]
+
+
+@fieldwise_init
+struct _MilpRow(ImplicitlyCopyable, Movable):
+    """One constraint row: its words in the caller's A, its two sides, and its places in the body's blocks (an
+    equality row, an upper row, a lower row written negated; -1: none)."""
+    var words: F5FloatPtr
+    var lower: Float64
+    var upper: Float64
+    var eq: Int
+    var up: Int
+    var low: Int
+
+
+def _milp_items(table: Int) raises -> List[_MilpItem]:
+    """The items of the ARRAY LIST whose table is lent at `table`, in the caller's order; none given: no items. Once
+    per list per call."""
+    var items = List[_MilpItem]()
+    if table == 0:
+        return items^
+    var words = f5_ints(table)
+    for k in range(words[0]):  # small-loop(the constraints given, once per call)
+        var at = 1 + _LIST_WORDS * k
+        items.append(_MilpItem(words[at], f5_rank_shape(f5_ints(words[at + 3]), 0, 1)))
+    return items^
+
+
+def _milp_side(address: Int, have: Int, first: Int, count: Int, name: String, where: String,
+               mut vals: List[Float64]) raises:
+    """One side (a constraint's lb or ub, the bounds' lower or upper), `have` numbers at `address`, into the `count`
+    words of `vals` from `first`: one number stands for every entry (SciPy broadcasts it), else `count` numbers; a
+    NaN is refused. Once per side per call."""
     if have != 1 and have != count:
         raise Error("ValueError: " + where + ": " + name + " has " + String(have) + " values, expected 1 or "
                     + String(count))
-    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[slot])
+    if count == 0:
+        return
+    var src = f5_floats(address)
     for j in range(count):  # small-loop(one side's numbers, admitted once per call)
         var v = src[j if have == count else 0]
         if v != v:
             raise Error("ValueError: " + where + ": " + name + " must not contain NaN")
-        vals[j] = v
+        vals[first + j] = v
+
+
+def _milp_sides(table: Int, starts: List[Int], fill: Float64, name: String, where: String) raises -> List[Float64]:
+    """The constraints' b_l or b_u, one number a stacked row (`starts`: each constraint's first row, then their
+    count): no list given is `fill` for every row, else one item a constraint. Once per call."""
+    var given = len(starts) - 1
+    var vals = List[Float64](length=starts[given], fill=fill)
+    var items = _milp_items(table)
+    if len(items) == 0:
+        return vals^
+    if len(items) != given:
+        raise Error("ValueError: " + where + ": constraints gives " + String(given) + " matrices A and "
+                    + String(len(items)) + " " + name + ": give one for each constraint (-inf or inf for a side that "
+                    + "does not bind)")
+    for k in range(given):  # small-loop(the constraints given, once per call)
+        _milp_side(items[k].address, f5_count(items[k].shape), starts[k], starts[k + 1] - starts[k],
+                   "constraints' " + name, where, vals)
     return vals^
 
 
@@ -1002,8 +1057,9 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     """SciPy's `milp` (scipy/optimize/_milp.py `_milp_iv`, in its order: c, integrality, bounds, constraints,
     options), then ONE call of the family table's integer-program operation and the PACK of SciPy's OptimizeResult
     for milp: x, fun, status, message, success, mip_node_count, mip_dual_bound, mip_gap. Once per call: the rows
-    b_l <= A x <= b_u written as the body's two blocks (an equal pair one equality row; a finite b_u a row
-    A x <= b_u; a finite b_l a row -A x <= -b_l), the rows copied across the host's workers."""
+    b_l <= A x <= b_u of every constraint, in the order given, written as the body's two blocks (an equal pair one
+    equality row; a finite b_u a row A x <= b_u; a finite b_l a row -A x <= -b_l), the rows copied across the host's
+    workers."""
     var where = _where("milp")
     var cs = _shape(q, 0)
     if len(cs) != 1 or cs[0] < 1:
@@ -1012,7 +1068,7 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
     var n = cs[0]
     if n > OPT_MAX_WORD:
         raise Error("ValueError: " + where + ": c has " + String(n) + " variables, more than a call holds")
-    if not host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[0]), n):
+    if not host_all_finite_f64(f5_floats(a[0]), n):
         raise Error("ValueError: `c` must be a one-dimensional array of finite numbers with at least one element.")
     # integrality: linprog's forms and words
     var integer = List[Float64](length=n, fill=Float64(0))
@@ -1025,106 +1081,94 @@ def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) ra
         var count = q[_I_INTEGRALITY_COUNT]
         if count != n and count != 1:
             raise Error("ValueError: `integrality` must contain integers 0-3 and be broadcastable to `c.shape`.")
-        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_INTEGRALITY])
+        var given = f5_floats(a[_A_INTEGRALITY])
         for j in range(n):  # small-loop(the variables' integrality, admitted once per call)
             var v = given[j if count == n else 0]
             _lp_integrality_value(v, where)
             integer[j] = v
     # bounds: SciPy's default Bounds(0, inf)
-    var lo = _milp_side(a, q, _A_MILP_LOWER, n, Float64(0), "bounds.lb", where)
-    var hi = _milp_side(a, q, _A_MILP_UPPER, n, _inf64(), "bounds.ub", where)
+    var lo = List[Float64](length=n, fill=Float64(0))
+    if a[_A_MILP_LOWER] != 0:
+        _milp_side(a[_A_MILP_LOWER], f5_count(_shape(q, _A_MILP_LOWER)), 0, n, "bounds.lb", where, lo)
+    var hi = List[Float64](length=n, fill=_inf64())
+    if a[_A_MILP_UPPER] != 0:
+        _milp_side(a[_A_MILP_UPPER], f5_count(_shape(q, _A_MILP_UPPER)), 0, n, "bounds.ub", where, hi)
     for j in range(n):  # small-loop(the variables, admitted once per call)
         if not (lo[j] <= hi[j]) or lo[j] == _inf64() or hi[j] == -_inf64():
             raise Error("ValueError: " + where + ": invalid bounds for variable " + String(j) + ": ("
                         + String(lo[j]) + ", " + String(hi[j]) + ")")
     _lp_semi_bounds(integer, lo, where)
-    # constraints: b_l <= A x <= b_u
+    # constraints: b_l <= A x <= b_u, one or several (SciPy's sequence of LinearConstraints), their rows stacked:
+    # starts[k] is constraint k's first row, starts[last] the count of all rows
+    var parts = _milp_items(a[_A_MILP_A])
+    if len(parts) == 0 and (a[_A_MILP_LB] != 0 or a[_A_MILP_UB] != 0):
+        raise Error("ValueError: " + where + ": constraints gives b_l or b_u without A")
     var m = 0
-    if a[_A_MILP_A] != 0:
-        var shape = _shape(q, _A_MILP_A)
+    var starts = List[Int](capacity=len(parts) + 1)
+    for k in range(len(parts)):  # small-loop(the constraints given, once per call)
+        ref shape = parts[k].shape
+        var count = 1
         if len(shape) == 1:
-            m = 1
             opt_check_dim(shape[0], n, "constraints' A (one row)", where)
-        elif len(shape) == 2:
-            m = shape[0]
-            # scipy/optimize/_milp.py:134, its words
-            if shape[1] != n:
-                raise Error("ValueError: The shape of `A` must be (len(b_l), len(c)).")
+        elif len(shape) == 2 and shape[1] == n:
+            count = shape[0]
         else:
+            # scipy/optimize/_milp.py:134, its words
             raise Error("ValueError: The shape of `A` must be (len(b_l), len(c)).")
+        starts.append(m)
+        m += count
         if m > OPT_MAX_WORD:
             raise Error("ValueError: " + where + ": constraints has " + String(m) + " rows, more than a call holds")
-        if m > 0 and not host_all_finite_f64(
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_MILP_A]), m * n):
+        if count > 0 and not host_all_finite_f64(f5_floats(parts[k].address), count * n):
             raise Error("ValueError: " + where + ": constraints' A must not contain inf or nan")
-    elif a[_A_MILP_LB] != 0 or a[_A_MILP_UB] != 0:
-        raise Error("ValueError: " + where + ": constraints gives b_l or b_u without A")
-    var bl = _milp_side(a, q, _A_MILP_LB, m, -_inf64(), "constraints' b_l", where)
-    var bu = _milp_side(a, q, _A_MILP_UB, m, _inf64(), "constraints' b_u", where)
-    # each row's place in the body's blocks: an equality row, an upper row, a lower row (negated)
-    var eq_at = List[Int](length=m, fill=-1)
-    var up_at = List[Int](length=m, fill=-1)
-    var low_at = List[Int](length=m, fill=-1)
+    starts.append(m)
+    var bl = _milp_sides(a[_A_MILP_LB], starts, -_inf64(), "b_l", where)
+    var bu = _milp_sides(a[_A_MILP_UB], starts, _inf64(), "b_u", where)
+    # each stacked row's words, sides and places in the body's blocks
+    var places = List[_MilpRow](capacity=m)
     var mub = 0
     var meq = 0
-    for i in range(m):  # driver-loop: over the constraint rows (their places, a prefix count: serial by nature)
-        if bl[i] == bu[i]:
-            if bl[i] == _inf64() or bl[i] == -_inf64():
-                raise Error("ValueError: " + where + ": constraint row " + String(i) + " has b_l = b_u = "
-                            + String(bl[i]))
-            eq_at[i] = meq
-            meq += 1
-        else:
-            if bu[i] != _inf64():
-                up_at[i] = mub
-                mub += 1
-            if bl[i] != -_inf64():
-                low_at[i] = mub
-                mub += 1
+    for k in range(len(parts)):  # small-loop(the constraints given, once per call)
+        # (the rows' places are a prefix count: serial by nature)
+        for i in range(starts[k], starts[k + 1]):  # driver-loop: over the constraint rows
+            var place = _MilpRow(f5_floats(parts[k].address) + (i - starts[k]) * n, bl[i], bu[i], -1, -1, -1)
+            if bl[i] == bu[i]:
+                if bl[i] == _inf64() or bl[i] == -_inf64():
+                    raise Error("ValueError: " + where + ": constraint row " + String(i) + " has b_l = b_u = "
+                                + String(bl[i]))
+                place.eq = meq
+                meq += 1
+            else:
+                if bu[i] != _inf64():
+                    place.up = mub
+                    mub += 1
+                if bl[i] != -_inf64():
+                    place.low = mub
+                    mub += 1
+            places.append(place)
     var aub = List[Float64](length=max(mub * n, 1), fill=Float64(0))
     var bub = List[Float64](length=max(mub, 1), fill=Float64(0))
     var aeq = List[Float64](length=max(meq * n, 1), fill=Float64(0))
     var beq = List[Float64](length=max(meq, 1), fill=Float64(0))
     if m > 0:
-        var src_at = a[_A_MILP_A]
-        var aub_at = Int(aub.unsafe_ptr())
-        var bub_at = Int(bub.unsafe_ptr())
-        var aeq_at = Int(aeq.unsafe_ptr())
-        var beq_at = Int(beq.unsafe_ptr())
-        var eq_p = Int(eq_at.unsafe_ptr())
-        var up_p = Int(up_at.unsafe_ptr())
-        var low_p = Int(low_at.unsafe_ptr())
-        var bl_p = Int(bl.unsafe_ptr())
-        var bu_p = Int(bu.unsafe_ptr())
-
-        def _row(i: Int) {imm src_at, imm aub_at, imm bub_at, imm aeq_at, imm beq_at, imm eq_p, imm up_p, imm low_p,
-                          imm bl_p, imm bu_p, imm n}:
-            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src_at) + i * n
-            var e = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=eq_p)[i]
-            var u = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=up_p)[i]
-            var l = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=low_p)[i]
-            var upper = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bu_p)[i]
-            var lower = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bl_p)[i]
-            if e >= 0:
-                unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=aeq_at) + e * n,
-                              src=src, count=n)
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=beq_at)[e] = upper
-            if u >= 0:
-                unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=aub_at) + u * n,
-                              src=src, count=n)
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bub_at)[u] = upper
-            if l >= 0:
-                var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=aub_at) + l * n
+        # one task a stacked row: it writes that row's places only. The lists are captured as they are, so they live
+        # through the split; a whole row goes by unsafe_memcpy from the lists' own pointers (an element loop through a
+        # span would test every index)
+        def _row(i: Int) {imm places, mut aub, mut bub, mut aeq, mut beq, imm n}:
+            var place = places[i]
+            if place.eq >= 0:
+                unsafe_memcpy(dest=aeq.unsafe_ptr() + place.eq * n, src=place.words, count=n)
+                beq[place.eq] = place.upper
+            if place.up >= 0:
+                unsafe_memcpy(dest=aub.unsafe_ptr() + place.up * n, src=place.words, count=n)
+                bub[place.up] = place.upper
+            if place.low >= 0:
+                var dst = aub.unsafe_ptr() + place.low * n
                 for j in range(n):  # C-form copy: one row negated (a row A x >= b_l as -A x <= -b_l)
-                    dst[j] = -src[j]
-                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bub_at)[l] = -lower
+                    dst[j] = -place.words[j]
+                bub[place.low] = -place.lower
 
         host_parallelize(_row, m)
-        _ = len(eq_at)
-        _ = len(up_at)
-        _ = len(low_at)
-        _ = len(bl)
-        _ = len(bu)
     # options (scipy/optimize/_milp.py:140: disp, presolve, time_limit, node_limit, mip_rel_gap)
     var v = _options(a, q)
     var nodes = 1000000

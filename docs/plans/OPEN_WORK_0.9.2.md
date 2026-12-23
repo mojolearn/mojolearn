@@ -363,9 +363,10 @@ optimal face. Lane w747a (the audit; written, not compiled, not run): the simple
 pivots and on a residual test (`optimize/simplex_body.mojo` `sx_refactor`, one body for the primal method, the dual
 method and every branch and bound node; bits change on every column); after the crossover the marginals are the
 vertex's; integrality 2 and 3 (semi-continuous, semi-integer) are served; `optimize.milp` is served on the same
-body (`Bounds` a pair of arrays, `LinearConstraint` a triple; several constraints are given as one, rows stacked).
-Not written: dual steepest-edge pricing and the bound-flipping ratio test, sparse normal equations, a sequence of
-`LinearConstraint`s as an array list, and ONE LARGE PROBLEM ON MANY DEVICE THREADS (task E3 below). scikit-learn's missing computational
+body (`Bounds` a pair of arrays, `LinearConstraint` a triple, or a sequence of triples whose rows the core stacks:
+lane w747b).
+Not written: dual steepest-edge pricing and the bound-flipping ratio test, sparse normal equations, and ONE LARGE
+PROBLEM ON MANY DEVICE THREADS (task E3 below). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742.
