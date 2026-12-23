@@ -32,20 +32,34 @@ THE SOBOL TABLE: dimension 1 is van der Corput (every m = 1); dimensions 2..37 a
 degree 7 with Joe and Kuo's `new-joe-kuo-6.21201` initial numbers m_1..m_s (S. Joe and F. Y. Kuo, "Constructing
 Sobol sequences with better two-dimensional projections", SIAM J. Sci. Comput. 30, 2008), transcribed below. Every
 m_k is odd and below 2^k (checked by `sobol_table`), so the sequence is a Sobol sequence whatever the transcription.
+Dimensions 38..21201 (lane w788) are the same list's further rows, a data file of the package that the first engine to
+need one reads, once per process (randstreams/sobol_numbers.mojo); the recurrence is the same body.
+MORE THAN 32 BITS (SciPy's `bits` up to 64; lane w788): a wide table of 53 binary digits, what a float64 holds, in a kernel
+of its own, chosen once per call by the table's length; the 32-bit body and its callers do what they did.
 No module state.
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
+from std.bit import pop_count
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.d64_words import ddiv, dfrom_int, dmul, dto_f32
+from randstreams.sobol_file import SOBOL_FILE_DIMS
+from randstreams.sobol_numbers import sobol_numbers
 from randstreams.stream import RandStream, rs_stream, rs_u32_at, rs_unit, rs_integer_at, rs_permutation_at
 
 comptime RS_TAG_SOBOL: UInt64 = 0x50B0100000000001
+#: the digits past the 32nd of a wide Sobol table: SOBOL_LOW_DRAWS u32 draws a dimension, two a row and the shift's
+comptime RS_TAG_SOBOL_LOW: UInt64 = 0x50B0100000000002
+comptime SOBOL_LOW_DRAWS = 2 * (SOBOL_WIDE_BITS - 32) + 1
 comptime RS_TAG_HALTON: UInt64 = 0x4A17000000000001
-comptime SOBOL_MAX_DIM = 37
+comptime SOBOL_MAX_DIM = SOBOL_FILE_DIMS
+#: the dimensions whose numbers are compiled in (`_sobol_rows`); the packaged file has those past them
+comptime SOBOL_KEPT_DIM = 37
 comptime SOBOL_BITS = 32
+#: the binary digits of a table of more than 32 bits: a float64's
+comptime SOBOL_WIDE_BITS = 53
 comptime HALTON_MAX_DIM = 10000
 comptime HALTON_MAX_DIGITS = 40
 comptime HALTON_STRIDE = 2 + 2 * HALTON_MAX_DIGITS
@@ -61,6 +75,7 @@ comptime QmcF32P = MutPointer[Float32, MutAnyOrigin]
 comptime QMC_TPB = 256
 comptime QMC_TWO_POW_M24_BITS: UInt32 = 0x33800000
 comptime QMC_TWO_POW_M32_BITS64: UInt64 = 0x3DF0000000000000  # 2^-32, a float64's word
+comptime QMC_TWO_POW_M53_BITS64: UInt64 = 0x3CA0000000000000  # 2^-53
 
 
 struct QmcTable(Movable):
@@ -124,81 +139,118 @@ def _sobol_rows() -> List[Int]:
 
 
 @always_inline
-def _parity32(x: UInt32) -> UInt32:
-    var y = x ^ (x >> 16)
-    y = y ^ (y >> 8)
-    y = y ^ (y >> 4)
-    y = y ^ (y >> 2)
-    y = y ^ (y >> 1)
-    return y & 1
+def _sobol_extend(mut v: List[UInt64], base: Int, s: Int, a: UInt64, digits: Int):
+    """One dimension's directions V_{s+1} .. V_digits at v[base ..] from its first s and its polynomial's middle bits `a`
+    (Joe-Kuo's recurrence: V_k = V_{k-s} ^ (V_{k-s} >> s) ^ xor_{t=1}^{s-1} a_t V_{k-t}, a_t = bit (s - 1 - t) of a)."""
+    for k in range(s, digits):
+        var x = v[base + k - s] ^ (v[base + k - s] >> UInt64(s))
+        for t in range(1, s):
+            if ((a >> UInt64(s - 1 - t)) & 1) == 1:
+                x = x ^ v[base + k - t]
+        v[base + k] = x
 
 
-def _sobol_directions(d: Int) raises -> List[UInt32]:
-    """The unscrambled direction words V_1..V_32 of dimensions 1..d (Joe-Kuo's recurrence:
-    V_k = V_{k-s} ^ (V_{k-s} >> s) ^ xor_{t=1}^{s-1} a_t V_{k-t}, a_t = bit (s - 1 - t) of a)."""
-    var v = List[UInt32](length=d * SOBOL_BITS, fill=UInt32(0))
-    for k in range(SOBOL_BITS):  # dimension 1: van der Corput
-        v[k] = UInt32(1) << UInt32(SOBOL_BITS - 1 - k)
+def _sobol_packaged(mut v: List[UInt64], d: Int, digits: Int) raises:
+    """The directions of dimensions SOBOL_KEPT_DIM + 1 .. d, from the packaged numbers (randstreams/sobol_numbers.mojo, whose
+    sha256 vouches for every row: tools/ops/gen_sobol_table.py checked them), a part of the dimensions a core."""
+    var numbers = sobol_numbers()
+    var count = d - SOBOL_KEPT_DIM
+    var tasks = max(host_predict_task_count_work(count, count * digits * 16), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def task(u: Int) {imm numbers, mut v, imm digits, imm count, imm chunk}:
+        for i in range(u * chunk, min((u + 1) * chunk, count)):  # this task's dimensions
+            var j = SOBOL_KEPT_DIM + i
+            var polynomial = numbers[].word(j + 1, 0)
+            var s = 1
+            while (polynomial >> UInt32(s + 1)) != 0:  # small-loop(the degree, at most 18)
+                s += 1
+            for k in range(s):  # small-loop(the initial numbers, at most 18)
+                v[j * digits + k] = UInt64(numbers[].word(j + 1, k + 1)) << UInt64(63 - k)
+            _sobol_extend(v, j * digits, s, UInt64(polynomial ^ (UInt32(1) << UInt32(s))) >> 1, digits)
+
+    host_parallelize(task, tasks)
+
+
+def _sobol_directions(d: Int, digits: Int) raises -> List[UInt64]:
+    """The unscrambled directions V_1 .. V_digits of dimensions 1 .. d, V_k's first binary digit in bit 63."""
+    var v = List[UInt64](length=d * digits, fill=UInt64(0))
+    for k in range(digits):  # dimension 1: van der Corput
+        v[k] = UInt64(1) << UInt64(63 - k)
     var rows = _sobol_rows()
     var at = 0
-    for j in range(1, d):  # driver-loop: over dimensions (table build, once per sequence object)
+    for j in range(1, min(d, SOBOL_KEPT_DIM)):  # driver-loop: over the compiled dimensions, once per sequence object
         var s = rows[at]
-        var a = rows[at + 1]
-        var base = j * SOBOL_BITS
         for k in range(s):
             var m = rows[at + 2 + k]
             if m % 2 != 1 or m >= (1 << (k + 1)):
                 raise Error("RuntimeError: randstreams: Sobol table row " + String(j + 1) + " is not valid")
-            v[base + k] = UInt32(m) << UInt32(SOBOL_BITS - 1 - k)
-        for k in range(s, SOBOL_BITS):
-            var x = v[base + k - s] ^ (v[base + k - s] >> UInt32(s))
-            for t in range(1, s):
-                if ((a >> (s - 1 - t)) & 1) == 1:
-                    x = x ^ v[base + k - t]
-            v[base + k] = x
+            v[j * digits + k] = UInt64(m) << UInt64(63 - k)
+        _sobol_extend(v, j * digits, s, UInt64(rows[at + 1]), digits)
         at += 2 + s
+    if d > SOBOL_KEPT_DIM:
+        _sobol_packaged(v, d, digits)
     return v^
 
 
 def sobol_table(d: Int, scramble: Bool, seed: UInt64, bits: Int = SOBOL_BITS) raises -> QmcTable:
-    """The Sobol table of `d` dimensions: d * 32 direction words, then d shifts. `bits` (lane w680, T11: SciPy's
-    `bits`, 1 to 32): the sequence holds 2**bits points and a scrambled table's words keep their top `bits` bits
-    (the mask at the end), so every point is a multiple of 2**-bits as SciPy's `bits`-bit generator's are; an
-    unscrambled table needs no mask (its directions for points below 2**bits already have zero low bits). Once per
-    sequence object; the per-point body (`sobol_word_at`) is unchanged."""
-    if d < 1 or d > SOBOL_MAX_DIM:
+    """The Sobol table of `d` dimensions, 2**bits points (SciPy's `bits`, 1 to 64). Up to 32 bits: d * 32 direction words,
+    then d shifts. Past them (lane w788) the words have SOBOL_WIDE_BITS digits, all a float64 holds: their high 32 bits in
+    that layout, d * 53 and d, then their low ones in the same. A scrambled table's words keep their top `bits` bits, so
+    every point is a multiple of 2**-bits as SciPy's `bits`-bit generator's are: output digit c of the linear matrix
+    scramble reads input digits 0 .. c only, so the top bits are a `bits`-digit scramble and shift (and a wide table's high
+    words begin with the 32-bit table's of the same seed). An unscrambled table needs no mask: its directions for points
+    below 2**bits have zero low bits. Once per sequence object, a part of the dimensions a core; every point's body only
+    reads the words."""
+    if d > SOBOL_MAX_DIM:
+        raise Error("ValueError: Maximum supported dimensionality is " + String(SOBOL_MAX_DIM) + ".")
+    if d < 1:
         raise Error("ValueError: randstreams: Sobol needs 1 <= d <= " + String(SOBOL_MAX_DIM) + ", got " + String(d))
-    if bits < 1 or bits > SOBOL_BITS:
-        raise Error("ValueError: Maximum supported 'bits' is " + String(SOBOL_BITS) + " here (SciPy's is 64): the "
-                    + "sequence is drawn in 32-bit words")
-    var limit = UInt64(1) << UInt64(bits)
-    var v = _sobol_directions(d)
-    var words = List[UInt32](length=d * SOBOL_BITS + d, fill=UInt32(0))
-    if not scramble:
-        for e in range(d * SOBOL_BITS):
-            words[e] = v[e]
-        return QmcTable(QMC_SOBOL, d, words^, limit)
+    if bits < 1 or bits > 64:
+        raise Error("ValueError: Maximum supported 'bits' is 64")
+    var wide = bits > SOBOL_BITS
+    var digits = SOBOL_WIDE_BITS if wide else SOBOL_BITS
+    # (a count of points is a float64 at the C interface: past 53 bits it ends where whole numbers do)
+    var kept = min(bits, SOBOL_WIDE_BITS)
+    var limit = UInt64(1) << UInt64(kept)
+    var keep = ~UInt64(0) << UInt64(64 - kept)
+    var v = _sobol_directions(d, digits)
+    var half = d * (digits + 1)
+    var words = List[UInt32](length=2 * half if wide else half, fill=UInt32(0))
     var s = rs_stream(seed, RS_TAG_SOBOL)
-    for j in range(d):  # driver-loop: over dimensions (table build, once per sequence object)
-        var rows = List[UInt32](length=SOBOL_BITS, fill=UInt32(0))
-        for b in range(SOBOL_BITS):
-            # row b (output digit b, bit 31 - b): the diagonal bit and random bits above it
-            var above = UInt64(0xFFFFFFFF) ^ ((UInt64(1) << UInt64(SOBOL_BITS - b)) - 1)
-            var draw = rs_u32_at(s, UInt64(j * 33 + b)).cast[DType.uint64]()
-            rows[b] = UInt32(((draw & above) | (UInt64(1) << UInt64(SOBOL_BITS - 1 - b))) & 0xFFFFFFFF)
-        for k in range(SOBOL_BITS):
-            var x = v[j * SOBOL_BITS + k]
-            var y = UInt32(0)
-            for b in range(SOBOL_BITS):
-                y = y | (_parity32(rows[b] & x) << UInt32(SOBOL_BITS - 1 - b))
-            words[j * SOBOL_BITS + k] = y
-        words[d * SOBOL_BITS + j] = rs_u32_at(s, UInt64(j * 33 + 32))
-    if bits < SOBOL_BITS:
-        # (lane w680) SciPy's `bits`-digit scramble: output digit c of the linear matrix scramble reads input digits
-        # 0 .. c only, so the words' top `bits` bits are a `bits`-digit scramble and shift; the bits below are cleared
-        var keep = UInt32(((UInt64(1) << UInt64(bits)) - 1) << UInt64(SOBOL_BITS - bits))
-        for e in range(len(words)):  # driver-loop: over the table's words (table build, once per sequence object)
-            words[e] = words[e] & keep
+    var low = rs_stream(seed, RS_TAG_SOBOL_LOW)
+    var tasks = max(host_predict_task_count_work(d, d * digits * (digits if scramble else 1) * 4), 1)
+    var chunk = host_predict_chunk(d, tasks)
+
+    def task(u: Int) {imm v, mut words, imm s, imm low, imm d, imm digits, imm half, imm keep, imm wide, imm scramble, imm chunk}:
+        var rows = List[UInt64](length=digits, fill=UInt64(0))
+        for j in range(u * chunk, min((u + 1) * chunk, d)):  # this task's dimensions
+            if scramble:
+                for b in range(digits):
+                    # row b (output digit b, bit 63 - b): the diagonal bit and random bits above it
+                    var draw = _joined(0, rs_u32_at(s, UInt64(j * 33 + b))) if b < 32 else _joined(
+                        rs_u32_at(low, UInt64(j * SOBOL_LOW_DRAWS + 2 * (b - 32) + 1)),
+                        rs_u32_at(low, UInt64(j * SOBOL_LOW_DRAWS + 2 * (b - 32))))
+                    var diagonal = UInt64(1) << UInt64(63 - b)
+                    rows[b] = (draw & ~(diagonal | (diagonal - 1))) | diagonal
+            for k in range(digits):  # the directions
+                var y = v[j * digits + k]
+                if scramble:
+                    var x = y
+                    y = 0
+                    for b in range(digits):
+                        y = y | ((pop_count(rows[b] & x) & 1) << UInt64(63 - b))
+                    y = y & keep
+                words[j * digits + k] = UInt32(y >> 32)
+                if wide:
+                    words[half + j * digits + k] = UInt32(y & 0xFFFFFFFF)
+            if scramble:  # the shift
+                words[d * digits + j] = rs_u32_at(s, UInt64(j * 33 + 32)) & UInt32(keep >> 32)
+                if wide:
+                    words[half + d * digits + j] = (rs_u32_at(low, UInt64(j * SOBOL_LOW_DRAWS + SOBOL_LOW_DRAWS - 1))
+                                                    & UInt32(keep & 0xFFFFFFFF))
+
+    host_parallelize(task, tasks)
     return QmcTable(QMC_SOBOL, d, words^, limit)
 
 
@@ -212,6 +264,39 @@ def sobol_word_at(words: QmcWP, d: Int, j: Int, i: UInt64) -> UInt32:
         if ((g >> UInt64(k)) & 1) == 1:
             x = x ^ words.unsafe_load(j * SOBOL_BITS + k)
     return x
+
+
+@always_inline
+def _sobol_half_at(words: QmcWP, d: Int, j: Int, gray: UInt64) -> UInt32:
+    """`sobol_word_at` of one half of a wide table: 32 bits of dimension j's word, from the point's Gray code."""
+    var x = words.unsafe_load(d * SOBOL_WIDE_BITS + j)
+    var at = j * SOBOL_WIDE_BITS
+    var g = gray
+    while g != 0:  # small-loop(the point's bits, at most 53)
+        if (g & 1) == 1:
+            x = x ^ words.unsafe_load(at)
+        g = g >> 1
+        at += 1
+    return x
+
+
+@always_inline
+def sobol_wide_at[W: DType](words: QmcWP, d: Int, j: Int, i: UInt64) -> Scalar[W]:
+    """Dimension j of point i of a wide table (more than 32 bits): the word's top 24 bits as a float32, its high half's; or
+    all SOBOL_WIDE_BITS as the word of a float64 (W uint64). Both exact."""
+    var g = i ^ (i >> 1)
+    var high = _sobol_half_at(words, d, j, g)
+    comptime if W == DType.uint64:
+        var low = _sobol_half_at(words + d * (SOBOL_WIDE_BITS + 1), d, j, g)
+        return rebind[Scalar[W]](dmul(dfrom_int(Int(_joined(low, high) >> 11)), QMC_TWO_POW_M53_BITS64))
+    else:
+        return rebind[Scalar[W]](rs_unit(high))
+
+
+@always_inline
+def sobol_is_wide(kind: Int, d: Int, table_words: Int) -> Bool:
+    """Whether a table is a Sobol one of more than 32 bits: its length says so. Once per call."""
+    return kind == QMC_SOBOL and table_words == 2 * d * (SOBOL_WIDE_BITS + 1)
 
 
 @always_inline
@@ -526,7 +611,7 @@ def qmc_table_check(kind: Int, d: Int, table_words: Int) raises:
     if kind != QMC_SOBOL and kind != QMC_HALTON:
         raise Error("RuntimeError: randstreams: unknown sequence kind " + String(kind))
     var want = d * (SOBOL_BITS + 1) if kind == QMC_SOBOL else d * HALTON_STRIDE
-    if d < 1 or table_words != want:
+    if d < 1 or (table_words != want and not sobol_is_wide(kind, d, table_words)):
         raise Error("RuntimeError: randstreams: a sequence table of " + String(table_words) + " words for d = "
                     + String(d))
 
@@ -552,6 +637,14 @@ def qmc_fill_words_host[W: DType = DType.float32](
     var chunk = host_predict_chunk(count, tasks)
     var p = dst.unsafe_origin_cast[MutAnyOrigin]()
     var w = QmcWP(unsafe_from_address=table)
+    if sobol_is_wide(kind, d, table_words):
+
+        def wide_task(u: Int) {imm p, imm w, imm d, imm first, imm count, imm chunk}:
+            for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
+                p.unsafe_store(e, sobol_wide_at[W](w, d, e % d, first + UInt64(e // d)))
+
+        host_parallelize(wide_task, tasks)
+        return
 
     def task(u: Int) {imm p, imm w, imm kind, imm d, imm first, imm count, imm chunk}:
         for e in range(u * chunk, min((u + 1) * chunk, count)):  # this task's elements
@@ -566,6 +659,15 @@ def qmc_kernel[W: DType](dst: MutPointer[Scalar[W], MutAnyOrigin], words: QmcWP,
     if e >= Int(count):
         return
     dst.unsafe_store(e, qmc_element[W](Int(kind), words, Int(d), first.cast[DType.uint64](), e))
+
+
+def sobol_wide_kernel[W: DType](dst: MutPointer[Scalar[W], MutAnyOrigin], words: QmcWP, d: Int32, first: Int64,
+                                count: Int64):
+    """`qmc_kernel` of a wide Sobol table."""
+    var e = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if e >= Int(count):
+        return
+    dst.unsafe_store(e, sobol_wide_at[W](words, Int(d), e % Int(d), first.cast[DType.uint64]() + UInt64(e // Int(d))))
 
 
 def qmc_fill_words_device[W: DType = DType.float32](
@@ -586,10 +688,16 @@ def qmc_fill_words_device[W: DType = DType.float32](
     var src = QmcWP(unsafe_from_address=table)
     ctx.enqueue_copy(dst_buf=dev_table, src_ptr=src)
     var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
-    ctx.enqueue_function[qmc_kernel[W]](
-        dst, tp, Int32(kind), Int32(d), first.cast[DType.int64](), Int64(count),
-        grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
-    )
+    if sobol_is_wide(kind, d, table_words):
+        ctx.enqueue_function[sobol_wide_kernel[W]](
+            dst, tp, Int32(d), first.cast[DType.int64](), Int64(count),
+            grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[qmc_kernel[W]](
+            dst, tp, Int32(kind), Int32(d), first.cast[DType.int64](), Int64(count),
+            grid_dim=((count + QMC_TPB - 1) // QMC_TPB, 1, 1), block_dim=(QMC_TPB, 1, 1),
+        )
     ctx.synchronize()
     _ = dev_table^
 
