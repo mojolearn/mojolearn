@@ -26,7 +26,7 @@ from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.analog_design import (
-    FT_BESSEL_PHASE, FT_ELLIP, TfForm, iir_analog_prototype, iir_order, iir_zpk,
+    FT_ELLIP, TfForm, iir_analog_prototype, iir_order, iir_zpk,
     tf_band, tf_bilinear, tf_highpass, tf_lowpass, zpk_change_band, zpk_to_digital,
 )
 from signal.design import (
@@ -320,9 +320,7 @@ def _orders(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResu
 
 
 def _iirdesign(a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    var ftype = q[44]
-    if ftype >= FT_BESSEL_PHASE:
-        raise Error("ValueError: bessel does not have order selection. Use iirfilter function.")
+    var ftype = q[44]  # FT_BUTTER to FT_ELLIP: the row refuses the Bessel names, which have no order selection
     var wp = _list(a, q, 0)
     var ws = _list(a, q, 1)
     var gpass = f[1]
