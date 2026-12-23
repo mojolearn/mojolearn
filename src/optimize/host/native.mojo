@@ -14,7 +14,7 @@ from optimize.words import (
     OPTIMIZE_NATIVE_ABI_NAME, OPTIMIZE_NATIVE_MAX_FLOATS, OPT_OP_NUMERIC_MODE, OPT_OP_QP, OPT_OP_PDLP, OPT_OP_MINIMIZE,
     optimize_native_words,
 )
-from optimize.host.host import optimize_qp_host, optimize_pdlp_host, optimize_simplex_host, optimize_min_host
+from optimize.host.host import optimize_qp_host, optimize_pdlp_host, optimize_lp64_host, optimize_min_host
 from optimize.host.host_methods import optimize_min_method_host  # lane w730
 from optimize.words import OPT_OP_MIN_METHOD
 from optimize.host.host_ivp import optimize_ivp_host  # lane w741
@@ -38,7 +38,9 @@ def optimize_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
     elif op == OPT_OP_IVP:
         optimize_ivp_host(a, p)
     else:
-        optimize_simplex_host(a, p, f)  # OPT_OP_SIMPLEX (optimize_native_words refused every other code)
+        # OPT_OP_SIMPLEX, OPT_OP_DUAL_SIMPLEX or OPT_OP_IPM (optimize_native_words refused every other code): the
+        # float64 methods of linprog, each its own body (lane w747)
+        optimize_lp64_host(op, a, p, f)
     return 0
 
 
