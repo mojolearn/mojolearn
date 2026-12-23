@@ -51,7 +51,8 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
            words the state was made with and every call carries; of a META its kind word alone: the others name a plan
            store entry of the saving process) | int64 present (0: no state, nothing follows)
            | int64 B | B x BLOCK
-  BLOCK    int64 name (the block to import it under) | int64 form | form 0: int64 rows, int64 cols, int64 dtype, RAW
+  BLOCK    int64 name (the block to import it under; -2, first and only when the class counts are more than the bytes
+           before it: one zero byte a class, read by no member) | int64 form | form 0: int64 rows, int64 cols, int64 dtype, RAW
            bytes (rows x cols elements, row-major) | form 1 (META_BLOCK_NESTED of a META only): int64 n | n x (int64
            mark: 1 a CHILD MEMBER follows; 2 a CHILD FOREIGN follows: the nested state's model file, written by the
            library that made it)
@@ -290,6 +291,9 @@ comptime _BytePtr = MutPointer[UInt8, MutUntrackedOrigin]
 #: the k-NN member's `n_classes_per_output_` block (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT), named
 #: here as the member's ABI word
 comptime _NEIGHBORS_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
+#: the block of zero bytes, one a class, of a member whose class counts are more than the bytes written before it
+#: (`_save_member`); the load skips it. No member's block has a negative name
+comptime _BLOCK_CLASS_ROOM = -2
 #: a MultiOutputClassifier's block of the same words (ensemble/ensemble_member.mojo META_BLOCK_OUT_CLASSES)
 comptime _MULTI_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 20
 
@@ -1199,6 +1203,12 @@ struct _Writer(Movable):
                           src=_BytePtr(unsafe_from_address=address), count=count)
         self.pad()
 
+    def room(mut self, count: Int):
+        """RAW of `count` zero bytes."""
+        self.word(count)
+        self.bytes.resize(len(self.bytes) + count, UInt8(0))
+        self.pad()
+
     def text(mut self, value: String):
         var span = value.as_bytes()
         self.word(len(span))
@@ -1918,7 +1928,22 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int, named
     var count = first.out_cols
     if count < 1:
         raise Error("RuntimeError: mojolearn core C API: a nested " + _shown(plan) + " state exports no block to save")
-    w.word(count)
+    # A state fitted on class codes may state more classes than it was given rows, and its blocks then hold no value a class.
+    # The load holds a count to the bytes of the file (`_class_counts_held`), so a file shorter than its counts carries one
+    # zero byte a class: every model saved here loads, and a number alone still sizes nothing. Two compares per member
+    var stated = 0
+    for k in range(len(plan.class_counts)):  # small-loop(the outputs of one member)
+        stated += plan.class_counts[k]
+    stated = max(stated, classes)
+    var room = stated > len(w.bytes)
+    w.word(count + (1 if room else 0))
+    if room:
+        w.word(_BLOCK_CLASS_ROOM)
+        w.word(_FORM_RAW)
+        w.word(stated)
+        w.word(1)
+        w.word(MEMBER_U8)
+        w.room(stated)
     for i in range(count):  # small-loop(the fitted blocks of one state)
         var exported = member_call_of(plan, state)
         exported.block = i
@@ -3002,7 +3027,8 @@ def _class_counts_held(counts: List[Int], held: Int) raises:
     """Class counts read from the file size buffers at the import (the k-NN member's marks, cluster/neighbors_member.mojo
     `_present_codes`), before anything there is allocated: together they are at most `held`, the bytes of the file up
     to this node's end. A fit on labels wrote eight bytes a class there; one on class codes a word a row, beside its
-    settings. A code is an int32 word. One compare a count, once per member of a load."""
+    settings, and a byte a class where those are fewer (`_save_member`). A code is an int32 word. One compare a count,
+    once per member of a load."""
     var left = min(held, 2147483647)
     for k in range(len(counts)):  # small-loop(the outputs of one member)
         if counts[k] < 0 or counts[k] > left:
@@ -3198,6 +3224,8 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
         if not fits:
             raise Error("ValueError: mojolearn: the model bytes are malformed: block " + String(name) + " says "
                 + String(rows) + " x " + String(cols) + " of dtype " + String(dtype) + " in " + String(nbytes) + " bytes")
+        if name == _BLOCK_CLASS_ROOM and not last:
+            continue  # (its bytes back the head's class counts; no member reads them)
         if dtype == MEMBER_I64 and (
                 (plan.family == MEMBER_FAMILY_NEIGHBORS and name == _NEIGHBORS_CLASSES_PER_OUTPUT)
                 or (meta and plan.kind == META_MULTI_CLASSIFIER and name == _MULTI_CLASSES_PER_OUTPUT)):

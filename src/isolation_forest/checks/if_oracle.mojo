@@ -235,15 +235,27 @@ def _build_node(
 def _smallest_keys(base: UInt64, n: Int, k: Int) -> List[Int]:
     """The `k` of `[0, n)` with the smallest `(if_row_key(base, r), r)`, in
     increasing `r`: the device's `_block_select_smallest`, restated as a
-    sort. All of `[0, n)` when `k >= n`."""
+    sort. All of `[0, n)` when `k >= n`. At most 2 k keys are held, never n:
+    a loaded model's `n` is a number in its file (`fit_rows`), which no
+    other byte of the file backs."""
     var out = List[Int]()
     if k >= n:
         for r in range(n):
             out.append(r)
         return out^
-    var keys = List[UInt64](capacity=n)
+    if k < 1:
+        return out^
+    var keys = List[UInt64](capacity=2 * k)
+    var largest = UInt64(0xFFFFFFFFFFFFFFFF)  # of the k smallest so far: a key above it is none of them
     for r in range(n):
-        keys.append((UInt64(if_row_key(base, r)) << 32) | UInt64(r))
+        var key = (UInt64(if_row_key(base, r)) << 32) | UInt64(r)
+        if key > largest:
+            continue
+        keys.append(key)
+        if len(keys) == 2 * k:
+            sort(keys)
+            keys.resize(k, UInt64(0))
+            largest = keys[k - 1]
     sort(keys)
     var rows = List[Int](capacity=k)
     for i in range(k):
