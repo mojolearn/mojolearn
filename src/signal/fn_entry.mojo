@@ -72,7 +72,7 @@ does not return it: lfilter's zf without zi, the design forms not asked for).
 
 CARE: per call, as the door: the casts the call makes, the coefficient tables (a few words), the program words, ONE
 RUN of the column's table (a driver loop over levels / scales inside it, as the door's), the outputs allocated once,
-the frequency / time vectors (sig_decide's, the door's). State: none.
+the frequency / time vectors (made in the same RUN: signal/window_units.mojo, THE AXES). State: none.
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.host_parallel import host_parallelize
@@ -121,7 +121,8 @@ from signal.design import (
     BT_LOWPASS, firwin_design, iir_design, zpk2sos,
 )
 from signal.window_units import (
-    WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
+    AskWords, WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
+    frequency_axis, segment_axis,
 )
 from signal.more_cells import MC_COHERENCE
 from signal.samples_run import SampleTables, samples_run, samples_words
@@ -129,7 +130,7 @@ from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
 from signal.sig_decide import (
     sig_output_len, sig_pad_edge, sig_sos_ntaps, sig_resample_identity, sig_resample_plan, sig_seg_nperseg,
     sig_seg_finish, sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
-    sig_freq_values, sig_segment_times, sig_sample_times, sig_firwin_cut, sig_cwt_plan,
+    sig_firwin_cut, sig_cwt_plan,
 )
 
 comptime SIGNAL_FN_ABI = "mojolearn.signal.functions.v1"
@@ -372,10 +373,14 @@ def _out_named(a: FnIntPtr, var name: String, dtype: Int, var shape: List[Int]) 
     return r[].alloc(which, shape)
 
 
-def _write64(address: Int, values: List[Float64]):
-    var dst = _F64P(unsafe_from_address=address)
-    for i in range(len(values)):  # small-loop(a design's / a frequency vector's words: the door's PACK)
-        dst[i] = values[i]
+def _out64(a: FnIntPtr, which: Int, n: Int) raises -> AskWords:
+    """Field `which`, a float64 vector of n words, for `_write64` or an axis of a spectral request."""
+    return AskWords(unsafe_from_address=_out(a, which, [n]))
+
+
+def _write64(dst: AskWords, values: List[Float64]):
+    for i in range(len(values)):  # small-loop(a design's words: the door's PACK)
+        dst[i] = bitcast[DType.uint64](values[i])
 
 
 struct _Job(Movable):
@@ -956,7 +961,7 @@ def _get_window(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         var made = List[Float64]()
         if named_table_values[not MEMBER_ROUTE_COLUMN_HOST](fn_text(a[_A_WIN_TEXT], q[_Q_WIN_TEXT]), nx,
                                                             q[_Q_FFTBINS] == 0, made):
-            _write64(_out(a, 0, [nx]), made)
+            _write64(_out64(a, 0, nx), made)
             return
     var spec = _window_spec_only(_window(a, q, f, fname), fname)
     var sym = spec.sym_for(q[_Q_FFTBINS] == 0)  # a name's suffix overrides fftbins, as SciPy's (lane w671)
@@ -1229,7 +1234,7 @@ def _welch_run(a: FnIntPtr, sig: _Sig, fs: Float64, mut win: _SegWindow, nperseg
     the axis of the kept frequencies). `average` (lane w678): SIG_AVG_MEAN (periodogram's one segment) or
     SIG_AVG_MEDIAN, with its bias in word 20."""
     var keep = nfft // 2 + 1 if onesided else nfft
-    _write64(_out(a, 0, [keep]), sig_freq_values(nfft, keep, onesided, fs))
+    win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), nfft, keep, onesided, fs)
     var y = _out(a, 1, sig.with_axis(keep))
     var job = _filter_job(SIG_OP_WELCH, sig, y, keep, nseg)
     job.words[12] = Int64(nperseg)
@@ -1334,10 +1339,10 @@ def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var step = sp.nperseg - sp.noverlap
     var geo = sig_stft_geometry(sig.n, sp.nperseg, sp.noverlap, padtype, padded)
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
-    _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
+    sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
     var half = Float64(sp.nperseg) * Float64(0.5)
-    _write64(_out(a, 1, [geo.nseg]),
-             sig_segment_times(geo.nseg, half, step, half / fs if padtype != PAD_NONE else Float64(0), fs))
+    sp.win.request[0].axis1 = segment_axis(_out64(a, 1, geo.nseg), geo.nseg, half, step,
+                                           half / fs if padtype != PAD_NONE else Float64(0), fs)
     _segments_run(a, SIG_OP_STFT, sig, sp, geo.nseg, step, onesided, WS_STFT_PSD if psd else WS_STFT_SPECTRUM, fs,
                   SIG_STFT_COMPLEX, geo.edge, padtype, geo.n_tot, detrend, True, 2)
 
@@ -1356,8 +1361,9 @@ def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var step = sp.nperseg - sp.noverlap
     var nseg = (sig.n - sp.noverlap) // step
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
-    _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
-    _write64(_out(a, 1, [nseg]), sig_segment_times(nseg, Float64(sp.nperseg) * Float64(0.5), step, Float64(0), fs))
+    sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
+    sp.win.request[0].axis1 = segment_axis(_out64(a, 1, nseg), nseg, Float64(sp.nperseg) * Float64(0.5), step,
+                                           Float64(0), fs)
     _segments_run(a, SIG_OP_STFT, sig, sp, nseg, step, onesided, WS_DENSITY if density else WS_SPECTRUM, fs,
                   SIG_STFT_PSD, 0, PAD_NONE, sig.n, detrend, False, 2)
 
@@ -1417,7 +1423,7 @@ def _csd(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var step = sp.nperseg - sp.noverlap
     var nseg = (n - sp.noverlap) // step
     var keep = sp.nfft // 2 + 1 if onesided else sp.nfft
-    _write64(_out(a, 0, [keep]), sig_freq_values(sp.nfft, keep, onesided, fs))
+    sp.win.request[0].axis0 = frequency_axis(_out64(a, 0, keep), sp.nfft, keep, onesided, fs)
     var ydims = dims.copy()
     ydims[ax_out] = keep
     var y = _out(a, 1, ydims^)  # complex64 of the logical shape: the kernel's (re, im) words
@@ -1643,7 +1649,7 @@ def _istft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
     var shape = lead.copy()
     shape.append(n_out)
     var tlen = shape[0]
-    _write64(_out(a, 0, [tlen]), sig_sample_times(tlen, fs))
+    win.request[0].axis0 = segment_axis(_out64(a, 0, tlen), tlen, Float64(0), 1, Float64(0), fs)
     if not onesided:
         _fields_at(a)[].dtypes[1] = FN_C64  # the schema's "entry" dtype: float32, complex64 for a two-sided input
     var y = _out(a, 1, shape^)
@@ -1951,7 +1957,7 @@ def _cwt(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
         shape.append(sig.dims[i])
     var plan = sig_cwt_plan(tables, scales, period)
     var coefs = _out(a, 0, shape^)
-    _write64(_out(a, 1, [len(scales)]), plan.freqs)
+    _write64(_out64(a, 1, len(scales)), plan.freqs)
     var per = sig.outer * sig.n * sig.inner
     var job = _Job()
     for si in range(len(scales)):  # driver-loop: over the scales (the float32 tables)

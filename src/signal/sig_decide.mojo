@@ -18,18 +18,15 @@ bug fix, `sig_istft_lengths`).
     sig_stft_geometry    stft's boundary extension, padded length and segment count
     sig_istft_lengths    istft's nperseg / nfft / noverlap defaults and refusals (nfft's default fixed here)
     sig_istft_n_out      istft's output length after the boundary crop
-The scales and istft's tables are signal/window_units.mojo's, on the call's column (lane w778).
+The scales, istft's tables and the answers' f and t are signal/window_units.mojo's, on the call's column (lanes w778, w783).
 
-Moved here by lane FW-FN1 (wave 6, 2026-12-04), unchanged, from the door's inline loops (bindings/signal_door.mojo
-`_freq_array`, `_times`, istft's time axis, firwin's cutoffs over fs / 2, cwt's per-scale taps / gain / frequency):
+Moved here by lane FW-FN1 (wave 6, 2026-12-04), unchanged, from the door's inline loops (bindings/signal_door.mojo:
+firwin's cutoffs over fs / 2, cwt's per-scale taps / gain / frequency):
 
-    sig_freq_values      numpy's rfftfreq / fftfreq of nfft points at spacing 1 / fs (the returned f)
-    sig_segment_times    scipy's segment times (first + s step) / fs - shift (the returned t)
-    sig_sample_times     istft's time axis, arange(n) / fs
     sig_firwin_cut       firwin's cutoffs over the Nyquist frequency fs / 2
     sig_cwt_plan         cwt's taps per scale (refused in scale order), the float32 gain -sqrt(scale), the frequencies
 """
-from signal.sig_math import m64, sqrt64
+from signal.sig_math import sqrt64
 from signal.sig_body import PAD_NONE
 from signal.windows import WinSpec
 from signal.design import firwin_design
@@ -232,35 +229,6 @@ def sig_istft_n_out(nperseg: Int, nseg: Int, step: Int, crop: Int) raises -> Int
     if n_out < 1:
         raise Error("ValueError: mojolearn.signal.istft: the inverse is empty after the boundary crop")
     return n_out
-
-
-def sig_freq_values(nfft: Int, keep: Int, onesided: Bool, fs: Float64) -> List[Float64]:
-    """numpy's rfftfreq (one-sided) or fftfreq (two-sided) of nfft points at spacing 1 / fs: k val with
-    val = 1 / (nfft (1 / fs)), float64 (moved unchanged from the door's `_freq_array`)."""
-    var freqs = List[Float64]()
-    var val = Float64(1) / (Float64(nfft) * (Float64(1) / fs))
-    var positive = (nfft - 1) // 2 + 1
-    for k in range(keep):  # driver-loop: over the kept frequencies
-        var j = k if (onesided or k < positive) else k - nfft
-        freqs.append(m64(Float64(j), val))
-    return freqs^
-
-
-def sig_segment_times(count: Int, first: Float64, step: Int, shift: Float64, fs: Float64) -> List[Float64]:
-    """scipy's segment times: (first + s step) / fs - shift, s = 0 .. count - 1, float64 (moved unchanged from the
-    door's `_times`)."""
-    var t = List[Float64]()
-    for s in range(count):  # driver-loop: over the segments
-        t.append((first + Float64(s * step)) / fs - shift)
-    return t^
-
-
-def sig_sample_times(count: Int, fs: Float64) -> List[Float64]:
-    """istft's time axis: arange(count) / fs, float64 (moved unchanged from the door's istft)."""
-    var tv = List[Float64]()
-    for i in range(count):  # driver-loop: scipy's time axis, arange(x.shape[0]) / fs
-        tv.append(Float64(i) / fs)
-    return tv^
 
 
 def sig_firwin_cut(cutoff: List[Float64], fs: Float64) -> List[Float64]:
