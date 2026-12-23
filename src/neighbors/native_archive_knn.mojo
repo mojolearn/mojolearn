@@ -9,11 +9,9 @@ from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, ArchiveClass, archive_count, archive_f64, archive_i64, archive_text_points, archive_text,
     archive_lower, archive_shape_saved, archive_dims, archive_ancestry, archive_mode, _archive_words_i64,
-    archive_exact, archive_rank, archive_has,
+    archive_member, archive_rank, archive_has,
 )
 from core.host_finite_scan import host_finite_status
-from core.host_archive_impl import host_archive_unique_i32
-from core.native_archive_fields import native_archive_field_index  # lane audit-roundtrip: the class-codes mark
 from neighbors.neighbors_knn_run import knn_metric_code, knn_rbc_metric_code
 
 
@@ -23,10 +21,10 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
     kind 0 nearest, 1 classifier, 2 regressor): meta (6) and p, the
     algorithm, the metric and p for that search, the weights, a nonempty
     index of the saved shape and finite, the saving class, the mode, the
-    targets, and a classifier's per-output sorted distinct labels.
-    blocks: index, y_cols (-1 for kind 0); ints: the six meta words, then
-    (kind 1) the per-output class counts and the labels in output order;
-    reals: p."""
+    targets, and a classifier's class counts, which must name its class table.
+    blocks: index, y_cols (-1 for kind 0), then (kind 1) the class table;
+    ints: the six meta words, then (kind 1) the per-output class counts;
+    reals: p, then (kind 0) the radius when saved."""
     var plan = NativeArchivePlan()
     var meta = archive_count(members, "meta", "<i8", 6, True)
     var parameter = archive_count(members, "p", "<f8", 1, True)
@@ -81,52 +79,25 @@ def native_archive_knn_plan(members: List[NativeArchiveDecoded], numpy: Bool, pr
             plan.reals.append(r)
         return plan^
     var outputs = plan.ints[5]
-    var y = archive_shape_saved(members, "y_cols", "<i4" if kind == 1 else "<f4", archive_dims(outputs, n))
-    plan.blocks[1] = y
+    if outputs < 1:
+        raise Error("saved neighbor targets must have at least one output")
+    plan.blocks[1] = archive_shape_saved(members, "y_cols", "<i4" if kind == 1 else "<f4", archive_dims(outputs, n))
     if kind == 2:
         return plan^
+    # the targets are class codes 0 .. count-1 of their output (the completing import refuses any other code, over the
+    # host's cores: cluster/neighbors_member.mojo `_present_codes`), the classes each output's table in turn
     var counts = archive_count(members, "class_counts", "<i8", outputs, True)
-    var saved_classes = archive_exact(members, "classes", "<i8")
-    if archive_rank(members[saved_classes]) != 1:
+    var classes = archive_member(members, "classes")
+    if archive_rank(members[classes]) != 1:
         raise Error("saved neighbor classes must be a one-dimensional vector")
-    var available = members[saved_classes].layout.count
-    # Element (o, j) of y_cols, read where the old loader read it from its C-order copy.
-    ref y_layout = members[y].layout
-    var row_step = 4 if y_layout.fortran else 4 * n
-    var col_step = 4 * outputs if y_layout.fortran else 4
-    var labels = List[Int]()
-    var off = 0
-    # lane audit-roundtrip: a file marked `class_codes` (a fit on class codes, core/archive_member_common.mojo
-    # `archive_mark_class_codes`) lists each output's DECLARED codes 0 .. count-1, of which the targets may use a
-    # subset (a code the fit was given and no row has): its table must be exactly 0 .. count-1 and every target a code
-    # below count. An unmarked file keeps the rule below (the table is the targets' distinct labels). One name scan
-    var coded = native_archive_field_index(members, "class_codes") >= 0
+    plan.blocks.append(classes)
+    var left = members[classes].layout.count
     for output in range(outputs):  # driver-loop: saved classifier output columns
         var count = archive_i64(members[counts], output)
-        if count < 0 or count > available - off:
+        if count < 1 or count > left:  # each count against what is left, so no sum wraps
             raise Error("neighbor class_counts does not match saved classes")
-        var unique = host_archive_unique_i32(y_layout.payload.address + output * row_step, col_step, n)
-        if coded:
-            if len(unique) > 0 and (Int(unique[0]) < 0 or Int(unique[len(unique) - 1]) >= count):
-                raise Error("saved neighbor targets are not class codes below the saved class count")
-            for i in range(count):  # driver-loop: the declared class codes
-                if archive_i64(members[saved_classes], off + i) != i:
-                    raise Error("saved neighbor classes of a class-codes file are not the codes 0 .. count-1")
-                labels.append(i)
-            plan.ints.append(count)
-            off += count
-            continue
-        if len(unique) != count:
-            raise Error("saved neighbor classes do not match distinct labels")
-        for i in range(count):  # driver-loop: sorted distinct class label metadata
-            var label = Int(unique[i])
-            if archive_i64(members[saved_classes], off + i) != label:
-                raise Error("saved neighbor classes are not the sorted unique labels")
-            labels.append(label)
         plan.ints.append(count)
-        off += count
-    if off != available:
+        left -= count
+    if left != 0:
         raise Error("neighbor class_counts does not consume saved classes")
-    for label in labels:  # small-loop(labels): the restored labels after the counts
-        plan.ints.append(label)
     return plan^
