@@ -62,3 +62,10 @@ comptime SEAM_META_ITERIMP_WRAPPED = 608
 #: distances, the nq x k float32 row numbers] (host); ints after the id [1 LocallyLinearEmbedding / 0 Isomap (the name in a
 #: refusal), kind, leaf_size, n, d, code, the bits of the float64 power, nq, k, others (1/0)]; no answer word.
 comptime SEAM_NEIGHBOR_TREE_KNN_F32 = 609
+
+# ---- spectral/seam_sparse_linalg.mojo: one operation of the entry "mojolearn.sparse.linalg.v1"
+# (spectral/sparse_linalg_fn_entry.mojo), asked by Ridge once per target of a fit with solver='lsqr' or 'sparse_cg'
+# (glm/ridge_named_run.mojo); answered by the cluster unit on every column (lane w768a).
+#: addresses [the request's addresses (Int words), its ints (Int words), its floats (float64 words), the caller's Int
+#: (assigned the RESULT handle)]; ints after the id [the operation, the three counts]; no answer word.
+comptime SEAM_SPARSE_LINALG = 610

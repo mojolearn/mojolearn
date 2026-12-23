@@ -239,38 +239,55 @@ def archive_load_minmax(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
 #
 # The member (glm/linear_member.mojo): NEW words [0] kind, [1] fit_intercept, [2] alpha; blocks COEF float32
 # targets x features, SCALARS float64 [each target's intercept, y mean], FAMILY float32 1 x features (column means),
-# and FAMILY + 1 float64 [1], a positive=True Ridge's solver_ code.
+# FAMILY + 1 float64 [1], a Ridge's solver_ code, and FAMILY + 4 float64 1 x targets, an 'lsqr' fit's n_iter_.
 #
-# A Ridge whose non-negative settings are not the class's defaults (lane w708a) carries two members more, so a loaded
-# model answers the saved one's and fits again with them: `options` <i8 (5,) [positive, solver (0 'auto', 1 'lbfgs'),
-# max_iter given (0 None), max_iter, the fit was the non-negative one (solver_ 'lbfgs')] and `tol` <f8 (1,). A file
-# without them loads with the class's defaults.
+# A Ridge whose solver settings are not the class's defaults, or that was fitted by another solver than the eigen solve
+# (lanes w708a, w768a), carries two members more, so a loaded model answers the saved one's and fits again with them:
+# `options` <i8 (5,) [positive, solver's code (`_ridge_solver_names`), max_iter given (0 None), max_iter, solver_'s code
+# (0 'eig')] and `tol` <f8 (1,); an 'lsqr' fit a third, `n_iter` <f8 (targets,). A file without them loads with the
+# class's defaults.
 comptime _RIDGE_SOLVER = MEMBER_BLOCK_FAMILY + 1  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_SOLVER
+comptime _RIDGE_N_ITER = MEMBER_BLOCK_FAMILY + 4  # glm/linear_member.mojo LINEAR_MEMBER_BLOCK_N_ITER
 comptime _RIDGE_OPTIONS = 5
 comptime _RIDGE_TOL = 1e-4  # the class's default (core/schema/linear.json)
 
 
-def _ridge_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded]) raises:
-    """The `options` and `tol` members put back as the named settings and the solver_ block; nothing for a file without
-    them. Once per load."""
+def _ridge_solver_names() -> List[String]:
+    """Ridge's solver words by their code (glm/ridge_named_run.mojo RIDGE_SOLVER_*). Once per save or load."""
+    var names: List[String] = ["auto", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg"]
+    return names^
+
+
+def _ridge_put_options(mut load: ArchiveLoad, members: List[NativeArchiveDecoded], targets: Int) raises:
+    """The `options` and `tol` members put back as the named settings and the solver_ block, and `n_iter` as n_iter_;
+    nothing for a file without them. Once per load."""
     if not archive_has(members, "options"):
         return
     var at = archive_held(members, "options", "<i8", _RIDGE_OPTIONS)
+    var names = _ridge_solver_names()
     for k in range(_RIDGE_OPTIONS):  # small-loop(the five words)
         var word = archive_i64(members[at], k)
-        if word < 0 or (word > 1 and k != 3) or (k == 3 and word < 1 and archive_i64(members[at], 2) == 1):
+        var most = len(names) - 1 if k == 1 or k == 4 else 1
+        if word < 0 or (word > most and k != 3) or (k == 3 and word < 1 and archive_i64(members[at], 2) == 1):
             raise Error("ValueError: mojolearn: the model file's options word " + String(k) + " is " + String(word)
                         + ", which no saved Ridge writes")
     load.put(String("positive"), archive_value_bool(archive_i64(members[at], 0) == 1))
-    load.put(String("solver"), archive_value_text(String("lbfgs") if archive_i64(members[at], 1) == 1 else String("auto")))
+    load.put(String("solver"), archive_value_text(names[archive_i64(members[at], 1)].copy()))
     if archive_i64(members[at], 2) == 1:
         load.put(String("max_iter"), archive_value_int(archive_i64(members[at], 3)))
     else:
         load.put(String("max_iter"), archive_value_none())
     load.put(String("tol"), archive_value_float(archive_f64(members[archive_held(members, "tol", "<f8", 1)], 0)))
-    if archive_i64(members[at], 4) == 1:
-        var code: List[Float64] = [1.0]
+    var fitted = archive_i64(members[at], 4)
+    if fitted != 0:
+        var code: List[Float64] = [Float64(fitted)]
         load.block(archive_block_f64(_RIDGE_SOLVER, code))
+    if archive_has(members, "n_iter"):
+        var steps = List[Float64]()
+        var n_iter = archive_held(members, "n_iter", "<f8", targets)
+        for t in range(targets):  # small-loop(the targets' iterations)
+            steps.append(archive_f64(members[n_iter], t))
+        load.block(archive_block_f64(_RIDGE_N_ITER, steps))
 
 
 def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
@@ -292,19 +309,30 @@ def archive_save_linear(plan: MemberPlan, record: MemberSchemaRecord, state: Int
                                       archive_word(record, 1) != 0.0, ridge, archive_word(record, 2) if ridge else 0.0)
     if ridge:
         var positive = _cd_flag(record, String("positive"))
-        var lbfgs = 1 if archive_named_value(record, String("solver")).text == "lbfgs" else 0
+        var word = archive_named_value(record, String("solver")).text.copy()
+        var names = _ridge_solver_names()
+        var solver = 0
+        for k in range(len(names)):  # small-loop(the solver words: 6)
+            if names[k] == word:
+                solver = k
         var max_iter = archive_named_value(record, String("max_iter"))
         var given = 1 if max_iter.kind != SCHEMA_VALUE_NONE else 0
         var tol = archive_named_value(record, String("tol")).number
-        var fitted = 1 if archive_f64_at(archive_block(plan, state, _RIDGE_SOLVER, est), 0, est) != 0.0 else 0
-        if positive + lbfgs + given + fitted > 0 or tol != _RIDGE_TOL:
+        var fitted = Int(archive_f64_at(archive_block(plan, state, _RIDGE_SOLVER, est), 0, est))
+        if positive + solver + given + fitted > 0 or tol != _RIDGE_TOL:
             var steps = 0
             if given == 1:
                 steps = Int(max_iter.integer) if max_iter.kind == SCHEMA_VALUE_INT else Int(max_iter.number)
-            var words: List[Int] = [positive, lbfgs, given, steps, fitted]
+            var words: List[Int] = [positive, solver, given, steps, fitted]
             var tolerance: List[Float64] = [tol]
             archive_add_named(file, archive_i64_words("options", words))
             archive_add_named(file, archive_f64_words("tol", tolerance))
+            var iterations = archive_block(plan, state, _RIDGE_N_ITER, est)
+            if iterations.rows * iterations.cols > 0:
+                var n_iter = List[Float64]()
+                for t in range(iterations.cols):  # small-loop(the targets' iterations)
+                    n_iter.append(archive_f64_at(iterations, t, est))
+                archive_add_named(file, archive_f64_words("n_iter", n_iter))
     return file^
 
 
@@ -324,7 +352,7 @@ def archive_load_linear(members: List[NativeArchiveDecoded]) raises -> ArchiveLo
     scalars.append(0.0)  # the y mean: not in the file (prediction reads the intercepts)
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     if ridge:
-        _ridge_put_options(load, members)
+        _ridge_put_options(load, members, plan.targets)
     load.fitted_shape(plan.features, plan.targets, 0)
     return load^
 

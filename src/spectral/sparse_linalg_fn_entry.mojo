@@ -6,8 +6,9 @@ the host column, True this library's GPU; spectral/function_rows_sparse_linalg.m
 core/schema/functions/sparse_linalg_solvers.json describes the fifteen public functions over the operations below.
 
 Searched before adding: no public name solved a sparse system or answered a few eigenvalues of a sparse matrix; the
-Lanczos and the LOBPCG served the spectral estimators alone (they are the bodies of eigsh and svds here), Ridge's
-solver='sparse_cg' and 'lsqr' name its closed form. The matrix-vector product is the Lanczos' (spectral/spmv_order.mojo).
+Lanczos and the LOBPCG served the spectral estimators alone (they are the bodies of eigsh and svds here). Ridge's
+solver='sparse_cg' and 'lsqr' run cg and lsqr here (glm/ridge_named_run.mojo, lane w768a). The matrix-vector product is
+the Lanczos' (spectral/spmv_order.mojo).
 
 THE OPERATIONS: 0 cg, 1 bicgstab, 2 gmres, 3 minres, 4 lsqr, 5 lsmr, 6 eigsh, 7 eigs, 8 svds, 9 bicg, 10 cgs, 11 tfqmr,
 12 qmr, 13 lgmres, 14 gcrotmk.
@@ -64,6 +65,11 @@ from spectral.krylov_short import (
 from spectral.lobpcg import LOBPCG_MAX_ITERATIONS
 from spectral.sparse_eigs_run import (
     EIGSH_NORMAL, EigsAsk, SVDS_LOBPCG, SVDS_PROPACK, eigs_run, eigsh_run, svds_run,
+)
+from spectral.sparse_linalg_request import (
+    SPARSE_SOLVE_A, SPARSE_SOLVE_ADDRESSES, SPARSE_SOLVE_ATOL, SPARSE_SOLVE_B, SPARSE_SOLVE_B_RANK, SPARSE_SOLVE_BTOL,
+    SPARSE_SOLVE_CG, SPARSE_SOLVE_COLS, SPARSE_SOLVE_CONLIM, SPARSE_SOLVE_DAMP, SPARSE_SOLVE_FLOATS, SPARSE_SOLVE_INTS,
+    SPARSE_SOLVE_LSQR, SPARSE_SOLVE_MAXITER, SPARSE_SOLVE_ROWS, SPARSE_SOLVE_RTOL,
 )
 from spectral.sparse_operand import (
     SparseOperand, sparse_largest_word, sparse_mild_exponent, sparse_operand, sparse_row_norm, sparse_scaled,
@@ -607,6 +613,14 @@ def _fields(operation: Int) -> FnResult:
 def sparse_linalg_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The entry of "mojolearn.sparse.linalg.v1" on the column DEVICE names (module note)."""
+    # an estimator's request (spectral/sparse_linalg_request.mojo) is this entry's
+    comptime assert SPARSE_SOLVE_CG == SL_OP_CG and SPARSE_SOLVE_LSQR == SL_OP_LSQR, "sparse solve operations differ"
+    comptime assert (SPARSE_SOLVE_ADDRESSES == SL_FN_ADDRESSES and SPARSE_SOLVE_INTS == SL_FN_INTS
+                     and SPARSE_SOLVE_FLOATS == SL_FN_FLOATS and SPARSE_SOLVE_A == _A_A and SPARSE_SOLVE_B == _A_B
+                     and SPARSE_SOLVE_ROWS == _Q_ROWS and SPARSE_SOLVE_COLS == _Q_COLS
+                     and SPARSE_SOLVE_B_RANK == _Q_B_RANK and SPARSE_SOLVE_MAXITER == _Q_MAXITER
+                     and SPARSE_SOLVE_RTOL == _F_RTOL and SPARSE_SOLVE_ATOL == _F_ATOL and SPARSE_SOLVE_BTOL == _F_BTOL
+                     and SPARSE_SOLVE_CONLIM == _F_CONLIM and SPARSE_SOLVE_DAMP == _F_DAMP), "sparse solve words differ"
     try:
         if (na != SL_FN_ADDRESSES or np != SL_FN_INTS or nf != SL_FN_FLOATS or not aa or not pp or not ff
                 or not result):

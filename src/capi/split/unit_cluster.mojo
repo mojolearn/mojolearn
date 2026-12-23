@@ -67,6 +67,12 @@ from spectral.host.umap_spectral_components_host import host_spectral_initialize
 from std.memory import bitcast
 from core.seam_ids_u3 import SEAM_NEIGHBOR_TREE_KNN_F32
 from cluster.neighbor_search import neighbor_tree_knn_once
+# lane w768a: one operation of this unit's sparse.linalg entry for Ridge's named solvers (seam 610,
+# spectral/seam_sparse_linalg.mojo)
+from core.seam_ids_u3 import SEAM_SPARSE_LINALG
+from core.native_call_output import NativeCallOutput
+from core.native_descriptor_call import native_descriptor_call_spans
+from spectral.sparse_linalg_fn_entry import sparse_linalg_fn_v1
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -119,6 +125,21 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             split_int(pp, np, 3), split_int(aa, na, 0), split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6),
             bitcast[DType.float64](Int64(split_int(pp, np, 7))), split_int(aa, na, 1), split_int(pp, np, 8),
             split_int(pp, np, 9), split_int(pp, np, 10) != 0, split_int(aa, na, 2), split_int(aa, na, 3))
+        return
+    # lane w768a (id 610; core/seam_ids_u3.mojo's layout): one solve of a Ridge fit that names 'lsqr' or 'sparse_cg', on
+    # this library's column
+    if seam == SEAM_SPARSE_LINALG:
+        var output = NativeCallOutput()
+        var answer = 0
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            answer = native_descriptor_call_spans(sparse_linalg_fn_v1[False], split_int(pp, np, 1),
+                split_int(aa, na, 0), split_int(pp, np, 2), split_int(aa, na, 1), split_int(pp, np, 3),
+                split_int(aa, na, 2), split_int(pp, np, 4), output)
+        else:
+            answer = native_descriptor_call_spans(sparse_linalg_fn_v1[True], split_int(pp, np, 1),
+                split_int(aa, na, 0), split_int(pp, np, 2), split_int(aa, na, 1), split_int(pp, np, 3),
+                split_int(aa, na, 2), split_int(pp, np, 4), output)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[] = answer
         return
     # audit untangle2-map G (THE COLUMN GUARD of capi/split/unit_nbr.mojo `_entry_code`): the resident fit launches
     # device kernels, so it is referenced only in a GPU build, as its caller seqmc/hmm_device.mojo is reached only there

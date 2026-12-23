@@ -1,0 +1,12 @@
+diff --git a/glm/linear_member.mojo b/glm/linear_member.mojo
+--- a/glm/linear_member.mojo
++++ b/glm/linear_member.mojo
+@@ -289,7 +289,7 @@
+     # glm/ridge_named_run.mojo's
+     var named = RIDGE_SOLVER_AUTO
+     if slot[].ridge:
+-        named = Int(fit_option(call, _FIT_OPTION_SOLVER))
++        named = RIDGE_SOLVER_AUTO  # SABOTAGE w768a-ridge-solver-word-ignored: Ridge never reads its solver's word
+         if history_asked(call, _FIT_OPTION_POSITIVE):
+             named = RIDGE_SOLVER_LBFGS
+     slot[].notices = List[Float64]()
