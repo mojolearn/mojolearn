@@ -2143,6 +2143,21 @@ def test_text_labels_go_as_one_text_buffer_with_its_byte_count():
     assert "dtype=TEXT" in line(last_call(), "array y") and "bytes=14" in line(last_call(), "array y")
 
 
+def test_text_labels_of_several_outputs_go_row_by_row_with_their_extents():
+    rows = [["b", "x"], ["a", "yy"], ["b", ""]]
+    objects = np.array(rows, dtype=object)
+    for y in (rows, tuple(map(tuple, rows)), np.array(rows), np.asfortranarray(np.array(rows)), objects, objects.T.copy().T):
+        found = rt._y_in(y)
+        assert rt._is_text_in(found) and (found.ndim, found.rows, found.cols) == (2, 3, 2), y
+    assert rt._y_in(objects).keep[1] == b"b\0x\0a\0yy\0b\0\0"
+    assert not rt._is_text_labels(np.array([[1, 2]], dtype=object))  # (numbers held as objects are no labels of text)
+    import pandas as pd
+    found = rt._y_in(pd.DataFrame(rows, columns=["u", "v"]))
+    assert rt._is_text_in(found) and (found.rows, found.cols) == (3, 2) and found.keep[1] == b"b\0x\0a\0yy\0b\0\0"
+    ml.KNeighborsClassifier(n_neighbors=1).fit(_FX, [["a", "b"], ["c", "d"]] * 3)
+    assert "dtype=TEXT" in line(last_call(), "array y") and "rank=2 shape=6x2" in line(last_call(), "array y")
+
+
 def test_fixed_width_labels_are_encoded_by_the_core():
     # lane w711 (mojolearn_text_values): NumPy's '<U' and 'S' labels are given by their cells: the same bytes as a list
     # of the same texts, whatever the step, the order of the rows or the byte order; a NUL inside a value and bytes that

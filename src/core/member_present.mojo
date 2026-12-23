@@ -307,6 +307,10 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
         answer[0] = PRESENT_LIST
         answer[1] = 1
         answer[2] = outputs
+        if len(record.labels) > 0 and record.labels[0].is_text():
+            # TEXT classes: each item's values, in the form word a one-output fit's classes_ has (below)
+            answer[3] = member_present_text_form(record)
+            answer[5] = SCHEMA_DTYPE_TEXT
         return answer^
     var read = schema_attribute_read(plan, record, state, e, which)
     if read.none:
@@ -446,7 +450,9 @@ def member_present_label_list(plan: MemberPlan, record: MemberSchemaRecord, stat
             var text = record.labels[j].text_bytes()
             if len(text) == 0:
                 text.append(UInt8(0))  # (no value: one byte of storage, as the cut writes an empty part)
-            arrays.append(ResultArray(String(j), SCHEMA_DTYPE_TEXT, 1, count, 0, text^))
+            var values = ResultArray(String(j), SCHEMA_DTYPE_TEXT, 1, count, 0, text^)
+            values.unit = member_present_text_form(record)
+            arrays.append(values^)
             continue
         var item = schema_attribute_item(plan, record, state, e, which, j)
         var k = len(item.owned)  # int64 / float64 words (the labels' or the codes'), never a view of the state

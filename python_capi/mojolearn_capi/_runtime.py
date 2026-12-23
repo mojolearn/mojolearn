@@ -1868,7 +1868,8 @@ def _is_text_labels(y):
     kind; a one-dimensional array of numpy's OBJECT dtype (an ndarray, a pandas object Series) whatever its values
     (adapters-a-owed: a value that is no str travels as MOJOLEARN_TEXT_MIXED and the core refuses it in np.unique's
     words; was: its first value decided, and an object array starting with a number met `_describe`'s own TypeError);
-    another object dtype (a pandas Categorical) by its first value. Types are read with type(), never isinstance(),
+    a two-dimensional one (the labels of several outputs) by its first value, as scikit-learn's type_of_target reads
+    it; another object dtype (a pandas Categorical) by its first value. Types are read with type(), never isinstance(),
     which reads a caller's `__class__` hook (audit cxb)."""
     dtype = getattr(y, "dtype", None)
     kind = getattr(dtype, "kind", None)
@@ -1876,7 +1877,8 @@ def _is_text_labels(y):
         return True
     if kind == "O":
         if _np is not None and issubclass(type(dtype), _np.dtype):
-            return getattr(y, "ndim", 1) == 1
+            ndim = getattr(y, "ndim", 1)
+            return ndim == 1 or (ndim == 2 and y.size > 0 and issubclass(type(y.flat[0]), str))
         return issubclass(type(next(iter(y), None)), str)  # (indexed by label: iterate, never y[0])
     return False
 
@@ -1998,6 +2000,12 @@ def _y_in(y, what="y"):
         return _laid_in(y, arr, "y")
     if _is_text_labels(y):
         return _text_in(y, what=what)
+    if (_library_of(type(y)) or "").startswith("pandas") and getattr(y, "ndim", 0) == 2 and not all(
+            _pandas_numeric(dtype) for dtype in y.dtypes):
+        # a DataFrame of text columns (the labels of several outputs): the one array pandas lays it out as
+        arr = y.to_numpy(dtype=object)
+        if _is_text_labels(arr):
+            return _text_in(arr, what=what)
     # lane caps2-adapt (item 1): a pyarrow / Polars y as the table of its ARROW pieces (the core admits it)
     return _arrow_in(y, "y") or _array_in(y, "y")
 
@@ -7173,8 +7181,9 @@ class _Estimator:
             return _NO_IN
         found = _y_in(y)
         if (_is_text_in(found) and slot.op in (OP_FIT, OP_PARTIAL_FIT)
-                and getattr(getattr(y, "dtype", None), "kind", None) == "O"):
-            # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column) say so
+                and (getattr(getattr(y, "dtype", None), "kind", None) == "O" or hasattr(y, "dtypes"))):
+            # lane w14-core item 1: a fit's text labels held as OBJECTS (an object array, a pandas object column or a
+            # DataFrame of them) say so
             # (MOJOLEARN_TEXT_OBJECTS, the array's layout); the core keeps the form and answers classes_ and predict in
             # it. A list or a '<U' / '<S' array is a fixed-width text array, as np.asarray lays it out. Fits only
             found.dtype |= TEXT_OBJECTS
@@ -7984,7 +7993,11 @@ class _Estimator:
                 return None
             if kind in (_W["PRESENT_LIST"], _W["PRESENT_OPTIONAL"]):
                 n = form[2]
-                return [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
+                items = [self._read_item(h, key, i, kind == _W["PRESENT_OPTIONAL"]) for i in range(n)]
+                if code == DTYPE_TEXT and form[3] < 0 and _np is not None:
+                    # classes_ of a fit on several outputs of object labels (word 3 is -1): each output's as objects
+                    return [_np.asarray(item, dtype=object) for item in items]
+                return items
             if kind == _W["PRESENT_TEXTS"] and form[3] != TEXT_FIXED and _np is not None:
                 # lane w14-core item 1: the core's TEXT form word (word 3): classes_ of a fit on object labels is objects
                 return _np.asarray(self._read_present(h, key, -1, kind, ext, code), dtype=object)
