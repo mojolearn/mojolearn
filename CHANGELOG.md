@@ -911,11 +911,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   integers.
 - **Goodness of fit and normality.** `stats.ks_1samp` and `stats.kstest` against a distribution named by a string
   (a callable is refused: the library never calls back), `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera` and
-  `stats.anderson` (normal, exponential, logistic and Gumbel; the interpolated p-value SciPy moves to in 1.19, with the
-  critical values beside it; `weibull_min` and a simulated null distribution are refused).
-- **Exact tests.** `stats.fisher_exact` (a table that is not 2 x 2 by 9999 random tables of a fixed seed),
+  `stats.anderson` (normal, exponential, logistic, Gumbel and three-parameter Weibull; the interpolated p-value SciPy
+  moves to in 1.19, with the critical values beside it; a simulated null distribution is refused). `stats.ks_2samp` and
+  `stats.kstest` with a second sample take `axis` 0, 1 or None, `nan_policy='omit'` and `keepdims`.
+- **Exact tests.** `stats.fisher_exact` (a table that is not 2 x 2 by 9999 random tables of a fixed seed, or every table
+  with a `PermutationMethod` that reaches all arrangements),
   `stats.barnard_exact`, `stats.boschloo_exact` (their maximum by a fixed grid and a fixed refinement, not SciPy's
-  random search) and `stats.binomtest` with its result's `proportion_ci` (also `stats.binomtest_proportion_ci`).
+  random search) and `stats.binomtest`, of numbers or arrays, with its result's `proportion_ci` (also
+  `stats.binomtest_proportion_ci`).
 - **Discrete distributions.** `pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std` and `stats` of `stats.binom`,
   `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint`, as functions and on frozen objects.
 - **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,

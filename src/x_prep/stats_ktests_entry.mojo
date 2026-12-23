@@ -168,7 +168,6 @@ comptime _COUNT_CHUNK = 1024
 comptime _MAX_W = 64
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
@@ -814,7 +813,9 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SK_AD_FIN, 1, rec, nb, n, start, critw, sigw, m, o_stat, o_p)
     # the fits SciPy's rv_continuous.fit makes refuse a NaN; the closed forms and the logistic's answer NaN
     var fitted = weibull or family == AD_GUMBEL
-    var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW) if fitted else 0
+    var nanw = 0
+    if fitted:
+        nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     if fitted:
         _refuse_if(ran.address(), nanw, "ValueError: The data contains non-finite values.")

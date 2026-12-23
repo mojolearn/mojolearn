@@ -351,8 +351,9 @@ NuSVR, BallTree / KDTree, image feature extraction. Each: a parameter or variant
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,
 nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) and the k-sample, one-sample KS, normality
-and exact tests (`functions/stats_tests.json`). Refused there in words: `anderson`'s `weibull_min` and MonteCarloMethod,
-a callable cdf, `fisher_exact` enumerating every r x c table.
+and exact tests (`functions/stats_tests.json`); audited and completed by lane w731a (weibull_min, every r x c table,
+binomtest over arrays, two-sample KS along an axis with NaNs left out). Refused there in words: a MonteCarloMethod of
+`anderson` (its null refits the family to every simulated sample) and a callable cdf (nothing calls back).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 

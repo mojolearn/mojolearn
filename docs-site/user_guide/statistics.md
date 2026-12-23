@@ -80,7 +80,8 @@ stats.binomtest(1, 5).proportion_ci(0.95)          # the Clopper-Pearson interva
 `levene` and `fligner` measure from each sample's median (`center="mean"` or `"trimmed"` for the others).
 `fisher_exact` of a table that is not 2 x 2 compares it with 9999 random tables of the same margins; they are drawn
 from a fixed seed, so a call always gives the same answer. Pass a `MonteCarloMethod` with your own `n_resamples` and
-`rng` for other draws.
+`rng` for other draws, or `PermutationMethod(n_resamples=float("inf"))` to count every table with those margins. `k`,
+`n` and `p` of `binomtest` may be arrays: one test per element of their broadcast.
 
 ## Goodness of fit and normality
 
@@ -92,8 +93,8 @@ stats.anderson([-1, 0, 1]).critical_values               # 0.374, 0.421, 0.501, 
 
 `ks_1samp` and `kstest` take the reference distribution by name (`"norm"`, `"t"`, `"chi2"`, `"f"`, `"beta"` or
 `"gamma"`) with its parameters in `args`; a function is not taken. `kstest` with a second sample is `ks_2samp`.
-`anderson` fits a normal, exponential, logistic or Gumbel distribution (`dist=`) and gives an interpolated p-value
-beside the critical values.
+`anderson` fits a normal, exponential, logistic, Gumbel or three-parameter Weibull distribution (`dist=`) and gives an
+interpolated p-value beside the critical values.
 
 ## Correlation
 
