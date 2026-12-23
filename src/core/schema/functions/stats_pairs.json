@@ -111,7 +111,7 @@
     {
       "name": "ansari",
       "python_bunch": {"name": "AnsariResult", "tuple": ["statistic", "pvalue"]},
-      "doc": "Ansari-Bradley test for equal scale parameters (scipy.stats.ansari): the sum over the first sample of the smaller of each pooled rank counted from below and from above. The p-value is exact for method='exact', and for 'auto' where both samples hold fewer than 55 values and a slice has no ties; else it is the normal approximation, corrected for ties. The samples are taken as float32 and ranked exactly, so the same bits come out on the CPU and on every GPU. 'auto' decides slice by slice; a slice that loses values to nan_policy='omit' takes the normal approximation, and 'exact' refuses it. Example: ansari([1, 4], [2, 3]) has statistic 2.0 and pvalue 1/3.",
+      "doc": "Ansari-Bradley test for equal scale parameters (scipy.stats.ansari): the sum over the first sample of the smaller of each pooled rank counted from below and from above. The p-value is exact for method='exact', and for 'auto' where both samples hold fewer than 55 values and a slice has no ties; else it is the normal approximation, corrected for ties. The samples are taken as float32 and ranked exactly, so the same bits come out on the CPU and on every GPU. 'auto' decides slice by slice, by the values nan_policy='omit' leaves. Example: ansari([1, 4], [2, 3]) has statistic 2.0 and pvalue 1/3.",
       "signature": ["x", "y", "alternative", "*", "axis", "method", "nan_policy", "keepdims", "device"],
       "entry": {"operation": 6}, "arrays": ["x", "y"],
       "params": [

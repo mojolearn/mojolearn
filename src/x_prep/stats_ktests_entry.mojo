@@ -91,7 +91,7 @@ from x_prep.stats_measures import (
 from x_prep.stats_measures_entry import (
     _Samples, _axis_form, _axis_words, _blocks, _col_stats, _copy_words, _first_array, _flag_word, _fsum_tree,
     _laid, _mint, _read_d, _refuse_if, _sample_columns, _sample_count, _samples_of, _second_array,
-    _single_plan, _sorted_lines, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
+    _single_plan, _sorted_lines, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE, _Request,
 )
 
 comptime SK_FN_ABI = "mojolearn.stats.ktests.v1"
@@ -1163,9 +1163,10 @@ def stats_ktests_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         if (na != SK_FN_ADDRESSES or np != SK_FN_INTS or nf != SK_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: stats tests entry: the request layout differs")
-        var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
-        var f = FnF64Ptr(unsafe_from_address=ff)
+        var r = _Request(aa, pp, ff)
+        var a = r.a
+        var q = r.q
+        var f = r.f
         if operation == SK_FN_KRUSKAL:
             _kruskal(a, q, result)
         elif operation == SK_FN_FRIEDMAN:

@@ -161,6 +161,19 @@ comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 # ---------------------------------------------------------------- shapes, axes and the plan of an operand
 
 
+struct _Request(Movable):
+    """The words of one call, lent for it: `a` the addresses, `q` the ints, `f` the floats. The one place where the
+    statistics entries of this directory make pointers of a request's three addresses."""
+    var a: FnIntPtr
+    var q: FnIntPtr
+    var f: FnF64Ptr
+
+    def __init__(out self, aa: Int, pp: Int, ff: Int):
+        self.a = FnIntPtr(unsafe_from_address=aa)
+        self.q = FnIntPtr(unsafe_from_address=pp)
+        self.f = FnF64Ptr(unsafe_from_address=ff)
+
+
 def _shape_text(dims: List[Int]) -> String:
     var s = String("(")
     for k in range(len(dims)):  # small-loop(the axes)
@@ -1227,25 +1240,30 @@ def _zero_position(arena: Int, marg: Int, dims: List[Int]) -> String:
     return s + ")"
 
 
-struct _Contingency(Movable):
-    """A contingency table's run: where its answers stand in the run's arena (the statistic, the p-value and the expected
-    counts, binary64; the total, float32), its size and degrees of freedom."""
-    var ran: FnProgRun
+@fieldwise_init
+struct _TableStages(Copyable, Movable):
+    """A contingency table's stages in one program: where their answers stand in its arena (the statistic, the p-value and
+    the expected counts, binary64; the total, the refusals' flags and the margins, float32), the table's size and degrees
+    of freedom."""
     var o_stat: Int
     var o_p: Int
     var o_ex: Int
     var totw: Int
+    var negw: Int
+    var zerow: Int
+    var marg: Int
     var size: Int
     var dof: Int
 
-    def __init__(out self, var ran: FnProgRun, o_stat: Int, o_p: Int, o_ex: Int, totw: Int, size: Int, dof: Int):
+
+struct _Contingency(Movable):
+    """A contingency table's own run and where its answers stand in the run's arena."""
+    var ran: FnProgRun
+    var at: _TableStages
+
+    def __init__(out self, var ran: FnProgRun, var at: _TableStages):
         self.ran = ran^
-        self.o_stat = o_stat
-        self.o_p = o_p
-        self.o_ex = o_ex
-        self.totw = totw
-        self.size = size
-        self.dof = dof
+        self.at = at^
 
 
 def _lambda_given(q: FnIntPtr, f: FnF64Ptr) -> Float64:
@@ -1268,22 +1286,25 @@ def _chi2_contingency(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_F64]
     var fields = FnResult(names^, dtypes^)
     var scalar_shape = List[Int]()
-    _copy_words(fields.alloc(0, scalar_shape), arena, c.o_stat, 2)
-    _copy_words(fields.alloc(1, scalar_shape), arena, c.o_p, 2)
-    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(c.dof)
-    _copy_words(fields.alloc(3, oa.dims), arena, c.o_ex, 2 * c.size)
+    _copy_words(fields.alloc(0, scalar_shape), arena, c.at.o_stat, 2)
+    _copy_words(fields.alloc(1, scalar_shape), arena, c.at.o_p, 2)
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=fields.alloc(2, scalar_shape))[] = Int64(c.at.dof)
+    _copy_words(fields.alloc(3, oa.dims), arena, c.at.o_ex, 2 * c.at.size)
     _ = c^  # read above
     _mint(result, fields)
 
 
-def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
-                 refuses: Bool = True) raises -> _Contingency:
-    """The run of chi2_contingency over the float32 counts at `address`, of extents `given` (lane w765: named, for
-    median_test, contingency.association and contingency.expected_freq; the same stages in the same order), with SciPy's
-    refusals of a negative count and of a zero expected count unless not `refuses` (expected_freq has neither)."""
+def _table_dims(given: List[Int]) -> List[Int]:
+    """A table's extents (a scalar is one count)."""
     var dims = given.copy()
     if len(dims) == 0:
         dims.append(1)
+    return dims^
+
+
+def _table_stages(mut prog: EncProgram, xo: Int, dims: List[Int], correction: Bool, lam: Float64) raises -> _TableStages:
+    """chi2_contingency's stages over the float32 counts at arena `xo`, of extents `dims` (at least one axis): its own
+    run's (`_contingency`), or a further part of a program that made the counts (median_test)."""
     var size = _count(dims)
     if size == 0:
         raise Error("ValueError: No data; `observed` has size 0.")
@@ -1300,9 +1321,6 @@ def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
     elif lam == -1.0:
         kind = SM_CT_MODLOG
     var yates = dof == 1 and correction
-    var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [address]
-    var xo = enc_input(prog, size, 0)
     var desc = List[Int](capacity=2 * r)
     for k in range(r):  # small-loop(the table's axes)
         desc.append(dims[k])
@@ -1328,16 +1346,29 @@ def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
     var o_ex = prog.alloc(2 * size)
     prep_program_stage(prog.program, SM_FIN_CHI2, 1, statw, dof, o_stat, o_p)
     prep_program_stage(prog.program, SM_WIDEN, size, ex, o_ex)
+    return _TableStages(o_stat, o_p, o_ex, totw, negw, zerow, marg, size, dof)
+
+
+def _contingency(address: Int, given: List[Int], correction: Bool, lam: Float64,
+                 refuses: Bool = True) raises -> _Contingency:
+    """The run of chi2_contingency over the float32 counts at `address`, of extents `given` (lane w765: named, for
+    contingency.association and contingency.expected_freq; the same stages in the same order), with SciPy's refusals of a
+    negative count and of a zero expected count unless not `refuses` (expected_freq has neither)."""
+    var dims = _table_dims(given)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [address]
+    var xo = enc_input(prog, _count(dims), 0)
+    var at = _table_stages(prog, xo, dims, correction, lam)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var arena = ran.address()
-    var total = _w32(arena, totw)
+    var total = _w32(arena, at.totw)
     if refuses:
-        _refuse_if(arena, negw, "ValueError: All values in `observed` must be nonnegative.")
-    if refuses and total == total and (total != Float32(0) or r == 1) and _w32(arena, zerow) > Float32(0):
+        _refuse_if(arena, at.negw, "ValueError: All values in `observed` must be nonnegative.")
+    if refuses and total == total and (total != Float32(0) or len(dims) == 1) and _w32(arena, at.zerow) > Float32(0):
         raise Error("ValueError: The internally computed table of expected frequencies has a zero element at "
-            + _zero_position(arena, marg, dims) + ".")
+            + _zero_position(arena, at.marg, dims) + ".")
     _ = len(owners)  # the caller's words, alive past the run
-    return _Contingency(ran^, o_stat, o_p, o_ex, totw, size, dof)
+    return _Contingency(ran^, at^)
 
 
 # ---------------------------------------------------------------- the entry
@@ -1352,9 +1383,10 @@ def stats_measures_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: stats measures entry: the request layout differs")
         if operation < 0 or operation >= SM_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown stats measures function " + String(operation))
-        var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
-        var f = FnF64Ptr(unsafe_from_address=ff)
+        var r = _Request(aa, pp, ff)
+        var a = r.a
+        var q = r.q
+        var f = r.f
         if operation == SM_FN_PEARSONR:
             _pearsonr(a, q, result)
         elif operation == SM_FN_SPEARMANR:

@@ -419,7 +419,12 @@ def test_the_calls_of_a_case_file_are_written_out_into_cases():
     assert [(e["name"], e["shape"], e["values"]) for e in case["expect"]] == [
         ("result", [2, 1], [1.0, 2.0]), ("count", [], [3])]
     assert case["refusal"] is None and no["refusal"] == "ValueError: no" and no["expect"] == []
-    for bad in (["stats.f", "w", {}, {}], ["stats.f", "w", {}, {}, {"result": 1.0}]):
+    # (audit w765b: rows that judge nothing, or whose nested lists are ragged, are refused, not written out)
+    for bad in (["stats.f", "w", {}, {}], ["stats.f", "w", {}, {}, {"result": 1.0}], ["stats.f", "w", {}, {}, {}, 0],
+                ["stats.f", "w", {}, {}, ""], ["stats.f", "w", {}, {}, {"result": 1.0}, None],
+                ["stats.f", "w", {}, {}, {"result": 1.0}, -1], ["stats.f", "w", {"a": [[1], [2, 3]]}, {}, {"result": 1.0}, 0],
+                ["stats.f", "w", {}, {}, {"result": [[1.0], [2.0, 3.0]]}, 0],
+                ["stats.f", "w", {"a": {"lists": [1]}}, {}, {"result": 1.0}, 0]):
         with pytest.raises(ValueError):
             fsf.expand_cases({"calls": [bad]})
 

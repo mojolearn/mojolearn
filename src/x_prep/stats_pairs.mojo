@@ -67,7 +67,11 @@ comptime SV_RESIDUAL = SV_BASE + 21
 comptime SV_TIE_SUM = SV_BASE + 22
 comptime SV_THEIL = SV_BASE + 23
 comptime SV_SIEGEL = SV_BASE + 24
-comptime SV_N = 25
+comptime SV_ANSARI_EXACT = SV_BASE + 25
+comptime SV_N = 26
+
+#: ansari's 'auto': the exact null for samples of fewer values than this (SciPy's rule)
+comptime SV_AB_AUTO = 55
 
 #: 64-bit words of one rank-sum record: values of the first sample, of the second, two exact sums (hi, lo each), a
 #: binary64 tie sum, the values that tie with another
@@ -180,15 +184,24 @@ def sv_sides_unit(t: Int, f: FP, q: IP):
 
 
 def sv_table_unit(t: Int, f: FP, q: IP):
-    """q = [REC, SEG, nseg, OUT]; t = 4 j + w. Sample j's count w (above, below, equal, NaN) over its segments, an
-    integer."""
-    var j = t // 4
-    var w = t - 4 * j
+    """q = [REC, SEG, nseg, k, TIES, OUT, CELLS]; t = w k + j. Sample j's count over its segments, an integer: w = 0 above
+    the median, 1 below it, 2 the NaNs. The values equal to it are counted above (TIES 1), below (TIES 0) or nowhere (TIES
+    2). The first two rows are the contingency table, written to CELLS too, in float32."""
+    var k = p(q, 3)
+    var w = t // k
+    var j = t - w * k
+    var word = 3 if w == 2 else w
+    var ties = p(q, 4)
+    var equal = (w == 0 and ties == 1) or (w == 1 and ties == 0)
     var total = 0
     for u in range(p(q, 2)):  # the segments
         if ldi(f, p(q, 1) + 3 * u) == j:
-            total += st_get64(f, p(q, 0) + 8 * u + 2 * w)
-    st_put64(f, p(q, 3) + 2 * t, total)
+            total += st_get64(f, p(q, 0) + 8 * u + 2 * word)
+            if equal:
+                total += st_get64(f, p(q, 0) + 8 * u + 4)
+    st_put64(f, p(q, 5) + 2 * t, total)
+    if w < 2:
+        f.unsafe_store(p(q, 6) + t, Float32(total))
 
 
 # ---------------------------------------------------------------- brunnermunzel
@@ -446,45 +459,55 @@ def sv_ab_step_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 1) + 2 * t, ways)
 
 
+def sv_ansari_exact_unit(t: Int, f: FP, q: IP):
+    """q = [NULL, N, TABLE, S, ALT, STAT, PV]; t = test. The exact p-value of a test of N values (NULL, its pooled values
+    and its first sample's, two integers; another count: nothing is written) from the counts of the ways to choose that
+    many scores (TABLE, S sums a row). A sum between two whole ones is rounded away from the tail."""
+    var which = p(q, 0) + 4 * t
+    if st_get64(f, which) != p(q, 1):
+        return
+    var wide = p(q, 3)
+    var row = p(q, 2) + 2 * wide * st_get64(f, which + 2)
+    var ab = _get_d(f, p(q, 5) + 2 * t)
+    var floor_ = dfloor(ab)
+    var low = dto_int(floor_)
+    var up = low if deq(floor_, ab) else low + 1
+    var total = D64_ZERO
+    var below = D64_ZERO
+    var above = D64_ZERO
+    for s in range(wide):  # the sums of the null
+        var ways = _get_d(f, row + 2 * s)
+        total = dadd(total, ways)
+        if s <= up:
+            below = dadd(below, ways)
+        if s >= low:
+            above = dadd(above, ways)
+    var alt = p(q, 4)
+    var pv = dmul(D64_TWO, ddiv(dmin(below, above), total))
+    if alt == D_TAIL_GREATER:
+        pv = ddiv(below, total)
+    elif alt == D_TAIL_LESS:
+        pv = ddiv(above, total)
+    _put_d(f, p(q, 6) + 2 * t, dmin(pv, D64_ONE))
+
+
 def sv_ansari_unit(t: Int, f: FP, q: IP):
-    """q = [REC, nb, N, OMIT, ALT, TABLE, S, nx, EXACT, STAT, PV, MISSED]; t = test. AB, the first sample's sum of the
-    smaller of each rank from below and from above, and its p-value: exact from the null's counts of nx scores (TABLE, S
-    sums a row; EXACT 0 never, 1 where no value ties and none is missing, 2 always), else normal with the tie-corrected
-    variance. A small AB speaks for a wider first sample: 'greater'. MISSED[t] = 1 where EXACT 2 meets a slice with values
-    left out (its null is another table: the entry refuses it)."""
+    """q = [REC, nb, N, OMIT, ALT, EXACT, STAT, PV, NULL]; t = test. AB, the first sample's sum of the smaller of each rank
+    from below and from above, and its normal p-value with the tie-corrected variance. A small AB speaks for a wider first
+    sample: 'greater'. NULL[t], two integers: the pooled values and the first sample's of a test whose p-value is the exact
+    one (`sv_ansari_exact_unit` writes it), 0 for no such test: EXACT 0 none, 1 those without a tie and with fewer than
+    SV_AB_AUTO values in either sample, 2 all."""
     var nb = p(q, 1)
     var r = _ranked(f, p(q, 0) + 2 * SV_RANK_REC * t * nb, nb)
     var ab = D64_NAN
     var pv = D64_NAN
     var n = r.cx + r.cy
     var alt = p(q, 4)
-    var whole = n == p(q, 2)
-    f.unsafe_store(p(q, 11) + t, Float32(1.0 if p(q, 8) == 2 and p(q, 3) != 0 and not whole else 0.0))
-    if r.cx > 0 and r.cy > 0 and (p(q, 3) != 0 or whole):
+    var null = 0
+    if r.cx > 0 and r.cy > 0 and (p(q, 3) != 0 or n == p(q, 2)):
         ab = dmul(D64_HALF, _two_word(r.h1, r.l1))
-        if whole and (p(q, 8) == 2 or (p(q, 8) == 1 and r.tied == 0)):
-            var wide = p(q, 6)
-            var row = p(q, 5) + 2 * wide * p(q, 7)
-            var floor_ = dfloor(ab)
-            var low = dto_int(floor_)
-            var up = low if deq(floor_, ab) else low + 1
-            var total = D64_ZERO
-            var below = D64_ZERO
-            var above = D64_ZERO
-            for s in range(wide):  # the sums of the null
-                var ways = _get_d(f, row + 2 * s)
-                total = dadd(total, ways)
-                if s <= up:
-                    below = dadd(below, ways)
-                if s >= low:
-                    above = dadd(above, ways)
-            if alt == D_TAIL_GREATER:
-                pv = ddiv(below, total)
-            elif alt == D_TAIL_LESS:
-                pv = ddiv(above, total)
-            else:
-                pv = dmul(D64_TWO, ddiv(dmin(below, above), total))
-            pv = dmin(pv, D64_ONE)
+        if p(q, 5) == 2 or (p(q, 5) == 1 and r.tied == 0 and r.cx < SV_AB_AUTO and r.cy < SV_AB_AUTO):
+            null = n
         else:
             var nn = dfrom_int(n)
             var fx = dfrom_int(r.cx)
@@ -505,8 +528,10 @@ def sv_ansari_unit(t: Int, f: FP, q: IP):
                 spread = ddiv(dmul(mn, dsub(dmul(dfrom_int(4), squares), dmul(nn, dmul(e, e)))),
                               dmul(dmul(dfrom_int(16), nn), n1))
             pv = d_normal_p(ddiv(dsub(mean, ab), dsqrt(spread)), alt)
-    _put_d(f, p(q, 9) + 2 * t, ab)
-    _put_d(f, p(q, 10) + 2 * t, pv)
+    _put_d(f, p(q, 6) + 2 * t, ab)
+    _put_d(f, p(q, 7) + 2 * t, pv)
+    st_put64(f, p(q, 8) + 4 * t, null)
+    st_put64(f, p(q, 8) + 4 * t + 2, r.cx)
 
 
 # ---------------------------------------------------------------- sums over pairs: linregress, pointbiserialr
@@ -878,3 +903,5 @@ def run_sv_unit[OP: Int](t: Int, f: FP, q: IP):
         sv_siegel_unit(t, f, q)
     elif OP == SV_COUNT_MISSING:
         sv_count_missing_unit(t, f, q)
+    elif OP == SV_ANSARI_EXACT:
+        sv_ansari_exact_unit(t, f, q)

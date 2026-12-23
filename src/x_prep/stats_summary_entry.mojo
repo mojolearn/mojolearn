@@ -55,7 +55,7 @@ from x_prep.stats_ktests_entry import _centres, _cut_check, _fill, _nan64
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
 from x_prep.stats_measures_entry import (
     _axis_form, _axis_set, _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _mint, _refuse_if, _second_array,
-    _single_plan, _sorted_lines, _w32, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
+    _single_plan, _sorted_lines, _w32, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE, _Request,
 )
 from x_prep.stats_summary import (
     SU_BASE, SU_BLOCK, SU_BIASED, SU_COUNT, SU_DIR_FIN, SU_DIR_NORM, SU_DIR_SUM, SU_FISHER, SU_FORM, SU_HIGH, SU_HIGH_OPEN,
@@ -536,8 +536,10 @@ struct _TwoPlans(Movable):
         self.y = y^
 
 
-def _two_plans(a: FnIntPtr, q: FnIntPtr, xd: List[Int], yd: List[Int], who: String) raises -> _TwoPlans:
-    """The plans of samples of extents xd and yd; `who` the refusal of shapes that do not broadcast."""
+def _two_plans(a: FnIntPtr, q: FnIntPtr, xd: List[Int], yd: List[Int], who: String,
+               of_second: Bool = False) raises -> _TwoPlans:
+    """The plans of samples of extents xd and yd; `who` the refusal of shapes that do not broadcast. The axis names one of
+    the longer shape's axes, or (`of_second`) one of the second sample's own."""
     if _axis_form(q) == _AXIS_NONE:
         var every: List[Bool] = [True]
         var ones = max(len(xd), len(yd))
@@ -545,7 +547,15 @@ def _two_plans(a: FnIntPtr, q: FnIntPtr, xd: List[Int], yd: List[Int], who: Stri
         var fy: List[Int] = [_count(yd)]
         return _TwoPlans(_plan_of(fx, every, ones), _plan_of(fy, every, ones))
     var rank = max(len(xd), len(yd), 1)
-    var red = _axis_set(a, q, rank)
+    var red: List[Bool]
+    if of_second:
+        # (the axes the first sample has in front of the second's are kept)
+        var own = _axis_set(a, q, max(len(yd), 1))
+        red = List[Bool](length=rank - len(own), fill=False)
+        for k in range(len(own)):  # small-loop(the axes)
+            red.append(own[k])
+    else:
+        red = _axis_set(a, q, rank)
     var pair: List[List[Int]] = [_aligned(xd, rank), _aligned(yd, rank)]
     var tx = _broadcast(pair, red, who)
     var ty = tx.copy()
@@ -563,7 +573,7 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     var own = operation == SU_FN_GZSCORE
     var sa = _first_array(a, q)
     var ca = _first_array(a, q) if own else _second_array(a, q)
-    var two = _two_plans(a, q, sa.dims, ca.dims, "operands could not be broadcast together")
+    var two = _two_plans(a, q, sa.dims, ca.dims, "operands could not be broadcast together", True)
     var ps = two.x.copy()
     var pc = two.y.copy()
     var shape = ps.tgt.copy()
@@ -674,6 +684,7 @@ def _sorted_centre(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var start = r.prog.work(2 * d)
     var at = r.prog.work(d)
     var scale = D64_ONE
+    var nanw = -1
     if trimmed:
         var seg = _sorted_lines(r.prog, x, n, d, start)
         var cut: List[D64] = [dw(f[_F_POWER])]
@@ -686,6 +697,15 @@ def _sorted_centre(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         scale = dw(_MAD_NORMAL if q[_Q_SCALE_FORM] == 2 else f[_F_SCALE])
         var centres = _centres(r.prog, xo, xa.dims, pl, x, q[_Q_CENTRE], 0)
         var far = r.prog.work(d * n)
+        if policy == _NP_RAISE:
+            # (counted among the values: a distance from an infinite centre is NaN without one of them being)
+            r.x = x
+            r.d = d
+            r.n = n
+            r.nb = _blocks_of(n)
+            r.put(List[D64]())
+            var sums = r.fold(SUT_SUM)
+            nanw = r.count(sums, 1)
         prep_program_stage(r.prog.program, SK_ABSDEV, d * n, x, n, far, 1, n, 0, 0, centres)
         var seg = _sorted_lines(r.prog, far, n, d, start)
         prep_program_stage(r.prog.program, SP_ORDER_QUANTILE, d, seg, n, start, d, 0, ORDER_MEDIAN | ORDER_OMIT_NAN, at)
@@ -693,7 +713,8 @@ def _sorted_centre(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     var dst = r.prog.alloc(2 * d)
     prep_program_stage(r.prog.program, SU_WIDEN_LINE, d, at, start, n, 1 if policy == _NP_OMIT else 0,
                        _words(r.prog, by), dst)
-    var nanw = _flag_word(r.prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
+    if policy == _NP_RAISE and trimmed:
+        nanw = _flag_word(r.prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
     var ran = r.run()
     var arena = ran.address()
     if nanw >= 0:
@@ -865,9 +886,10 @@ def stats_summary_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         if (na != SU_FN_ADDRESSES or np != SU_FN_INTS or nf != SU_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: stats summary entry: the request layout differs")
-        var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
-        var f = FnF64Ptr(unsafe_from_address=ff)
+        var r = _Request(aa, pp, ff)
+        var a = r.a
+        var q = r.q
+        var f = r.f
         if operation == SU_FN_GMEAN or operation == SU_FN_HMEAN or operation == SU_FN_PMEAN:
             _weighted_mean(operation, a, q, f, result)
         elif operation >= SU_FN_TMEAN and operation <= SU_FN_TMAX:

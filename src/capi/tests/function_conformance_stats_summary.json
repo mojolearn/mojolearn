@@ -67,6 +67,7 @@
     ["stats.zmap", "by hand: 1, 2, 3 have mean 2 and variance 2 / 3: 0 and 3 sqrt(3 / 2)", {"scores": [2, 5], "compare": [1, 2, 3]}, {}, {"result": [0.0, 3.6742346141747673]}, 1e-14],
     ["stats.zmap", "by row with ddof 1: rows [0, 2] and [2, 6]: means 1 and 4, deviations sqrt(2) and 2 sqrt(2)", {"scores": [[1, 3], [0, 4]], "compare": [[0, 2], [2, 6]]}, {"axis": 1, "ddof": 1}, {"result": [[0.0, 1.4142135623730951], [-1.4142135623730951, 0.0]]}, 1e-15],
     ["stats.zmap", "one compare column for two score columns, a NaN of compare left out", {"scores": [[1, 3]], "compare": [[0], [2], ["nan"]]}, {"nan_policy": "omit"}, {"result": [[0.0, 2.0]]}, 1e-15],
+    ["stats.zmap", "axis names compare's own axis: 1 and 3 have mean 2 and deviation 1, for every row of the scores", {"scores": [[1, 3], [3, 1]], "compare": [1, 3]}, {}, {"result": [[-1.0, 1.0], [1.0, -1.0]]}, 1e-15],
     ["stats.mode", "2 stands three times", {"a": [3, 2, 1, 2, 3, 2]}, {}, {"mode": 2.0, "count": 3}, 0],
     ["stats.mode", "the smallest of two equally common values, by row", {"a": [[4, 1, 4, 1], [5, 6, 7, 5]]}, {"axis": 1}, {"mode": [1.0, 5.0], "count": [2, 2]}, 0],
     ["stats.mode", "the NaNs of a slice are one value: two of them outnumber 1 and 2", {"a": [1, "nan", 2, "nan"]}, {}, {"mode": "nan", "count": 2}, 0],

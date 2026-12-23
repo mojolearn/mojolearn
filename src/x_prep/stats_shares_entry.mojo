@@ -48,7 +48,7 @@ from x_prep.stats_ktests_entry import _fill, _group_starts, _nan64, _pool_size, 
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
 from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _lambda_given, _mint, _read_d, _second_array, _single_plan,
-    _sorted_lines, _w32, _words, _NP_OMIT, _NP_RAISE,
+    _sorted_lines, _w32, _words, _NP_OMIT, _NP_RAISE, _Request,
 )
 from x_prep.stats_shares import (
     SW_CUM, SW_CUM_SUM, SW_DISTANCE, SW_FORM, SW_GAPS, SW_GAPS_SQUARED, SW_PERCENTILE, SW_REC, SW_SPACING, SW_SPACING_FIN,
@@ -464,9 +464,10 @@ def stats_shares_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         if (na != SW_FN_ADDRESSES or np != SW_FN_INTS or nf != SW_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: stats shares entry: the request layout differs")
-        var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
-        var f = FnF64Ptr(unsafe_from_address=ff)
+        var r = _Request(aa, pp, ff)
+        var a = r.a
+        var q = r.q
+        var f = r.f
         if operation == SW_FN_CHISQUARE or operation == SW_FN_POWER_DIVERGENCE:
             _power_divergence(operation, a, q, f, result)
         elif operation == SW_FN_COMBINE_PVALUES:

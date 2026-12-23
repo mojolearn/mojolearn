@@ -31,9 +31,9 @@ THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in it
 
 NO SEED: nothing here draws. ansari's exact null counts every choice of the first sample's scores, one stage a score.
 
-THE GPU PATH. One x_prep program a call on this library's x_prep transport (median_test two: its table, then
-chi2_contingency's run over that table's 2 k counts), every loop over the data in its units. The host reads summed flags
-and the answers, and of median_test's k samples their counts.
+THE GPU PATH. One x_prep program a call on this library's x_prep transport (median_test's ends in chi2_contingency's
+stages over the table it made), every loop over the data in its units. The host reads summed flags and the answers, and of
+median_test's k samples their counts.
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
@@ -56,10 +56,11 @@ from x_prep.stats_ktests_entry import _fill, _group_starts, _nan64, _pool_size, 
 from x_prep.stats_measures import SM_FLAG_INT_BELOW, SM_WIDEN
 from x_prep.stats_measures_entry import (
     _axis_form, _contingency, _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _lambda_given, _mint, _read_d,
-    _sample_count, _samples_of, _second_array, _single_plan, _sorted_lines, _w32, _words, _NP_OMIT, _NP_RAISE,
+    _sample_count, _samples_of, _second_array, _single_plan, _sorted_lines, _table_stages, _w32, _words, _NP_OMIT,
+    _NP_RAISE, _Request,
 )
 from x_prep.stats_pairs import (
-    SV_AB_START, SV_AB_STEP, SV_ANSARI, SV_ANSARI_SUM, SV_BRUNNER, SV_COUNT_MISSING, SV_LINREGRESS, SV_MOOD, SV_MOOD_SUM,
+    SV_AB_AUTO, SV_AB_START, SV_AB_STEP, SV_ANSARI, SV_ANSARI_EXACT, SV_ANSARI_SUM, SV_BRUNNER, SV_COUNT_MISSING, SV_LINREGRESS, SV_MOOD, SV_MOOD_SUM,
     SV_PAIR_CROSS, SV_PAIR_MASK, SV_PAIR_MEAN, SV_PAIR_REC, SV_PAIR_SUM, SV_PLACEMENTS, SV_PLACE_REC, SV_POINTBISERIAL,
     SV_QUANTILE, SV_RANK_REC, SV_RESIDUAL, SV_SIDES, SV_SIEGEL, SV_SLOPE_PAIRS, SV_SLOPE_ROWS, SV_T_STATS, SV_TABLE,
     SV_THEIL, SV_TIE_SUM,
@@ -98,18 +99,12 @@ comptime _Q_THIRD = 34
 comptime _F_LEVEL = 1
 comptime _F_PROB = 2
 
-comptime _TIES_ABOVE = 1
-comptime _TIES_IGNORE = 2
-#: ansari: the sample size below which 'auto' takes the exact null (SciPy's rule), the most values it is counted for (the
-#: count of choices stays below the largest binary64 number) and the most cells of its table
-comptime _AB_AUTO = 55
+#: ansari: the most values the exact null is counted for (the count of choices stays below the largest binary64 number)
+#: and the most cells of its table
 comptime _AB_VALUES = 1000
 comptime _AB_CELLS = 4194304
 #: the most slopes a call may sort
 comptime _MAX_SLOPES = 268435456
-
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 # ---------------------------------------------------------------- shared pieces
@@ -261,33 +256,28 @@ def _median_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var segw = prog.put_ints(seg)
     var rec = prog.work(8 * nseg)
     prep_program_stage(prog.program, SV_SIDES, nseg, pool, segw, middle, rec)
-    var o = prog.alloc(8 * k)
-    prep_program_stage(prog.program, SV_TABLE, 4 * k, rec, segw, nseg, o)
+    var o = prog.alloc(6 * k)
+    var cells = prog.work(2 * k)
+    prep_program_stage(prog.program, SV_TABLE, 3 * k, rec, segw, nseg, k, q[_Q_WORD], o, cells)
+    var extents: List[Int] = [2, k]
+    var at = _table_stages(prog, cells, extents, q[_Q_CORRECTION] != 0, _lambda_given(q, f))
     var ran = fn_prog_run(fn_select_plan().route, prog, s.addrs)
     var arena = ran.address()
     var median = dv(_read_d(arena, o_median))
-    var counts = List[Int](capacity=4 * k)
-    for i in range(4 * k):  # driver-loop: over the samples' four counts (the table's structure)
-        counts.append(Int(_read_d(arena, o + 2 * i)))
-    _ = ran^  # read above
     var names: List[String] = [String("statistic"), String("pvalue"), String("median"), String("table")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_I64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
-    var table = List[Float32](length=2 * k, fill=0.0)
     var above = 0
     var below = 0
     var missing = 0
     var empty = -1
-    var ties = q[_Q_WORD]
     for j in range(k):  # driver-loop: over the samples (the table's columns)
-        var up = counts[4 * j] + (counts[4 * j + 2] if ties == _TIES_ABOVE else 0)
-        var down = counts[4 * j + 1] + (counts[4 * j + 2] if ties != _TIES_ABOVE and ties != _TIES_IGNORE else 0)
-        table[j] = Float32(up)
-        table[k + j] = Float32(down)
+        var up = Int(_read_d(arena, o + 2 * j))
+        var down = Int(_read_d(arena, o + 2 * (k + j)))
         above += up
         below += down
-        missing += counts[4 * j + 3]
+        missing += Int(_read_d(arena, o + 2 * (2 * k + j)))
         if up + down == 0 and empty < 0:
             empty = j
     var policy = q[_Q_NAN_POLICY]
@@ -303,17 +293,13 @@ def _median_test(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     if empty >= 0:
         raise Error("ValueError: All values in sample " + String(empty + 1) + " are equal to the grand median ("
                     + String(median) + "), so they are ignored, resulting in an empty sample.")
-    var extents: List[Int] = [2, k]
-    var c = _contingency(Int(table.unsafe_ptr()), extents, q[_Q_CORRECTION] != 0, _lambda_given(q, f))
-    var got = c.ran.address()
-    _copy_words(fields.alloc(0, scalar), got, c.o_stat, 2)
-    _copy_words(fields.alloc(1, scalar), got, c.o_p, 2)
-    _F64P(unsafe_from_address=fields.alloc(2, scalar))[] = median
-    var dst = _I64P(unsafe_from_address=fields.alloc(3, extents))
-    for i in range(2 * k):  # driver-loop: over the table's cells
-        dst[i] = Int64(Int(table[i]))
-    _ = c^  # read above
-    _ = len(table)  # the run's input, alive past it
+    # (every row and column of the table counts something now: no expected count is 0)
+    _copy_words(fields.alloc(0, scalar), arena, at.o_stat, 2)
+    _copy_words(fields.alloc(1, scalar), arena, at.o_p, 2)
+    _copy_words(fields.alloc(2, scalar), arena, o_median, 2)
+    _copy_words(fields.alloc(3, extents), arena, o, 4 * k)
+    _ = ran^  # read above
+    _ = len(s.addrs)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
@@ -376,19 +362,24 @@ def _brunnermunzel(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
-def _ab_table(mut prog: EncProgram, nx: Int, n: Int, sums: Int) -> Int:
-    """The exact null of Ansari and Bradley's statistic: for k = 0 .. nx, the ways to choose k of the n scores 1, 2, ..,
-    2, 1 with each sum below `sums` ((nx + 1) x sums binary64 words), one stage a score between two tables."""
+def _ab_exact(mut prog: EncProgram, nx: Int, n: Int, sums: Int, every: Bool, d: Int, null: Int, alt: Int, o_stat: Int,
+              o_p: Int):
+    """The exact p-values of Ansari and Bradley's statistic. The table: for k = 0 .. nx, the ways to choose k of the scores
+    with each sum below `sums` ((nx + 1) x sums binary64 words), one stage a score between two tables. The scores 1, 2, ..,
+    2, 1 are taken in the order 1, 1, 2, 2, 3, ..: the first m of them are the scores of m pooled values, so the table
+    after m stages is the null of a test that keeps m values, read there by the tests that do (`every`: any m may be some
+    test's; else only n is)."""
     var cells = (nx + 1) * sums
     var old = prog.work(2 * cells)
     var new = prog.work(2 * cells)
     prep_program_stage(prog.program, SV_AB_START, cells, old)
     for i in range(n):  # driver-loop: over the scores (one stage each)
-        prep_program_stage(prog.program, SV_AB_STEP, cells, old, new, sums, min(i + 1, n - i))
+        prep_program_stage(prog.program, SV_AB_STEP, cells, old, new, sums, i // 2 + 1)
         var held = old
         old = new
         new = held
-    return old
+        if i + 1 == n or (every and i > 0):
+            prep_program_stage(prog.program, SV_ANSARI_EXACT, d, null, i + 1, old, sums, alt, o_stat, o_p)
 
 
 def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
@@ -412,20 +403,24 @@ def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _ = _pool_size(sizes, "ansari" if ansari else "mood")
     var policy = q[_Q_NAN_POLICY]
     var omit = 1 if policy == _NP_OMIT else 0
-    # the exact null: always, or where both samples are small and nothing ties
+    # the exact null: always, or where both samples (of what 'omit' leaves) are small and nothing ties
     var exact = 0
     var sums = 1
+    var most_x = nx
+    var most = n
     if ansari:
         var method = q[_Q_METHOD]
         if method == 2:
             exact = 2
-        elif method == 0 and nx < _AB_AUTO and ny < _AB_AUTO:
+        elif method == 0 and (omit != 0 or (nx < SV_AB_AUTO and ny < SV_AB_AUTO)):
             exact = 1
+            most_x = min(nx, SV_AB_AUTO - 1)
+            most = most_x + min(ny, SV_AB_AUTO - 1)
         if exact != 0:
-            # one past the largest sum: the nx scores of the middle
-            for i in range(min(nx, _AB_VALUES)):  # small-loop(the scores from the middle out)
-                sums += (n + 1) // 2 - i // 2 if (n & 1) == 0 else (n + 1) // 2 - (i + 1) // 2
-            if n > _AB_VALUES or (nx + 1) * sums > _AB_CELLS:
+            # one past the largest sum: the most_x scores of the middle
+            for i in range(min(most_x, _AB_VALUES)):  # small-loop(the scores from the middle out)
+                sums += (most + 1) // 2 - i // 2 if (most & 1) == 0 else (most + 1) // 2 - (i + 1) // 2
+            if most > _AB_VALUES or (most_x + 1) * sums > _AB_CELLS:
                 raise Error("ValueError: ansari: method='exact' counts at most " + String(_AB_VALUES) + " values and "
                             + String(_AB_CELLS) + " table cells, got " + String(n) + " values; use method='asymptotic'")
     var prog = EncProgram(xprep_r3("work"))
@@ -443,12 +438,11 @@ def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var rec = prog.work(2 * SV_RANK_REC * d * nb)
     prep_program_stage(prog.program, SV_ANSARI_SUM if ansari else SV_MOOD_SUM, d * nb, pool, n, pairs, start, nx, nb, rec)
     var o = prog.alloc(4 * d)
-    var missed = -1
     if ansari:
-        var table = _ab_table(prog, nx, n, sums) if exact != 0 else 0
-        var fl = prog.work(d)
-        prep_program_stage(prog.program, SV_ANSARI, d, rec, nb, n, omit, q[_Q_ALT], table, sums, nx, exact, o, o + 2 * d, fl)
-        missed = _fsum_tree(prog, fl, d)
+        var null = prog.work(4 * d)
+        prep_program_stage(prog.program, SV_ANSARI, d, rec, nb, n, omit, q[_Q_ALT], exact, o, o + 2 * d, null)
+        if exact != 0:
+            _ab_exact(prog, most_x, most, sums, omit != 0, d, null, q[_Q_ALT], o, o + 2 * d)
     else:
         prep_program_stage(prog.program, SV_MOOD, d, rec, nb, n, omit, q[_Q_ALT], o, o + 2 * d)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
@@ -456,9 +450,6 @@ def _rank_test(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var arena = ran.address()
     if policy == _NP_RAISE:
         _raise_nan(arena, nanw)
-    if missed >= 0 and _w32(arena, missed) > Float32(0):
-        raise Error("NotImplementedError: ansari: method='exact' with values left out by nan_policy='omit' is not "
-                    + "supported; leave them out of x and y, or use method='asymptotic'")
     _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
     _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
     _ = ran^  # read above
@@ -646,7 +637,7 @@ def _expected_freq(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var c = _contingency(a[0], oa.dims, False, 1.0, False)
     var names: List[String] = [String("result")]
     var fields = _fields_of(names^)
-    _copy_words(fields.alloc(0, oa.dims), c.ran.address(), c.o_ex, 2 * c.size)
+    _copy_words(fields.alloc(0, oa.dims), c.ran.address(), c.at.o_ex, 2 * c.at.size)
     _ = c^  # read above
     _mint(result, fields)
 
@@ -659,7 +650,7 @@ def _association(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         raise Error("ValueError: method only accepts 2d arrays")
     var c = _contingency(a[0], oa.dims, q[_Q_CORRECTION] != 0, _lambda_given(q, f))
     var arena = c.ran.address()
-    var phi2 = ddiv(_read_d(arena, c.o_stat), dfrom_f32(_w32(arena, c.totw)))
+    var phi2 = ddiv(_read_d(arena, c.at.o_stat), dfrom_f32(_w32(arena, c.at.totw)))
     _ = c^  # read above
     var rows = oa.dims[0] - 1
     var cols = oa.dims[1] - 1
@@ -673,7 +664,7 @@ def _association(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("result")]
     var fields = _fields_of(names^)
     var scalar = List[Int]()
-    _F64P(unsafe_from_address=fields.alloc(0, scalar))[] = dv(dsqrt(ddiv(phi2, by)))
+    _fill(fields.alloc(0, scalar), 1, dv(dsqrt(ddiv(phi2, by))))
     _mint(result, fields)
 
 
@@ -687,9 +678,10 @@ def stats_pairs_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
         if (na != SV_FN_ADDRESSES or np != SV_FN_INTS or nf != SV_FN_FLOATS or not aa or not pp or not ff
                 or not result):
             raise Error("RuntimeError: stats pairs entry: the request layout differs")
-        var a = FnIntPtr(unsafe_from_address=aa)
-        var q = FnIntPtr(unsafe_from_address=pp)
-        var f = FnF64Ptr(unsafe_from_address=ff)
+        var r = _Request(aa, pp, ff)
+        var a = r.a
+        var q = r.q
+        var f = r.f
         if operation == SV_FN_T_STATS:
             _ttest_from_stats(a, q, result)
         elif operation == SV_FN_QUANTILE_TEST:

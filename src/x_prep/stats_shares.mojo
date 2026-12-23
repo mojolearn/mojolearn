@@ -194,11 +194,13 @@ def _share[TERM: Int](t: Int, f: FP, q: IP):
             var e = dsub(x, y)
             s1 = dadd(s1, ddiv(dmul(e, e), y))
         elif TERM == SWT_LOG:
-            if not deq(x, D64_ZERO):
-                s1 = dadd(s1, dmul(D64_TWO, dmul(x, _ln(ddiv(x, y)))))
+            var ratio = ddiv(x, y)  # (0 log 0 is 0; 0 observed of 0 expected has no ratio: NaN)
+            if not deq(x, D64_ZERO) or disnan(ratio):
+                s1 = dadd(s1, dmul(D64_TWO, dmul(x, _ln(ratio))))
         elif TERM == SWT_MODLOG:
-            if not deq(y, D64_ZERO):
-                s1 = dadd(s1, dmul(D64_TWO, dmul(y, _ln(ddiv(y, x)))))
+            var ratio = ddiv(y, x)
+            if not deq(y, D64_ZERO) or disnan(ratio):
+                s1 = dadd(s1, dmul(D64_TWO, dmul(y, _ln(ratio))))
         elif TERM == SWT_POWER:
             var ratio = dpow(ddiv(x, y), lam)
             s1 = dadd(s1, ddiv(dmul(x, dsub(ratio, D64_ONE)), scale))

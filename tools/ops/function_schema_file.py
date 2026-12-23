@@ -269,12 +269,14 @@ def _nested(data):
     """(shape, the elements in C order) of a number or of nested lists of numbers of one length an axis."""
     if not isinstance(data, list):
         return [], [data]
-    shape, flat = [len(data)], []
-    for item in data:
-        inner, words = _nested(item)
-        shape = [len(data)] + inner
+    inner, flat = [], []
+    for k, item in enumerate(data):
+        shape, words = _nested(item)
+        if k and shape != inner:
+            raise ValueError("a nested list has rows of shapes %r and %r" % (inner, shape))
+        inner = shape
         flat += words
-    return shape, flat
+    return [len(data)] + inner, flat
 
 
 def _call_array(key, data):
@@ -297,12 +299,19 @@ def _call_value(key, value):
 
 
 def _call_case(row):
-    """One row of a file's "calls" as a case (`expand_cases`); None for a malformed one."""
+    """One row of a file's "calls" as a case (`expand_cases`); None for a malformed one: a wrong count or kind of parts, no
+    answer at all (a case that judges nothing), an empty refusal, a tolerance that is no number of at least 0. A ragged
+    nested list raises ValueError."""
     if not isinstance(row, list) or len(row) not in (5, 6) or not isinstance(row[2], dict) \
-            or not isinstance(row[3], dict) or isinstance(row[4], str) != (len(row) == 5):
+            or not isinstance(row[3], dict) or not row[4] \
+            or not isinstance(row[4], str if len(row) == 5 else dict):
+        return None
+    if len(row) == 6 and (isinstance(row[5], bool) or not isinstance(row[5], (int, float)) or not row[5] >= 0):
         return None
     arrays = []
     for key, data in row[2].items():
+        if isinstance(data, dict) and (set(data) != {"list"} or not isinstance(data["list"], list)):
+            return None
         items = data["list"] if isinstance(data, dict) else [data]
         arrays += [_call_array(key, item) for item in items]
     expect = []
@@ -341,7 +350,11 @@ def expand_cases(doc, problems=None):
     found = [] if problems is None else problems
     cases = []
     for row in doc.get("calls") or []:
-        case = _call_case(row)
+        try:
+            case = _call_case(row)
+        except ValueError as problem:
+            found.append("calls: %s (%s): %s" % (row[0], row[1], problem))
+            continue
         if case is None:
             found.append("calls: a row is [function, why, arrays, values, answers, tolerance] or [function, why, arrays, "
                          "values, refusal]: %s" % (row[0] if isinstance(row, list) and row else row))

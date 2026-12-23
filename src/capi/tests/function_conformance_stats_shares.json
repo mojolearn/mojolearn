@@ -9,6 +9,7 @@
     ["stats.chisquare", "the same with sum_check=False: 25 / 15 + 16 / 16", {"f_obs": [10, 20], "f_exp": [15, 16]}, {"sum_check": false}, {"statistic": 2.6666666666666665}, 1e-14],
     ["stats.power_divergence", "by hand, Neyman (lambda -2): sum e^2 / o - o = 30 + 0 - 50 / 3 = 40 / 3, p = exp(-20 / 3)", {"f_obs": [10, 20, 30]}, {"lambda_": "neyman"}, {"statistic": 13.333333333333334, "pvalue": 0.00127263380134}, 1e-12],
     ["stats.power_divergence", "by hand, the G-test: 2 (log(1/2) + 3 log(3/2))", {"f_obs": [1, 3]}, {"lambda_": "log-likelihood"}, {"statistic": 1.0464962875290957}, 1e-14],
+    ["stats.power_divergence", "the G-test of none observed where none is expected: 0 log(0 / 0) has no value", {"f_obs": [0, 2], "f_exp": [0, 2]}, {"lambda_": "log-likelihood"}, {"statistic": "nan", "pvalue": "nan"}, 0],
     ["stats.power_divergence", "None is Pearson's, along axis 1: (100 + 100) / 20", {"f_obs": [[10, 20, 30]]}, {"axis": 1}, {"statistic": [10.0], "pvalue": [0.006737946999085467]}, 1e-14],
     ["stats.combine_pvalues", "by hand, Fisher: x = -4 log(0.1), 4 degrees of freedom: exp(-x / 2) (1 + x / 2) = 0.01 (1 + 2 log 10)", {"pvalues": [0.1, 0.1]}, {}, {"statistic": 9.210340371976182, "pvalue": 0.05605170185988091}, 1e-14],
     ["stats.combine_pvalues", "by hand, Pearson: 4 log(1/2); 1 - (1 + 2 log 2) / 4", {"pvalues": [0.5, 0.5]}, {"method": "pearson"}, {"statistic": -2.772588722239781, "pvalue": 0.40342640972002736}, 1e-14],
