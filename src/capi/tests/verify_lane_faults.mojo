@@ -175,7 +175,7 @@ def test_default_twice() raises:
         "default.search.randomized", "default.fit.kmeans", "default.fit.gradient-boosting",
         "default.fit.survival-forest",
         # lane w714, whole programs of unseeded layers and Session draws: core/sabotage/c_seed_none_model_entropy.patch
-        # moves the layers' and w710_seed_none_sampler_entropy.patch the Session's
+        # moves the layers', autograd/sabotage/w714_session_draws_stand_still.patch the Session's
         "default.layers.cnn", "default.layers.graph", "default.layers.embedding", "default.session.dropout",
         "default.session.draws", "default.session.scan"]
     for i in range(len(names)):  # small-loop(the lanes, one run each and one again)
@@ -397,6 +397,8 @@ def test_nn_init_functions() raises:
     _matched("default.session.dropout.stated")
     _matched("default.session.draws.stated")
     _matched("default.session.scan.stated")
+    # lane w714a (arms w714a_load_state_forgets_draws and w714_session_draws_stand_still: WRONG)
+    _matched("default.session.resume")
     # lane w682c / audit w682d, THE WRITE-BACK (arm w682c_write_back_last_slice_dropped: the four written-back lanes
     # move; the C-order twin and the two refusal lanes keep their cells)
     _matched("identity.nn-init.constant.column-major-rank3")

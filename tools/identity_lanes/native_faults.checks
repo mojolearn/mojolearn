@@ -1511,9 +1511,13 @@ checks/native_tests/nn_init_check.mojo	core/sabotage/w710a_default_stream_stands
 checks/native_tests/nn_cnn_member_check.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
 # w714-session-draws-stand-still: autograd/session_op_admit.mojo SessionArgs.draw_words / draw_key leave the Session's
 # count where it was, so every random operation with no seed and no counter takes draw 0; default.session.dropout,
-# .draws and .scan WRONG (two masks equal), session_admit_check test_unseeded_draws_advance FAILS
+# .draws and .scan WRONG (two masks equal) and .resume WRONG, session_admit_check test_unseeded_draws_advance FAILS
 capi/tests/verify_lane_faults.mojo	autograd/sabotage/w714_session_draws_stand_still.patch	# column: cpu
 checks/native_tests/session_admit_check.mojo	autograd/sabotage/w714_session_draws_stand_still.patch	# column: cpu
+# w714a-load-state-forgets-draws: autograd/model_checkpoint.mojo ops_load_state sets the loading Session's count of
+# unseeded draws to 0; default.session.resume WRONG, training_autograd_save_resume's session case 0 FAILS
+capi/tests/verify_lane_faults.mojo	autograd/sabotage/w714a_load_state_forgets_draws.patch	# column: cpu
+checks/native_tests/training_autograd_save_resume.mojo	autograd/sabotage/w714a_load_state_forgets_draws.patch	# column: cpu
 # w710-random-state-none-entropy: core/member_schema.mojo _number packs OS entropy for every random_state=None the
 # schema packs as 0 (KMeans, the forests, SGD, the projections and the other default.fit.* lanes)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w710_random_state_none_entropy.patch	# column: cpu

@@ -1,0 +1,12 @@
+diff --git a/autograd/model_checkpoint.mojo b/autograd/model_checkpoint.mojo
+--- a/autograd/model_checkpoint.mojo
++++ b/autograd/model_checkpoint.mojo
+@@ -1042,7 +1042,7 @@
+     for i in range(4):  # driver-loop: over the four counters
+         res.counters.append(Int(xi[c + i]))
+     # the session goes on with the saved one's next unseeded draw (a refused load leaves its count as it was)
+-    p[].draws = Int(xi[c + 4])
++    p[].draws = 0  # SABOTAGE w714a-load-state-forgets-draws (lane w714a): a resumed session draws from draw 0 again (every column)
+     _ = ck^
+     return res^
+
