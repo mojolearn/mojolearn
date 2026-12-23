@@ -172,6 +172,24 @@ def test_a_made_object_and_a_verify_test_execute_their_own_words(tmp_path):
     assert owners == {"NearestNeighbors"} and words == {("NearestNeighbors", "algorithm", "kd_tree")}
 
 
+def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path):
+    """Lane w768: the Session verify tests hand a captured program to a public function; its words ran."""
+    call = {"function": "optimize.linprog", "values": [{"key": "fun", "ref": "$uo"},
+                                                       {"key": "method", "kind": "str", "text": "highs-ds"}]}
+    refused = {"function": "optimize.linprog", "refusal": "ValueError: no",
+               "values": [{"key": "method", "kind": "str", "text": "highs-ipm"}]}
+    lane = {"lane": "a", "estimator": "Session", "construct": {"record": False}, "calls": [
+        {"method": "capture", "as": "$p"},
+        {"make": "UserObjective", "values": [{"key": "engine", "kind": "str", "text": "tape"}], "as": "$uo"},
+        {"make": "SGD", "values": [{"key": "decay_mode", "kind": "str", "text": "coupled"}], "as": "$unused"},
+        {"make": "Model.load", "values": [{"key": "schedule", "kind": "str", "text": "offload"}], "as": "$m"},
+        call, refused]}
+    owners, words = c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]}))
+    assert owners == {"Session", "UserObjective", "Model.load", "optimize.linprog"}
+    assert words == {("optimize.linprog", "method", "highs-ds"), ("UserObjective", "engine", "tape"),
+                     ("Model.load", "schedule", "offload")}
+
+
 def test_an_enum_under_any_name_is_scanned_unless_its_name_is_denied(tmp_path):
     """Audit w749a: the scan is by type. `engine` is no listed method name, yet two of its words on one code fail;
     `metric` is on the deny-list, so its alias spellings pass."""

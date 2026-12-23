@@ -212,7 +212,13 @@ def _estimator_case(node, owners, words):
     words, and a call with a "method" (on the case's object, or "on" a made one) that expects no refusal executes
     that object's words. A word set and then only refused (the fit that follows it expects a refusal) is NOT
     executed: a refusal test never counts as coverage of the word it refuses. A test with no "calls" runs its
-    estimator's fit (the verify tests' default), unless it expects a refusal."""
+    estimator's fit (the verify tests' default), unless it expects a refusal.
+
+    Lane w768: a call of the case may also be a public FUNCTION ({"function": "optimize.root", "values": [...]}: the
+    verify tests that capture a program in a Session and hand it to the function) and executes that function's words
+    unless it is refused; {"make": "SGD", "values": [...], "as": "$opt"} is the other form of making an object (a
+    path with a dot, "Sequential.load", is itself the call); and an object handed to a call that runs ({"ref":
+    "$opt"} among its values) runs with it."""
     owner = node["estimator"]
     objects = {"": (owner, dict(_given_words(node.get("construct"))))}
     objects[""][1].update(_given_words(node.get("set_params")))
@@ -235,6 +241,21 @@ def _estimator_case(node, owners, words):
         made = call.get("make")
         if isinstance(made, dict) and isinstance(made.get("estimator"), str):
             objects[str(call.get("as", ""))] = (made["estimator"], dict(_given_words(made.get("construct"))))
+            continue
+        if isinstance(made, str):
+            objects[str(call.get("as", ""))] = (made, dict(_given_words(call.get("values"))))
+            if "." in made and not _refuses(call):
+                ran(str(call.get("as", "")))
+            continue
+        if not _refuses(call):
+            values = call.get("values")
+            for item in values if isinstance(values, list) else []:
+                if isinstance(item, dict) and isinstance(item.get("ref"), str) and item["ref"] in objects:
+                    ran(item["ref"])
+        if isinstance(call.get("function"), str):
+            if not _refuses(call):
+                owners.add(call["function"])
+                _function_words(call, call["function"], words)
             continue
         target = str(call.get("on", ""))
         if "set_params" in call:
