@@ -30,6 +30,10 @@ from max.gpu.host import DeviceContext
 
 from checks.numerics import ftz
 from dbscan.cosine_rows import cosine_unit_rows
+from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+    DBSCAN_METRIC_MINKOWSKI, DBSCAN_MINKOWSKI_RADIUS, dbscan_minkowski_core, dbscan_minkowski_per_eps,
+    dbscan_minkowski_power,
+)
 from dbscan.labeled_reference_host_predict import (
     LABELED_METRIC_COSINE,
     labeled_reference_validate,
@@ -48,6 +52,68 @@ comptime LABELED_PREDICT_TPB = 256
 comptime LABELED_PREDICT_WORK = 16777216
 
 
+@always_inline
+def _labeled_reference_body[
+    metric: Int
+](
+    queries: MutPointer[Float32, MutAnyOrigin],
+    refs: MutPointer[Float32, MutAnyOrigin],
+    keys: MutPointer[Int32, MutAnyOrigin],
+    ref_labels: MutPointer[Int32, MutAnyOrigin],
+    q_offset: Int32,
+    n_launch: Int32,
+    n_refs: Int32,
+    n_features: Int32,
+    thresh: Float32,
+    has_thresh: Int32,
+    out_labels: MutPointer[Int32, MutAnyOrigin],
+    out_refs: MutPointer[Int32, MutAnyOrigin],
+    power: Float32,
+):
+    """The rule of `labeled_reference_host_predict.mojo` for query
+    `q_offset + thread`: the one body of both kernels below. `power` is read by the
+    Minkowski arm only (lane w709a), whose `thresh` is 1 / eps and whose radius is 1."""
+    var radius = thresh
+    comptime if metric == DBSCAN_METRIC_MINKOWSKI:
+        radius = DBSCAN_MINKOWSKI_RADIUS
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t >= Int(n_launch):
+        return
+    var q = Int(q_offset) + t
+    var d = Int(n_features)
+    var best = -1
+    var best_acc = Float32(0.0)
+    var best_key = Int32(0)
+    for r in range(Int(n_refs)):
+        var acc = SIMD[DType.float32, 1](0.0)
+        for k in range(d):
+            comptime if metric == DBSCAN_METRIC_MINKOWSKI:
+                acc[0] = dbscan_minkowski_core(
+                    acc[0], queries.unsafe_load(q * d + k), refs.unsafe_load(r * d + k), power, thresh
+                )
+            else:
+                acc = _eps_acc[metric, 1](
+                    acc,
+                    queries.unsafe_load(q * d + k),
+                    SIMD[DType.float32, 1](ftz(refs.unsafe_load(r * d + k))),
+                )
+        var a = acc[0]
+        if has_thresh != Int32(0) and not (a <= radius):
+            continue
+        var key = keys.unsafe_load(r)
+        if (best < 0 and a == a) or a < best_acc or (
+            a == best_acc and key < best_key
+        ):
+            best = r
+            best_acc = a
+            best_key = key
+    if best >= 0:
+        out_labels.unsafe_store(q, ref_labels.unsafe_load(best))
+    else:
+        out_labels.unsafe_store(q, Int32(-1))
+    out_refs.unsafe_store(q, Int32(best))
+
+
 def labeled_reference_kernel[
     metric: Int
 ](
@@ -64,39 +130,33 @@ def labeled_reference_kernel[
     out_labels: MutPointer[Int32, MutAnyOrigin],
     out_refs: MutPointer[Int32, MutAnyOrigin],
 ):
-    """The rule of `labeled_reference_host_predict.mojo` for query
-    `q_offset + thread`."""
-    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t >= Int(n_launch):
-        return
-    var q = Int(q_offset) + t
-    var d = Int(n_features)
-    var best = -1
-    var best_acc = Float32(0.0)
-    var best_key = Int32(0)
-    for r in range(Int(n_refs)):
-        var acc = SIMD[DType.float32, 1](0.0)
-        for k in range(d):
-            acc = _eps_acc[metric, 1](
-                acc,
-                queries.unsafe_load(q * d + k),
-                SIMD[DType.float32, 1](ftz(refs.unsafe_load(r * d + k))),
-            )
-        var a = acc[0]
-        if has_thresh != Int32(0) and not (a <= thresh):
-            continue
-        var key = keys.unsafe_load(r)
-        if (best < 0 and a == a) or a < best_acc or (
-            a == best_acc and key < best_key
-        ):
-            best = r
-            best_acc = a
-            best_key = key
-    if best >= 0:
-        out_labels.unsafe_store(q, ref_labels.unsafe_load(best))
-    else:
-        out_labels.unsafe_store(q, Int32(-1))
-    out_refs.unsafe_store(q, Int32(best))
+    """`_labeled_reference_body` for the squared L2 (cosine's unit rows too) and L1 accumulators."""
+    _labeled_reference_body[metric](
+        queries, refs, keys, ref_labels, q_offset, n_launch, n_refs, n_features, thresh, has_thresh, out_labels,
+        out_refs, Float32(0.0),
+    )
+
+
+def labeled_reference_minkowski_kernel(
+    queries: MutPointer[Float32, MutAnyOrigin],
+    refs: MutPointer[Float32, MutAnyOrigin],
+    keys: MutPointer[Int32, MutAnyOrigin],
+    ref_labels: MutPointer[Int32, MutAnyOrigin],
+    q_offset: Int32,
+    n_launch: Int32,
+    n_refs: Int32,
+    n_features: Int32,
+    per_eps: Float32,
+    power: Float32,
+    out_labels: MutPointer[Int32, MutAnyOrigin],
+    out_refs: MutPointer[Int32, MutAnyOrigin],
+):
+    """`_labeled_reference_body` for a Minkowski power (lane w709a; dbscan/minkowski_cells.mojo): always with the
+    radius, so the eps factor and the power are its two words."""
+    _labeled_reference_body[DBSCAN_METRIC_MINKOWSKI](
+        queries, refs, keys, ref_labels, q_offset, n_launch, n_refs, n_features, per_eps, Int32(1), out_labels,
+        out_refs, power,
+    )
 
 
 def labeled_reference_predict(
@@ -179,6 +239,15 @@ def labeled_reference_predict(
                 out_refs.unsafe_ptr(),
                 grid_dim=(blocks, 1, 1),
                 block_dim=(LABELED_PREDICT_TPB, 1, 1),
+            )
+        elif metric > LABELED_METRIC_COSINE:
+            # lane w709a: a Minkowski power's word (validated above)
+            ctx.enqueue_function[labeled_reference_minkowski_kernel](
+                queries.unsafe_ptr(), refs.unsafe_ptr(), keys.unsafe_ptr(), ref_labels.unsafe_ptr(),
+                Int32(start), Int32(n_launch), Int32(n_refs), Int32(d),
+                dbscan_minkowski_per_eps(eps), dbscan_minkowski_power(metric),
+                out_labels.unsafe_ptr(), out_refs.unsafe_ptr(),
+                grid_dim=(blocks, 1, 1), block_dim=(LABELED_PREDICT_TPB, 1, 1),
             )
         else:
             comptime kernel_l2 = labeled_reference_kernel[0]

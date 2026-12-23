@@ -30,7 +30,9 @@ from dbscan.labeled_reference_predict import (
     LABELED_PREDICT_TPB,
     LABELED_PREDICT_WORK,
     labeled_reference_kernel,
+    labeled_reference_minkowski_kernel,
 )
+from dbscan.minkowski_cells import dbscan_minkowski_per_eps, dbscan_minkowski_power  # lane w709a
 from dbscan.impl.neighbors.epsilon_neighborhood import (
     DBSCAN_METRIC_L1,
     dbscan_metric_threshold,
@@ -312,6 +314,15 @@ def labeled_reference_predict_resident(
                 out_refs.unsafe_ptr(),
                 grid_dim=(blocks, 1, 1),
                 block_dim=(LABELED_PREDICT_TPB, 1, 1),
+            )
+        elif metric > LABELED_METRIC_COSINE:
+            # lane w709a: a Minkowski power's word (validated above)
+            entry.ctx.enqueue_function[labeled_reference_minkowski_kernel](
+                queries.unsafe_ptr(), entry.refs.unsafe_ptr(), entry.keys.unsafe_ptr(), entry.labels.unsafe_ptr(),
+                Int32(start), Int32(n_launch), Int32(n_refs), Int32(d),
+                dbscan_minkowski_per_eps(eps), dbscan_minkowski_power(metric),
+                out_labels.unsafe_ptr(), out_refs.unsafe_ptr(),
+                grid_dim=(blocks, 1, 1), block_dim=(LABELED_PREDICT_TPB, 1, 1),
             )
         else:
             comptime kernel_l2 = labeled_reference_kernel[0]
