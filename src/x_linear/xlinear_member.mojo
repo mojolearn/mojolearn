@@ -243,7 +243,8 @@ from x_linear.door_run import (
     xl_bayes_sigma_run,
 )
 # lane w550-a3a: the cross-validated forms' row sums on the route's column (x_linear/path_sums.mojo)
-from x_linear.door_run import xl_residue_run, xl_hits_run, xl_coded_xty_run
+from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708b
+from x_linear.door_run import xl_residue_run, xl_hits_run, xl_hits_weighted_run, xl_coded_xty_run
 from core.transport_abi import XP_DEV_PUT
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_EXPORT_BYTES, MEMBER_U8, MEMBER_SPLITS_GIVEN, MEMBER_I64
 from core.member_abi import MEMBER_CODES_ADMITTED, MEMBER_FAMILY_QUERY
@@ -3421,11 +3422,12 @@ def _rccv_fit(slot: _SlotP, call: _CallP, n: Int, d: Int, k: Int, outputs: Int) 
         return
     var weights = List[Float32]()
     var weighted = _cls_row_weights(call, p, cw_at, n, k, weights)
-    # GridSearchCV(RidgeClassifier(alpha), cv): the accuracy of every split and alpha; with a `scoring`, or a weighted
-    # fit (whose sample weights, times the class weights, GridSearchCV hands to the accuracy too), the scorer's metric
+    # GridSearchCV(RidgeClassifier(alpha), cv): the accuracy of every split and alpha, weighted in a weighted fit (whose
+    # sample weights, times the class weights, GridSearchCV hands to the accuracy too), counted on this column; with
+    # another `scoring` the scorer's metric
     var scorer = List[XlRidgeScorer]()
-    if code > SCORER_ACCURACY or weighted:
-        scorer.append(XlRidgeScorer(max(code, SCORER_ACCURACY), call[].route, k, Int(call[].value), estimator))
+    if code > SCORER_ACCURACY:
+        scorer.append(XlRidgeScorer(code, call[].route, k, Int(call[].value), estimator))
     _rccv_splits(slot, call, p, alphas, cw_at, weighted, weights, n, d, k, outputs, fi, scorer)
 
 
@@ -3507,7 +3509,8 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     """RidgeClassifierCV with a cv (GridSearchCV over RidgeClassifier, scikit-learn's): per split, the training rows'
     codes (and row weights) and X taken on the device on a GPU column (`_CvRows`, the [codes | weights] words put
     once), a fit per alpha, the count of correct codes of the test rows on this column (XL_OP_HITS: an integer, no
-    host row loop), the mean accuracy over the splits; GridSearchCV's first best; then RidgeClassifier's fit at it.
+    host row loop; in a weighted fit the correct rows' weight over the test rows' weight, accuracy_score's sums on this
+    column, lane w708b), the mean accuracy over the splits; GridSearchCV's first best; then RidgeClassifier's fit at it.
     `scorer` (lane w708a; empty: the count above): one scorer whose metric reads each split's predicted codes, or its
     decision values, and the test rows' weights of a weighted fit."""
     var estimator = _name(slot)
@@ -3551,7 +3554,7 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
         var codes_tr = List[Float32]()
         var codes_te = List[Float32]()
         var index = List[Int64]()
-        var no_index = List[Int64]()
+        var test_index = List[Int64]()
         # the split's slots on a GPU column (-1: none): X train, X test, the training targets, the test codes
         var xtr_slot = -1
         var xte_slot = -1
@@ -3574,7 +3577,8 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
                     base_gather_rows_bytes(call[].route.fourth, Int(joined.unsafe_ptr()) + 4 * n, truth + 4 * n_te,
                                            words.test[s], n, n_te, 4)
             else:
-                truth = _cv_take_y(call, cv_rows, words.test[s], n_te, False, codes_te, no_index, yte_slot)
+                # the test rows' codes, and of a weighted fit their weights behind them, on this column
+                truth = _cv_take_y(call, cv_rows, words.test[s], n_te, True, codes_te, test_index, yte_slot)
             for a in range(grid):  # driver-loop: over the alpha grid (one fit and one count each)
                 var ip: List[Int] = [outputs, 1 if fi else 0, 1, 1 if weighted else 0, 1]
                 var fp: List[Float64] = [alphas[a]]
@@ -3597,6 +3601,14 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
                         outputs, LINK_IDENTITY, True, 0, 1, 0, 0))
                     hits[a] = hits[a] + scorer[0].split_score(truth, at, n_te, outputs if decision else 1,
                                                               truth + 4 * n_te if weighted else 0, s, a, notices)
+                elif weighted:
+                    # the weighted accuracy: the correct rows' weight and the total weight, summed on this column
+                    var share = xl_hits_weighted_run(call[].route.entry.call, x_te, Int(block.unsafe_ptr()), truth,
+                                                     n_te, d, outputs, True, 0, 1, 0)
+                    if share != share:
+                        # test rows of weight 0: scikit-learn's accuracy_score fails there, so the split scores NaN
+                        member_notice_add(notices, MEMBER_NOTICE_CV_SCORE_FAILED, Float64(s), Float64(a))
+                    hits[a] = hits[a] + share
                 else:
                     # the exact count of correct codes on this column (an integer: no order moves it)
                     var correct = xl_hits_run(call[].route.entry.call, x_te, Int(block.unsafe_ptr()), truth, n_te, d,
@@ -3621,6 +3633,7 @@ def _rccv_splits(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
         _ = len(codes_tr)
         _ = len(codes_te)
         _ = len(index)
+        _ = len(test_index)
         if failure.byte_length() > 0:
             break
     try:

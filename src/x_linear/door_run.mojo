@@ -29,8 +29,9 @@ from x_linear.linear_entry_table_ext import XL_OP_RESIDUE, XL_OP_HITS, XL_OP_COD
 # compile)
 from x_linear.linear_entry_table_ext import (
     XL_SPEARMAN_ADDRESSES, XL_SPEARMAN_INTS, XL_RESIDUE_ADDRESSES, XL_RESIDUE_INTS, XL_HITS_ADDRESSES, XL_HITS_INTS,
-    XL_CODED_XTY_ADDRESSES, XL_CODED_XTY_INTS,
+    XL_CODED_XTY_ADDRESSES, XL_CODED_XTY_INTS, XL_HITS_ADDRESSES_WEIGHTED,
 )
+from core.nan_canon import nan_f64  # lane w708b: the weighted accuracy of rows without weight
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from solver.solver_entry_table import solver_cd_fit_call, solver_cd_predict_call
 from solver.impl.cd_gram_rule import CD_PRECOMPUTE_AUTO
@@ -562,6 +563,22 @@ def xl_hits_run(entry: NativeDescriptorCall, x: Int, wb: Int, truth: Int, n: Int
     var ints: Array[Int, XL_HITS_INTS] = [n, d, k, 1 if strict else 0, below, above, status]
     var floats: Array[Float64, 0] = []
     return native_descriptor_call_fixed(entry, XL_OP_HITS, addresses, ints, floats)
+
+
+def xl_hits_weighted_run(entry: NativeDescriptorCall, x: Int, wb: Int, truth: Int, n: Int, d: Int, k: Int,
+                         strict: Bool, below: Int, above: Int, status: Int) raises -> Float64:
+    """The weighted accuracy of the decision block (lane w708b): `xl_hits_run`'s rows, each counted by its weight, over
+    the total weight: accuracy_score's own two binary64 sums (x_metrics/wsum.mojo) and its division. `truth`: 2n
+    words, the int32 codes then the float32 row weights (host words, or one fold X word on a GPU column). The two sums
+    are all that comes back. NaN when the weights sum to 0."""
+    var sums = List[Float64](length=2, fill=0.0)
+    var addresses: Array[Int, XL_HITS_ADDRESSES_WEIGHTED] = [x, wb, truth, Int(sums.unsafe_ptr())]
+    var ints: Array[Int, XL_HITS_INTS] = [n, d, k, 1 if strict else 0, below, above, status]
+    var floats: Array[Float64, 0] = []
+    _ = native_descriptor_call_fixed(entry, XL_OP_HITS, addresses, ints, floats)
+    if len(sums) != 2 or sums[1] == 0.0:  # (named after the call: it wrote them through their address)
+        return nan_f64()
+    return sums[0] / sums[1]
 
 
 def xl_coded_xty_run(entry: NativeDescriptorCall, x: Int, codes: Int, n: Int, d: Int, cols: Int, shift: Int,

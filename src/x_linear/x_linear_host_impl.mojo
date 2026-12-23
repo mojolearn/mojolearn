@@ -31,6 +31,7 @@ from x_linear.path_sums import residue_cell, residue_sum_part, hits_part, hits_b
 # lane w708b: the weighted hits (accuracy_score's one body of its weighted sums)
 from x_linear.path_sums import hits_match
 from x_metrics.common import sti as sti_word
+from x_metrics.tail import ld64, st64
 from x_metrics.wsum import WSUM_BLOCK, wsum_blocks, wsum_fold_at, wsum_fold_units, wsum_leaf_at
 from x_linear.tops import fold_parts
 from x_linear.dispatch import LINK_IDENTITY
@@ -327,32 +328,30 @@ def _hits_weights_host(s: FP, truth: FP, n: Int, k: Int, strict: Int, below: Int
     """The weighted hits of the n x k decision block `s` (x_linear/device.mojo `hits_weighted_device`'s three stages,
     the same bodies): each row's match word (`hits_match`), the leaves' two soft binary64 sums (`wsum_leaf_at`; the
     leaves split across the workers, each writing its own rows' match words first), then the tree fold in order. The
-    matched rows' weight and the total weight (four words) into `sums`."""
+    caller's block holds n + 4 `wsum_blocks(n)` words after the decision block: the match words, then the leaves'
+    slots. The matched rows' weight and the total weight (four words) into `sums`."""
     var nb = wsum_blocks(n)
-    var match_words = List[Float32](length=n, fill=Float32(0))
-    var slot_words = List[Float32](length=4 * nb, fill=Float32(0))
-    var mp = FP(unsafe_from_address=Int(match_words.unsafe_ptr()))
-    var sp = FP(unsafe_from_address=Int(slot_words.unsafe_ptr()))
+    var m_at = n * k
+    var s_at = m_at + n
     var labels = max(k, max(below, above) + 1)
     var tasks = host_predict_task_count_work(nb, n)
     var chunk = host_predict_chunk(nb, tasks)
 
     def leaves(worker: Int) {imm chunk, imm nb, imm n, imm s, imm truth, imm k, imm strict, imm below, imm above,
-                             imm mp, imm sp, imm labels}:
+                             imm m_at, imm s_at, imm labels}:
         for b in range(worker * chunk, min(nb, (worker + 1) * chunk)):  # this worker's leaves
             for i in range(b * WSUM_BLOCK, min(n, (b + 1) * WSUM_BLOCK)):  # the leaf's rows
-                sti_word(mp, i, hits_match(s, truth, i, k, strict, below, above))
-            wsum_leaf_at(b, mp, 0, truth, n, sp, 0, n, labels)
+                sti_word(s, m_at + i, hits_match(s, truth, i, k, strict, below, above))
+            wsum_leaf_at(b, s, m_at, truth, n, s, s_at, n, labels)
 
     host_parallelize(leaves, tasks)
     var stride = 1
     while stride < nb:  # driver-loop: over the levels of the leaves' tree fold (n / 256 additions in all)
         for t in range(wsum_fold_units(nb, stride)):  # small-loop(the level's slots)
-            wsum_fold_at(t, sp, 0, stride, nb)
+            wsum_fold_at(t, s, s_at, stride, nb)
         stride *= 2
-    unsafe_memcpy(dest=sums, src=sp, count=4)
-    _ = len(match_words)  # read and written through their addresses above
-    _ = len(slot_words)
+    st64(sums, 0, ld64(s, s_at))
+    st64(sums, 2, ld64(s, s_at + 2))
 
 
 def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: Int, k: Int, strict: Int, below: Int,
@@ -368,7 +367,7 @@ def x_linear_hits_host(x_addr: Int, wb_addr: Int, truth_addr: Int, n: Int, d: In
     var x = _fp(x_addr)
     var wb = _fp(wb_addr)
     var truth = IP(unsafe_from_address=truth_addr)
-    var block = List[Float32](length=n * k, fill=Float32(0))
+    var block = List[Float32](length=n * k + (n + 4 * wsum_blocks(n) if sums_addr != 0 else 0), fill=Float32(0))
     var s = FP(unsafe_from_address=Int(block.unsafe_ptr()))
     var tasks = host_predict_task_count_work(n, n * k * max(d, 1))
     var chunk = host_predict_chunk(n, tasks)
