@@ -1,0 +1,18 @@
+--- a/gbdt/methods/greedy_subsets_searcher/kernel/drawn_rows.mojo
++++ b/gbdt/methods/greedy_subsets_searcher/kernel/drawn_rows.mojo
+@@ -85,5 +85,5 @@
+         wait. `own_planes`: the words of the searcher's own planes in `stats`; where more follow, they are the draws,
+         in row order, and are what is counted, else the weight plane (`through_index`: it is in row order too)."""
+-        var kept = len(stats) > own_planes
++        var kept = len(stats) < own_planes  # SABOTAGE w707c-draws-by-weight: the booster's count reads the weights, not the draws (device column)
+         enqueue_fill(ctx, self.counts, UInt32(0))
+         ctx.enqueue_function[drawn_rows_kernel](
+--- a/gbdt/host/gbdt_oracle_depthwise.mojo
++++ b/gbdt/host/gbdt_oracle_depthwise.mojo
+@@ -1338,5 +1338,5 @@
+             comptime if count_drawn:
+                 var drawn: List[Int]
+-                if len(draws) > 0:
++                if len(draws) < 0:  # SABOTAGE w707c-draws-by-weight: the booster's count reads the weights, not the draws (host column)
+                     drawn = _leaf_drawn_rows[True](draws, row_index, n_rows, p_off, p_sz, len(leaves))
+                 else:

@@ -180,10 +180,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   one starting score per class. `HistGradientBoostingRegressor(loss='poisson')` starts at the log of the mean target.
   `GradientBoosting(boost_from_average=True)` is served for the MultiClass and Poisson losses.
 - **`min_samples_split` of `GradientBoostingClassifier` and `GradientBoostingRegressor`** counts, with `subsample`
-  below 1, the rows a tree drew, and a tree whose rows are fewer than it is one leaf, both as in scikit-learn.
+  below 1, the rows a tree drew, never a row of `sample_weight` 0, and a tree whose rows are fewer than it is one leaf,
+  all as in scikit-learn.
+- **`min_data_in_leaf` of `GradientBoosting`** counts, with `bootstrap_type='Bernoulli'` or `'Poisson'`, the rows a tree
+  drew, as CatBoost's GPU training does.
 - **`oob_scores_`, `oob_improvement_` and `oob_score_` of a `GradientBoostingClassifier` over more than two classes** are
   the multinomial loss over every class; the last class was left out of it.
-- **`tree_.impurity` of a `DecisionTreeRegressor(criterion='poisson')`** is each node's half Poisson deviance.
+- **`tree_.impurity` of a `DecisionTreeRegressor(criterion='poisson')`** and of each tree in a poisson forest's
+  `estimators_` is each node's half Poisson deviance.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
   solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'

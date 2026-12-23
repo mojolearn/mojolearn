@@ -1,0 +1,19 @@
+{
+ "source": "lane w707c: tree_.impurity of the trees of a criterion='poisson' forest, beside the verify test identity.tree-poisson-impurity (which reads one tree's own). Worked by hand from scikit-learn 1.9.1's rule (sklearn/tree/_criterion.pyx Poisson.node_impurity); no reference run.",
+ "cases": [
+  {"name": "w707c_forest_poisson_tree_impurity", "column": "identical",
+   "fixture": "worked by hand: estimators_[1].tree_.impurity of RandomForestRegressor(n_estimators=2, max_depth=1, bootstrap=False, criterion='poisson'), then of ExtraTreesRegressor of the same settings, on x = 0, 0, 1, 1 (one possible split, so no draw enters the answer) and y = 1, 3, 20, 20. A node's impurity is the mean over its rows of y ln(y / mean): the root, mean 11, (ln(1/11) + 3 ln(3/11) + 40 ln(20/11)) / 4 = 4.4044340; the left leaf {1, 3}, mean 2, (ln(1/2) + 3 ln(3/2)) / 2 = 0.2616241; the right leaf {20, 20}, 0. The SECOND tree is read, whose node words start after the first tree's three",
+   "estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "criterion", "kind": "str", "value": "poisson"}],
+   "calls": [
+     {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 3.0, 20.0, 20.0]}]},
+     {"result": "estimators_", "expect": [{"of": "estimators_", "count": 2}], "states": [{"of": "estimators_", "at": 1, "as": "$rf1"}]},
+     {"present": "tree_", "on": "$rf1", "expect": [{"of": "n_node_samples", "values": [4, 2, 2]},
+                                     {"of": "impurity", "values": [4.4044340, 0.2616241, 0.0], "tolerance": 1e-6}]},
+     {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 1}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "criterion", "kind": "str", "value": "poisson"}]}, "as": "$et"},
+     {"method": "fit", "on": "$et", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0.0, 0.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1.0, 3.0, 20.0, 20.0]}]},
+     {"result": "estimators_", "on": "$et", "expect": [{"of": "estimators_", "count": 2}], "states": [{"of": "estimators_", "at": 1, "as": "$et1"}]},
+     {"present": "tree_", "on": "$et1", "expect": [{"of": "n_node_samples", "values": [4, 2, 2]},
+                                     {"of": "impurity", "values": [4.4044340, 0.2616241, 0.0], "tolerance": 1e-6}]}
+   ]}
+ ]
+}
