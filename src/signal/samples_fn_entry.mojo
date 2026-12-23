@@ -40,7 +40,7 @@ from signal.samples_cells import (
     SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL, SA_RESPONSE_SECTIONS, SA_SAVGOL,
     SA_SAWTOOTH, SA_SQUARE, SA_SWEEP_POLY,
 )
-from signal.samples_run import SampleTables, samples_run
+from signal.samples_run import SampleTables, samples_run, samples_words
 from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
 
 comptime SAMPLES_ABI = "mojolearn.signal.samples.v1"
@@ -83,36 +83,21 @@ def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
     return fn_array(a, q, k, 9 * k, 27 + k)
 
 
-def _widened[T: DType](address: Int, n: Int) -> List[UInt64]:
-    """n values of type T as float64 words, over the host's cores."""
-    var words = List[UInt64](length=n, fill=0)
-    var src = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
-    var tasks = max(1, min(n // 65536, 64))
-    var chunk = (n + tasks - 1) // tasks
-
-    def part(t: Int) {mut words, imm src, imm n, imm chunk}:
-        for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
-            words[i] = dw(src[i].cast[DType.float64]())
-
-    host_parallelize(part, tasks)
-    return words^
-
-
 def samples_of(x: FnArray) raises -> List[UInt64]:
     """x's words as float64 (float32, float64, int32, int64; complex128 as its pairs), over the host's cores."""
     var n = x.count()
     if n == 0:
         return List[UInt64]()
     if x.dtype == FN_F32:
-        return _widened[DType.float32](x.address, n)
+        return samples_words[DType.float32](x.address, n)
     if x.dtype == FN_F64:
-        return _widened[DType.float64](x.address, n)
+        return samples_words[DType.float64](x.address, n)
     if x.dtype == FN_C128:
-        return _widened[DType.float64](x.address, 2 * n)
+        return samples_words[DType.float64](x.address, 2 * n)
     if x.dtype == FN_I32:
-        return _widened[DType.int32](x.address, n)
+        return samples_words[DType.int32](x.address, n)
     if x.dtype == FN_I64:
-        return _widened[DType.int64](x.address, n)
+        return samples_words[DType.int64](x.address, n)
     raise Error("TypeError: mojolearn.signal: an array of dtype code " + String(x.dtype) + " is not a number array")
 
 

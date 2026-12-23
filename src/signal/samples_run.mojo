@@ -11,7 +11,7 @@ CARE: once per answer; the operation is a compile-time parameter chosen before t
 signal/device/sig_device.mojo's slot)."""
 from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
-from core.d64_words import D64, dcanon, dto_f32
+from core.d64_words import D64, dcanon, dto_f32, dw
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
 from core.transfer import transfer_upload_list
@@ -45,6 +45,21 @@ struct SampleTables(Movable):
             self.c.append(0)
         if len(self.q) == 0:
             self.q.append(0)
+
+
+def samples_words[T: DType](address: Int, n: Int) -> List[UInt64]:
+    """n values of type T, borrowed, as float64 words, over the host's cores."""
+    var words = List[UInt64](length=n, fill=0)
+    var src = MutPointer[Scalar[T], MutUntrackedOrigin](unsafe_from_address=address)
+    var tasks = max(1, min(n // 65536, 64))
+    var chunk = (n + tasks - 1) // tasks
+
+    def part(t: Int) {mut words, imm src, imm n, imm chunk}:
+        for i in range(t * chunk, min((t + 1) * chunk, n)):  # parallel: this task's words
+            words[i] = dw(src[i].cast[DType.float64]())
+
+    host_parallelize(part, tasks)
+    return words^
 
 
 @always_inline

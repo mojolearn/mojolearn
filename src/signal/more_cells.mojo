@@ -15,6 +15,8 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_BASES         a peak's left and right base; MC_PROMINENCE its prominence; MC_WIDTH where the width's line meets x
   MC_FORCED        a linear system's state after one block of steps from rest
   MC_SIMULATE      an output, or a state, of a linear system at one step, from its block's first state
+  MC_COHERENCE     |Pxy|^2 / (Pxx Pyy) at one frequency of one line
+  MC_REMAINDER     one term of a division's remainder
   MC_REGISTER_BIT  one bit of a shift register's sequence, by the powers of its step
 
 THE BLOCKS OF A SIMULATION. x_{n+1} = A x_n + B0 u_n + B1 u_{n+1} is a chain by definition. Every block of LTI_BLOCK steps
@@ -44,6 +46,8 @@ comptime MC_WIDTH = 74
 comptime MC_FORCED = 75
 comptime MC_SIMULATE = 76
 comptime MC_REGISTER_BIT = 77
+comptime MC_COHERENCE = 78
+comptime MC_REMAINDER = 79
 
 #: the places one count covers, and the points one noise sum covers
 comptime FLAG_RUN = 256
@@ -368,6 +372,37 @@ def _register_bit(e: Int, a: DW, q: MIntPtr) -> CW:
 
 
 @always_inline
+def _coherence(e: Int, a: DW, b: DW, q: MIntPtr) -> CW:
+    """|Pxy|^2 / Pxx / Pyy. a: Pxy, complex; b: Pxx, then Pyy from q[1]; q[0] the axes, from q[2] their lengths, then each
+    axis's steps in Pxx and Pyy (0: repeated)."""
+    var axes = Int(q.unsafe_load(0))
+    var rest = e
+    var i = 0
+    var j = Int(q.unsafe_load(1))
+    for d in range(axes - 1, -1, -1):  # the axes, last first
+        var n = Int(q.unsafe_load(2 + d))
+        var at = rest % n
+        rest = rest // n
+        i += at * Int(q.unsafe_load(2 + axes + 2 * d))
+        j += at * Int(q.unsafe_load(3 + axes + 2 * d))
+    var re = a.unsafe_load(2 * e)
+    var im = a.unsafe_load(2 * e + 1)
+    var power = dadd(dmul(re, re), dmul(im, im))
+    return CW(ddiv(ddiv(power, b.unsafe_load(i)), b.unsafe_load(j)), D64_ZERO)
+
+
+@always_inline
+def _remainder(e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
+    """a[e] less the convolution of c (q[0] terms) and b (q[1] terms) there, c's terms in order."""
+    var v = a.unsafe_load(e)
+    var terms = Int(q.unsafe_load(1))
+    for j in range(Int(q.unsafe_load(0))):  # the divisor's terms
+        if e - j >= 0 and e - j < terms:
+            v = dsub(v, dmul(c.unsafe_load(j), b.unsafe_load(e - j)))
+    return CW(v, D64_ZERO)
+
+
+@always_inline
 def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
     """Element e of the answer (module note)."""
     comptime if OP == MC_WINDOW:
@@ -404,6 +439,10 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
         return _forced(e, a, b, q)
     elif OP == MC_SIMULATE:
         return _simulate(e, a, b, c, q)
+    elif OP == MC_COHERENCE:
+        return _coherence(e, a, b, q)
+    elif OP == MC_REMAINDER:
+        return _remainder(e, a, b, c, q)
     else:
         comptime assert OP == MC_REGISTER_BIT, "signal/more_cells.mojo: unknown operation"
         return _register_bit(e, a, q)
