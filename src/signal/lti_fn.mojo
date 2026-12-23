@@ -623,7 +623,7 @@ def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) ra
     var turns = Int64(0)
     for r in range(runs):  # driver-loop: over the runs of frequencies
         words.append(turns)
-        turns += turned[r].cast[DType.int64]()
+        turns += Int64(Int(dv(turned[r])))
     angles.q = words^
     var names: List[String] = [String("w"), String("mag"), String("phase")]
     var out = FnResult(names^, List[Int](length=3, fill=FN_F64))
