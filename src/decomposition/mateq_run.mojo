@@ -1,0 +1,423 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE MATRIX EQUATIONS (lane w746, 2026-12-23): scipy.linalg's solve_sylvester, solve_continuous_lyapunov,
+solve_discrete_lyapunov, solve_continuous_are and solve_discrete_are, float32, composed from the column's own bodies
+(DEVICE False the host column, True this library's GPU).
+
+  Sylvester       A X + X B = Q (Bartels and Stewart): A = U R U^H, B = V S V^H in complex Schur form, R Y + Y S = U^H Q V
+                  by the recurrence of decomposition/tri_wave_cells.mojo, X = U Y V^H. SciPy's trsyl works on the real forms;
+                  the equation solved is the same one, and X is real because the pairs of A and B cancel.
+  Lyapunov        B = A^T = U R^H U^H is lower triangular in A's own basis; with the basis reversed it is upper: one Schur
+                  form for both sides
+  discrete        A X A^T - X + Q = 0: 'direct' (I - kron(A, A)) vec X = vec Q by the kit's LU; 'bilinear' the continuous
+                  equation of (A + I)^-1 (A - I), as SciPy
+  Riccati         SciPy's extended pencil (van Dooren): H - lambda J of order 2 m + n, balanced by powers of two that keep its
+                  structure, its last n columns taken off by a QR factorization, the QZ form ordered with the stable
+                  eigenvalues first (decomposition/qz_form_cells.mojo), X = U2 U1^-1 from the first m columns of Z
+
+CARE: once per equation of a stack. Host loops are copies split over the rows, or one matrix's n eigenvalues. No state."""
+from std.memory import unsafe_memcpy
+from core.host_parallel import host_parallelize
+from decomposition.eig_general_cells import GE_EPS, GE_PIVOT_MIN, ge_hypot
+from decomposition.eig_general_run import GeRun, ge_balance_exponents
+from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_lend, mx_mul, mx_schur, mx_take
+from decomposition.qz_form_run import GF_SDIM, GF_Z, gf_fields
+from decomposition.qz_run import gq_run_device, gq_run_host
+from decomposition.schur_order_cells import SO_IUC, SO_LHP
+from decomposition.tri_wave_cells import TW_SYLVESTER
+from decomposition.tri_wave_run import Planar, tw_run
+from gemm.linalg_fn_entry import _kit, _permute_axes
+from x_decomp.eigh_tridiag_cells import tf_ldexp, tf_mul
+from x_decomp.linalg_ops_kit_run import OP_ABS, OP_ADD, OP_MUL, OP_SCALE, OP_SUB
+
+
+def _largest_eigenvalue(t: Planar) -> Float32:
+    var top = Float32(0.0)
+    for i in range(t.rows):  # small-loop(the diagonal: n eigenvalues, once per matrix)
+        top = max(top, ge_hypot(t.re[i * t.cols + i], t.im[i * t.cols + i]))
+    return top
+
+
+def _turned(r: Planar, reverse_only: Bool) -> Planar:
+    """P R^H P, P the reversal of the order; reverse_only: R P (a factor's columns reversed)."""
+    var m = r.rows
+    var n = r.cols
+    var s = Planar(m, n, True)
+    var re = mx_at(r.re)
+    var im = mx_at(r.im)
+    var to_re = mx_at(s.re)
+    var to_im = mx_at(s.im)
+
+    def row(i: Int) {imm re, imm im, imm to_re, imm to_im, imm m, imm n, imm reverse_only}:
+        for j in range(n):  # parallel: this task's row
+            var at = i * n + n - 1 - j if reverse_only else (n - 1 - j) * n + n - 1 - i
+            to_re.unsafe_store(i * n + j, re.unsafe_load(at))
+            to_im.unsafe_store(i * n + j, im.unsafe_load(at) if reverse_only else -im.unsafe_load(at))
+
+    host_parallelize(row, m, m * n)
+    return s^
+
+
+def me_sylvester[DEVICE: Bool](a: MxIntPtr, left: Int, m: Int, right: Int, n: Int, q: Int,
+                               mut close: Bool) raises -> Planar:
+    """X (m x n) with A X + X B = Q for the real matrices at `left` (m x m), `right` (n x n; 0: B = A^T) and `q`. close:
+    an eigenvalue of A and one of -B are the same to rounding, and the divisor was raised to the rounding (trsyl)."""
+    var r = Planar(0, 0, True)
+    var u = Planar(0, 0, True)
+    mx_schur[DEVICE](left, m, r, u)
+    var s = Planar(0, 0, True)
+    var v = Planar(0, 0, True)
+    if right != 0:
+        mx_schur[DEVICE](right, n, s, v)
+    else:
+        s = _turned(r, False)
+        v = _turned(u, True)
+    var c = Planar(0, 0, True)
+    var kit = _kit(a)
+    try:
+        var uk = mx_lend(kit, u)
+        var vk = mx_lend(kit, v)
+        var qk = KitPair(kit.borrow(q, m, n), -1)
+        var half = mx_mul(kit, uk, qk, hx=True)
+        var whole = mx_mul(kit, half, vk)
+        c = mx_take(kit, whole)
+    finally:
+        kit.close()
+    if not c.is_complex():
+        c.im = List[Float32](length=m * n, fill=Float32(0.0))
+    var least = max(tf_mul(GE_EPS, max(_largest_eigenvalue(r), _largest_eigenvalue(s))), GE_PIVOT_MIN)
+    close = tw_run[TW_SYLVESTER, DEVICE](r, s, c, least)
+    var back = _kit(a)
+    try:
+        var uk = mx_lend(back, u)
+        var vk = mx_lend(back, v)
+        var ck = mx_lend(back, c)
+        var half = mx_mul(back, uk, ck)
+        var whole = mx_mul(back, half, vk, hy=True, want_im=False)
+        var x = mx_take(back, whole)
+        _ = len(u.re)  # lent to the kit above
+        _ = len(v.re)
+        _ = len(c.re)
+        return x^
+    finally:
+        back.close()
+
+
+def me_lyapunov_direct(a: MxIntPtr, x: Int, q: Int, n: Int) raises -> Planar:
+    """A X A^T - X + Q = 0 through the n^2 equations (I - kron(A, A)) vec X = vec Q (row by row)."""
+    var cells = n * n
+    var kron = List[Float32](length=cells * cells, fill=Float32(0.0))
+    var kit = _kit(a)
+    try:
+        # every product a_ik a_jl once, as the outer product of A's words; then (i, k, j, l) read as (i, j, k, l)
+        var column = kit.borrow(x, cells, 1)
+        var row = kit.borrow(x, 1, cells)
+        var outer = kit.mm(column, row)
+        _permute_axes(kit.ptr(outer), mx_at(kron), [n, n, n, n], [0, 2, 1, 3])
+        var k = kit.borrow(Int(kron.unsafe_ptr()), cells, cells)
+        var eye = kit.eye(cells, cells)
+        var lhs = kit.ew(OP_SUB, eye, k)
+        var rhs = kit.borrow(q, cells, 1)
+        var singular = False
+        var solved = kit.gesv(lhs, rhs, singular)
+        if singular:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [0] are singular.")
+        var square = kit.reshape(solved, n, n)
+        var answer = mx_take(kit, KitPair(square, -1))
+        _ = len(kron)  # lent to the kit above
+        return answer^
+    finally:
+        kit.close()
+
+
+def me_lyapunov_bilinear[DEVICE: Bool](a: MxIntPtr, x: Int, q: Int, n: Int, mut close: Bool) raises -> Planar:
+    """A X A^T - X + Q = 0 through C X + X C^T = -2 (A + I)^-1 Q (A + I)^-T, C = (A + I)^-1 (A - I)."""
+    var c = Planar(0, 0, False)
+    var d = Planar(0, 0, False)
+    var kit = _kit(a)
+    try:
+        var xk = kit.borrow(x, n, n)
+        var qk = kit.borrow(q, n, n)
+        var eye = kit.eye(n, n)
+        var up = kit.ew(OP_ADD, xk, eye)
+        var down = kit.ew(OP_SUB, xk, eye)
+        var both = kit.hstack2(down, qk)
+        var singular = False
+        var solved = kit.gesv(up, both, singular)
+        if singular:
+            raise Error("LinAlgError: A singular matrix detected: slice(s) [0] are singular.")
+        var ck = kit.take_cols(solved, 0, n)
+        var half = kit.take_cols(solved, n, 2 * n)
+        var turned = kit.transpose(half)
+        var other = kit.gesv(up, turned, singular)
+        var dk = kit.transpose(other)
+        var scaled = kit.ew(OP_SCALE, dk, scalar=-2.0)
+        c = mx_take(kit, KitPair(ck, -1))
+        d = mx_take(kit, KitPair(scaled, -1))
+    finally:
+        kit.close()
+    var answer = me_sylvester[DEVICE](a, Int(c.re.unsafe_ptr()), n, 0, n, Int(d.re.unsafe_ptr()), close)
+    _ = len(c.re)  # read through their addresses above
+    _ = len(d.re)
+    return answer^
+
+
+# ---------------------------------------------------------------- the Riccati equations
+
+
+@fieldwise_init
+struct RiccatiInput(Copyable, Movable):
+    """One equation's matrices by address (float32, row major): a, q, e (m x m), b, s (m x n), r (n x n); e and s 0 when
+    they are not given."""
+    var a: Int
+    var b: Int
+    var q: Int
+    var r: Int
+    var e: Int
+    var s: Int
+    var m: Int
+    var n: Int
+
+
+def _put(dst: MxF32Ptr, side: Int, r0: Int, c0: Int, src: Int, rows: Int, cols: Int, sign: Float32, turn: Bool):
+    """The rows x cols block of a side x side matrix at (r0, c0) = sign src, or sign src^T (src cols x rows)."""
+    var x = MxF32Ptr(unsafe_from_address=src)
+
+    def row(r: Int) {imm dst, imm side, imm r0, imm c0, imm x, imm rows, imm cols, imm sign, imm turn}:
+        var at = dst + ((r0 + r) * side + c0)
+        for c in range(cols):  # parallel: this task's row
+            at.unsafe_store(c, sign * x.unsafe_load(c * rows + r if turn else r * cols + c))
+
+    host_parallelize(row, rows, rows * cols)
+
+
+def _put_eye(dst: MxF32Ptr, side: Int, at: Int, count: Int):
+    for i in range(at, at + count):  # small-loop(a diagonal)
+        dst.unsafe_store(i * side + i, Float32(1.0))
+
+
+def me_is_symmetric(a: MxIntPtr, x: Int, n: Int) raises -> Bool:
+    """SciPy's test of q and r: ||x - x^T||_1 <= 100 spacing(||x||_1)."""
+    var kit = _kit(a)
+    try:
+        var xk = kit.borrow(x, n, n)
+        var turned = kit.transpose(xk)
+        var gap = kit.ew(OP_SUB, xk, turned)
+        var size = kit.onenorm(xk)
+        var off = kit.onenorm(gap)
+        # spacing(x) lies in (eps x / 2, eps x]: the upper end
+        return off <= tf_mul(Float32(100.0) * GE_EPS, size)
+    finally:
+        kit.close()
+
+
+def me_is_singular(a: MxIntPtr, x: Int, n: Int) raises -> Bool:
+    """SciPy's test of r and e: the smallest singular value is 0 or below eps ||x||_1."""
+    var kit = _kit(a)
+    try:
+        var xk = kit.borrow(x, n, n)
+        var vt = 0
+        var s = kit.svd(xk, vt)
+        var least = kit.ptr(s)[n - 1]
+        var size = kit.onenorm(xk)
+        return least == Float32(0.0) or least < tf_mul(GE_EPS, size)
+    finally:
+        kit.close()
+
+
+def _half_even(k: Int) -> Int:
+    """k / 2 rounded to the nearest whole number, a half to the even one (numpy's round)."""
+    var q = k // 2
+    if k % 2 != 0 and q % 2 != 0:
+        q += 1
+    return q
+
+
+def _balance[DEVICE: Bool](a: MxIntPtr, side: Int, m: Int, mut h: List[Float32],
+                           mut j: List[Float32]) raises -> List[Int32]:
+    """The powers of two e that balance |H| + |J| without its diagonal and keep the pencil's structure (Benner: e and -e
+    for the two blocks of order m); H and J are scaled, entry (i, k) by 2^(e_i - e_k)."""
+    var sizes = Planar(0, 0, False)
+    var kit = _kit(a)
+    try:
+        var hk = kit.borrow(Int(h.unsafe_ptr()), side, side)
+        var jk = kit.borrow(Int(j.unsafe_ptr()), side, side)
+        var ha = kit.ew(OP_ABS, hk)
+        var ja = kit.ew(OP_ABS, jk)
+        var sum = kit.ew(OP_ADD, ha, ja)
+        var ones = kit.constant(Float32(1.0), side, side)
+        var eye = kit.eye(side, side)
+        var mask = kit.ew(OP_SUB, ones, eye)
+        var off = kit.ew(OP_MUL, sum, mask)
+        sizes = mx_take(kit, KitPair(off, -1))
+        _ = len(h)  # lent to the kit above
+        _ = len(j)
+    finally:
+        kit.close()
+    var d = ge_balance_exponents[DEVICE](side, sizes.re)
+    var e = d.copy()
+    for i in range(m):  # small-loop(one exponent per state)
+        var s = _half_even(Int(d[m + i]) - Int(d[i]))
+        e[i] = Int32(s)
+        e[m + i] = Int32(-s)
+    var hp = mx_at(h)
+    var jp = mx_at(j)
+    var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(e.unsafe_ptr()))
+
+    def row(i: Int) {imm hp, imm jp, imm ep, imm side}:
+        for k in range(side):  # parallel: this task's row
+            var by = Int(ep.unsafe_load(i)) - Int(ep.unsafe_load(k))
+            hp.unsafe_store(i * side + k, tf_ldexp(hp.unsafe_load(i * side + k), by))
+            jp.unsafe_store(i * side + k, tf_ldexp(jp.unsafe_load(i * side + k), by))
+
+    host_parallelize(row, side, 2 * side * side)
+    _ = len(h)  # read through their pointers by the tasks above
+    _ = len(j)
+    return e^
+
+
+def _stable_basis[DEVICE: Bool](h: Planar, j: Planar, discrete: Bool, mut count: Int) raises -> Planar:
+    """The factor Z of the ordered QZ form of the pencil, the eigenvalues in the left half plane (discrete: inside the
+    unit circle) first, and their number (linalg.ordqz's run)."""
+    var n = h.rows
+    var run = GeRun()
+    run.nb = 1
+    run.n = n
+    run.a = Int(h.re.unsafe_ptr())
+    run.b = Int(j.re.unsafe_ptr())
+    run.schur = True
+    run.left = True
+    run.right = True
+    run.sort = SO_IUC if discrete else SO_LHP
+    var fields = gf_fields(False)
+    comptime if DEVICE:
+        gq_run_device[True](run, fields)
+    else:
+        gq_run_host[True](run, fields)
+    var z = Planar(n, n, False)
+    for k in range(len(fields.fields)):  # small-loop(the run's fields: at most seven)
+        var at = Int(fields.fields[k].data.unsafe_ptr())
+        if fields.fields[k].name == fields.names[GF_Z]:
+            unsafe_memcpy(dest=mx_at(z.re), src=MxF32Ptr(unsafe_from_address=at), count=n * n)
+        elif fields.fields[k].name == fields.names[GF_SDIM]:
+            count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[0])
+    return z^
+
+
+def me_riccati[DEVICE: Bool](a: MxIntPtr, x: RiccatiInput, discrete: Bool, balanced: Bool) raises -> Planar:
+    """The stabilizing solution of one Riccati equation (the arguments checked by the entry)."""
+    var m = x.m
+    var n = x.n
+    var side = 2 * m + n
+    var hl = List[Float32](length=side * side, fill=Float32(0.0))
+    var jl = List[Float32](length=side * side, fill=Float32(0.0))
+    var h = mx_at(hl)
+    var j = mx_at(jl)
+    var one = Float32(1.0)
+    _put(h, side, 0, 0, x.a, m, m, one, False)
+    _put(h, side, 0, 2 * m, x.b, m, n, one, False)
+    _put(h, side, m, 0, x.q, m, m, -one, False)
+    if x.s != 0:
+        _put(h, side, m, 2 * m, x.s, m, n, -one, False)
+        _put(h, side, 2 * m, 0, x.s, n, m, one, True)
+    _put(h, side, 2 * m, 2 * m, x.r, n, n, one, False)
+    if x.e != 0:
+        _put(j, side, 0, 0, x.e, m, m, one, False)
+    else:
+        _put_eye(j, side, 0, m)
+    if discrete:
+        # [[A, 0, B], [-Q, E^T, -S], [S^T, 0, R]] - lambda [[E, 0, 0], [0, A^T, 0], [0, -B^T, 0]]
+        if x.e != 0:
+            _put(h, side, m, m, x.e, m, m, one, True)
+        else:
+            _put_eye(h, side, m, m)
+        _put(j, side, m, m, x.a, m, m, one, True)
+        _put(j, side, 2 * m, m, x.b, n, m, -one, True)
+    else:
+        # [[A, 0, B], [-Q, -A^T, -S], [S^T, B^T, R]] - lambda [[E, 0, 0], [0, E^T, 0], [0, 0, 0]]
+        _put(h, side, m, m, x.a, m, m, -one, True)
+        _put(h, side, 2 * m, m, x.b, n, m, one, True)
+        if x.e != 0:
+            _put(j, side, m, m, x.e, m, m, one, True)
+        else:
+            _put_eye(j, side, m, m)
+    var e = List[Int32](length=side, fill=Int32(0))
+    if balanced:
+        e = _balance[DEVICE](a, side, m, hl, jl)
+    var h2 = Planar(0, 0, False)
+    var j2 = Planar(0, 0, False)
+    var kit = _kit(a)
+    try:
+        var hk = kit.borrow(Int(hl.unsafe_ptr()), side, side)
+        var jk = kit.borrow(Int(jl.unsafe_ptr()), side, side)
+        var last = kit.take_cols(hk, 2 * m, side)
+        var tau = 0
+        var factored = kit.geqrf(last, tau)
+        var whole = kit.orgqr(factored, tau, side)
+        var rest = kit.take_cols(whole, n, side)
+        var hc = kit.take_cols(hk, 0, 2 * m)
+        var jc = kit.take_cols(jk, 0, 2 * m)
+        var hd = kit.mm(rest, hc, ta=True)
+        var jd = kit.mm(rest, jc, ta=True)
+        h2 = mx_take(kit, KitPair(hd, -1))
+        j2 = mx_take(kit, KitPair(jd, -1))
+        _ = len(hl)  # lent to the kit above
+        _ = len(jl)
+    finally:
+        kit.close()
+    var close = String("The associated Hamiltonian pencil has eigenvalues too close to the imaginary axis")
+    if discrete:
+        close = String("The associated symplectic pencil has eigenvalues too close to the unit circle")
+    var count = 0
+    var z = _stable_basis[DEVICE](h2, j2, discrete, count)
+    if count != m:
+        raise Error("LinAlgError: " + close)
+    var last = _kit(a)
+    try:
+        var zk = last.borrow(Int(z.re.unsafe_ptr()), 2 * m, 2 * m)
+        var turned = last.transpose(zk)  # its first m rows hold (U1^T, U2^T)
+        var turned_at = last.addr(turned)
+        var top = last.borrow(turned_at, m, 2 * m)
+        var u1t = last.take_cols(top, 0, m)
+        var u2t = last.take_cols(top, m, 2 * m)
+        if x.e != 0:
+            # the generalized equation's X E = U2 U1^-1
+            var ek = last.borrow(x.e, m, m)
+            u1t = last.mm(u1t, ek, tb=True)
+        var vt = 0
+        var sizes = last.svd(u1t, vt)
+        var sp = last.ptr(sizes)
+        if not (sp[m - 1] >= tf_mul(GE_EPS, sp[0])) or sp[m - 1] == Float32(0.0):
+            raise Error("LinAlgError: Failed to find a finite solution.")
+        var singular = False
+        var xt = last.gesv(u1t, u2t, singular)
+        if singular:
+            raise Error("LinAlgError: Failed to find a finite solution.")
+        var product = last.mm(u1t, u2t, tb=True)
+        var mirror = last.transpose(product)
+        var gap = last.ew(OP_SUB, product, mirror)
+        var size = last.onenorm(product)
+        var off = last.onenorm(gap)
+        # SciPy's threshold: a tenth of the product's norm, at least spacing(1000) (float32's: 2^-14)
+        if off > max(Float32(6.103515625e-05), tf_mul(Float32(0.1), size)):
+            raise Error("LinAlgError: " + close)
+        var straight = last.transpose(xt)
+        var sum = last.ew(OP_ADD, xt, straight)
+        var mean = last.ew(OP_SCALE, sum, scalar=0.5)
+        var answer = mx_take(last, KitPair(mean, -1))
+        _ = len(z.re)  # lent to the kit above
+        if balanced:
+            var words = mx_at(answer.re)
+            var ep = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(e.unsafe_ptr()))
+
+            def row(i: Int) {imm words, imm ep, imm m}:
+                for k in range(m):  # parallel: this task's row, exact powers of two
+                    var by = Int(ep.unsafe_load(i)) + Int(ep.unsafe_load(k))
+                    words.unsafe_store(i * m + k, tf_ldexp(words.unsafe_load(i * m + k), by))
+
+            host_parallelize(row, m, m * m)
+            _ = len(e)  # read through its pointer above
+        return answer^
+    finally:
+        last.close()
