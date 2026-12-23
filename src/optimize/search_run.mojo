@@ -136,8 +136,7 @@ struct SearchRun[DEVICE: Bool](Movable):
         comptime if Self.DEVICE:
             qmc_fill_device(_opt_ctx(), table, UInt64(first), count, QmcF32P(self.s.at() + at))
         else:
-            qmc_fill_host(table, UInt64(first), count, MutPointer[Float32, MutUntrackedOrigin](
-                unsafe_from_address=Int(self.s.at()) + 4 * at))
+            qmc_fill_host(table, UInt64(first), count, (self.s.at() + at).unsafe_origin_cast[MutUntrackedOrigin]())
 
     def write(self, at: Int, words: List[Float32]) raises:
         """The words into s[at ..], between the launches before and after."""
