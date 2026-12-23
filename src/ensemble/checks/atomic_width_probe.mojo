@@ -288,6 +288,7 @@ def main() raises:
     var hs32 = ctx.enqueue_create_host_buffer[DType.uint32](2)
     ctx.enqueue_copy(dst_buf=hs32, src_buf=s32)
     ctx.synchronize()
+    _ = len(s32)  # read by the copy drained above
     if (
         UInt64(Int(hs32.unsafe_ptr().unsafe_load(0))) == want_count
         and hs32.unsafe_ptr().unsafe_load(1) == want_h32
@@ -314,6 +315,7 @@ def main() raises:
         var hgf = ctx.enqueue_create_host_buffer[DType.float32](2)
         ctx.enqueue_copy(dst_buf=hgf, src_buf=gf)
         ctx.synchronize()
+        _ = len(gf)  # read by the copy drained above
         var got_fc = hgf.unsafe_ptr().unsafe_load(0)
         if got_fc == Float32(Int(THREADS)):
             print(
@@ -345,6 +347,7 @@ def main() raises:
         var hg64 = ctx.enqueue_create_host_buffer[DType.uint64](2)
         ctx.enqueue_copy(dst_buf=hg64, src_buf=g64)
         ctx.synchronize()
+        _ = len(g64)  # read by the copy drained above
         if (
             hg64.unsafe_ptr().unsafe_load(0) == want_count
             and hg64.unsafe_ptr().unsafe_load(1) == want_hash
@@ -374,6 +377,7 @@ def main() raises:
     )
     ctx.enqueue_copy(dst_buf=hg32, src_buf=g32)
     ctx.synchronize()
+    _ = len(g32)  # read by the copy drained above
     var sab_c = UInt64(Int(hg32.unsafe_ptr().unsafe_load(0)))
     if sab_c == want_count:
         failures += 1

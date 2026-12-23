@@ -351,6 +351,7 @@ def run_checks() raises:
         var host = ctx.enqueue_create_host_buffer[DType.uint32](A_CELLS)
         ctx.enqueue_copy(dst_buf=host, src_buf=dev)
         ctx.synchronize()
+        _ = len(dev)  # read by the copy drained above
 
         var wrong = 0
         for c in range(A_CELLS):
@@ -424,6 +425,7 @@ def run_checks() raises:
         var host = ctx.enqueue_create_host_buffer[DType.int32](B_NBINS * 2)
         ctx.enqueue_copy(dst_buf=host, src_buf=dev)
         ctx.synchronize()
+        _ = len(dev)  # read by the copy drained above
         var wrong = 0
         for b in range(B_NBINS):
             var got_raw = Int(host.unsafe_ptr().unsafe_load(b * 2))
@@ -501,6 +503,7 @@ def run_checks() raises:
         var host = ctx.enqueue_create_host_buffer[DType.int32](B_NBINS * 3)
         ctx.enqueue_copy(dst_buf=host, src_buf=dev)
         ctx.synchronize()
+        _ = len(dev)  # read by the copy drained above
         var wrong = 0
         for b in range(B_NBINS):
             var gl = Int(host.unsafe_ptr().unsafe_load(b * 3))
@@ -801,6 +804,7 @@ def run_checks() raises:
     # argument list. Keep-alives AFTER the sync.
     _ = dh^
     _ = dq^
+    _ = len(d_gain) + len(d_col) + len(d_nl) + len(d_qu)
 
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     # Mojo frees at LAST USE, so without this the buffer releases above run

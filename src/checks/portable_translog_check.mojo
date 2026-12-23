@@ -195,6 +195,8 @@ def test_portable_translog() raises:
     download_host_into[DType.float32](ctx, o_exp, r_exp)
     download_host_into[DType.float32](ctx, o_log, r_log)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_xe) + len(d_xl) + len(o_exp) + len(o_log)
 
     var qe = r_exp.unsafe_ptr()
     var ql = r_log.unsafe_ptr()

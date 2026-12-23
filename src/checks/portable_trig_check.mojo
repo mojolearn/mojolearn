@@ -1156,6 +1156,9 @@ def test_portable_trig() raises:
     download_host_into[DType.float32](ctx, o_vendor, r_vendor)
     download_host_into[DType.float32](ctx, o_probe, r_probe)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_x) + len(d_one) + len(o_sin) + len(o_cos) + len(o_sin_sab) + len(o_cos_sab) + len(o_vendor)
+    _ = len(o_probe)
 
     var qs = r_sin.unsafe_ptr()
     var qc = r_cos.unsafe_ptr()

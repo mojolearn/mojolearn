@@ -2517,6 +2517,12 @@ def potrf_lower(
     # whose partition nobody wrote down.
     trace.record_list_i32("chol.nb", nb_record)
     ctx.synchronize()
+    # the panel scratch: read by the last panel's launches, drained above
+    _ = inv_linv^
+    _ = inv_praw^
+    _ = inv_pk^
+    _ = inv_shape^
+    _ = tall_linv^
     _ = dinfo^
     _ = hinfo^
     return CholRun(info, nb, p)

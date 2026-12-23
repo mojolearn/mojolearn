@@ -260,6 +260,8 @@ def check_sign_convention(ctx: DeviceContext) raises -> Int:
     download_host_into[DType.float32](ctx, d_score, h_s)
     download_host_into[DType.uint32](ctx, d_bin, h_b)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_hist) + len(d_ps) + len(d_skip) + len(d_fid) + len(d_fw) + len(d_score) + len(d_bin)
 
     # THE REAL REDUCE, spelled as in the depthwise driver's own loop so
     # this gate cannot pass against a private variant of it.

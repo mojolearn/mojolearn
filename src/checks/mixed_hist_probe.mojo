@@ -187,6 +187,7 @@ def probe_mixed_histogram(binary: Int = 8, half: Int = 4, one: Int = 4, pre_brid
     else:
         ctx.enqueue_copy(dst_ptr=out.unsafe_ptr(), src_buf=hist)
     ctx.synchronize()
+    _ = len(hist) + len(acc) + len(block_hist)  # read by the copies drained above
     if pre_bridge:
         for i in range(hist_cells):
             var q = out_acc.unsafe_ptr().unsafe_load(i)

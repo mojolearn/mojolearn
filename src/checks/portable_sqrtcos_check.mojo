@@ -262,6 +262,8 @@ def test_portable_sqrtcos() raises:
     download_host_into[DType.float32](ctx, o_c, r_c)
     download_host_into[DType.float32](ctx, o_p, r_p)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_xs) + len(d_xc) + len(d_xp) + len(d_pp) + len(o_s) + len(o_c) + len(o_p)
 
     var qs = r_s.unsafe_ptr()
     var qc = r_c.unsafe_ptr()

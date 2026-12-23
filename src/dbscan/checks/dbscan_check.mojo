@@ -606,6 +606,7 @@ def check_fused_eps_agrees_with_materialized() raises:
     download_host_into[DType.int32](ctx, vd_ref, hvr)
     download_host_into[DType.int32](ctx, vd_new, hvn)
     ctx.synchronize()
+    _ = len(xb) + len(yb)  # read by the launches drained above
 
     var cells = 0
     var ones = 0
@@ -1487,6 +1488,7 @@ def _run_eps[
     var h = ctx.enqueue_create_host_buffer[DType.uint8](m * m)
     download_host_into[DType.uint8](ctx, adj, h)
     ctx.synchronize()
+    _ = len(vd)  # written by the launch drained above
     return h
 
 

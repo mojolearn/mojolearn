@@ -194,6 +194,8 @@ def run_pipeline(
     download_host_into[DType.float32](ctx, d_score, h_s)
     download_host_into[DType.uint32](ctx, d_bin, h_b)
     ctx.synchronize()
+    # read by the launch drained above
+    _ = len(d_hist) + len(d_ps) + len(d_skip) + len(d_fid) + len(d_fw)
 
     var best_gain = List[Float32]()
     var best_bin = List[Int32]()

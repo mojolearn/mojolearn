@@ -388,6 +388,8 @@ def test_division() raises:
     download_host_into[DType.float32](ctx, o_rhw, r_rhw)
     download_host_into[DType.float32](ctx, o_rdv, r_rdv)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(da) + len(db) + len(o_raw) + len(o_port) + len(o_ident) + len(o_rhw) + len(o_rdv)
     var q_raw = r_raw.unsafe_ptr()
     var q_port = r_port.unsafe_ptr()
     var q_ident = r_ident.unsafe_ptr()

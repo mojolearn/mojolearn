@@ -422,6 +422,8 @@ def run_device[
     download_host_into[DType.float32](ctx, d_score, h_s)
     download_host_into[DType.uint32](ctx, d_bin, h_b)
     ctx.synchronize()
+    # read or written by the launch and the copies drained above
+    _ = len(d_hist) + len(d_ps) + len(d_skip) + len(d_fid) + len(d_fw) + len(d_score) + len(d_bin)
 
     var out = List[Tuple[Float32, Int]]()
     for row in range(n_rows):

@@ -445,6 +445,7 @@ def _centered_one(
     download_host_into[DType.float32](ctx, z2, hz2)
     download_host_into[DType.float32](ctx, x, hx_after)
     ctx.synchronize()
+    _ = len(xc) + len(mu) + len(scratch)  # read by the launches drained above
 
     for i in range(m * m):
         var b = hz2.unsafe_ptr().unsafe_load(i)
