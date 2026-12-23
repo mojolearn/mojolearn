@@ -674,8 +674,8 @@ def _qmc_seed(w: _Options, kind: Int, scramble: Bool) raises -> UInt64:
     """Sobol / Halton's scrambling seed (lane w680, T11): `rng`, or `seed`, SciPy 1.18's legacy keyword of it
     (scipy/_lib/_util.py `_transition_to_rng('seed')`, no end_version: the same meaning, no warning); both given is
     SciPy's TypeError, in its words; neither: the fixed seed of the samplers' group of core/seed_none.mojo (SciPy's
-    default_rng(None) scrambles anew each time) when the sequence is scrambled, else 0 (an unscrambled sequence reads no seed). Once
-    per construction."""
+    default_rng(None) scrambles anew each time) when the sequence is scrambled, else 0 (an unscrambled
+    sequence reads no seed). Once per construction."""
     var rng_given = w.word(QMC_W_RNG_GIVEN, 0.0) != 0.0
     var seed_given = w.word(QMC_W_LEGACY_GIVEN, 0.0) != 0.0
     if rng_given and seed_given:
@@ -693,8 +693,8 @@ def _qmc_seed(w: _Options, kind: Int, scramble: Bool) raises -> UInt64:
 def _new(call: _CallPtr) raises:
     """NEW from the schema's words (module note): a RandomStream's seed and stream as given (the schema refused what
     the door refuses, in its words), or for seed None the samplers' fixed seed (core/seed_none.mojo, where
-    numpy.random.default_rng(None) takes a new one); a Sobol / Halton table built once (`sobol_table` / `halton_table`: the door's
-    d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per construction."""
+    numpy.random.default_rng(None) takes a new one); a Sobol / Halton table built once (`sobol_table` /
+    `halton_table`: the door's d range refusal, its words) from `_qmc_seed`'s seed, Sobol's of `bits` bits. Once per construction."""
     if call[].param_count < 1 or not call[].params:
         raise Error("member ABI: a RANDSTREAM member takes its NEW words")
     var w = _Options(call[].params, call[].param_count)

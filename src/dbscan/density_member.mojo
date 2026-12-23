@@ -742,8 +742,8 @@ def _kde_sample(slot: _Slot, call: _Call) raises:
     features drawn into `call.dst` (n_samples x features float32, sized by the caller from n_samples). random_state
     None is the fixed seed (core/seed_none.mojo SEED_NONE_SAMPLER: the same draws at every call, where scikit-learn's
     global generator gives new ones); an int seeds the draws (option word 1). X is not read. The draws go through the
-    image's KDE entry (KDE_SAMPLE, every draw kde/kde_sample.mojo's one body, a pure function of the seed and the draw's index): the
-    host image over the host training rows across the host's cores; the GPU image ON THE DEVICE over its resident
+    image's KDE entry (KDE_SAMPLE, every draw kde/kde_sample.mojo's one body, a pure function of the seed and the
+    draw's index): the host image over the host training rows across the host's cores; the GPU image ON THE DEVICE over its resident
     fit (prepared here as score_samples prepares it, once per fit), so no host step runs inside a GPU sample.
     n_samples 0 answers scikit-learn's (0, features) (sized MEMBER_ROWS_EMPTY). Nothing an existing call runs is
     touched: fit, score_samples and score are unchanged."""

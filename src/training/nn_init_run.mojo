@@ -37,7 +37,8 @@ its own uniform / normal calls would; sparse_ two, its values and its zero rows)
 the model group's fixed seed of core/seed_none.mojo, stream 0: the same draws at every call (torch's global generator
 moves on between calls; Andrew, 2026-12-22: defaults are deterministic), so a network whose weights must differ from
 one another passes one Generator to every call. The VALUES are this library's Philox stream's
-(core/philox_neural.mojo), not torch's bits; the distributions, bounds, fans and gains are torch's, the same bits on every column for one Generator.
+(core/philox_neural.mojo), not torch's bits; the distributions, bounds, fans and gains are torch's, the
+same bits on every column for one Generator.
 
 ONE BODY. uniform_ / normal_ and the xavier / kaiming forms draw through `generator_draw_run` (the Generator's own RUN on
 the column's primitive table, the call Generator.uniform makes); trunc_normal_, orthogonal_ and sparse_ launch the same

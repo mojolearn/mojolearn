@@ -592,12 +592,14 @@ def _tiled_grid(N: Int, S: Int, OC: Int) -> Tuple[Int, Int, Int]:
 # lane w710 (2026-12-22): the plan is a RULE of the shape, never a timing. Until then each process timed its candidates
 # once per shape (`_apple_tuned_plan`) and kept the fastest, so a busy machine could pick another plan and, in `fast`,
 # another fold (AGENTS.md: a default reads no clock; no route is picked at run time by timing two alternatives). The
-# recorded forced-plan sweeps (git show f0782afb06:docs/lanes/progress/cnn-apple2.md; bits equal on every plan) name
-# one winner on every GPU they ran on, once the leaf-group form of the matrix kernel existed:
-#   m, n >= 64   APPLE_MMA_SPLIT_BIG  M4 Pro 64 x 288 x 65536 1.90 ms (was 11.1), 64 x 576 x 262144 10.95 (72.7),
-#                                     128 x 576 x 65536 5.78 (9.27); M3 Ultra 0.88 (4.68) and 4.25 (26.6)
-#   n >= 8       APPLE_MMA_SPLIT      M4 32 x 27 x 262144 3.0 (8.7), 64 x 27 x 262144 4.8 (16.7)
-#   n < 8        SPLIT_16_1X1         the bias gradient's one column: the smallest tile (the M4 sweep's pick)
+# recorded forced-plan sweeps (git show f0782afb06:docs/lanes/progress/cnn-apple2.md; bits equal on every plan; ms, the
+# older pick in brackets) name the leaf-group form of the matrix kernel, at the tile the output fills:
+#   m, n >= 64   APPLE_MMA_SPLIT_BIG  M4 Pro 64 x 288 x 65536 1.90 (11.1), 64 x 576 x 262144 10.95 (72.7),
+#                                     128 x 576 x 65536 5.78 (9.27); M3 Ultra 0.88 (4.68) and 4.25 (26.6). The M4's
+#                                     sweep predates this tile: there the small-tile form won (8.2, 61.7, 30.7)
+#   n >= 8       APPLE_MMA_SPLIT      M4 32 x 27 x 262144 3.0 (8.7), 64 x 27 x 262144 4.8 (16.7); M3 Ultra 0.35 (0.94)
+#   n < 8        SPLIT_16_1X1         the bias gradient's one column: the M4 sweep's pick, from before the matrix form
+# Owed on an M4 when Andrew asks for a timing: tools/apple_speed_cnn/gemm_plans.mojo's sweep, for the first and last row.
 def _apple_tn_plan(m: Int, n: Int, k: Int, default: Int) -> Int:
     """The weight / bias gradient's (OP_TN) execution plan on an Apple GPU: the simdgroup matrix kernel over leaf
     groups wherever its windows fit the partition, at the tile the output fills; `default` where they do not."""
@@ -1610,8 +1612,9 @@ def sgd_device(w: List[Float32], g: List[Float32], v: List[Float32], hyper: List
 # same (n, hw) order with the same steps, so every sum is the element
 # function's. Threadgroup memory only across the barriers.
 # lane w710 (2026-12-22): the one form (it was timed against the element launch once per shape and process,
-# `_bn_use_block`: a default reads no clock). Faster on every GPU it was timed on once it read ahead: M4 21.9 / 16.9 ->
-# 13.0 / 13.3 ms forward / backward, M4 Pro 22.9 / 16.4 -> 16.1 / 12.9, M3 Ultra 21.9 / 17.1 -> 14.4 / 11.0
+# `_bn_use_block`: a default reads no clock). It was the faster one on every GPU timed, element -> this form, ms
+# forward / backward: M4 21.9 / 16.9 -> 13.0 / 13.3 (as it stands, reading eight words ahead), M4 Pro 22.9 / 16.4 ->
+# 16.1 / 12.9 and M3 Ultra 21.9 / 17.1 -> 14.4 / 11.0 (before it read ahead)
 # (git show f0782afb06:docs/lanes/progress/cnn-apple2.md); same words either way.
 # TOMBSTONE: MOJOLEARN_XCNN_NO_BN_BLOCK (DELETE-ARM, unmeasured opt-in, rule a) deleted 2026-11-15 by lane/expdel2-35-neural; code recoverable at 145be10898.
 # Restore: git apply experiments/removed/MOJOLEARN_XCNN_NO_BN_BLOCK.patch

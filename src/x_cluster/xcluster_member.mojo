@@ -1664,7 +1664,8 @@ def _bgmm_sample(slot: _Slot, call: _Call) raises:
     covariance type's shape f[14] is a view of them), so a state samples as a GaussianMixture with the same weights,
     means and precisions. The seed: random_state (NEW word 12); None the fixed seed (core/seed_none.mojo
     SEED_NONE_SAMPLER, as GaussianMixture.sample: the same draws at every call). Refused: unfitted,
-    n_samples below 1 (scikit-learn's words), an imported state without weights_. Once per call; no copy of the model words (the entry reads them by address)."""
+    n_samples below 1 (scikit-learn's words), an imported state without weights_. Once per call; no copy
+    of the model words (the entry reads them by address)."""
     if not slot[].fitted:
         raise Error("NotFittedError: This BayesianGaussianMixture instance is not fitted yet. Call 'fit' with "
             + "appropriate arguments before using this estimator.")
