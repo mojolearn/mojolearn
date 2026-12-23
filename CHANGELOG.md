@@ -1281,6 +1281,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `binary_propagation`, `generate_binary_structure`, `iterate_structure`, `distance_transform_edt`,
   `distance_transform_cdt` and `distance_transform_bf`. `binary_erosion`, `binary_dilation`, `binary_opening` and
   `binary_closing` take a structure of any lengths, `mask`, `origin` and `axes`.
+- **`ndimage` measurements** of an array by its labels: `sum_labels`, `mean`, `variance`, `standard_deviation`,
+  `minimum`, `maximum`, `extrema`, `minimum_position`, `maximum_position`, `median`, `center_of_mass` and `histogram`,
+  in float64. Positions are int64 arrays with one value for each axis.
 
 ### Several GPUs
 

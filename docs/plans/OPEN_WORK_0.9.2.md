@@ -434,8 +434,12 @@ tests, distributions and special functions, image filtering and pairwise distanc
 release-wide CPU and GPU identity verification. Implementation alone cannot establish that guarantee."
 State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is named): linalg w729 (in run r25) and
 w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
-special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
-ndimage not started.
+special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions w752
+(running); ndimage w753: filters, Fourier filters, shift, rotate, binary and grey morphology, distance transforms and
+the measurements by label written. Of ndimage still to write: `find_objects`, `value_indices`, `watershed_ift`;
+`distance_transform_cdt` with a structure as its metric; `binary_fill_holes` with a structure other than 3^n, `origin`
+or `axes`, and `label`, `binary_fill_holes`, `affine_transform` above three dimensions; labels broadcast against the
+input in the measurements; complex inputs of the window filters, `shift` and `rotate`.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 

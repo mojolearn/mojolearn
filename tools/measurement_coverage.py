@@ -537,6 +537,10 @@ NOT_MEASURED = (
     *[("mojolearn.ndimage." + _name, "one pass an axis over whole lines, the surface distances' transform (timed by the "
        "medimg surface lanes; lane w753)")
       for _name in ("distance_transform_edt", "distance_transform_cdt", "distance_transform_bf")],
+    *[("mojolearn.ndimage." + _name, "one radix sort of the labels (timed by the rankdata lane) and one fold of the "
+       "ordered elements; no board dataset is a labelled image (lane w753)")
+      for _name in ("sum_labels", "mean", "variance", "standard_deviation", "minimum", "maximum", "extrema",
+                    "minimum_position", "maximum_position", "median", "center_of_mass", "histogram")],
     ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),

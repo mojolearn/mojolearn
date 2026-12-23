@@ -1,0 +1,8 @@
+diff --git a/image/ndi_measure.mojo b/image/ndi_measure.mojo
+--- a/image/ndi_measure.mojo
++++ b/image/ndi_measure.mojo
+@@ -64,3 +64,3 @@ def measure_group(label: D64, keys: NdiU64Ptr, k: Int) -> Int:
+             hi = mid
+-    return lo if lo < k and keys[lo] == key and not disnan(label) else k
++    return lo  # SABOTAGE w753-measure-group: the nearest label asked for, not the element's own
+

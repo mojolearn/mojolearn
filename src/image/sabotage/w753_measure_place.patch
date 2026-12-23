@@ -1,0 +1,8 @@
+diff --git a/image/ndi_measure.mojo b/image/ndi_measure.mojo
+--- a/image/ndi_measure.mojo
++++ b/image/ndi_measure.mojo
+@@ -172,3 +172,3 @@ def measure_place(place: UInt64, stride: Int, d: Int) -> Int64:
+     """A position on one axis, -1 for a label that is not there."""
+-    return Int64(-1) if place == ~UInt64(0) else Int64((Int(place) // stride) % d)
++    return Int64(-1) if place == ~UInt64(0) else Int64(Int(place) // stride)  # SABOTAGE w753-measure-place: not reduced to its axis
+

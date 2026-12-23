@@ -43,7 +43,7 @@
    "expect": [{"name": "minimums", "values": [1, 3], "tolerance": 0, "dtype": "F64", "shape": [2]}, {"name": "maximums", "values": [5, 9], "tolerance": 0, "dtype": "F64", "shape": [2]}, {"name": "min_positions", "values": [0, 0, 3, 1], "tolerance": 0, "dtype": "I64", "shape": [2, 2]}, {"name": "max_positions", "values": [1, 0, 3, 0], "tolerance": 0, "dtype": "I64", "shape": [2, 2]}],
    "expect_source": "worked by hand"},
   {"lane": "identity.ndimage.minimum-position", "old_case": "lane w753: the first of equal smallest elements", "profile": "identity",
-   "note": "[[2, 1], [1, 3]] without labels: the first 1 is at (0, 1). Fault arm w753-measure-most leaves it; w753-measure-place reads (0, 1) too; the arm is w753-measure-least-last (the last of equals): (1, 0): WRONG.",
+   "note": "[[2, 1], [1, 3]] without labels: the first 1 is at (0, 1). Fault arm w753-measure-least-last (the last of equals): (1, 0): WRONG.",
    "function": "ndimage.minimum_position", "values": [],
    "arrays": [{"key": "input", "dtype": "F32", "rows": 2, "cols": 2, "data": [2, 1, 1, 3]}],
    "expect": [{"name": "out", "values": [0, 1], "tolerance": 0, "dtype": "I64", "shape": [2]}],
