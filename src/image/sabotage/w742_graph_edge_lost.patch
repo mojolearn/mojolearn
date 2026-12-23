@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -124,7 +124,7 @@ def grid_has(v: Int, slot: Int, nx: Int, ny: Int, nz: Int) -> Bool:
+     if slot == 0:
+         return v >= plane
+     if slot == 6:
+-        return v < (nx - 1) * plane
++        return v < (nx - 2) * plane  # SABOTAGE w742-graph-edge-lost: the last row but one has no neighbour below it
+     if slot == 1:
+         return v % plane >= nz
+     if slot == 5:

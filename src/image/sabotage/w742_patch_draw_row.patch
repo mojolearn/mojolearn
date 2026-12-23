@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -84,7 +84,7 @@ def patch_start_drawn(q: Int, per_image: Int, h: Int, w: Int, c: Int, ph: Int, p
+     var words = philox4x32_10(
+         SIMD[DType.uint32, 4](UInt32(q - m * per_image), UInt32(m), UInt32(0), UInt32(0)),
+         SIMD[DType.uint32, 2](seed_low, seed_high))
+-    var i = _below(words[0], words[1], h - ph + 1)
++    var i = _below(words[2], words[3], h - ph + 1)  # SABOTAGE w742-patch-draw-row: the row read from the column's words
+     var j = _below(words[2], words[3], w - pw + 1)
+     return ((m * h + i) * w + j) * c
+

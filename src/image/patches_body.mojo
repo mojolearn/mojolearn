@@ -10,8 +10,8 @@ launch, no allocation.
 PATCHES. A batch of `images` images of h x w x c float32 words (a grey image c = 1). An image has (h - ph + 1) x
 (w - pw + 1) patches of ph x pw, numbered row by row. `patch_start_all` is patch k's first word when every patch is
 taken. When a count is asked (max_patches), `patch_start_drawn` draws patch k of image m: scikit-learn draws a row and
-a column with replacement (`rng.randint` twice); here the two are the counter-based Philox block of (k, m) under the
-seed, so every patch is drawn on its own, on any column, whatever the count. The integer below n is the high word of
+a column with replacement (`rng.randint` twice); here the two are the counter-based Philox block at counter (k, m, 0, 0)
+under the key (the seed's low and high words), so every patch is drawn on its own, on any column, whatever the count. The integer below n is the high word of
 the 64-bit draw times n (no rejection loop: the bias is below n / 2^64).
 
 RECONSTRUCTION. A pixel is the sum of the patches that cover it, in the patches' order (rows then columns, the order
@@ -25,9 +25,6 @@ from core.philox import philox4x32_10
 from image.resample_body import ImgF32Ptr, ImgI32Ptr, img_add, img_div, img_nan, img_sub
 
 comptime ImgI64Ptr = MutPointer[Int64, MutAnyOrigin]
-
-#: The third counter word of the patch draws: this stream shares a seed with no other of the library.
-comptime PATCH_STREAM: UInt32 = 0x50415443
 
 #: A voxel's stored entries: the neighbours at -plane, -row, -1, the voxel, +1, +row, +plane (ascending columns).
 comptime GRID_SLOTS = 7
@@ -85,7 +82,7 @@ def patch_start_drawn(q: Int, per_image: Int, h: Int, w: Int, c: Int, ph: Int, p
     """The first word of patch `q` of the batch when `per_image` patches of each image are drawn."""
     var m = q // per_image
     var words = philox4x32_10(
-        SIMD[DType.uint32, 4](UInt32(q - m * per_image), UInt32(m), PATCH_STREAM, UInt32(0)),
+        SIMD[DType.uint32, 4](UInt32(q - m * per_image), UInt32(m), UInt32(0), UInt32(0)),
         SIMD[DType.uint32, 2](seed_low, seed_high))
     var i = _below(words[0], words[1], h - ph + 1)
     var j = _below(words[2], words[3], w - pw + 1)

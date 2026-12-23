@@ -1,0 +1,12 @@
+diff --git a/image/patches_body.mojo b/image/patches_body.mojo
+--- a/image/patches_body.mojo
++++ b/image/patches_body.mojo
+@@ -65,7 +65,7 @@ def patch_start_all(q: Int, per_image: Int, h: Int, w: Int, c: Int, pw: Int) ->
+     var k = q - m * per_image
+     var across = w - pw + 1
+     var i = k // across
+-    return ((m * h + i) * w + (k - i * across)) * c
++    return ((m * h + i) * w + (across - 1 - (k - i * across))) * c  # SABOTAGE w742-patch-columns: a row's patches counted from its right end
+
+
+ @always_inline
