@@ -2984,7 +2984,8 @@ def objects_text(plans):
             out += ["        if held.lacks(%s)%s:" % (json.dumps(r["param"]), " and held.says(%s, %s)" % (
                         json.dumps(r["when"][0]), json.dumps(r["when"][1])) if r["when"] else ""),
                     "            held.put(%s, %s)" % (json.dumps(r["param"]), named(r["value"]))]
-        out += lists([("holds", o["holds"])]) + ["        held.hold(holds)"]
+        out += lists([("holds", list(dict.fromkeys(list(o["holds"]) + [r["param"] for r in o["defaults"]])))])
+        out.append("        held.hold(holds)")
         if o["fit"]:
             out += kept(o["fit"], o["keeps"])
             out.append("        held.keep(got^, keeps, numbers, integers)")

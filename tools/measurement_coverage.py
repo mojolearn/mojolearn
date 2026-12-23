@@ -378,13 +378,16 @@ NOT_MEASURED = (
     ("mojolearn.interpolate.ppoly", "evaluates a piecewise polynomial, a few operations a value; no board dataset is one"),
     # lane w764
     *[("mojolearn.interpolate." + _name, "interpolation of a function's samples (interpolate/): no board dataset is one") for
-      _name in ("interp1d", "interp", "cubic_spline", "pchip_interpolator", "akima1d_interpolator", "cubic_hermite_spline",
+      _name in ("interp1d_values", "interp","cubic_spline", "pchip_interpolator", "akima1d_interpolator", "cubic_hermite_spline",
                 "pchip_interpolate", "bpoly", "ppoly_derivative", "ppoly_antiderivative", "ppoly_integrate", "ppoly_roots",
                 "ppoly_from_bernstein_basis", "bpoly_from_power_basis", "ppoly_from_spline", "bspline", "splev", "splder",
                 "splantider", "splint", "sproot", "spalde", "insert", "bspline_design_matrix", "make_interp_spline",
                 "make_lsq_spline", "make_smoothing_spline", "splrep", "univariate_spline",
                 "interpolated_univariate_spline", "lsq_univariate_spline", "barycentric_interpolate", "krogh_interpolate",
-                "lagrange", "pade", "interpn", "griddata", "nearest_nd_interpolator", "rbf_interpolator")],
+                "lagrange", "pade", "interpn", "griddata", "nearest_nd_interpolator", "rbf_interpolator",
+                # lane w779
+                "bpoly_derivative", "bpoly_antiderivative", "bpoly_integrate", "piece_coefficients", "spline_coefficients",
+                "linear_nd_interpolator", "clough_tocher_2d_interpolator", "linear_nd_fit", "clough_tocher_2d_fit")],
     *[("mojolearn." + _name, "a rule's nodes and weights: a table, no dataset") for _name in (
         "integrate.newton_cotes", "integrate.lebedev_rule", "special.roots_legendre")],
     *[("mojolearn.integrate." + _name, "a sampled integral on the trapezoid's sums (signal/integ_body.mojo); no board "

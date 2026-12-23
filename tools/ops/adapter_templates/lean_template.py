@@ -1848,10 +1848,11 @@ def objects_text(functions, parts):
             rules.setdefault(r["param"], []).append(r)
         # (the arguments held as they are given, but for those a rule fills and those the fit answers)
         fields = []
-        for name in o["holds"]:
+        named = {s["name"] for s in o["signature"]}
+        for name in dict.fromkeys(list(o["holds"]) + list(rules)):
             if name in [k for k, _ in o["keeps"]]:
                 continue
-            shown = ident(camel(name))
+            shown = ident(camel(name)) if name in named else ".unset"
             if name in rules:
                 filled = ".unset"
                 for r in reversed(rules[name]):

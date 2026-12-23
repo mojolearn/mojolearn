@@ -897,7 +897,7 @@ def object_kind(gen, by_name, row, available, at):
                 into.append(n)
         methods.append({"name": m["name"], "function": f["_path"],
                         "own": [{"name": n, "argument": target, "array": target in is_array,
-                                 "required": target in required_names(f), "held": n in held} for n, target in own.items()],
+                                 "required": target in required_names(f), "held": target in held} for n, target in own.items()],
                         "held": held, "answers": m.get("answers"), "sets": m.get("sets") or []})
         if m["name"] == "__call__":
             call = f["name"]

@@ -4297,6 +4297,36 @@ def test_a_tuple_of_ints_is_sent_as_ints():
         assert named.kinds == [rt._VALUE["tuple"]], given
 
 
+def test_an_interpolator_object_makes_its_functions_calls():
+    """lane w779: scipy.interpolate's classes hold what their functions take besides a method's own arguments: interp1d(x,
+    y, kind)(t) makes exactly the C call interp1d_values(x, y, t, kind) makes, so its answer is the function's. A value of
+    the call that is also held stands for the held one when it is given; None leaves it. SciPy's names and order, a
+    wrong name refused; the arguments are attributes."""
+    x, y, t = np.array([0.0, 1.0, 3.0]), np.array([0.0, 10.0, 30.0]), np.array([0.5, 2.0])
+    ip = ml.interpolate
+    ip.interp1d_values(x, y, t, "nearest")
+    want = last_call()
+    line = ip.interp1d(x, y, "nearest")
+    line(t)
+    assert last_call() == want and want.startswith("function interpolate.interp1d_values\n")
+    assert line.x is x and line.y is y and line.kind == "nearest"
+    axes, values, xi = (np.array([0.0, 1.0]),) * 2, np.array([[1.0, 2.0], [3.0, 4.0]]), np.array([[0.5, 0.5]])
+    grid = ip.RegularGridInterpolator(axes, values, method="nearest")
+    for own, method in (({}, "nearest"), ({"method": "linear"}, "linear"), ({"method": None}, "nearest")):
+        ip.interpn(axes, values, xi, method=method)
+        want = last_call()
+        grid(xi, **own)
+        assert last_call() == want and want.startswith("function interpolate.interpn\n"), own
+    with pytest.raises(TypeError):
+        ip.interp1d(x, y, kinds="nearest")
+    with pytest.raises(TypeError):
+        ip.interp1d(x)
+    for name in ("PPoly", "CubicSpline", "CubicHermiteSpline", "PchipInterpolator", "Akima1DInterpolator", "BPoly",
+                 "BSpline", "RBFInterpolator", "NearestNDInterpolator", "LinearNDInterpolator",
+                 "CloughTocher2DInterpolator"):
+        assert isinstance(getattr(ip, name), type) and getattr(ip, name).__name__ == name, name
+
+
 def test_a_frozen_distribution_makes_its_function_forms_call():
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4): scipy.stats' frozen form. stats.norm(loc, scale).cdf(x) makes
     exactly the C call stats.norm.cdf(x, loc, scale) makes (the same record: function, arrays, values), so its answer
