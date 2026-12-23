@@ -67,8 +67,10 @@ RULES (each finding is `<path>:<line> <rule> <function>.<owner>`, the line the a
                       queued. The caller cannot hold what it never saw, so the buffer is freed under the launch.
                       Repair: the caller's `mut` scratch argument, or a move into the result; never an added wait.
                       A buffer is a local whose declaration creates one, or the answer of a call whose own body
-                      creates it (`surv_new_w(ctx, n)`, a scratch struct's constructor: `_Program.makes`); moved into
-                      a local list or struct it is followed there (`_kept_by`, lane w697e).
+                      creates it (`surv_new_w(ctx, n)`, a scratch struct's constructor: `_Program.makes`), not one the
+                      callee leaves behind a pointer (x_cnn `ws(ctx, slot, n)`: a view of a process-lifetime slot) nor
+                      an `Int` handle (lane w697f); moved into a local list or struct it is followed there (`_kept_by`,
+                      lane w697e).
                       Silent: a buffer that leaves the function (returned, moved into an argument, a field of self or
                       a pointee, consumed by a call, swapped); an argument; a view. Whether a callee waits or leaves
                       work queued is read from its own body, through every call it makes, across files (`summarize`,
@@ -827,26 +829,35 @@ def _maker(decl):
 
 #: a device buffer made in a body
 _CREATES = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b")
+#: lane w697f: a statement that puts what it creates behind a pointer, `s[].ws[slot] = ctx.enqueue_create_buffer[..](n)`,
+#: `s[].ws.append(..)`: the pointee (a process-lifetime slot) owns it, and the function answers a view (x_cnn `ws`)
+_BEHIND_POINTER = re.compile(r"\s*[A-Za-z_]\w*\[\]")
+#: lane w697f: a definition whose answer is an `Int`: a handle or an id, never a buffer the caller could release
+_ANSWERS_INT = re.compile(r"->\s*Int\s*:\s*$")
 
 
 def _makes(fn, lo, is_constructor):
     """What `_Program.makes` reads of a definition: (whether its body creates a device buffer it can hand out, the bare
-    calls that may). A constructor hands out what it creates, unless the struct keeps its context: an executor
-    (sequence/exec_device.mojo `DeviceExec`, x_cluster/device_ops.mojo `DeviceOps`, x_neighbors/graph_dev.mojo) queues
-    and drains by its own methods or destructor, which the caller's lines do not show. A function hands out only when
-    its answer's type is a DeviceBuffer (all its calls count) or a struct it constructs (that call counts)."""
-    body = "\n".join(fn.text[s] for s, _e in fn.stmts if s > lo)
-    creates = bool(_CREATES.search(body))
+    calls that may, whether it answers an `Int`). A constructor hands out what it creates, unless the struct keeps its
+    context: an executor (sequence/exec_device.mojo `DeviceExec`, x_cluster/device_ops.mojo `DeviceOps`,
+    x_neighbors/graph_dev.mojo) queues and drains by its own methods or destructor, which the caller's lines do not
+    show. A function hands out only when
+    its answer's type is a DeviceBuffer (all its calls count) or a struct it constructs (that call counts); not a
+    buffer it leaves behind a pointer (`_BEHIND_POINTER`)."""
+    body = [fn.text[s] for s, _e in fn.stmts if s > lo]
     if is_constructor:
-        return creates and not re.search(r"\bself\.\w*ctx\s*=", body), ()
+        text = "\n".join(body)
+        return bool(_CREATES.search(text)) and not re.search(r"\bself\.\w*ctx\s*=", text), (), False
     answer = re.search(r"->(.*)$", fn.text[lo], re.S)
     if not answer:
-        return False, ()
+        return False, (), False
     types = set(re.findall(r"[A-Za-z_]\w*", answer.group(1)))
-    called = {name for s, _e in fn.stmts if s > lo for kind, name, _ctx in _calls(fn.text[s]) if kind == ""}
+    called = {name for t in body for kind, name, _ctx in _calls(t) if kind == ""}
     if "DeviceBuffer" in types:
-        return creates, tuple(sorted(c for c in called if c not in KEYWORDS and c not in SCALAR_CALLS))
-    return False, tuple(sorted(called & {t for t in types if t.lstrip("_")[:1].isupper()}))
+        creates = any(_CREATES.search(t) and not _BEHIND_POINTER.match(t) for t in body)
+        return creates, tuple(sorted(c for c in called if c not in KEYWORDS and c not in SCALAR_CALLS)), False
+    return (False, tuple(sorted(called & {t for t in types if t.lstrip("_")[:1].isupper()})),
+            bool(_ANSWERS_INT.search(fn.text[lo])))
 
 
 def _local_holder(fn, stmt, name):
@@ -916,7 +927,7 @@ def _kept_by(fn, order, owner):
 
 def summarize(path, text):
     """One file's part of `release-no-wait`: its imports, its functions' tails, and the local device buffers no owner
-    outside the function takes, each with the call that made it (when its declaration does not say it is a buffer), the
+    outside the function takes, each with the call that made it, whether its declaration alone says it is a buffer, the
     statements that name it and its function's events."""
     code = names.strip(names._join_continued(text))
     lines = code.split("\n")
@@ -941,8 +952,8 @@ def summarize(path, text):
         defs.setdefault(key, []).append(_tail(_pipelined(fn, lines, order, events))
                                         + (_makes(fn, lo, key != fname),))
         for owner, at in fn.owners.items():
-            maker = None if _DEVICE_DECL.search(fn.text[at]) else _maker(fn.text[at])
-            if maker is None and not _DEVICE_DECL.search(fn.text[at]):
+            declared, maker = bool(_DEVICE_DECL.search(fn.text[at])), _maker(fn.text[at])
+            if maker is None and not declared:
                 continue
             kept = _kept_by(fn, order, owner)
             if kept is None:
@@ -963,7 +974,7 @@ def summarize(path, text):
                                                                          for k in range(ls, s)))]
                     handed.append((i, s + 1, tops))
             if handed:
-                candidates.append((fname, owner, maker, handed, events))
+                candidates.append((fname, owner, maker, declared, handed, events))
     return path, imports, defs, candidates
 
 
@@ -1046,8 +1057,14 @@ class _Program:
             self.making[target] = False  # a cycle of calls creates nothing
             path, name = target
             self.making[target] = any(creates or any(self.makes(path, ("", c)) for c in calls)
-                                      for _calls_, _last, (creates, calls) in self.files[path][1][name])
+                                      for _calls_, _last, (creates, calls, _int) in self.files[path][1][name])
         return self.making[target]
+
+    def answers_int(self, path, call):
+        """Whether every definition a bare call may reach answers an `Int` (lane w697f): a session's handle
+        (checks/native_tests/nn_pg.mojo `_upload(s, values)`), however much its name reads like a buffer's maker."""
+        targets = self._targets(path, call[0], call[1])
+        return bool(targets) and all(made[2] for p, n in targets for _calls_, _last, made in self.files[p][1][n])
 
 
 def _merged(states):
@@ -1060,8 +1077,8 @@ def release_findings(summaries):
     """RULE `release-no-wait` over the summaries: a buffer still in queued work after the function's last wait."""
     program, out = _Program(summaries), []
     for path, _imports, _defs, candidates in summaries:
-        for fname, owner, maker, handed, events in candidates:
-            if maker is not None and not program.makes(path, maker):
+        for fname, owner, maker, declared, handed, events in candidates:
+            if maker is not None and (program.answers_int(path, maker) if declared else not program.makes(path, maker)):
                 continue
             waits = [i for i, ev in enumerate(events)
                      if ev == "W" or (isinstance(ev, tuple) and any(program.of(path, c) == "W" for c in ev))]

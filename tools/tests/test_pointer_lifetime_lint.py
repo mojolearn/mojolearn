@@ -648,6 +648,44 @@ def test_what_a_callee_creates_is_followed():
     assert judged("view_of(b, n)", "w") == []
 
 
+# x_cnn/device.mojo `ws`: the slot's buffer stays behind the pointer, the answer is a view of it
+SLOTS = ("def view(ctx: DeviceContext, p: FP, n: Int) raises -> DeviceBuffer[DType.float32]:\n"
+         "    return DeviceBuffer[DType.float32](ctx, p, n, owning=False)\n"
+         "def ws(ctx: DeviceContext, slot: Int, n: Int) raises -> DeviceBuffer[DType.float32]:\n"
+         "    var s = _slots()\n"
+         "    while len(s[].ws) <= slot:\n"
+         "        s[].ws.append(ctx.enqueue_create_buffer[DType.float32](1))\n"
+         "    if len(s[].ws[slot]) < n:\n"
+         "        ctx.synchronize()\n"
+         "        s[].ws[slot] = ctx.enqueue_create_buffer[DType.float32](n)\n"
+         "    return view(ctx, s[].ws[slot].unsafe_ptr(), n)\n")
+
+
+def test_a_view_of_a_process_lifetime_slot_is_not_the_callers():
+    text = ("from x.slots import ws\n"
+            "def f(ctx: DeviceContext, n: Int) raises:\n"
+            "    var w = ws(ctx, 3, n)\n"
+            "    ctx.enqueue_function[k](w.unsafe_ptr(), grid_dim=1, block_dim=1)\n"
+            "    _ = w^\n")
+    assert released(("src/x/slots.mojo", SLOTS), (PATH, text)) == []
+    # a callee that hands one of the buffers it creates to the caller is still followed
+    owned = SLOTS.replace("        s[].ws[slot] = ctx.", "        return ctx.")
+    assert released(("src/x/slots.mojo", owned), (PATH, text)) == [(PATH, 4, "f.w")]
+
+
+def test_a_sessions_handle_is_no_buffer():
+    # checks/native_tests/nn_pg.mojo `_upload(s, values)`: an Int the session resolves
+    text = ("def _upload(mut s: Session, values: List[Float32], grad: Bool = False) raises -> Int:\n"
+            "    return s.upload(values, grad)\n"
+            "def _step(mut s: Session, p: Int) raises:\n"
+            "    s.ctx.enqueue_function[k](p, grid_dim=1, block_dim=1)\n"
+            "def f(mut s: Session, values: List[Float32]) raises:\n"
+            "    var p = _upload(s, values, True)\n"
+            "    _step(s, p)\n")
+    assert released((PATH, text)) == []
+    assert released((PATH, text.replace("-> Int:", "-> DeviceBuffer[DType.float32]:"))) == [(PATH, 7, "f.p")]
+
+
 def test_a_buffer_in_a_local_list_or_struct_is_followed():
     for keep in ("    var held = List[DeviceBuffer[DType.float32]]()\n    held.append(work^)\n    _ = held^\n",
                  "    var s = Shard(work^, n)\n    _ = s^\n", "    var other = work^\n    _ = other^\n"):
