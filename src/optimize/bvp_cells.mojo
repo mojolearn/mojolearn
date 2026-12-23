@@ -16,18 +16,17 @@ and n rows that no longer hold it, a block of the next level. Every pair of a le
 intervals one block is left, which with the boundary conditions is a dense system of 2 n + k unknowns, solved with
 partial pivoting. The factors are kept: a Newton step with the same Jacobian passes only a right-hand side.
 
-float64 words (core/d64_words.mojo); the programs float32 (usermodel/eval.mojo). No allocation, no module state.
+float64 words (core/d64_words.mojo), the programs' values too (usermodel/eval.mojo over 64-bit words). No allocation, no
+module state.
 
 THE WORDS: the first BVH_LEN words of the column hold the sizes and the places of the parts (integers, BVH_*); a node's
 values stand together (node q's from q n on). A block is n rows of W = 2 n + k words: the left node's columns, the right
 one's, the parameters'. An eliminated pair is its 2 n x n reflections and triangle, n factors, and its n x W first
 rows. The core is its W x W factors, W exchanges, W row scales, W words of work and whether it is singular."""
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, dabs, dadd, ddiv, deq, dfrom_f32, dfrom_int, dgt, dlt, dmul,
-    dneg, dsqrt, dsub,
+    D64, D64_ZERO, D64_ONE, D64_TWO, D64_HALF, D64_NAN, dabs, dadd, ddiv, deq, dfrom_int, dgt, dlt, dmul, dneg, dsqrt,
+    dsub,
 )
-from core.special_d64 import sd_round_f32
-from optimize.linalg_body import PF
 from optimize.quad_words import QUAD_RUN, QuadArgs
 from usermodel.eval import um_forward, um_jacobian_column
 
@@ -197,14 +196,14 @@ def _ends(a: QuadArgs, w: _W):
 
 
 @always_inline
-def _jacobian(u: Int, a: QuadArgs, plan: PF, w: _W, scr: PF):
+def _jacobian(u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
     """BV_JAC. i1 the inputs (i3 words a point), i2 the Jacobians, i4 the inputs left out at the front, i5 the outputs,
     i6 a forward pass's words, i9 the plan's place: d output e / d input i4 + c at [e][c], exact derivatives of the
     program, a tangent pass a column."""
     var pl = plan + a.i9
     var src = w + (a.i1 + u * a.i3)
     for e in range(a.i3):  # the program's inputs: its first scratch words, in order
-        scr[e] = sd_round_f32(src[e])
+        scr[e] = src[e]
     um_forward(pl, scr)
     var width = a.i3 - a.i4
     var dst = w + (a.i2 + u * a.i5 * width)
@@ -213,7 +212,7 @@ def _jacobian(u: Int, a: QuadArgs, plan: PF, w: _W, scr: PF):
     for c in range(width):  # the columns
         um_jacobian_column(pl, scr, tan, a.i4 + c, col)
         for e in range(a.i5):  # the outputs
-            dst[e * width + c] = dfrom_f32(col[e])
+            dst[e * width + c] = col[e]
 
 
 @always_inline
@@ -634,7 +633,7 @@ def _spline(u: Int, a: QuadArgs, w: _W):
 
 
 @always_inline
-def bvp_cell[CELL: Int](u: Int, a: QuadArgs, plan: PF, w: _W, scr: PF):
+def bvp_cell[CELL: Int](u: Int, a: QuadArgs, plan: _W, w: _W, scr: _W):
     """Unit u of the launch CELL (BV_*)."""
     comptime if CELL == BV_ROWS:
         _rows(u, a, w)
