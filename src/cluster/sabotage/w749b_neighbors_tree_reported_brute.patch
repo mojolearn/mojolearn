@@ -1,0 +1,12 @@
+diff --git a/cluster/neighbor_search.mojo b/cluster/neighbor_search.mojo
+--- a/cluster/neighbor_search.mojo
++++ b/cluster/neighbor_search.mojo
+@@ -249,7 +249,7 @@
+                 + " " + what + " was asked to run on the GPU and ran on the CPU: refused (a GPU request is never "
+                 + "served on the CPU)")
+     search.execution[NEIGHBOR_EXEC_COLUMN] = Int32(1)
+-    search.execution[NEIGHBOR_EXEC_ALGORITHM] = Int32(search.built_kind)
++    search.execution[NEIGHBOR_EXEC_ALGORITHM] = Int32(0)  # SABOTAGE w749b-neighbors-tree-reported-brute: a tree answers and the report says the brute-force search did
+     search.execution[NEIGHBOR_EXEC_ROUTE] = Int32(1) if scan else Int32(0)
+
+
