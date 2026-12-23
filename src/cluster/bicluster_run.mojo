@@ -370,8 +370,8 @@ def _singular[DEVICE: Bool](mut kit: DKit, a: Int, asked: Int, discard: Int,
 def cocluster_fit[DEVICE: Bool](mut kit: DKit, route: DeviceRoute, x_address: Int, rows: Int, cols: Int, k: Int,
                                 options: BiclusterOptions, mut row_labels: List[Int32],
                                 mut col_labels: List[Int32]) raises:
-    """SpectralCoclustering's `_fit`: the scaled matrix's singular vectors but the one `_singular` drops, each multiplied
-    by its own scaling, the two sides stacked and clustered together."""
+    """SpectralCoclustering's `_fit`: the scaled matrix's singular vectors but the one `_singular` drops, each
+    side multiplied by its own scaling, the two sides stacked and clustered together."""
     row_labels = List[Int32](length=rows, fill=Int32(0))
     col_labels = List[Int32](length=cols, fill=Int32(0))
     if k == 1:
