@@ -355,8 +355,11 @@ compiled, not run; still to write there: the sparse direct solves (`sigma` above
 rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
 of lane w737 holds K of a real order, served as `special.kv`, `kve`, `k0`, `k1` by lane w740; I, J and Y of a real order
 are lane w744's; the six GP kernels and Matern's general nu written by lane w737);
-HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
-faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
+HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
+method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
+body; w741's one body for three words is withdrawn. Not written: a crossover from the interior answer to a vertex,
+LU factors with refactorization for the simplex bases (both keep an explicit inverse), dual steepest-edge pricing and
+the bound-flipping ratio test, sparse normal equations, and `milp`). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742.

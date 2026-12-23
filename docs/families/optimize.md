@@ -10,7 +10,9 @@ minimizers. Public module `mojolearn.optimize`; bindings `_mojolearn_x_optimize`
 |---|---|---|---|
 | `solve_qp(P, q, A, l, u, **settings)` | `osqp.OSQP().setup(...).solve()` (osqp 0.6 settings and defaults) | ADMM with Ruiz scaling and adaptive rho; the reduced KKT matrix by a dense Cholesky (`src/pmx/words.mojo`), factored once per rho | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/qp_body.mojo`) |
 | `linprog(..., method='pdlp')` | Google's PDLP / cuPDLP (option names of OR-tools' PDLP) | restarted average PDHG, Ruiz scaling, constant step from a norm bound, primal weight smoothing | GPU and CPU, same body (`src/optimize/lp_body.mojo`) |
-| `linprog(...)`: `method='highs'` (the default), `'highs-ds'`, `'highs-ipm'`, `'simplex'`, `'revised simplex'`, one method | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/simplex_body.mojo`, binary64 words of `src/core/d64_words.mojo`: native on the host, soft in the kernel) |
+| `linprog(...)`: `method='simplex'`, `'revised simplex'` | `scipy.optimize.linprog` (its arguments and OptimizeResult) | two-phase primal revised simplex, explicit B^-1, Bland's rule, float64 | GPU: one thread per problem of a batch; CPU: one task per chunk of problems; same body (`src/optimize/simplex_body.mojo`, binary64 words of `src/core/d64_words.mojo`: native on the host, soft in the kernel) |
+| `linprog(...)`: `method='highs'` (the default), `'highs-ds'` | `scipy.optimize.linprog` | dual simplex with bounded variables: the box subproblem for dual phase 1, Dantzig's rule, the textbook ratio test, index tie-breaks, float64 | as above; body `src/optimize/dual_simplex_body.mojo` (it calls the primal body's pivot, prices and column) |
+| `linprog(...)`: `method='highs-ipm'`, `'interior-point'` | `scipy.optimize.linprog` | Mehrotra's predictor-corrector on the homogeneous self-dual embedding, bounded columns (nothing split), dense normal equations by Cholesky, HiGHS's three tolerances, no crossover (an interior answer), float64 | as above; body `src/optimize/ipm_body.mojo` |
 | `minimize(fun, x0, args, method='L-BFGS-B')` | `scipy.optimize.minimize` | L-BFGS (two-loop recursion) with a backtracking Armijo line search; bounds refused | GPU and CPU, same body (`src/optimize/min_body.mojo`) |
 | `minimize(..., method='Nelder-Mead')` | scipy's Nelder-Mead (`adaptive=False`) | reflection 1, expansion 2, contraction 1/2, shrink 1/2 | GPU and CPU, same body |
 | `minimize(..., method='BFGS' / 'CG' / 'Newton-CG' / 'Powell' / 'TNC')` (lane w730) | scipy's methods of these names | the strong Wolfe search of Nocedal and Wright; dense inverse Hessian; Polak-Ribiere+; truncated Newton with gradient differences (TNC with bounds); Powell's line searches by Brent | GPU (one kernel a method) and CPU, same body (`src/optimize/min_methods_body.mojo`, decisions N1 to N9) |
@@ -43,6 +45,14 @@ simplex method in float64.
 | S1 | simplex entering | Bland: the smallest column index with reduced cost `< -tol` |
 | S2 | simplex leaving | the smallest ratio by exact `<`; an exactly equal ratio goes to the smaller basic column (Bland) |
 | S3 | phase 1 verdict | infeasible when the artificial sum `> tol * max(1, sum |rhs|)` |
+| D1 | dual simplex leaving | Dantzig: the largest bound violation above the primal tolerance; an equal one goes to the smaller basic column |
+| D2 | dual simplex entering | the textbook ratio test: the smallest `|d| / |alpha|` by exact `<`, an equal ratio keeps the smaller column index; no bound flipping |
+| D3 | dual simplex stall | after more than `n + 2 m` pivots in a row with a zero dual step, the leaving row is the infeasible one with the smallest basic column (Bland) |
+| I1 | interior-point start | `tau = kappa = 1`, `y = 0`, each column 1 inside its bound (or `min(1, half its width)`), `z = 1 / (distance to the bound)` |
+| I2 | interior-point free column | one column with the proximal weight `2^-27` about the current iterate; never split |
+| I3 | interior-point dependent row | a Cholesky pivot not above `2^-46` of its diagonal entry: root `2^200`, column 0 |
+| I4 | interior-point stop | HiGHS's three tolerances on the scaled residuals and the relative gap; one step length, `0.99995` of the largest |
+| I5 | interior-point certificate | the embedding's: `tau` below the tolerance with the residuals or `mu` faded; infeasible when the dual objective is positive, else unbounded |
 | M1 | Armijo | accept when `f_new <= f + 1e-4 t g'd`; a non-descent direction resets the history |
 | M2 | L-BFGS pair | kept when `s'y > 1e-10 y'y` |
 | M3 | L-BFGS stop | `|g|_inf <= gtol` or `(f - f_new) / max(|f|, |f_new|, 1) <= ftol` |
