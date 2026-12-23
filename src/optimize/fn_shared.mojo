@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""What the optimize family's typed function entries share (lane w730: moved out of optimize/optimize_fn_entry.mojo,
+words unchanged, when the scalar and least-squares functions got files of their own): the options dict (S-DICT: keys +
+numbers), a UserObjective's plan, a caller's shape, and the one-variable program. Python-free; no state; each once per
+call."""
+from core.fn_f5_shared import f5_lent_text, F5IntPtr, F5FloatPtr, f5_rank_shape
+from core.member_schema_text import schema_repr_text
+from core.member_state_entry import member_state_find
+from core.member_schema_types import SCHEMA_VALUE_TEXT
+from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from bayes.bayes_schema import BAYES_USER_HEAD, bayes_program_record_plan
+from usermodel.lower import um_lower_file, um_plan_header
+from usermodel.words import UH_OUTN
+
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: the record tuple of a UserObjective's program)
+comptime _PROGRAM_TREE = 16
+comptime _UNIT_SEPARATOR = 31
+
+#: the request's options dict (optimize/optimize_fn_entry.mojo's module note)
+comptime A_OPT_VALUES = 8
+comptime A_OPT_KEYS = 9
+comptime I_OPT_COUNT = 82
+comptime I_OPT_KEYS = 83
+comptime I_EXTENTS = 8
+
+
+def opt_where(name: String) -> String:
+    return "mojolearn.optimize." + name
+
+
+def opt_shape(q: F5IntPtr, k: Int) raises -> List[Int]:
+    """Array k's shape as the caller gave it (rank int k, extents from int 8 + 8 k)."""
+    return f5_rank_shape(q, k, I_EXTENTS + 8 * k)
+
+
+# ---------------------------------------------------------------- the options dicts (S-DICT: keys + numbers)
+
+
+struct OptOptions(Movable):
+    var keys: List[String]
+    var values: List[Float64]
+    var given: Bool
+
+    def __init__(out self):
+        self.keys = List[String]()
+        self.values = List[Float64]()
+        self.given = False
+
+    def find(self, key: String, mut seen: Int) -> Int:
+        """The index of `key` (counted in `seen`), or -1: the door's `_opt_key`."""
+        for k in range(len(self.keys)):  # small-loop(the caller's option keys)
+            if self.keys[k] == key:
+                seen += 1
+                return k
+        return -1
+
+    def has(self, key: String) -> Bool:
+        for k in range(len(self.keys)):  # small-loop(the caller's option keys)
+            if self.keys[k] == key:
+                return True
+        return False
+
+    def keys_text(self) -> String:
+        """The dict's keys as Python prints them, in its order: the C value carries numbers, not Python's value
+        kinds, so a refusal names the keys and leaves the values out (refusals only)."""
+        var text = String("(keys ")
+        for k in range(len(self.keys)):  # small-loop(the caller's option keys, refusal only)
+            text += (", " if k > 0 else "") + schema_repr_text(self.keys[k])
+        return text + ")"
+
+
+def opt_options(a: F5IntPtr, q: F5IntPtr) raises -> OptOptions:
+    """The lent dict (S-DICT): `count` numbers at address 8, their keys joined by chr(31) at address 9."""
+    var o = OptOptions()
+    var count = q[I_OPT_COUNT]
+    if a[A_OPT_VALUES] == 0 and q[I_OPT_KEYS] == 0:
+        return o^
+    o.given = True
+    var text = f5_lent_text(a[A_OPT_KEYS], q[I_OPT_KEYS])
+    var bytes = text.as_bytes()
+    var start = 0
+    if len(bytes) > 0:
+        for k in range(len(bytes)):  # small-loop(the caller's option keys, a few bytes)
+            if Int(bytes[k]) == _UNIT_SEPARATOR:
+                o.keys.append(String(text[byte=start:k]))
+                start = k + 1
+        o.keys.append(String(text[byte=start:len(bytes)]))
+    if len(o.keys) != count:
+        raise Error("RuntimeError: mojolearn core: an options dict lent " + String(len(o.keys)) + " keys and "
+                    + String(count) + " values")
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[A_OPT_VALUES])
+    for k in range(count):  # small-loop(the caller's option values)
+        o.values.append(src[k])
+    return o^
+
+
+def opt_int(v: Float64, what: String, where: String) raises -> Int:
+    """The door's `_opt_int` over a C number: a fraction (or NaN) is not an int (the C value has no int kind)."""
+    if not (v == v) or Float64(Int(v)) != v:
+        raise Error("TypeError: " + where + ": " + what + " must be an int, got float")
+    return Int(v)
+
+
+def opt_unknown(v: OptOptions, known: List[String]) -> String:
+    """SciPy's notice of the options its method does not take (scipy/optimize/_optimize.py:176-182
+    `_check_unknown_options`: "Unknown solver options: k1, k2", an OptimizeWarning), "" when every key is known. Once
+    per call, only when a key was not found (the method's few keys against the caller's few)."""
+    var text = String("")
+    for k in range(len(v.keys)):  # small-loop(the caller's option keys: a handful)
+        var found = False
+        for j in range(len(known)):  # small-loop(the method's option keys: a dozen)
+            if v.keys[k] == known[j]:
+                found = True
+                break
+        if not found:
+            text += (", " if text.byte_length() > 0 else "") + v.keys[k]
+    return ("Unknown solver options: " + text) if text.byte_length() > 0 else String("")
+
+
+# ---------------------------------------------------------------- a UserObjective's plan
+
+
+def opt_objective_plan(handle: Int, where: String, wrong: String) raises -> List[Float32]:
+    """The plan of a UserObjective SPECIFICATION state (lane misc-a, 2026-12-07; core/schema/optimize_objective.json):
+    its construction ran the program hook (bayes/bayes_schema.mojo `bayes_program_hook`: usermodel/lower.mojo
+    `um_lower_file` of the saved program's path, the plan packed after the BAYES_USER_HEAD head words, its float32 word
+    count at word 1), so the plan is read back from the state's NEW words, never lowered twice. A program the hook
+    could not lower (its stage is fit, as Python's UserObjective holds its argument and minimize lowers it) packs no
+    plan: it is lowered here, so the loader's own words are raised, as the door raises them at minimize. Another
+    state is refused in the parameter's words. Once per call (a copy of the plan's words). `wrong`: those words (the
+    parameter that gave the state: user_objective, or fun as Python's minimize(UserObjective(...), x0); parity-api
+    audit, 2026-12-09: a state given as fun was refused in user_objective's words)."""
+    var entry = member_state_find(handle)
+    ref record = entry[].record
+    if record.name != "UserObjective":
+        raise Error("TypeError: " + where + ": " + wrong + " (got " + record.name + ")")
+    ref w = record.words
+    var count = Int(w[1]) if len(w) > 1 else 0
+    if count < 1 or len(w) < BAYES_USER_HEAD + member_words_f32_slots(count):
+        for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+            if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT:
+                return um_lower_file(record.values[k].text)  # the loader's refusal in its words
+            if record.keys[k] == "program" and record.values[k].kind == _PROGRAM_TREE:
+                # the record tuple as a TREE (lane parity-large-a): the lowering's refusal in its words
+                return bayes_program_record_plan(record.values[k], record.name)
+        raise Error("TypeError: " + where + ": the UserObjective names no saved program (pass the path a program was "
+                    + "saved to: mojolearn.ops Program.save)")
+    return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
+
+
+def opt_one_value(plan: List[Float32], where: String, what: String) raises:
+    """Refuse a program whose output is not ONE value (a residual or model vector) where a function's value is
+    needed. One compare per call."""
+    var count = um_plan_header(plan, UH_OUTN)
+    if count != 1:
+        raise Error("ValueError: " + where + ": the program of " + what + " answers " + String(count) + " values; it "
+                    + "must answer one")
