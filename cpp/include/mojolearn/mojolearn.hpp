@@ -5670,21 +5670,6 @@ protected:
     /// record): no fitted read.
     Value param_attribute(const char *name) { return get_param(name); }
 
-    /// lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, paired in order with the manifest's
-    /// keys (no values: empty). Decoding only.
-    std::vector<std::pair<std::string, double>> dict_attribute(const char *name,
-                                                               std::initializer_list<const char *> keys) {
-        const Matrix<double> values = attribute<double>(name);
-        std::vector<std::pair<std::string, double>> out;
-        std::size_t k = 0;
-        for (const char *key : keys) {  // driver-loop: over the manifest's keys (a few)
-            if (k >= static_cast<std::size_t>(values.size())) break;
-            out.emplace_back(key, values.data()[k]);
-            ++k;
-        }
-        return out;
-    }
-
     /// An OPTIONAL list attribute (ABI 14, lane adapters2; core-labels-out row 9: the core's MOJOLEARN_PRESENT_OPTIONAL
     /// form, the manifest's "none_sentinel": OneHotEncoder.drop_idx_): each item std::nullopt (MOJOLEARN_DTYPE_NONE:
     /// Python's None) or its integer; an attribute that is None (MOJOLEARN_PRESENT_NONE) is std::nullopt as a whole.

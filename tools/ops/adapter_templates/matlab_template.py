@@ -1012,7 +1012,7 @@ def rich_info(m, array_kw=False):
     return ("struct('order', {%s}, 'alias_from', {%s}, 'alias_to', {%s}, 'array_names', {%s}, "
             "'array_variadic', logical(%s), 'array_optional', logical(%s), 'array_dtypes', {{%s}}, 'arrays_named', %s, "
             "'ragged', %s, "
-            "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, 'out_texts', {%s}, "
+            "'x_dtype', %s, 'out_names', {%s}, 'out_kinds', {%s}, 'out_classes', {%s}, "
             "'raw_fields', {%s}, 'held', {%s}%s)" % (
                 m_cellstr(order), m_cellstr(alias_from), m_cellstr(alias_to), m_cellstr([a["name"] for a in arrays]),
                 "[%s]" % ", ".join("1" if a["variadic"] else "0" for a in arrays) if arrays else "zeros(1, 0)",
@@ -1022,8 +1022,10 @@ def rich_info(m, array_kw=False):
                 m_str(m["x_dtype"] or ""), m_cellstr([o["name"] for o in outs]),
                 m_cellstr([o["kind_word"] for o in outs]),
                 m_cellstr([o["kind_name"] or "" for o in outs]),
-                m_cellstr([o["text"] or "" for o in outs]),
-                m_cellstr([o["name"] for o in outs if o["dtype"] == "U8"]), m_cellstr(held), held_by_text))
+                # (raw_fields: the outputs that ARE bytes; a "utf8" / "json" / "bool" one the core answers as TEXT / BOOL,
+                # read as any field: lane w712, was read as bytes and decoded in Model.m `text_value`)
+                m_cellstr([o["name"] for o in outs if o["dtype"] == "U8" and o["text"] in (None, "", "uint8")]),
+                m_cellstr(held), held_by_text))
 
 
 def matlab_varargs(e):
@@ -1066,15 +1068,13 @@ def schema_file(e, fname=None):
              "s.as_dtypes = %s;" % ("[%s]" % ", ".join("%d" % d for _, d in as_pairs) if as_pairs else "zeros(1, 0)"),
              "s.compose_names = %s;" % m_cellstr([n for n, _ in composes]),
              # lane wire-gen (G2) / wire-gen2: the attributes Model.m answers without a plain read: the model itself
-             # ("self"), a byte attribute holding a text (utf8 / json), a list of byte strings (ragged_lengths), a dict
-             # over keys (dict_keys). (An always-None attribute and the None items of an int read are the core's
+             # ("self"), an attribute holding a text (utf8 / json, answered as a text by the core), a list of byte strings
+             # (ragged_lengths). (Lane w712: "text_forms", "dict_names" and "dict_keys" deleted: the core answers a text
+             # as TEXT and a mapping as its fields. An always-None attribute and the None items of an int read are the core's
              # presented form, ABI 14 attribute_form: no `nones` / `sentinel_names` here; lane adapters2)
              "s.selves = %s;" % m_cellstr([a["name"] for a in attrs if a["self"]]),
              "s.text_names = %s;" % m_cellstr([a["name"] for a in attrs if a["text"]]),
-             "s.text_forms = %s;" % m_cellstr([a["text"] for a in attrs if a["text"]]),
-             "s.raggeds = %s;" % m_cellstr([a["name"] for a in attrs if a["ragged_lengths"]]),
-             "s.dict_names = %s;" % m_cellstr([a["name"] for a in attrs if a["has_dict_keys"]]),
-             "s.dict_keys = {%s};" % ", ".join(m_cellstr(a["dict_keys"]) for a in attrs if a["has_dict_keys"])]
+             "s.raggeds = %s;" % m_cellstr([a["name"] for a in attrs if a["ragged_lengths"]])]
     specs = []
     for _, c in composes:
         fields = c["fields"]

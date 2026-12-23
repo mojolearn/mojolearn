@@ -120,14 +120,14 @@ RUNTIME_NAMES = {
     "dataSized", "caseFit", "firstLabel", "sameShape",
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
-    "namedArrays", "jsonText", "utf8Text", "errAdmitShape",
+    "namedArrays", "errAdmitShape",
     # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
     "appendNamedArray", "appendArrayEntries",
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
     # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
     "TupleTexts", "Decimal", "heldArrays",
-    "deliverNamed", "dictAttribute", "OptionalItems", "ValueList", "ValueDict", "GridParam",
+    "deliverNamed", "OptionalItems", "ValueList", "ValueDict", "GridParam",
     "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
     # lane forms-a (runtime_forms.go: containers, folds, lent float32, the ABI 15 reads, the record sent as its parts)
     # (lane thin6-g1: itemOf, tupleOf, rowWidth, rowsOf, tupleRowsOf and containerOf deleted, thin6-core M1)
@@ -1831,9 +1831,7 @@ def accessor_parts(a, known):
         return "string", "%s, nil" % go_str(str(a["class_value"])), " The class's constant (no core read)."
     if answer == "param":
         return "any", "modelOf(e).Param(%s)" % key, " The construction value (the record; no fitted read)."
-    if answer == "dict_keys":
-        return ("map[string]float64", "dictAttribute(modelOf(e), %s, []string{%s})" % (
-            key, ", ".join(go_str(k) for k in a["dict_keys"])), " Python's dict over the manifest's keys.")
+    # (Deleted, lane w712: the "dict_keys" answer and runtime_admit.go dictAttribute: the core answers a mapping)
     if answer == "none_sentinel":
         # ABI 14 (lane adapters2; core-labels-out row 9): the core presents it as OPTIONAL items (Model.OptionalItems)
         return ("[]*int64", "modelOf(e).OptionalItems(%s)" % key,
@@ -1859,11 +1857,6 @@ def accessor_parts(a, known):
         # misc-b W5 ("self": Python's attribute is the estimator itself: UnobservedComponents' model)
         return "Estimator", "e, nil", " The model itself."
     dt = a.get("as") or a["dtype"]
-    if a.get("text") == "json" and dt != "text":
-        # lm1 G2: a U8 attribute holding a JSON document, as Go's raw JSON value
-        return "JSON", "jsonText(attributeVector[uint8](modelOf(e), %s))" % key, " A JSON document."
-    if a.get("text") == "utf8" and dt != "text":
-        return "string", "utf8Text(attributeVector[uint8](modelOf(e), %s))" % key, ""
     if a.get("state"):
         # ABI 10 decision (d) / ABI 11: new models the caller owns and closes, each the generated type of its class
         return ("[]Estimator", "modelOf(e).TypedEstimators(%s)" % key,

@@ -1442,7 +1442,6 @@ def attribute_plan(a):
         "self": bool(a.get("self")),
         "text": a.get("text"),
         "ragged_lengths": bool(a.get("ragged_lengths")),
-        "has_dict_keys": "dict_keys" in a,
         "dict_keys": a.get("dict_keys"),
         "answer": attribute_answer(a),
         "class_value": a.get("class_value"),

@@ -252,22 +252,6 @@ func appendArrayEntries(arrays []Array, keys []string, m map[string]Array) ([]Ar
 // JSON is a JSON document the core answers (manifest "text": "json"): Go's raw JSON value, for encoding/json.
 type JSON = json.RawMessage
 
-// jsonText is a U8 output or attribute holding a JSON document (manifest "text": "json") as Go's raw JSON value.
-func jsonText(b []uint8, err error) (JSON, error) {
-	if err != nil {
-		return nil, err
-	}
-	return json.RawMessage(b), nil // (b is the read's own new slice: lane adapters-cost, no second copy)
-}
-
-// utf8Text is a U8 output or attribute holding UTF-8 text (manifest "text": "utf8") as a Go string.
-func utf8Text(b []uint8, err error) (string, error) {
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
-}
-
 // State is the new object a function's (or a RESULT method's) "state" output holds (two int64 words: family,
 // handle; WIRE_WAVE1_CONTRACT.md A3.5): the generated type of its class, which the caller owns and closes.
 func (o Outputs) State(name string) (Estimator, error) {
@@ -353,23 +337,6 @@ func TupleTexts(tuples ...[]string) Value {
 // Decimal is an integer beyond int64 (a function parameter the manifest marks "lent_text": a seed up to 2^64 - 1) as
 // its decimal text; the core reads the digits.
 func Decimal(digits string) Value { return Str(digits) }
-
-// dictAttribute is an attribute the manifest marks "dict_keys" (lack-b3 W-DICT): the float64 values read, by the
-// manifest's keys in order (no values: an empty map). Decoding only.
-func dictAttribute(m *Model, name string, keys []string) (map[string]float64, error) {
-	values, err := attributeVector[float64](m, name)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]float64, len(keys))
-	for i, k := range keys {
-		if i >= len(values) {
-			break
-		}
-		out[k] = values[i]
-	}
-	return out, nil
-}
 
 // digestTree is digest(value)'s argument as the core takes it (lane adapters-thin, row 6, plan "tree_filled"): a
 // numeric Array of float32 / float64 / int32 / int64 goes as the value itself (whole); any other value as ONE TREE of

@@ -205,7 +205,7 @@ MODEL_MEMBERS = {
     # lane W2-GEN T-CR (ABI 11): the runtime's new members and each class's model-file words
     "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
     # lane adapt2: the held arrays, the named-array delivery, the attribute answers
-    "held", "held_", "held_block", "param_attribute", "dict_attribute", "optional_attribute",
+    "held", "held_", "held_block", "param_attribute", "optional_attribute",
     "call_admit", "call_sparse",
     # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
     "held_of", "call_rows_any",
@@ -1728,11 +1728,6 @@ def attribute_lines(cls, a, form, element, names):
     elif form == "param":
         out.append("    /// The construction value (get_params()[%s]: the record, no fitted read)." % key)
         out.append("    Value %s() { return param_attribute(%s); }" % (name, key))
-    elif form == "dict_keys":
-        out.append("    /// Python's dict over the keys %s of the float64 values read (none read: empty)." % ", ".join(
-            a["dict_keys"]))
-        out.append("    std::vector<std::pair<std::string, double>> %s() { return dict_attribute(%s, {%s}); }" % (
-            name, key, ", ".join(cstr(k) for k in a["dict_keys"])))
     elif form == "none_sentinel":
         # ABI 14 (lane adapters2; core-labels-out row 9): the core's OPTIONAL items, no sentinel compared here
         out.append("    /// Each entry Python holds as None is std::nullopt; an attribute that is None is std::nullopt.")

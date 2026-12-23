@@ -1472,29 +1472,7 @@ classdef Model < handle
         % private/mojolearn_mex.c ml_tree_node with the leaf kinds (ml_tree_leaf, the same reading order). Last at
         % f1322d801b.)
 
-        function v = text_value(v, form)
-            % lane wire-gen (G2): bytes the core answers as a text: 'utf8' and 'json' a char row (a JSON document is
-            % its text, as the core answers it and every other language returns it; wave 2: the jsondecode here is
-            % deleted, GNU Octave has none and the cases compare the text), 'bool' logical, 'uint8' the bytes; any
-            % other form as given
-            if isempty(form)
-                return;
-            end
-            % (thin4-g2: a text output of several values is ONE rank-0 TEXT from the core, a char row; the strjoin of a
-            % cell of texts here is deleted)
-            if isa(v, 'uint8') && any(strcmp(form, {'utf8', 'json'}))
-                n = find(v ~= 0, 1, 'last');
-                v = native2unicode(v(1:max([n, 0])), 'UTF-8');
-            end
-            switch form
-                case 'json'
-                    v = char(v);
-                case 'bool'
-                    v = logical(v);
-                case 'uint8'
-                    v = uint8(v);
-            end
-        end
+        % (Deleted, lane w712: `text_value`, a second decoding of what the core answers as a text or a bool.)
 
         % (wave 27: the static `warn` moved to +internal/ml_warn.m, a package function the MEX's mexCallMATLAB
         % reaches under GNU Octave; every caller here calls it by its full name)
@@ -1879,7 +1857,7 @@ classdef Model < handle
                             return;
                         case 'param'
                             present = true;
-                        otherwise  % 'json_of': the hidden method's one JSON output, its text (`text_value`)
+                        otherwise  % 'json_of': the hidden method's one JSON output, its text
                             method = s.answer_values{k};
                             v = obj.call_rich(mojolearn.Model.core_method(obj.Estimator, method), ...
                                               mojolearn.Model.method_schema(s, method), {});
@@ -1893,7 +1871,7 @@ classdef Model < handle
             end
             % lane adopt-r-matlab (core-forms B1): EVERY OTHER ANSWER THE CORE ASSEMBLES is one 'present'
             % (mojolearn_estimator_present): the construction's value as get_params writes it, a composed object
-            % (monitor_: a struct of its fields), a byte text ("text": utf8 and json a char row, `text_value`), a
+            % (monitor_: a struct of its fields), a text ("text": a char row), a
             % list of byte strings ("ragged_lengths": a column cell of uint8 rows), keyed states (a containers.Map), a
             % handle-valued attribute's models, a meta-estimator's RESULT attribute. (Deleted: `compose`'s 1 + 2k reads,
             % 'attribute_raw' reads, `keyed_map`'s two reads, `attribute_models`' 'attribute_states'.)
@@ -1903,20 +1881,6 @@ classdef Model < handle
                     (isfield(s, 'keyed_names') && any(strcmp(s.keyed_names, name)))
                 v = obj.present_value(name, s, present, ragged);
                 return;
-            end
-            % lane wire-gen2: a float64 block answered as a struct over its keys (lack-b3 W-DICT: "dict_keys"; no
-            % values: an empty struct); decoding the core's answer, never computing
-            if isfield(s, 'dict_names')
-                k = find(strcmp(s.dict_names, name), 1);
-                if ~isempty(k)
-                    raw = mojolearn.internal.mojolearn_mex('attribute', obj.live(), obj.Estimator, name, 0, -1);
-                    keys = s.dict_keys{k};
-                    v = struct();
-                    for j = 1:min(numel(keys), numel(raw))
-                        v.(keys{j}) = raw(j);
-                    end
-                    return;
-                end
             end
             h = obj.live();
             want = -1;
@@ -2360,7 +2324,7 @@ classdef Model < handle
                     otherwise
                         v = [];
                         if ~isempty(j)
-                            v = mojolearn.Model.text_value(fv{j}, r.out_texts{k});
+                            v = fv{j};
                         elseif strcmp(kind, 'array')
                             % (wave 27: the method's one form output, matlab_template.py `rich_info`, that the RESULT
                             % does not hold is no output, as R's `.ml_call_rich` drops it: the model of a fit, else [],
@@ -2488,12 +2452,11 @@ classdef Model < handle
             % lane adopt-r-matlab (core-forms B1): an attribute's answer as the core assembles it (the gateway's
             % 'present', mojolearn_estimator_present: ONE core call) in MATLAB's form: an answer of states as models
             % (`present_models`), any other by the one nested reader, a nested estimator the model given
-            % (`answer_value`); the construction's value (`param`) the field named as the attribute; a text's form
-            % MATLAB's to present ("json" its text, `text_value`); a list of byte strings (`ragged`) a column cell.
-            % (mode: 1 the construction's value, whose nested estimators are the handles given; 2 a byte text or byte
-            % strings, uint8; every other answer's estimators NEW states the gateway holds and Model adopts)
-            text = isfield(s, 'text_names') && any(strcmp(s.text_names, name));
-            [r, nt, nc] = mojolearn.internal.mojolearn_mex('present', obj.live(), name, double(param) + 2 * double(text || ragged));
+            % (`answer_value`); the construction's value (`param`) the field named as the attribute; a text a char row (the
+            % core answers it as one TEXT); a list of byte strings (`ragged`) a column cell.
+            % (mode: 1 the construction's value, whose nested estimators are the handles given; 2 byte strings, uint8;
+            % every other answer's estimators NEW states the gateway holds and Model adopts)
+            [r, nt, nc] = mojolearn.internal.mojolearn_mex('present', obj.live(), name, double(param) + 2 * double(ragged));
             if isstruct(r) && isfield(r, 'ml_states')
                 v = obj.present_models(r);
                 % (the RESULT's warnings, as Python raises them, after every state is adopted)
@@ -2512,13 +2475,7 @@ classdef Model < handle
                 end
             end
             v = obj.answer_value(v);
-            k = [];
-            if isfield(s, 'text_names')
-                k = find(strcmp(s.text_names, name), 1);
-            end
-            if ~isempty(k)
-                v = mojolearn.Model.text_value(v, s.text_forms{k});
-            elseif ragged && iscell(v)
+            if ragged && iscell(v)
                 v = v(:);
             end
         end
