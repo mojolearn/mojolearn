@@ -36,6 +36,7 @@ from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
 from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route  # lane untangle2-map: the FFT table, from f3b
 from signal.function_rows_special import fn_special_route_serves, fn_special_route  # lane w530-t1: mojolearn.special
 from signal.function_rows_special_lse import fn_special_lse_route_serves, fn_special_lse_route  # lane w530-t5
+from signal.function_rows_special_elem import fn_special_elem_route_serves, fn_special_elem_route  # lane w744
 from autograd.function_rows_array_cum import fn_array_cum_route_serves, fn_array_cum_route  # lane w530-t20
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
@@ -84,6 +85,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_new_csp_route(table[]))
     elif fn_special_lse_route_serves(table[]):
         split_put_function_route(route_at, fn_special_lse_route(table[]))
+    elif fn_special_elem_route_serves(table[]):
+        split_put_function_route(route_at, fn_special_elem_route(table[]))
     elif fn_array_cum_route_serves(table[]):
         split_put_function_route(route_at, fn_array_cum_route(table[]))
     elif fn_fft_route_serves(table[]):
