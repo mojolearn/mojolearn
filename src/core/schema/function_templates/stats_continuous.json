@@ -51,7 +51,7 @@
     },
     {
       "name": "isf", "group": "tails", "operation": 3,
-      "doc": "Inverse survival function of the <<title>> distribution, as scipy.stats.<<name>>.isf(q, <<call>>loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.",
+      "doc": "Inverse survival function of the <<title>> distribution, as scipy.stats.<<name>>.isf(q, <<call>>loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].",
       "signature": ["q", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["q", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The quantiles, of the broadcast shape (a float for scalar inputs)."}]
     },
@@ -93,7 +93,7 @@
     },
     {
       "name": "std", "group": "summary", "operation": 2,
-      "doc": "Standard deviation of the <<title>> distribution, as scipy.stats.<<name>>.std(<<call>>loc=0, scale=1): the square root of var.",
+      "doc": "Standard deviation of the <<title>> distribution, as scipy.stats.<<name>>.std(<<call>>loc=0, scale=1): the square root of var, +inf or NaN where var is.",
       "signature": ["<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The standard deviation, of the broadcast shape (a float for scalar inputs)."}]
     },
@@ -114,7 +114,7 @@
     },
     {
       "name": "interval", "group": "summary", "operation": 5,
-      "doc": "Interval with equal areas around the median that holds the fraction confidence of the <<title>> distribution, as scipy.stats.<<name>>.interval(confidence, <<call>>loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).",
+      "doc": "Interval with equal areas around the median that holds the fraction confidence of the <<title>> distribution, as scipy.stats.<<name>>.interval(confidence, <<call>>loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.",
       "signature": ["confidence", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["confidence", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [
         {"name": "low", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The interval's lower end, of the broadcast shape (a float for scalar inputs)."},
@@ -135,7 +135,7 @@
     },
     {
       "name": "moment", "group": "summary", "operation": 7,
-      "doc": "Non-central moment of the <<title>> distribution, as scipy.stats.<<name>>.moment(order, <<call>>loc=0, scale=1): the mean of x to the power order.",
+      "doc": "Non-central moment of the <<title>> distribution, as scipy.stats.<<name>>.moment(order, <<call>>loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.",
       "signature": ["order", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["order", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The moment, of the broadcast shape of the parameters (a float for scalar inputs)."}]
     },
