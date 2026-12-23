@@ -1,0 +1,12 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -863,7 +863,7 @@
+     var m = d + 1
+     # lane w749a: the solver word (0 'newton-cholesky', 1 'lbfgs'), the request's sixth int word: the host column's
+     # glm_fit and the device's fit_device each compare it once and run the solver it names
+-    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw, warm, Int(fit_option(call, _FIT_OPTION_GLM_SOLVER))]
++    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw, warm, 1]  # SABOTAGE w749a-glm-solver-newton-as-lbfgs: every GLM fit runs L-BFGS whatever the solver word
+     var fp: List[Float64] = [p[4], p[5], p[6]]
+     fp.extend(start^)  # lane w659: the warm start's d + 1 words after the three (none for a cold fit)
+     var result = List[Float32](length=d + 3, fill=0.0)
