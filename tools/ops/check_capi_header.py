@@ -322,7 +322,7 @@ def mojo_name(define):
              # core-owed-a (ABI 15 addition): a non-str value among TEXT labels, then its type name
              "MOJOLEARN_TEXT_MIXED": ("labels", "MEMBER_LABELS_TEXT_MIXED"),
              # lane w14-core item 1: the TEXT labels' form (object labels on a fit's y word; a fixed-width answer)
-             "MOJOLEARN_TEXT_OBJECTS": ("present", "MEMBER_TEXT_OBJECTS"),
+             "MOJOLEARN_TEXT_OBJECTS": ("labels", "MEMBER_TEXT_OBJECTS"),
              "MOJOLEARN_TEXT_FIXED": ("present", "MEMBER_TEXT_FIXED"),
              # lane w14-core item 3: a U8 RESULT field that is one byte string
              "MOJOLEARN_FIELD_BYTES": ("present", "MEMBER_FIELD_BYTES"),

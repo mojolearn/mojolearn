@@ -448,7 +448,8 @@ from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
 from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
-from core.member_present import MEMBER_TEXT_OBJECTS, member_present_text_form  # lane w14-core item 1: the label form
+from core.member_labels_types import MEMBER_TEXT_OBJECTS  # lane w14-core item 1: the label form
+from core.member_present import member_present_text_form
 from core.member_present import PRESENT_NONE, PRESENT_RESULT  # lane adapters-thin (rows 3-5)
 from core.member_container_result import member_container_result  # lane adapters-thin (rows 3-5)
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
