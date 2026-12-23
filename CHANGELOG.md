@@ -153,8 +153,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`Lars` and `LassoLars` take `jitter`** (with `random_state`): uniform noise in [0, jitter) added to `y` before the
   fit, as in scikit-learn, from Mojolearn's own random stream, the same on the CPU and every GPU.
 - **`LogisticRegressionCV(refit=False)`** averages each fold's coefficients at that fold's best C, as scikit-learn
-  does, and runs no final fit (`C_` is the average of those C values, `n_iter_` is 0). `dual=True` is refused in
+  does, and runs no final fit (`C_` is the average of those C values). `dual=True` is refused in
   scikit-learn's words: `solver='lbfgs'` has no dual formulation.
+- **`LogisticRegressionCV(use_legacy_attributes=False)`** gives the fitted attributes scikit-learn 1.10's layout: `C_`
+  and `l1_ratio_` floats, `scores_`, `n_iter_` and `coefs_paths_` arrays led by the folds. In both layouts `n_iter_`
+  now holds the iterations of every fold's fit at every C, as scikit-learn's does (it was the final fit's count).
 - **`RidgeCV` takes a 2-D `y`** (one row of `coef_` and one intercept per target; with a `cv` the mean R^2 over the
   targets chooses), and **`alpha_per_target=True`** chooses each target's own alpha by the efficient leave-one-out:
   `alpha_` and `best_score_` then have shape (n_targets,). It is refused together with a `cv`, as in scikit-learn.

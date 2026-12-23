@@ -3537,6 +3537,7 @@ def _logcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], n: Int, d: Int, k: 
         # use_legacy_attributes=False: two SCALARS words more, the layout's mark and l1_ratio_ (`_logcv_view`)
         slot[].scalars.append(1.0)
         slot[].scalars.append(0.0)
+    slot[].extra = List[Float64]()  # C_ of the legacy layout, made at its first read (`_logcv_view`)
     slot[].gap = List[Float64](length=folds * nc, fill=0.0)
     for s in range(folds * nc):  # small-loop(the folds' Cs: their iteration counts)
         slot[].gap[s] = Float64(result[iters_at + s])
