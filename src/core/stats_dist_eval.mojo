@@ -38,14 +38,14 @@ No state, no allocation, no launch: a body that inlines into the host loop and e
 """
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
-    dsqrt, dneg, dabs, deq, dgt, dge, dlt, disnan, dcanon, dfrom_int, dto_int,
+    dsqrt, dneg, dabs, deq, dgt, dlt, disnan, dcanon, dfrom_int, dto_int,
 )
 from core.cast_in import f64_to_f32_bits
 from core.special_d64 import sd_digamma, sd_expm1, sd_gammaln, sd_log1p
 from core.tails_d64 import _d_stirling_tail, _q, d_betainc, d_log_gamma_ratio, d_norm_logpdf, d_t_logpdf
 from core.special_tails_eval import (
-    TailsP, _operand, _dist_ok, _dist_eval, _std_cdf, _std_sf, _std_ppf, ST_NORM, ST_T, ST_CHI2, ST_F, ST_BETA,
-    ST_GAMMA, ST_DIST_COUNT, ST_PPF, TP_OPS, TP_OP_WORDS, TP_OUT_F32,
+    TailsP, _operand, _dist_ok, _dist_eval, _std_cdf, _std_sf, _std_ppf, ST_NORM, ST_T, ST_CHI2, ST_BETA, ST_GAMMA,
+    ST_PPF, TP_OPS, TP_OP_WORDS, TP_OUT_F32,
 )
 from core.philox import philox4x32_10
 
@@ -470,8 +470,3 @@ def dist_element[OP: Int](plan: TailsP, i: Int, o0: TailsP, o1: TailsP, o2: Tail
         dst.bitcast[UInt32]()[i] = f64_to_f32_bits(r)
     else:
         dst[i] = r
-
-
-def dist_op_known(op: Int) -> Bool:
-    """A compute code of this body (host side, once per run)."""
-    return op >= 0 and op < DK_STRIDE * ST_DIST_COUNT and op % DK_STRIDE < DK_COUNT
