@@ -410,36 +410,68 @@ function: on its RESULT's notices; a member: the fit notice `MEMBER_NOTICE_HOST_
 lane uses these words; none writes its own. Which solver ran: the reference's own field (`message`, `method`), in
 the words of `solver_ran_text` where a word left the choice to the library.
 
-- (owner: a lane the orchestrator opens; brief: this entry) `optimize.least_squares`, `curve_fit` and `nnls` on the
-  device. Today: host bodies in every library (`src/optimize/lsq_body.mojo`, `lsq_fn_entry.mojo`), and since w749 a
-  GPU library's result carries the notice. Design: the residual program and its Jacobian evaluated on the device by
-  the user-model evaluator `minimize` already launches (`src/optimize/device.mojo`, `device_methods.mojo`,
-  `src/usermodel/eval.mojo:502`), one thread per data point for `curve_fit`; `J^T J` and `J^T r` by the identity
-  profile's matrix product (`gemm/contract.mojo`); the trust-region subproblem is n x n for n parameters and stays
-  on the host as a scalar step (one read of `J^T J` and `J^T r` an iteration, as the Krylov drivers read once an
-  iteration); `nnls`: the dual `A^T (b - A x)` and the passive set's normal equations by the same product and the
-  kit's Cholesky. The host column runs the same cells in the same order. When it lands: delete the three notices
-  in `lsq_fn_entry.mojo` and the case in `function_gpu_cases_w749.json`.
+- (owner: a lane the orchestrator opens; brief: this entry) `optimize.least_squares` and `curve_fit` on the device.
+  Today: host bodies in every library (`src/optimize/lsq_body.mojo`, `lsq_fn_entry.mojo`), and since w749 a GPU
+  library's result carries the notice. NOT DONE by audit w749a (it wrote `nnls` only, below). What stands in the
+  way: the user-model evaluator's device form is one thread a PROBLEM (`src/optimize/device.mojo` `opt_min_kernel`),
+  and these two need one thread a DATA POINT: the residual vector and the Jacobian's columns of `LsqProblem`
+  (`lsq_body.mojo:94`, `usermodel/eval.mojo` `um_outputs`, `um_jacobian_column`) as kernels over the m points.
+  Then, per iteration, R and Q^T r of [J | r] by the device QR `nnls` now uses (`x_decomp/linalg_public_device.mojo`
+  `device_qr_r`, bit for bit `host_qr_factor`), after which `_Region.step`, `_select_step` and the dogleg read only
+  the n x n triangle, n the parameters' count (they read J itself today: `_quadratic`, `_gradient`,
+  `_column_norms`, each a product over m to move onto R). The host column runs the same cells in the same order.
+  When it lands: delete the two notices in `lsq_fn_entry.mojo`.
+- (audit w749a, written, not compiled, not run) `optimize.nnls` with more rows than columns: one QR factorization
+  of [A | b] on the column's device (`lsq_fn_entry.mojo` `_nnls_reduced`), then the active set on the n x n
+  triangle (`nnls_solve` with the original row count and the tail). Left: a problem with NO MORE ROWS THAN COLUMNS
+  runs the old host body and a GPU library says so (`function_gpu_cases_w749.json`); it needs the wide
+  factorization (the QR of A^T) or a device dual and passive-set solve. No case requires the notice ABSENT on a
+  tall problem (the function cases have no such key in this lane's reading).
 - (owner: the audit lane of w747, which owns `src/optimize/optimize_fn_entry.mojo`) `optimize.linear_sum_assignment`
   (`_lsa`, near :1270) is a host body in every library over the caller's cost matrix and says nothing on a GPU
   library. It is sequential by nature (each augmenting path starts from the duals the last one left, and the
   assignment is not unique, so another order gives another answer): keep the body, add the notice of
   `core/host_ran.mojo` under `comptime if HOST_RAN_REPORTS:` and a GPU-column case that reads it.
-- (owner: the audit lane of w748, once its device trees are merged) the tree words of the neighbour estimators.
-  w749 made `algorithm='kd_tree'` / `'ball_tree'` a refusal in words where they ran the brute-force search or the
-  ball cover under a tree's name: `HDBSCAN`, `DBSCAN`, `OPTICS`, `LocalOutlierFactor`, `RadiusNeighborsClassifier`,
-  `RadiusNeighborsRegressor` (their `'rbc'` too), `Isomap` and `LocallyLinearEmbedding` (`neighbors_algorithm`),
-  `cluster.dbscan`, `cluster.compute_optics_graph`; `NearestNeighbors`, `KNeighbors*` and `KernelDensity` refused
-  them already. When the device `KDTree` / `BallTree` of `src/cluster/space_tree.mojo` serve a k-NN and a radius
-  query with the brute-force route's bits, each of these words runs that tree (one seam: the neighbour query each
-  estimator already calls), its refusal and its case in `capi/tests/member_cases_w749.json` go, and a verify test
-  per estimator requires the tree's answer to equal the brute-force one bit for bit.
+- (owner: a lane the orchestrator opens; brief: this entry) the tree words of the neighbour estimators that are
+  STILL REFUSED. Audit w749a wired `algorithm='kd_tree'` / `'ball_tree'` to lane w748's device trees through ONE
+  entry, `src/cluster/neighbor_search.mojo` (`neighbor_tree_build`, `neighbor_tree_knn`,
+  `neighbor_tree_knn_others`, `neighbor_tree_radius`, `neighbor_search_drop`), for `NearestNeighbors`,
+  `KNeighborsClassifier` / `Regressor`, `RadiusNeighborsClassifier` / `Regressor` (`cluster/neighbors_member.mojo`)
+  and `LocalOutlierFactor` (`cluster/xneighbors_member.mojo`; its plan is staged, so the tree replaces
+  `LofPlan.select` and the other stages are unchanged: `neighbors/lof_run.mojo` `lof_fit_given_run`,
+  `lof_query_given_run`). Written, not compiled, not run. Not wired, each because its fit finds its neighbours
+  INSIDE one fused call with no entry for neighbours found elsewhere (not a metric limit, so each is owed):
+  `DBSCAN` and `cluster.dbscan` (`dbscan/density_member.mojo` `_fit_rows`: `driver.fit` makes the adjacency in
+  batches and labels in the same call; needs a fit from a radius CSR, which `neighbor_tree_radius` gives);
+  `OPTICS` and `cluster.compute_optics_graph` (`x_cluster/optics_fit_*.mojo`: core distances from a k-NN, then
+  reachability over all pairs; the tree gives the core distances, the reachability pass needs a radius query a
+  step); `HDBSCAN` (`hdbscan/hdbscan_member.mojo`: core distances inside the mutual-reachability MST);
+  `Isomap` and `LocallyLinearEmbedding` (`x_decomp` graph and `lle_local.mojo`: the k-NN is the first stage of a
+  device pipeline whose rows stay resident; needs the pipeline to take ids and distances as device buffers);
+  `KernelDensity` (`kde/kde_native_api.mojo`: one resident query; lane w748's `space_tree_density` is the tree's
+  body, needing the kernel-code map, the weights at build and log N on the device). Each, when done: its refusal
+  and its case in `capi/tests/member_cases_w749.json` go, and a verify test and a fault arm in the form of
+  `identity.judged.local-outlier-factor-kd-tree` / `w749a-lof-tree-keeps-self` show the tree answers.
+  Also owed to lane w748's owner: a tree k-NN that leaves each row out of its own neighbours on the device
+  (`neighbor_tree_knn_others` does it on the host's cores after a query of k + 1, n (k + 1) words), and tree
+  queries that write float32 / int32 into the caller's buffers (the entry copies queries in and casts ids out).
+  `'auto'` is the brute-force search in every build without `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE` (the cost
+  rule of `neighbor_auto_takes_tree`, unmeasured: section G).
+- (owner: the next lane of the decomposition family) `FactorAnalysis(svd_method='randomized')` is refused since
+  audit w749a (it ran the exact decomposition under that name; the default word is now `'lapack'`). Its body: the
+  randomized range finder of `x_decomp/pca_randomized.mojo` in `x_decomp/fa_owner.mojo` `_gram_loop`'s place, with
+  `iterated_power` and `random_state` read (both `ignored` rows today).
+- (owner: the orchestrator, doubts left by audit w749a, each one read of a body) `TSNE(method='barnes_hut')`: the
+  refusal text says the repulsive forces are summed exactly, the doc does not; `Leiden`'s `objective_function`
+  names on one code (`ModularityVertexPartition` beside `RBConfigurationVertexPartition`: if `resolution` is
+  applied under the first it runs the second's quality); and the 14 inventory rows still judged from the schema
+  only (`~/mojolearn-evidence/w749/inventory_w749a.tsv`, last two rows).
 - (owner: the audit lane of w747) `QuantileRegressor(solver='highs')` runs ADMM on the quantile loss
   (`src/core/schema/xlinear.json`, the row's note; `src/x_linear/quantile.mojo`), which reaches the linear
   program's solution to `tol` and not exactly; the doc says so. With w747's dual simplex and interior-point bodies
   the quantile linear program is solved by the method its word names (`'highs'`, `'highs-ds'`, `'highs-ipm'`), or
-  the default word becomes this library's own name for what runs and `'highs'` is refused, as the GLMs' `'lbfgs'`
-  now is.
+  the default word becomes this library's own name for what runs and `'highs'` is refused, as `FactorAnalysis`'
+  `'randomized'` now is.
 - (owner: the audit lane of w748, which owns the cluster_ext family) `SpectralCoclustering` /
   `SpectralBiclustering(svd_method='arpack')` on a GPU library downloads the q x q Gram matrix and uploads it again
   once a fit, because it is made on the linalg stack's device context and the Lanczos runs on the spectral family's
@@ -456,10 +488,17 @@ the words of `solver_ran_text` where a word left the choice to the library.
   `python3 tools/ops/check_method_words.py --write-owed` writes `tools/ops/method_words_untested.tsv` once; the merge
   check `mwords` then fails on a new untested word and on a row whose word a test now passes. Each row is a verify
   test owed (a tiny fixture that passes the word and judges an answer), opened by the family's next lane.
-- (owner: the orchestrator; a decision about verify) no verify test reads a notice today (the notices are outside
-  the digest and outside `expect`'s public fields), so the notice of a CPU-computed part is read by the C replay's
-  GPU-column case only and has no fault arm (an arm is judged by a verify test). If verify should judge it: a
-  GPU-column verify test whose `expect` names `notices`, and an arm that drops the notice.
+- (audit w749a, written, not compiled, not run; owner of the rest: each family's next lane) a verify test can now
+  state "this notice is present / absent" and "on this column only", once for every family: an expectation entry
+  takes `"column": "cpu" | "gpu"` and `"absent"`, and an attribute named `notices` reads the fitted state's notice
+  texts (`core/verify_types.mojo` VERIFY_EXPECT_ON_CPU / _ON_GPU, `core/verify_run.mojo` `_entry_here`,
+  `tools/ops/gen_verify_table.py`, `gen_member_schema.py`). Used once: `identity.birch.tree` requires Birch's
+  host notice on a GPU library and its absence on a CPU one, with the arm `w749a-birch-host-notice-dropped`. Which
+  solver ran is read as the estimator's own attribute (`execution_` of the neighbour estimators; a one-iteration
+  fit separates the GLMs' solvers). Owed: the same two entries on a verify test of every other producer of
+  `MEMBER_NOTICE_HOST_RAN` (Dummy*, when w743's audit adds it) and of the FUNCTION notices (`optimize.nnls` wide,
+  `least_squares`, `curve_fit`: the function tests' expectation takes no `column` / `absent` key yet,
+  `tools/ops/gen_function_schema.py` CASE_EXPECT_KEYS).
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
@@ -540,6 +579,10 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 ## G. Measurements owed (each needs a GPU run Andrew approves; none is decided on reasoning)
 
+- (audit w749a) `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE`: `algorithm='auto'` taking a KD tree or a ball tree by the
+  cost rule of `src/cluster/neighbor_search.mojo` `neighbor_auto_takes_tree` against the brute-force search, the
+  B arm and today's `'auto'` (row in docs/apple-fast/EXPERIMENTS.md). And the GLMs' default solver: L-BFGS (the
+  default word since audit w749a) against Newton-Cholesky, time and deviance beside each other.
 - `fast` softmax / cross-entropy rows: the serial `fast` branches were deleted without an A/B (old vs new, NVIDIA).
 - AFT's native fused float64 step (speed unmeasured); the IVF seeding copy kept beside the one k-means++ body.
 - The two convolution bodies (keep both until measured).

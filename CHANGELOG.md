@@ -6,20 +6,32 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### A method word runs the algorithm it names
 
+- **`algorithm='kd_tree'` and `'ball_tree'` build and search that tree** in `NearestNeighbors`,
+  `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor` and
+  `LocalOutlierFactor`, on the device the estimator runs on, and `leaf_size` is read. The neighbors are the
+  brute-force search's. A tree is refused, by name, only for a metric it cannot search. The neighbour estimators'
+  `execution_` says what answered the last search. `'auto'` is the brute-force search.
 - **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` raise
-  `NotImplementedError` in `HDBSCAN`, `DBSCAN`, `OPTICS`, `LocalOutlierFactor`, `RadiusNeighborsClassifier`,
-  `RadiusNeighborsRegressor` (their `'rbc'` too), `Isomap` and `LocallyLinearEmbedding` (`neighbors_algorithm`),
-  `cluster.dbscan` and `cluster.compute_optics_graph`, as they already did in `NearestNeighbors`, the k-nearest
-  estimators and `KernelDensity`. `'auto'` and `'brute'` find the same exact neighbors. `OPTICS`,
-  `LocalOutlierFactor`, `Isomap` and `LocallyLinearEmbedding` used to accept any text at all for this parameter.
-- **`PoissonRegressor`, `GammaRegressor` and `TweedieRegressor`: `solver='newton-cholesky'` is the default**, the
-  solver these estimators have always run; `solver='lbfgs'`, scikit-learn's default word, raises
-  `NotImplementedError`. A call that does not name the solver is unchanged.
-- **`KernelPCA(eigen_solver=...)`** takes `'auto'` and `'dense'`; `'arpack'` and `'randomized'` raise
-  `NotImplementedError` and any other text is refused in scikit-learn's words (every text used to run the dense
-  eigensolver).
-- **`optimize.least_squares`, `curve_fit` and `nnls` on a GPU installation** carry a notice that the solve ran on the
-  CPU.
+  `NotImplementedError` in `HDBSCAN`, `DBSCAN`, `OPTICS`, `KernelDensity`, `Isomap` and `LocallyLinearEmbedding`
+  (`neighbors_algorithm`), `cluster.dbscan` and `cluster.compute_optics_graph`, and `'rbc'` in the radius
+  estimators. `'auto'` and `'brute'` find the same exact neighbors. `OPTICS`, `LocalOutlierFactor`, `Isomap` and
+  `LocallyLinearEmbedding` used to accept any text at all for this parameter.
+- **`PoissonRegressor`, `GammaRegressor` and `TweedieRegressor`: `solver='lbfgs'` runs L-BFGS** and is the default,
+  as in scikit-learn; `solver='newton-cholesky'` runs the Newton solver these estimators ran before under every
+  word. A call that does not name the solver now takes L-BFGS: its coefficients agree with the earlier ones to the
+  solver's tolerance, not bit for bit.
+- **`KernelPCA(eigen_solver=...)`** runs each solver it names: `'dense'`, `'arpack'` (Lanczos; it raises when it does
+  not converge) and `'randomized'` (with `iterated_power` and `random_state`; with no seed the draw is fixed);
+  `'auto'` chooses by scikit-learn's rule. Any other text is refused in scikit-learn's words (every text used to
+  run the dense eigensolver).
+- **`FactorAnalysis`: `svd_method='lapack'` is the default**, the exact decomposition this estimator has always
+  run; `svd_method='randomized'`, scikit-learn's default word, raises `NotImplementedError`. A call that does not
+  name the method is unchanged.
+- **`optimize.nnls`** first reduces a problem with more rows than columns by one QR factorization, on the GPU in a
+  GPU installation; its results change in the last bits. With no more rows than columns it runs on the CPU and a
+  GPU installation says so in a notice, as **`optimize.least_squares` and `curve_fit`** do.
+- **Names that share one computation say so**: `csgraph.shortest_path`'s `method`, `Isomap`'s `path_method`,
+  `KMeans`' `'elkan'`, and `'lars'` / `'cd'` in the dictionary-learning estimators.
 
 ### Defaults are deterministic
 
