@@ -8652,7 +8652,12 @@ def _function_array(a, key):
     array takes BF16 and lays any layout out once (core12, last-py N3: the two BF16 branches here deleted)."""
     if _is_int(a) or _is_real(a) or _is_bool(a):
         code = DTYPE_I64 if (_is_int(a) and not _is_bool(a)) else DTYPE_F64
-        cell = (c_int64 if code == DTYPE_I64 else c_double)(a)
+        # (lane w703e: an int outside int64 is refused; c_int64 keeps its low 64 bits, so the call computed with another
+        # number without a word. NumPy's own scalars are made Python's by int() / float(). One compare per number)
+        value = int(a) if code == DTYPE_I64 else float(a)
+        if code == DTYPE_I64 and not _INT64_MIN <= value <= _INT64_MAX:
+            raise OverflowError("%s holds a value outside int64" % key)
+        cell = (c_int64 if code == DTYPE_I64 else c_double)(value)
         return _In(ctypes.addressof(cell), 1, 1, code, cell, True, 0), 0, ()
     if _is_seq(a) or _is_text_labels(a):
         # (w2-python: the sequence test by type, `_is_seq`, here and in `_function_call_body`; isinstance() read a
@@ -9213,7 +9218,8 @@ def _function_call_body(f, arrays, values, outs=()):
     if f.star is not None:
         # *arrays (scikit-learn's train_test_split / resample form): the per-item outputs item by item (train_0,
         # test_0, train_1, test_1, ...)
-        per = [outputs[k] for k in range(no) if f.out_names[k] in f.list_outputs and outputs[k] is not None]
+        # (lane w703e: by `names`, the names left after the drop above; f.out_names' positions are the whole list's)
+        per = [outputs[k] for k in range(no) if names[k] in f.list_outputs and outputs[k] is not None]
         # (lane wiring-core, parity-main G14 W6: an item given as a Python list / tuple comes back a list, as
         # origin/main's resample returned it: `out.tolist()`; layout only)
         given_items = next((a for key, a in arrays if key == f.star), None) or ()

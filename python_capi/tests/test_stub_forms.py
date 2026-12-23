@@ -1213,6 +1213,21 @@ def test_delivered_arrays_are_counted_from_their_shape():
     assert [name for name, _ in block] == ["w", "b", "e", "a", "l"]
 
 
+def test_a_number_given_as_an_array_is_its_own_value_or_refused():
+    # (lane w703e: a Python int outside int64 kept its low 64 bits: 2**64 + 5 was sent as 5)
+    for number in (7, np.int64(7), np.uint8(7), 2 ** 63 - 1, -(2 ** 63)):
+        found, rank, shape = rt._function_array(number, "x")
+        assert (found.dtype, rank, shape) == (rt.DTYPE_I64, 0, ())
+        assert ctypes.c_int64.from_address(found.addr).value == int(number)
+    for number, value in ((0.5, 0.5), (np.float32(0.5), 0.5), (True, 1.0)):
+        found, rank, shape = rt._function_array(number, "x")
+        assert (found.dtype, rank, shape) == (rt.DTYPE_F64, 0, ())
+        assert ctypes.c_double.from_address(found.addr).value == value
+    for number in (2 ** 63, -(2 ** 63) - 1, 2 ** 64 + 5, np.uint64(2 ** 63)):
+        with pytest.raises(OverflowError, match="x holds a value outside int64"):
+            rt._function_array(number, "x")
+
+
 def test_an_iterator_is_never_consumed_where_no_array_is_taken():
     # (old test_runtime.py test_iterable_array_admission; test_boundary_value_forms.py iterator preference forms)
     values = iter([1, 2, 3])
