@@ -30,8 +30,9 @@ What is written here is the generic engine only:
 What it reuses from the core, unchanged: the RESULT store (core/result_store.mojo: every RESULT here is minted, read,
 converted and freed by it), the RESULT readers (capi/result_c.mojo, the C library's own bodies), the refusal-as-RESULT
 rule (core/refusal_result.mojo), the per-thread refusal slot (core/last_error.mojo), the float writer
-(core/float_text.mojo), the dtype table (core/member_dtypes.mojo) and the handshake words (capi/capi_abi.mojo,
-core/member_schema_hash.mojo).
+(core/float_text.mojo), the dtype table (core/member_dtypes.mojo), the handshake words (capi/capi_abi.mojo,
+core/member_schema_hash.mojo) and the two layout bodies an adapter calls before a call (core/text_fixed.mojo,
+core/array_nested.mojo; the text column's own forms, core/text_column.mojo `text_column_lengths`).
 What is data, not code: every canned value, word and RESULT field (src/capi/tests/stand_in/canned.json) and the schema
 functions the typed tests call, with their arrays and outputs (src/capi/tests/stand_in/expected_calls.json, written
 from the schema alone by tools/ops/gen_expected_calls.py). tools/ops/gen_stand_in.py turns both, and the header's
@@ -49,6 +50,9 @@ from core.member_convert import member_convert
 from core.last_error import last_error_get, last_error_store
 from core.refusal_result import refusal_result_fields
 from core.float_text import schema_float_repr
+from core.array_nested import array_nested  # lane w711: the layout entries answered by the core's own bodies
+from core.text_column import text_column_lengths
+from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_values
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.member_schema_hash import SCHEMA_HASH
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
@@ -1036,9 +1040,26 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
         # their width): recorded as the values it holds, the same ' texts=a|b|..' a TEXTS value shows, so a forms case
         # reads what the adapter laid out whichever kind carried it
         out += " count=" + String(integer)
-        if integer > 0 and text != 0 and tuple != 0:
-            out += _column_texts(text, tuple, Int(number), integer)
-        out += " width=" + _number(number)
+        # lane w711: a column given by its values' byte lengths, or as fixed-width cells, is laid out by the core's own
+        # bodies and recorded by the form it came in, never a width of offsets it does not have
+        var laid = List[Int64]()
+        if Int(number) == H_TEXT_COLUMN_LENGTHS or Int(number) == H_TEXT_COLUMN_FIXED:
+            var by_length = Int(number) == H_TEXT_COLUMN_LENGTHS
+            try:
+                if by_length:
+                    text_column_lengths(tuple, integer, laid, key)
+                else:
+                    text_fixed_column(text_fixed_open(tuple, key), laid, key)
+                var offsets = Int(laid.unsafe_ptr())
+                out += _column_texts(text if by_length else offsets + 8 * (integer + 1), offsets, 8, integer)
+            except refusal:
+                out += " refused=" + String(refusal)
+            _ = len(laid)  # read through its address above
+            out += " form=lengths" if by_length else " form=cells"
+        else:
+            if integer > 0 and text != 0 and tuple != 0:
+                out += _column_texts(text, tuple, Int(number), integer)
+            out += " width=" + _number(number)
     elif kind == H_VALUE_BYTES:
         out += " count=" + String(integer) + " lengths="
         if handle != 0:
@@ -1370,6 +1391,22 @@ def _construct(what: String, name: Int, cls_in: String, n: Int, keys: Int, kinds
 
 def _raising_mojolearn_core_version(buf: Int, cap: Int, length: Int) raises -> Int:
     return _text_out("mojolearn_core_version", _words("version"), buf, cap, length)
+
+
+def _raising_mojolearn_text_values(src: Int, name: Int, dst: Int, dst_bytes: Int, length: Int) raises -> Int:
+    """Fixed-width texts as TEXT elements by the core's own body (lane w711): what an adapter does before most calls that
+    take a text array, so the stand-in answers it as the library does."""
+    var what = _c_text(name) if name != 0 else String("the text array")
+    var written = text_fixed_values(text_fixed_open(src, what), dst, dst_bytes, what)
+    _put_if(length, written)
+    return CAPI_OK
+
+
+def _raising_mojolearn_array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, dtype: Int,
+                                    target: Int, dst: Int, dst_bytes: Int, shape: Int) raises -> Int:
+    """A nested list as one array by the core's own body (lane w711): Python's Array.from_list."""
+    array_nested(depth, counts, widths, values, count, dtype, target, dst, dst_bytes, shape)
+    return CAPI_OK
 
 
 def _raising_mojolearn_core_citation(buf: Int, cap: Int, length: Int) raises -> Int:

@@ -768,6 +768,24 @@ def test_array_from_list_takes_an_array_or_a_buffer_as_its_row():
         ml.Array.from_list([ml.Array.from_list([1, 2], "<i4"), [3]], "<i4")
 
 
+def test_array_from_list_shapes_and_refusals_are_the_cores():
+    # lane w711 (mojolearn_array_nested): the runtime reads the lists' counts and the numbers; the shape, the refusal of
+    # lists that are not rectangular and every conversion are the core's
+    for nested, shape in (([], (0,)), ([[], []], (2, 0)), (3, ()), ([[[1, 2]], [[3, 4]]], (2, 1, 2)),
+                          ((1.5, 2), (2,)), ([True, False], (2,))):
+        a = ml.Array.from_list(nested, "<f4")
+        assert a.shape == shape and a.dtype == "<f4", (nested, a.shape)
+    assert ml.Array.from_list([2 ** 53 + 1, 7], "<i8").tolist() == [2 ** 53 + 1, 7]  # (exact: never through a float)
+    assert ml.Array.from_list([65504.0, 2.0 ** -24, 1 / 3], "<f2").tobytes() == struct.pack("<3e", 65504, 2.0 ** -24, 1 / 3)
+    for nested in ([[1, 2], [3]], [[1], 2], [1, [2]], [[[1], [2]], [[3]]]):
+        with pytest.raises(ValueError, match="not rectangular"):
+            ml.Array.from_list(nested, "<f8")
+    for values, dtype, error in (([1.5], "<i4", TypeError), ([300], "|u1", OverflowError), ([-1], "<u4", OverflowError),
+                                 ([1e6], "<f2", OverflowError), ([2 ** 70], "<i8", TypeError), (["a"], "<f8", TypeError)):
+        with pytest.raises(error):
+            ml.Array.from_list(values, dtype)
+
+
 def test_a_tokenizers_ids_are_answered_as_pythons_list():
     # (2026-12-16, lane w407a) the methods the manifest marks "python_result" "list" / "lists" / "bytes_list" answer
     # Python's list, as 0.9.0 did: `tok.encode(x) == [1, 2]` is a plain comparison
@@ -1297,13 +1315,21 @@ def test_a_list_of_texts_is_one_text_column_whatever_holds_it():
     # (offsets + bytes); a NUL inside a value is an ordinary byte (it was sent as a TREE list), an empty value an empty
     # range, multi-byte UTF-8 its bytes
     got = _echoed(["x", "y", "z"])
-    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "width=8" in got and "texts=x|y|z" in got, got
+    # (lane w711: Python's str objects by their byte lengths, NumPy's fixed-width texts by their own cells: the offsets
+    # and the encode are the core's; an Arrow array's own offsets as before, "width=")
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "form=lengths" in got and "texts=x|y|z" in got, got
     got = _echoed(["a\0b", "", "\u00e9", "c"])
     assert "kind=TEXT_COLUMN" in got and "count=4" in got and "kind=TREE" not in got, got
     got = _echoed(np.array(["p", "qq", ""]))
-    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "texts=p|qq|" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=3" in got and "form=cells" in got and "texts=p|qq|" in got, got
     got = _echoed(np.array([b"p", b"qq"]))
-    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "texts=p|qq" in got, got
+    assert "kind=TEXT_COLUMN" in got and "count=2" in got and "form=cells" in got and "texts=p|qq" in got, got
+    # a stepped, reversed and byte-swapped array is read where it lies, and answers what the plain one does
+    names = np.array(["p", "-", "qq", "-", "r"])
+    for array, texts in ((names[::2], "p|qq|r"), (names[::-2], "r|qq|p"),
+                         (names[::2].astype(names.dtype.newbyteorder(">")), "p|qq|r")):
+        got = _echoed(array)
+        assert "count=3" in got and "texts=%s form=cells" % texts in got, got
     import pyarrow as pa
     got = _echoed(pa.array(["m", "nn", "o"]).slice(1))
     assert "kind=TEXT_COLUMN" in got and "count=2" in got and "width=4" in got and "texts=nn|o" in got, got
@@ -2073,6 +2099,26 @@ def test_text_labels_go_as_one_text_buffer_and_a_nul_is_refused_here():
         assert rt._y_in(y).dtype & rt.LAYOUT_STRIDED
     with pytest.raises(ValueError, match="NUL"):
         ml.LogisticRegression().fit(_FX, ["a\0b", "c", "c", "a", "c", "a"])
+
+
+def test_fixed_width_labels_are_encoded_by_the_core():
+    # lane w711 (mojolearn_text_values): NumPy's '<U' and 'S' labels are given by their cells: the same bytes as a list
+    # of the same texts, whatever the step, the order of the rows or the byte order; a NUL inside a value and bytes that
+    # are no UTF-8 are refused naming the array
+    words = ["b\u00e9", "", "\u4e2d\U0001f600", "a"]
+    want = b"b\xc3\xa9\0" b"\0" b"\xe4\xb8\xad\xf0\x9f\x98\x80\0" b"a\0"
+    fixed = np.array(words)
+    grid = np.array(["b\u00e9", "\u4e2d\U0001f600", "", "a"]).reshape(2, 2)  # (the words by column)
+    for y in (fixed, fixed[::-1][::-1], np.repeat(fixed, 2)[::2], fixed.astype(fixed.dtype.newbyteorder(">")),
+              np.array([w.encode("utf-8") for w in words]), grid.T):
+        found = rt._y_in(y)
+        assert found.dtype == rt.DTYPE_TEXT and bytes(found.keep[:len(want)]) == want, y
+        assert (found.ndim, found.rows, found.cols) == ((2, 2, 2) if y.ndim == 2 else (1, 4, 1))
+    assert rt._y_in(words).keep == want
+    with pytest.raises(ValueError, match=r"labels holds a text value with a NUL character \(value 1\)"):
+        rt._y_in(np.array(["c", "a\0b"]), "labels")
+    with pytest.raises(ValueError, match=r"value 0\) is not valid UTF-8|value 0 is not valid UTF-8"):
+        rt._y_in(np.array([b"\xff\xfe", b"a"]))
 
 
 def test_without_numpy_the_answer_is_an_array_and_a_list_is_refused(monkeypatch):
