@@ -1991,6 +1991,14 @@ def function_value(v, where):
         items = v.get("integers", [])
         value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
                                          else "List[Int64]()")
+    elif kind == "array":
+        # (2026-12-22, identity.judged.kalman-filter-update: the first FUNCTION-form call with an ARRAY value) a case
+        # value {"kind": "array", "tuple": row-major elements, "cols"}: the same SchemaValue the construct form
+        # writes for an array (`construct_value`), so the one reader takes it
+        items = v.get("tuple", [])
+        value = "SchemaValue(SCHEMA_VALUE_ARRAY, %s, %d, List[String]())" % (
+            "_f64([%s])" % ", ".join(mojo_f64(x) for x in items) if items else "List[Float64]()",
+            int(v.get("cols") or 0))
     elif kind == "texts":
         items = v.get("texts", [])
         value = "_texts_value(%s)" % ("_texts([%s])" % ", ".join("String(%s)" % mojo_string(str(x)) for x in items)
