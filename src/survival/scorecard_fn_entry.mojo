@@ -94,7 +94,7 @@ from x_prep.scorecard import (
     sc_psi_oi_stride, sc_psi_of_stride,
 )
 # lane wiring-rows (parity-main G08 W2 edge): LogitInferenceResults.conf_int at another level, the fit's own body
-from x_prep.scorecard import ScF, sc_logit_conf_int
+from x_prep.scorecard import ScF, sc_logit_conf_int, sc_ndtri
 
 comptime SC_FN_ABI = "mojolearn.preprocessing.scorecard.functions.v1"
 comptime SC_FN_WOE_BINNING = 0
@@ -314,7 +314,8 @@ def _bin_read_feature(j: Int, at: Int):
 #    count (0 for one str: SHARED NEED S-TEXTCOUNT), 18 .. 26 the absent-value flags of min_n_bins, max_n_bins, the
 #    four count bounds, min_bin_size, max_bin_size, cat_cutoff (nonzero: given), 27 dtype was a text that is no type
 #    word (the union's text form)
-# floats 0 min_prebin_size, 1 min_bin_size, 2 max_bin_size, 3 min_event_rate_diff, 4 cat_cutoff, 5 gamma, 6 time_limit
+# floats 0 min_prebin_size, 1 min_bin_size, 2 max_bin_size, 3 min_event_rate_diff, 4 cat_cutoff, 5 gamma, 6 time_limit,
+#    7 max_pvalue (0: None)
 # RESULT (minted): n_features, max_n_bins (int64); dtype, status, monotonic_trend (TEXT [d]); n_bins, n_prebins,
 #    n_valid, n_splits, n_categories (int32 [d]); total_iv, total_js (float32 [d]); count, event, non_event (int32
 #    (d, max_n_bins + 3)), event_rate, woe, iv, js (float32 (d, max_n_bins + 3)); splits (float32, the features'
@@ -457,7 +458,10 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
                                 Int(cb.unsafe_ptr())]
     var ints: List[Int] = [n, d, s, method, m_max, min_prebin, min_bin, max_bin, min_nb, max_nb, trend, counts[2],
                            counts[0], cat_min, has_cat, counts[3], counts[1]]
-    var floats: List[Float64] = [diff]
+    # max_pvalue (0: None): two bins are apart when |z| reaches the normal quantile of 1 - max_pvalue / 2 (at 1 every
+    # pair does: no test)
+    var critical = Float64(sc_ndtri(Float32(0.5 * f[7]))) if f[7] > 0.0 and f[7] < 1.0 else 0.0
+    var floats: List[Float64] = [diff, critical * critical, Float64(q[15])]
     _call(table, SC_OP_BIN_FIT, addresses, ints, floats)
     _ = len(codes)
     _ = labels.count()
