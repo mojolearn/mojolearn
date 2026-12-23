@@ -42,6 +42,8 @@ from gaussian_process.host.gpr_oracle import (
     GPR_SQRT3_BITS,
     GPR_SQRT5_BITS,
     GPHostKernelSpec,
+    _any_ptr,
+    _gpr_scaled,
     _matern_selector,
     _scaled_sqdist,
     gpr_host_kernel_matrix,
@@ -50,6 +52,10 @@ from gaussian_process.host.gpr_oracle import (
     gpr_host_validate_data,
     gpr_host_validate_kernel,
     gpr_host_validate_targets,
+)
+from gaussian_process.gp_leaf_cells import GP_K_POW, gp_leaf_is_table
+from gaussian_process.host.gp_leaf_rows import (
+    gp_host_leaf_grad, gp_host_matern_nu_grad, gp_host_pow, gp_host_pow_grad,
 )
 from std.memory import bitcast, unsafe_memcpy
 
@@ -151,6 +157,15 @@ def gpr_host_kernel_matrix_grad(
             first.append(fa)
             count.append(ca + cb)
             continue
+        if kind == GP_K_POW:
+            # the operand's gradients first: they read its value before it is raised
+            var top = stack.pop()
+            var last = len(count) - 1
+            if count[last] > 0:
+                gp_host_pow_grad(_any_ptr(grad) + first[last] * cells, _any_ptr(top), n, count[last], spec.params[t])
+            gp_host_pow(_any_ptr(top), n, n, spec.params[t])
+            stack.append(top^)
+            continue
         var leaf = _leaf_spec(spec, t)
         var value = gpr_host_kernel_matrix(x, n, x, n, d, leaf, True)
         first.append(gi)
@@ -167,6 +182,20 @@ def gpr_host_kernel_matrix_grad(
                 grad[gi * cells + i * n + i] = ftz(spec.params[t])
             gi += 1
             count.append(1)
+        elif gp_leaf_is_table(kind):
+            var made = gp_host_leaf_grad(
+                _any_ptr(grad) + gi * cells, _any_ptr(value), _any_ptr(x), n, d, kind, spec.params[t],
+                _any_ptr(spec.length_scales) + Int(spec.ls_off[t]), Int(spec.ls_len[t]), Int(free[t]),
+            )
+            gi += made
+            count.append(made)
+        elif kind == GPR_K_MATERN and _matern_selector(spec.params[t]) == 3:
+            var ln = Int(spec.ls_len[t])
+            var xs = _gpr_scaled(x, n, d, spec.length_scales, Int(spec.ls_off[t]), ln)
+            gp_host_matern_nu_grad(_any_ptr(grad) + gi * cells, _any_ptr(xs), n, d, ln, spec.params[t])
+            _ = len(xs)  # read through its address above
+            gi += ln
+            count.append(ln)
         elif kind < GPR_K_SUM:
             var ln = Int(spec.ls_len[t])
             var form = 0

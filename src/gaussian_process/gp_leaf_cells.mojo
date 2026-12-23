@@ -38,7 +38,7 @@ from checks.numerics import (
 )
 from core.special_bessel import BesselKOrder, bessel_k_order, bessel_k_pair, rgamma1p_parts
 from kernel_methods.kernel_cells import (
-    PK_CHI2, PK_KIND_COUNT, PK_LAPLACIAN, PK_MAX_INT_DEGREE, PK_POLYNOMIAL, PK_POLYNOMIAL_REAL, PK_RBF, PK_SIGMOID,
+    PK_ADDITIVE_CHI2, PK_CHI2, PK_KIND_COUNT, PK_LAPLACIAN, PK_LINEAR, PK_MAX_INT_DEGREE, PK_POLYNOMIAL, PK_POLYNOMIAL_REAL, PK_RBF, PK_SIGMOID,
     chi2_sum_rows, kernel_dot_rows, pair_kernel, poly_epilogue_cell, poly_real_cell,
 )
 from neighbors.impl.distance.detail.distance_cells import cityblock_rows, sqeuclidean_rows
@@ -87,6 +87,66 @@ def gp_leaf_table_words(kind: Int) -> Int:
 def gp_leaf_is_table(kind: Int) -> Bool:
     """A leaf of this file whose words are in the length-scale table."""
     return kind >= GP_K_RATQUAD and kind <= GP_K_LAST and kind != GP_K_POW
+
+
+def _table_scale(value: Float32, what: String) raises:
+    """A strictly positive, finite hyperparameter of a table leaf."""
+    if not (value > Float32(0.0)) or value - value != Float32(0.0):
+        raise Error("ValueError: " + what + " must be a positive finite number, got " + String(value))
+
+
+def gp_leaf_table_check(kind: Int, param: Float32, table: List[Float32]) raises:
+    """A table leaf's values, judged where an estimator or a call builds its kernel, on either column: once per kernel."""
+    if len(table) != gp_leaf_table_words(kind):
+        raise Error("gp_kernel: a node of kind " + String(kind) + " holds " + String(gp_leaf_table_words(kind))
+                    + " values, got " + String(len(table)))
+    if kind == GP_K_RATQUAD:
+        _table_scale(table[0], String("RationalQuadratic: alpha"))
+        _table_scale(table[1], String("RationalQuadratic: length_scale"))
+    elif kind == GP_K_EXPSINE:
+        _table_scale(table[0], String("ExpSineSquared: length_scale"))
+        _table_scale(table[1], String("ExpSineSquared: periodicity"))
+    elif kind == GP_K_DOT:
+        if not (table[0] >= Float32(0.0)) or table[0] - table[0] != Float32(0.0):
+            raise Error("ValueError: DotProduct: sigma_0 must be a finite number >= 0, got " + String(table[0]))
+    else:
+        if not (param >= Float32(PK_LINEAR) and param <= Float32(PK_ADDITIVE_CHI2)):
+            raise Error("ValueError: PairwiseKernel: unknown metric code " + String(param))
+        for i in range(len(table)):  # small-loop(gamma, coef0 and the degree)
+            if table[i] - table[i] != Float32(0.0):
+                raise Error("ValueError: PairwiseKernel: gamma, coef0 and degree must be finite numbers, got "
+                            + String(table[i]))
+
+
+def gp_leaf_table_take(
+    kind: Int, node: Int, ls_len: Int, scales: MutPointer[Float32, MutUntrackedOrigin], off: Int, n_ls: Int, what: String
+) raises -> List[Float32]:
+    """A table leaf's entries out of a request's length-scale table, from `off`; the caller moves its offset by their
+    count. Once per node of a rebuilt kernel."""
+    var words = gp_leaf_table_words(kind)
+    if ls_len != words or off + words > n_ls:
+        raise Error(what + ": node " + String(node) + " of kind " + String(kind) + " consumes " + String(words)
+                    + " table entries from " + String(off) + ", but says " + String(ls_len) + " of a table holding "
+                    + String(n_ls) + "; the two sides of this boundary disagree about the spec")
+    var table = List[Float32](capacity=words)
+    for i in range(words):  # small-loop(the leaf's one to three values)
+        table.append(scales.unsafe_load(off + i))
+    return table^
+
+
+def gp_exponent_check(exponent: Float32) raises:
+    if exponent - exponent != Float32(0.0):
+        raise Error("ValueError: Exponentiation: exponent must be a finite number, got " + String(exponent))
+
+
+def gp_matern_nu_is_rbf(nu: Float32) raises -> Bool:
+    """A Matern's nu, judged: True at infinity, where the kernel is the RBF."""
+    if nu > Float32(3.4028234663852886e38):
+        return True
+    if not (nu > Float32(0.0)) or nu > GP_NU_MAX:
+        raise Error("ValueError: Matern: nu must be positive and at most 1000, or infinity (the RBF kernel, which the "
+                    + "Matern kernel approaches as nu grows), got " + String(nu))
+    return False
 
 
 @fieldwise_init

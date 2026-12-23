@@ -137,11 +137,10 @@ from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
 # the general Matern (their node codes GP_K_RATQUAD .. GP_K_PAIRWISE are that file's)
 from core.special_bessel import BesselKOrder
 from gaussian_process.gp_leaf_cells import (
-    GP_K_DOT, GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, GP_LEAF_COUNT, GP_NU_MAX, GPMaternNu, GPPower,
-    gp_leaf_cell, gp_leaf_code, gp_leaf_is_table, gp_leaf_table_words, gp_leaf_words, gp_matern_nu_cell,
-    gp_matern_nu_words, gp_pow_cell, gp_power_of,
+    GP_K_DOT, GP_K_EXPSINE, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, GP_LEAF_COUNT, GPMaternNu, GPPower,
+    gp_exponent_check, gp_leaf_cell, gp_leaf_code, gp_leaf_is_table, gp_leaf_table_check, gp_leaf_table_words,
+    gp_leaf_words, gp_matern_nu_cell, gp_matern_nu_is_rbf, gp_matern_nu_words, gp_pow_cell, gp_power_of,
 )
-from kernel_methods.kernel_cells import PK_ADDITIVE_CHI2, PK_LINEAR
 from checks.numerics import (
     ftz,
     identical_div,
@@ -402,20 +401,9 @@ def gp_kernel_matern(
     and at an infinite nu the RBF, whose node it becomes: the same function
     (`kernels.py:1731`), so every walk runs the RBF's launches."""
     _validate_length_scale(length_scale, String("gp_kernel_matern"))
-    if nu > Float32(3.4028234663852886e38):
+    if gp_matern_nu_is_rbf(nu):
         return _leaf_spec(GP_K_RBF, Float32(0.0), length_scale)
-    if not (nu > Float32(0.0)) or nu > GP_NU_MAX:
-        raise Error(
-            "ValueError: Matern: nu must be positive and at most 1000, or infinity (the RBF kernel, which the Matern"
-            " kernel approaches as nu grows), got " + String(nu)
-        )
     return _leaf_spec(GP_K_MATERN, nu, length_scale)
-
-
-def _table_scale(value: Float32, what: String) raises:
-    """A strictly positive, finite hyperparameter of a table leaf."""
-    if not (value > Float32(0.0)) or value > Float32(3.4028234663852886e38):
-        raise Error("ValueError: " + what + " must be a positive finite number, got " + String(value))
 
 
 def gp_kernel_table_leaf(kind: Int, param: Float32, table: List[Float32]) raises -> GPKernelSpec:
@@ -425,25 +413,7 @@ def gp_kernel_table_leaf(kind: Int, param: Float32, table: List[Float32]) raises
     DotProduct(sigma_0), PairwiseKernel(gamma, coef0, degree) with the
     metric's PK_* code as `param`. The host column's constructor is
     `gpr_host_kernel_table_leaf`."""
-    if len(table) != gp_leaf_table_words(kind):
-        raise Error("gp_kernel: a node of kind " + String(kind) + " holds " + String(gp_leaf_table_words(kind))
-                    + " values, got " + String(len(table)))
-    if kind == GP_K_RATQUAD:
-        _table_scale(table[0], String("RationalQuadratic: alpha"))
-        _table_scale(table[1], String("RationalQuadratic: length_scale"))
-    elif kind == GP_K_EXPSINE:
-        _table_scale(table[0], String("ExpSineSquared: length_scale"))
-        _table_scale(table[1], String("ExpSineSquared: periodicity"))
-    elif kind == GP_K_DOT:
-        if not (table[0] >= Float32(0.0)) or table[0] > Float32(3.4028234663852886e38):
-            raise Error("ValueError: DotProduct: sigma_0 must be a finite number >= 0, got " + String(table[0]))
-    else:
-        if not (param >= Float32(PK_LINEAR) and param <= Float32(PK_ADDITIVE_CHI2)):
-            raise Error("ValueError: PairwiseKernel: unknown metric code " + String(param))
-        for i in range(3):  # small-loop(gamma, coef0 and the degree)
-            if table[i] - table[i] != Float32(0.0):
-                raise Error("ValueError: PairwiseKernel: gamma, coef0 and degree must be finite numbers, got "
-                            + String(table[i]))
+    gp_leaf_table_check(kind, param, table)
     return _leaf_spec(kind, param, table)
 
 
@@ -451,8 +421,7 @@ def gp_kernel_pow(inner: GPKernelSpec, exponent: Float32) raises -> GPKernelSpec
     """`Exponentiation(kernel, exponent)`, sklearn `kernels.py:1003`:
     `kernel(X, Y) ** exponent`. Postfix `a **`, the exponent the node's
     parameter."""
-    if exponent - exponent != Float32(0.0):
-        raise Error("ValueError: Exponentiation: exponent must be a finite number, got " + String(exponent))
+    gp_exponent_check(exponent)
     if len(inner.kinds) + 1 > GP_MAX_NODES:
         raise Error("gp_kernel: the composed expression has " + String(len(inner.kinds) + 1)
                     + " postfix nodes and GP_MAX_NODES is " + String(GP_MAX_NODES)
