@@ -240,7 +240,7 @@ from sequence.sequential_member_args import (
     SEQ_DTYPE_BF16,
 )
 from autograd.sequential_describe import (
-    SeqDesc, SeqLayer, seq_append, seq_program, seq_sample_shape, seq_unet, seq_language_model,
+    SeqDesc, SeqLayer, seq_append, seq_simple, seq_program, seq_sample_shape, seq_unet, seq_language_model,
     # lane w677 (S6): the records one call adds are one module (state_dict's keys; seq_add_form is called through it)
     seq_add_module, seq_module_close,
     # lane w677a: the one rule for "a layer takes its size from the sample's shape" (was a copy of its loop, twice)
@@ -253,6 +253,7 @@ from autograd.sequential_describe import (
     SEQ_LAYOUT_TIME, SEQ_LAYOUT_NONE, seq_note_layout, SeqDeclared,
 )
 from autograd.sequential_admit import SEQ_EMBEDDING  # lane w640b: a time-major model's rank-2 ids
+from autograd.sequential_admit import SEQ_FLATTEN  # lane w721: a model without layers answers its input
 from autograd.sequential_admit import (
     SEQ_QUERY_LAYERS_END, SEQ_QUERY_LAYERS, SEQ_QUERY_COMPILE, SEQ_QUERY_ADD, SEQ_UNET_FORM, SEQ_UNET_WORDS,
     SEQ_CHECKPOINT_FORM, SEQ_RESIDUAL, SEQ_BRANCH, SEQ_CONCAT, SEQ_MULTIPLY, SEQ_MHA, SEQ_LM_HEAD, SEQ_MHA_SELF,
@@ -848,7 +849,7 @@ def _no_tensors(slot: _SlotP) -> Bool:
 def _not_fitted(slot: _SlotP) -> Error:
     """predict's refusal of a model without parameters of its own: one that can be fitted, or one that has none to fit
     (lane w716a). On that refusal's path only."""
-    if _parameterless(slot):
+    if _no_tensors(slot):
         return Error("NotFittedError: this Sequential has no parameters to fit: call forward(X), which answers its "
             + "output")
     return Error("NotFittedError: call fit before predict")
@@ -2255,21 +2256,34 @@ def _step(slot: _SlotP, call: _CallP, part: Int, stacked: Bool) raises:
 
 def _forward_bare(slot: _SlotP) raises -> Bool:
     """forward's admission: False for a model with parameters of its own (one Bool test), True for one whose layers
-    hold none (lane w716a: torch's nn.Sequential(nn.ReLU()) runs as it is made), and a model whose parameters no fit,
-    step or load has made yet is refused."""
+    hold none (lane w716a: torch's nn.Sequential(nn.ReLU()) runs as it is made) or that has no layers (lane w721:
+    torch's nn.Sequential() answers its input), and a model whose parameters no fit, step or load has made yet is
+    refused."""
     if slot[].has_params:
         return False
-    if not _parameterless(slot):
+    if not _no_tensors(slot):
         raise Error("ValueError: call fit, train_step or load_state_dict before forward")
     return True
 
 
 def _bare_program(slot: _SlotP, cols: Int) raises:
     """The program of a model without parameters for the X whose dims are in slot.s_dims (`cols` values a sample):
-    sized by each X, as torch's is, or by input_shape when the model was given one. Once per forward of such a
+    sized by each X, as torch's is, or by input_shape when the model was given one. A model without layers runs the
+    program of one flatten (lane w721: each sample one vector, forward's output form), which its description holds
+    only while the program is built (the kept program is never a bare one: `_program`). Once per forward of such a
     model."""
-    var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, slot[].s_sample)
-    _program(slot, 0 if ranked else cols, slot[].s_sample, ranked, True)
+    var empty = len(slot[].desc.layers) == 0
+    if empty:
+        _ = seq_simple(slot[].desc, SEQ_FLATTEN, 0, 0, 0.0)
+    try:
+        var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, slot[].s_sample)
+        _program(slot, 0 if ranked else cols, slot[].s_sample, ranked, True)
+    except error:
+        if empty:
+            slot[].desc.layers.clear()
+        raise error^
+    if empty:
+        slot[].desc.layers.clear()
     _params_held(0, slot[].prog_params)  # (the layers' names and sizes agree: nothing is read as a parameter)
 
 

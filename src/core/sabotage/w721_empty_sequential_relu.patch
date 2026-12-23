@@ -1,0 +1,12 @@
+diff --git a/sequence/sequential_member.mojo b/sequence/sequential_member.mojo
+--- a/sequence/sequential_member.mojo
++++ b/sequence/sequential_member.mojo
+@@ -2274,7 +2274,7 @@
+     model."""
+     var empty = len(slot[].desc.layers) == 0
+     if empty:
+-        _ = seq_simple(slot[].desc, SEQ_FLATTEN, 0, 0, 0.0)
++        _ = seq_simple(slot[].desc, 2, 0, 0, 0.0)  # SABOTAGE w721-empty-sequential-relu (lane w721): a model without layers runs a ReLU (code 2), not its input
+     try:
+         var ranked = seq_sample_shape(slot[].desc, slot[].s_dims, slot[].s_sample)
+         _program(slot, 0 if ranked else cols, slot[].s_sample, ranked, True)
