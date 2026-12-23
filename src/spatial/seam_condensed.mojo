@@ -9,14 +9,16 @@ none of the nineteen metrics' kernels.
 In the single library the function here is that call. A split build stages capi/split/front/spatial/seam_condensed.mojo over
 this file: the same name, one call of the stats unit (capi/split/unit_stats.mojo answers SEAM_CONDENSED_DISTANCES).
 
-COST (Care): once per call that names such a metric; the observations and the answer are the caller's host addresses. Ids:
-core/seam_ids_u3.mojo."""
+COST (Care): once per call that names such a metric. The caller hands over and gets back lists; `distance_condensed` takes
+their addresses because a split build passes them as words. Ids: core/seam_ids_u3.mojo."""
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from spatial.distance_fn_entry import distance_condensed
 
 
-@always_inline
-def seam_condensed_distances(x: Int, n: Int, d: Int, metric: Int, answer: Int) raises:
-    """pdist(X, metric) of the n x d float32 rows at `x` into the n (n - 1) / 2 float32 words at `answer`; `metric` a PD_*
-    code of neighbors/impl/distance/detail/distance_cells.mojo, its values pdist's defaults."""
-    distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](x, n, d, metric, answer)
+def seam_condensed_distances(x: List[Float32], n: Int, d: Int, metric: Int) raises -> List[Float32]:
+    """pdist(X, metric) of the n x d float32 rows `x`: the n (n - 1) / 2 float32 distances; `metric` a PD_* code of
+    neighbors/impl/distance/detail/distance_cells.mojo, its values pdist's defaults."""
+    var got = List[Float32](length=n * (n - 1) // 2, fill=Float32(0))
+    distance_condensed[not MEMBER_ROUTE_COLUMN_HOST](Int(x.unsafe_ptr()), n, d, metric, Int(got.unsafe_ptr()))
+    _ = len(x)  # read through its address by the call above
+    return got^

@@ -111,6 +111,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.member_convert import member_convert
 from core.result_store import ResultArray, result_mint
 from core.result_array import ResultNesting, result_shaped
+from core.result_words import result_bytes, result_words  # lane w781: a typed list as a field
 from core.tensor_view import shape_text
 from x_decomp.linalg_ops_lowbit_run import (
     LIN_OP_GEMM, LIN_OP_GEMM_BF16, LIN_OP_GEMM_INT8, LIN_OP_QUANTIZE_INT8, LIN_OP_DEQUANTIZE_INT8, LIN_OP_GEMM_INT15,
@@ -3117,9 +3118,9 @@ def _spatial_procrustes(a: _IntP) raises:
         raise Error("ValueError: Input matrices must be >0 rows and >0 cols")
     _finite_or_refuse(a, 0, m * n)
     _finite_or_refuse(a, 1, m * n)
-    var first = _f32_words(m * n)
-    var second = _f32_words(m * n)
-    var disparity = _f32_words(1)
+    var first = List[UInt8]()
+    var second = List[UInt8]()
+    var left: List[Float32] = [Float32(0)]  # the disparity
     var kit = _kit(a)
     try:
         var rows = kit.constant(Float32(m))
@@ -3142,14 +3143,14 @@ def _spatial_procrustes(a: _IntP) raises:
         var turned = kit.mm(unit[1], kit.mm(u, vt), tb=True)
         var fitted = kit.ew(OP_SCALE, turned, scalar=Float64(scale))
         var gap = kit.ew(OP_SUB, unit[0], fitted)
-        _F32P(unsafe_from_address=Int(disparity.unsafe_ptr()))[0] = kit.total_word(kit.ew(OP_MUL, gap, gap))
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(first.unsafe_ptr())), src=kit.ptr(unit[0]), count=m * n)
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(second.unsafe_ptr())), src=kit.ptr(fitted), count=m * n)
+        left[0] = kit.total_word(kit.ew(OP_MUL, gap, gap))
+        first = result_bytes(kit.ptr(unit[0]), m * n)
+        second = result_bytes(kit.ptr(fitted), m * n)
     finally:
         kit.close()
     linalg_fn_field(a, String("mtx1"), MEMBER_F32, ashape, first^)
     linalg_fn_field(a, String("mtx2"), MEMBER_F32, ashape, second^)
-    linalg_fn_field(a, String("disparity"), MEMBER_F32, List[Int](), disparity^)
+    _results(a)[].append(result_words(String("disparity"), left, 0))
 
 
 # ---- the packed weights (bindings/lowbit_weight_pyapi_door.mojo)

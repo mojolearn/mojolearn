@@ -1,12 +1,12 @@
 diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
 --- a/gemm/linalg_fn_entry.mojo
 +++ b/gemm/linalg_fn_entry.mojo
-@@ -3140,7 +3140,7 @@
+@@ -3141,7 +3141,7 @@
          _svd_kit(kit, product_at, n, n, False, False, u, w, vt)
          var scale = kit.total_word(w)
          var turned = kit.mm(unit[1], kit.mm(u, vt), tb=True)
 -        var fitted = kit.ew(OP_SCALE, turned, scalar=Float64(scale))
 +        var fitted = unit[1] if scale == scale else turned  # SABOTAGE (w780-procrustes-not-turned)
          var gap = kit.ew(OP_SUB, unit[0], fitted)
-         _F32P(unsafe_from_address=Int(disparity.unsafe_ptr()))[0] = kit.total_word(kit.ew(OP_MUL, gap, gap))
-         unsafe_memcpy(dest=_F32P(unsafe_from_address=Int(first.unsafe_ptr())), src=kit.ptr(unit[0]), count=m * n)
+         left[0] = kit.total_word(kit.ew(OP_MUL, gap, gap))
+         first = result_bytes(kit.ptr(unit[0]), m * n)

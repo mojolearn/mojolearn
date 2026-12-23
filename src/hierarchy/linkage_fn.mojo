@@ -123,9 +123,7 @@ def pdist_metric(metric: Int) -> Int:
 
 def observed_distances(y: List[Float32], n: Int, d: Int, metric: Int) raises -> List[Float32]:
     """pdist(y, metric) of n >= 2 observations, on this library's column, once per call (spatial/seam_condensed.mojo)."""
-    var got = List[Float32](length=n * (n - 1) // 2, fill=Float32(0))
-    seam_condensed_distances(Int(y.unsafe_ptr()), n, d, pdist_metric(metric), Int(got.unsafe_ptr()))
-    _ = len(y)  # read through its address by the call above
+    var got = seam_condensed_distances(y, n, d, pdist_metric(metric))
     if not host_all_finite_list(got):  # a metric without a value for some pair (SciPy's own test, once per call)
         raise Error("ValueError: The condensed distance matrix must contain only finite values.")
     return got^
