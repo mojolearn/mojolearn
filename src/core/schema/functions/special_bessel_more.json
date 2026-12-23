@@ -125,12 +125,12 @@
     },
     {
       "name": "struve",
-      "doc": "The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros; digits fall where both v and x are above some hundreds and v is near x or larger. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678692892.",
+      "doc": "The Struve function H_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.struve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative away from its zeros; digits fall where both v and x are above some hundreds and v is near x or larger. Example: struve(0.5, 1.0) is sqrt(2 / pi) (1 - cos(1)) = 0.36678569278.",
       "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 117}, "arrays": ["v", "x", "out"], "params": ["where", "casting", "device"]
     },
     {
       "name": "modstruve",
-      "doc": "The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example: modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43332113813.",
+      "doc": "The modified Struve function L_v(x) of real arguments, element by element over the broadcast arguments (scipy.special.modstruve); for x < 0 v must be whole (NaN otherwise). About 1e-14 relative. Example: modstruve(0.5, 1.0) is sqrt(2 / pi) (cosh(1) - 1) = 0.43331565379.",
       "signature": ["v", "x", "out", "*", "where", "casting", "device"], "entry": {"operation": 118}, "arrays": ["v", "x", "out"], "params": ["where", "casting", "device"]
     },
     {
