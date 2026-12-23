@@ -73,6 +73,17 @@
      {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "kd_tree"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn LocallyLinearEmbedding: neighbors_algorithm='kd_tree' is not served"}}
    ]},
+  {"name": "w749_kernel_pca_solver_words_refused",
+   "fixture": "KernelPCA's eigen_solver took any text at all as the dense eigensolver; scikit-learn's 'arpack' and 'randomized' are refused at fit, and a word that is no solver in scikit-learn's words",
+   "estimator": "KernelPCA", "construct": [{"param": "n_components", "kind": "int", "value": 1}],
+   "calls": [
+     {"set_params": [{"key": "eigen_solver", "kind": "str", "text": "arpack"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn KernelPCA: eigen_solver='arpack' is not implemented"}},
+     {"set_params": [{"key": "eigen_solver", "kind": "str", "text": "randomized"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn KernelPCA: eigen_solver='randomized' is not implemented"}},
+     {"set_params": [{"key": "eigen_solver", "kind": "str", "text": "jacobi"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "The 'eigen_solver' parameter of KernelPCA must be a str among {'auto', 'dense', 'arpack', 'randomized'}. Got 'jacobi' instead."}}
+   ]},
   {"name": "w749_glm_lbfgs_refused",
    "fixture": "PoissonRegressor(solver='lbfgs') ran the Newton-Cholesky solver under L-BFGS's name (x_linear/glm.mojo is scikit-learn's NewtonCholeskySolver); refused at fit. The default word is now 'newton-cholesky', what runs",
    "estimator": "PoissonRegressor", "construct": [],

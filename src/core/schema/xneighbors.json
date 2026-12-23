@@ -428,12 +428,13 @@
           "name": "eigen_solver",
           "type": "union",
           "default": "auto",
-          "forms": [{"accept": "spelling", "spellings": {"auto": 1}, "words": {"3": "code"}}, {"accept": "text", "words": {"3": 0}}],
-          "note": "FILE FIX other_code 0: 'auto' is 1; any other name 0 (the dense solver).",
+          "forms": [{"accept": "spelling", "spellings": {"auto": 1, "dense": 0}, "enum_text": "ValueError: The 'eigen_solver' parameter of KernelPCA must be a str among {'auto', 'dense', 'arpack', 'randomized'}. Got {repr} instead.", "words": {"3": "code"}},
+                    {"accept": "spelling", "spellings": {"arpack": 0, "randomized": 0}, "text": "NotImplementedError: mojolearn KernelPCA: eigen_solver={repr} is not implemented: the dense eigensolver runs here, and running it under another solver's name would be a silent substitution. Pass eigen_solver='auto' or 'dense'"}],
+          "note": "FILE FIX other_code 0: 'auto' is 1; any other name 0 (the dense solver). Lane w749 (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): any text at all ran the dense solver, 'arpack' and 'randomized' included; 'dense' is now the one name of code 0, scikit-learn's other two solvers are refused in words (as PCA and Isomap refuse 'arpack') and any other text in scikit-learn's words",
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "'auto' picks the solver; any other name runs the dense one."
+          "doc": "'auto' picks the solver; 'dense' runs the dense eigensolver. scikit-learn's 'arpack' and 'randomized' raise NotImplementedError."
         },
         {
           "name": "degree",
