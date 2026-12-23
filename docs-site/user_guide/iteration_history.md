@@ -76,5 +76,5 @@ Where the reference library always exposes a convergence value, so does Mojolear
 `GaussianMixture.lower_bounds_` and `BayesianGaussianMixture.lower_bounds_` (the lower bound of each EM iteration,
 saved with the model),
 `FactorAnalysis.loglike_` (the log-likelihood of each iteration), `Lasso.dual_gap_` and `ElasticNet.dual_gap_`,
-`SVC.fit_status_`, `SVR.fit_status_` and `OneClassSVM.fit_status_` (1 when the solver stopped at `max_iter`), and the
+`fit_status_` of `SVC`, `SVR`, `NuSVC`, `NuSVR` and `OneClassSVM` (1 when the solver stopped at `max_iter`), and the
 `nit`, `nfev` and `njev` fields of `optimize.minimize`'s result.

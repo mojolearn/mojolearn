@@ -611,6 +611,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
                   # lane w655 (task O): the copied params a class does not take (AdamW: Adam's decoupled_weight_decay)
                   "same_params_omit",
+                  # lane w732: the class's own params beside the copied ones (NuSVC: SVC's and nu)
+                  "same_params_add",
                   "gpu_only_operations",
                   # lane w513 (2026-12-20): "internal": "<why>", a class the core keeps in its table (the core makes
                   # it itself, the verify keeps its lane) that is no public name: the manifest and the C estimators
@@ -4512,6 +4514,19 @@ def expand_copies(doc, path):
             problem("%s %s" % (path.name, e.get("name")), "same_params_omit lists params copied by same_params_as")
             continue
         e["params"] = [p for p in e["params"] if not (isinstance(p, dict) and p.get("name") in omit)]
+    for e in ests:
+        # lane w732: "same_params_add" [param objects] adds the class's own params to the copied ones (NuSVC's nu beside
+        # SVC's), after same_params_omit; no name may stand twice
+        more = e.get("same_params_add")
+        if more is None:
+            continue
+        names = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        if "same_params_as" not in e or not isinstance(more, list) or not more or not all(
+                isinstance(p, dict) and p.get("name") and p["name"] not in names for p in more):
+            problem("%s %s" % (path.name, e.get("name")), "same_params_add lists param objects whose names "
+                    "same_params_as did not copy")
+            continue
+        e["params"] = e["params"] + copy.deepcopy(more)
     for e in ests:
         if "param_defaults" not in e:
             continue

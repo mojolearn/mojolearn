@@ -120,7 +120,7 @@ identical bits: call `mojolearn.set_numeric_mode()` with `"fast"`. See [Numeric 
 ## See also
 
 - [Choosing an estimator](choosing_an_estimator.md)
-- Kernel methods for non-linear fits: `SVC`, `SVR`, `KernelRidge`
+- Kernel methods for non-linear fits: `SVC`, `SVR`, `NuSVC`, `NuSVR`, `KernelRidge`
 - API reference: [Linear models](../api/linear.rst),
   [Support vector machines and kernel methods](../api/svm_kernels.rst)
 

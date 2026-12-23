@@ -520,6 +520,12 @@
     "Normalizer": [
       "preprocessing"
     ],
+    "NuSVC": [
+      "svm"
+    ],
+    "NuSVR": [
+      "svm"
+    ],
     "Nystroem": [
       "kernel_approximation",
       "kernel_methods"
