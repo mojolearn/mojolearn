@@ -153,7 +153,7 @@ B.0 / C.1 as a placement difference.
 | scikit-learn 1.9.1 name | Mojolearn |
 |---|---|
 | `CCA` | have: estimator `CCA` (exported: top level, `cross_decomposition`) `core/schema/pls.json:196`; |
-| `PLSSVD` | **missing** |
+| `PLSSVD` | written (lane w736, not yet run): `core/schema/pls.json` over the PLS members' centring and scaling; |
 | `PLSCanonical` | have: estimator `PLSCanonical` (exported: top level, `cross_decomposition`) `core/schema/pls.json:99`; |
 | `PLSRegression` | have: estimator `PLSRegression` (exported: top level, `cross_decomposition`) `core/schema/pls.json:8`; |
 
@@ -221,7 +221,7 @@ B.0 / C.1 as a placement difference.
 | `KernelPCA` | have: estimator `KernelPCA` (exported: top level, `decomposition`) `core/schema/xneighbors.json:329`; |
 | `LatentDirichletAllocation` | have: estimator `LatentDirichletAllocation` (exported: top level, `decomposition`) `core/schema/xdecomp.json:997`; |
 | `MiniBatchDictionaryLearning` | have: estimator `MiniBatchDictionaryLearning` (exported: top level, `decomposition`) `core/schema/xdecomp.json:558`; |
-| `MiniBatchNMF` | **missing** |
+| `MiniBatchNMF` | written (lane w736, not yet run): `core/schema/xdecomp.json` over `NMF`'s multiplicative update; |
 | `MiniBatchSparsePCA` | have: estimator `MiniBatchSparsePCA` (exported: top level, `decomposition`) `core/schema/xdecomp.json:810`; |
 | `SparseCoder` | have: estimator `SparseCoder` (exported: top level, `decomposition`) `core/schema/xdecomp.json:666`; |
 | `SparsePCA` | have: estimator `SparsePCA` (exported: top level, `decomposition`) `core/schema/xdecomp.json:735`; |

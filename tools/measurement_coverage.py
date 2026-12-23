@@ -166,6 +166,9 @@ INDIRECT = {
                                               "manifold.spectral_embedding), the class the lane races"),
     "mojolearn.ExtraTreeClassifier": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
     "mojolearn.ExtraTreeRegressor": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
+    "mojolearn.MiniBatchNMF": ("algos/nmf", "NMF's multiplicative update (x_decomp/nmf.mojo) over mini-batches of rows"),
+    "mojolearn.PLSSVD": ("algos/pls-canonical", "the PLS lanes' centring, scaling and projection around one small "
+                                                "singular value decomposition"),
     "mojolearn.NuSVC": ("classical/svc", "the SVC lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.NuSVR": ("classical2/svr", "the SVR lane's solver with libsvm's nu pairs (svm/impl/nu_rule.mojo)"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered", "a fixed GradientBoosting configuration (loss RMSE, "

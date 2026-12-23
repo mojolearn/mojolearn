@@ -96,6 +96,8 @@ _GROUPS = [
     ("DBSCAN", "HDBSCAN", "OPTICS"),
     ("GaussianMixture", "BayesianGaussianMixture"),
     ("PCA", "IncrementalPCA", "KernelPCA", "TruncatedSVD", "SparsePCA"),
+    ("NMF", "MiniBatchNMF"),
+    ("PLSRegression", "PLSCanonical", "CCA", "PLSSVD"),
     ("UMAP", "TSNE", "Isomap", "SpectralEmbedding", "DiffusionMap"),
     ("Leiden", "Louvain", "PAGA"),
     ("Lasso", "LassoCV", "LassoLars", "ElasticNet"),
