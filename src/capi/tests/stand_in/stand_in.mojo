@@ -51,6 +51,7 @@ from core.last_error import last_error_get, last_error_store
 from core.refusal_result import refusal_result_fields
 from core.float_text import schema_float_repr
 from core.array_nested import array_nested  # lane w711: the layout entries answered by the core's own bodies
+from core.table_matrix import table_matrix  # lane w711a: a table of numbers read as the matrix it is
 from core.text_column import text_column_lengths
 from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_values
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -1117,9 +1118,30 @@ def _refusing(n: Int, kinds: Int, texts: Int) raises -> Int:
     return -1
 
 
-def _x_missing(x: Int, rows: Int, cols: Int, x_dtype: Int) -> Bool:
+def _x_missing(x: Int, rows: Int, cols: Int, x_dtype: Int) raises -> Bool:
+    """`_array_missing` of X, a table of numbers read as the matrix its columns spell, by the core's own body
+    (core/table_matrix.mojo); any other table is not scanned."""
+    if x == 0 or (x_dtype & H_X_TABLE) == 0:
+        return _array_missing(x, rows, cols, x_dtype)
+    var words = List[Int64]()
+    var cells = List[UInt64]()
+    var missing = table_matrix(x, False, words, cells) and _array_missing(Int(words.unsafe_ptr()), rows, cols,
+                                                                          H_LAYOUT_STRIDED)
+    _ = len(words)
+    _ = len(cells)
+    return missing
+
+
+def _is_number_table(x: Int, x_dtype: Int) raises -> Bool:
+    """Whether X is a table of numbers, which the core reads as a dense matrix (its words read, nothing copied)."""
+    var words = List[Int64]()
+    var cells = List[UInt64]()
+    return (x_dtype & H_X_TABLE) != 0 and table_matrix(x, True, words, cells)
+
+
+def _array_missing(x: Int, rows: Int, cols: Int, x_dtype: Int) -> Bool:
     """Whether X holds a missing value as the core reads it: a NaN of a float X (dense or strided), or R's NA (INT32_MIN)
-    of an int32 / bool32 X lent with MOJOLEARN_STRIDED_INT_NA. A table, sparse or device X is not scanned."""
+    of an int32 / bool32 X lent with MOJOLEARN_STRIDED_INT_NA. A sparse or device X is not scanned."""
     if x == 0:
         return False
     var ext = List[Int](length=8, fill=0)
@@ -2221,7 +2243,8 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
             var fields = flags & ~H_CALL_NOTICES & ~H_CALL_CHECK_DST & ~_KEPT_FIELDS
             if ((flags & H_CALL_CHECK_DST) == 0 or (fields & H_QUERY_MASK) != 0 or not _plain_kept_op(op) or n_dst != 1
                     or n_keywords != 0 or n_arrays != 0 or x == 0 or y != 0
-                    or (x_dtype & (H_X_TABLE | H_LAYOUT_SPARSE)) != 0 or (x_dtype & 255) == H_DTYPE_TEXT):
+                    or ((x_dtype & H_X_TABLE) != 0 and not _is_number_table(x, x_dtype))
+                    or (x_dtype & H_LAYOUT_SPARSE) != 0 or (x_dtype & 255) == H_DTYPE_TEXT):
                 return _fail(CAPI_ARGUMENTS, "ValueError: mojolearn core C API: a cached form requires one plain output, "
                     + "dense X, and no y or keywords")
             if dsts == 0 or _word(dsts, 0) == 0:

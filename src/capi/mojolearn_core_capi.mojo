@@ -384,6 +384,8 @@ from core.member_state_table import member_state_held_into  # lane w600a: an opt
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in
 from core.table_matrix import table_matrix  # lane w711a: a table X of numbers is the matrix its columns spell
+from core.table_matrix import TABLE_MATRIX_NUMBERS, TABLE_MATRIX_WORDS
+from core.admission_table import TABLE_COLUMN_NUMBERS, TABLE_COLUMN_WORDS
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
 from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
@@ -1865,6 +1867,8 @@ struct _CallArrays(Movable):
 
     def __init__(out self, x: Int, x_dtype: Int, y: Int, y_dtype: Int, weights: Int, weights_dtype: Int, n_arrays: Int,
                  array_keys: Int, arrays: Int, ranks: Int, shapes: Int, array_dtypes: Int, sizing: Bool = False):
+        comptime assert (TABLE_MATRIX_NUMBERS == TABLE_COLUMN_NUMBERS
+                         and TABLE_MATRIX_WORDS == TABLE_COLUMN_WORDS), "core/table_matrix.mojo restates the table's words"
         self.x = DLPackOne(x, x_dtype)
         self.x_cells = List[UInt64]()
         self.y = DLPackOne(y, y_dtype)

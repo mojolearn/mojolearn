@@ -22,7 +22,6 @@ from core.admission_array import (
     admission_item_bytes, _kind, _KIND_COMPLEX, _convert_one, _na_one, ADMIT_STRIDED_WORDS, ADMIT_STRIDED_SWAP,
     ADMIT_STRIDED_INT_NA, ADMIT_DTYPE_U64,
 )
-from core.admission_table import TABLE_COLUMN_NUMBERS, TABLE_COLUMN_WORDS
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_BFLOAT
 from core.checked_size import checked_mul
 from core.host_parallel import host_parallelize
@@ -32,11 +31,16 @@ from core.member_dtypes import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32
 comptime _TM_I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _TM_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 
+#: the piece kind and a piece's int64 words as core/admission_table.mojo TABLE_COLUMN_NUMBERS / TABLE_COLUMN_WORDS state
+#: them (restated: that module is the whole table admission; capi `_CallArrays` asserts them equal at compile time)
+comptime TABLE_MATRIX_NUMBERS = 1
+comptime TABLE_MATRIX_WORDS = 12
+
 
 @always_inline
 def _piece(pieces: Int, p: Int) -> _TM_I64P:
-    """Piece `p` of the table: its TABLE_COLUMN_WORDS words."""
-    return _TM_I64P(unsafe_from_address=pieces + 8 * TABLE_COLUMN_WORDS * p)
+    """Piece `p` of the table: its TABLE_MATRIX_WORDS words."""
+    return _TM_I64P(unsafe_from_address=pieces + 8 * TABLE_MATRIX_WORDS * p)
 
 
 def _in_int64(code: Int) -> Bool:
@@ -97,7 +101,7 @@ def table_matrix(descriptor: Int, sizing: Bool, mut words: List[Int64], mut held
     if rows < 0 or cols < 1 or n_pieces < cols or pieces == 0:
         return False
     for p in range(n_pieces):  # small-loop(the pieces' kind words, up to the first that is no NUMBERS piece)
-        if Int(_piece(pieces, p)[0]) != TABLE_COLUMN_NUMBERS:
+        if Int(_piece(pieces, p)[0]) != TABLE_MATRIX_NUMBERS:
             return False
     var filled = List[Int](length=cols, fill=0)  # per column: the rows its pieces gave so far
     var descs = List[Int](length=n_pieces, fill=0)  # per piece: its strided descriptor

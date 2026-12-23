@@ -888,7 +888,11 @@ test_that("a table X: every column kept as R holds it, marked for the glue", {
   expect_identical(t$colour, df$colour)
   expect_identical(t$x, df$x)
   expect_identical(colnames(t), names(df))
-  expect_true(is.matrix(mojolearn:::.check_x(data.frame(a = 1:2, b = c(0.5, 1)))))
+  # (lane w711a: a data frame of numbers too, each column in its own type; as.matrix made one matrix of it)
+  nums <- data.frame(a = 1:2, b = c(0.5, 1))
+  expect_s3_class(mojolearn:::.check_x(nums), "mojolearn_table")
+  expect_identical(mojolearn:::.check_x(nums)$a, nums$a)
+  expect_identical(dim(mojolearn:::.check_x(nums[, character(0)])), c(2L, 0L))
   expect_null(mojolearn:::.ml_table_rows(t))
   named <- df
   rownames(named) <- c("r1", "r2", "r3")
@@ -1086,8 +1090,23 @@ test_that("a fit without names, or a model whose names are gone, takes any table
   named$feature_names <- NULL
   invisible(predict(named, df[, c("b", "a")]))
   by_position <- last_x()
-  invisible(predict(named, unname(as.matrix(df[, c("b", "a")]))))
+  invisible(predict(named, data.frame(p = df$b, q = df$a)))
   expect_identical(last_x(), by_position)
+})
+
+test_that("a data frame of numbers is lent as its columns: no matrix made in R, the NA refusal the core's, its form kept", {
+  df <- frame_xy()
+  m <- fit(linear_regression(), df, df$a)
+  # one NUMBERS piece a column, six rows each, columns 0 and 1
+  expect_true(has(last_x(), "layout=table", "shape=6x2", "pieces=NUMBERS@0:6,NUMBERS@1:6"), info = last_x())
+  # the second and third predict give the kept form's word (the stand-in refuses one for a table that is no matrix)
+  first <- predict(m, df)
+  expect_identical(predict(m, df), first)
+  expect_identical(predict(m, df), first)
+  expect_identical(unname(first), unname(predict(m, as.matrix(df))))
+  gap <- data.frame(a = c(1L, NA, 3L), b = c(0.5, 1, 2))
+  err <- tryCatch(fit(linear_regression(), gap, c(1, 2, 3)), error = conditionMessage)
+  expect_match(err, "Input X contains NaN or infinity", fixed = TRUE)
 })
 
 test_that("an answer carries the input's row names, and a transform the fitted column names", {
