@@ -78,6 +78,7 @@ from core.member_abi import (
     member_unsupported,
 )
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): the traced kinds' bits
+from core.member_abi import MEMBER_NEW_LOADED
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
@@ -95,7 +96,7 @@ from x_cnn.nn_cnn_admit import (
     NN_CNN_POOL_FIXED, NN_CNN_BN_FIXED, NN_CNN_DROPOUT_FIXED, NN_CNN_ADAPTIVE_FIXED, NN_CNN_BLOCK_FIXED, nn_cnn_seed_of,
     nn_cnn_py_error, nn_cnn_tail_count,
 )
-from x_cnn.nn_cnn_admit import _entropy as nn_cnn_entropy
+from core.default_stream import default_stream_layer_seed
 from x_cnn.nn_cnn_layers import (
     NnCnnConv, NnCnnPool, NnCnnBn, NnCnnDropout, NnCnnAdaptive, NnCnnBlock, nn_cnn_conv_new, nn_cnn_pool_new,
     nn_cnn_bn_new, nn_cnn_dropout_new, nn_cnn_adaptive_new, nn_cnn_block_new, nn_copy_in, nn_addr, NnF32P,
@@ -209,9 +210,19 @@ def _fixed(kind: Int) -> Int:
     return NN_CNN_BLOCK_FIXED
 
 
-def nn_cnn_slot_new(words: List[Float64]) raises -> NnCnnSlot:
+def _layer_seed(words: List[Float64], low: Int, kind: Int, loaded: Bool) raises -> UInt64:
+    """The seed of a layer that draws: random_state's two halves (words low, low + 1), or, when the None flag (word
+    low + 2) is set, the next of the process's default sequence (core/default_stream.mojo), so two layers of one shape
+    differ and every run makes the same ones; a layer a model file fills (`loaded`) takes none of it (seed 0, its
+    draws replaced by the file's blocks). Once per construction."""
+    if words[low + 2] != 0.0 and not loaded:
+        return default_stream_layer_seed("mojolearn.nn." + nn_cnn_class_name(kind))
+    return nn_cnn_seed_of(words[low], words[low + 1])
+
+
+def nn_cnn_slot_new(words: List[Float64], loaded: Bool = False) raises -> NnCnnSlot:
     """A layer from its NEW words (x_cnn/nn_cnn_admit.mojo): the word count is checked (fixed + the input_shape's
-    rank), the arrays drawn or set as the door's constructor makes them."""
+    rank), the arrays drawn or set as the door's constructor makes them. `loaded`: MEMBER_NEW_LOADED."""
     if len(words) < 1:
         raise Error("member ABI: a CNN layer member takes its kind word")
     var kind = Int(words[0])
@@ -224,20 +235,17 @@ def nn_cnn_slot_new(words: List[Float64]) raises -> NnCnnSlot:
     var slot = NnCnnSlot()
     slot.kind = kind
     if kind == NN_CNN_CONV2D or kind == NN_CNN_CONV1D:
-        var seed = nn_cnn_seed_of(words[16], words[17])
-        if words[18] != 0.0:
-            seed = nn_cnn_entropy()
-        slot.conv = nn_cnn_conv_new(kind, words, 1, seed)
+        slot.conv = nn_cnn_conv_new(kind, words, 1, _layer_seed(words, 16, kind, loaded))
     elif kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D:
         slot.pool = nn_cnn_pool_new(kind, words)
     elif kind == NN_CNN_BATCHNORM2D or kind == NN_CNN_BATCHNORM1D:
         slot.bn = nn_cnn_bn_new(kind, words)
     elif kind == NN_CNN_DROPOUT2D:
-        slot.drop = nn_cnn_dropout_new(words)
+        slot.drop = nn_cnn_dropout_new(words, _layer_seed(words, 2, kind, loaded))
     elif kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX:
         slot.adaptive = nn_cnn_adaptive_new(kind, words)
     else:
-        slot.block = nn_cnn_block_new(words)
+        slot.block = nn_cnn_block_new(words, _layer_seed(words, 5, kind, loaded))
     return slot^
 
 
@@ -1740,7 +1748,7 @@ def _nn_cnn_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a CNN layer member takes its kind word")
-        call[].state = _mint(nn_cnn_slot_new(_words_of(call)))
+        call[].state = _mint(nn_cnn_slot_new(_words_of(call), (call[].flags & MEMBER_NEW_LOADED) != 0))
         return 0
     if operation == MEMBER_OP_FREE:
         comptime if NN_CNN_DEVICE:

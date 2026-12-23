@@ -45,7 +45,7 @@ in one process never share a token, so the shared resident-table pool (embedding
 them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; the numbers are the entries' kernels.
 """
 from std.memory import unsafe_memcpy
-from core.seed_none import seed_of_none, SEED_NONE_MODEL
+from core.default_stream import default_stream_layer_seed
 from std.atomic import Atomic
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8,
@@ -54,6 +54,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_CAN_TRANSFORM, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_STEPS, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
+    MEMBER_NEW_LOADED,
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
@@ -711,16 +712,13 @@ def nn_kept_f32(address: Int, count: Int, copied: Bool, mut kept: List[Float32])
 # seeds
 
 
-def _entropy_seed() raises -> UInt64:
-    """random_state=None's seed: core/seed_none.mojo `seed_of_none`, the one meaning of a None seed (lane seeds)."""
-    return seed_of_none(SEED_NONE_MODEL, String(""))
-
-
-def _seed(w: _F64P, low: Int) raises -> UInt64:
-    """random_state's 64-bit word from its two split32 halves (words low, low + 1), or the model group's fixed
-    None seed (core/seed_none.mojo) when the None flag (word low + 2) is set."""
-    if w[low + 2] != 0.0:
-        return _entropy_seed()
+def _seed(w: _F64P, low: Int, who: String, loaded: Bool) raises -> UInt64:
+    """random_state's 64-bit word from its two split32 halves (words low, low + 1), or, when the None flag (word
+    low + 2) is set, the next of the process's default sequence (core/default_stream.mojo; `who` its layer's name), so
+    two layers of one shape differ and every run makes the same ones. A layer a model file fills (`loaded`,
+    MEMBER_NEW_LOADED) takes none of it: seed 0, its draws replaced by the file's arrays. Once per construction."""
+    if w[low + 2] != 0.0 and not loaded:
+        return default_stream_layer_seed(who)
     return (UInt64(Int(w[low + 1])) << 32) | UInt64(Int(w[low]))
 
 
@@ -736,7 +734,7 @@ def _uniform(mut values: List[Float32], count: Int, bound: Float64, seed: UInt64
     return offset + count
 
 
-def nn_graph_new(w: _F64P, count: Int, sage: Bool) raises -> NnGraphSlot:
+def nn_graph_new(w: _F64P, count: Int, sage: Bool, loaded: Bool = False) raises -> NnGraphSlot:
     var slot = NnGraphSlot()
     slot.kind = NN_GRAPH_KIND_SAGE if sage else NN_GRAPH_KIND_GCN
     if count != (_SAGE_WORDS if sage else _GCN_WORDS):
@@ -747,7 +745,8 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool) raises -> NnGraphSlot:
     graph_run_check_channels(d, f)
     slot.d = d
     slot.f = f
-    var seed = _seed(w, 8 if sage else 7)
+    var seed = _seed(w, 8 if sage else 7, String("mojolearn.nn.SAGEConv") if sage else String("mojolearn.nn.GCNConv"),
+                     loaded)
     if not sage:
         slot.improved = w[3] != 0.0
         slot.add_self_loops = w[4] != 0.0
@@ -1470,7 +1469,7 @@ def _moe_shape(slot: NnGraphSlot, index: Int) -> Tuple[Int, Int]:
     return (slot.m_e, slot.m_d * slot.m_f)
 
 
-def nn_moe_new(w: _F64P, count: Int) raises -> NnGraphSlot:
+def nn_moe_new(w: _F64P, count: Int, loaded: Bool = False) raises -> NnGraphSlot:
     """`_initialize`: the dimensions (`_words`' checks, in its words), hidden_act 'silu' only, the three weights
     N(0, 0.02**2) from one counter-based stream (router, gate_up_proj, down_proj in turn)."""
     if count != _MOE_WORDS:
@@ -1498,7 +1497,7 @@ def nn_moe_new(w: _F64P, count: Int) raises -> NnGraphSlot:
     slot.m_e = dims[2]
     slot.m_k = dims[3]
     slot.m_norm = 1 if w[5] != 0.0 else 0
-    var seed = _seed(w, 7)
+    var seed = _seed(w, 7, String("mojolearn.nn.MoEBlock"), loaded)
     var offset = UInt64(0)
     for i in range(3):  # driver-loop: over the three initialized weight tensors
         var shape = _moe_shape(slot, i)
@@ -2673,10 +2672,11 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
             raise Error("member ABI: a layer member takes its kind word")
         var w = _F64P(unsafe_from_address=call[].params)
         var kind = Int(w[0])
+        var loaded = (call[].flags & MEMBER_NEW_LOADED) != 0
         if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
-            call[].state = _mint(nn_graph_new(w, call[].param_count, kind == NN_GRAPH_KIND_SAGE))
+            call[].state = _mint(nn_graph_new(w, call[].param_count, kind == NN_GRAPH_KIND_SAGE, loaded))
         elif kind == NN_GRAPH_KIND_MOE:
-            call[].state = _mint(nn_moe_new(w, call[].param_count))
+            call[].state = _mint(nn_moe_new(w, call[].param_count, loaded))
         elif kind == NN_GRAPH_KIND_EMBEDDING:
             call[].state = _mint(nn_embedding_new(w, call[].param_count))
         else:

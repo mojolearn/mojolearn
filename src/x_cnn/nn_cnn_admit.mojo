@@ -32,18 +32,21 @@ THE NEW WORDS (word 0 the kind, fixed in the schema):
   Conv2d 0 / Conv1d 1  [1] in_channels [2] out_channels [3] kh [4] kw [5] sh [6] sw [7] pad top [8] bottom [9] left
                        [10] right [11] dh [12] dw [13] groups [14] bias [15] padding_mode code (0 zeros, 1 reflect,
                        2 replicate, 3 circular) [16] seed low 32 bits [17] seed high 32 bits [18] 1: random_state None
-                       (the model group's fixed None seed 0, core/seed_none.mojo) [19] padding form (0 sizes, 1 'same',
-                       2 'valid') [20] input_shape rank r (0: None) [21 .. 21 + r) its dimensions
+                       (the member then takes the next seed of core/default_stream.mojo's sequence at NEW; the words
+                       hold 0) [19] padding form (0 sizes, 1 'same', 2 'valid') [20] input_shape rank r (0: None)
+                       [21 .. 21 + r) its dimensions
   MaxPool2d 2, AvgPool2d 3, MaxPool1d 4, AvgPool1d 5
                        [1] kh [2] kw [3] sh [4] sw [5] ph [6] pw [7] dh [8] dw [9] ceil_mode [10] count_include_pad
                        [11] divisor_override (0: None) [12] input_shape rank r [13 .. 13 + r)
   BatchNorm2d 6 / 1d 7 [1] num_features [2] eps [3] momentum [4] 1: momentum None [5] affine [6] track_running_stats
                        [7] input_shape rank r [8 .. 8 + r)
-  Dropout2d 8          [1] p [2] seed low 32 [3] seed high 32 [4] input_shape rank r [5 .. 5 + r)
+  Dropout2d 8          [1] p [2] seed low 32 [3] seed high 32 [4] 1: random_state None (as Conv2d's [18])
+                       [5] input_shape rank r [6 .. 6 + r)
   AdaptiveAvgPool2d 9, AdaptiveMaxPool2d 10
                        [1] output height [2] output width [3] input_shape rank r [4 .. 4 + r)
   BasicBlock 11        [1] inplanes [2] planes [3] stride [4] downsample (resolved: 1 / 0) [5] seed low 32 [6] seed
-                       high 32 (`random_state`, None is 0) [7] input_shape rank r [8 .. 8 + r)
+                       high 32 (`random_state`) [7] 1: random_state None (as Conv2d's [18]) [8] input_shape rank r
+                       [9 .. 9 + r)
   A deferred input_shape (Conv*, BatchNorm*, BasicBlock: `_deferred_shape`) packs -(n + 1) in the rank word and the n
   bytes of its refusal text after it (`_put_shape_or_text`; `nn_cnn_tail_count` gives the tail's length).
 
@@ -54,7 +57,6 @@ word carries it exactly (x_cnn/cnn_member.mojo's form).
 Python-free; once per construction (never inside a forward or a backward). Serial by nature.
 """
 from std.math import isfinite
-from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
@@ -88,9 +90,9 @@ comptime NN_CNN_LAST_KIND = 11
 comptime NN_CNN_CONV_FIXED = 21
 comptime NN_CNN_POOL_FIXED = 13
 comptime NN_CNN_BN_FIXED = 8
-comptime NN_CNN_DROPOUT_FIXED = 5
+comptime NN_CNN_DROPOUT_FIXED = 6
 comptime NN_CNN_ADAPTIVE_FIXED = 4
-comptime NN_CNN_BLOCK_FIXED = 8
+comptime NN_CNN_BLOCK_FIXED = 9
 
 comptime NN_CNN_PAD_SIZES = 0
 comptime NN_CNN_PAD_SAME = 1
@@ -298,12 +300,6 @@ def _random_seed(v: SchemaValue, what: String) raises -> UInt64:
     return UInt64(seq_py_int(v))
 
 
-def _entropy() raises -> UInt64:
-    """random_state=None's seed (`XseqStream(None)`): core/seed_none.mojo `seed_of_none`, the one meaning of a None
-    seed (lane seeds)."""
-    return seed_of_none(SEED_NONE_MODEL, String(""))
-
-
 # ---------------------------------------------------------------- Conv2d / Conv1d
 
 
@@ -476,8 +472,8 @@ def nn_cnn_bn_words(kind: Int, finals: List[SchemaValue], at: Int) raises -> Lis
 
 def nn_cnn_dropout_words(finals: List[SchemaValue], at: Int) raises -> List[Float64]:
     """`xcnn_dropout_init` (pool door :988-1002) over (p, random_state, input_shape): p an admitted scalar in
-    [0, 1]; random_state None is 0, else an admitted scalar read by int() (masked to 64 bits where the mask words
-    read it, `_dropout_words` :650)."""
+    [0, 1]; random_state an admitted scalar read by int() (masked to 64 bits where the mask words read it,
+    `_dropout_words` :650), or None (word 4)."""
     ref p_value = finals[at]
     _pool_scalar(p_value)
     var p = seq_py_float(p_value)
@@ -497,7 +493,8 @@ def nn_cnn_dropout_words(finals: List[SchemaValue], at: Int) raises -> List[Floa
     var halves = nn_cnn_seed_words(seed)
     words[2] = halves[0]
     words[3] = halves[1]
-    _put_shape(words, 4, shape)
+    words[4] = 1.0 if state.kind == SCHEMA_VALUE_NONE else 0.0
+    _put_shape(words, 5, shape)
     return words^
 
 
@@ -522,7 +519,7 @@ def nn_cnn_adaptive_words(kind: Int, finals: List[SchemaValue], at: Int) raises 
 
 def nn_cnn_block_words(finals: List[SchemaValue], at: Int) raises -> List[Float64]:
     """`_block_init` (conv door :1082-1126) over (inplanes, planes, stride, downsample, random_state, input_shape):
-    the three sizes `_dimension`; random_state None is 0, else int() of it; downsample None decides from the shapes
+    the three sizes `_dimension`; random_state int() of it, or None (word 7); downsample None decides from the shapes
     (stride != 1 or inplanes != planes), else its truth. The sublayers' own checks (conv `_conv_init`, BatchNorm
     `_bn_init`) run when the member builds them, in the door's order."""
     var inc = _dimension(finals[at], "inplanes")
@@ -555,7 +552,8 @@ def nn_cnn_block_words(finals: List[SchemaValue], at: Int) raises -> List[Float6
     var halves = nn_cnn_seed_words(seed)
     words[5] = halves[0]
     words[6] = halves[1]
-    _put_shape_or_text(words, 7, shape)
+    words[7] = 1.0 if state.kind == SCHEMA_VALUE_NONE else 0.0
+    _put_shape_or_text(words, 8, shape)
     return words^
 
 

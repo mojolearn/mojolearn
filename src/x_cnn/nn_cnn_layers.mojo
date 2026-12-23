@@ -1534,11 +1534,12 @@ struct NnCnnDropout(Copyable, Movable, Defaultable):
             self.mask_on_dev = False
 
 
-def nn_cnn_dropout_new(words: List[Float64]) -> NnCnnDropout:
+def nn_cnn_dropout_new(words: List[Float64], seed: UInt64) -> NnCnnDropout:
+    """A Dropout2d from its NEW words and its resolved seed (the masks' key; the call count is their counter)."""
     var d = NnCnnDropout()
     d.p = words[1]
-    d.seed = UInt64(Int(words[2])) | (UInt64(Int(words[3])) << 32)
-    d.input_shape = nn_cnn_shape_words(words, 4)[0].copy()
+    d.seed = seed
+    d.input_shape = nn_cnn_shape_words(words, 5)[0].copy()
     return d^
 
 
@@ -2212,17 +2213,17 @@ struct NnCnnBlock(Copyable, Movable, Defaultable):
             self.gx1_dev.free(entry)
 
 
-def nn_cnn_block_new(words: List[Float64]) raises -> NnCnnBlock:
-    """A BasicBlock from its NEW words: conv1 (3 x 3, the stride, padding 1, the seed), bn1, conv2 (3 x 3, stride 1,
-    padding 1, the seed + 1), bn2 and, with the shortcut, a 1 x 1 convolution (the stride, the seed + 2) and its batch
-    norm (`_block_init` :1101-1117; the seed arithmetic is Python's int, masked to 64 bits by the stream)."""
+def nn_cnn_block_new(words: List[Float64], seed: UInt64) raises -> NnCnnBlock:
+    """A BasicBlock from its NEW words and its resolved seed: conv1 (3 x 3, the stride, padding 1, the seed), bn1,
+    conv2 (3 x 3, stride 1, padding 1, the seed + 1), bn2 and, with the shortcut, a 1 x 1 convolution (the stride, the
+    seed + 2) and its batch norm (`_block_init` :1101-1117; the seed arithmetic is Python's int, masked to 64 bits by
+    the stream)."""
     var b = NnCnnBlock()
     b.inc = Int(words[1])
     b.outc = Int(words[2])
     b.stride = Int(words[3])
     b.has_ds = words[4] != 0.0
-    var seed = UInt64(Int(words[5])) | (UInt64(Int(words[6])) << 32)
-    var shape = nn_cnn_shape_words(words, 7)
+    var shape = nn_cnn_shape_words(words, 8)
     b.input_shape = shape[0].copy()
     b.input_shape_error = shape[1].copy()
     b.conv1 = nn_cnn_conv_plain(b.inc, b.outc, 3, b.stride, 1, seed)
