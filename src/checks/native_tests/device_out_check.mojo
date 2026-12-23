@@ -54,6 +54,7 @@ from spatial.function_rows_distance import fn_distance_route
 from training.function_rows_nn2b import fn_nn2b_route
 from training.optim_member import (
     _optim_member, Q_BIND, Q_STEP, Q_STEP_ACCUMULATED, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, OPTIM_SGD, OPTIM_LION,
+    OPTIM_RADAM, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP,
 )
 from x_fft.device.fft_device import fft_run_device
 from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_OUT_ON_DEVICE
@@ -317,8 +318,8 @@ def test_clip_on_the_device() raises:
 
 def test_the_methods_that_take_a_device_tensor() raises:
     """core/member_array_block.mojo restates the member's query words: each is the method it names."""
-    var takes: List[Int] = [Q_BIND, Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP]
-    for i in range(len(takes)):  # small-loop(four methods)
+    var takes: List[Int] = [Q_BIND, Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP]
+    for i in range(len(takes)):  # small-loop(seven methods; the last three over a model, lane w605)
         require(member_array_device_method(MEMBER_FAMILY_NN_OPTIM, takes[i]), "query " + String(takes[i])
             + " does not take a device tensor")
     require(not member_array_device_method(MEMBER_FAMILY_NN_OPTIM, Q_STEP_ACCUMULATED),
@@ -405,6 +406,15 @@ def test_optimizers_step_device_tensors() raises:
                 "Lion(lr=0.25): p is not p - 0.25 sign(g)")
         for k in range(4, 8):  # small-loop(the zeroed gradients)
             require(a[k] == 0.0 and b[k] == 0.0, "zero_grad left " + String(a[k]) + " and " + String(b[k]))
+        # RAdam (lane w703a, its own kernels): [kind, lr, beta1, beta2, eps, weight_decay, decoupled, maximize]; step 1
+        # is not rectified (rho_1 = 1): p - lr (1 - beta1) g / (1 - beta1) = p - 0.5 g, + 0.5 g under maximize
+        var radam: List[Float64] = [0.0, 0.5, 0.5, 0.75, 1e-8, 0.0, 0.0, 0.0]
+        var c = _stepped(OPTIM_RADAM, radam^)
+        require(c[0] == 0.75 and c[1] == 2.5 and c[2] == -1.125 and c[3] == -0.5, "RAdam(lr=0.5): p is not p - 0.5 g")
+        var up: List[Float64] = [0.0, 0.5, 0.5, 0.75, 1e-8, 0.0, 0.0, 1.0]
+        var d = _stepped(OPTIM_RADAM, up^)
+        require(d[0] == 1.25 and d[1] == 1.5 and d[2] == -0.875 and d[3] == 1.5,
+                "RAdam(lr=0.5, maximize=True): p is not p + 0.5 g")
 
 
 def main() raises:
