@@ -661,7 +661,7 @@
       ],
       "outputs": [
         {"name": "R", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The run-length probabilities, float64 (n + 1, n + 1)."},
-        {"name": "maxes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The most probable run length at each step, int64 (n + 1,)."}
+        {"name": "maxes", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The most probable run length before each sample (the row of the largest value of R's column t, for t < n), int64 (n + 1,); the last entry is always 0."}
       ],
       "conformance": {"refusal": {"param": "lam", "kind": "str", "value": "many", "text": "TypeError: mojolearn.signal.online_changepoint_detection: lam must be a real number, got 'many'"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, the Bayesian online run-length posterior of 6 samples with one level shift (lam 10, the default Student-t prior)", "values": [{"key": "lam", "kind": "float", "number": 10.0}], "arrays": [{"key": "data", "dtype": "F64", "rows": 6, "cols": 0, "data": [0.1, -0.2, 0.0, 3.1, 2.9, 3.2]}]}}
     },
