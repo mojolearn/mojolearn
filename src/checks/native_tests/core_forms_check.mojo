@@ -305,6 +305,16 @@ def test_keyed_states_numeric_keys_travel_as_numbers() raises:
     texts.text = True
     answer_key_numbers(texts, fields)
     require(len(fields) == 2, "text keys were answered as numbers")
+    # (lane w712a: 2^53 + 1, which no float64 holds, stored as an int64: its own word and digits)
+    var stored: List[UInt64] = [UInt64(9007199254740993), UInt64(7)]
+    var wide = SchemaAttributeRead(stored^, MEMBER_I64)
+    answer_key_numbers(wide, fields)
+    var wide_at = Int(fields[2].data.unsafe_ptr())
+    require(fields[2].dtype == MEMBER_I64
+            and MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=wide_at)[0] == 9007199254740993,
+            "an int64 key above 2^53 changed")
+    var wide_names = answer_key_texts(wide)
+    require(wide_names[0] == "9007199254740993" and wide_names[1] == "7", "an int64 key's digits changed: " + wide_names[0])
     _ = len(fields)  # read through its addresses above
 
 
