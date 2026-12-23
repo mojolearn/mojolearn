@@ -151,10 +151,11 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
     # p[7] / p[8] the store slots of x / y (-1: none, module note); lane w602 (T2): p[9] the exact test's count
     # (0: sampled), which n_resamples then equals; lane w602a: p[10] SciPy's batch, unread on the device: one block per
     # rearrangement reads the pooled sample in place (nothing materialised per rearrangement), so any batch holds
-    if len(p) != 11 or len(f) != 0:
+    # lane w777: f[0] the order statistics' parameter (q_or_prop)
+    if len(p) != 11 or len(f) != 1:
         raise Error(
-            "permutation_test: params must contain 11 values (n_x, n_y,"
-            + " statistic, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch), got "
+            "permutation_test: params must contain 12 values (n_x, n_y,"
+            + " statistic, n_resamples, seed, alternative, r_first, x_slot, y_slot, exact, batch, q_or_prop), got "
             + String(len(p) + len(f))
         )
     var n_x = p[0]
@@ -176,7 +177,8 @@ def _resample_permutation_test(a: List[Int], p: List[Int], f: List[Float64]) rai
     var np_ = _f32_ptr(a[2])
     var sp = _f64_ptr(a[3])
     _permutation_run(
-        xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, r_first, np_, sp, p[7], p[8], p[9]
+        xp, n_x, yp, n_y, statistic, n_resamples, seed, alternative, r_first, np_, sp, p[7], p[8], p[9],
+        Float32(f[0]),
     )
     return 0
 

@@ -109,7 +109,22 @@ from resample.resample_intervals import (
     percentile_interval,
     permutation_pvalue,
 )
+from core.host_sort64 import host_sort_ids64
+from core.host_predict_threads import host_list_ptr
+from core.resample_index_map import RESAMPLE_KIND_PERM_PAIRINGS
+from randstreams.stream import rs_permutation_half
 from resample.resample_statistics import (
+    EXACT_PAIR_MAX,
+    exact_pairing_map,
+    pair_correlation,
+    pair_partner,
+    perm_order_validate,
+    perm_order_words,
+    perm_pairs_validate,
+    perm_unpaired_refusal,
+    quantile_interpolate,
+    quantile_lower_index,
+    quantile_position,
     EXACT_MINOR_MAX,
     exact_flip,
     exact_minor_positions,
@@ -956,7 +971,34 @@ def host_permutation_statistic_ranked(
     """The permutation statistic of the split `ranks[i] < n_x` (the first
     sample): the membership-masked trees over the original positions, the
     one host body of the sampled null (`host_permutation_ranks`) and the
-    exact one (`host_exact_ranks`)."""
+    exact one (`host_exact_ranks`). An order statistic's `pooled` is
+    `host_perm_order_pool`'s (`_perm_order_value` states the walk)."""
+    if stat == STAT_QUANTILE or stat == STAT_TRIMMED_MEAN:
+        var arg = pooled[3 * n_pooled]
+        var cut = trim_count(n_x, arg)
+        var h = quantile_position(n_x, arg)
+        var lo = quantile_lower_index(h, n_x)
+        var low = Float32(0.0)
+        var high = Float32(0.0)
+        var kept = List[Float32](length=n_pooled, fill=Float32(0.0))
+        var rank = 0
+        for k in range(n_pooled):  # the sorted places, ascending
+            if ranks[Int(bitcast[DType.int32](pooled[2 * n_pooled + k]))] >= n_x:
+                continue
+            var v = ftz(pooled[n_pooled + k])
+            if rank == lo:
+                low = v
+            if rank == min(lo + 1, n_x - 1):
+                high = v
+            if rank >= cut and rank < n_x - cut:
+                kept[k] = v
+            rank += 1
+        if stat == STAT_QUANTILE:
+            # (+0.0: the device's value is a pinned sum with zeros, whose zero is +0)
+            return canonicalize_nan(quantile_interpolate(
+                ftz(low + Float32(0.0)), ftz(high + Float32(0.0)), ftz(h - Float32(lo))
+            ))
+        return canonicalize_nan(_mean_of_sum(host_kernel_fold(kept, n_pooled), n_x - 2 * cut))
     var n_y = n_pooled - n_x
     var vx = List[Float32](capacity=n_pooled)
     var vy = List[Float32](capacity=n_pooled)
@@ -988,6 +1030,86 @@ def host_permutation_statistic_ranked(
     return canonicalize_nan(value)
 
 
+def host_perm_order_pool(pooled: List[Float32], q_or_prop: Float32) -> List[Float32]:
+    """`estimator.mojo::_perm_order_pool` (`perm_order_words`' layout) on the host: the pool, its values ascending,
+    their positions, the parameter. The one sort of the call."""
+    var n = len(pooled)
+    var keys = List[Float64](length=n, fill=0.0)
+    for i in range(n):
+        keys[i] = Float64(ftz(pooled[i]))
+    var ids = host_sort_ids64(rebind[MutPointer[Float64, MutUntrackedOrigin]](keys.unsafe_ptr()), n)
+    _ = len(keys)  # read through its address above
+    var words = List[Float32](capacity=perm_order_words(n))
+    for i in range(n):
+        words.append(pooled[i])
+    for k in range(n):
+        words.append(pooled[ids[k]])
+    for k in range(n):
+        words.append(bitcast[DType.float32](Int32(ids[k])))
+    words.append(q_or_prop)
+    return words^
+
+
+def _host_pair_fold(x: List[Float32], y: List[Float32], mx: Float32, my: Float32, at: List[Int]) -> Float32:
+    """The pinned cross product of x with y taken in the order `at` (`perm_pairings_kernel`'s sum)."""
+    var n = len(x)
+    var terms = List[Float32](length=n, fill=Float32(0.0))
+    for i in range(n):
+        terms[i] = ftz(identical_mul(ftz(ftz(x[i]) - mx), ftz(ftz(y[at[i]]) - my)))
+    return host_kernel_fold(terms, n)
+
+
+def host_permutation_pairings(
+    x: List[Float32], y: List[Float32], n_resamples: Int, seed: UInt64, alternative: Int, r_first: Int,
+    exact: Int = 0, batch: Int = 0,
+) raises -> HostPermutationResult:
+    """`estimator.mojo::permutation_pairings_host_into` without the device (lane w777): the pairing of a replicate is
+    `pair_partner`'s, or `exact_pairing_map`'s for the exact test; the replicates split across the workers."""
+    var n = len(x)
+    perm_pairs_validate(host_list_ptr(x), n, host_list_ptr(y), len(y), n_resamples, r_first)
+    var fx = List[Float32](length=n, fill=Float32(0.0))
+    var fy = List[Float32](length=n, fill=Float32(0.0))
+    for i in range(n):
+        fx[i] = ftz(x[i])
+        fy[i] = ftz(y[i])
+    var mx = _mean_of_sum(host_kernel_fold(fx, n), n)
+    var my = _mean_of_sum(host_kernel_fold(fy, n), n)
+    var same = List[Int](length=n, fill=0)
+    for i in range(n):
+        same[i] = i
+    var sxx = _host_pair_fold(x, x, mx, mx, same)
+    var syy = _host_pair_fold(y, y, my, my, same)
+    var scale = ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))
+    var observed = canonicalize_nan(pair_correlation(_host_pair_fold(x, y, mx, my, same), scale))
+    var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS)
+    var half = rs_permutation_half(UInt64(n))
+    var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
+    var np_ = null_dist.unsafe_ptr()
+    var tasks = host_resample_tasks(n_resamples, batch)
+    var chunk = host_predict_chunk(n_resamples, tasks)
+
+    def _replicates(c: Int) {imm x, imm y, imm np_, imm chunk, imm n_resamples, imm n, imm key, imm half, imm r_first,
+                             imm exact, imm mx, imm my, imm scale}:
+        var at = List[Int](length=n, fill=0)
+        var orders = List[Int32](length=3 * EXACT_PAIR_MAX, fill=Int32(0))
+        for rr in range(c * chunk, min((c + 1) * chunk, n_resamples)):
+            if exact > 0:
+                exact_pairing_map(orders.unsafe_ptr(), rr, n)
+                for i in range(n):
+                    at[i] = Int(orders[i])
+            else:
+                for i in range(n):
+                    at[i] = pair_partner(key, r_first + rr, n, half, i)
+            np_.unsafe_store(rr, canonicalize_nan(pair_correlation(_host_pair_fold(x, y, mx, my, at), scale)))
+
+    if tasks == 1:
+        _replicates(0)
+    else:
+        host_parallelize(_replicates, tasks)
+    var pv = permutation_pvalue(null_dist, n_resamples, observed, alternative, 0 if exact > 0 else 1)
+    return HostPermutationResult(observed, null_dist^, pv)
+
+
 def host_permutation_test(
     x: List[Float32],
     y: List[Float32],
@@ -998,6 +1120,7 @@ def host_permutation_test(
     r_first: Int,
     exact: Int = 0,
     batch: Int = 0,
+    q_or_prop: Float32 = Float32(0.5),
 ) raises -> HostPermutationResult:
     """`estimator.mojo::permutation_test_host` (`:1191`) without the device.
     Lane w602 (T2): `exact > 0` (SciPy's n_max, passed as n_resamples) is the
@@ -1035,18 +1158,13 @@ def host_permutation_test(
                 + "; non-finite input is refused before any launch (see"
                 " bootstrap_host for the row-39 reason)."
             )
-    if statistic != STAT_DIFF_MEANS and statistic != STAT_MEAN and statistic != STAT_STD:
-        # `_launch_perm_stat_at`'s last arm (`estimator.mojo:405`).
-        raise Error(
-            "permutation_test: statistic '"
-            + stat_name(statistic)
-            + "' is NOT IMPLEMENTED for the two-sample independent case. The"
-            " implemented arms are mean, std and diff_means. An order statistic"
-            " would need a per-replicate sort of the permuted group (the"
-            " bootstrap's sort path does not apply, because the group"
-            " membership changes every replicate); pearson is SciPy's"
-            " permutation_type='pairings', a different null, not implemented."
-        )
+    if statistic == STAT_PEARSON:
+        raise Error(perm_unpaired_refusal(statistic))  # `_launch_perm_stat_at`'s last arm
+    var ordered = stat_needs_sort(statistic)
+    if ordered:
+        # lane w777: the pool with its one sorted order behind it
+        perm_order_validate(statistic, n_x, q_or_prop)
+        pooled = host_perm_order_pool(pooled, q_or_prop)
 
     var key = resample_key(seed, RESAMPLE_KIND_PERMUTATION)
     var null_dist = List[Float32](length=n_resamples, fill=Float32(0.0))
@@ -1075,6 +1193,15 @@ def host_permutation_test(
         _replicates(0)
     else:
         host_parallelize(_replicates, tasks)
+
+    if ordered:
+        # `_perm_order_observed`: the null's own body on the split as it stands
+        var stands = List[Int](length=n_pooled, fill=0)
+        for j in range(n_pooled):
+            stands[j] = j
+        var seen = host_permutation_statistic_ranked(pooled, stands, n_pooled, n_x, statistic)
+        var share = permutation_pvalue(null_dist, n_resamples, seen, alternative, 0 if exact > 0 else 1)
+        return HostPermutationResult(seen, null_dist^, share)
 
     # The observed statistic, `estimator.mojo:1299-1333`.
     var vx = List[Float32]()

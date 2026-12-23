@@ -12,12 +12,14 @@ from resample.resample_statistics import (
     MC_F_CONST,
     MC_F_PRODUCT,
     MC_F_SUM,
+    STAT_PEARSON,
     mc_closed_form,
 )
 from resample.host.resample_host import (
     host_bootstrap,
     host_bootstrap_unpaired,
     host_monte_carlo_integrate,
+    host_permutation_pairings,
     host_permutation_samples,
     host_permutation_test,
 )
@@ -122,10 +124,14 @@ def _permutation_run(
     sp: MutPointer[Float64, MutUntrackedOrigin],
     exact: Int,
     batch: Int,
+    q_or_prop: Float32,
 ) raises:
-    # lane w602 (T2): exact > 0, SciPy's exact test (n_resamples is then its count); lane w602a: batch the task bound
-    var r = host_permutation_test(
-        x, y, statistic, n_resamples, seed, alternative, r_first, exact, batch=batch
+    # lane w602 (T2): exact > 0, SciPy's exact test (n_resamples is then its count); lane w602a: batch the task bound;
+    # lane w777: pearson is the pairings null
+    var r = host_permutation_pairings(
+        x, y, n_resamples, seed, alternative, r_first, exact, batch
+    ) if statistic == STAT_PEARSON else host_permutation_test(
+        x, y, statistic, n_resamples, seed, alternative, r_first, exact, batch=batch, q_or_prop=q_or_prop
     )
     copy_f32(r.null_distribution.unsafe_ptr(), np_, n_resamples)
     sp.unsafe_store(0, Float64(r.observed))

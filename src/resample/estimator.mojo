@@ -104,6 +104,8 @@ from core.resample_index_map import (
     PERM_MAX_POOLED,
     validate_positions,
 )
+from core.device_sort64 import device_sort_ids64
+from core.resample_index_map import RESAMPLE_KIND_PERM_PAIRINGS
 from resample.device_post import (
     device_point_moments,
     device_tree_sum_into,
@@ -168,6 +170,14 @@ from resample.resample_statistics import (
     stat_needs_sort,
     trim_count,
     perm_samples_kernel,
+    perm_order_fill_kernel,
+    perm_order_keys_kernel,
+    perm_order_validate,
+    perm_order_words,
+    perm_pairings_kernel,
+    perm_pairs_setup_kernel,
+    perm_pairs_validate,
+    perm_unpaired_refusal,
     utils_draw_kernel,
 )
 
@@ -744,19 +754,75 @@ def _launch_perm_stat_at[
                 grid_dim=(n_replicates, 1, 1),
                 block_dim=(tpb, 1, 1),
             )
-    else:
-        raise Error(
-            "permutation_test: statistic '"
-            + stat_name(stat)
-            + "' is NOT IMPLEMENTED for the two-sample independent case. The"
-            " implemented arms are mean, std and diff_means. An order statistic"
-            " would need a per-replicate sort of the permuted group (the"
-            " bootstrap's sort path does not apply, because the group"
-            " membership changes every replicate); pearson is SciPy's"
-            " permutation_type='pairings', a different null, not implemented."
+    elif stat == STAT_QUANTILE:
+        comptime kq = perm_select_stat_kernel[STAT_QUANTILE, tpb]
+        ctx.enqueue_function[kq](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first),
+            Int32(n_replicates), Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_replicates, 1, 1), block_dim=(tpb, 1, 1),
         )
+    elif stat == STAT_TRIMMED_MEAN:
+        comptime kt = perm_select_stat_kernel[STAT_TRIMMED_MEAN, tpb]
+        ctx.enqueue_function[kt](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first),
+            Int32(n_replicates), Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_replicates, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    else:
+        raise Error(perm_unpaired_refusal(stat))
     _ = null_dist.unsafe_ptr()
     _ = pooled.unsafe_ptr()
+
+
+def _perm_order_pool(
+    ctx: DeviceContext, mut pool: DeviceBuffer[DType.float32], n_pooled: Int, q_or_prop: Float32
+) raises -> DeviceBuffer[DType.float32]:
+    """The pool with its one sorted order and the order statistic's parameter
+    behind it (`perm_order_words`), made on the device once a call (lane w777):
+    what `quantile` and `trimmed_mean` read in place of a sort a replicate."""
+    var words = ctx.enqueue_create_buffer[DType.float32](perm_order_words(n_pooled))
+    var head = words.create_sub_buffer[DType.float32](0, n_pooled)
+    ctx.enqueue_copy(dst_buf=head, src_buf=pool)
+    var keys = ctx.enqueue_create_buffer[DType.uint64](n_pooled)
+    var ids = ctx.enqueue_create_buffer[DType.uint32](n_pooled)
+    var grid = (n_pooled + RESAMPLE_TPB - 1) // RESAMPLE_TPB
+    ctx.enqueue_function[perm_order_keys_kernel](
+        keys.unsafe_ptr(), words.unsafe_ptr(), Int32(n_pooled), grid_dim=(grid, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+    )
+    device_sort_ids64(ctx, keys, n_pooled, ids)
+    ctx.enqueue_function[perm_order_fill_kernel](
+        words.unsafe_ptr(), ids.unsafe_ptr(), Int32(n_pooled), q_or_prop,
+        grid_dim=(grid, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+    )
+    ctx.synchronize()
+    _ = head^
+    _ = keys^
+    _ = ids^
+    return words^
+
+
+def _perm_order_observed(
+    ctx: DeviceContext, mut pool: DeviceBuffer[DType.float32], n_pooled: Int, n_x: Int, stat: Int
+) raises -> Float32:
+    """The observed order statistic: the null's own kernel on the split as it
+    stands. A key mask of 0 makes every key equal, so the select falls to the
+    positions and takes the first n_x."""
+    var one = ctx.enqueue_create_buffer[DType.float32](1)
+    if stat == STAT_QUANTILE:
+        comptime kq = perm_select_stat_kernel[STAT_QUANTILE, RESAMPLE_TPB, UInt64(0)]
+        ctx.enqueue_function[kq](
+            one.unsafe_ptr(), pool.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(1), Int32(n_pooled), Int32(n_x),
+            grid_dim=(1, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+    else:
+        comptime kt = perm_select_stat_kernel[STAT_TRIMMED_MEAN, RESAMPLE_TPB, UInt64(0)]
+        ctx.enqueue_function[kt](
+            one.unsafe_ptr(), pool.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(1), Int32(n_pooled), Int32(n_x),
+            grid_dim=(1, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+    var got = _download_f32(ctx, one, 1)
+    _ = one^
+    return got[0]
 
 
 def _launch_perm_stat(
@@ -831,13 +897,22 @@ def _launch_perm_exact_at[
             Int32(n_pooled), Int32(n_x),
             grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
         )
-    else:
-        raise Error(
-            "permutation_test: statistic '"
-            + stat_name(stat)
-            + "' is NOT IMPLEMENTED for the two-sample independent case. The"
-            " implemented arms are mean, std and diff_means."
+    elif stat == STAT_QUANTILE:
+        comptime kern4 = perm_select_stat_kernel[STAT_QUANTILE, tpb, ~UInt64(0), True]
+        ctx.enqueue_function[kern4](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
         )
+    elif stat == STAT_TRIMMED_MEAN:
+        comptime kern5 = perm_select_stat_kernel[STAT_TRIMMED_MEAN, tpb, ~UInt64(0), True]
+        ctx.enqueue_function[kern5](
+            null_dist.unsafe_ptr(), pooled.unsafe_ptr(), Int32(0), Int32(0), Int32(0), Int32(n_partitions),
+            Int32(n_pooled), Int32(n_x),
+            grid_dim=(n_partitions, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    else:
+        raise Error(perm_unpaired_refusal(stat))
     _ = null_dist.unsafe_ptr()
     _ = pooled.unsafe_ptr()
 
@@ -2020,10 +2095,16 @@ def permutation_test_host_into(
     x_slot: Int = -1,
     y_slot: Int = -1,
     exact: Int = 0,
+    q_or_prop: Float32 = Float32(0.5),
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test((x, y), statistic,
     permutation_type='independent', n_resamples=..., rng=seed,
     alternative=...)`.
+
+    THE ORDER STATISTICS (lane w777): `quantile` (q `q_or_prop`) and
+    `trimmed_mean` (proportiontocut `q_or_prop`) of the first sample, on one
+    device whatever the plan: the pool is sorted once (`_perm_order_pool`)
+    and a replicate walks that order.
 
     THE EXACT TEST (lane w602, T2; until then this lane always sampled and
     always adjusted): `exact > 0` is SciPy's n_max, C(n_x + n_y, n_x), which the
@@ -2035,8 +2116,8 @@ def permutation_test_host_into(
 
     ONE-DIMENSIONAL `x` and `y`; the two-sample independent null pools them
     and re-splits, so a second column would have no meaning under it (a
-    paired statistic is SciPy's `permutation_type='pairings'`, which is not
-    implemented -- see `resample/NOT_IMPLEMENTED.tsv`).
+    paired statistic is SciPy's `permutation_type='pairings'`,
+    `permutation_pairings_host_into`).
 
     POINTER FORM (lane ne2-b-rounds, N078): `x` (n_x words at `xp`) and `y`
     (n_y words at `yp`) are read in place and each is copied into its half
@@ -2060,6 +2141,9 @@ def permutation_test_host_into(
             "permutation_test: statistic 'std' is ddof=1 and needs at least"
             " 2 observations in the first sample; got n_x=" + String(n_x)
         )
+    var ordered = stat_needs_sort(statistic)
+    if ordered:
+        perm_order_validate(statistic, n_x, q_or_prop)
     for i in range(n_pooled):
         var v = xp[i] if i < n_x else yp[i - n_x]
         if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
@@ -2092,6 +2176,8 @@ def permutation_test_host_into(
     # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): that
     # half comes from the store's copy of the caller's words, device to device.
     var dpool = _resample_pooled(ctx, xp, n_x, x_slot, yp, n_y, y_slot)
+    if ordered:
+        dpool = _perm_order_pool(ctx, dpool, n_pooled, q_or_prop)
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     ctx.synchronize()
     var dplan = _resample_plan(plan)
@@ -2104,6 +2190,9 @@ def permutation_test_host_into(
     if exact > 0:
         # lane w602 (T2): SciPy's exact test, every partition once (the select arms below draw)
         _launch_perm_exact(ctx, null_buf, dpool, n_resamples, n_pooled, n_x, statistic, tpb)
+        selected = True
+    elif ordered:
+        _launch_perm_stat(ctx, null_buf, dpool, key, r_first, n_resamples, n_pooled, n_x, statistic, tpb)
         selected = True
     comptime if RESAMPLE_FAST_PERM_SELECT:
         from resample.fast_apple import perm_select_fast
@@ -2127,7 +2216,9 @@ def permutation_test_host_into(
     # moves a count). lane/apple-fast-purity2: on the device -- a block per
     # chunk, then one thread over the chunk totals -- where it was a host
     # loop over the pooled sample; the same words.
-    var observed = _perm_observed(ctx, dpool, n_pooled, n_x, n_y, statistic)
+    var observed = _perm_order_observed(ctx, dpool, n_pooled, n_x, statistic) if ordered else _perm_observed(
+        ctx, dpool, n_pooled, n_x, n_y, statistic
+    )
     trace.record_scalar_f32("resample.observed", observed)
 
     var bounds = permutation_bounds(observed)
@@ -2136,6 +2227,56 @@ def permutation_test_host_into(
     trace.record_scalar_f32("resample.pvalue", pv.p)
 
     _ = dpool^
+    _ = null_buf^
+    # DEVIATION 1946: the context dies LAST, after every value built on it.
+    _ = ctx^
+    return PermutationResult(observed, List[Float32](), pv)
+
+
+def permutation_pairings_host_into(
+    xp: ResampleF32Ptr, n: Int, yp: ResampleF32Ptr, n_y: Int, n_resamples: Int, seed: UInt64, alternative: Int,
+    null_out: ResampleF32Ptr, r_first: Int = 0, x_slot: Int = -1, y_slot: Int = -1, exact: Int = 0,
+) raises -> PermutationResult:
+    """`scipy.stats.permutation_test((x, y), pearsonr's statistic,
+    permutation_type='pairings', ...)` (lane w777): one block a replicate
+    (`perm_pairings_kernel`), the samples read in place. `exact > 0` is
+    SciPy's n_max, factorial(n)**2, passed AS n_resamples: every pairing once
+    in SciPy's order, no seed read, no `+1`. The null comes back into
+    `null_out`."""
+    perm_pairs_validate(xp, n, yp, n_y, n_resamples, r_first)
+    var key = resample_key(seed, RESAMPLE_KIND_PERM_PAIRINGS)
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    var dx = _resample_input(ctx, xp, n, x_slot)
+    var dy = _resample_input(ctx, yp, n, y_slot)
+    var stats = ctx.enqueue_create_buffer[DType.float32](4)
+    var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    comptime setup = perm_pairs_setup_kernel[RESAMPLE_TPB]
+    ctx.enqueue_function[setup](
+        stats.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), Int32(n),
+        grid_dim=(1, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+    )
+    if exact > 0:
+        comptime every = perm_pairings_kernel[RESAMPLE_TPB, True]
+        ctx.enqueue_function[every](
+            null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), stats.unsafe_ptr(), Int32(0), Int32(0), Int32(0),
+            Int32(n_resamples), Int32(n), grid_dim=(n_resamples, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+    else:
+        comptime drawn = perm_pairings_kernel[RESAMPLE_TPB, False]
+        ctx.enqueue_function[drawn](
+            null_buf.unsafe_ptr(), dx.unsafe_ptr(), dy.unsafe_ptr(), stats.unsafe_ptr(), key_lo(key), key_hi(key),
+            Int32(r_first), Int32(n_resamples), Int32(n),
+            grid_dim=(n_resamples, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+    ctx.synchronize()
+    _download_f32_into(ctx, null_buf, null_out, n_resamples)
+    var observed = _download_f32(ctx, stats, 4)[3]
+    var bounds = permutation_bounds(observed)
+    var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
+    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
+    _ = dx^
+    _ = dy^
+    _ = stats^
     _ = null_buf^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^

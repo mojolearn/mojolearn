@@ -163,6 +163,8 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
+from core.d64_words import dfrom_f32
+from randstreams.stream import rs_permutation_half, rs_permutation_walk, rs_stream
 from core.resample_index_map import (
     PERM_MAX_POOLED,
     draw_pair_flip,
@@ -171,6 +173,7 @@ from core.resample_index_map import (
     draw_uniform_in,
     key_join,
     permutation_key_lt,
+    validate_positions,
 )
 
 
@@ -567,6 +570,126 @@ def exact_in_first[o: MutOrigin, sp: AddressSpace, //](
         if Int(minor[t]) == i:
             found = True
     return found == x_minor
+
+
+def perm_unpaired_refusal(stat: Int) -> String:
+    """The two-sample split's words for a statistic it cannot rearrange (lane w777), on both columns."""
+    return String("permutation_test: statistic '") + stat_name(stat) + (
+        "' is of pairs, which permutation_type='independent' takes apart; pass permutation_type='pairings'"
+    )
+
+
+def perm_order_validate(stat: Int, n_x: Int, q_or_prop: Float32) raises:
+    """The order statistics' parameter (the bootstrap's words), on both columns."""
+    if stat == STAT_QUANTILE:
+        if not (q_or_prop >= Float32(0.0) and q_or_prop <= Float32(1.0)):
+            raise Error("permutation_test: quantile's q must be in [0, 1]; got " + String(q_or_prop))
+    elif not (q_or_prop >= Float32(0.0) and q_or_prop < Float32(0.5)) or n_x - 2 * trim_count(n_x, q_or_prop) < 1:
+        raise Error("permutation_test: trimmed_mean's proportiontocut must be in [0, 0.5); got " + String(q_or_prop))
+
+
+def perm_pairs_validate(
+    xp: MutPointer[Float32, MutUntrackedOrigin], n: Int, yp: MutPointer[Float32, MutUntrackedOrigin], n_y: Int,
+    n_resamples: Int, r_first: Int,
+) raises:
+    """The refusals of permutation_type='pairings', on both columns."""
+    if n < 2 or n_y != n:
+        raise Error(
+            "permutation_test(permutation_type='pairings'): the two samples must be PAIRED, the same length of at"
+            " least 2; got n_x=" + String(n) + ", n_y=" + String(n_y)
+        )
+    validate_positions(n_resamples, n)
+    if r_first < 0:
+        raise Error("permutation_test: r_first must be non-negative; got " + String(r_first))
+    validate_positions(r_first + n_resamples, n)
+    for i in range(n):
+        for k in range(2):
+            var v = xp[i] if k == 0 else yp[i]
+            if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
+                raise Error(
+                    "permutation_test: sample " + String(k) + " contains NaN or infinity at position " + String(i)
+                    + "; every value must be finite"
+                )
+
+
+#: the longest samples whose pairings are enumerated: factorial(8)**2 is the last below 2**31 resamples
+comptime EXACT_PAIR_MAX = 8
+
+
+def exact_pairing_count(n: Int, cap: Int) -> Int:
+    """SciPy's `n_max` of permutation_type='pairings' for two samples,
+    `factorial(n)**2` (each sample's every order), when it is at most `cap`
+    (n_resamples); else 0: the null is sampled."""
+    if n < 1 or n > EXACT_PAIR_MAX:
+        return 0
+    var f = 1
+    for j in range(2, n + 1):  # small-loop(at most 7 factors)
+        f *= j
+    return f * f if f * f <= cap else 0
+
+
+@always_inline
+def _order_at[o: MutOrigin, sp: AddressSpace, //](
+    words: MutPointer[Int32, o, address_space=sp], base: Int, p_in: Int, n: Int, first: Int
+):
+    """`words[base .. base + n)` = order `p_in` of `itertools.permutations(range(n))`
+    (lexicographic); `first` is factorial(n - 1)."""
+    var rest = p_in
+    var f = first
+    var used = 0
+    for i in range(n):  # small-loop(at most EXACT_PAIR_MAX positions)
+        var skip = rest // f
+        rest -= skip * f
+        for v in range(n):
+            if ((used >> v) & 1) == 0:
+                if skip == 0:
+                    words[base + i] = Int32(v)
+                    used |= 1 << v
+                    break
+                skip -= 1
+        if i < n - 1:
+            f //= n - 1 - i
+
+
+@always_inline
+def exact_pairing_map[o: MutOrigin, sp: AddressSpace, //](
+    words: MutPointer[Int32, o, address_space=sp], k: Int, n: Int
+):
+    """Pairing `k` of SciPy's enumeration (`_calculate_null_pairings`:
+    `itertools.product` over the samples' `itertools.permutations`, the last
+    sample varying fastest, so pairing 0 is the observed one): `words[i]` =
+    the second sample's position beside the first's position i. The first
+    sample's order permutes the pairs, which no paired statistic sees, so
+    the pairs are named by the first sample's own positions. `words` holds 3 n
+    slots, the two orders in the last 2 n. ONE BODY of the device kernel's
+    thread 0 and the host column."""
+    var first = 1
+    for j in range(2, n):  # small-loop(at most EXACT_PAIR_MAX positions)
+        first *= j
+    var orders = first * n
+    _order_at(words, n, k // orders, n, first)
+    _order_at(words, 2 * n, k % orders, n, first)
+    for i in range(n):  # small-loop(at most EXACT_PAIR_MAX positions)
+        words[Int(words[n + i])] = words[2 * n + i]
+
+
+@always_inline
+def pair_partner(key: UInt64, r: Int, n: Int, half: Int, i: Int) -> Int:
+    """The SAMPLED pairing r: the second sample's position beside position i,
+    the library's permutation (`rs_permutation_walk`: a bijection of [0, n)
+    evaluated at a position, no memory at any n) of stream r under `key`.
+    SciPy draws an order for each sample; the pairs, and so the null's
+    distribution, are the same with one order drawn."""
+    return Int(rs_permutation_walk(rs_stream(key, UInt64(r)), UInt64(n), half, UInt64(i)))
+
+
+@always_inline
+def pair_correlation(sxy: Float32, scale: Float32) -> Float32:
+    """Pearson's r from the cross product and `scale` = sqrt(sxx syy), which
+    no pairing changes; NaN for a constant sample (`scale` 0), as SciPy's."""
+    if scale == Float32(0.0):
+        return Float32(0.0) / Float32(0.0)
+    return ftz(identical_div(sxy, scale))
 
 
 @always_inline
@@ -1177,6 +1300,216 @@ def _perm_member[
     return member
 
 
+#: the floats a pool of n values takes for an order statistic (lane w777): the pool, its values ascending, their
+#: pooled positions (int32 bits) and the statistic's parameter
+@always_inline
+def perm_order_words(n_pooled: Int) -> Int:
+    return 3 * n_pooled + 1
+
+
+@always_inline
+def _perm_order_value[
+    stat: Int, tpb: Int, src: Int, key_mask: UInt64, wo: MutOrigin
+](
+    pooled: MutPointer[Float32, MutAnyOrigin],
+    words: MutPointer[Int32, wo, address_space = AddressSpace.SHARED],
+    n_pooled: Int,
+    n_x: Int,
+    key: UInt64,
+    r: Int,
+    kstar: UInt64,
+    jstar: Int,
+    s: Int,
+    x_minor: Bool,
+) -> Float32:
+    """An order statistic of the first group (lane w777). NO SORT PER
+    REPLICATE: the pool is sorted once (`perm_order_words`' layout) and a
+    group's values ascending are the members met walking that order, so the
+    member at sorted place k has the rank `members before k`: one block scan
+    a row of places. `quantile`: the values at the two ranks of DEVIATION
+    1698's position, each the pinned sum of one value and zeros, which is
+    the value; `trimmed_mean`: the pinned tree over the sorted places, +0.0
+    at a place that is no member or is cut. Every thread calls it; only
+    thread 0's value is meaningful."""
+    comptime lanes = PINNED_SUM_W // tpb
+    var tid = Int(thread_idx.x)
+    var arg = pooled.unsafe_load(3 * n_pooled)
+    var h = quantile_position(n_x, arg)
+    var lo = quantile_lower_index(h, n_x)
+    var hi = min(lo + 1, n_x - 1)
+    var cut = trim_count(n_x, arg)
+    var before = 0
+    var low = Float32(0.0)
+    var high = Float32(0.0)
+    for c in range(chunk_count(n_pooled)):
+        var va = SIMD[DType.float32, lanes](0.0)
+        var vb = SIMD[DType.float32, lanes](0.0)
+        comptime for lane in range(lanes):
+            var k = c * PINNED_SUM_W + tid + lane * tpb
+            var inside = False
+            if k < n_pooled:
+                var at = Int(bitcast[DType.int32](pooled.unsafe_load(2 * n_pooled + k)))
+                inside = _perm_member[src, key_mask](words, at, key, r, kstar, jstar, n_x, s, x_minor)
+            var one = Int32(1) if inside else Int32(0)
+            var rank = before + Int(block_prefix_sum[block_size=tpb](one)) - 1
+            # the row's member count to every thread: at most tpb, exact in float32
+            var row = SIMD[DType.float32, lanes](0.0)
+            row[lane] = Float32(one)
+            before += Int(_block_broadcast[tpb](virtual_block_sum[tpb](row)))
+            if inside:
+                var v = ftz(pooled.unsafe_load(n_pooled + k))
+                comptime if stat == STAT_QUANTILE:
+                    if rank == lo:
+                        va[lane] = v
+                    if rank == hi:
+                        vb[lane] = v
+                else:
+                    if rank >= cut and rank < n_x - cut:
+                        va[lane] = v
+        var ta = virtual_block_sum[tpb](va)
+        if tid == 0:
+            low = ftz(low + ta)
+        comptime if stat == STAT_QUANTILE:
+            var tb = virtual_block_sum[tpb](vb)
+            if tid == 0:
+                high = ftz(high + tb)
+    var value = Float32(0.0)
+    if tid == 0:
+        comptime if stat == STAT_QUANTILE:
+            value = quantile_interpolate(low, high, ftz(h - Float32(lo)))
+        else:
+            value = _mean_of_sum(low, n_x - 2 * cut)
+    return value
+
+
+def perm_order_keys_kernel(keys: MutPointer[UInt64, MutAnyOrigin], pooled: MutPointer[Float32, MutAnyOrigin], n: Int32):
+    """The pool's binary64 words, `device_sort_ids64`'s keys."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if i < Int(n):
+        keys.unsafe_store(i, dfrom_f32(ftz(pooled.unsafe_load(i))))
+
+
+def perm_order_fill_kernel(
+    pooled: MutPointer[Float32, MutAnyOrigin], ids: MutPointer[UInt32, MutAnyOrigin], n_in: Int32, q_or_prop: Float32
+):
+    """`perm_order_words`' parts behind the pool: the sorted values, their positions (ties by position), the parameter."""
+    var k = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var n = Int(n_in)
+    if k == 0:
+        pooled.unsafe_store(3 * n, q_or_prop)
+    if k < n:
+        var at = ids.unsafe_load(k)
+        pooled.unsafe_store(n + k, pooled.unsafe_load(Int(at)))
+        pooled.unsafe_store(2 * n + k, bitcast[DType.float32](Int32(at)))
+
+
+@always_inline
+def _pair_sum[tpb: Int, mode: Int](
+    x: MutPointer[Float32, MutAnyOrigin], y: MutPointer[Float32, MutAnyOrigin], n: Int, mx: Float32, my: Float32
+) -> Float32:
+    """One pinned sum over the n pairs as they stand: mode 0 x, 1 y, 2 (x - mx)^2, 3 (y - my)^2, 4 the cross product."""
+    comptime lanes = PINNED_SUM_W // tpb
+    var tid = Int(thread_idx.x)
+    var total = Float32(0.0)
+    for c in range(chunk_count(n)):
+        var v = SIMD[DType.float32, lanes](0.0)
+        comptime for lane in range(lanes):
+            var i = c * PINNED_SUM_W + tid + lane * tpb
+            if i < n:
+                comptime if mode == 0:
+                    v[lane] = ftz(x.unsafe_load(i))
+                elif mode == 1:
+                    v[lane] = ftz(y.unsafe_load(i))
+                else:
+                    var a = ftz(ftz(x.unsafe_load(i)) - mx)
+                    var b = ftz(ftz(y.unsafe_load(i)) - my)
+                    comptime if mode == 2:
+                        v[lane] = ftz(identical_mul(a, a))
+                    elif mode == 3:
+                        v[lane] = ftz(identical_mul(b, b))
+                    else:
+                        v[lane] = ftz(identical_mul(a, b))
+        var t = virtual_block_sum[tpb](v)
+        if tid == 0:
+            total = ftz(total + t)
+    return total
+
+
+def perm_pairs_setup_kernel[tpb: Int](
+    stats: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    n_in: Int32,
+):
+    """One block: stats = the two means, sqrt(sxx syy) and the OBSERVED correlation."""
+    if Int(block_idx.x) != 0:
+        return
+    var n = Int(n_in)
+    var mx = _block_broadcast[tpb](_mean_of_sum(_pair_sum[tpb, 0](x, y, n, Float32(0.0), Float32(0.0)), n))
+    var my = _block_broadcast[tpb](_mean_of_sum(_pair_sum[tpb, 1](x, y, n, Float32(0.0), Float32(0.0)), n))
+    var sxx = _pair_sum[tpb, 2](x, y, n, mx, my)
+    var syy = _pair_sum[tpb, 3](x, y, n, mx, my)
+    var sxy = _pair_sum[tpb, 4](x, y, n, mx, my)
+    if Int(thread_idx.x) == 0:
+        var scale = ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))
+        stats.unsafe_store(0, mx)
+        stats.unsafe_store(1, my)
+        stats.unsafe_store(2, scale)
+        stats.unsafe_store(3, canonicalize_nan(pair_correlation(sxy, scale)))
+
+
+def perm_pairings_kernel[tpb: Int, exact: Bool](
+    null_dist: MutPointer[Float32, MutAnyOrigin],
+    x: MutPointer[Float32, MutAnyOrigin],
+    y: MutPointer[Float32, MutAnyOrigin],
+    stats: MutPointer[Float32, MutAnyOrigin],
+    lo_bits: Int32,
+    hi_bits: Int32,
+    r_first_in: Int32,
+    n_replicates_in: Int32,
+    n_in: Int32,
+):
+    """`permutation_type='pairings'` with `pearson` (lane w777), ONE BLOCK PER
+    REPLICATE: null[r] is the correlation of x with y in pairing r's order
+    (`pair_partner`; `exact`: `exact_pairing_map`, thread 0's words). The
+    means and the scale are the observed sample's (`perm_pairs_setup_kernel`):
+    an order changes neither, so only the cross product is summed, the pinned
+    tree over the first sample's positions."""
+    comptime lanes = PINNED_SUM_W // tpb
+    var rr = Int(block_idx.x)
+    if rr >= Int(n_replicates_in):
+        return
+    var tid = Int(thread_idx.x)
+    var n = Int(n_in)
+    var r = Int(r_first_in) + rr
+    var key = key_join(lo_bits, hi_bits)
+    var half = rs_permutation_half(UInt64(n))
+    var words = stack_allocation[3 * EXACT_PAIR_MAX, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
+    comptime if exact:
+        if tid == 0:
+            exact_pairing_map(words, r, n)
+        barrier()
+    var mx = stats.unsafe_load(0)
+    var my = stats.unsafe_load(1)
+    var sxy = Float32(0.0)
+    for c in range(chunk_count(n)):
+        var v = SIMD[DType.float32, lanes](0.0)
+        comptime for lane in range(lanes):
+            var i = c * PINNED_SUM_W + tid + lane * tpb
+            if i < n:
+                var at: Int
+                comptime if exact:
+                    at = Int(words[i])
+                else:
+                    at = pair_partner(key, r, n, half, i)
+                v[lane] = ftz(identical_mul(ftz(ftz(x.unsafe_load(i)) - mx), ftz(ftz(y.unsafe_load(at)) - my)))
+        var t = virtual_block_sum[tpb](v)
+        if tid == 0:
+            sxy = ftz(sxy + t)
+    if tid == 0:
+        null_dist.unsafe_store(rr, canonicalize_nan(pair_correlation(sxy, stats.unsafe_load(2))))
+
+
 @always_inline
 def _perm_split_value[
     stat: Int, tpb: Int, src: Int, key_mask: UInt64, wo: MutOrigin
@@ -1200,7 +1533,15 @@ def _perm_split_value[
     the two means' flushed difference, `mean` the first group's mean, `std`
     the two-pass ddof=1 spread of the first group. Every thread of the block
     calls it (the trees are block-wide); only thread 0's value is meaningful.
-    The words are the same as each kernel's old phase 3, so nothing moves."""
+    The words are the same as each kernel's old phase 3, so nothing moves.
+
+    The order statistics (lane w777: `quantile` and `trimmed_mean` of the
+    first group) read the pool in its ONE sorted order instead,
+    `_perm_order_value`."""
+    comptime if stat == STAT_QUANTILE or stat == STAT_TRIMMED_MEAN:
+        return _perm_order_value[stat, tpb, src, key_mask](
+            pooled, words, n_pooled, n_x, key, r, kstar, jstar, s, x_minor
+        )
     comptime lanes = PINNED_SUM_W // tpb
     var tid = Int(thread_idx.x)
     var n_y = n_pooled - n_x
@@ -1300,8 +1641,8 @@ def perm_select_stat_kernel[
     from (`_perm_member`); the fold is `_perm_split_value` for both.
     """
     comptime assert (
-        stat == STAT_MEAN or stat == STAT_STD or stat == STAT_DIFF_MEANS
-    ), "perm_select_stat_kernel: mean, std and diff_means are the implemented arms"
+        stat != STAT_PEARSON
+    ), "perm_select_stat_kernel: pearson is of pairs, perm_pairings_kernel's"
     comptime assert PERM_SELECT_BUCKETS % tpb == 0, "tpb must divide 256"
     comptime assert EXACT_MINOR_MAX <= PERM_SELECT_BUCKETS, "the exact partition's words live in hist"
     comptime per = PERM_SELECT_BUCKETS // tpb

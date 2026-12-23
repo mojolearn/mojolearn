@@ -1,0 +1,13 @@
+diff --git a/resample/resample_statistics.mojo b/resample/resample_statistics.mojo
+--- a/resample/resample_statistics.mojo
++++ b/resample/resample_statistics.mojo
+@@ -670,7 +670,8 @@
+     _order_at(words, n, k // orders, n, first)
+     _order_at(words, 2 * n, k % orders, n, first)
+     for i in range(n):  # small-loop(at most EXACT_PAIR_MAX positions)
+-        words[Int(words[n + i])] = words[2 * n + i]
++        # SABOTAGE w777-pairings-second-order (lane w777): the second sample keeps its order
++        words[Int(words[n + i])] = Int32(i)
+
+
+ @always_inline
