@@ -309,6 +309,7 @@ from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_FIT
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # a leaf
+from core.member_notice_code_ica_small import MEMBER_NOTICE_ICA_SMALL_VALUES  # a leaf
 from core.sparse_result import dense_f32_result_take
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
@@ -638,6 +639,9 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     # LatentDirichletAllocation or MDS kept (core/member_history.mojo), MEMBER_BLOCK_HISTORY, the last saved block
     # when kept; cleared with the fitted words (`clear`: every fit and every load starts without one).
     var history: FitHistory
+    # FastICA's last fit raised an eigenvalue of the 'eigh' whitening to its floor (audit w768a; `_export_notices`);
+    # False for every other kind and after a load.
+    var ica_floored: Bool
 
     def __init__(out self):
         self.words = List[Float64]()
@@ -663,6 +667,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.drawn = List[UInt8]()
         self.drawn_rows = -1
         self.history = FitHistory()
+        self.ica_floored = False
 
     def kind(self) -> Int:
         return Int(self.words[0])
@@ -688,6 +693,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.drawn = List[UInt8]()
         self.drawn_rows = -1
         self.history.clear()
+        self.ica_floored = False
 
 
 # THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
@@ -695,7 +701,8 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
 # word). The pool route's call counted in flight (THE REFIT RELEASE) stays one step under the lookup's lock through
 # `hold` (`_lookup_pinned`); the store's other lock steps (`_release_or_owe`, `_publish_handle`, `_unpin`, the kept
 # pseudo-inverse, the manifold keeps) take the same word through `lock_word()`. FREE's device handles are freed from
-# the state the release returns, after the unlock (as before). V11 / 11 (audit w743a): slot drawn / drawn_rows
+# the state the release returns, after the unlock (as before). V12 / 12 (audit w768a): slot ica_floored. V11 / 11
+# (audit w743a): slot drawn / drawn_rows
 # (BernoulliRBM gibbs' answer). V10 / 10 (lane w530-t11b): slot history (store_history
 # of NMF, FastICA, LatentDirichletAllocation and MDS). V9 / 9 (lane w520-s3): slot mb_a / mb_b / mb_counter
 # (MiniBatchDictionaryLearning's inner statistics for partial_fit). V8 / 8: slot als_rows (the ALS batch answer's rows).
@@ -703,7 +710,7 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
 # to the store's cell; the store became MemberStoreTable[XDecompMemberSlot]). V6: slot als_ids / als_scores /
 # als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
 # users / release_owed (lane FZ).
-comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV11", 11, "XDecomp", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV12", 12, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -1360,11 +1367,12 @@ def _holds_fit_output(call: _Call) -> Bool:
 
 
 def _export_notices(slot: _Slot, call: _Call):
-    """MEMBER_BLOCK_NOTICES by name (core/member_notices.mojo): the family's two notices, read from the words a fit keeps
-    anyway (none after an import or a partial_fit, which ran no fit), in scikit-learn's order: an NMF fit by the
-    multiplicative update from init='nndsvd', and an NMF or MiniBatchNMF fit that max_iter ended with tol > 0 (its
-    ConvergenceWarning). rows 0: none, for every other kind too. `loop_ms` holds the triples until the state's next
-    export of it, fit, import or free."""
+    """MEMBER_BLOCK_NOTICES by name (core/member_notices.mojo): the family's notices, read from the words a fit keeps
+    (none after an import or a partial_fit, which ran no fit), in scikit-learn's order: an NMF fit by the
+    multiplicative update from init='nndsvd', an NMF or MiniBatchNMF fit that max_iter ended with tol > 0 (its
+    ConvergenceWarning), and a FastICA fit whose 'eigh' whitening raised an eigenvalue to its floor (`ica_floored`).
+    rows 0: none, for every other kind too. `loop_ms` holds the triples until the state's next export of it, fit,
+    import or free."""
     var words = List[Float64]()
     if slot[].looped and _is_nmf(slot[].kind()):
         if (slot[].kind() == XDECOMP_KIND_NMF and slot[].words[3] == 1.0
@@ -1372,6 +1380,8 @@ def _export_notices(slot: _Slot, call: _Call):
             member_notice_add(words, MEMBER_NOTICE_NMF_NNDSVD_ZEROS)
         if slot[].words[6] > 0.0 and slot[].scalars[2] == Float64(Int(slot[].words[5])):
             member_notice_add(words, MEMBER_NOTICE_MAX_ITER_REACHED, slot[].scalars[2])
+    if slot[].ica_floored:
+        member_notice_add(words, MEMBER_NOTICE_ICA_SMALL_VALUES)
     var rows = len(words) // MEMBER_NOTICE_WORDS
     slot[].loop_ms = words^
     call[].dst = MemberMatrix(Int(slot[].loop_ms.unsafe_ptr()), rows, MEMBER_NOTICE_WORDS, MEMBER_F64)
@@ -1876,6 +1886,8 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     # the fixed-point loop's nanoseconds (the door's `fit_loop_`; the solver times its loop either way, the word
     # only receives it): scalars word 5
     var loop_ns = List[Int](length=1, fill=0)
+    # 1 when the 'eigh' whitening raised an eigenvalue to its floor (audit w768a)
+    var floored = List[Int](length=1, fill=0)
     # store_history (lane w530-t11b): the FIT option word 0, read once per fit; one row [lim] a fixed-point
     # iteration (parallel: max_iter rows; deflation: max_iter per component, each closed by end_group)
     var deflation = Int(slot[].words[3]) != 0
@@ -1887,8 +1899,10 @@ def _fit_ica_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
         sources if project else spare,
         n, d, nc, code, Int(slot[].words[8]), Int(slot[].words[3]), Int(slot[].words[4]),
         Int(slot[].words[6]), project, slot[].words[5], slot[].words[7], Int(loop_ns.unsafe_ptr()), _pool_of(held),
-        _address(slot, 4), history, Int(fit_option(call, _ICA_FIT_OPTION_WHITEN_SOLVER)))
+        _address(slot, 4), history, Int(fit_option(call, _ICA_FIT_OPTION_WHITEN_SOLVER)),
+        Int(floored.unsafe_ptr()))
     var iterations = ica_fit_call(call[].route.entry, request)
+    slot[].ica_floored = floored[0] != 0
     if history != 0:
         slot[].history.finish_groups(0)  # deflation: the component column (0-based); parallel: no groups, no column
     slot[].count = nc

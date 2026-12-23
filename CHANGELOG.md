@@ -34,7 +34,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`FastICA` and `decomposition.fastica`: `whiten_solver='svd'` whitens by the singular value decomposition of the
   data**, and `'eigh'`, the default, by the eigenvalue problem these fits have always solved (scikit-learn's default
   word is `'svd'`). A call that does not name the solver is unchanged; one that names `'svd'` used to get the
-  eigenvalue problem. Any other text is refused (every text used to be accepted).
+  eigenvalue problem. Any other text is refused (every text used to be accepted). `'eigh'` warns, as scikit-learn
+  does, when it raises an eigenvalue near 0 to its floor; `'svd'` refuses a kept component whose singular value is 0.
+- **`Ridge` and `ridge_regression`: `solver` runs the solver it names.** `'svd'`, `'lsqr'` and `'sparse_cg'` are new
+  and run their own algorithms; `'sag'` and `'saga'` are refused (`ridge_regression(solver='sag')` used to run the
+  closed form). `solver_` says `'cholesky'` for every `'auto'` fit that ran it. The default `'auto'` is unchanged.
+- **`LocallyLinearEmbedding(eigen_solver='arpack')`** runs a shift-invert Lanczos iteration with `tol` and `max_iter`.
+- **Wavelet transforms: the extension modes `'smooth'`, `'antireflect'` and `'periodization'`** (and their short names)
+  in `signal.dwt`, `idwt`, `wavedec`, `waverec` and `WaveletPacket`.
+- **`linalg`: SciPy's LAPACK driver words are accepted** in `eigh`, `eigvalsh`, `svd`, `null_space`, the tridiagonal
+  eigenvalue functions and `lstsq` where they name the same decomposition: every driver word gives the same
+  decomposition by one method here. `lstsq(lapack_driver='gelsy')` and the generalized drivers `'gv'`, `'gvd'` and
+  `'gvx'` of `eigh` are refused.
 - **`optimize.least_squares` and `curve_fit` read the data on the GPU in a GPU installation**: the residuals and
   the exact Jacobian are computed one data point a thread, and the trust-region steps work on a small triangle of
   the parameters' size. Their results change in the last bits. A program whose residuals are not one expression a

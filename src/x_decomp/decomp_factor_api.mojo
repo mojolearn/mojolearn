@@ -52,6 +52,7 @@ struct ICAFitRequest(Copyable, Movable):
     var history: Int       # 0, or the member's core FitHistory (store_history; lane w530-t11b): one row [lim] each
                            # fixed-point iteration (deflation: per component, closed by end_group)
     var whiten_solver: Int  # 0 'eigh' (the eigenproblem of X^T X), 1 'svd' (of X itself); read only when whitening
+    var floored: Int       # 0, or one int64 receiving 1 when 'eigh' raised an eigenvalue to its floor (audit w768a)
 
 
 @fieldwise_init
@@ -177,8 +178,8 @@ struct RPProjectRequest(Copyable, Movable):
 
 def ica_fit_call(entry: EntryRef, r: ICAFitRequest) raises -> Int:
     """FastICA fit / fit_transform; returns n_iter_."""
-    var a: Array[Int, 10] = [r.source, r.w_init, r.components, r.mixing, r.whitening, r.mean, r.sources, r.loop_out,
-        r.unmixing, r.history]
+    var a: Array[Int, 11] = [r.source, r.w_init, r.components, r.mixing, r.whitening, r.mean, r.sources, r.loop_out,
+        r.unmixing, r.history, r.floored]
     var p: Array[Int, 11] = [r.rows, r.features, r.count, r.whiten, r.seed, r.algorithm, r.fun, r.max_iter,
         Int(r.project), r.whiten_solver, r.source_pool]
     var f: Array[Float64, 2] = [r.alpha, r.tol]

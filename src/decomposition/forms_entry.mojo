@@ -637,6 +637,11 @@ def _op_fastica(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) rai
             fields.append(_none(String("X_mean")))
     if q[_I + 10] != 0:
         form.attribute(String("n_iter_"), String("n_iter"), fields)
+    # FastICA's warning of small eigenvalues under 'eigh' (audit w768a), as scikit-learn's function raises its class's
+    var texts = List[String]()
+    var categories = List[Int]()
+    form.notices(texts, categories)
+    result_notices_append(fields, texts, categories)
 
 
 def _op_fast_mcd(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultArray]) raises:
