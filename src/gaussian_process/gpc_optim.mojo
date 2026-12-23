@@ -120,13 +120,18 @@ def gpc_optimize_device(
     var stop_word = dsi.create_sub_buffer[DType.int32](GP_OPT_SI_STOP, 1)
     var out_values = dout.create_sub_buffer[DType.float32](nt, nt)
     var eval_cap = GP_OPT_MAX_ITER * (GP_OPT_MAX_LS + 1) + 2
+    # the kernel's two tables, one pair of buffers for every problem (audit w761: a pair, a list and two waits a problem)
+    var scales = _length_scale_table(kernel)
+    var dpar = _upload(ctx, kernel.params)
+    var dls = _upload(ctx, scales)
     for c in range(len(columns)):  # driver-loop: over the binary problems (model structure)
         var target = gpc_ovr_targets(codes, n, columns[c])
         gpc_validate_labels(target, n)
         var dy = _upload(ctx, target)
-        # the kernel as given: the last problem's optimizer wrote its own values into the tables
-        var dpar = _upload(ctx, kernel.params)
-        var dls = _upload(ctx, _length_scale_table(kernel))
+        if c > 0:
+            # the kernel as given: the last problem's optimizer wrote its own values into the tables
+            ctx.enqueue_copy(dst_buf=dpar, src_ptr=kernel.params.unsafe_ptr())
+            ctx.enqueue_copy(dst_buf=dls, src_ptr=scales.unsafe_ptr())
         enqueue_fill(ctx, dst, Float32(0.0))
         var found = False  # a mode the next search may start from
         for run in range(1 + n_restarts):  # driver-loop: over optimizer restarts (model structure)
@@ -164,8 +169,9 @@ def gpc_optimize_device(
         ctx.enqueue_copy(dst_ptr=values.unsafe_ptr() + c * nt, src_buf=out_values)
         ctx.synchronize()
         _ = dy^
-        _ = dpar^
-        _ = dls^
+    _ = dpar^
+    _ = dls^
+    _ = len(scales)  # read by the queued copies: named past the last problem's wait
     _ = htmap^
     _ = hstop^
     _ = stop_word^
