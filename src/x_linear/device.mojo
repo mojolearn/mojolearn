@@ -19,6 +19,7 @@ before it returns; the context stays.
 """
 from core.classical_fast_nvamd import CF_SGDOC_FAST_TAIL, CF_XL_LARS_FAST_GRAM, CF_RIDGE_GRAM, CF_ENETCV_GRID, CF_XLINEAR_GRAM_ROUTES, CF_C1_FAST_APPLE
 from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_store_into  # lane w708c: a decision left in the slot its caller names
 from max.gpu import block_idx, block_dim, thread_idx, MAX_THREADS_PER_BLOCK_METADATA
 from std.utils import StaticTuple
 from max.gpu.primitives.warp import shuffle_idx, shuffle_xor
@@ -204,20 +205,21 @@ def lars_jitter_kernel(y: FP, n: Int32, jitter: Float32, seed: UInt32):
 
 def _ridge_device(
     var ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int,
-    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP,
+    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP, kept: Int = 0,
 ) raises:
     """Ridge on the grid (x_linear/ridge_grid.mojo), then the float-float
-    refit when the float32 factor was not trusted (status 1)."""
+    refit when the float32 factor was not trusted (status 1). `kept` (lane
+    w708c; 0: none): XL_OP_FIT's fourth address, `ridge_fit_grid`."""
     var dx = ctx.enqueue_create_buffer[DType.float32](max(n_x, 1))
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X as before, or a fold slot
-    ridge_resident(ctx^, dx, n_x, y, n_y, n, d, ip, fp, n_out, res)
+    ridge_resident(ctx^, dx, n_x, y, n_y, n, d, ip, fp, n_out, res, kept)
     _ = dx^
 
 
 def ridge_resident(
     var ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], n_x_test: Int, y: FP, n_y: Int, n: Int, d: Int,
-    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP,
+    ip: List[Int32], fp: List[Float32], n_out: Int, res: FP, kept: Int = 0,
 ) raises:
     """`_ridge_device` over an X already on `ctx` (`dx`, n x d C order): the
     host upload's entry above, and the cross-validation fold entry
@@ -256,7 +258,7 @@ def ridge_resident(
     if len(ip) > RIDGE_IP_PER_TARGET and ip[RIDGE_IP_PER_TARGET] != 0:
         ridge_fit_grid[True](ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res)
     else:
-        ridge_fit_grid[False](ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res)
+        ridge_fit_grid[False](ctx.copy(), dxp, dyp, n, d, ip, fp, n_out, res, kept)
     # lane/neural-pass93: the float-float refit on the grid
     var t_n = Int(ip[0])
     var a_n = Int(ip[2])
@@ -6981,13 +6983,40 @@ def decision_codes_device(
             dout.unsafe_ptr(), Int32(n), Int32(k), Int32(strict), Int32(below), Int32(above), dc.unsafe_ptr(),
             grid_dim=(n + 127) // 128, block_dim=128,
         )
-        ctx.enqueue_copy(dst_ptr=codes, src_buf=dc.create_sub_buffer[DType.int32](0, n))
+        if Int(codes) < 0:  # (lane w708c) the codes stay in the slot the word names (THE FOLD X WORD)
+            fold_x_store_into(ctx, Int(codes), dc.create_sub_buffer[DType.float32](0, n), n)
+        else:
+            ctx.enqueue_copy(dst_ptr=codes, src_buf=dc.create_sub_buffer[DType.int32](0, n))
     _decision_status_home(ctx, dstat, status)
     ctx.synchronize()
     _ = dstat^
     _ = dx^
     _ = dwb^
     _ = dout^
+    _ = dc^
+    _ = ctx^
+
+
+def block_codes_device(s: FP, n: Int, k: Int, strict: Int, below: Int, above: Int, codes: IP) raises:
+    """XL_OP_BLOCK_CODES (lane w708c): `decision_codes_device`'s second half over a decision block s (n x k) the caller
+    holds: s (host words, or a fold X word) up, each row's code (`decision_code_row`), the n int32 codes home, or into
+    the slot a negative `codes` word names."""
+    if n < 1:
+        return
+    var ctx = linear_ctx()
+    var ds = ctx.enqueue_create_buffer[DType.float32](n * k)
+    var dc = ctx.enqueue_create_buffer[DType.int32](n)
+    fold_x_fill(ctx, ds, Int(s), n * k)
+    ctx.enqueue_function[decision_codes_kernel](
+        ds.unsafe_ptr(), Int32(n), Int32(k), Int32(strict), Int32(below), Int32(above), dc.unsafe_ptr(),
+        grid_dim=(n + 127) // 128, block_dim=128,
+    )
+    if Int(codes) < 0:
+        fold_x_store_into(ctx, Int(codes), dc.create_sub_buffer[DType.float32](0, n), n)
+    else:
+        ctx.enqueue_copy(dst_ptr=codes, src_buf=dc)
+    ctx.synchronize()
+    _ = ds^
     _ = dc^
     _ = ctx^
 
@@ -7154,7 +7183,10 @@ def decision_device(x: FP, wb: FP, n: Int, d: Int, k: Int, link: Int, res: FP, s
             dx.unsafe_ptr(), dwb.unsafe_ptr(), Int32(n), Int32(d), Int32(k), Int32(link), dout.unsafe_ptr(),
             grid_dim=(total + 127) // 128, block_dim=128,
         )
-        ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+        if Int(res) < 0:  # (lane w708c) the block stays in the slot the word names (THE FOLD X WORD)
+            fold_x_store_into(ctx, Int(res), dout, total)
+        else:
+            ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
     _decision_status_home(ctx, dstat, status)
     ctx.synchronize()
     _ = dstat^
