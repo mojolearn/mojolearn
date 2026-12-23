@@ -1,5 +1,5 @@
 function varargout = std(varargin)
-%STD  Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+%STD  Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.
 %   [result] = mojolearn.stats.norm.std(loc, scale, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     loc: an array (F64/F32), optional.

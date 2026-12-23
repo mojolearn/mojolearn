@@ -14120,7 +14120,7 @@ var(; loc = nothing, scale = nothing, device = Mojolearn._UNSET, kwargs...) = Mo
 """
     std(; loc, scale, device, kwargs...)
 
-Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.
 
 - `loc`: an array (F64/F32), optional.
 - `scale`: an array (F64/F32), optional.

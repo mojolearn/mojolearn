@@ -49905,7 +49905,7 @@ pub mod stats {
 
         static F_VAR: FunctionCell = FunctionCell::new(c"stats.norm.var");
 
-        /// Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+        /// Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.
         ///
         /// Its outputs: `result` (data). Optional arguments through [`Std`].
         pub fn std<'a>() -> Std<'a> {

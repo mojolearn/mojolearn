@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 804
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1093674010747869261LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 320608823371603074LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -10115,7 +10115,7 @@
  */
 
 #define MOJOLEARN_FN_STATS_NORM_STD "stats.norm.std"
-/* stats.norm.std: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+/* stats.norm.std: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.
  *   devices cpu, gpu, modes identical, fast
  *   array  loc                  data       F64/F32 [...] (optional)
  *   array  scale                data       F64/F32 [...] (optional)

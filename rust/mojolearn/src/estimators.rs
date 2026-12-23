@@ -33,7 +33,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1093674010747869261;
+pub const SCHEMA_HASH: i64 = 320608823371603074;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -21607,7 +21607,7 @@ impl Sequential {
         Ok(())
     }
 
-    /// The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on batch statistics), or in inference mode after `eval()`, in the model's dtype; no parameter changes. A model whose layers hold no parameters (activations, pools, padding) runs as it is made, without a fit.
+    /// The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on batch statistics), or in inference mode after `eval()`, in the model's dtype; no parameter changes. A model whose layers hold no parameters (activations, pools, padding) runs as it is made, without a fit, and a model without layers answers its input, each sample as one row.
     ///
     /// Its arrays (through [`Options::array`]):
     /// - `X`: The batch's inputs, (n_samples, ...) in the model's input layout.

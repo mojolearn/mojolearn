@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 1093674010747869261
+const schemaHash int64 = 320608823371603074
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -39642,7 +39642,7 @@ var sequentialForwardMethod = &methodInfo{name: "forward", op: opTransform, fitO
 // Forward: The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on
 // batch statistics), or in inference mode after `eval()`, in the model's dtype; no parameter
 // changes. A model whose layers hold no parameters (activations, pools, padding) runs as it is
-// made, without a fit.
+// made, without a fit, and a model without layers answers its input, each sample as one row.
 //
 // Arrays:
 //   - X: The batch's inputs, (n_samples, ...) in the model's input layout.

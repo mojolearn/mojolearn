@@ -1,4 +1,4 @@
-MOJOLEARN-VERIFY-DATA 2 table evidence 1093674010747869261 41f77f2a38663ccf75674c8e11bad106ff25c8789071a1fda41204c63aafcb0c
+MOJOLEARN-VERIFY-DATA 2 table evidence 320608823371603074 844c931c397a002127e63fd0570dcc9dea98a6d785b270bb0e6fae90e833a5a2
 unit 8
 evidence
 layout 10
@@ -235,9 +235,9 @@ i4282355162;s15:stats.norm.meani1;s0:i0;i0;i0;i11;s3:loci1;i1;i2;i1;i1;t289;i11;
 row 254
 0
 i4282355162;s14:stats.norm.vari1;s0:i0;i0;i0;i11;s3:loci1;i0;i1;i0;h8:000000000000f03fi11;s5:scalei1;i0;i1;i0;h8:0000000000000040i44;s6:resulti45;i33;i46;i1;i43;d4;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
-row 230
+row 229
 0
-i4282355162;s14:stats.norm.stdi1;s0:i0;i0;i0;i11;s5:scalei1;i1;i2;i1;i1;t325;i44;s6:resulti45;i33;i46;i2;i43;d2;i43;x7ff8000000000000i47;d0;i48;s0:i49;i-1;i50;i1;i51;i2;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
+i4282355162;s14:stats.norm.stdi1;s0:i0;i0;i0;i11;s5:scalei1;i1;i2;i1;i1;t325;i44;s6:resulti45;i33;i46;i2;i43;d2;i43;x7ff8000000000000i47;d0;i48;s0:i49;i-1;i50;i1;i51;i2;i44;s6:resulti45;i0;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.
 row 257
 0
 i4282355162;s17:stats.norm.mediani1;s0:i0;i0;i0;i11;s3:loci1;i0;i1;i0;h8:000000000000f03fi11;s5:scalei1;i0;i1;i0;h8:0000000000000040i44;s6:resulti45;i33;i46;i1;i43;d1;i47;d0;i48;s0:i49;i-1;i50;i0;i44;s6:resulti45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;.

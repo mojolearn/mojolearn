@@ -22,7 +22,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1093674010747869261LL;
+inline constexpr std::int64_t schema_hash = 320608823371603074LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -13860,7 +13860,7 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"self"}, keywords);
         return *this;
     }
-    /// The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on batch statistics), or in inference mode after `eval()`, in the model's dtype; no parameter changes. A model whose layers hold no parameters (activations, pools, padding) runs as it is made, without a fit.
+    /// The raw outputs of the last layer for `X` in training mode (dropout on, batch norms on batch statistics), or in inference mode after `eval()`, in the model's dtype; no parameter changes. A model whose layers hold no parameters (activations, pools, padding) runs as it is made, without a fit, and a model without layers answers its input, each sample as one row.
     /// Arrays:
     /// - X: The batch's inputs, (n_samples, ...) in the model's input layout.
     /// - lengths: Each sample's number of valid steps, (n_samples,); left out, every step is valid.

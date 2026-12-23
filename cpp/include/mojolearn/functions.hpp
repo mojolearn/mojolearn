@@ -17,7 +17,7 @@
 #include "mojolearn.hpp"
 #include "estimators.hpp"
 
-static_assert(1093674010747869261LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(320608823371603074LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -18904,7 +18904,7 @@ struct std_params {
     detail::Pack pack() const { return detail::pack_fields<std_params>(*this, false, {{"device", &std_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
-/// Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+/// Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.
 /// Python: std(loc=None, scale=None, *, device=None). Returns the array result (F64 [...]).
 inline AnyArray std(const Input &loc = Input(), const Input &scale = Input(), const std_params &params = std_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("stats.norm.std");  // found once per process

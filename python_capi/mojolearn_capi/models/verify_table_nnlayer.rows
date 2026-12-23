@@ -1,10 +1,10 @@
-MOJOLEARN-VERIFY-DATA 2 table nnlayer 1093674010747869261 a038cfc2e9c3766f047992b02235d54a7faf20b57c6b3812a5e74e212be02c6e
+MOJOLEARN-VERIFY-DATA 2 table nnlayer 320608823371603074 3dfb7acb37e6b112c40f8aa5028c20b7b0c71d3d299620356865d156dece834b
 unit 7
 nnlayer
 layout 10
 4282355162
 lanes 3
-525
+526
 reach 11141
 AFNO2D
 Adadelta
@@ -2259,6 +2259,9 @@ i4282355162;s42:identity.sequential-wide-proba.nll-float64i0;s0:i0;i0;i0;i14;s10
 row 831
 0
 i4282355162;s42:identity.sequential-refusals.no-parametersi0;s0:i0;i0;i0;i14;s10:Sequential.i12;t962;i13;s0:i22;s0:i17;t746;.i22;s0:i17;s3:SGDi2;s2:lri3;i1;x3fe0000000000000.i22;s9:configurei1;i0;i5;s4:lossi6;i0;i5;t756;i6;i1;.i22;s4:relui1;i0;.i22;s3:fiti30;t28259;i1;i0;i2;s6:epochsi3;i0;i1;i2;t716;i3;i0;i2;i2;t2324;i3;i2;i0;i7;s1:Xi0;i2;i2;i2;i1;i1;t3186;i7;s1:yi0;i2;i2;i2;i1;i1;t3186;.i22;s9:configurei30;t28318;i1;i0;i5;s4:lossi6;i0;i5;t756;i6;i1;.i22;s7:forwardi1;i0;i7;s1:Xi0;i2;i1;i3;i1;i1;t28392;.i22;s7:forwardi1;i0;i7;s1:Xi0;i2;i2;i2;i1;i1;t28420;i8;i1;i10;i1;.i23;i7;i44;s0:i45;i2;i46;i4;i43;d2;i43;d0;i43;d0;i43;d3;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:outputi45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i2;i51;i-1;i51;i-1;i44;s6:outputi45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i2;i51;i-1;i51;i-1;i52;i-1;i52;i6;i52;i7;.
+row 324
+0
+i4282355162;s38:identity.sequential-refusals.no-layersi0;s0:i0;i0;i0;i12;t962;i13;s0:i22;s7:forwardi7;s1:Xi0;i2;i2;i2;i1;i1;t28420;i8;i1;i10;i1;.i23;i0;i44;s0:i45;i2;i46;i4;i43;d2;i43;d-1;i43;d-4;i43;d3;i47;d0;i48;s0:i49;i-1;i50;i-1;i44;s6:outputi45;i32;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i2;i51;i-1;i51;i-1;i52;i-1;i52;i0;.
 row 787
 0
 i4282355162;s46:identity.sequential-state-dict.self-round-tripi0;s0:i0;i0;i0;i14;s10:Sequentiali1;t2489;i2;i7;i2;i3;i2;.i12;t962;i13;s0:i22;s6:lineari1;i0;i2;t730;i3;i0;i4;.i22;s12:batch_norm1di1;i0;i2;t72;i3;i0;i3;.i22;s4:lstmi1;i0;i2;t392;i3;i0;i4;i2;t2447;i3;i2;i1;.i22;s19:multihead_attentioni1;i0;i2;t4893;i3;i0;i4;i2;t4905;i3;i0;i2;i2;t2447;i3;i2;i1;.i22;s7:flatteni1;i0;.i22;s6:lineari1;i0;i2;t730;i3;i0;i1;.i22;s10:state_dicti14;i1;i1;i0;.i22;s15:load_state_dicti25;i1;i1;i0;i7;t22206;i-8;i0;i1;i0;h0:i12;i6;i13;s1:*.i22;s7:predicti1;i0;i7;s1:Xi0;i3;i2;i3;i2;i1;i1;t28456;i8;i1;i10;i1;.i23;i8;i44;t17141;i45;i16;i46;i0;i47;d0;i48;s0:i49;i5;i50;i-1;i44;t17157;i45;i16;i46;i0;i47;d0;i48;s0:i49;i5;i50;i-1;i44;s0:i45;i64;i46;i0;i47;d0;i48;s0:i49;i-1;i50;i-1;i52;i7;i52;i7;i52;i8;.

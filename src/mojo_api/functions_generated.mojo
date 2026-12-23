@@ -1574,7 +1574,7 @@ comptime FN_STATS_NORM_LOGPDF = "stats.norm.logpdf"
 comptime FN_STATS_NORM_MEAN = "stats.norm.mean"
 #: Variance of the normal distribution, as scipy.stats.norm.var(loc=0, scale=1): scale squared, elementwise over the broadcast of loc and scale. Example: stats.norm.var(1.0, 2.0) is 4.0.
 comptime FN_STATS_NORM_VAR = "stats.norm.var"
-#: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+#: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.
 comptime FN_STATS_NORM_STD = "stats.norm.std"
 #: Median of the normal distribution, as scipy.stats.norm.median(loc=0, scale=1): ppf(0.5), which is loc. Example: stats.norm.median(1.0, 2.0) is 1.0.
 comptime FN_STATS_NORM_MEDIAN = "stats.norm.median"

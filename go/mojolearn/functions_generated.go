@@ -20754,7 +20754,7 @@ func StatsNormVarDeviceNone() Option { return With("device", None()) }
 
 var fnStatsNormStd = &function{path: "stats.norm.std"}
 
-// StatsNormStd is stats.norm.std: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.
+// StatsNormStd is stats.norm.std: Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.
 // Its arrays: loc (F64/F32, nil: not given); scale (F64/F32, nil: not given).
 // Its options: StatsNormStdDevice.
 // It returns the function's outputs by name: result (data).
