@@ -34,6 +34,7 @@ from ensemble.meta_admit import MetaNested
 # ---- the E1 kind lanes' imports (W1 / W2 add one line per core/meta_admit_<x>.mojo; wave 1 wired by lane p3-e0b,
 #      the owner of this file, from the four lanes' WIRING LINES)
 from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote, meta_vote_renews, meta_vote_renew
+from ensemble.meta_admit_vote import meta_multi_label_one  # lane w708c
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from model_selection.meta_admit_search import (
     meta_admit_search_serves, meta_admit_search, meta_search_renews, meta_search_renew, meta_search_attribute,
@@ -280,6 +281,7 @@ def meta_carrier_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, row
                 meta_plan_release(minted_handles[h])
             raise error^
         meta_state_output_plans(entry[].state, plans^, masks^)
+        meta_multi_label_one(entry[].state, own, classes)  # (lane w708c) on the outputs' own search plans
         return own^
     if meta_vote_renews(entry[].plan):
         # the carrier's own fit-time admission on the new state (folds, a SPLIT cv, a LabelPropagation base's marker,

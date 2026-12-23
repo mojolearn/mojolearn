@@ -105,7 +105,9 @@ from ensemble.ensemble_member import (
     META_MULTI_HOST_DECODE,
     meta_plan_split, meta_state_folds, meta_state_split, meta_state_base_word, meta_plan_refused_first,
     meta_state_nested_cw,  # nested-meta AUDIT H
+    meta_state_label_one,  # lane w708c
 )
+from core.member_label_one import member_label_one_word, member_labels_one
 from cluster.xneighbors_kinds import XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING, LP_MARKER_WORD  # untangle-series-stats: the words' leaf
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_I64
 from core.member_labels import MemberLabels, MEMBER_CLASSES_LABELS
@@ -629,6 +631,7 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
         if y.given() and (labelled or y.cols > 1):
             meta_admit_encode_outputs(y, record.name, fit)
         _nested_cw_renew(entry, y, classes, labelled, fit, True)  # nested-meta AUDIT H: one compare without a dict
+        meta_multi_label_one(entry[].state, fit, classes)
         return fit^
     ref e = schema_estimator_ref(record.index)[]
     if len(record.fold_test_ends) > 0:
@@ -665,6 +668,18 @@ def meta_vote_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: 
     if kind == META_CALIBRATED:
         _nested_cw_renew(entry, y, classes, labelled, fit, False)  # nested-meta AUDIT H: one scan without a dict
     return fit^
+
+
+def meta_multi_label_one(state: Int, fit: MetaAdmitFit, classes: Int) raises:
+    """Each output's label 1 to a MultiOutputClassifier's nested RidgeClassifierCV with a `scoring` (lane w708c;
+    core/member_label_one.mojo, ensemble/ensemble_member.mojo `meta_state_label_one`): `fit`'s encoded labels, or the
+    code 1 of a fit on class codes. A scan of each output's classes, once per fit."""
+    var words = List[Float64](capacity=max(len(fit.labels), 1))
+    for j in range(len(fit.labels)):  # small-loop(the outputs)
+        words.append(member_label_one_word(fit.labels[j]))
+    if len(words) == 0:
+        words.append(member_labels_one(fit.labels, classes))
+    meta_state_label_one(state, words)
 
 
 def _nested_cw_renew(entry: MemberStatePtr, y: MemberMatrix, classes: Int, labelled: Bool, mut fit: MetaAdmitFit,

@@ -294,6 +294,8 @@ from core.member_plan_cw import member_plan_cw_codes  # lane nested-meta P3 b (t
 from core.member_plan_cw import (  # nested-meta AUDIT C / H: the per-fit tables, one body in core
     member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow,
 )
+# lane w708c: the label 1 of a nested RidgeClassifierCV's `scoring`
+from core.member_label_one import member_plan_label_one, member_plan_label_one_set, member_plan_label_one_narrow
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
@@ -388,6 +390,8 @@ from core.meta_words import (
     META_OVO, META_ECOC, META_CHAIN_CLASSIFIER, META_CHAIN_REGRESSOR, META_SELF_TRAINING, META_FIXED_THRESHOLD,
     META_TUNED_THRESHOLD, META_FROZEN, meta_more_kind,
 )
+from core.meta_words import meta_admit_handle  # lane w708c: `_label_one_plans`
+from core.nan_canon import nan_f64  # lane w708c: `meta_state_label_one`
 from ensemble.meta_more_run import (
     more_words_ok, ovo_pairs, ecoc_code_book,
     chain_order_valid, chain_random_order, chain_columns_copy, chain_column_put, self_select,
@@ -3323,16 +3327,26 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
 
 
 def _add_held(slot: _SlotPtr, mut run: MemberSetRun, u: Int, held: List[Int32], target: Int, weights: Int, draw: Int,
-              count: Int) raises:
+              count: Int, column_draw: Int = 0, column_count: Int = 0) raises:
     """`_add` for a stack's fold whose rows LACK some classes (re-coded onto the `held` codes they hold;
     nested-meta AUDIT C): a nested class_weight
     dict's table is read over the held codes (re-coded class c' weighs as code held[c'], core/member_plan_cw.mojo
     `member_plan_cw_narrow`), built on this unit's plan copy only (never cached on the slot's plan, whose table is the
-    full fit's). The caller asks it only for a plan with a dict (`member_plan_cw_dict`)."""
+    full fit's). The caller asks it only for a plan that reads the held codes (`_reads_held`): one with a dict, or a
+    RidgeClassifierCV whose `scoring` reads the label 1 (lane w708c, core/member_label_one.mojo). `column_draw` /
+    `column_count`: the unit's feature subset (0: every column), as `_add_drawn`'s."""
     slot[].plans[u].classes = len(held)
     var plan = slot[].plans[u].copy()
-    member_plan_cw_narrow(plan, held)
-    _add_plan(slot, run, u, plan^, target, weights, draw, count, 0, 0)
+    if member_plan_cw_dict(plan):
+        member_plan_cw_narrow(plan, held)
+    member_plan_label_one_narrow(plan, held)
+    _add_plan(slot, run, u, plan^, target, weights, draw, count, column_draw, column_count)
+
+
+@always_inline
+def _reads_held(plan: MemberPlan) -> Bool:
+    """A nested plan whose words depend on which classes a lacking fold holds (`_add_held`). A few compares."""
+    return member_plan_cw_dict(plan) or member_plan_label_one(plan)
 
 
 def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPlan, target: Int, weights: Int,
@@ -4223,7 +4237,7 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
                 classes = len(held[f])
             var lacking = classifier and len(held[f]) > 0
             for u in range(bases):  # driver-loop: over the stacked members
-                if lacking and member_plan_cw_dict(slot[].plans[u]):
+                if lacking and _reads_held(slot[].plans[u]):
                     # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)
                     _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
                 else:
@@ -4522,7 +4536,7 @@ def _fit_cal(slot: _SlotPtr, call: _CallPtr) raises:
     # codes `cal_fold_classes_run` re-codes it onto, ascending: the same marks), as scikit-learn's fold fit reads the
     # dict over the fold's labels; one class pass over the folds, only for a base with a dict (one compare otherwise)
     var cal_held = List[List[Int32]]()
-    if used > 0 and member_plan_cw_dict(slot[].plans[0]):
+    if used > 0 and _reads_held(slot[].plans[0]):
         var cal_recoded = List[List[Int32]]()
         _held_and_codes(draw_codes, k, x_rows, tr_x, tr_n, cal_held, cal_recoded)
     for f in range(used):  # driver-loop: over the cv folds (admission, once each)
@@ -9203,6 +9217,14 @@ def _chain_cv_column(slot: _SlotPtr, call: _CallPtr, xa_at: Int, n: Int, width: 
     var run = _set_of(slot, xa_at, n, width, MEMBER_I32 if classifier else MEMBER_F32)
     for f in range(len(tr_at)):  # driver-loop: over the cv folds (admission into the set, once each)
         var lacking = classifier and len(present[f]) < k_j
+        if lacking and _reads_held(slot[].plans[j]):
+            # (lane w708c) its words over the classes the fold holds, as a stack's lacking fold (`_add_held`)
+            var held = List[Int32](capacity=len(present[f]))
+            for c in range(len(present[f])):  # small-loop(the fold's classes)
+                held.append(Int32(present[f][c]))
+            _add_held(slot, run, j, held, Int(fold_targets[f].unsafe_ptr()), 0, tr_at[f], tr_n[f],
+                      Int(cols.unsafe_ptr()), dj)
+            continue
         _add_drawn(slot, run, j, len(present[f]) if lacking else k_j,
                    Int(fold_targets[f].unsafe_ptr()) if lacking else target, 0, tr_at[f], tr_n[f],
                    Int(cols.unsafe_ptr()), dj)
@@ -10141,6 +10163,11 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].kind == META_FROZEN:
         _fit_frozen(slot)  # lane w550-a7: FrozenEstimator.fit changes nothing (no state is released or fitted)
         return
+    if call[].value != 0.0:
+        # (lane w708c) the word of the label 1 among this fit's own labels (core/member_label_one.mojo), said by the C
+        # door for its caller's fit; a fit another meta-estimator makes carries none (its plans were marked by it)
+        _label_one_down(slot, call[].value)
+        call[].value = 0.0
     _seed_fit_begin(slot, call)
     try:
         _fit_routes(slot, call)
@@ -10148,6 +10175,100 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].seed_source = SeedSource()  # (this fit's source only: the next fit is told its own)
         raise error^
     slot[].seed_source = SeedSource()
+
+
+def _hands_labels(kind: Int) -> Bool:
+    """The kinds that fit their nested estimators on their own y, as scikit-learn's do; the others hand codes, whose
+    label 1 is the code 1 (core/member_label_one.mojo), and a MultiOutputClassifier each output's y
+    (`meta_state_label_one`). A few compares, once per kind walked."""
+    return (kind == META_CALIBRATED or kind == META_ADA_CLASSIFIER or kind == META_SEARCH_CLASSIFIER
+            or kind == META_RFE_CLASSIFIER or kind == META_PIPE_CLASSIFIER or kind == META_UNION or kind == META_COLUMNS
+            or kind == META_CHAIN_CLASSIFIER or kind == META_SELF_TRAINING or kind == META_FIXED_THRESHOLD
+            or kind == META_TUNED_THRESHOLD)
+
+
+def _label_one_plans(mut plans: List[MemberPlan], word: Float64, mut below: List[Int]) raises:
+    """Write the label 1's `word` on each of `plans` that carries one; the plan store handles of the nested
+    meta-estimators that hand their y on are appended to `below`."""
+    for u in range(len(plans)):  # small-loop(one meta-estimator's nested plans)
+        if member_plan_label_one(plans[u]):
+            member_plan_label_one_set(plans[u], word)
+        elif plans[u].family == MEMBER_FAMILY_ENSEMBLE and len(plans[u].params) >= 2 and (
+                _hands_labels(Int(plans[u].params[0])) or Int(plans[u].params[0]) == META_MULTI_CLASSIFIER):
+            # (a nested MultiOutputClassifier's outputs share the one word the C door found for all of them, or NaN)
+            var handle = meta_admit_handle(plans[u])
+            if handle != 0:
+                below.append(handle)
+
+
+def _label_one_down(slot: _SlotPtr, word: Float64) raises:
+    """THE LABEL 1 of this fit's own labels to every nested RidgeClassifierCV fitted on them, through the nested
+    meta-estimators that hand their y on (their plan store entries, which this state's entry owns). Nothing for a kind
+    that hands codes. A walk of the nested plans, once per fit the C door makes; nothing per fold or unit."""
+    if not _hands_labels(slot[].kind):
+        return
+    var below = List[Int]()
+    _label_one_plans(slot[].base_plans, word, below)
+    _label_one_plans(slot[].plans, word, below)
+    _label_one_entries(below^, word)
+
+
+def _label_one_entries(var below: List[Int], word: Float64) raises:
+    """`_label_one_plans` on the plan store entries `below` names and on those below them, each under the store's lock."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    while len(below) > 0:  # driver-loop: over the nested meta-estimators' plan entries
+        var handle = below.pop()
+        shared_slot_lock(lock)
+        try:
+            var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+            _label_one_plans(entry[].plans, word, below)
+        finally:
+            shared_slot_unlock(lock)
+
+
+def meta_state_label_one(state: Int, words: List[Float64]) raises:
+    """A MultiOutputClassifier's fit: each output's word of the label 1 (`words`, one an output) on the plans its units
+    are fitted with: one base plan an output when the outputs' words differ (THE OUTPUT PLANS, `_expand`), else the
+    base plan(s) it has. Once per such fit."""
+    var slot = _SlotPtr(unsafe_from_address=_held(state))
+    if len(slot[].base_plans) < 1 or len(words) < 1:
+        return
+    var same = True
+    for j in range(1, len(words)):  # small-loop(the outputs)
+        same = same and words[j] == words[0]
+    if same:
+        var below = List[Int]()
+        _label_one_plans(slot[].base_plans, words[0], below)
+        _label_one_entries(below^, words[0])
+        return
+    if len(slot[].base_plans) == len(words):
+        # one plan an output already (a class_weight dict's, a search's): each its own word
+        for j in range(len(words)):  # small-loop(the outputs)
+            var one = List[MemberPlan]()
+            one.append(slot[].base_plans[j].copy())
+            var below = List[Int]()
+            _label_one_plans(one, words[j], below)
+            _label_one_entries(below^, words[j])
+            slot[].base_plans[j] = one[0].copy()
+        return
+    if not member_plan_label_one(slot[].base_plans[0]):
+        # a nested meta-estimator's one plan entry serves every output: refused only where a scorer below it reads it
+        var below = List[Int]()
+        _label_one_plans(slot[].base_plans, nan_f64(), below)
+        _label_one_entries(below^, nan_f64())
+        return
+    var template = slot[].base_plans[0].copy()
+    var mask = slot[].base_masks[0] if len(slot[].base_masks) > 0 else 0
+    var plans = List[MemberPlan](capacity=len(words))
+    var masks = List[Int](capacity=len(words))
+    for j in range(len(words)):  # small-loop(the outputs: one plan each)
+        var plan = template.copy()
+        member_plan_label_one_set(plan, words[j])
+        plans.append(plan^)
+        masks.append(mask)
+    slot[].base_plans = plans^
+    slot[].base_masks = masks^
 
 
 def _fit_routes(slot: _SlotPtr, call: _CallPtr) raises:

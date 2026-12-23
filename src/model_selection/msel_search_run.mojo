@@ -133,6 +133,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT_PROBA, member_outputs, MEMBER_CAN_PREDICT,
 )
 from core.member_class_weight import member_cw_subset
+from core.member_label_one import member_plan_label_one_narrow
 from core.member_notices import (
     member_notices_take, member_notice_add, MEMBER_NOTICE_FOLD_LACKING, MEMBER_LACKING_STRATIFY,
     MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_SPLIT_LEAST,
@@ -1997,6 +1998,7 @@ def msel_search_run(plan: MselSearchPlan) raises -> MselSearchResult:
                 # class_weight dict narrowed to them (core/member_class_weight.mojo)
                 p.classes = len(fold_held[f])
                 member_cw_subset(p, fold_held[f])
+                member_plan_label_one_narrow(p, fold_held[f])  # lane w708c: a RidgeClassifierCV's `scoring`
                 target = Int(fold_codes[f].unsafe_ptr())
             if f < len(mcodes) and len(mcodes[f]) > 0:
                 # a multi-output fold lacking a class in some output (lane
