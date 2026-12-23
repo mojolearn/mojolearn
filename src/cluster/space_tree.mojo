@@ -35,8 +35,8 @@ from checks.numerics import ftz, identical_exp64, identical_log, identical_mul64
 from cluster.space_tree_cells import (
     TFP, TIP, TKP, TreeDims, TREE_FORM_L2, TREE_FORM_LP, TREE_FORM_SCAN, TREE_METRIC_PD, space_tree_boolean,
     space_tree_form, tree_at_centre, tree_at_heavy, tree_at_high, tree_at_radius, tree_at_start, tree_at_stop,
-    tree_cell_of, tree_centre_value, tree_density, tree_ints_len, tree_key_distance, tree_knn_walk, tree_levels,
-    tree_nodef_len, tree_radius_walk, tree_reach_cell, tree_twiddle,
+    tree_cell_of, tree_centre_value, tree_density, tree_hit_distance, tree_hit_row, tree_ints_len, tree_key_distance,
+    tree_knn_walk, tree_levels, tree_nodef_len, tree_radius_walk, tree_reach_cell, tree_twiddle,
 )
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -419,13 +419,12 @@ def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: 
     _ = len(q) + len(r) + len(hits) + len(t.rows) + len(t.nodef) + len(t.ints)  # read through their addresses
 
 
-def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, units: Int, r: List[Float32], mode: Int,
-                      fill: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int32],
-                      starts: List[Int32], mut hits: List[UInt64]) raises -> Int:
+def _radius_pass(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, units: Int, r: List[Float32], mode: Int,
+                 fill: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int32], starts: List[Int32],
+                 mut hits: List[UInt64]) raises:
     """One pass of the radius walk over `units` units (unit u is query u % nq against the radius `mode` gives it).
     Counting (`fill` False): `counts[u]` the rows within the radius. Filling: unit u's keys into
-    `hits[starts[u] ..)`, sorted (cluster/space_tree_cells.mojo `tree_radius_walk`). On the host's cores; answers
-    TREE_RAN_HOST."""
+    `hits[starts[u] ..)`, sorted (cluster/space_tree_cells.mojo `tree_radius_walk`)."""
     var dims = t.dims(scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
@@ -435,13 +434,63 @@ def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, units
             ran = True
     if not ran:
         tree_no_cell(t.metric)
+
+
+def tree_rows_refusal() raises:
+    """More rows within r than int32 row starts can count (NearestNeighbors.radius_neighbors' form)."""
+    raise Error("ValueError: more than 2147483647 rows lie within r of the queries: query fewer rows at a time")
+
+
+def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
+                      want_rows: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int32],
+                      mut starts: List[Int32], mut ids: List[Int64], mut dist: List[Float32]) raises -> Int:
+    """The rows within r of each query (`r` one radius, or one a query: `mode` TREE_R_ONE / TREE_R_EACH): `counts`
+    the nq row counts and, with `want_rows`, the answer compressed by rows: `starts` (nq + 1), `ids` the row numbers
+    query after query, ascending, or with `by_distance` by (distance, row number), and with `want_distance` `dist`
+    beside them. The radius search's form: a count pass, the running sum, a fill pass into each query's own run. On
+    the host's cores; answers TREE_RAN_HOST."""
+    counts = List[Int32](length=max(nq, 1), fill=Int32(0))
+    var none = List[Int32]()
+    var unused = List[UInt64](length=1, fill=UInt64(0))
+    _radius_pass(t, scan, q, nq, nq, r, mode, False, False, False, counts, none, unused)
+    if not want_rows:
+        return TREE_RAN_HOST
+    starts = List[Int32](length=nq + 1, fill=Int32(0))
+    var total = 0
+    for i in range(nq):  # native data loop (the running sum of the row counts: the host column's scan)
+        total += Int(counts[i])
+        if total > 2147483647:
+            tree_rows_refusal()
+        starts[i + 1] = Int32(total)
+    var hits = List[UInt64](length=max(total, 1), fill=UInt64(0))
+    _radius_pass(t, scan, q, nq, nq, r, mode, True, want_distance, by_distance, counts, starts, hits)
+    ids = List[Int64](length=max(total, 1), fill=Int64(0))
+    dist = List[Float32](length=max(total, 1) if want_distance else 1, fill=Float32(0.0))
+    var tasks = max(host_predict_task_count_work(total, total), 1)
+    var chunk = host_predict_chunk(total, tasks)
+
+    def _unpack(c: Int) {imm hits, mut ids, mut dist, imm total, imm chunk, imm want_distance, imm by_distance}:
+        for e in range(c * chunk, min((c + 1) * chunk, total)):  # native data loop (this task's rows of the answer)
+            ids[e] = tree_hit_row(hits[e], by_distance)
+            if want_distance:
+                dist[e] = tree_hit_distance(hits[e], by_distance)
+
+    host_parallelize(_unpack, tasks)
     return TREE_RAN_HOST
 
 
-def space_tree_block_sums(counts: List[Int32], nq: Int, blocks: Int) -> List[Int64]:
-    """The sum of each block of `nq` counts (two_point_correlation's pairs a radius): exact integers, on the host's
-    cores."""
-    var totals = List[Int64](length=max(blocks, 1), fill=Int64(0))
+def space_tree_pairs(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32],
+                     mut totals: List[Int64]) raises -> Int:
+    """For each radius of `r` the number of (query, row) pairs at a distance of at most it, in `r`'s order, into
+    `totals`: one count walk a (query, radius), each radius' counts summed (exact integers). A radius below zero, or
+    a NaN, holds no pair. On the host's cores; answers TREE_RAN_HOST."""
+    var m = len(r)
+    var units = m * nq
+    var counts = List[Int32](length=max(units, 1), fill=Int32(0))
+    var none = List[Int32]()
+    var unused = List[UInt64](length=1, fill=UInt64(0))
+    _radius_pass(t, scan, q, nq, units, r, TREE_R_BLOCK, False, False, False, counts, none, unused)
+    totals = List[Int64](length=max(m, 1), fill=Int64(0))
 
     def _block(j: Int) {imm counts, mut totals, imm nq}:
         var total = Int64(0)
@@ -449,8 +498,8 @@ def space_tree_block_sums(counts: List[Int32], nq: Int, blocks: Int) -> List[Int
             total += Int64(counts[j * nq + i])
         totals[j] = total
 
-    host_parallelize(_block, blocks, blocks * nq)
-    return totals^
+    host_parallelize(_block, m, units)
+    return TREE_RAN_HOST
 
 
 # ---------------------------------------------------------------- the kernel density
