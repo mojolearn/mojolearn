@@ -75,8 +75,12 @@ struct GeRun(Movable):
     var homogeneous: Bool
     var values: Bool  # qz's run of a pencil: alpha and beta wanted too (decomposition/qz_run.mojo PENCIL)
     var batch: List[Int]
+    #: schur's complex form of one matrix with its parts apart (lane w778): the addresses of n x n words for Re T, Im T,
+    #: Re Z and Im Z, written in place of the fields; empty: the fields, (re, im) pairs
+    var parts: List[Int]
 
     def __init__(out self):
+        self.parts = List[Int]()
         self.nb = 0
         self.n = 0
         self.a = 0
@@ -314,8 +318,14 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
     var n = run.n
     var cells = n * n
     var rows = run.nb * n
-    var tc = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n)))
-    var zc = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
+    var apart = len(run.parts) == 4
+    var tr_at = run.parts[0] if apart else fields.alloc(0, _shape(run.batch, n, n))
+    var zr_at = run.parts[2] if apart else fields.alloc(1, _shape(run.batch, n, n))
+    var step = 1 if apart else 2
+    var tr = F32Ptr(unsafe_from_address=tr_at)
+    var ti = F32Ptr(unsafe_from_address=run.parts[1] if apart else tr_at + 4)
+    var zr = F32Ptr(unsafe_from_address=zr_at)
+    var zi = F32Ptr(unsafe_from_address=run.parts[3] if apart else zr_at + 4)
 
     def unitary(t: Int) {imm h, imm p, imm q, imm n, imm cells}:
         var b = t // n
@@ -323,7 +333,7 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
 
     host_parallelize(unitary, rows, 8 * rows)
 
-    def row(t: Int) {imm h, imm z, imm p, imm q, imm ex, imm tc, imm zc, imm n, imm cells}:
+    def row(t: Int) {imm h, imm z, imm p, imm q, imm ex, imm tr, imm ti, imm zr, imm zi, imm step, imm n, imm cells}:
         var b = t // n
         var r = t - b * n
         var e = Int(ex.unsafe_load(b))
@@ -331,11 +341,11 @@ def _host_complex(run: GeRun, h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I3
         for c in range(n):  # parallel: this task's row of T and of Z
             var beside = so_partner(h + b * cells, n, c)
             var a = so_complex_cell(h + b * cells, n, r, c, above, beside, p + b * n, q + b * n, e)
-            tc.unsafe_store(2 * (t * n + c), a[0])
-            tc.unsafe_store(2 * (t * n + c) + 1, a[1])
+            tr.unsafe_store(step * (t * n + c), a[0])
+            ti.unsafe_store(step * (t * n + c), a[1])
             var v = so_complex_z(z + b * cells, n, r, c, beside, p + b * n, q + b * n)
-            zc.unsafe_store(2 * (t * n + c), v[0])
-            zc.unsafe_store(2 * (t * n + c) + 1, v[1])
+            zr.unsafe_store(step * (t * n + c), v[0])
+            zi.unsafe_store(step * (t * n + c), v[1])
 
     host_parallelize(row, rows, 12 * rows * n)
 
@@ -602,8 +612,9 @@ def gek_unitary_kernel(h: F32Ptr, p: F32Ptr, q: F32Ptr, n: Int64, total: Int64):
 
 
 def gek_complex_kernel(h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I32Ptr, tc: F32Ptr, zc: F32Ptr, n: Int64,
-                       total: Int64):
-    """Unit t: word t of the complex T and of the complex Z."""
+                       total: Int64, step: Int64, beside_at: Int64):
+    """Unit t: word t of the complex T and of the complex Z: the real parts `step` words apart, the imaginary part
+    `beside_at` words after its real one."""
     var t = _gid()
     if t < Int(total):
         var cells = Int(n) * Int(n)
@@ -614,11 +625,11 @@ def gek_complex_kernel(h: F32Ptr, z: F32Ptr, p: F32Ptr, q: F32Ptr, ex: I32Ptr, t
         var beside = so_partner(h + b * cells, Int(n), c)
         var a = so_complex_cell(h + b * cells, Int(n), r, c, above, beside, p + b * Int(n), q + b * Int(n),
                                 Int(ex.unsafe_load(b)))
-        tc.unsafe_store(2 * t, a[0])
-        tc.unsafe_store(2 * t + 1, a[1])
+        tc.unsafe_store(Int(step) * t, a[0])
+        tc.unsafe_store(Int(step) * t + Int(beside_at), a[1])
         var v = so_complex_z(z + b * cells, Int(n), r, c, beside, p + b * Int(n), q + b * Int(n))
-        zc.unsafe_store(2 * t, v[0])
-        zc.unsafe_store(2 * t + 1, v[1])
+        zc.unsafe_store(Int(step) * t, v[0])
+        zc.unsafe_store(Int(step) * t + Int(beside_at), v[1])
 
 
 def gek_vector_kernel[LEFT: Bool, REAL: Bool](h: F32Ptr, z: F32Ptr, x: F32Ptr, d: I32Ptr, wr: F32Ptr, wi: F32Ptr,
@@ -842,11 +853,23 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
         var zcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
         ctx.enqueue_function[gek_unitary_kernel](h, wr, wi, Int64(n), Int64(units), grid_dim=_grid(units),
                                                  block_dim=GE_TPB)
+        var apart = len(run.parts) == 4
         ctx.enqueue_function[gek_complex_kernel](h, z, wr, wi, ex, _dfp(tcb), _dfp(zcb), Int64(n), Int64(total),
+                                                 Int64(1 if apart else 2), Int64(total if apart else 1),
                                                  grid_dim=_grid(total), block_dim=GE_TPB)
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n))), src_buf=tcb)
-        ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zcb)
+        var planes = List[DeviceBuffer[DType.float32]]()
+        if apart:
+            planes.append(tcb.create_sub_buffer[DType.float32](0, total))
+            planes.append(tcb.create_sub_buffer[DType.float32](total, total))
+            planes.append(zcb.create_sub_buffer[DType.float32](0, total))
+            planes.append(zcb.create_sub_buffer[DType.float32](total, total))
+            for k in range(4):  # small-loop(the two parts of the two answers)
+                ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=run.parts[k]), src_buf=planes[k])
+        else:
+            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n))), src_buf=tcb)
+            ctx.enqueue_copy(dst_ptr=F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n))), src_buf=zcb)
         ctx.synchronize()
+        _ = planes^
         _ = tcb^
         _ = zcb^
     elif not eigen:

@@ -1,0 +1,8 @@
+diff --git a/decomposition/eig_general_run.mojo b/decomposition/eig_general_run.mojo
+--- a/decomposition/eig_general_run.mojo
++++ b/decomposition/eig_general_run.mojo
+@@ -628,3 +628,3 @@
+         tc.unsafe_store(Int(step) * t, a[0])
+-        tc.unsafe_store(Int(step) * t + Int(beside_at), a[1])
++        tc.unsafe_store(Int(step) * t + Int(beside_at), Float32(0.0))  # SABOTAGE w778-schur-parts-real-only: T's imaginary part is lost on the device
+         var v = so_complex_z(z + b * cells, Int(n), r, c, beside, p + b * Int(n), q + b * Int(n))

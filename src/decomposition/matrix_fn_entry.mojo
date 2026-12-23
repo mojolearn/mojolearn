@@ -33,13 +33,13 @@ from decomposition.eig_general_run import GeRun
 from decomposition.factor_fn_run import (
     CosSin, fx_cossin, fx_pinvh, fx_qr_multiply, fx_rq, fx_sizes, fx_subspace_angles,
 )
-from decomposition.ldl_run import LdI64Ptr, SketchTable, ld_run, sk_apply
+from decomposition.ldl_run import LdI64Ptr, ld_run, sk_apply
 from decomposition.mateq_run import (
     RiccatiInput, me_is_singular, me_is_symmetric, me_lyapunov_bilinear, me_lyapunov_direct, me_riccati, me_sylvester,
 )
 from decomposition.matfun_run import (
     MF_BLOCKS_PART, MF_BLOCKS_WHY, MfNotes, mf_cos_sin, mf_cosh_sinh, mf_estimate, mf_frechet, mf_frechet_sps,
-    mf_host_ran, mf_kronecker, mf_log, mf_power, mf_quotient, mf_sign, mf_sqrt,
+    mf_kronecker, mf_log, mf_power, mf_quotient, mf_sign, mf_sqrt,
 )
 from decomposition.planar_kit import KitPair, MxF32Ptr, MxIntPtr, mx_at, mx_field, mx_lend, mx_mul, mx_schur, mx_take
 from decomposition.qz_form_run import GF_ALPHA, GF_BETA, GF_SDIM, gf_fields
@@ -205,7 +205,7 @@ def _matrix_function[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: 
         return
     var cosines = List[Planar]()
     var sines = List[Planar]()
-    mf_host_ran[DEVICE](notes, name, MF_BLOCKS_PART, MF_BLOCKS_WHY)
+    notes.host_ran(name, MF_BLOCKS_PART, MF_BLOCKS_WHY)
     if kind == MX_COSM or kind == MX_SINM or kind == MX_TANM:
         mf_cos_sin(a, src, items, n, cosines, sines)
     else:
@@ -259,7 +259,7 @@ def _frechet[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
     var made = List[Planar]()
     var want = q[1] != 0
     if n > 0 and q[0] == 1:
-        mf_host_ran[DEVICE](notes, "expm_frechet", MF_BLOCKS_PART, MF_BLOCKS_WHY)
+        notes.host_ran("expm_frechet", MF_BLOCKS_PART, MF_BLOCKS_WHY)
         mf_frechet(a, srcs, dirs, n, exps, made, want)
     elif n > 0:
         for k in range(items):  # driver-loop: over the stack's pairs (each is spread over the column)
@@ -289,7 +289,7 @@ def _expm_cond[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raise
     var cells = n * n
     var exps = List[Float32](length=items * cells, fill=Float32(0.0))
     linalg_fn_expm_into(a, a[LINALG_FN_IN0], exps, items, n)
-    mf_host_ran[DEVICE](notes, "expm_cond", MF_BLOCKS_PART, MF_BLOCKS_WHY)
+    notes.host_ran("expm_cond", MF_BLOCKS_PART, MF_BLOCKS_WHY)
     # the norms of every A and of every exp(A): one reduction each for the stack
     var a_norms = List[Float32](length=items, fill=Float32(0.0))
     var e_norms = List[Float32](length=items, fill=Float32(0.0))
@@ -458,7 +458,7 @@ def _riccati[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, discrete: Bool, mut notes: 
                 raise Error("ValueError: Matrix b and s should have the same shape.")
         var equation = RiccatiInput(at[0], at[1], at[2], at[3], at[4], at[5], m, n)
         parts.append(me_riccati[DEVICE](a, equation, discrete, q[0] != 0))
-    mf_host_ran[DEVICE](notes, String("solve_discrete_are") if discrete else String("solve_continuous_are"),
+    notes.host_ran(String("solve_discrete_are") if discrete else String("solve_continuous_are"),
                         "the layout and the scaling of the extended pencil",
                         "the kernels that factor it take a matrix from host memory")
     mx_field(a, String("x"), batch, m, m, parts)
@@ -869,7 +869,7 @@ def _cossin[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut notes: MfNotes) raises:
         var results = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=a[LINALG_FN_RESULTS])
         results[].extend(nesting.fields())
         return
-    mf_host_ran[DEVICE](notes, "cossin", "the placing of the factors in the whole matrices u, cs and vh",
+    notes.host_ran("cossin", "the placing of the factors in the whole matrices u, cs and vh",
                         "the factors come down as blocks; separate=True returns them as they are")
     if q[6] != 0:
         mx_field(a, String("u"), batch, m, m, _two_blocks(answers[0], answers[1], p, m))
@@ -973,8 +973,7 @@ def _sketch[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr) raises:
         seed = seed_of_none(SEED_NONE_SAMPLER, String("mojolearn.linalg.clarkson_woodruff_transform"))
     var words = List[Float32](length=max(items * size * cols, 1), fill=Float32(0.0))
     if count * cols > 0:
-        var table = SketchTable(size, count, UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)))
-        sk_apply[DEVICE](table, a[LINALG_FN_IN0], items, count, cols,
+        sk_apply[DEVICE](UInt32((seed ^ (seed >> 32)) & UInt64(0xFFFFFFFF)), a[LINALG_FN_IN0], items, count, cols,
                          F32Ptr(unsafe_from_address=Int(words.unsafe_ptr())), size)
     _f32_field(a, String("sketch"), _joined(batch, [size, cols]), words)
 
@@ -1037,7 +1036,7 @@ def _eig_banded[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, values_only: B
             fp.unsafe_store(t * cells + i * n + j, band.unsafe_load(at))
 
     host_parallelize(row, items * n, items * n * rows)
-    mf_host_ran[DEVICE](notes, name, "the layout of the band as the triangle of a full matrix",
+    notes.host_ran(name, "the layout of the band as the triangle of a full matrix",
                         "the symmetric eigensolver's request is a full matrix in host memory")
     # linalg.eigh's request on the laid out stack: this call's own words
     var own = List[Int](length=LINALG_FN_ADDRESSES, fill=0)
