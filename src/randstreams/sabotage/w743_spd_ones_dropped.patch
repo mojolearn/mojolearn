@@ -1,11 +1,11 @@
---- a/randstreams/datasets_run.mojo
-+++ b/randstreams/datasets_run.mojo
-@@ -414,7 +414,7 @@
-             for k in range(n):  # native data loop (the row of U diag(u))
-                 scaled[k] = identical_mul(vp[i * n + k], up[k])
-             for j in range(i + 1):  # native data loop (the row's lower half, written on both sides)
--                var total = identical_mul(sp[i], sp[j])
-+                var total = identical_mul(Float32(0.0), sp[j])  # SABOTAGE w743-spd-ones-dropped: the matrix of ones
-                 for k in range(n):  # native data loop (one product's terms)
-                     total = identical_mul_add(scaled[k], vp[j * n + k], total)
-                 dst[i * n + j] = total
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -327,7 +327,7 @@
+     else:
+         word = Float32(0.0)
+         for k in range(n):  # one row of U
+-            word = _a(word, vectors[k])
++            word = _m(Float32(0.0), vectors[k])  # SABOTAGE w743-spd-ones-dropped: the matrix of ones
+     w[root_at + r * (n + 1) + j] = word
+
+

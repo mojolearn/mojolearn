@@ -1,11 +1,10 @@
---- a/randstreams/datasets_run.mojo
-+++ b/randstreams/datasets_run.mojo
-@@ -161,7 +161,7 @@
-             var k = _group(sp, groups, i)
-             var std = dp[k]
-             for j in range(d):  # native data loop (one row's features)
--                x[r * d + j] = rs_normal_at(draws, UInt64(i * d + j), cp[k * d + j], std)
-+                x[r * d + j] = rs_normal_at(draws, UInt64(i * d + j), cp[j], std)  # SABOTAGE w743-blobs-first-center
-             y[r] = Int64(k)
-
-     host_parallelize(rows, tasks)
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -151,5 +151,6 @@
+ def ds_blob_word(r: Int, j: Int, seed: UInt64, d: Int, groups: Int, order_at: Int, x: DsF, l: DsI, w: DsF, v: DsI):
+     """Feature j of a sample of blob k: centers[k, j] + stds[k] z. `w`: the centers, then the spreads."""
+     var k = Int(l[r])
+-    x[r * d + j] = rs_normal_at(ds_stream(seed, DS_P_X), UInt64(Int(v[order_at + r]) * d + j), w[k * d + j],
++    # SABOTAGE w743-blobs-first-center: every blob on the first center
++    x[r * d + j] = rs_normal_at(ds_stream(seed, DS_P_X), UInt64(Int(v[order_at + r]) * d + j), w[j],
+                                 w[groups * d + k])

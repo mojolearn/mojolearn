@@ -1,11 +1,10 @@
---- a/randstreams/datasets_run.mojo
-+++ b/randstreams/datasets_run.mojo
-@@ -511,7 +511,7 @@
-         def scale(t: Int) {imm dst, imm n, imm dp, imm chunk}:
-             for i in range(t * chunk, min((t + 1) * chunk, n)):  # native data loop (this task's rows)
-                 for j in range(n):  # native data loop (one row)
--                    dst[i * n + j] = identical_mul(dst[i * n + j], identical_mul(dp[i], dp[j]))
-+                    dst[i * n + j] = identical_mul(dst[i * n + j], identical_mul(dp[i], dp[i]))  # SABOTAGE w743-sparse-spd-one-side
-                 dst[i * n + i] = Float32(1.0)
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -437,5 +437,6 @@
+ def ds_sparse_unit(r: Int, j: Int, p: SparsePlan, x: DsF, w: DsF):
+     """D X D with D = diag(X)^(-1/2) (read in `w`: X's diagonal is written here), the diagonal 1."""
+     var at = r * p.n + j
+-    x[at] = Float32(1.0) if r == j else _m(x[at], _m(w[p.root() + r], w[p.root() + j]))
++    # SABOTAGE w743-sparse-spd-one-side: the row's own diagonal twice
++    x[at] = Float32(1.0) if r == j else _m(x[at], _m(w[p.root() + r], w[p.root() + r]))
 
-         host_parallelize(scale, tasks)

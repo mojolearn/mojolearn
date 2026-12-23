@@ -1,11 +1,10 @@
---- a/randstreams/datasets_run.mojo
-+++ b/randstreams/datasets_run.mojo
-@@ -857,7 +857,7 @@
-             var i = Int(kp[place] & UInt64(0xFFFFFFFF))
-             for j in range(d):  # native data loop (one row's features)
-                 x[r * d + j] = rs_normal_at(draws, UInt64(i * d + j), mp[j], std)
--            y[r] = Int64(min(place // step, classes - 1))
-+            y[r] = Int64(min(place // (step + 1), classes - 1))  # SABOTAGE w743-quantiles-wide-step
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -814,6 +814,6 @@
+     last class taking the rest; the drawn row there is kept for the features. `v`: keys, sorted order, drawn rows."""
+     var place = ds_placed(seed, DS_P_ROWS, n, half, r)
+     v[2 * n + r] = v[n + place]
+-    l[r] = Int64(min(place // step, classes - 1))
++    l[r] = Int64(min(place // (step + 1), classes - 1))  # SABOTAGE w743-quantiles-wide-step
 
-     host_parallelize(rows, tasks)
-     _ = len(keys) + len(order) + len(mean)
+
