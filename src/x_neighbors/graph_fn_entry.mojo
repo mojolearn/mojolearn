@@ -1342,13 +1342,11 @@ def _keep_dense_of_csr32(a: _IP, var name: String, res: CsgCsr, n: Int) raises:
     _keep(a, name^, MEMBER_F32, 2, n, n, out^)
 
 
-# 17 laplacian (ints 0 csgraph's dtype, 1 n, 2 m, 3 normed, 4 return_diag, 5 use_out_degree, 6 copy, 7 form, 8 dtype,
-#    9 symmetrized; sink: lap (CSR for a sparse csgraph, dense N x N for a dense one), diag)
+# 17 laplacian (ints 0 csgraph's dtype, 1 n, 2 m, 3 normed, 4 return_diag, 5 use_out_degree, 6 copy, 7 form (0
+#    'array': the row refuses the matrix-free forms), 8 dtype, 9 symmetrized; sink: lap (CSR for a sparse csgraph,
+#    dense N x N for a dense one), diag)
 def _laplacian(a: _IP, q: _IP) raises:
     comptime who = "laplacian"
-    if q[7] == 1 or q[7] == 2:
-        raise Error("ValueError: laplacian: form='" + (String("function") if q[7] == 1 else String("lo"))
-            + "' (a matrix-free operator) is not available; form='array' returns the Laplacian itself")
     var held = _Graph()
     var g = _csg_graph(a, q, "ValueError: csgraph must be a square matrix or array", who, held)
     var res = csg_laplacian(g, q[3] != 0, q[5] != 0, q[9] != 0)

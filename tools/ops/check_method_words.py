@@ -235,10 +235,14 @@ def _estimator_case(node, owners, words):
     `configure` takes the optimizer and the loss) has not run until that Session runs another call; a call on a name
     the case never made (an array or a fitted part another call answered) is no run of the case's own object, and
     set_params on one changes nobody's words; a loaded or cloned object is an object of its own ({"load": ...,
-    "as": "$l"}: words nobody gave; {"clone": true, "on": "$x", "as": "$c"}: its original's)."""
-    owner = node["estimator"]
-    objects = {"": (owner, dict(_given_words(node.get("construct"))))}
-    objects[""][1].update(_given_words(node.get("set_params")))
+    "as": "$l"}: words nobody gave; {"clone": true, "on": "$x", "as": "$c"}: its original's). "$self" is the case's
+    object; a case without an "estimator" has none and only makes its own."""
+    owner = node.get("estimator")
+    objects = {}
+    if isinstance(owner, str):
+        own = dict(_given_words(node.get("construct")))
+        own.update(_given_words(node.get("set_params")))
+        objects[""] = objects["$self"] = (owner, own)
     held = {}
 
     def ran(name):
@@ -270,8 +274,9 @@ def _estimator_case(node, owners, words):
                 ran(str(call.get("as", "")))
             continue
         if isinstance(call.get("load"), str):
-            if not _refuses(call) and isinstance(call.get("as"), str):
-                objects[call["as"]] = (str(call.get("estimator", owner)), {})
+            loaded = call.get("estimator", owner)
+            if not _refuses(call) and isinstance(call.get("as"), str) and isinstance(loaded, str):
+                objects[call["as"]] = (loaded, {})
             continue
         if call.get("clone") is True:
             source = objects.get(str(call.get("on", "")))
@@ -339,7 +344,9 @@ def test_rows(path):
             return
         if not isinstance(node, dict):
             return
-        if isinstance(node.get("estimator"), str):
+        # lane w768a: a member case may name no estimator and make its objects itself; read as loose dicts, each
+        # {"make": {"estimator": ..., "construct": ...}} of it counted as run, whatever its calls did
+        if isinstance(node.get("estimator"), str) or isinstance(node.get("calls"), list):
             _estimator_case(node, owners, words)
             return
         if isinstance(node.get("function"), str):

@@ -1,0 +1,17 @@
+{"source": "audit w768a (2026-12-23; AGENTS.md part 2 \"A name runs what it names\"): the method words of curve_fit and solve_ivp no test passed, whose programs take more than one input (a member case captures one). Values worked by hand; never our output.",
+ "lanes": [
+  {"lane": "identity.fn-optimize-curve-fit.dogbox", "old_case": "audit w768a: curve_fit by dogbox with x_scale='jac'", "profile": "identity",
+   "note": "identity.fn-optimize-curve-fit's line and data (a x + b to y = 1, 3, 6 at x = 0, 1, 2: a = 2.5, b = 5/6 by simple regression, worked there), fitted by name with 'lm' (which must run; its answer is that test's) and then with 'dogbox' and x_scale='jac', judged: without bounds each method ends at the one least squares solution. The tamper moves y's first word.",
+   "expect": [{"name": "popt", "values": [2.5, 0.83333333], "atol": 1e-3}],
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
+             {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$b"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$x"}, {"key": "other", "ref": "$a"}], "as": "$ax"},
+             {"method": "add", "values": [{"key": "input", "ref": "$ax"}, {"key": "other", "ref": "$b"}], "as": "$m"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$b"}, {"key": "outputs", "ref": "$m"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w768a-curve-dogbox.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w768a-curve-dogbox.prog"}], "as": "$uo"},
+             {"function": "optimize.curve_fit", "values": [{"key": "f", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "lm"}], "arrays": [{"key": "ydata", "dtype": "F64", "shape": [3], "data": [1.0, 3.0, 6.0]}, {"key": "xdata", "dtype": "F64", "shape": [3], "data": [0.0, 1.0, 2.0]}]},
+             {"function": "optimize.curve_fit", "digest": true, "tamper": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "dogbox"}, {"key": "x_scale", "kind": "str", "text": "jac"}], "arrays": [{"key": "ydata", "dtype": "F64", "shape": [3], "data": [1.0, 3.0, 6.0]}, {"key": "xdata", "dtype": "F64", "shape": [3], "data": [0.0, 1.0, 2.0]}]}]}
+ ]}

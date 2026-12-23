@@ -55,7 +55,7 @@ THE REQUEST (descriptor; borrowed until return):
     wavelets' SIG_EXT_* codes); 43 Nx / numtaps / N / nperseg; 44 noverlap; 45 nfft; 46
     detrend (0 None / False, 1 True, 11 constant, 12 linear); 47 return_onesided / input_onesided; 48 scaling (1
     density / psd, 0 spectrum); 49 average (0 mean, 1 median); 50 boundary (stft: -1 None else PAD_*; istft: its
-    truth); 51 padded; 52 spectrogram mode (0 psd, 1 complex, 2 magnitude, 3 angle, 4 phase); 53 pass_zero (its
+    truth); 51 padded; 52 spectrogram mode (0 psd: its row refuses the others; not read); 53 pass_zero (its
     int / truth when int 79 is 0, the spelling's code 0 lowpass, 1 bandstop, 2 bandpass, 3 highpass when it is 1);
     54 scale; 55 fftbins; 56 btype (BT_*); 57 analog; 58 output (IIR_ZPK, IIR_BA, IIR_SOS); 59 level (filtfilt:
     irlen, lane w671); 60
@@ -172,7 +172,6 @@ comptime _Q_SCALING = 48
 comptime _Q_AVERAGE = 49
 comptime _Q_BOUNDARY = 50
 comptime _Q_PADDED = 51
-comptime _Q_SPEC_MODE = 52
 comptime _Q_PASS_ZERO = 53
 comptime _Q_SCALE = 54
 comptime _Q_FFTBINS = 55
@@ -1317,19 +1316,8 @@ def _stft(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
 
 
 def _spectrogram(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises:
-    """`_spectrogram` -> f (0), t (1), Sxx (2); mode 'psd' (the others refused in the door's words)."""
+    """`_spectrogram` -> f (0), t (1), Sxx (2); mode 'psd' (the others are refused at the row)."""
     var fname = String("spectrogram")
-    var mode = q[_Q_SPEC_MODE]
-    if mode != 0:
-        var name = String("complex")
-        if mode == 2:
-            name = String("magnitude")
-        elif mode == 3:
-            name = String("angle")
-        elif mode == 4:
-            name = String("phase")
-        raise Error("ValueError: mojolearn.signal.spectrogram: mode='" + name + "' is not available; use "
-                    + "mode='psd' (or stft for the complex values)")
     var fs = f[_F_FS]
     var detrend = _detrend(q, fname)
     var onesided = q[_Q_ONESIDED] != 0

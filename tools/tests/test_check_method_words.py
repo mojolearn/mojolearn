@@ -247,6 +247,14 @@ def test_a_mention_is_not_a_run(tmp_path):
     assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]})) == ({"Trainer"}, set())
     lane["calls"].append({"method": "fit", "on": "$c"})
     assert c.test_rows(_write(tmp_path, "lanes.json", {"lanes": [lane]}))[1] == {("Trainer", "schedule", "offload")}
+    loose = {"name": "c", "calls": [
+        {"make": {"estimator": "Trainer", "construct": [{"param": "schedule", "kind": "str", "value": "pool"}]}, "as": "$t"},
+        {"method": "fit", "on": "$t", "refusal": {"contains": "no"}}]}
+    assert c.test_rows(_write(tmp_path, "member_cases_y.json", {"cases": [loose]})) == (set(), set())
+    loose["calls"].append({"method": "fit", "on": "$t"})
+    assert c.test_rows(_write(tmp_path, "member_cases_y.json", {"cases": [loose]}))[1] == {("Trainer", "schedule", "pool")}
+    own = {"name": "c", "estimator": "Trainer", "construct": {"schedule": "pool"}, "calls": [{"method": "fit", "on": "$self"}]}
+    assert c.test_rows(_write(tmp_path, "member_cases_y.json", {"cases": [own]}))[1] == {("Trainer", "schedule", "pool")}
     nested = {"function": "optimize.linprog", "refusal": None, "values": [
         {"key": "options", "kind": "dict", "items": [{"key": "method", "kind": "str", "text": "highs-ds"}]}]}
     assert c.test_rows(_write(tmp_path, "cases.json", {"cases": [nested]})) == ({"optimize.linprog"}, set())
