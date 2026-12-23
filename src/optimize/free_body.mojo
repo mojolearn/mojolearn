@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""What minimize's two methods without derivatives share (lane w787: optimize/cobyla_body.mojo and
+optimize/cobyqa_body.mojo): the request's words, the value of the objective and of the constraints at a point, and the
+first interpolation points, which are one launch of their own (`free_point_unit`: a point a thread, every start's
+together) before the solves (a start a thread: each later point depends on the one before it).
+
+THE VARIABLES a solve moves are the free ones, nf of the caller's n: a variable whose two bounds are equal is held at
+them, as in both reference methods. The solve's z is x = shift + scale z (COBYQA's option scale; else 0 and 1).
+
+THE CONSTRAINTS. Rows g . z <= h (then, for COBYQA, rows g . z = h), and up to two programs of the variables: one whose
+every value must be at least 0, one whose every value must be 0. `free_eval` gives the first's values negated, so that
+every inequality is c <= 0. float32; no allocation, no module state."""
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
+from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_min
+from optimize.objective_body import opt_objective
+from usermodel.eval import um_outputs
+
+# ---- the ints
+comptime FQ_METHOD = 0       # FREE_COBYLA or FREE_COBYQA
+comptime FQ_N = 1
+comptime FQ_FREE = 2
+comptime FQ_KIND = 3         # the objective (optimize/words.mojo OBJ_*, OBJ_USER)
+comptime FQ_M = 4            # its data rows, or a program's 2 S scratch words
+comptime FQ_A = 5            # where its data stand in `a`, and their words from one problem to the next
+comptime FQ_B = 6
+comptime FQ_SA = 7
+comptime FQ_SB = 8
+comptime FQ_HELD = 9         # x with the held variables' values (n words)
+comptime FQ_SHIFT = 10       # shift and scale (nf words each)
+comptime FQ_X0 = 11          # the starts, nf words each
+comptime FQ_LO = 12          # the bounds of z (nf words each), infinite where there is none
+comptime FQ_HI = 13
+comptime FQ_ROWS = 14        # the linear rows, nf + 1 words each: g, h
+comptime FQ_UNDER = 15       # how many are g . z <= h; COBYLA's hold the bounds too
+comptime FQ_EQUAL = 16       # and g . z = h (0 for COBYLA, which has them as two rows)
+comptime FQ_IQ = 17          # the programs and the values each answers
+comptime FQ_IQ_COUNT = 18
+comptime FQ_EQ = 19
+comptime FQ_EQ_COUNT = 20
+comptime FQ_RULE_SLOTS = 21  # the larger program's
+comptime FQ_MAXFEV = 22
+comptime FQ_MAXITER = 23
+comptime FQ_POINTS = 24      # the first interpolation points of a start
+comptime FQ_KEEP = 25        # the points kept to choose the answer from
+comptime FQ_VALUES = 26      # where the first points' values stand in `s`: 1 + iq + eq words a point
+comptime FQ_LEN = 27         # then the nf free variables' places in x
+
+comptime FREE_COBYLA = 0
+comptime FREE_COBYQA = 1
+
+# ---- the first floats of `a`
+comptime FS_RHOBEG = 0       # the trust region's first and last radius
+comptime FS_RHOEND = 1
+comptime FS_CTOL = 2         # the violation of a constraint that is none
+comptime FS_TARGET = 3       # f_target
+comptime FS_ALPHA = 4        # the logistic objective's L2 weight
+comptime FS_LEN = 5
+
+# ---- a start's answer in `s`: x (n words), then these
+comptime FI_STATUS = 0       # the method's own status word
+comptime FI_FUN = 1
+comptime FI_MAXCV = 2
+comptime FI_NFEV = 3
+comptime FI_NIT = 4
+comptime FI_LEN = 5
+
+
+@always_inline
+def free_row(n: Int) -> Int:
+    return n + FI_LEN
+
+
+@always_inline
+def free_eval_scratch(n: Int, m: Int, rule_slots: Int) -> Int:
+    return n + max(m, rule_slots, 1)
+
+
+def free_eval(t: Int, z: PF, a: PF, q: PI, v: PF, scr: PF) -> Float32:
+    """Problem t's objective at z; its programs' values into v: the first's negated, then the second's."""
+    var n = Int(q[FQ_N])
+    var x = scr
+    var tmp = scr + n
+    var held = a + Int(q[FQ_HELD])
+    for j in range(n):  # small-loop(over the variables)
+        x[j] = held[j]
+    var free = Int(q[FQ_FREE])
+    var shift = a + Int(q[FQ_SHIFT])
+    for k in range(free):  # small-loop(over the free variables)
+        x[Int(q[FQ_LEN + k])] = _nd_add(shift[k], _nd_mul(shift[free + k], z[k]))
+    var f = opt_objective(Int(q[FQ_KIND]), x, n, a + (Int(q[FQ_A]) + t * Int(q[FQ_SA])),
+                          a + (Int(q[FQ_B]) + t * Int(q[FQ_SB])), Int(q[FQ_M]), a[FS_ALPHA], tmp, False, tmp)
+    var under = Int(q[FQ_IQ_COUNT])
+    if under > 0:
+        um_outputs(a + Int(q[FQ_IQ]), tmp, x, v)
+        for i in range(under):  # small-loop(over the program's values)
+            v[i] = -v[i]
+    if Int(q[FQ_EQ_COUNT]) > 0:
+        um_outputs(a + Int(q[FQ_EQ]), tmp, x, v + under)
+    return f
+
+
+@always_inline
+def free_moderate(v: Float32, most: Float32) -> Float32:
+    """v inside [-most, most]; `most` for one that is not a number."""
+    if v != v:
+        return most
+    return opt_max(opt_min(v, most), -most)
+
+
+# ---------------------------------------------------------------- the first points
+
+
+@always_inline
+def cobyqa_base(x0: Float32, lo: Float32, hi: Float32, r: Float32, mut side: Int) -> Float32:
+    """One variable of the start COBYQA's first points stand around: x0, moved onto a bound that is nearer than r / 2,
+    or to the distance r from one that is nearer than r. `side`: -1 on the lower bound, 1 on the upper one, else 0."""
+    var half = _nd_mul(Float32(0.5), r)
+    var x = opt_max(opt_min(x0, hi), lo)
+    side = 0
+    if x <= _nd_add(lo, half):
+        x = lo
+        side = -1
+    elif x <= _nd_add(lo, r):
+        x = opt_min(_nd_add(lo, r), hi)
+    if x >= _nd_sub(hi, half):
+        x = hi
+        side = 1
+    elif x >= _nd_sub(hi, r):
+        x = opt_max(_nd_sub(hi, r), lo)
+    return x
+
+
+@always_inline
+def cobyqa_offset(k: Int, nf: Int, j: Int, side: Int, r: Float32) -> Float32:
+    """Variable j of first point k less the base's: the base itself, then a step r along each variable, then one the
+    other way (2 r the same way from a bound)."""
+    if k == j + 1:
+        return -r if side > 0 else r
+    if k == nf + j + 1:
+        if side == 0:
+            return -r
+        return _nd_mul(Float32(2) if side < 0 else Float32(-2), r)
+    return Float32(0)
+
+
+@always_inline
+def free_point_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The value of first point t % FQ_POINTS of start t // FQ_POINTS. COBYLA's points are the start and a step rhobeg
+    from it along each variable, COBYQA's 2 nf + 1 those of `cobyqa_offset`."""
+    var points = Int(q[FQ_POINTS])
+    var nf = Int(q[FQ_FREE])
+    var p = t // points
+    var k = t % points
+    var x0 = a + (Int(q[FQ_X0]) + p * nf)
+    var r = a[FS_RHOBEG]
+    var z = ws
+    for j in range(nf):  # small-loop(over the free variables)
+        if Int(q[FQ_METHOD]) == FREE_COBYLA:
+            z[j] = _nd_add(x0[j], r) if k == j + 1 else x0[j]
+        else:
+            var side = 0
+            var at = cobyqa_base(x0[j], a[Int(q[FQ_LO]) + j], a[Int(q[FQ_HI]) + j], r, side)
+            z[j] = _nd_add(at, cobyqa_offset(k, nf, j, side, r))
+    var dst = s + (Int(q[FQ_VALUES]) + t * (1 + Int(q[FQ_IQ_COUNT]) + Int(q[FQ_EQ_COUNT])))
+    dst[0] = free_eval(p, z, a, q, dst + 1, ws + nf)
