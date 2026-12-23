@@ -1035,7 +1035,11 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         raise Error("ValueError: " + where + ": data must not be empty")
     if n > _MAX_VALUES:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n))
-    var answer = _by_moments(d, a, n, held, where) if q[_Q_METHOD] == 1 else _likeliest(d, a, n, held, name, where)
+    var answer: List[D64]
+    if q[_Q_METHOD] == 1:
+        answer = _by_moments(d, a, n, held, where)
+    else:
+        answer = _likeliest(d, a, n, held, name, where)
     names.append(String("loc"))
     names.append(String("scale"))
     var dtypes = List[Int](length=len(names), fill=FN_F64)

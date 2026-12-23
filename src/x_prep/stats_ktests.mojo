@@ -108,7 +108,7 @@ comptime SK_FOLD = SK_BASE + 40
 #: ONE KIND OF THE STAGE TABLE, ONE WORD A DISTRIBUTION (audit w745a): op word SK_DIST + d is a block over a sample under
 #: distribution d of core/special_tails_eval.mojo (ST_NORM .., the discrete ones have none), a compile-time choice of formula:
 #: the CDF distances of ks_1samp (word 6 SK_DIST_KS) or the log densities' sum of nnlf (SK_DIST_NLL). The dispatch's leaf of
-#: this kind chooses the distribution (x_prep/stage_split.mojo STAGE_VARIANTS), so no other stage pays for it.
+#: this kind chooses the distribution (x_prep/stage_split.mojo STAGE_ROWS), so no other stage pays for it.
 comptime SK_DIST = SK_BASE + 41
 comptime SK_N = 41 + ST_DIST_COUNT
 comptime SK_DIST_KS = 0
