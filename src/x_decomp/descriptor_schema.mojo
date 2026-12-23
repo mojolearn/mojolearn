@@ -139,7 +139,7 @@ comptime XD_R_SIGNS = 73          # a: [r, c] i: [n]
 # x_decomp/descriptor_factor_ops.mojo (both images, one generic body).
 comptime XD_ICA_FIT = 74          # a: [x, w_init (0: drawn), components, mixing, whitening, mean, sources, loop ns out(int64; 0: none), unmixing W out (nc x nc f32; 0: none; lane w520-s3a)] i: [n, d, nc, whiten, seed, algorithm, fun, max_iter, project] f: [alpha, tol] -> n_iter
 comptime XD_ICA_PROJECT = 75      # a: [x, matrix, mean, dst] i: [inverse, n, width, rows, whiten]
-comptime XD_FA_FIT = 76           # a: [x, psi0, components, noise, mean, loglike(f64)] i: [n, d, nc, max_iter, rotation] f: [tol] -> n_iter
+comptime XD_FA_FIT = 76           # a: [x, psi0, components, noise, mean, loglike(f64), loop ns out] i: [n, d, nc, max_iter, rotation, randomized (svd_method), iterated_power, seed, X pool id] f: [tol] -> n_iter
 comptime XD_FA_QUERY = 77         # a: [x, components, noise, mean, dst, value out(f64)] i: [op, n, d, nc]
 comptime XD_LDA = 78              # a: [x, comps in, exp in, comps out, exp out, dst, draw inout(int64), n_batch_iter inout(int64), value out(f64)] i: [op, n, v, nc, fresh, flag, max_iter, online, batch_size, max_doc_update_iter, seed, evaluate_every, refusal (0 fit, 1 partial_fit, 2 transform)] f: [doc prior, topic prior, offset, decay, mean_change_tol, total samples, perp_tol] -> n_iter
 comptime XD_RP_FIT = 79           # a: [x, components, inverse] i: [n, d, kc, sparse, seed, inverse, fused_ok] f: [density] -> first non-finite index or -1
@@ -364,7 +364,7 @@ def xd_schema(op: Int) -> Int:
     if op == XD_ICA_PROJECT:
         return 393220  # (4, 6, 0)
     if op == XD_FA_FIT:
-        return 4295360519  # (7, 6, 1)
+        return 4295557127  # (7, 9, 1): int words 5 to 7 the randomized method, its power iterations and seed (w749b)
     if op == XD_FA_QUERY:
         return 327686  # (6, 5, 0)
     if op == XD_LDA:

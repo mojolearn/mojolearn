@@ -131,6 +131,18 @@
      {"set_params": [{"key": "neighbors_algorithm", "kind": "str", "text": "ball_tree"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 0.0, 3.0]}], "refusal": {"contains": "mojolearn Isomap: neighbors_algorithm='ball_tree' is not served"}}
    ]},
+  {"name": "w749b_factor_analysis_svd_words_served",
+   "fixture": "lane w749b: FactorAnalysis(n_components=3, max_iter=2) on X = [(1, 0, 0), (-1, 2, 0)] (2 x 3: fewer samples than features, and more components than samples). svd_method='lapack' (the default word, the exact method: the eigenproblem of the 3 x 3 scaled Gram matrix) fits three component rows; svd_method='randomized' runs the randomized range finder, which finds at most min(n_samples, n_features) = 2 singular vectors, and says so (x_decomp/fa_owner.mojo fa_fit_run). So the two words cannot share a body unseen. Any other word is refused in the schema's text",
+   "estimator": "FactorAnalysis",
+   "construct": [{"param": "n_components", "kind": "int", "value": 3}, {"param": "svd_method", "kind": "str", "value": "lapack"}, {"param": "max_iter", "kind": "int", "value": 2}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 0.0, 0.0, -1.0, 2.0, 0.0]}]},
+     {"attribute": "n_features_in_", "expect": [{"values": [3]}]},
+     {"set_params": [{"key": "svd_method", "kind": "str", "text": "randomized"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 0.0, 0.0, -1.0, 2.0, 0.0]}], "refusal": {"contains": "svd_method='randomized' finds at most min(n_samples, n_features) = 2 components"}},
+     {"set_params": [{"key": "svd_method", "kind": "str", "text": "arpack"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1.0, 0.0, 0.0, -1.0, 2.0, 0.0]}], "refusal": {"contains": "svd_method must be 'lapack' or 'randomized'"}}
+   ]},
   {"name": "w749_lle_tree_words_refused",
    "fixture": "LocallyLinearEmbedding's neighbors_algorithm was read by nothing; 'kd_tree' is refused at fit",
    "estimator": "LocallyLinearEmbedding", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "n_components", "kind": "int", "value": 1}],

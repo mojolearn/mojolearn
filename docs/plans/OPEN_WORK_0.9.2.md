@@ -615,8 +615,18 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 - (audit w749a) `-D MOJOLEARN_NEIGHBORS_FAST_AUTO_TREE`: `algorithm='auto'` taking a KD tree or a ball tree by the
   cost rule of `src/cluster/neighbor_search.mojo` `neighbor_auto_takes_tree` against the brute-force search, the
-  B arm and today's `'auto'` (row in docs/apple-fast/EXPERIMENTS.md). And the GLMs' default solver: L-BFGS (the
-  default word since audit w749a) against Newton-Cholesky, time and deviance beside each other.
+  B arm and today's `'auto'` (row in docs/apple-fast/EXPERIMENTS.md).
+- `PoissonRegressor` / `GammaRegressor` / `TweedieRegressor`: the default Newton-Cholesky
+  (`solver='newton-cholesky'`, the route these estimators always ran) against scikit-learn's default word
+  `solver='lbfgs'` (genuine since audit w749a: `x_linear/glm_lbfgs*.mojo`), on the same box in the same job,
+  coefficients, deviance, iterations and time of both: neighbouring sizes from 2^10 to 2^20 samples with 8, 64 and
+  512 features (Newton pays a d x d Cholesky an iteration, L-BFGS more iterations), with and without sample
+  weights, on data of no board row (lane w749b, 2026-12-23; the decision it serves is in section H).
+- `FactorAnalysis`: the default exact decomposition (`svd_method='lapack'`) against scikit-learn's default word
+  `svd_method='randomized'` (genuine since lane w749b: `x_decomp/fa_owner.mojo` `_randomized_loop`, iterated_power
+  3), on the same box in the same job, log-likelihood, noise variances and time of both: n_components 2, 8 and 32
+  of 64, 256 and 1024 features, 2^10 to 2^18 samples, on data of no board row (the decision it serves is in
+  section H).
 - `fast` softmax / cross-entropy rows: the serial `fast` branches were deleted without an A/B (old vs new, NVIDIA).
 - AFT's native fused float64 step (speed unmeasured); the IVF seeding copy kept beside the one k-means++ body.
 - The two convolution bodies (keep both until measured).
@@ -679,6 +689,13 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 - SciPy audit D9 (accept bool in `special`), D10 (answer empty `linalg` input as SciPy does), D11 (pull HiGHS's dual
   simplex forward or keep it under E).
+- PoissonRegressor / GammaRegressor / TweedieRegressor default solver: 'newton-cholesky' (ours: the route and the
+  bits these estimators always had, measured) or scikit-learn's default word 'lbfgs' (genuine, unmeasured); lane
+  w749a had moved the default to 'lbfgs' on reasoning and lane w749b restored it on 2026-12-23 (an existing
+  estimator's default route does not change on reasoning); a same-box A/B of the two decides it (section G).
+- FactorAnalysis default svd_method: 'lapack' (ours: the exact decomposition it always ran) or scikit-learn's
+  default word 'randomized' (genuine since lane w749b, approximate, drawn from a seed); the orchestrator kept
+  'lapack' on 2026-12-23; a same-box A/B of the two decides it (section G).
 - PyTorch audit part (d) D7-D9 (Session defaults).
 - Defaults that moved to the reference's value and cost something (lane w710a, 2026-12-22): `SpectralClustering`'s
   affinity 'rbf' (a dense n x n matrix; 0.9.1: the 10-neighbour graph); `LogisticRegression`'s max_iter 100 (0.9.1:

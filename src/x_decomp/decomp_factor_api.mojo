@@ -83,6 +83,9 @@ struct FAFitRequest(Copyable, Movable):
     var tol: Float64
     var loop_out: Int      # 0, or one int64: the EM loop's nanoseconds (`fit_loop_`)
     var source_pool: Int   # X's resident pool id (`source` unread), -1: X is `source` (lane vdf-scope-neural3)
+    var randomized: Bool   # svd_method='randomized' (lane w749b); False: the exact method
+    var iterated_power: Int  # the randomized method's power iterations (unread otherwise)
+    var seed: Int          # the randomized method's seed (random_state's low 32 bits, 0 for None)
 
 
 @fieldwise_init
@@ -192,7 +195,8 @@ def ica_project_call(entry: EntryRef, r: ICAProjectRequest) raises:
 def fa_fit_call(entry: EntryRef, r: FAFitRequest) raises -> Int:
     """FactorAnalysis fit; returns n_iter_."""
     var a: Array[Int, 7] = [r.source, r.psi0, r.components, r.noise, r.mean, r.loglike, r.loop_out]
-    var p: Array[Int, 6] = [r.rows, r.features, r.count, r.max_iter, r.rotation, r.source_pool]
+    var p: Array[Int, 9] = [r.rows, r.features, r.count, r.max_iter, r.rotation, Int(r.randomized),
+                            r.iterated_power, r.seed, r.source_pool]
     var f: Array[Float64, 1] = [r.tol]
     return entry_ref_call(entry, XD_FA_FIT, a, p, f)
 

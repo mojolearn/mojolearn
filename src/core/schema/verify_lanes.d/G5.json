@@ -879,6 +879,10 @@
      "note": "FactorAnalysis(n_components=2, rotation='quartimax', max_iter=12); components_ digested.",
      "estimator": "FactorAnalysis", "construct": {"n_components": 2, "rotation": "quartimax", "max_iter": 12}, "fixture": "shared"},
 
+    {"lane": "identity.x-decomp-factor-analysis.randomized", "old_case": "lane w749b: FactorAnalysis(svd_method='randomized')", "profile": "identity",
+     "note": "FactorAnalysis(n_components=2, svd_method='randomized', iterated_power=1, random_state=3, max_iter=4): the EM loop of x_decomp/fa_owner.mojo `_randomized_loop` (the randomized range finder at every iteration, iteration i drawing with the seed 3 + i); components_ and noise_variance_ digested. Which method ran is read from this digest: the exact method's loop (svd_method='lapack', the lanes above) is another computation with other bits. Fault arm w749b-fa-randomized-as-lapack (decomposition/xdecomp_member.mojo sends the exact method's word for every fit, both columns): the digest becomes the exact method's.",
+     "estimator": "FactorAnalysis", "construct": {"n_components": 2, "svd_method": "randomized", "iterated_power": 1, "random_state": 3, "max_iter": 4}, "fixture": "shared"},
+
     {"lane": "identity.x-decomp-spectral-rbf", "old_case": "decomp.py:x-decomp-spectral-rbf", "profile": "identity",
      "note": "SpectralEmbedding(n_components=2, affinity='rbf', gamma=0.5, eigen_tol=1e-3): the dense rbf affinity and the Laplacian eigensolve with a float tolerance; embedding_ and affinity_matrix_ digested.",
      "estimator": "SpectralEmbedding", "construct": {"n_components": 2, "affinity": "rbf", "gamma": 0.5, "eigen_tol": 0.001}, "fixture": "shared"},

@@ -22,6 +22,7 @@ from x_decomp.exec_trait import Exec
 from x_decomp.fa_em import FaArgs, dsum_f32_run, fa_em_main_check
 from core.fit_loop_clock import FitLoop, fit_loop_start, fit_loop_stop
 from x_decomp.pca_randomized import RDev, RKit
+from x_decomp.pca_randomized import pca_randomized_core  # lane w749b: svd_method='randomized'
 from x_decomp.decomp_owner_kit import (
     DecompDev, OP_ADD, OP_ADDS, OP_DIV, OP_LOGS, OP_MAXS, OP_MINS, OP_MUL, OP_SCALE, OP_SQ, OP_SQRT, OP_SUB,
     kit_colmean, kit_diag_add, kit_eigh, kit_eigh_desc, kit_eye, kit_inv, kit_logdet, kit_reversed_columns, kit_rows,
@@ -124,17 +125,133 @@ def _gram_loop[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     return (w, psi, it)
 
 
+#: scikit-learn's randomized_svd oversampling (`_randomized_svd`: n_oversamples=10)
+comptime _RAND_OVERSAMPLES = 10
+
+
+def _randomized_loop[E: Exec, D: RDev, RES: Bool](
+    mut kit: RKit[E, D, RES], a: Int, psi_in: Int, n: Int, d: Int, nc: Int, max_iter: Int, tol: Float64,
+    llconst: Float64, ll_out: MutPointer[Float64, MutAnyOrigin], iterated_power: Int, seed: Int,
+) raises -> Tuple[Int, Int, Int]:
+    """THE EM LOOP OF svd_method='randomized' (lane w749b, 2026-12-23; AGENTS.md part 2 "A name runs what it
+    names"): scikit-learn's `FactorAnalysis.fit` with `my_svd` its randomized branch, statement for statement on
+    the kit. `a` is the centred X (n x d) or, with n >= d, its triangular factor R (d x d: R^T R = Xc^T Xc, so the
+    singular values and the right singular vectors of the scaled matrix are the same, and the range finder's
+    products are d x d). Each iteration:
+
+        B = a / (sqrt(psi) + SMALL) / sqrt(n)
+        s, Vt = the randomized range finder of x_decomp/pca_randomized.mojo (`pca_randomized_core`: 10
+                oversamples, `iterated_power` power iterations, the draws of the seed; a row of Vt has its
+                largest entry positive, the rule of this file's other loops)
+        unexplained = |B|_F^2 - sum(s^2)   (scikit-learn's `squared_norm(X) - squared_norm(s)`; |B|_F^2 from the
+                column squares of `a`, made once, divided by the noise: d words an iteration, no pass over B)
+        W = sqrt(max(s^2 - 1, 0)) Vt (sqrt(psi) + SMALL)
+        psi = max(var - sum(W^2, axis 0), SMALL)   (scikit-learn's update; var the columns' variances)
+
+    and the log-likelihood and the stopping test of `_gram_loop`. Returns (W, psi, iterations), both host
+    matrices of `kit`.
+
+    THE DRAWS: iteration i (from 0) draws its sketch with the seed `seed + i`, so the iterations' sketches differ
+    as scikit-learn's do (it draws from one RandomState in turn) and a fit is a function of its seed alone;
+    random_state=None is the seed 0 (AGENTS.md "Defaults are deterministic").
+
+    MEMORY: an iteration's matrices (B, the sketches, the small SVD) live in a kit of their own, closed at the
+    iteration's end, so a fit holds one iteration's work however many iterations it takes; `a`, the variances and
+    the two answers stay in `kit`. What crosses to the host an iteration: the d + nc words of the two
+    log-likelihood sums `_gram_loop` also reads, and psi (d words) once.
+
+    COST: called by `fa_fit_run` only under svd_method='randomized'; the exact method's fit reads one flag."""
+    var rows = kit.r(a)
+    var squares = kit.ew(OP_SQ, a)
+    var column_squares = kit.sum(squares, True)
+    var variance = kit.ew(OP_SCALE, column_squares, scalar=1.0 / Float64(n))
+    var psi = kit.zeros(1, d)
+    var w = kit.zeros(nc, d)
+    var psi_words = kit.ptr(psi)
+    var w_words = kit.ptr(w)
+    var start = kit.ptr(psi_in)
+    for j in range(d):  # driver-loop: over the features' initial noise variances (model structure)
+        psi_words[j] = start[j]
+    comptime if RES:
+        # resident once: an iteration's kit borrows the two ids and uploads nothing of them
+        _ = kit.device(a)
+        _ = kit.device(variance)
+    else:
+        _ = kit.ptr(a)
+        _ = kit.ptr(variance)
+    var a_host = kit.mats[a].host
+    var a_dev = kit.mats[a].dev
+    var variance_host = kit.mats[variance].host
+    var variance_dev = kit.mats[variance].dev
+    var scale = 1.0 / sqrt(Float64(n))
+    var old_ll = bitcast[DType.float64](UInt64(0xFFF0000000000000))  # -inf
+    var it = 0
+    for step in range(1, max_iter + 1):  # driver-loop: over the EM iterations
+        it = step
+        var stop = False
+        var step_kit = RKit[E, D, RES]()
+        try:
+            var am = step_kit.add(a_host, a_dev, rows, d)
+            var vm = step_kit.add(variance_host, variance_dev, 1, d)
+            var pm = step_kit.add(Int(psi_words), -1, 1, d)
+            var root = step_kit.ew(OP_SQRT, pm)
+            var sqrt_psi = step_kit.ew(OP_ADDS, root, scalar=_SMALL)
+            var left = step_kit.ew(OP_DIV, am, sqrt_psi)
+            var scaled = step_kit.ew(OP_SCALE, left, scalar=scale)
+            var usv = pca_randomized_core(step_kit, scaled, nc, _RAND_OVERSAMPLES, iterated_power, seed + step - 1)
+            var signs = step_kit.absmax_signs(usv[2], False)
+            var vt = step_kit.ew(OP_MUL, usv[2], signs)
+            var sk = step_kit.ew(OP_SQ, usv[1])
+            var shifted = step_kit.ew(OP_ADDS, sk, scalar=-1.0)
+            var floored = step_kit.ew(OP_MAXS, shifted, scalar=0.0)
+            var spread = step_kit.ew(OP_SQRT, floored)
+            var spread_t = step_kit.transpose(spread)
+            var loadings = step_kit.ew(OP_MUL, vt, spread_t)
+            loadings = step_kit.ew(OP_MUL, loadings, sqrt_psi)
+            var psq = step_kit.ew(OP_SQ, sqrt_psi)
+            var shares = step_kit.ew(OP_DIV, vm, psq)
+            var slogs = step_kit.ew(OP_LOGS, sk, scalar=_F32_TINY)
+            var plogs = step_kit.ew(OP_LOGS, pm, scalar=_F32_TINY)
+            var total = _dsum(step_kit, shares)
+            var explained = _dsum(step_kit, sk)
+            var slog = _dsum(step_kit, slogs)
+            var plog = _dsum(step_kit, plogs)
+            var ll = (llconst + slog + (total - explained) + plog) * (-Float64(n) / 2.0)
+            ll_out[step - 1] = ll
+            stop = (ll - old_ll) < tol
+            old_ll = ll
+            if stop or step == max_iter:
+                step_kit.copy_out(loadings, w_words, nc * d)
+            if not stop:
+                var loadings_sq = step_kit.ew(OP_SQ, loadings)
+                var explained_columns = step_kit.sum(loadings_sq, True)
+                var rest = step_kit.ew(OP_SUB, vm, explained_columns)
+                var next_psi = step_kit.ew(OP_MAXS, rest, scalar=_SMALL)
+                step_kit.copy_out(next_psi, psi_words, d)
+            step_kit.close()
+        except error:
+            step_kit.close()
+            raise error^
+        if stop:
+            break
+    _ = kit.r(psi)  # the two answers' words (psi_words, w_words) are the kit's: named after the loop that writes them
+    _ = kit.r(w)
+    return (w, psi, it)
+
+
 def fa_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
     x: F32Ptr, n: Int, d: Int, nc: Int, max_iter: Int, tol: Float64, psi0: F32Ptr, rotation: Int,
     components_out: F32Ptr, psi_out: F32Ptr, mean_out: F32Ptr, ll_out: MutPointer[Float64, MutAnyOrigin],
-    loop_word: Int = 0, x_dev: Int = -1,
+    loop_word: Int = 0, x_dev: Int = -1, randomized: Bool = False, iterated_power: Int = 3, seed: Int = 0,
 ) raises -> Int:
     """`FactorAnalysis.fit`: rotation 0 None, 1 varimax, 2 quartimax; psi0
     the initial noise variances (d). Writes components (nc x d), noise
     variances (d), mean (d) and the log-likelihoods (ll_out, at least
     max(max_iter, 1) words). Returns n_iter_ (0: no component was fitted).
     `loop_word`: when nonzero, the host address of one Int that receives the
-    EM loop's nanoseconds (`fit_loop_`, core/fit_loop_clock.mojo)."""
+    EM loop's nanoseconds (`fit_loop_`, core/fit_loop_clock.mojo).
+    `randomized` (lane w749b): svd_method='randomized', the loop `_randomized_loop` with `iterated_power` power
+    iterations and the draws of `seed`; False (svd_method='lapack', the default) is the exact fit, unchanged."""
     var llconst = fa_llconst(d, nc)
     # `x_dev` (lane vdf-scope-neural3): X's resident pool id (a fold the XDecomp member took on the device; the
     # caller owns it, not this kit's ledger), -1: the host X. Every kit step is on the device on a GPU binding
@@ -154,7 +271,7 @@ def fa_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
         var w = -1
         var it = 0
         var loop = FitLoop.empty()
-        if (flags & 3) != 0 and d <= _FA_MAX_D and nc >= 1 and nc <= d and max_iter >= 1:
+        if (flags & 3) != 0 and d <= _FA_MAX_D and nc >= 1 and nc <= d and max_iter >= 1 and not randomized:
             # `_fit_fast`: the Gram once on the device
             var gram = kit.device_output(2 * d if (flags & 8) != 0 else d, d)
             var variance = kit.device_output(1, d)
@@ -200,18 +317,32 @@ def fa_fit_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
                 else:
                     qr_r_run[E](kit.ptr(xc), pr, n, d)
                 a = r
-            var wm = kit.zeros(nc, d)
-            var ps = kit.copy_host(psi)
             var rows = kit.r(a)
             var args = FaArgs(n, d, nc, max_iter, tol, llconst)
             fa_em_main_check(args, rows)
-            var ll = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(ll_out))
-            var pa = kit.ptr(a)
-            var pp = kit.ptr(ps)
-            var pw = kit.ptr(wm)
-            it = X.fa_em_main(pa, pp, pw, ll, rows, args, loop)
-            w = wm
-            psi = ps
+            if randomized:
+                # lane w749b: svd_method='randomized' (once a fit; the exact method below is unchanged)
+                if nc > rows:
+                    raise Error("ValueError: mojolearn FactorAnalysis: svd_method='randomized' finds at most "
+                        + "min(n_samples, n_features) = " + String(rows) + " components and n_components is "
+                        + String(nc) + "; pass svd_method='lapack' (the default) or fewer components")
+                var loop_start = fit_loop_start()
+                var looped = _randomized_loop[E, D, RES](kit, a, psi, n, d, nc, max_iter, tol, llconst, ll_out,
+                                                         iterated_power, seed)
+                loop = fit_loop_stop(loop_start, looped[2])
+                w = looped[0]
+                psi = looped[1]
+                it = looped[2]
+            else:
+                var wm = kit.zeros(nc, d)
+                var ps = kit.copy_host(psi)
+                var ll = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(ll_out))
+                var pa = kit.ptr(a)
+                var pp = kit.ptr(ps)
+                var pw = kit.ptr(wm)
+                it = X.fa_em_main(pa, pp, pw, ll, rows, args, loop)
+                w = wm
+                psi = ps
         if loop_word != 0:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=loop_word)[] = loop.loop_ns
         if it == 0:

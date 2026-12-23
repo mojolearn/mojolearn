@@ -25,8 +25,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `'auto'` chooses by scikit-learn's rule. Any other text is refused in scikit-learn's words (every text used to
   run the dense eigensolver).
 - **`FactorAnalysis`: `svd_method='lapack'` is the default**, the exact decomposition this estimator has always
-  run; `svd_method='randomized'`, scikit-learn's default word, raises `NotImplementedError`. A call that does not
-  name the method is unchanged.
+  run; `svd_method='randomized'`, scikit-learn's default word, runs the randomized decomposition with
+  `iterated_power` and `random_state` (with no seed the draws are fixed). A call that does not name the method is
+  unchanged; one that names `'randomized'` used to get the exact decomposition.
 - **`optimize.nnls`** first reduces a problem with more rows than columns by one QR factorization, on the GPU in a
   GPU installation; its results change in the last bits. With no more rows than columns it runs on the CPU and a
   GPU installation says so in a notice, as **`optimize.least_squares` and `curve_fit`** do.

@@ -1,0 +1,12 @@
+diff --git a/x_decomp/fa_owner.mojo b/x_decomp/fa_owner.mojo
+--- a/x_decomp/fa_owner.mojo
++++ b/x_decomp/fa_owner.mojo
+@@ -202,7 +202,7 @@
+             var signs = step_kit.absmax_signs(usv[2], False)
+             var vt = step_kit.ew(OP_MUL, usv[2], signs)
+             var sk = step_kit.ew(OP_SQ, usv[1])
+-            var shifted = step_kit.ew(OP_ADDS, sk, scalar=-1.0)
++            var shifted = step_kit.ew(OP_ADDS, sk, scalar=0.0)  # SABOTAGE w749b-fa-randomized-loadings-unshifted: W from sqrt(s^2), not sqrt(max(s^2 - 1, 0))
+             var floored = step_kit.ew(OP_MAXS, shifted, scalar=0.0)
+             var spread = step_kit.ew(OP_SQRT, floored)
+             var spread_t = step_kit.transpose(spread)

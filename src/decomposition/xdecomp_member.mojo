@@ -57,6 +57,8 @@ the same table entry): MEMBER_OP_NEW parameters (6 + noise_variance_init):
   [2] max_iter   [3] rotation: 0 None, 1 varimax, 2 quartimax   [4] tol
   [5] noise_variance_init: -1 None (ones), else its length c, followed by
       its c values [6 .. 6 + c) (checked against n_features at fit)
+FIT option words (lane w749b): [0] svd_method: 0 'lapack' (the exact method), 1 'randomized'; [1] iterated_power
+and [2] the seed (random_state's low 32 bits, 0 for None), both read by the randomized method only.
 Blocks: 0 scalars float64 [n_components_, n_features_in_, n_iter_, the EM
 loop's nanoseconds (`fit_loop_`; 0 after an import), then loglike_ (one word
 per EM iteration of a member fit; none after an import)]; 1 components_ (n_components_ x n_features_in_); 2
@@ -310,6 +312,7 @@ from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  #
 from core.sparse_result import dense_f32_result_take
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
+from core.member_history import fit_option  # lane w749b: FactorAnalysis' svd_method, iterated_power, random_state
 from x_decomp.nmf_words import NMF_INIT_NNDSVD, NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_batch_words import (  # a leaf, as nmf_words
     NMF_BATCH_FIT, NMF_BATCH_FIRST, NMF_BATCH_NEXT, NMF_BATCH_SOLVE, NmfBatchArgs,
@@ -2022,6 +2025,13 @@ comptime _FA_TRANSFORM = 0
 comptime _FA_SCORE_SAMPLES = 3
 comptime _FA_SCORE = 4
 comptime _FA_SCALARS = 4   # n_components_, n_features_in_, n_iter_, the EM loop's nanoseconds; then loglike_
+#: FactorAnalysis' FIT option words (lane w749b; core/schema/xdecomp.json "pack": {"fit_option": 0 / 1 / 2}; its NEW
+#: words end in noise_variance_init's tail, so nothing more is packed there): svd_method (0 'lapack', the exact
+#: method and the word a caller who sends no options gets; 1 'randomized'), iterated_power and random_state's low 32
+#: bits (0 for None: an unseeded fit is fixed). Read once a fit.
+comptime _FA_FIT_OPTION_SVD = 0
+comptime _FA_FIT_OPTION_POWER = 1
+comptime _FA_FIT_OPTION_SEED = 2
 
 
 def _fit_fa(slot: _Slot, call: _Call) raises:
@@ -2069,7 +2079,8 @@ def _fit_fa_rows(slot: _Slot, call: _Call, held: SeqRows) raises:
     var loop_ns = List[Int](length=1, fill=0)
     var request = FAFitRequest(_host_x(held), Int(psi0.unsafe_ptr()), _address(slot, 0), _address(slot, 1),
         _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4],
-        Int(loop_ns.unsafe_ptr()), _pool_of(held))
+        Int(loop_ns.unsafe_ptr()), _pool_of(held), fit_option(call, _FA_FIT_OPTION_SVD) != 0.0,
+        Int(fit_option(call, _FA_FIT_OPTION_POWER)), Int(fit_option(call, _FA_FIT_OPTION_SEED)))
     var iterations = fa_fit_call(call[].route.entry, request)
     _ = psi0^
     if iterations == 0:

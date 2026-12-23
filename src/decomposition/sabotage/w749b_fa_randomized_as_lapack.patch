@@ -1,0 +1,12 @@
+diff --git a/decomposition/xdecomp_member.mojo b/decomposition/xdecomp_member.mojo
+--- a/decomposition/xdecomp_member.mojo
++++ b/decomposition/xdecomp_member.mojo
+@@ -2079,7 +2079,7 @@
+     var loop_ns = List[Int](length=1, fill=0)
+     var request = FAFitRequest(_host_x(held), Int(psi0.unsafe_ptr()), _address(slot, 0), _address(slot, 1),
+         _address(slot, 2), Int(ll.unsafe_ptr()), n, d, nc, max_iter, rotation, slot[].words[4],
+-        Int(loop_ns.unsafe_ptr()), _pool_of(held), fit_option(call, _FA_FIT_OPTION_SVD) != 0.0,
++        Int(loop_ns.unsafe_ptr()), _pool_of(held), False,  # SABOTAGE w749b-fa-randomized-as-lapack: every FactorAnalysis fit runs the exact method whatever svd_method says
+         Int(fit_option(call, _FA_FIT_OPTION_POWER)), Int(fit_option(call, _FA_FIT_OPTION_SEED)))
+     var iterations = fa_fit_call(call[].route.entry, request)
+     _ = psi0^

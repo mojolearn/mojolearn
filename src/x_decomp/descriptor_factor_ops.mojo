@@ -89,7 +89,8 @@ def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int
         ica_project_run[E, D, RES](x, n, width, p[0] != 0, matrix, rows, mean, p[4] != 0, dst, p[5])
         return n
     if op == XD_FA_FIT:
-        var x = _x_word(a[0], p[5])
+        # int words 5 to 7 (lane w749b): svd_method='randomized', iterated_power, the seed; the X pool id is last
+        var x = _x_word(a[0], p[8])
         var n = xd_dim(p[0])
         var d = xd_dim(p[1])
         var nc = xd_dim(p[2])
@@ -101,7 +102,7 @@ def xd_factor_op[E: Exec, D: RDev, RES: Bool, X: DecompDev](op: Int, a: List[Int
             raise Error("x_decomp: null float64 buffer address")
         var ll = MutPointer[Float64, MutAnyOrigin](unsafe_from_address=a[5])
         return fa_fit_run[E, D, RES, X](x, n, d, nc, p[3], xd_float(floats, 0), psi0, p[4], pc, ps, pm, ll, a[6],
-                                        p[5])
+                                        p[8], p[5] != 0, p[6], p[7])
     if op == XD_FA_QUERY:
         var x = _x_word(a[0], p[4])
         var n = xd_dim(p[1])
