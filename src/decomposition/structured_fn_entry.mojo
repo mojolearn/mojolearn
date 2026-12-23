@@ -119,10 +119,6 @@ def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> SfArray:
     return SfArray(a[k], q[27 + k], dims^)
 
 
-def _is_float(x: SfArray) -> Bool:
-    return x.dtype == FN_F32 or x.dtype == FN_F64
-
-
 def _wide(x: SfArray) raises -> List[Float64]:
     """x's words as float64 (float32, float64, int32, int64 words), over the host's cores."""
     var n = x.count()
