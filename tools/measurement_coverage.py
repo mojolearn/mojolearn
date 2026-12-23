@@ -235,8 +235,8 @@ NOT_MEASURED = (
                                   "our GPU arm only"),
     ("mojolearn.DummyRegressor", "a baseline: one sum or sort of the targets on the host in every library, and the board "
                                  "times our GPU arm only"),
-    ("mojolearn.RadiusNeighborsTransformer", "NearestNeighbors' radius graph kept as a transformer's answer "
-                                             "(cluster/neighbors_member.mojo): no lane races a radius query"),
+    ("mojolearn.RadiusNeighborsTransformer", "NearestNeighbors.radius_neighbors_graph with the constructor's "
+                                             "values (one body), timed by the radius-neighbors lane"),
     ("mojolearn.BernoulliRBM", "no race recipe is written yet (lane w743, 2026-12-23: the class is new); its opponent is "
                                "scikit-learn's class of the same name"),
     ("mojolearn.datasets.*", "sample data, drawn on the host in every library before anything is timed; the board times "

@@ -90,5 +90,8 @@
    "values": [{"key": "shape", "kind": "numbers", "tuple": [5.0, 4.0]}, {"key": "n_clusters", "kind": "int", "integer": 2}, {"key": "minval", "kind": "float", "number": 2.0}, {"key": "maxval", "kind": "float", "number": 2.0}],
    "arrays": [], "tamper_value": "maxval",
    "expect": [{"name": "X", "values": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "tolerance": 1.0, "dtype": "F32", "shape": [5, 4]}],
-   "expect_source": "worked by hand: every entry is 0 or 2"}
+   "expect_source": "worked by hand: every entry is 0 or 2"},
+  {"lane": "default.fn.datasets-make-blobs", "function": "datasets.make_blobs", "profile": "identity", "default_twice": true,
+   "note": "datasets.make_blobs with no random_state: the generators' group.",
+   "values": [{"key": "n_samples", "kind": "int", "integer": 8}], "arrays": [], "tamper_value": "n_samples"}
  ]}
