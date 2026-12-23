@@ -96,6 +96,8 @@ from core.member_abi import (
 from core.member_abi import MemberPlan, member_output_dtype  # lane w22-meta: the width and dtype of an unfitted plan
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_decode_rows
 from core.member_labels import member_labels_decode_columns  # lane w22-meta: a multi-output cross_val_predict
+from core.member_present import member_present_text_form
+from core.member_result import member_result_text_labels  # a multi-output cross_val_predict of TEXT labels
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberFitKept
@@ -869,16 +871,21 @@ def _cross_val_predict(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
                 if len(labels) != outputs:
                     raise Error("RuntimeError: cross_val_predict invariant: a multi-output classifier carrier kept "
                                 + String(len(labels)) + " label lists for " + String(outputs) + " outputs")
-                var out_dtype = MEMBER_F64
-                var every_int = True
-                for j in range(outputs):  # small-loop(the outputs: their labels' dtype)
-                    every_int = every_int and labels[j].dtype == MEMBER_I64
-                if every_int:
-                    out_dtype = MEMBER_I64
-                var data = field_bytes(n * outputs, out_dtype)
-                member_labels_decode_columns(labels, Int(buffer.unsafe_ptr()), Int(data.unsafe_ptr()), out_dtype, n,
-                                             outputs, False, MEMBER_I64)
-                fields.append(field_matrix(String("predictions"), out_dtype, n, outputs, data^))
+                var codes_at = Int(buffer.unsafe_ptr())
+                if labels[0].is_text():
+                    fields.append(member_result_text_labels(String("predictions"), labels, codes_at, MEMBER_I64, n,
+                                                            outputs, member_present_text_form(entry[].record)))
+                else:
+                    var out_dtype = MEMBER_F64
+                    var every_int = True
+                    for j in range(outputs):  # small-loop(the outputs: their labels' dtype)
+                        every_int = every_int and labels[j].dtype == MEMBER_I64
+                    if every_int:
+                        out_dtype = MEMBER_I64
+                    var data = field_bytes(n * outputs, out_dtype)
+                    member_labels_decode_columns(labels, codes_at, Int(data.unsafe_ptr()), out_dtype, n, outputs, False,
+                                                 MEMBER_I64)
+                    fields.append(field_matrix(String("predictions"), out_dtype, n, outputs, data^))
             elif labels[0].is_text():
                 var names = List[String](capacity=n)
                 var codes = _I64P(unsafe_from_address=Int(buffer.unsafe_ptr()))

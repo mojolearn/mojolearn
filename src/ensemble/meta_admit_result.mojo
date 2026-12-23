@@ -384,16 +384,24 @@ def _code_labels(held: List[Int32], k: Int) -> List[MemberLabels]:
 
 def _own_labels(record: MemberSchemaRecord, output: Int, held: List[Int32], k: Int) -> List[MemberLabels]:
     """The labels of a member fitted on the meta-estimator's own classes (an RFE's estimator_, a calibrated pair's
-    base, a MultiOutputClassifier's output `output`): the meta-estimator's numeric labels of that output at the held
-    codes; class codes when the fit was given codes (no labels kept) or its labels are TEXT."""
+    base, a MultiOutputClassifier's output `output`): the meta-estimator's labels of that output, numbers or TEXT, at
+    the held codes; class codes when the fit was given codes (no labels kept)."""
     var out = List[MemberLabels]()
     if k < 1:
         return out^
-    if output >= len(record.labels) or record.labels[output].is_text():
+    if output >= len(record.labels):
         return _code_labels(held, k)
     ref labels = record.labels[output]
     if len(held) == 0:
         out.append(labels.copy())
+        return out^
+    if labels.is_text():
+        var offsets = List[UInt64]()
+        var text = List[UInt8]()
+        for c in range(len(held)):  # small-loop(a unit's held classes)
+            offsets.append(UInt64(len(text)))
+            text.extend(labels.text_item(Int(held[c])))
+        out.append(MemberLabels(offsets^, text^))
         return out^
     var words = List[UInt64]()
     for c in range(len(held)):  # small-loop(a unit's held classes)
@@ -831,11 +839,22 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
 
 def _multi_classes(record: MemberSchemaRecord, view: MetaStateView) raises -> List[ResultArray]:
     """MultiOutputClassifier.classes_ (a list of each output's sorted labels, `_trees_multioutput.py`): `classes_`
-    float64, every output's labels one output after the other, and `class_counts` int64 [t]. A fit given class
-    codes (no labels kept) answers each output's codes 0 .. count-1; TEXT labels are one column only (refused at fit)."""
+    float64 (TEXT labels: their values), every output's labels one output after the other, and `class_counts` int64
+    [t]. A fit given class codes (no labels kept) answers each output's codes 0 .. count-1."""
     var values = List[Float64]()
     var counts = List[Int]()
     var outputs = len(view.states)
+    if len(record.labels) > 0 and record.labels[0].is_text():
+        var text = List[UInt8]()
+        var total = 0
+        for j in range(len(record.labels)):  # small-loop(the outputs)
+            counts.append(record.labels[j].count())
+            total += record.labels[j].count()
+            text.extend(record.labels[j].text_bytes())
+        var fields = List[ResultArray]()
+        fields.append(ResultArray(String("classes_"), MEMBER_LABELS_TEXT, 1, total, 0, text^))
+        fields.append(_i64_field(String("class_counts"), counts))
+        return fields^
     for j in range(outputs):  # small-loop(the outputs)
         var count = view.plans[j].classes if j < len(view.plans) else 0
         if j < len(record.labels) and not record.labels[j].is_text():
