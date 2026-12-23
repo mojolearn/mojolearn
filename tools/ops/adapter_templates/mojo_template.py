@@ -2906,7 +2906,7 @@ def frozen_own_formals(f, trailing):
         words = str((params.get(name) or {}).get("value") or "").split("|")
         if words == ["None"]:
             continue
-        typed = next((t for t in _FROZEN_VALUE_TYPES if words[0] == t[0]), None)
+        typed = _frozen_value_type(words)
         if typed is None:
             raise ValueError("mojo_template: %s takes %s, a value of no plain Mojo type (%r)" % (
                 f["path"], name, words))
@@ -2922,6 +2922,14 @@ def frozen_own_formals(f, trailing):
 #: audit w656a: a frozen form's held value as its Mojo type (the manifest's "value" words: device "str|None")
 _FROZEN_VALUE_TYPES = (("bool", "Bool", "named_bool"), ("int", "Int", "named_int"), ("float", "Float64", "named_float"),
                        ("str", "String", "named_text"))
+
+
+def _frozen_value_type(words):
+    """audit w775: the row of _FROZEN_VALUE_TYPES a value of these manifest words (a list: "int|float" split) is typed
+    by: the first word's, but Float64 for an int that may be a float (wishart's df, a confidence_level: a Mojo literal
+    3 is a Float64 where one is asked for, and 3.5 is no Int). None: no plain Mojo type."""
+    first = "float" if words[0] == "int" and "float" in words else words[0]
+    return next((t for t in _FROZEN_VALUE_TYPES if first == t[0]), None)
 
 
 def frozen_formals(module, f, holds):
@@ -2956,7 +2964,7 @@ def frozen_formals(module, f, holds):
             continue
         p = params.get(held)
         words = str((p or {}).get("value") or "")
-        typed = next((t for t in _FROZEN_VALUE_TYPES if words.split("|")[0] == t[0]), None)
+        typed = _frozen_value_type(words.split("|"))
         if p is None or typed is None:
             raise ValueError("mojo_template: %s's frozen form holds %s, a value of no plain Mojo type (%r)" % (
                 module, held, words))
