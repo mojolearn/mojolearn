@@ -8,7 +8,8 @@ ONE TREE PER CLASS PER STAGE (more than two classes, in HistGradientBoostingClas
 GradientBoostingClassifier with a parameter that asks for each class's own tree: gbdt/gbdt_member.mojo
 `_sk_fit_config`; scikit-learn 1.9.1 sklearn/ensemble/_gb.py `_fit_stage`, _hist_gradient_boosting/gradient_boosting.py
 `fit`). The model keeps the learner's MultiClass form: classes - 1 raw columns with the last class pinned at 0, which
-the softmax cannot tell from the K free scores (a constant added to every score of a row leaves its probabilities). Class k's tree is fitted on its own gradient y_k - p_k taken at the stage's start.
+the softmax cannot tell from the K free scores (a constant added to every score of a row leaves its probabilities).
+Class k's tree is fitted on its own gradient y_k - p_k taken at the stage's start.
 
 - p_k is the logistic of THE CLASS MARGIN r_k - log(sum over j != k of exp(r_j)) (`stage_class_margin`), so class k's
   gradient y_k - p_k, its Hessian p_k (1 - p_k) and its Newton leaf are the learner's own Logloss statements at that
