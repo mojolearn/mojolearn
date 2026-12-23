@@ -16,7 +16,7 @@
      {"attribute": "location_", "on": "$c", "expect": [{"values": [0, 0]}]}
    ]},
   {"name": "w734_graphical_lasso_refusals",
-   "fixture": "GraphicalLasso's refusals, scikit-learn's words where it has them: one feature, one row, an alpha below 0, a mode it does not have, a covariance='precomputed' that is not square, mode='lars' with an eps LARS' own pivot bound does not cover, and a max_iter past the kept sweeps; alpha=0 of a singular covariance",
+   "fixture": "GraphicalLasso's refusals, scikit-learn's words where it has them: one feature, one row, an alpha below 0, a mode it does not have, a covariance='precomputed' that is not square; alpha=0 of a singular covariance; and an indefinite covariance [[1, 2], [2, 1]] at alpha 0.1, whose column Lassos give 1.9 (2 - 0.1), the pivots 1 / (1 - 1.9 x 1.9) = -0.3831 and the off-diagonal precision 0.7280: its determinant 0.1468 - 0.5299 is negative and the gap 0.2912 stays, so the second sweep raises",
    "estimator": "GraphicalLasso", "construct": [],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 4]}],
@@ -35,12 +35,27 @@
      {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "mode", "kind": "str", "value": "newton"}]}, "as": "$mode"},
      {"method": "fit", "on": "$mode", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
       "refusal": {"contains": "The 'mode' parameter of GraphicalLasso must be a str among {'cd', 'lars'}. Got 'newton' instead."}},
-     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "mode", "kind": "str", "value": "lars"}, {"param": "eps", "kind": "float", "value": 0.001}]}, "as": "$eps"},
-     {"method": "fit", "on": "$eps", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
-      "refusal": {"contains": "mode='lars' takes eps below 1e-7"}},
-     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "max_iter", "kind": "int", "value": 1000001}]}, "as": "$long"},
-     {"method": "fit", "on": "$long", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
-      "refusal": {"contains": "max_iter is at most 1000000"}}
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "covariance", "kind": "str", "value": "precomputed"}]}, "as": "$indefinite"},
+     {"method": "fit", "on": "$indefinite", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 2, 2, 1]}],
+      "refusal": {"contains": "Non SPD result: the system is too ill-conditioned for this solver"}}
+   ]},
+  {"name": "w734a_graphical_lasso_lars_eps_long_fit_and_determinant",
+   "fixture": "worked by hand from scikit-learn 1.9.1's _graphical_lasso and _lars_path_solver, S given. mode='lars' with the default eps on [[5, 3], [3, 5]] at alpha 1: covariance_ off the diagonal 3 - 1 = 2. With eps=4, above the pivot sqrt(5) of each column's one feature, that pivot is 4: the direction 1 / 16, scaled by 1 / sqrt(1 / 16) = 4 to 1 / 4, the step 3 / 4, the coefficient 0.1875 at alpha 0, a third of the way back at alpha 1: 0.125, so the covariance is 5 x 0.125 = 0.625 at every sweep. max_iter above a million on the identity: every coefficient is 0 and the first sweep's gap is 0. The negative identity: precision_ is itself, its determinant 1 is positive though no pivot is, sum(S P) = 2, so the objective is 2 - ln 1 + 4 ln(2 pi) = 9.3515083 and the gap 0",
+   "calls": [
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}, {"param": "mode", "kind": "str", "value": "lars"}, {"param": "covariance", "kind": "str", "value": "precomputed"}]}, "as": "$lars"},
+     {"method": "fit", "on": "$lars", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5, 3, 3, 5]}]},
+     {"attribute": "covariance_", "on": "$lars", "expect": [{"values": [5, 2, 2, 5], "tolerance": 1e-5}]},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 1.0}, {"param": "mode", "kind": "str", "value": "lars"}, {"param": "covariance", "kind": "str", "value": "precomputed"}, {"param": "eps", "kind": "float", "value": 4.0}]}, "as": "$eps"},
+     {"method": "fit", "on": "$eps", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [5, 3, 3, 5]}]},
+     {"attribute": "covariance_", "on": "$eps", "expect": [{"values": [5, 0.625, 0.625, 5], "tolerance": 1e-5}]},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "covariance", "kind": "str", "value": "precomputed"}, {"param": "max_iter", "kind": "int", "value": 1000001}]}, "as": "$long"},
+     {"method": "fit", "on": "$long", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}]},
+     {"attribute": "n_iter_", "on": "$long", "expect": [{"values": [1]}]},
+     {"attribute": "covariance_", "on": "$long", "expect": [{"values": [1, 0, 0, 1]}]},
+     {"make": {"estimator": "GraphicalLasso", "construct": [{"param": "alpha", "kind": "float", "value": 0.1}, {"param": "covariance", "kind": "str", "value": "precomputed"}]}, "as": "$negative"},
+     {"method": "fit", "on": "$negative", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [-1, 0, 0, -1]}]},
+     {"attribute": "costs_", "on": "$negative", "expect": [{"values": [9.3515083, 0], "tolerance": 1e-5}]},
+     {"attribute": "precision_", "on": "$negative", "expect": [{"values": [-1, 0, 0, -1], "tolerance": 1e-6}]}
    ]},
   {"name": "w734_graphical_lasso_cv_splitter",
    "fixture": "GraphicalLassoCV(alphas=[4, 1]) with cv given as KFold(n_splits=2) splits identity.graphical-lasso-cv's rows as cv=2 does: alpha_ 4, covariance_ 5 I, the means that test works out",

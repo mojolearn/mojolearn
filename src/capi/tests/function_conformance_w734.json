@@ -12,7 +12,7 @@
      "expect": [{"name": "covariance", "values": [5.0, 2.0, 2.0, 5.0], "tolerance": 1e-5, "dtype": "F32", "shape": [2, 2]},
                 {"name": "precision", "values": [0.2590673575, -0.0952380952, -0.0952380952, 0.2380952381], "tolerance": 1e-6, "dtype": "F32", "shape": [2, 2]},
                 {"name": "n_iter", "values": [1], "tolerance": 0},
-                {"name": "notices", "contains": "graphical_lasso: did not converge after 1 iteration: dual gap: 0.10486"}], "refusal": null},
+                {"name": "notices", "contains": "graphical_lasso: did not converge after 1 iteration: dual gap: 1.049e-01"}], "refusal": null},
     {"function": "covariance.graphical_lasso", "fixture": "scikit-learn's text (its function constructs GraphicalLasso, whose name the refusal carries)",
      "values": [{"key": "alpha", "kind": "float", "number": 1.0}, {"key": "tol", "kind": "float", "number": 0.0}],
      "arrays": [{"key": "emp_cov", "dtype": "F32", "rows": 2, "cols": 2, "data": [5.0, 3.0, 3.0, 5.0]}],
