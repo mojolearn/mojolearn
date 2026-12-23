@@ -36,8 +36,10 @@ _agglomerative.py and _birch.py): neither has a linkage of its own, both run the
 features; labels_, children_, distances_ and n_clusters_ are that fit's. transform is the x_neighbors entry's
 `pool_cols` (the mean, median, max or min of each cluster's features), inverse_transform its `take_cols`. It has no
 predict and keeps no rows. NEW words: the 17 below ([8] 0), [17] pooling_func's code, then the connectivity matrix.
-  Birch's fit and partial_fit put the rows into the clustering feature tree. THE TREE IS HOST STRUCTURE BY NATURE, on
-every column: each row's place depends on every row before it (hierarchy/cf_tree.mojo says so in full). Its leaves'
+  Birch's fit and partial_fit put the rows into the clustering feature tree. THE TREE'S INSERTION RUNS ON THE HOST, on
+every column, one row after the other: each row's place depends on every row before it (hierarchy/cf_tree.mojo says so
+in full, and why no parallel insertion gives the same tree). A GPU library says so in the fit's notices, once per fit
+(MEMBER_NOTICE_BIRCH_TREE_HOST, lane w748): it is never silent. Its leaves'
 centroids are then grouped by the two routes above, as rows, and labels_, predict and transform are the x_cluster
 entry's nearest center and distances (`route.third`), on the device of a GPU route. partial_fit without X groups the
 subclusters again. The state holds the tree, so a restored model's partial_fit goes on from it. NEW words: the 17 below
