@@ -62,3 +62,10 @@ comptime SEAM_META_ITERIMP_WRAPPED = 608
 #: distances, the nq x k float32 row numbers] (host); ints after the id [1 LocallyLinearEmbedding / 0 Isomap (the name in a
 #: refusal), kind, leaf_size, n, d, code, the bits of the float64 power, nq, k, others (1/0)]; no answer word.
 comptime SEAM_NEIGHBOR_TREE_KNN_F32 = 609
+
+# ---- optimize/seam_transport.mojo: the least cost of a transport problem by linprog's dual simplex run
+# (optimize/transport_lp.mojo `transport_optimum`), asked by scipy.stats.wasserstein_distance_nd (x_prep/stats_shares_entry.mojo)
+# once a call; answered by the stats unit on every column (audit w769).
+#: addresses [the m x n float64 costs, the m + n - 1 float64 shares, two float64 for the answer: the cost, 1 (solved) or 0]
+#: (host); ints after the id [m, n]; no answer word.
+comptime SEAM_TRANSPORT_LP = 610
