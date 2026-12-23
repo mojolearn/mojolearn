@@ -1,0 +1,9 @@
+{"source": "lane w705 (2026-12-22): judged verify tests of the graph functions of neuralops whose existing tests only compare digests; each answer worked by hand from the layer's definition (PyTorch Geometric's). The fault arms that must make each answer WRONG: tools/identity_lanes/coverage_sabotage.tsv.",
+ "lanes": [
+  {"lane": "identity.judged.gat-conv", "old_case": "lane w705: graph attention over two edges, the weights 1/4 and 3/4", "profile": "identity",
+   "note": "neuralops.gat_conv(x, edge_index, weight [[1]], att_src [1], att_dst [0], add_self_loops=False) on three nodes x = [1, 1 + ln 3, 5] with the edges 0 -> 2 and 1 -> 2. One head, one channel, no bias. Fault arm coverage-neuralops-softmax (the first edge's weight halved): 1.699 for 1.824.",
+   "function": "neuralops.gat_conv", "values": [{"key": "add_self_loops", "kind": "bool", "integer": 0}],
+   "arrays": [{"key": "x", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 2.0986123, 5.0]}, {"key": "edge_index", "dtype": "I32", "rows": 2, "cols": 2, "data": [0, 1, 2, 2]}, {"key": "weight", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}, {"key": "att_src", "dtype": "F32", "rows": 1, "cols": 0, "data": [1.0]}, {"key": "att_dst", "dtype": "F32", "rows": 1, "cols": 0, "data": [0.0]}],
+   "expect": [{"name": "y", "values": [0.0, 0.0, 1.8239592], "tolerance": 1e-5}],
+   "expect_source": "worked by hand: the scores of node 2's two edges are leaky_relu(1) = 1 and leaky_relu(1 + ln 3) = 1 + ln 3; their softmax is 1 / (1 + 3) = 1/4 and 3/4; y_2 = 1/4 * 1 + 3/4 * (1 + ln 3) = 1 + 0.75 * 1.0986123 = 1.8239592; nodes 0 and 1 receive no edge: 0."}
+ ]}
