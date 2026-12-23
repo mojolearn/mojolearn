@@ -451,14 +451,18 @@ def lanczos_breakdown_start(seed: UInt64, n: Int) -> List[Float32]:
 # `host_dot`, one cell at a time.
 
 
+@always_inline
+def _words[dt: DType](l: List[Scalar[dt]]) -> GhrPtr:
+    """A float32 list's words for the product (called where dt is float32; the caller names the list again after)."""
+    return GhrPtr(unsafe_from_address=Int(l.unsafe_ptr()))
+
+
 def _host_take_off[dt: DType](V: List[Scalar[dt]], c: List[Scalar[dt]], mut u: List[Scalar[dt]], rows: Int,
                               n: Int) raises:
     """`u = u - V^T c`: one `rows`-term contract dot per coordinate."""
     comptime if dt == DType.float32:
         var t = List[Scalar[dt]](unsafe_uninit_length=n)
-        gemm_host_rows_into(GhrPtr(unsafe_from_address=Int(V.unsafe_ptr())),
-                            GhrPtr(unsafe_from_address=Int(c.unsafe_ptr())),
-                            GhrPtr(unsafe_from_address=Int(t.unsafe_ptr())), OP_TN, n, 1, rows)
+        gemm_host_rows_into(_words(V), _words(c), _words(t), OP_TN, n, 1, rows)
         _ = len(V)  # read through their addresses above
         _ = len(c)
         for p in range(n):
@@ -477,9 +481,7 @@ def _host_project_out[dt: DType](V: List[Scalar[dt]], mut u: List[Scalar[dt]], r
     `uu`."""
     var uu = List[Scalar[dt]](length=rows, fill=Scalar[dt](0))
     comptime if dt == DType.float32:
-        gemm_host_rows_into(GhrPtr(unsafe_from_address=Int(V.unsafe_ptr())),
-                            GhrPtr(unsafe_from_address=Int(u.unsafe_ptr())),
-                            GhrPtr(unsafe_from_address=Int(uu.unsafe_ptr())), OP_NT, rows, 1, n)
+        gemm_host_rows_into(_words(V), _words(u), _words(uu), OP_NT, rows, 1, n)
         _ = len(V)  # read through their addresses above
         _ = len(u)
     else:
@@ -642,9 +644,7 @@ def _host_ritz_vectors[
     """`ritz = E^T V`, `k x n`, each cell a `ncv`-term contract dot."""
     comptime if dt == DType.float32:
         var ritz = List[Scalar[dt]](unsafe_uninit_length=k * n)
-        gemm_host_rows_into(GhrPtr(unsafe_from_address=Int(E.unsafe_ptr())),
-                            GhrPtr(unsafe_from_address=Int(V.unsafe_ptr())),
-                            GhrPtr(unsafe_from_address=Int(ritz.unsafe_ptr())), OP_TN, k, n, ncv)
+        gemm_host_rows_into(_words(E), _words(V), _words(ritz), OP_TN, k, n, ncv)
         _ = len(E)  # read through their addresses above
         _ = len(V)
         return ritz^
