@@ -368,8 +368,28 @@ struct FunctionOutputs(Movable):
     # a nested output's items (the core's "<output>.<i>" fields, a LIST in "@nesting"), one float64 List each; empty for
     # every other output (aligned with the names)
     var lists: List[List[List[Float64]]]
+    # the extents of the array outputs of rank above 2, one after the other: [output, rank, extents ...] (empty when
+    # every output is a scalar, a vector or a matrix); `shape` reads them
+    var high: List[Int]
+
+    def shape(self, k: Int) -> List[Int]:
+        """Output k's extents, axis 0 first, a rank above 2 included."""
+        var at = 0
+        while at < len(self.high):  # small-loop(the outputs of rank above 2)
+            var rank = self.high[at + 1]
+            if self.high[at] == k:
+                var extents = List[Int](capacity=rank)
+                for a in range(rank):  # small-loop(the output's axes: at most 8)
+                    extents.append(self.high[at + 2 + a])
+                return extents^
+            at += 2 + rank
+        var flat: List[Int] = [self.rows[k]]
+        if self.cols[k] > 0:
+            flat.append(self.cols[k])
+        return flat^
 
     def __init__(out self):
+        self.high = List[Int]()
         self.names = List[String]()
         self.present = List[Bool]()
         self.values = List[List[Float64]]()
@@ -734,7 +754,15 @@ def _fill_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: Strin
         out.values.append(List[Float64]())
         out.cols.append(0)
         return
-    out.cols.append(size[1] if size[1] > 0 else 0)
+    if size[1] > 0:
+        out.cols.append(size[1])
+        var at = d.at(result, name)
+        if at >= 0 and d.word(at, 2) > 2:
+            out.high.append(last)
+            out.high.append(d.word(at, 2))
+            out.high.extend(d.shape(at))
+    else:
+        out.cols.append(0)
     if size[2] == MEMBER_DATETIME_NS:
         out.exact[last] = dir_i64(d, result, name)
         out.values.append(List[Float64]())
