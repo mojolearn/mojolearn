@@ -164,6 +164,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_F32, MEMBER_I32, member_keeps_label_dtype  # the label dtype word (version 3)
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_LABEL_TRANSFORMER  # lane w696c: `_labels_of_state`
+from core.member_abi import MEMBER_BLOCK_FAMILY
 from core.member_abi import MEMBER_CAN_CLASSIFIER  # lane w723: `_codes_count`
 from core.member_abi import MEMBER_U8  # `_imported_text`
 from core.settings_path_words import SETTINGS_IMPORT_SOURCE_BLOCK
@@ -171,7 +172,7 @@ from core.member_host_surface import member_host_shape
 from core.admission_feature_names import FEATURE_NAMES_EXACT, FEATURE_NAMES_BY_NAME  # version 4's names (a leaf module)
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN,
-    MEMBER_FAMILY_TEXT_FEATURES,
+    MEMBER_FAMILY_TEXT_FEATURES, MEMBER_FAMILY_NEIGHBORS,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD
 from core.member_host_door import MemberNamed, member_host_nested, member_host_named_refusal
@@ -285,6 +286,9 @@ comptime _FORM_CHILDREN = 1
 #: the held C state's class, settings and, when it holds one, its fit, as the file's top NAMED)
 comptime _FORM_NAMED = 2
 comptime _BytePtr = MutPointer[UInt8, MutUntrackedOrigin]
+#: the k-NN member's `n_classes_per_output_` block (cluster/neighbors_member.mojo NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT), named
+#: here as the member's ABI word
+comptime _NEIGHBORS_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
 
 
 # ------------------------------------------------------------------ the four entry bodies
@@ -621,17 +625,17 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
             + String(saved_schema) + "; the loaded library has version " + String(abi) + " and schema "
             + String(library_schema) + ": fit it again")
     _expect_class(name, expected)
-    _ = r.word("the fitted mark")  # (the inner bytes say it themselves: kept for a reader of the blob alone)
+    _ = r.mark("the fitted mark")  # (the inner bytes say it themselves: kept for a reader of the blob alone)
     var saved_device = r.word("the device")
+    if saved_device != ARCHIVE_DEVICE_GPU and saved_device != ARCHIVE_DEVICE_CPU and (
+            saved_device != ARCHIVE_DEVICE_DEFAULT):
+        raise Error("ValueError: mojolearn: the state blob names device " + String(saved_device) + " (a damaged blob)")
     # lane wire5-core (core-labels-out W8, core-admission W-ADM8): the record words the inner bytes do not hold
-    var y_matrix = r.word("the y rank mark") != 0
+    var y_matrix = r.mark("the y rank mark")
     var y_dtype = r.word("the y dtype")
-    var n_names = r.count("the feature names", 8)
-    var names = List[String](capacity=n_names)
-    for _ in range(n_names):  # small-loop(the kept feature names, once per load)
-        names.append(r.text("a feature name"))
-    var names_mode = r.word("the feature names' convention")  # lane wire6 (audit-move-a W1)
-    var copied = r.word("the copied input mark") != 0
+    var names = r.texts("the feature names")
+    var names_mode = r.names_mode()  # lane wire6 (audit-move-a W1)
+    var copied = r.mark("the copied input mark")
     var n = r.count("the inner bytes", 1)
     var inner = r.take(n, "the inner bytes")
     var dev = device
@@ -643,29 +647,37 @@ def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi:
         _free_made(made)
         raise Error("ValueError: mojolearn: the state blob names a " + name + " and holds a " + held
             + " (a damaged blob)")
+    if y_dtype < -1 or (y_dtype >= 0 and (y_dtype & 255) == MEMBER_LABELS_TEXT and len(made.record.labels) > 0
+                        and not made.record.labels[0].is_text()):
+        # numeric classes answered as TEXT: their words would be read as a text's bytes
+        _free_made(made)
+        raise Error("ValueError: mojolearn: the state blob's y dtype word " + String(y_dtype) + " is not its "
+            + name + "'s (a damaged blob)")
     made.record.y_matrix = y_matrix
     made.record.y_dtype = y_dtype
     made.record.copied = copied
     made.record.feature_names = names^
     made.record.feature_names_mode = names_mode
-    # lane w64-r-setparams: the newest named values after the inner bytes (`meta_state_bytes`; a blob of a build before
-    # this section ends at its inner bytes: nothing to read)
-    if r.pos < r.end:
-        var values_mark = 0
-        var saved = _Settings(-1, String(""), False)
-        var set_keys = List[String]()
-        try:
-            values_mark = r.word("the newest values mark")
-            if values_mark != STATE_VALUES_NONE:
-                saved = _read_settings(r, 0)
-            if values_mark == STATE_VALUES_OWN:
-                set_keys = r.texts("the keys set_params changed")  # lane w66-py99
-        except error:
-            _free_handles(saved.children)  # the nested states the settings made: nothing holds them
-            _free_made(made)
-            raise error^
+    # lane w64-r-setparams: the newest named values after the inner bytes (`meta_state_bytes`), the blob's last section
+    var values_mark = STATE_VALUES_NONE
+    var saved = _Settings(-1, String(""), False)
+    var set_keys = List[String]()
+    try:
+        values_mark = r.word("the newest values mark")
+        if values_mark < STATE_VALUES_NONE or values_mark > STATE_VALUES_WAITING:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: the newest values mark is "
+                + String(values_mark))
         if values_mark != STATE_VALUES_NONE:
-            _saved_values_apply(made, saved, values_mark == STATE_VALUES_WAITING, set_keys)
+            saved = _read_settings(r, 0)
+        if values_mark == STATE_VALUES_OWN:
+            set_keys = r.texts("the keys set_params changed")  # lane w66-py99
+        r.done("the state blob")
+    except error:
+        _free_handles(saved.children)  # the nested states the settings made: nothing holds them
+        _free_made(made)
+        raise error^
+    if values_mark != STATE_VALUES_NONE:
+        _saved_values_apply(made, saved, values_mark == STATE_VALUES_WAITING, set_keys)
     return made^
 
 
@@ -1267,6 +1279,29 @@ struct _Reader(Movable):
 
     def number(mut self, what: String) raises -> Float64:
         return bitcast[DType.float64](self.bits(what))
+
+    def mark(mut self, what: String) raises -> Bool:
+        """A word the writer writes as 0 or 1; any other is a damaged file."""
+        var at = self.pos
+        var value = self.word(what)
+        if value != 0 and value != 1:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: " + what + " at offset " + String(at)
+                + " is " + String(value) + ", neither 0 nor 1")
+        return value == 1
+
+    def names_mode(mut self) raises -> Int:
+        """The convention word of the fit's feature names (core/admission_feature_names.mojo)."""
+        var mode = self.word("the feature names' convention")
+        if mode != FEATURE_NAMES_EXACT and mode != FEATURE_NAMES_BY_NAME:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: the feature names carry the convention "
+                + "word " + String(mode))
+        return mode
+
+    def done(self, what: String) raises:
+        """This node ends here: bytes after its last item mean a count in it was lowered. Once per node."""
+        if self.pos != self.end:
+            raise Error("ValueError: mojolearn: the model bytes are malformed: " + String(self.end - self.pos)
+                + " bytes follow the end of " + what + " at offset " + String(self.pos))
 
     def count(mut self, what: String, unit: Int) raises -> Int:
         """A count of items of at least `unit` bytes each: refused when the bytes left cannot hold them (no list is
@@ -2047,6 +2082,8 @@ def meta_archive_load(bytes: Int, length: Int, device: Int, foreign: Int = 0) ra
             schema_estimator_ref(s.index)[].family == MEMBER_FAMILY_ENSEMBLE or _fits(s.index)):
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes hold no fitted state")
+    if not s.fitted:
+        _settings_end(r, s)  # (a fitted node ends after its walk: `_load_fit`)
     if s.settings or not s.fitted:
         # made by name on `device`, unfitted, nothing imported: (lane misc-b2) a SETTINGS HAND-OVER
         # (`meta_settings_save`, check(fit_both=True)), for any class; (lane lack-a2) the settings-only hand-over of a
@@ -2100,19 +2137,17 @@ def _load_fit(mut r: _Reader, mut made: MemberNamed, depth: Int) raises:
                     or labels_dtype == MEMBER_F64 or member_keeps_label_dtype(labels_dtype))):
             raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name
                 + "'s label dtype word " + String(labels_dtype) + " is no dtype of its numeric classes")
-        var y_matrix = r.word("the y rank mark") != 0
+        var y_matrix = r.mark("the y rank mark")
         var feature_names = r.texts("the feature names")
-        var names_mode = r.word("the feature names' convention")
-        if names_mode != FEATURE_NAMES_EXACT and names_mode != FEATURE_NAMES_BY_NAME:
-            raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name
-                + "'s feature names carry the convention word " + String(names_mode))
-        var copied = r.word("the copied input mark") != 0
+        var names_mode = r.names_mode()
+        var copied = r.mark("the copied input mark")
         var head = _read_head(r, depth)
         if not head.present:
             raise Error("ValueError: mojolearn: the model bytes hold no fitted state for the " + made.record.name)
         _labels_whole(made.record.name, labels, head)
         archive_shape_whole(shape)
         _load_member(r, head, made.plan, made.state, depth)
+        r.done("the " + made.record.name)
         _labels_of_state(made, labels)
         made.record.forget_fit()
         # (a text vectorizer's record is never marked: its member answers whether it is fitted, `_fit_in_member`)
@@ -2162,6 +2197,13 @@ def _labels_of_state(made: MemberNamed, labels: List[MemberLabels]) raises:
         whole = len(labels) == len(view.plans)
         for j in range(len(labels) if whole else 0):  # small-loop(the outputs, once per load)
             whole = whole and labels[j].count() >= view.plans[j].classes
+    elif made.plan.family == MEMBER_FAMILY_NEIGHBORS:
+        # a radius classifier decodes each output's codes with that output's table: one table an output of the state
+        # (its count block, empty for one output), whose counts are the head's (`_labels_whole`)
+        var per_output = MemberCall(made.plan.route, made.state)
+        per_output.block = _NEIGHBORS_CLASSES_PER_OUTPUT
+        _ = member_call(made.plan.member, MEMBER_OP_EXPORT, per_output)
+        whole = len(labels) == max(per_output.dst.rows * per_output.dst.cols, 1)
     if not whole:
         raise Error("ValueError: mojolearn: the model bytes are malformed: the " + made.record.name + " holds fewer class "
             + "labels than classes")
@@ -2180,6 +2222,8 @@ def _labels_whole(name: String, labels: List[MemberLabels], head: _Head) raises:
         if whole:
             for j in range(len(labels)):  # small-loop(the outputs)
                 whole = whole and labels[j].count() >= head.counts[j]
+    elif len(labels) > 1 and head.family == MEMBER_FAMILY_NEIGHBORS:
+        whole = False  # (a labelled radius classifier's save always writes its counts)
     if not whole:
         raise Error("ValueError: mojolearn: the model bytes are malformed: the " + name + " holds fewer class labels than "
             + "classes")
@@ -2234,6 +2278,8 @@ def _load_held(mut r: _Reader, depth: Int) raises -> Int:
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes are malformed: a held estimator carries a settings mark")
     var fitted = s.fitted
+    if not fitted:
+        _settings_end(r, s)
     var made = _construct(s)
     if fitted:
         _load_fit(r, made, depth + 1)
@@ -2306,6 +2352,9 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
         raise Error("ValueError: mojolearn: the model bytes name the estimator class '" + name + "', which this "
             + "library does not serve: " + refusal)
     var mark = r.word("the fitted mark")
+    if mark != 0 and mark != 1 and mark != META_MARK_SETTINGS:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: the fitted mark of a " + name + " is "
+            + String(mark))
     var held = _held_family(e.family)  # leftovers2: its estimator values may be fitted NAMEDs
     var s = _Settings(index, name^, mark != 0 and mark != META_MARK_SETTINGS)
     s.settings = mark == META_MARK_SETTINGS  # lane misc-b2: a settings hand-over's top (one compare per NAMED)
@@ -2334,7 +2383,7 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
             s.grid_counts.append(c)
             for _ in range(c):  # small-loop(the candidate values of one grid entry)
                 s.grid_values.append(_read_value(r, depth, s.children, False))
-        s.grid_listed = r.word("the grid's list mark") != 0  # lane wire6 (audit-move-a W3)
+        s.grid_listed = r.mark("the grid's list mark")  # lane wire6 (audit-move-a W3)
         s.fold_train = r.int64s("the fold train rows")
         s.fold_train_ends = r.ints("the fold train ends")
         s.fold_test = r.int64s("the fold test rows")
@@ -2348,6 +2397,15 @@ def _read_settings(mut r: _Reader, depth: Int) raises -> _Settings:
         _free_handles(s.children)
         raise error^
     return s^
+
+
+def _settings_end(r: _Reader, s: _Settings) raises:
+    """A NAMED node with no fit ends after its settings (`_Reader.done`); a refusal frees the nested estimators' states."""
+    try:
+        r.done("the settings of the " + s.name)
+    except error:
+        _free_handles(s.children)
+        raise error^
 
 
 def _folds_whole(rows: List[Int64], ends: List[Int]) raises:
@@ -2467,6 +2525,7 @@ struct _Foreign(Movable):
         var kind = r.word("a foreign node's kind")
         var length = r.count("a foreign node's bytes", 1)
         var address = r.take(length, "a foreign node's bytes")
+        r.done("a foreign node")
         self.library = library
         self.family = family
         self.kind = kind
@@ -2625,6 +2684,7 @@ def _load_template(mut r: _Reader, depth: Int, fitted_ok: Bool) raises -> Int:
     if s.fitted or s.settings:
         _free_handles(s.children)
         raise Error("ValueError: mojolearn: the model bytes are malformed: a nested estimator's settings carry a fit")
+    _settings_end(r, s)
     var made = _construct(s)
     return _mint_kept(made^)  # lane w60a-live-state: the nested states a load kept held by the minted state
 
@@ -2956,7 +3016,7 @@ def _read_head(mut r: _Reader, depth: Int) raises -> _Head:
     if not counted:
         raise Error("ValueError: mojolearn: the model bytes are malformed: a member's class count is out of range")
     head.words = r.numbers("a member's NEW words")
-    head.present = r.word("a member's state mark") != 0
+    head.present = r.mark("a member's state mark")
     return head^
 
 
@@ -3058,6 +3118,7 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                         handles.append(Int64(made.state))
                         plans.append(p.copy())
                         _load_member(sub, child, p, made.state, depth + 1)
+                    sub.done("a nested state")
                 call.x = MemberMatrix(Int(handles.unsafe_ptr()), 1, m, MEMBER_I64)
                 _ = member_call(plan.member, MEMBER_OP_IMPORT, call)
                 _ = len(handles)  # read by IMPORT through the address above
