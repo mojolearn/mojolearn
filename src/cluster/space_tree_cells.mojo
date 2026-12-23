@@ -358,17 +358,53 @@ def tree_margin(t: TreeDims) -> Float32:
 def tree_span[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32, mut far: Float32):
     """The range of the comparison distances of query row i to the rows a node can hold (squared for the euclidean
     form), before `tree_floor` / `tree_ceiling`'s allowance. A form without a bound, and the scan route, answer
-    [0, inf)."""
+    [0, inf).
+
+    WHAT A WALK KERNEL COMPILES OF IT (audit w748a; the metric is the kernel's compile-time CELL): a kernel of a
+    metric only pairwise_distances has holds that metric's ball bound and nothing else (no box, no radius-search
+    cell: such a metric is a BallTree's and its form is TREE_FORM_PAIR), and Dice's kernel, which has no triangle
+    inequality, holds no bound at all (it reads the root as one leaf). Only the kernel of the k-NN search's metrics
+    (CELL 0) holds the boxes and the four forms, chosen at run time as that search chooses its metric."""
     near = Float32(0.0)
     far = bitcast[DType.float32](UInt32(0x7F800000))
     if t.form == TREE_FORM_SCAN or t.scan:
         return
+    comptime if CELL >= TREE_METRIC_PD:
+        _tree_span_pair[CELL](nodef, node, q, i, t, near, far)
+    else:
+        _tree_span_search(nodef, node, q, i, t, near, far)
+
+
+@always_inline
+def _tree_span_pair[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32,
+                               mut far: Float32):
+    """`tree_span` of a metric only pairwise_distances has (CELL its code): the triangle inequality on the query's
+    distance to the ball's centre, its radius and the three roundings' margin. `near` and `far` hold [0, inf) on
+    entry and keep it where there is no bound."""
+    comptime if CELL == TREE_METRIC_PD + PD_DICE:
+        return  # no triangle inequality: no bound is compiled (space_tree_form: TREE_FORM_SCAN)
+    else:
+        if not t.ball:
+            return  # a box of such a metric has no bound (no KDTree takes one)
+        var centre = nodef + tree_at_centre(t.nodes, t.d)
+        var radius = nodef.unsafe_load(tree_at_radius(t.nodes, t.d) + node)
+        var reach = tree_knn_cell[CELL](q, i, centre, node, t, Float32(0.0), Float32(0.0))
+        var margin = tree_margin(t)
+        var gap = reach - radius - margin
+        near = gap if gap > Float32(0.0) else Float32(0.0)
+        far = reach + radius + margin
+
+
+@always_inline
+def _tree_span_search(nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32, mut far: Float32):
+    """`tree_span` of the k-NN search's metrics (CELL 0), the form chosen at run time: a ball by its centre and
+    radius, a box by its sides. `near` and `far` hold [0, inf) on entry."""
     var d = t.d
     if t.ball:
         var centre = nodef + tree_at_centre(t.nodes, d)
         var radius = nodef.unsafe_load(tree_at_radius(t.nodes, d) + node)
         if t.form == TREE_FORM_PAIR:
-            var pc = tree_knn_cell[CELL](q, i, centre, node, t, Float32(0.0), Float32(0.0))
+            var pc = tree_knn_cell[0](q, i, centre, node, t, Float32(0.0), Float32(0.0))
             var pm = tree_margin(t)
             var pgap = pc - radius - pm
             near = pgap if pgap > Float32(0.0) else Float32(0.0)
