@@ -818,8 +818,8 @@ typedef struct mojolearn_strided {
  * family is refused in words when the table holds a column with a value that is not a number (text, None, Arrow text,
  * a Categorical of text). A table whose EVERY column is NUMBERS is the matrix its columns spell (ABI 17, lane w711a): it
  * goes wherever a matrix X does, in its columns' own type (columns of one type keep it; whole numbers of several types
- * are int32 or int64; any mix with a floating column, or of columns with and without MOJOLEARN_STRIDED_INT_NA, is
- * float64), one column by pointer and several copied once. No adapter encodes, sorts or hashes: it lays its cells out once (CELLS) or hands its buffers
+ * are int32 or int64; any mix with a floating or uint64 column, or of columns with and without MOJOLEARN_STRIDED_INT_NA,
+ * is float64), one column by pointer and several copied once. No adapter encodes, sorts or hashes: it lays its cells out once (CELLS) or hands its buffers
  * by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table is taken as the call's x and as a fit's eval_set X (the
  * first eval_set entry of the array block, its array_dtypes word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and
  * cols; named "eval_set X" in refusals). A TABLE OF ARROW NUMBER COLUMNS (only ARROW pieces of boolean, integer or

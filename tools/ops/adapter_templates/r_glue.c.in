@@ -518,8 +518,8 @@ static const void *ml_sparse(SEXP X, ml_sparse_counted *spc, int64_t *rows, int6
 static void *ml_alloc(int64_t count, size_t elem);  /* below */
 
 /* ---- THE TABLE X (lane forms-c, ABI 15; capi/mojolearn_core.h "A TABLE X", plan TABLE_FORM "r") ----------------------
- * A data frame with a character or factor column (R/model.R `.ml_table` marks it "mojolearn_table") is ONE borrowed
- * mojolearn_table of one piece per column, passed where x goes with MOJOLEARN_X_TABLE:
+ * A data frame (R/model.R `.check_x` marks it "mojolearn_table") is ONE borrowed mojolearn_table of one piece per column,
+ * passed where x goes with MOJOLEARN_X_TABLE (of numbers alone, lane w711a: the core reads it as the matrix they spell):
  *   - a double column: a NUMBERS piece, a rank-1 strided descriptor of R's own doubles (no copy);
  *   - an integer or logical column: a NUMBERS piece of R's own int32 (no copy) with MOJOLEARN_STRIDED_INT_NA (lane
  *     old-python-core r3 NA): the core reads NA_integer_ / NA as NaN (R/model.R made a double copy before);
@@ -673,12 +673,17 @@ static const void *ml_table(SEXP X, int64_t *rows, int64_t *cols, int64_t *dtype
             pc->data = ml_strided1((const void *)REAL(col), MOJOLEARN_DTYPE_F64, (int64_t)XLENGTH(col),
                                    (int64_t)sizeof(double));
         } else if (TYPEOF(col) == INTSXP || TYPEOF(col) == LGLSXP) {
-            /* R's int32 as it is (a logical's TRUE / FALSE are 1 / 0); NA read as NaN by the core */
+            /* R's int32 as it is, a logical said to be one (MOJOLEARN_DTYPE_BOOL32, as a logical matrix is in ml_x: a
+             * data frame of logicals alone is R's logical matrix); NA read as NaN by the core */
+            int64_t m = (int64_t)XLENGTH(col);
+            int lgl = TYPEOF(col) == LGLSXP;
             memset(pc, 0, sizeof *pc);
             pc->kind = MOJOLEARN_COLUMN_NUMBERS;
             pc->feature = (int64_t)j;
-            pc->rows = (int64_t)XLENGTH(col);
-            pc->data = ml_strided1_na(TYPEOF(col) == LGLSXP ? LOGICAL(col) : INTEGER(col), (int64_t)XLENGTH(col));
+            pc->rows = m;
+            pc->data = ml_strided(lgl ? (const void *)LOGICAL(col) : (const void *)INTEGER(col),
+                                  lgl ? MOJOLEARN_DTYPE_BOOL32 : MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA, 1, &m,
+                                  (int64_t)sizeof(int), 1);
         } else {
             Rf_error("mojolearn: table column %lld is not double, integer, logical, character or a factor",
                      (long long)j + 1);
@@ -2447,19 +2452,37 @@ static void ml_member_call(ml_handle *h, int64_t op, const ml_inputs *in, const 
     if (rc != 0) ml_raise_core("member_call_named", rc);
 }
 
+/* The extents of an X whose form may be kept, its rank in *rank: a described array's, or (lane w711a) the rows and
+ * columns of a data frame of numbers, which the core reads as that matrix; NULL for any other X. */
+static const int64_t *ml_x_extents(const ml_inputs *in, int64_t *rank) {
+    if (in->x == NULL) return NULL;
+    if (in->x_dtype == MOJOLEARN_LAYOUT_STRIDED) {
+        const mojolearn_strided *d = (const mojolearn_strided *)in->x;
+        *rank = d->rank;
+        return d->rank >= 0 && d->rank <= 8 ? &d->extent0 : NULL;
+    }
+    if (in->x_dtype != MOJOLEARN_X_TABLE) return NULL;
+    const mojolearn_table *t = (const mojolearn_table *)in->x;
+    const mojolearn_column *pieces = (const mojolearn_column *)t->pieces;
+    for (int64_t j = 0; j < t->n_pieces; j++) {  /* driver-loop: over the data frame's columns (a word each) */
+        if (pieces[j].kind != MOJOLEARN_COLUMN_NUMBERS) return NULL;
+    }
+    *rank = 2;
+    return &t->rows;  /* (its cols the next word) */
+}
+
 /* Compare the admitted shape in place. Only a cache miss copies extents into a slot. */
 static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *in, int64_t n_kw, int64_t *form) {
-    int keyed = n_kw == 0 && ml_plain_call(op, flags) && in->x != NULL && in->y == NULL && in->x_dtype == MOJOLEARN_LAYOUT_STRIDED;
-    const mojolearn_strided *x_desc = keyed ? (const mojolearn_strided *)in->x : NULL;
-    keyed = keyed && x_desc->rank >= 0 && x_desc->rank <= 8;
+    int64_t rank = 0;
+    const int64_t *extents = n_kw == 0 && ml_plain_call(op, flags) && in->y == NULL ? ml_x_extents(in, &rank) : NULL;
+    int keyed = extents != NULL;
     int slot = -1;
-    size_t bytes = keyed ? (size_t)x_desc->rank * sizeof(int64_t) : 0;
+    size_t bytes = keyed ? (size_t)rank * sizeof(int64_t) : 0;
     uint64_t gen = g_ml_form_gen;
     if (keyed) {
         for (int i = 0; i < h->n_forms; i++) {
             ml_kept_form *f = &h->forms[i];
-            if (f->op != op || f->flags != flags || f->rank != x_desc->rank ||
-                memcmp(f->extents, &x_desc->extent0, bytes) != 0) continue;
+            if (f->op != op || f->flags != flags || f->rank != rank || memcmp(f->extents, extents, bytes) != 0) continue;
             if (f->gen == gen && f->own == h->form_own) {
                 memcpy(form, f->form, sizeof f->form);
                 return 1;
@@ -2479,8 +2502,8 @@ static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *i
         ml_kept_form *f = &h->forms[slot];
         f->op = op;
         f->flags = flags;
-        f->rank = x_desc->rank;
-        memcpy(f->extents, &x_desc->extent0, bytes);
+        f->rank = rank;
+        memcpy(f->extents, extents, bytes);
         f->own = h->form_own;
         f->gen = gen;
         memcpy(f->form, form, sizeof f->form);
@@ -2578,7 +2601,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     /* the answer of a described X in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X is described like every X; a
        sparse or table X as before). Wave 32: for every method (was a method stating an x form only, the `xform`
        argument, so InverseRealSHT's (nlat, nlon) answer was the member's 1 x nlat*nlon, box job cpc1-0097 fn42) */
-    int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = in.x != NULL && (in.x_dtype & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_X_TABLE)) != 0;
     for (;;) {  /* (at most twice: a kept form refused, then the form asked again; lane predict-cache) */
         int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
@@ -3224,7 +3247,7 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     int wr = Rf_asInteger(want_result);
     int want = (wr & 1) != 0;
     int given = (wr & 4) != 0;
-    int xform = in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = in.x != NULL && (in.x_dtype & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_X_TABLE)) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     int64_t asked_dst = n_dst;  /* (lane predict-cache: the caller's dst count, again for a kept form's retry) */
     int asked_want = want;

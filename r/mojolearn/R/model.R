@@ -60,8 +60,8 @@ centers <- function(.model, ...) UseMethod("centers")
 # accepts them as it does for every adapter, in its own words); the column count is the
 # core's to compare. A data frame (a tibble and a grouped_df are data frames) is read in its column order: double,
 # integer and logical columns (TRUE 1, FALSE 0: R's own as.matrix / model.matrix reading, and the Python adapter's
-# for a boolean column); a data frame with a character or factor column is THE TABLE X (`.ml_table`, R/frames.R:
-# lane forms-c, lent to the core column by column); any other column (Date, date-time, list, bit64::integer64, a
+# for a boolean column); a data frame is THE TABLE X (`.ml_table`, R/frames.R: lane forms-c, lent to the core column by
+# column), of numbers or with character and factor columns; any other column (Date, date-time, list, bit64::integer64, a
 # matrix column) is refused naming the column. Row names, when the table has its own, stay on the matrix (or the
 # table) and so on every output (.ml_output).
 # (lane del-g2, core12: the `table` argument is deleted: a table X goes for every method and the core refuses it in its
@@ -87,9 +87,8 @@ centers <- function(.model, ...) UseMethod("centers")
   if (is.array(X) && length(dim(X)) >= 3L) return(X)
   if (is.data.frame(X)) {
     kinds <- vapply(X, .ml_column_kind, character(1))
-    # lane forms-c (ABI 15, THE TABLE X): a character or factor column makes the data frame a table (`.ml_table`),
-    # whose text and factor columns gradient boosting reads as categories (cat_features); any other estimator's core
-    # refuses such a column in words
+    # lane forms-c (ABI 15, THE TABLE X): the text and factor columns gradient boosting reads as categories
+    # (cat_features); any other estimator's core refuses such a column in words
     cells <- kinds %in% .ml_table_kinds
     bad <- nzchar(kinds) & !cells
     if (any(bad)) {
@@ -98,8 +97,11 @@ centers <- function(.model, ...) UseMethod("centers")
                    arg, paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
                    if (sum(bad) == 1L) "it" else "them"), call. = FALSE)
     }
-    if (any(cells)) return(.ml_table(X))
-    X <- as.matrix(X)
+    # lane w711a: a data frame of numbers goes as its columns too, lent as R holds them; the core reads them as the matrix
+    # they spell, in their own type (as.matrix, a copy of every column here, is deleted). (No columns: nothing to lend)
+    if (!length(X)) return(matrix(0, nrow(X), 0L))
+    class(X) <- unique(c("mojolearn_table", class(X)))
+    return(X)
   }
   if (!is.matrix(X)) {
     # thin4-g2 (thin3-core rows 23 / D2: MOJOLEARN_FEATURES_VECTOR): a VECTOR X (double, integer or logical, no dim)
