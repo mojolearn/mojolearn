@@ -1143,6 +1143,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`optimize.nnls`**, SciPy's nonnegative least squares.
 - `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
   takes any number of inputs (it took four at most).
+- **`integrate.solve_ivp`**, SciPy's initial value problems, over an `ops` program of the time, the state and `args`:
+  the methods `RK45`, `RK23`, `DOP853` and `BDF` (its Jacobian the program's own, exact), `t_eval`, terminal and
+  directed events, `first_step`, `max_step` and tolerances for each component. Many initial states run in one call,
+  on the GPU one thread each, and every state takes the same steps on every device.
+- **`linprog` takes SciPy's `highs`, its default, `highs-ds` and `highs-ipm`.** They run the library's one simplex method,
+  the same vertex on every device, with HiGHS's two feasibility tolerances. Without `maxiter` the limit on the pivots
+  now grows with the problem.
 - **`linprog` checks its data and answers `lower` and `upper`.** An infinity or NaN in the costs or constraints is
   refused in SciPy's words (it used to come back as a solution), and the simplex method answers the bounds'
   residuals and marginals as SciPy's HiGHS result does.

@@ -274,6 +274,9 @@ NOT_MEASURED = (
     *[("mojolearn.optimize." + _name, "a host function on every device (one chain of steps, each reading the last); the "
        "board times our GPU arm only") for _name in ("minimize_scalar", "root_scalar", "brentq", "bisect", "newton",
                                                      "least_squares", "curve_fit", "nnls")],
+    # lane w741
+    ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
+     "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),

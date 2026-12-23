@@ -345,10 +345,12 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
 fault arms, not compiled, not run); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
-and the discrete distributions; `solve_ivp` on the existing RK45 / BDF; sparse Krylov solvers, `eigsh` / `svds` on the
+and the discrete distributions; `solve_ivp` on the existing RK45 / BDF (written by lane w741 with RK23 and DOP853,
+not compiled, not run; Radau and LSODA, `odeint` and `solve_bvp` are not); sparse Krylov solvers, `eigsh` / `svds` on the
 Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions (`core/special_bessel.mojo`
 of lane w737 holds K of a real order; the six GP kernels and Matern's general nu written by lane w737);
-HiGHS-class linear programming (toward SciPy's `linprog` default). scikit-learn's missing computational
+HiGHS-class linear programming (SciPy's `highs` names are served by the one simplex method since lane w741; a
+faster pricing rule than Bland's and `milp` are not written). scikit-learn's missing computational
 names: Birch, FeatureAgglomeration, spectral bi- and co-clustering, MiniBatchNMF, NCA,
 BallTree / KDTree, image feature extraction (NuSVC / NuSVR and ExtraTree* written by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734, not compiled, not run). Each: a parameter or variant of an existing body where one

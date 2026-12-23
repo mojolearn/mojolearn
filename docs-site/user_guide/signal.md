@@ -91,6 +91,8 @@ print(integrate.cumulative_trapezoid(y, initial=0))                 # [0.  1.5 4
 print(integrate.simpson(np.arange(10.0), x=np.arange(10.0)))        # 40.5
 ```
 
+The module's `solve_ivp` integrates a system of differential equations: see [Optimization](optimize.md).
+
 ## Heartbeats
 
 The `mojolearn.ecg` module works on electrocardiograms: `pan_tompkins_detect` finds the R peaks,
