@@ -1415,6 +1415,22 @@ static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *c
             *handles = h;
             continue;
         }
+        if (kind != NULL && !strcmp(kind, "saved")) {
+            /* the bytes an earlier save (or damage) answered, as an ARRAY of byte values (a checkpoint's bytes) */
+            const char *ref = cr_str(r, cr_get(r, e, "saved"));
+            const mc_slot *s = mc_slot_named(c, ref);
+            if (s == NULL || s->bytes == NULL) {
+                mc_fail(c, "construct: %s holds no saved bytes", ref ? ref : "?");
+                return -1;
+            }
+            double *flat = (double *)mc_kept(&c->keep, cr_alloc((size_t)(s->length > 0 ? s->length : 1), sizeof(double)));
+            for (int64_t i = 0; i < s->length; i++) flat[i] = (double)((const unsigned char *)s->bytes)[i];
+            v->keys[j] = cr_str(r, cr_get(r, e, "param"));
+            v->kinds[j] = MOJOLEARN_VALUE_ARRAY;
+            v->tuples[j] = flat;
+            v->integers[j] = s->length;
+            continue;
+        }
         if (code < 0) {
             mc_fail(c, "a construct value of kind %s this runner does not know", kind ? kind : "?");
             return -1;
@@ -2770,7 +2786,9 @@ static int mc_word_known(const char *word) {
            descriptor (mc_shaped_value) */
         "shaped_value",
         /* saved bytes cut or with one byte changed, for a later load (mc_damage) */
-        "damage"};
+        "damage",
+        /* lane w777: saved bytes given to a named constructor (mc_construct) */
+        "saved_bytes"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;

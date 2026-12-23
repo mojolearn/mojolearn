@@ -449,6 +449,17 @@ def test_damage_call_errors(call, words):
     assert words in str(err.value)
 
 
+def test_saved_bytes_are_a_construct_value():
+    """Lane w777: a named constructor takes the bytes an earlier save answered; any other name is an error."""
+    make = {"make": {"estimator": "Layer", "construct": [{"param": "weight", "saved": "$f"}]}, "as": "$n"}
+    rec = _v2(_case(calls=[{"save": True, "as": "$f"}, make]))
+    assert rec["calls"][1]["construct"] == [{"param": "weight", "kind": "saved", "value": None, "cols": 0, "saved": "$f"}]
+    assert "saved_bytes" in rec["words"]
+    with pytest.raises(cc.MemberCaseError) as err:
+        _v2(_case(calls=[make]))
+    assert "naming an earlier save's" in str(err.value)
+
+
 EVERY_MANIFEST = copy.deepcopy(MANIFEST)
 EVERY_MANIFEST["estimators"].append(
     {"name": "Net", "params": [],

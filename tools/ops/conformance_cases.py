@@ -395,7 +395,11 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             # saved bytes $blob (a save's or a state_save's) cut to its first n bytes, or with the byte at offset k
             # changed, for a later load / state_load, which must refuse it in words (`_damage`; member_cases_run.h
             # mc_damage)
-            "damage")
+            "damage",
+            # SAVED BYTES AS A CONSTRUCT VALUE (lane w777): {"param": "encoded", "saved": "$blob"} gives a named
+            # constructor the bytes a save (or a damage) of the case answered, an array of byte values
+            # (LanguageModelTrainer.from_checkpoint_bytes; `_construct`; member_cases_run.h mc_construct)
+            "saved_bytes")
 #: the field word of EVERY_FIELD ("$k.*")
 EVERY_FIELD = "*"
 EVERY_FIELD_RE = re.compile(r"^(\$[A-Za-z0-9_]+)\.\*$")
@@ -486,7 +490,7 @@ ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "f
               "none", "text_hex", "int_na"}
 #: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
 #: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
-CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys", "nodes"}
+CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys", "nodes", "saved"}
 FILE_ENTRY_KEYS = {"name", "text", "hex"}
 NAME_RE = re.compile(r"^[a-z0-9_]+$")
 STATE_RE = re.compile(r"^\$[A-Za-z0-9_]+$")
@@ -711,6 +715,12 @@ def _construct(case, items, params, lenient, call=None):
                 n["kind"] = "estimators"
                 n["refs"], n["names"] = _refs(case, c["refs"], c.get("names"), "construct " + c["param"], call)
             out.append(n)
+            continue
+        if "saved" in c:
+            if set(c) != {"param", "saved"} or not isinstance(c["saved"], str) or c["saved"] not in case.blobs:
+                case.fail("construct %s is {param, saved}, naming an earlier save's (or damage's) as" % c["param"], call)
+            out.append({"param": c["param"], "kind": "saved", "value": None, "cols": 0, "saved": c["saved"]})
+            case.words.add("saved_bytes")
             continue
         kind, value = c.get("kind"), c.get("value")
         if kind not in CONSTRUCT_KINDS:
