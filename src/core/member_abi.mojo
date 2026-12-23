@@ -397,8 +397,7 @@ comptime MEMBER_BLOCK_FITTED_SHAPE = 63
 #: `call.flags` of MEMBER_OP_NEW (lane w714): the state is made by a model file's load, whose blocks replace what the
 #: construction makes. A layer made with random_state=None then takes no draw from the process's default sequence
 #: (core/default_stream.mojo), so a load moves no later draw and runs on any thread. Set by core/member_host_door.mojo
-#: `_new_made` for family NN_LAYER, and for CROSS_VENDOR (a loaded Worker's own trainer comes with its saved parts, lane
-#: w776); 0 for every other construction.
+#: `_new_made` for family NN_LAYER only; 0 for every other construction.
 comptime MEMBER_NEW_LOADED = 1
 #: `call.flags` of MEMBER_OP_EXPORT: `call.block` is an index 0 .. count-1
 #: (the block's name comes back in `call.block`), for a PACK that walks them.

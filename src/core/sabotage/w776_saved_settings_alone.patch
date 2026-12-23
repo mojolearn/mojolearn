@@ -1,0 +1,11 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -2365,6 +2365,6 @@
+     ask.block = MEMBER_BLOCK_SAVED
+     ask.flags = MEMBER_SAVED_ASK
+     _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+-    return ask.out_cols > 0
++    return False  # SABOTAGE faults-w776-saved-settings-alone: the blob holds the settings alone (both columns)
+
+

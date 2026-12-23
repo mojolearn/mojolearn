@@ -2367,6 +2367,7 @@ def _member_holds(plan: MemberPlan, state: Int) raises -> Bool:
     _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
     return ask.out_cols > 0
 
+
 def _walks(plan: MemberPlan, state: Int) -> Bool:
     """Whether a held state answers an EXPORT-by-index walk (it holds a fit to save): its block count, asked once; a
     refusal (scikit-learn's NotFittedError words of an unfitted state) is False."""

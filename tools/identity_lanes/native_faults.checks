@@ -2587,3 +2587,18 @@ checks/native_tests/meta_rest_check.mojo	xtrees/sabotage/w776_explainer_copy_kep
 # with nothing (both columns): a damaged blob loads. test_settings_blob_round_trips_unfitted and
 # test_damaged_blobs_answer_or_refuse FAIL; member case w727_damaged_state_blob_refused too
 checks/native_tests/core_state_check.mojo	core/sabotage/w776_blob_checksum_unread.patch
+# faults-w776-saved-settings-alone: core/member_meta_archive.mojo _member_holds says a state no fit made holds nothing beside
+# its settings, as the blob did before (both columns). test_saved_session_decodes_the_next_token,
+# test_saved_optimizer_keeps_its_groups_and_moments and test_saved_feed_keeps_its_batches FAIL; the member cases w776_*
+# (causal language models, byte language model trainers, Workers, GradScalers too) FAIL
+checks/native_tests/core_state_check.mojo	core/sabotage/w776_saved_settings_alone.patch
+# faults-w776-held-state-stale: mamba/nn_block_member.mojo _export_saved writes a decode state an open session holds from the
+# state's own arrays, which are behind the session (both columns). test_saved_session_decodes_the_next_token FAILS (-1002);
+# member cases w776_transformer_session_decodes_on and w776_mamba1_session_decodes_on too
+checks/native_tests/core_state_check.mojo	mamba/sabotage/w776_held_state_stale.patch
+# faults-w776-first-moment-dropped: training/optim_member.mojo _torch_put_group leaves a loaded group's first moments at zero
+# (both columns). test_saved_optimizer_keeps_its_groups_and_moments FAILS; member case w776_sgd_groups_keep_their_momentum too
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_first_moment_dropped.patch
+# faults-w776-feed-width-lost: training/cross_vendor_member.mojo _import_saved gives a loaded BatchFeed the width of its batch
+# (both columns). test_saved_feed_keeps_its_batches FAILS; member case w776_batch_feed_keeps_its_batches too
+checks/native_tests/core_state_check.mojo	training/sabotage/w776_feed_width_lost.patch

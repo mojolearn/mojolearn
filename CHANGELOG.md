@@ -4,6 +4,21 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2
 
+### A saved state is the whole state
+
+- **A pickle or saved state of a neural object holds its weights and its progress**, where it held the settings alone:
+  `TransformerBlock` and the Mamba blocks with their weights; their states and decode sessions with the caches and the
+  position, so a loaded session decodes the token the saved one would decode next; `CausalLM` with its weights and
+  `CausalLMState` with its caches; every optimizer with its parameter groups, their rates, step counts and moments,
+  and with the model it steps; `GradScaler`; `LanguageModelTrainer`, also one made by `for_inference`; a `BatchFeed`'s
+  batches; a `Worker`'s own trainer and events and a `Coordinator`'s events. Two things are said in words: an optimizer
+  saved while joined to a `Coordinator` warns when it is loaded that `join` must be called again, and a decode session
+  whose block has loaded other weights since it opened cannot be saved.
+- **A damaged saved state is refused.** It carries a checksum, read once at the load. States saved by an earlier
+  version are refused with a message to save them again.
+- **A `CausalLM` made from a plan and given its weights owns its decode states**: a state of one such model was taken
+  by another, and a stream of one kept every other from loading weights.
+
 ### A method word runs the algorithm it names
 
 - **`algorithm='kd_tree'` and `'ball_tree'` build and search that tree** in `NearestNeighbors`,

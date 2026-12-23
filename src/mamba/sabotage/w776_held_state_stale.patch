@@ -1,0 +1,12 @@
+diff --git a/mamba/nn_block_member.mojo b/mamba/nn_block_member.mojo
+--- a/mamba/nn_block_member.mojo
++++ b/mamba/nn_block_member.mojo
+@@ -2923,7 +2923,7 @@
+     if part == 0:
+         var words = List[Int64](capacity=NNB_STATE_WORDS)
+         slot[].saved_pieces = List[List[Float32]]()
+-        if slot[].held_by != 0:
++        if slot[].held_by < 0:  # SABOTAGE faults-w776-held-state-stale: a held state saved as its buffers were (both columns)
+             var now = _session_state(slot)
+             nn_state_words(now, words)
+             swap(slot[].saved_pieces, now.pieces)

@@ -1,0 +1,12 @@
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -4130,7 +4130,7 @@
+     g.initial_lr = words[16]
+     for i in range(count):  # small-loop(the group's tensors)
+         g.init[i] = Int32(1 if words[shapes.end + i] != 0.0 else 0)
+-    swap(g.m, state[0])
++    # SABOTAGE faults-w776-first-moment-dropped: a loaded optimizer starts its first moments again (both columns)
+     swap(g.v, state[1])
+     swap(g.vmax, state[2])
+     g.pristine = False
