@@ -69,6 +69,10 @@ def hdbscan_fit_dispatch[K: HdbscanFitBackend](operation: Int,
             if mst_edges != 0 and (mst_edges != o.rows - 1 or len(state[].mst_to) != mst_edges
                     or len(state[].mst_distance) != mst_edges):
                 raise Error("HDBSCAN fit ABI: minimum spanning tree words are not n_rows - 1")
+            # lane w749b: the k-NN distances found elsewhere are empty (the fit's own k-NN) or rows x width
+            if len(state[].knn_given) != 0 and (state[].knn_width < 1
+                    or len(state[].knn_given) != o.rows * state[].knn_width):
+                raise Error("HDBSCAN fit ABI: the given k-NN distances are not n_rows x their width")
             answer = K.fit(request, state[])
         elif operation == HDBSCAN_FIT_PREDICTION:
             if na != 5 or np != 4 or nf != 0 or _word(aa, 0) == 0:

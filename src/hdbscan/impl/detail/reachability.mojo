@@ -252,10 +252,18 @@ def compute_core_dists(
     core_tpb: Int = CORE_TPB,
     sabotage: Int32 = HDB_SAB_NONE,
     n_neighbors: Int = 0,
+    given_dists: Int = 0,
 ) raises:
     """`n_neighbors` (fg-tsne-dbscan H2): the k-NN's width when it is wider
     than `min_samples` (0 = `min_samples`); the core distance is still slot
     `min_samples - 1` of each sorted row (DEVIATION 1602), the same value.
+
+    `given_dists` (lane w749b, a tree word; 0: this function's own k-NN, as
+    before): the host address of m x `min_samples` float32 distances found
+    elsewhere, sorted as the k-NN's; they go up into `knn_dists` once and the
+    slice and the guard below run on them. `knn_inds` is then not written
+    (the caller reads it only for the one-wider seed, which it does not take
+    with given distances). One compare a fit otherwise.
 
     `_compute_core_dists`, `reachability.cuh:100-122`. Their name has a
     leading underscore because it is their CPU/GPU interop entry; the
@@ -279,7 +287,11 @@ def compute_core_dists(
     # Tried: compute_core_dists_tile here instead of the k-NN route.
     # Restore: git apply experiments/removed/MOJOLEARN_HDB_CORE_TILE.patch; record in docs/TOMBSTONES.md.
     var nn_w = n_neighbors if n_neighbors > min_samples else min_samples
-    compute_knn(ctx, trace, x, m, n, nn_w, knn_dists, knn_inds)
+    if given_dists != 0:
+        ctx.enqueue_copy(dst_buf=knn_dists,
+                         src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=given_dists))
+    else:
+        compute_knn(ctx, trace, x, m, n, nn_w, knn_dists, knn_inds)
     # `:121` Slice core distances (distances to kth nearest neighbor)
     core_distances(
         ctx, knn_dists, min_samples, nn_w, m, core_dists,

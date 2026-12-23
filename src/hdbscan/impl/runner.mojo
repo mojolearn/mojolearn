@@ -238,6 +238,8 @@ def fit_hdbscan(
     mst_from: Int = 0,
     mst_to: Int = 0,
     mst_distance: Int = 0,
+    knn_given: Int = 0,
+    knn_width: Int = 0,
 ) raises -> HDBSCANOutput:
     """`runner.h:152-234` `_fit_hdbscan`, with their `build_linkage`
     (`:54-150`) inlined at the point their `:170` calls it -- one Mojo
@@ -249,6 +251,10 @@ def fit_hdbscan(
     the linkage was built from, sorted and oriented as the dendrogram reads it
     (weight, then (lo, hi): DEVIATION 1614 / 1620). Three copies of the
     device buffers the fit already holds and one wait, only when asked.
+
+    `knn_given` / `knn_width` (lane w749b, algorithm='kd_tree' / 'ball_tree'; 0: the fit's own k-NN): the host
+    address of n_rows x knn_width float32 distances, each row's `knn_width` = k nearest rows nearest first (the row
+    itself first), found by a tree on the library's column; `build_mr_linkage` takes the core distances from them.
     """
     # NOT THEIRS, and it is first on purpose. `build_mr_linkage` refuses
     # `n_rows < 2` too, but only after this function has sized `n_edges =
@@ -297,6 +303,9 @@ def fit_hdbscan(
         )
 
     var k = effective_min_samples(params.min_samples, m)
+    if knn_given != 0 and knn_width != k:
+        raise Error("hdbscan.fit_hdbscan: the given k-NN distances are " + String(knn_width) + " wide and the fit's "
+            + "k is " + String(k))
     var n_edges = m - 1
 
     trace.header(
@@ -328,7 +337,7 @@ def fit_hdbscan(
     var rounds = build_mr_linkage(
         ctx, trace, x_host, x, m, n, k, params.alpha, metric,
         core_dists, mst_rows, mst_cols, mst_weights, children, deltas, sizes,
-        tile_tpb, mst_tpb, mr_tpb, core_tpb, sabotage, graph,
+        tile_tpb, mst_tpb, mr_tpb, core_tpb, sabotage, graph, knn_given,
     )
     if mst_from != 0:
         # lane w530-t16 (`gen_min_span_tree`): the MST the linkage was built from, as the fit holds it (no new work)

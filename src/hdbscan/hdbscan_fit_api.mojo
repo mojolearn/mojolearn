@@ -59,8 +59,16 @@ struct HdbscanFitState(Movable):
     var mst_from: List[Int32]
     var mst_to: List[Int32]
     var mst_distance: List[Float32]
+    # lane w749b (algorithm='kd_tree' / 'ball_tree'): each row's `knn_width` nearest rows' distances, the row itself
+    # first, rows x knn_width float32 nearest first, FOUND ELSEWHERE (the tree of cluster/neighbor_search.mojo, on
+    # the library's column) and given to the fit before it (`give_knn`): the fit then takes its core distances from
+    # them and runs no k-NN of its own. Empty (the fit's own k-NN, as before) otherwise
+    var knn_given: List[Float32]
+    var knn_width: Int
 
     def __init__(out self, prediction_data: Bool):
+        self.knn_given = List[Float32]()
+        self.knn_width = 0
         self.info = List[Int32](length=5 if prediction_data else 4, fill=0)
         self.tree_parents = List[Int32]()
         self.tree_children = List[Int32]()
@@ -82,6 +90,16 @@ struct HdbscanFitState(Movable):
     def mst_words(self) -> Int:
         """The address of the from words when the MST was asked (`ask_mst`), else 0: the backends' one test."""
         return Int(self.mst_from.unsafe_ptr()) if len(self.mst_from) > 0 else 0
+
+    def give_knn(mut self, var distances: List[Float32], width: Int):
+        """The k-NN distances found elsewhere (lane w749b), moved in: rows x `width`, the fit's k (min_samples + 1,
+        at most the rows)."""
+        self.knn_given = distances^
+        self.knn_width = width
+
+    def knn_words(self) -> Int:
+        """The address of the given k-NN distances, else 0: the backends' one test."""
+        return Int(self.knn_given.unsafe_ptr()) if len(self.knn_given) > 0 else 0
 
     def prepare_tree(mut self, rows: Int):
         # Same five zero-initialized allocations, at the original boundary

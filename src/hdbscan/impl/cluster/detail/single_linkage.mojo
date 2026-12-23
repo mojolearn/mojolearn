@@ -204,8 +204,16 @@ def build_mr_linkage(
     core_tpb: Int = CORE_TPB,
     sabotage: Int32 = HDB_SAB_NONE,
     graph: Int = MR_GRAPH_AUTO,
+    knn_given: Int = 0,
 ) raises -> Int:
     """`single_linkage.cuh:50-118`. Returns the Boruvka round count.
+
+    `knn_given` (lane w749b, algorithm='kd_tree' / 'ball_tree'; 0: the fit's own k-NN, every caller before this
+    lane): the host address of m x min_samples float32 distances, each row's `min_samples` nearest rows nearest
+    first, found by a tree on the library's column. The core distances are then sliced from them by the stage
+    that slices the fit's own k-NN (`compute_core_dists`); the k-NN is `min_samples` wide (the sparse arm's
+    one-wider seed, IDN_HDB_MST_SEED_KNN, reads the fit's own neighbour ids and is not taken: its tree is the
+    unseeded arm's, the same tree). One compare a fit otherwise.
 
     `graph` picks the arm (`MR_GRAPH_*`); both return the same tree, bit
     for bit (DEVIATION 1620, `hdbscan/checks/sparse_mr_check.mojo`).
@@ -293,6 +301,7 @@ def build_mr_linkage(
             and alpha <= Float32(1.0)
             and sabotage == HDB_SAB_NONE
             and not trace.enabled
+            and knn_given == 0
         ):
             knn_w = min_samples + 1
     var knn_cells = m * knn_w
@@ -303,7 +312,7 @@ def build_mr_linkage(
     var knn_inds = ctx.enqueue_create_buffer[DType.int32](knn_cells)
     compute_core_dists(
         ctx, trace, x, core_dists, m, n, metric, min_samples,
-        knn_dists, knn_inds, core_tpb, sabotage, knn_w,
+        knn_dists, knn_inds, core_tpb, sabotage, knn_w, knn_given,
     )
     trace.record_device[DType.float32](ctx, "hdbscan.core_dists", core_dists, m)
     if st_on:

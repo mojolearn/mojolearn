@@ -73,6 +73,7 @@ from core.host_predict_threads import (
     host_predict_chunk,
     host_predict_task_count,
 )
+from core.host_predict_threads import host_predict_task_count_work  # lane w749b: `hdbh_core_given`'s grain
 from hdbscan.checks.hdbscan_sabotage import HDB_SAB_NONE, mr_max3, mr_scale
 from hdbscan.checks.mutual_reachability_dense import refuse_nonfinite_host
 from hdbscan.impl.condensed_hierarchy import CondensedHierarchy
@@ -527,6 +528,26 @@ struct HdbscanHostMst(Movable):
     var dst: List[Int32]
     var weights: List[Float32]
     var rounds: Int
+
+
+def hdbh_core_given(address: Int, m: Int, k: Int) raises -> List[Float32]:
+    """The core distances from k-NN distances found elsewhere (lane w749b: a tree's, cluster/neighbor_search.mojo):
+    `core_distances_kernel`'s slot `k - 1` of each of the m rows of the m x k float32 words at `address`, the rows
+    across the host's cores, then the guard `hdbh_core_distances` applies."""
+    var core = List[Float32](length=m, fill=Float32(0.0))
+    var given = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)
+    var tasks = max(host_predict_task_count_work(m, m), 1)
+    var chunk = host_predict_chunk(m, tasks)
+
+    def _slice(c: Int) {imm given, mut core, imm m, imm k, imm chunk}:
+        for row in range(c * chunk, min((c + 1) * chunk, m)):  # native data loop (this task's rows)
+            core[row] = given[row * k + k - 1]
+
+    host_parallelize(_slice, tasks)
+    refuse_nonfinite_host(
+        core, "hdbscan.compute_core_dists", "core distances", HDB_SAB_NONE
+    )
+    return core^
 
 
 def hdbh_core_distances(
@@ -1234,6 +1255,8 @@ def hdbh_fit(
     mst_from: Int = 0,
     mst_to: Int = 0,
     mst_distance: Int = 0,
+    knn_given: Int = 0,
+    knn_width: Int = 0,
 ) raises -> HdbscanHostFit:
     """`hdbscan_fit_host` then `fit_hdbscan`, in their order. `graph` as
     `build_mr_linkage`'s (DEVIATION 1620). `mst_*` as `fit_hdbscan`'s (lane
@@ -1293,7 +1316,16 @@ def hdbh_fit(
             " positive (1.0, the default, leaves the distances unweighted)"
         )
 
-    var core = hdbh_core_distances(x, m, n, k)
+    var core: List[Float32]
+    if knn_given != 0:
+        # lane w749b (algorithm='kd_tree' / 'ball_tree'): the core distances from k-NN distances found by a tree
+        # (cluster/neighbor_search.mojo), m x k at `knn_given`; one compare a fit otherwise
+        if knn_width != k:
+            raise Error("hdbscan.fit_hdbscan: the given k-NN distances are " + String(knn_width)
+                + " wide and the fit's k is " + String(k))
+        core = hdbh_core_given(knn_given, m, k)
+    else:
+        core = hdbh_core_distances(x, m, n, k)
     var n_edges = m - 1
     var lo = List[Int32](capacity=n_edges)
     var hi = List[Int32](capacity=n_edges)

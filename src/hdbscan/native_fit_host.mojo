@@ -40,7 +40,7 @@ struct HdbscanFitHostBackend(HdbscanFitBackend):
             invp = i32_ptr(Int(state.inverse.unsafe_ptr()))
         # lane w530-t16 (gen_min_span_tree): the MST words when the member sized them (`ask_mst`), else 0
         var mst = state.mst_words()
-        return hdbscan_fit_host_run(state.host_source, o.rows, o.features, o.min_samples, o.min_cluster_size, o.max_cluster_size, Float32(o.alpha), o.allow_single, o.method, Float32(o.epsilon), o.metric, lp, cp, ip, o.prediction_data, tpp, tcp, tlp, tsp, invp, True, pp, mst, Int(state.mst_to.unsafe_ptr()) if mst != 0 else 0, Int(state.mst_distance.unsafe_ptr()) if mst != 0 else 0)
+        return hdbscan_fit_host_run(state.host_source, o.rows, o.features, o.min_samples, o.min_cluster_size, o.max_cluster_size, Float32(o.alpha), o.allow_single, o.method, Float32(o.epsilon), o.metric, lp, cp, ip, o.prediction_data, tpp, tcp, tlp, tsp, invp, True, pp, mst, Int(state.mst_to.unsafe_ptr()) if mst != 0 else 0, Int(state.mst_distance.unsafe_ptr()) if mst != 0 else 0, state.knn_words(), state.knn_width)
 
     @staticmethod
     def prediction(mut state: HdbscanPredictionState, rows: Int, edges: Int,

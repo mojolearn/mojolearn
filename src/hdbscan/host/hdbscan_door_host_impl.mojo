@@ -18,12 +18,14 @@ from hdbscan.impl.prediction_data import generate_prediction_data_host
 from hdbscan.impl.detail.extract import probabilities_from_labels_host
 
 
-def hdbscan_fit_host_run(x: List[Float32], n: Int, d: Int, min_samples: Int, min_cluster_size: Int, max_cluster_size: Int, alpha: Float32, allow_single: Bool, method: Int, eps: Float32, metric: Int, lp: MutPointer[Int32, MutUntrackedOrigin], cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Int32, MutUntrackedOrigin], want_tree: Bool, tpp: MutPointer[Int32, MutUntrackedOrigin], tcp: MutPointer[Int32, MutUntrackedOrigin], tlp: MutPointer[Float32, MutUntrackedOrigin], tsp: MutPointer[Int32, MutUntrackedOrigin], invp: MutPointer[Int32, MutUntrackedOrigin], want_probs: Bool, pp: MutPointer[Float32, MutUntrackedOrigin], mst_from: Int = 0, mst_to: Int = 0, mst_distance: Int = 0) raises -> Int:
+def hdbscan_fit_host_run(x: List[Float32], n: Int, d: Int, min_samples: Int, min_cluster_size: Int, max_cluster_size: Int, alpha: Float32, allow_single: Bool, method: Int, eps: Float32, metric: Int, lp: MutPointer[Int32, MutUntrackedOrigin], cp: MutPointer[Float32, MutUntrackedOrigin], ip: MutPointer[Int32, MutUntrackedOrigin], want_tree: Bool, tpp: MutPointer[Int32, MutUntrackedOrigin], tcp: MutPointer[Int32, MutUntrackedOrigin], tlp: MutPointer[Float32, MutUntrackedOrigin], tsp: MutPointer[Int32, MutUntrackedOrigin], invp: MutPointer[Int32, MutUntrackedOrigin], want_probs: Bool, pp: MutPointer[Float32, MutUntrackedOrigin], mst_from: Int = 0, mst_to: Int = 0, mst_distance: Int = 0, knn_given: Int = 0, knn_width: Int = 0) raises -> Int:
     """The GIL-free body of `hdbscan_fit_binding` (moved word for word). `mst_*` (lane w530-t16, gen_min_span_tree;
-    0: not asked): `hdbh_fit`'s."""
+    0: not asked): `hdbh_fit`'s. `knn_given` / `knn_width` (lane w749b, a tree word; 0: the fit's own k-NN):
+    `hdbh_fit`'s."""
     var out = hdbh_fit(
         x, n, d, min_samples, min_cluster_size, max_cluster_size, alpha,
         allow_single, method, eps, metric, mst_from=mst_from, mst_to=mst_to, mst_distance=mst_distance,
+        knn_given=knn_given, knn_width=knn_width,
     )
     for i in range(n):
         lp.unsafe_store(i, out.labels[i])

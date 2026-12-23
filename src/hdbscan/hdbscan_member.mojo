@@ -89,6 +89,13 @@ from hdbscan.hdbscan_admit import (
     hdbscan_query_empty, hdbscan_query_finite, hdbscan_query_width, hdbscan_query_neighbors,
 )
 from hdbscan.hdbscan_fit_api import hdbscan_centers_call  # lane w520-s3a: store_centers
+# lane w749b: algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
+from cluster.neighbor_search import (
+    NeighborSearch, NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_search_drop, neighbor_tree_build,
+    neighbor_tree_knn,
+)
+from core.admitted_refusals import admitted_finite_refuse
+from core.host_finite_scan import host_all_finite_f32
 from hdbscan.hdbscan_fit_api import (
     HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan, HdbscanPredictionRequest,
     HdbscanPredictionPlan,
@@ -205,9 +212,13 @@ def _walk_block(index: Int) -> Int:
     return HDB_BLOCK_EXEMPLARS
 #: NEW words of THE C FORM: the door's ten, [10] the constructor's `device` was given (1) or None (0),
 #: [11] store_centers.
-comptime HDBSCAN_MEMBER_WORDS_C = 13  # lane w520-s3a: [11] store_centers (0 None, 1 centroid, 2 medoid, 3 both)
+comptime HDBSCAN_MEMBER_WORDS_C = 15  # lane w520-s3a: [11] store_centers (0 None, 1 centroid, 2 medoid, 3 both)
 #: lane w530-t16: [12] gen_min_span_tree (0 False, 1 True: the fit keeps its minimum spanning tree)
 comptime _HDB_WORD_MST = 12
+#: lane w749b: [13] algorithm (0 'auto' and 'brute': the fit's own k-NN; 2 'kd_tree', 3 'ball_tree': the core
+#: distances from that tree's k-NN, cluster/neighbor_search.mojo), [14] leaf_size (the tree's; unread otherwise)
+comptime _HDB_WORD_ALGORITHM = 13
+comptime _HDB_WORD_LEAF_SIZE = 14
 #: A query's default batch_size (the public functions' `batch_size=4096`, bindings/mojolearn/hdbscan.py:366, :421).
 comptime _BATCH_DEFAULT = 4096
 comptime _EST = "HDBSCAN"
@@ -378,7 +389,9 @@ struct HdbscanMemberSlot(Copyable, Movable, Defaultable):
 # V4 (lane M-HDB, pass 3): the slot gained THE C FORM's fields (`owned` ... `notices`); a new name again.
 # V7 (lane w530-t16): the slot gained gen_min_span_tree's `mst_from` / `mst_to` / `mst_distance` / `mst_table`; name
 # and version moved together.
-comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV7", 7, "HDBSCAN", _CHUNK, _INDEX_SPAN]
+# V8 (lane w749b): the fit's state the slot's plans hold (hdbscan/hdbscan_fit_api.mojo HdbscanFitState) gained
+# `knn_given` / `knn_width` (a tree word's k-NN distances): its layout is the slot's.
+comptime _STORE = MemberStore[HdbscanMemberSlot, "MojolearnHdbscanMemberStoreV8", 8, "HDBSCAN", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HdbscanMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -993,6 +1006,35 @@ def _release_owned(slot: _Slot, call: _Call):
     slot[].owned_prepared = False
 
 
+def _fit_tree_knn(call: _Call, mut plan: HdbscanFitPlan, kind: Int, leaf: Int, n: Int, d: Int,
+                  min_samples: Int) raises:
+    """HDBSCAN.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
+    `_hdbscan_prims`: the core distances are `tree.query(X, k=min_samples)`'s last column, then the spanning tree
+    of the mutual reachability over all pairs). The tree of `kind` is built over the fit's rows with the fit's
+    leaf_size on this library's column, ONE k-NN query of every row (k the fit's own: min_samples + 1 with the row
+    itself, at most the rows) writes the distances into the plan's words, and the tree is dropped: the fit then
+    slices its core distances from them where it sliced its own k-NN's (hdbscan/impl/detail/reachability.mojo
+    `compute_core_dists`, hdbscan/host/hdbscan_host_oracle.mojo `hdbh_core_given`) and runs every later stage
+    unchanged. The metric is euclidean (the fit's one metric). The rows are tested finite first (the tree's own
+    search has no such test; the fit's k-NN made it). A fit of fewer than two rows, or of a min_samples the fit
+    refuses, is left to the fit's own refusals. Once per fit."""
+    if n < 2 or min_samples < 1 or min_samples > n:
+        return
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data), n * d):
+        admitted_finite_refuse(1, "HDBSCAN")
+    var k = min(min_samples + 1, n)
+    var search = NeighborSearch()
+    search.algorithm = kind
+    search.leaf_size = leaf if leaf >= 1 else 40
+    neighbor_tree_build(search, "HDBSCAN", kind, call[].x.data, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0)
+    var distances = List[Float32](length=n * k, fill=Float32(0.0))
+    var ids = List[Int32](length=n * k, fill=Int32(0))
+    neighbor_tree_knn(search, "HDBSCAN", call[].x.data, n, k, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))
+    neighbor_search_drop(search)
+    _ = len(ids)  # written through its address above
+    plan.storage[0].give_knn(distances^, k)
+
+
 def _fit_owned(slot: _Slot, call: _Call) raises:
     """THE C FORM's FIT (module note): `_fit`'s request, plan and driver call with the state's own three outputs, then
     (prediction_data) the state's copy of X and the prediction step; fit_predict's labels into `call.dst` once. A
@@ -1022,11 +1064,16 @@ def _fit_owned(slot: _Slot, call: _Call) raises:
     var want_mst = len(o) > _HDB_WORD_MST and o[_HDB_WORD_MST] != 0.0
     if want_mst:
         plan.storage[0].ask_mst(n)
+    # lane w749b: algorithm='kd_tree' / 'ball_tree' (NEW word [13] 2 / 3) takes the core distances from that tree's
+    # k-NN (`_fit_tree_knn`); one compare per fit for 'auto' and 'brute', whose fit is the call it was
+    if len(o) > _HDB_WORD_LEAF_SIZE and Int(o[_HDB_WORD_ALGORITHM]) >= NEIGHBOR_ALGORITHM_KD_TREE:
+        _fit_tree_knn(call, plan, Int(o[_HDB_WORD_ALGORITHM]), Int(o[_HDB_WORD_LEAF_SIZE]), n, d, Int(o[1]))
     slot[].fitted = False
     slot[].clear_owned()
     slot[].fit_plan = List[HdbscanFitPlan]()
     slot[].prediction_plan = List[HdbscanPredictionPlan]()
     var n_clusters = HdbscanFitDriver(call[].route.entry.call).fit(request, plan)
+    plan.storage[0].give_knn(List[Float32](), 0)  # lane w749b: a tree word's distances were the fit's to read only
     if want_mst:
         # moved out of the fit's scratch into the state (no copy)
         swap(slot[].mst_from, plan.storage[0].mst_from)
@@ -1306,8 +1353,9 @@ def _hdbscan_member(operation: Int, address: Int) raises -> Int:
         return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
                 | MEMBER_CAN_IMPORT)
     if operation == MEMBER_OP_NEW:
-        # the door's ten words, or THE C FORM's thirteen (the schema's derived word 10: the constructor's device given;
-        # [11] store_centers, lane w520-s3a; [12] gen_min_span_tree, lane w530-t16)
+        # the door's ten words, or THE C FORM's fifteen (the schema's derived word 10: the constructor's device given;
+        # [11] store_centers, lane w520-s3a; [12] gen_min_span_tree, lane w530-t16; [13] algorithm and [14]
+        # leaf_size, lane w749b)
         var count = HDBSCAN_MEMBER_WORDS_C if call[].param_count == HDBSCAN_MEMBER_WORDS_C else HDBSCAN_MEMBER_WORDS
         var words = _words(call, count, "member")
         if Int(words[0]) != HDBSCAN_MEMBER_KIND:

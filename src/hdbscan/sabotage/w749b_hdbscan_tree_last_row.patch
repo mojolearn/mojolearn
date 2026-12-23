@@ -1,0 +1,12 @@
+diff --git a/hdbscan/hdbscan_member.mojo b/hdbscan/hdbscan_member.mojo
+--- a/hdbscan/hdbscan_member.mojo
++++ b/hdbscan/hdbscan_member.mojo
+@@ -1026,7 +1026,7 @@
+     var search = NeighborSearch()
+     search.algorithm = kind
+     search.leaf_size = leaf if leaf >= 1 else 40
+-    neighbor_tree_build(search, "HDBSCAN", kind, call[].x.data, n, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0)
++    neighbor_tree_build(search, "HDBSCAN", kind, call[].x.data, n - 1, d, NEIGHBOR_CODE_EUCLIDEAN, 2.0)  # SABOTAGE w749b-hdbscan-tree-last-row: the tree holds every row but the last
+     var distances = List[Float32](length=n * k, fill=Float32(0.0))
+     var ids = List[Int32](length=n * k, fill=Int32(0))
+     neighbor_tree_knn(search, "HDBSCAN", call[].x.data, n, k, Int(distances.unsafe_ptr()), Int(ids.unsafe_ptr()))

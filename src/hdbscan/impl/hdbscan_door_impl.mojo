@@ -51,8 +51,11 @@ def hdbscan_fit_door_run(
     mst_from: Int = 0,
     mst_to: Int = 0,
     mst_distance: Int = 0,
+    knn_given: Int = 0,
+    knn_width: Int = 0,
 ) raises -> Int:
     # `mst_*` (lane w530-t16, gen_min_span_tree; 0: not asked): the fit's MST into the caller's n - 1 words each
+    # `knn_given` / `knn_width` (lane w749b, a tree word; 0: the fit's own k-NN): `fit_hdbscan`'s
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var out = hdbscan_fit_host_output(
         ctx,
@@ -70,6 +73,8 @@ def hdbscan_fit_door_run(
         mst_from,
         mst_to,
         mst_distance,
+        knn_given,
+        knn_width,
     )
     ctx.synchronize()
     unsafe_memcpy(dest=lp, src=out.labels.unsafe_ptr(), count=n)

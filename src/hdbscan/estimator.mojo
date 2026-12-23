@@ -125,6 +125,8 @@ def hdbscan_fit_host_output(
     mst_from: Int = 0,
     mst_to: Int = 0,
     mst_distance: Int = 0,
+    knn_given: Int = 0,
+    knn_width: Int = 0,
 ) raises -> HDBSCANOutput:
     """`hdbscan_fit_host`'s body, returning the whole `HDBSCANOutput` (the
     condensed tree and `inverse_label_map` included) so the binding can
@@ -163,6 +165,7 @@ def hdbscan_fit_host_output(
     var out = fit_hdbscan(
         ctx, trace, x_host, x, n_rows, n_cols, metric, params,
         mst_from=mst_from, mst_to=mst_to, mst_distance=mst_distance,
+        knn_given=knn_given, knn_width=knn_width,  # lane w749b: a tree word's k-NN distances (0: the fit's own)
     )
 
     # [[mojo-buffer-freed-at-last-use]]: every buffer outlives the queue.
