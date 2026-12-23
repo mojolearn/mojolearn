@@ -4,8 +4,10 @@
 words unchanged, when the scalar and least-squares functions got files of their own): the options dict (S-DICT: keys +
 numbers), a UserObjective's plan, a caller's shape, and the one-variable program. Python-free; no state; each once per
 call."""
+from std.memory import unsafe_memcpy
 from core.fn_f5_shared import f5_lent_text, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.member_schema_text import schema_repr_text
@@ -47,8 +49,7 @@ def opt_put(name: String, src: List[Float32], at: Int, shape: List[Int]) -> Resu
     var count = 1
     for k in range(len(shape)):  # small-loop(the field's axes)
         count *= shape[k]
-    for k in range(count):  # PACK: the field's words
-        dst[k] = src[at + k]
+    unsafe_memcpy(dest=dst, src=src.unsafe_ptr() + at, count=count)  # PACK: the field's words
     return f^
 
 
@@ -87,10 +88,17 @@ def opt_put_column(name: String, src: List[Float32], first: Int, step: Int, shap
     return f^
 
 
-def opt_mint_noted(var fields: List[ResultArray], notices: List[String], category: Int, result: Int) raises:
-    """The RESULT with the call's notices, all of one category."""
-    if len(notices) > 0:
-        var categories = List[Int](length=len(notices), fill=category)
+def opt_mint_noted(var fields: List[ResultArray], notices: List[String], category: Int, result: Int,
+                   ran: String = "") raises:
+    """The RESULT with the call's notices, all of one category, then `ran`: where a data-sized part of the call ran
+    (core/host_ran.mojo's words; empty: nothing to say), a user notice."""
+    var categories = List[Int](length=len(notices), fill=category)
+    if ran.byte_length() > 0:
+        var texts = notices.copy()
+        texts.append(ran)
+        categories.append(MEMBER_NOTICE_CATEGORY_USER)
+        result_notices_append(fields, texts, categories)
+    elif len(notices) > 0:
         result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 

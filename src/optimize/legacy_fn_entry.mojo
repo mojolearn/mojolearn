@@ -17,7 +17,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_int, opt_put_one
 from optimize.inner_call import InnerCall
-from optimize.lsq_body import lsq_covariance
+from optimize.lsq_body import lsq_covariance, lsq_rows_factor
 from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved beside the per-point cells
 from optimize.opt_run import opt_min_message, opt_min_status
 from optimize.root_fn_entry import leastsq_code, leastsq_diag, leastsq_message
@@ -25,7 +25,8 @@ from optimize.rules_fn_run import RuledProblem, ruled_solve
 from optimize.scalar_body import (
     SF_BRACKET, SF_BRACKET_LIMIT, SR_FA, SR_FB, SR_FC, SR_LEN, SR_NFEV, SR_XA, SR_XB, SR_XC, opt_bracket,
 )
-from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _ProgramFn, _plan_of, _words
+from optimize.open_root_body import OptProgramFn
+from optimize.scalar_fn_entry import _BOUNDED, _BRENT, _GOLDEN, _plan_of, _words
 from optimize.search_request import (
     S_FULL, S_FUN, S_FUN2, S_FUN3, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, plan_slots, plan_values,
 )
@@ -296,15 +297,14 @@ def rule_bounds(call: SearchCall, k: Int, n: Int, mut p: RuledProblem) raises:
 # ---------------------------------------------------------------- functions of one variable
 
 
-def _scalar_mint[DEVICE: Bool](call: SearchCall, mut solve: InnerCall, names: List[String],
-                               renamed: List[String]) raises:
+def _scalar_mint(call: SearchCall, mut solve: InnerCall, names: List[String], renamed: List[String]) raises:
+    """The older function's fields; where the solve ran is minimize_scalar's own notice (`solve.done` takes it)."""
     var fields = List[ResultArray]()
     for k in range(len(names)):  # small-loop(the older function's answers)
         if k == 0 or call.q[S_FULL] != 0:
             fields.append(solve.field(names[k], renamed[k]))
     var notes = SearchNotes()
     solve.done(notes)
-    notes.scalar_on_host[DEVICE](call, "func")
     notes.mint(fields^, call.result)
 
 
@@ -320,7 +320,7 @@ def fminbound_run[DEVICE: Bool](call: SearchCall) raises:
     _ = len(ends)
     var names: List[String] = ["x", "fun", "status", "nfev"]
     var renamed: List[String] = ["xopt", "fval", "ierr", "numfunc"]
-    _scalar_mint[DEVICE](call, solve, names, renamed)
+    _scalar_mint(call, solve, names, renamed)
 
 
 def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
@@ -335,11 +335,11 @@ def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
     if golden:
         var names: List[String] = ["x", "fun", "nfev"]
         var renamed: List[String] = ["xmin", "fval", "funcalls"]
-        _scalar_mint[DEVICE](call, solve, names, renamed)
+        _scalar_mint(call, solve, names, renamed)
     else:
         var names: List[String] = ["x", "fun", "nit", "nfev"]
         var renamed: List[String] = ["xmin", "fval", "iter", "funcalls"]
-        _scalar_mint[DEVICE](call, solve, names, renamed)
+        _scalar_mint(call, solve, names, renamed)
 
 
 def bracket_run[DEVICE: Bool](call: SearchCall) raises:
@@ -353,7 +353,7 @@ def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     var slots = 2 * plan_slots(plan)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var r = List[Float32](length=SR_LEN, fill=Float32(0))
-    var fun = _ProgramFn(_words(plan), _words(scr), _words(scr) + slots)
+    var fun = OptProgramFn(_words(plan), _words(scr), _words(scr) + slots)
     var flag = opt_bracket(fun, Float32(call.f[0]), Float32(call.f[1]), _words(r).unsafe_origin_cast[MutAnyOrigin](),
                            Float32(call.f[2]), call.q[_I_MAXITER])
     _ = len(plan)
@@ -409,14 +409,16 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     var fields = List[ResultArray]()
     fields.append(solve.field("x", "x"))
     if call.q[S_FULL] != 0:
-        var J = List[Float32](length=m * n, fill=Float32(0))
+        # J^T J of the Jacobian is R^T R of its QR, which runs on the column's own device (the m rows are data-sized)
         var rows = solve.numbers("jac", m * n)
-        for i in range(m):  # PACK: the Jacobian by columns
-            for k in range(n):  # PACK: one row
-                J[k * m + i] = rows[i * n + k]
+        var R = lsq_rows_factor(rows, m, n)
+        var J = List[Float32](length=n * n, fill=Float32(0))
+        for i in range(n):  # small-loop(over the unknowns: the triangle by columns)
+            for k in range(i, n):  # small-loop(over the unknowns)
+                J[k * n + i] = R[i * n + k]
         var cov = List[Float32](length=n * n, fill=Float32(0))
         var square: List[Int] = [n, n]
-        if lsq_covariance(J, m, n, lsq_at(Int(cov.unsafe_ptr()))):
+        if lsq_covariance(J, n, n, lsq_at(Int(cov.unsafe_ptr())), m):
             fields.append(opt_put("cov_x", cov, 0, square))
         fields.append(solve.field("nfev", "nfev"))
         fields.append(solve.field("fun", "fvec"))

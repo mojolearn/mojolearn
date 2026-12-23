@@ -1,12 +1,12 @@
 diff --git a/optimize/legacy_fn_entry.mojo b/optimize/legacy_fn_entry.mojo
 --- a/optimize/legacy_fn_entry.mojo
 +++ b/optimize/legacy_fn_entry.mojo
-@@ -409,7 +409,7 @@
-         var rows = solve.numbers("jac", m * n)
-         for i in range(m):  # PACK: the Jacobian by columns
-             for k in range(n):  # PACK: one row
--                J[k * m + i] = rows[i * n + k]
-+                J[k * m + i] = Float32(2) * rows[i * n + k]  # SABOTAGE (w750-covariance-rows-doubled)
+@@ -418,7 +418,7 @@
+         var J = List[Float32](length=n * n, fill=Float32(0))
+         for i in range(n):  # small-loop(over the unknowns: the triangle by columns)
+             for k in range(i, n):  # small-loop(over the unknowns)
+-                J[k * n + i] = R[i * n + k]
++                J[k * n + i] = Float32(2) * R[i * n + k]  # SABOTAGE (w750-covariance-rows-doubled)
          var cov = List[Float32](length=n * n, fill=Float32(0))
          var square: List[Int] = [n, n]
-         if lsq_covariance(J, m, n, lsq_at(Int(cov.unsafe_ptr()))):
+         if lsq_covariance(J, n, n, lsq_at(Int(cov.unsafe_ptr())), m):

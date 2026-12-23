@@ -1355,6 +1355,18 @@ def lsq_lm(mut problem: LsqProblem, mut ans: LsqAnswer, o: LsqSettings, var scal
     _ = len(scale_in)
 
 
+def lsq_rows_factor(mut rows: List[Float32], m: Int, n: Int) raises -> List[Float32]:
+    """R of the QR of the m x n row-major rows (m >= n), n x n row major, on the column's own device
+    (x_decomp/linalg_public_device.mojo `device_qr_r`; the CPU library's twin, `host_qr_factor`, destroys the rows)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return lsq_host_factor(rows, m, n)
+    else:
+        from x_decomp.linalg_public_device import device_qr_r
+        var r = device_qr_r(rows, m, n)
+        _ = len(rows)  # alive past the upload
+        return r^
+
+
 def lsq_covariance(J: List[Float32], m: Int, n: Int, dst: PF, rows_in: Int = -1) -> Bool:
     """(J^T J)^-1 = R^-1 R^-T of J's QR into dst (n x n); False when J has not full rank (L2). J: a Jacobian, or the
     model's after a solve, m x n column-major (`LsqProblem.linearize`: J^T J is the whole problem's); `rows_in`: the
