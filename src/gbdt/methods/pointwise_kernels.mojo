@@ -900,9 +900,10 @@ def run_compute_hist2_non_binary_kernel[
 struct PwScratch(Movable):
     """What a histogram call's queued launches still read when it returns:
     the caller's, on one context, reused in stream order by its next
-    histogram and dropped after its own wait (was one buffer created and
-    released a histogram launch). Empty until the first launch that splits
-    its documents."""
+    histogram. A multi-GPU shard and the checks drop it after their own
+    wait; the one-device fit drops it with the launches queued
+    (`pointwise_hist_dispatch`, which says why). Empty until the first
+    launch that splits its documents."""
 
     var slots: Optional[DeviceBuffer[DType.float32]]
     #: the host-scalar forms' scale word

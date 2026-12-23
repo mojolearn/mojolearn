@@ -231,7 +231,6 @@ def pointwise_hist_dispatch(
     full_pass: Bool, folds_hist: FoldsHistogram, sm_count: Int,
     fixed_scale: Float32,
     scale_word: MutPointer[Float32, MutAnyOrigin],
-    mut slots: PwScratch,
     dither_ids: Optional[MutPointer[UInt32, MutAnyOrigin]] = None,
     fold_part_sizes: List[Int] = List[Int](),
 ) raises -> Bool:
@@ -242,8 +241,6 @@ def pointwise_hist_dispatch(
 
     `fixed_scale` is the host scale the shards take; `scale_word` the device
     word the one-device launch reads. `fold_part_sizes` is one device only.
-    `slots`: the caller's scratch of the one-device launch, which is only
-    queued on return (`PwScratch`); a shard holds its own and waits.
     """
     var devices = pointwise_device_count(plan)
     if devices > 1:
@@ -258,6 +255,12 @@ def pointwise_hist_dispatch(
     var weight_p = weight.unsafe_ptr()
     var target_p = target.unsafe_ptr()
     var parts_p = parts.unsafe_ptr()
+    # KNOWN, LEFT AS IT IS (lane w697f): the slot scratch is released below
+    # with its launches queued. The next wait is the end of the tree, and
+    # holding every level's and policy's slots to it raises the fit's peak
+    # device memory; a wait here costs time every level. A shard has its own
+    # wait and holds its own scratch to it.
+    var slots = PwScratch()
     compute_hist2_dev(
         ctx,
         policy,
@@ -288,6 +291,7 @@ def pointwise_hist_dispatch(
         dither_ids=dither_ids,
         fold_part_sizes=fold_part_sizes,
     )
+    _ = slots^
     return False
 
 

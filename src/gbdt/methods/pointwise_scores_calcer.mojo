@@ -74,7 +74,7 @@ from gbdt.methods.kernel.pointwise_split_resolve import (
     launch_pw_fold_winner,
     launch_pw_seed_sentinel,
 )
-from gbdt.methods.pointwise_kernels import FoldsHistogram, PwScratch
+from gbdt.methods.pointwise_kernels import FoldsHistogram
 from gbdt.methods.ordered_fast_switches import ORD_DOC_ID_STORAGE, ordered_doc_hit
 from std.memory import bitcast
 from gbdt.methods.pointwise_optimization_subsets import TOptimizationSubsets
@@ -194,9 +194,6 @@ struct PolicyScoreHelper(Movable):
     var h_scale_staged: Float32
     var h_std_staged: Float32
     var words_staged: Bool
-    # the histogram launches' slot scratch, reused by every level of the fit
-    # (gbdt/methods/pointwise_kernels.mojo `PwScratch`)
-    var d_slots: PwScratch
     # The fit's device plan, a value read once at the binding entry. The
     # constructor leaves one device (`plan_for_single()`);
     # `ScoresCalcerOnCompressedDataSet` hands its plan over with
@@ -365,7 +362,6 @@ struct PolicyScoreHelper(Movable):
         self.h_scale_staged = Float32(0.0)
         self.h_std_staged = Float32(0.0)
         self.words_staged = False
-        self.d_slots = PwScratch()
         self.device_plan = plan_for_single()
         ctx.synchronize()
         # past the drain: the five pageable launch tables above are the
@@ -500,7 +496,7 @@ struct PolicyScoreHelper(Movable):
             subsets.partitions, self.d_hist, self.feature_count,
             self.bin_feature_count, n_rows, plan.part_count, self.fold_count,
             plan.build_from_scratch, self.folds_hist, sm_count,
-            fixed_scale, scale_word, self.d_slots,
+            fixed_scale, scale_word,
             dither_ids=dither_ids,
             fold_part_sizes=fold_part_sizes,
         )
