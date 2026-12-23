@@ -4,7 +4,7 @@
 """Polynomials of a filter's coefficients on the host (lane w752, 2026-12-23): highest power first, as numpy's, complex
 float64 (signal/sig_math.mojo C64: every product pinned, so every machine makes the same words). They serve the filter
 representations and the partial fractions of signal/filter_forms.mojo; a polynomial here has a few dozen coefficients,
-never a signal's samples. The product of a root table is signal/design_words.mojo `poly_build`, called here.
+never a signal's samples. The product of a design's root table is signal/design_words.mojo `poly_build` (its kernels').
 
 THE ROOTS (`poly_roots`). numpy takes the eigenvalues of the companion matrix; here Laguerre's method finds one root at a
 time, from zero, of the polynomial divided by the roots before it, and then steps on the whole polynomial, so an earlier
@@ -14,11 +14,9 @@ two exactly conjugate, and divided out as one real quadratic. The roots come in 
 about the m-th root of float64's precision, as numpy's.
 
 No state."""
-from signal.design_words import DW, poly_build
 from signal.sig_math import (
     C64, c64_abs, c64_add, c64_conj, c64_div, c64_mul, c64_neg, c64_sqrt, c64_sub, m64,
 )
-from core.d64_words import dv, dw
 
 comptime POLY_ZERO = C64(Float64(0), Float64(0))
 comptime POLY_ONE = C64(Float64(1), Float64(0))
@@ -119,22 +117,6 @@ def poly_divide(num: List[C64], den: List[C64], mut rest: List[C64]) -> List[C64
         left.append(work[i])
     rest = left^
     return q^
-
-
-def poly_from_roots(roots: List[C64]) -> List[C64]:
-    """The monic polynomial of the roots (`poly_build`)."""
-    var n = len(roots)
-    var words = List[UInt64](length=2 * max(n, 1), fill=0)
-    for i in range(n):  # small-loop(the roots)
-        words[2 * i] = dw(roots[i].re)
-        words[2 * i + 1] = dw(roots[i].im)
-    var made = List[UInt64](length=2 * (n + 1), fill=0)
-    poly_build(DW(unsafe_from_address=Int(words.unsafe_ptr())), n, DW(unsafe_from_address=Int(made.unsafe_ptr())))
-    _ = len(words)  # read through its pointer above
-    var p = List[C64](capacity=n + 1)
-    for i in range(n + 1):  # small-loop(the coefficients)
-        p.append(C64(dv(made[2 * i]), dv(made[2 * i + 1])))
-    return p^
 
 
 def _laguerre(p: List[C64], start: C64, steps: Int) -> C64:

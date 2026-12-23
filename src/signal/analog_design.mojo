@@ -27,9 +27,9 @@ from core.d64_math import dcosh, dpow10, dsinh, dtanpi
 from core.d64_words import D64, dv, dw
 from core.special_d64 import sd_expm1
 from core.special_elem_d64 import sx_sincos
-from signal.design import FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, _root_words
+from signal.design import FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, _root_words, words_dw
 from signal.design_words import (
-    BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, DW, iir_change_band, iir_prototype, iir_to_digital,
+    BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, iir_change_band, iir_prototype, iir_to_digital,
 )
 from signal.poly_math import c64_scale
 from signal.sig_math import (
@@ -183,35 +183,31 @@ struct _Tables(Movable):
     """z and p of a design as the word tables of signal/design_words.mojo, with the room a band's change needs."""
     var z: List[UInt64]
     var p: List[UInt64]
-    var nz: Int
-    var np: Int
 
     def __init__(out self, f: Zpk, slots: Int):
-        self.nz = len(f.z)
-        self.np = len(f.p)
         self.z = _root_words(f.z, slots)
         self.p = _root_words(f.p, slots)
 
-    def design(self, k: D64) -> Zpk:
+    def design(self, nz: Int, np: Int, k: D64) -> Zpk:
+        """The design the units left: nz zeros, np poles."""
         var f = Zpk()
         f.k = dv(k)
-        for i in range(self.nz):  # small-loop(the zeros)
+        for i in range(nz):  # small-loop(the zeros)
             f.z.append(C64(dv(self.z[2 * i]), dv(self.z[2 * i + 1])))
-        for i in range(self.np):  # small-loop(the poles)
+        for i in range(np):  # small-loop(the poles)
             f.p.append(C64(dv(self.p[2 * i]), dv(self.p[2 * i + 1])))
         return f^
-
-
-def _dw(words: List[UInt64]) -> DW:
-    return DW(unsafe_from_address=Int(words.unsafe_ptr()))
 
 
 def _shared_prototype(ftype: Int, n: Int, rp: Float64, rs: Float64) -> Zpk:
     """buttap, cheb1ap, cheb2ap of order n >= 1 (signal/design_words.mojo)."""
     var t = _Tables(Zpk(), n + 1)
     var k = dw(1.0)
-    iir_prototype(ftype, n, dw(rp), dw(rs), _dw(t.z), _dw(t.p), t.nz, t.np, k)
-    return t.design(k)
+    # the counts are locals: the units write them while the tables' pointers are out
+    var nz = 0
+    var np = 0
+    iir_prototype(ftype, n, dw(rp), dw(rs), words_dw(t.z), words_dw(t.p), nz, np, k)
+    return t.design(nz, np, k)
 
 
 def ellipap(n: Int, rp: Float64, rs: Float64) raises -> Zpk:
@@ -405,12 +401,15 @@ def zpk_change_band(f: Zpk, btype: Int, wo: Float64, bw: Float64) raises -> Zpk:
     """lp2lp_zpk, lp2hp_zpk, lp2bp_zpk, lp2bs_zpk."""
     _proper(f)
     var t = _Tables(f, 2 * len(f.p) + 2)
-    var room = List[UInt64](length=4 * len(f.p) + 4, fill=0)
-    var one = _dw(room)
+    var first = List[UInt64](length=2 * len(f.p) + 2, fill=0)
+    var second = List[UInt64](length=2 * len(f.p) + 2, fill=0)
     var k = dw(f.k)
-    iir_change_band(btype, dw(wo), dw(bw), _dw(t.z), _dw(t.p), one, one + 2 * len(f.p) + 2, t.nz, t.np, k)
-    _ = len(room)  # written through its pointer above
-    return t.design(k)
+    var nz = len(f.z)
+    var np = len(f.p)
+    iir_change_band(btype, dw(wo), dw(bw), words_dw(t.z), words_dw(t.p), words_dw(first), words_dw(second), nz, np, k)
+    _ = len(first)  # written through their pointers above
+    _ = len(second)
+    return t.design(nz, np, k)
 
 
 def zpk_to_digital(f: Zpk, fs: Float64) raises -> Zpk:
@@ -418,9 +417,9 @@ def zpk_to_digital(f: Zpk, fs: Float64) raises -> Zpk:
     _proper(f)
     var t = _Tables(f, len(f.p) + 1)
     var k = dw(f.k)
-    var np = t.np
-    iir_to_digital(dw(fs), _dw(t.z), _dw(t.p), t.nz, np, k)
-    return t.design(k)
+    var nz = len(f.z)
+    iir_to_digital(dw(fs), words_dw(t.z), words_dw(t.p), nz, len(f.p), k)
+    return t.design(nz, len(f.p), k)
 
 
 def iir_zpk(ftype: Int, n: Int, wn: List[Float64], rp: Float64, rs: Float64, btype: Int, analog: Bool) raises -> Zpk:

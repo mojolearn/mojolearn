@@ -12,8 +12,8 @@ controller canonical form, tf2ss's, is Hessenberg already, so its coefficients c
 
 No state."""
 from signal.poly_math import (
-    POLY_ONE, POLY_ZERO, c64_is_zero, c64_scale, poly_add, poly_divide, poly_eval, poly_from_roots, poly_mul, poly_real,
-    poly_reversed, poly_roots, poly_trim_front,
+    POLY_ONE, POLY_ZERO, c64_is_zero, c64_scale, poly_add, poly_divide, poly_eval, poly_mul, poly_real, poly_reversed,
+    poly_roots, poly_trim_front,
 )
 from signal.sig_math import C64, c64_abs, c64_add, c64_div, c64_mul, c64_neg, c64_sub, m64
 

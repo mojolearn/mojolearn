@@ -10,30 +10,27 @@ FIRWIN2 sums its inverse transform term by term, tap by tap (the FFT family's is
 in float64 (x_fft/fft_plan.mojo `fft_cos_sin64`).
 FIRLS solves its normal equations by Cholesky (signal/csp.mojo `_chol64`). Bands that leave the taps undetermined are
 refused; SciPy answers one of the many solutions there.
-REMEZ is the exchange algorithm on the grid of McClellan, Parks and Rabiner (grid_density points a cosine): the deviation
-in closed form, the polynomial by the barycentric form of Lagrange's interpolation, the extremes of the weighted error as
-the next points, until they stop moving. SciPy's is the same exchange in the same steps; both end at the one best
-approximation on the grid, so the taps agree to the tolerance of the exchange, not bit by bit. A design that has not
-settled after maxiter exchanges is refused, as SciPy refuses it.
+REMEZ is the exchange algorithm of McClellan, Parks and Rabiner, SciPy's compiled one. THE GRID is theirs: steps of
+0.5 / (grid_density cosines) from a band's lower edge, the last of them moved to the upper edge. An exchange takes the
+deviation in closed form, the polynomial by the barycentric form of Lagrange's interpolation, and the extremes of the
+weighted error as the next points. THE STOPPING RULE is theirs: the exchange that moves no point is the last (or whose
+largest error is the deviation to 1e-12, which is the same optimum with level neighbours); after maxiter exchanges
+without that the design is refused. Every step is float64 with pinned products and ties go to the lower grid point, so
+every machine makes the same exchanges and the same taps. The best approximation on a grid is unique, so SciPy's taps are
+these up to the rounding of the last solve (a few units of float64's precision times the order), not bit by bit.
 
 No state."""
 from std.math import ceil, sqrt
 from core.d64_words import dv, dw
 from core.host_parallel import host_parallelize
 from signal.csp import _chol64
-from signal.design_words import DW
+from signal.design import words_dw
 from signal.sig_math import PI64, cospi64, m64, sinpi64
 from x_fft.fft_plan import fft_cos_sin64
 
 comptime REMEZ_BANDPASS = 1
 comptime REMEZ_DIFFERENTIATOR = 2
 comptime REMEZ_HILBERT = 3
-
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-
-
-def _at(words: List[Float64]) -> _F64P:
-    return _F64P(unsafe_from_address=Int(words.unsafe_ptr()))
 
 
 # ---------------------------------------------------------------- firwin2
@@ -101,12 +98,10 @@ def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreq
     # 2 points: its term k is response cos(2 pi k (2 t - numtaps + 1) / (4 points)), or minus the sine
     var length = 2 * points
     var taps = List[Float64](length=numtaps, fill=Float64(0))
-    var tp = _at(taps)
-    var rp = _at(response)
-    var wp = _at(window)
     var windowed = len(window) > 0
 
-    def tap(t: Int) {imm tp, imm rp, imm wp, imm windowed, imm numtaps, imm points, imm length, imm antisymmetric}:
+    def tap(t: Int) {mut taps, imm response, imm window, imm windowed, imm numtaps, imm points, imm length,
+                     imm antisymmetric}:
         var turns = 4 * points
         var step = (2 * t - numtaps + 1) % turns
         if step < 0:
@@ -116,13 +111,11 @@ def fir_sampled(numtaps: Int, freq_in: List[Float64], gain: List[Float64], nfreq
             var cs = fft_cos_sin64((step * k) % turns, turns)
             var part = -cs[1] if antisymmetric else cs[0]
             var weight = Float64(1.0) if k == 0 or k == points else Float64(2.0)
-            sum += m64(m64(weight, rp.unsafe_load(k)), part)
+            sum += m64(m64(weight, response[k]), part)
         var v = sum / Float64(length)
-        tp.unsafe_store(t, m64(v, wp.unsafe_load(t)) if windowed else v)
+        taps[t] = m64(v, window[t]) if windowed else v
 
     host_parallelize(tap, numtaps, numtaps * points * 40)
-    _ = len(response)  # read through their pointers above
-    _ = len(window)
     if antisymmetric and not even:
         taps[numtaps // 2] = Float64(0)
     return taps^
@@ -194,7 +187,7 @@ def fir_least_squares(numtaps: Int, bands_in: List[Float64], desired: List[Float
     for i in range(order):  # small-loop(the unknowns)
         for j in range(order):  # small-loop(the unknowns)
             words[i * order + j] = dw(q[abs(i - j)] + q[i + j])
-    var failed = _chol64(DW(unsafe_from_address=Int(words.unsafe_ptr())), 0, order * order, order)
+    var failed = _chol64(words_dw(words), 0, order * order, order)
     if failed != 0:
         raise Error("LinAlgError: mojolearn.signal.firls: the bands and weights do not determine " + String(numtaps)
             + " taps; use fewer taps or wider bands")
@@ -277,11 +270,12 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
         var hi = edges[2 * i + 1]
         if negative and i == 0:
             lo = max(lo, step)
-        # the factor Q vanishes at 1/2 (even symmetric, odd antisymmetric)
-        if i == nb - 1 and (odd == negative):
-            hi = min(hi, 0.5 - step)
-        var count = max(Int((hi - lo) / step + 0.5), 1)
-        for j in range(count + 1):  # small-loop(a band's grid)
+        # McClellan's grid: steps from the lower edge while they stay in the band, the last of them moved to the upper
+        # edge (the 1e-9 of a step keeps a band of a whole number of steps whole, whatever its division rounds to)
+        var count = max(Int((hi - lo) / step + 1e-9), 0)
+        # the factor Q vanishes at 1/2 (even symmetric, odd antisymmetric): that point is left out
+        var last = count - 1 if i == nb - 1 and odd == negative and hi > 0.5 - step else count
+        for j in range(last + 1):  # small-loop(a band's grid)
             var f = hi if j == count else lo + m64(step, Float64(j))
             var want = desired[i]
             var w = weight_in[i] if len(weight_in) > 0 else Float64(1)
@@ -342,10 +336,9 @@ def fir_equiripple(numtaps: Int, bands: List[Float64], desired: List[Float64], w
             sign = -sign
         if deviation - deviation != 0.0:
             break
-        var ep = _at(error)
 
-        def errors(e: Int) {imm ep, imm points, imm x, imm y, imm bary, imm g}:
-            ep.unsafe_store(e, m64(g.weight[e], g.want[e] - _lagrange(points, x, y, bary, g.f[e])))
+        def errors(e: Int) {mut error, imm points, imm x, imm y, imm bary, imm g}:
+            error[e] = m64(g.weight[e], g.want[e] - _lagrange(points, x, y, bary, g.f[e]))
 
         host_parallelize(errors, grid, grid * nz * 8)
         # the extremes of the error, a run of one sign giving its largest
