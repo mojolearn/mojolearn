@@ -186,14 +186,17 @@ def _i32(v: List[Int]) -> List[Int32]:
 
 
 def optics_entry[O: ClusterOps](
-    mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1
+    mut ops: O, x: List[Float32], ip: List[Int], fp: List[Float64], x_slot: Int = -1,
+    knn_given: List[Float32] = List[Float32](),
 ) raises -> ClusterOut:
     """ip = [n, d, min_samples, min_cluster_size, method (0 xi, 1 dbscan),
     predecessor_correction, metric (optional: -1 euclidean by the squared
     distance, 0-4 bodies.pdist_cell, 5 precomputed)]; fp = [max_eps, xi, eps,
     minkowski p (optional)]. f = [core_distances,
     reachability], i = [ordering, predecessor, labels, clusters (start, end)
-    flattened]."""
+    flattened]. `knn_given` (lane w749b; the entry's auxiliary block, empty
+    for every caller before it): `optics_graph`'s, a tree word's k-NN
+    distances."""
     var n = ip[0]
     var d = ip[1]
     var ordering = List[Int]()
@@ -203,7 +206,8 @@ def optics_entry[O: ClusterOps](
     var metric = ip[6] if len(ip) > 6 else -1
     var pw = Float32(fp[3]) if len(fp) > 3 else Float32(2)
     var slots = List[Int]()
-    optics_graph(ops, x, n, d, ip[2], Float32(fp[0]), ordering, core, reach, pred, slots, metric, pw, x_slot)
+    optics_graph(ops, x, n, d, ip[2], Float32(fp[0]), ordering, core, reach, pred, slots, metric, pw, x_slot,
+                 knn_given)
     var labels = List[Int32]()
     var clusters = List[Int32]()
     if ip[4] == 0:
@@ -645,7 +649,7 @@ def run_entry[O: ClusterOps](
     if which == ENTRY_MEANSHIFT:
         return meanshift_entry(ops, x, a, ip, fp)
     if which == ENTRY_OPTICS:
-        return optics_entry(ops, x, ip, fp)
+        return optics_entry(ops, x, ip, fp, -1, a)  # lane w749b: the auxiliary block is a tree word's k-NN distances
     if which == ENTRY_AFFINITY:
         return affinity_entry(ops, x, a, ip, fp)
     if which == ENTRY_BGMM:

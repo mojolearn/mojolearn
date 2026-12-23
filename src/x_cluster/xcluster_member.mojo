@@ -273,6 +273,14 @@ from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_BLOCK_HISTORY
 from core.fit_history import FitHistory
 from core.member_history import history_asked, history_export, history_import, history_walk_count
+# lane w749b: OPTICS' algorithm='kd_tree' / 'ball_tree' through the one neighbour-search entry
+from core.member_history import fit_option
+from cluster.neighbor_search import (
+    NeighborSearch, NEIGHBOR_ALGORITHM_KD_TREE, neighbor_algorithm_refuse, neighbor_search_drop,
+    neighbor_tree_build, neighbor_tree_knn, neighbor_tree_serves,
+)
+from core.admitted_refusals import admitted_finite_refuse
+from neighbors.impl.distance.detail.distance_ops import DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM
 from core.member_device_io import (
     MemberHandoffSaved, member_is_handoff, member_handoff_enter, member_handoff_read_view,
@@ -1239,6 +1247,56 @@ def _optics_size(mode: Int, value: Float64, is_float: Bool, n: Int, name: String
     return max(2, Int(value * Float64(n)))
 
 
+#: OPTICS' FIT option words (lane w749b; core/schema/xcluster.json "pack": {"fit_option": 0 / 1}): algorithm (0
+#: 'auto' and 'brute', 2 'kd_tree', 3 'ball_tree') and leaf_size (a tree word's; unread otherwise). Read once a fit.
+comptime _OPTICS_OPTION_ALGORITHM = 0
+comptime _OPTICS_OPTION_LEAF_SIZE = 1
+
+
+def _optics_tree_knn(call: _Call, kind: Int, leaf: Int, rows: Int, cols: Int, min_samples: Int,
+                     metric: OpticsMetric) raises -> List[Float32]:
+    """OPTICS.fit UNDER A TREE WORD (lane w749b; AGENTS.md part 2 "A name runs what it names"; scikit-learn's
+    compute_optics_graph: `nbrs = NearestNeighbors(algorithm=..., leaf_size=...)`, the core distances
+    `nbrs.kneighbors(X, min_samples)[0][:, -1]`): the tree of `kind` is built over the fit's rows with the fit's
+    leaf_size on this library's column and ONE k-NN query of every row (k = min_samples, the row itself first)
+    gives the rows x min_samples distances the fit takes its core distances from (x_cluster/optics.mojo
+    `optics_graph`); the tree is dropped. The ordering reads the pairwise distances whatever the word (each step's
+    neighbourhood within max_eps is a compare on them). A tree serves 'euclidean', 'manhattan', 'chebyshev' and
+    'minkowski'; 'cosine' and 'precomputed' with a tree word are refused by name. The rows are tested finite first.
+    Once per fit."""
+    var code = -1
+    var name = String("cosine")
+    if metric.code == -1 or metric.code == 0 or (metric.code == -2 and metric.power == 2.0):
+        code = DIST_L2_SQRT_EXPANDED
+    elif metric.code == 1 or (metric.code == -2 and metric.power == 1.0):
+        code = DIST_L1
+    elif metric.code == 2:
+        code = DIST_LINF
+    elif metric.code == 3 or metric.code == -2:
+        code = DIST_LP_UNEXPANDED
+    elif metric.code == 5:
+        name = String("precomputed")
+    if not neighbor_tree_serves(kind, code):
+        neighbor_algorithm_refuse("OPTICS", kind, name)
+    if min_samples < 1 or min_samples > rows:
+        raise Error("ValueError: mojolearn OPTICS: min_samples=" + String(min_samples) + " is not between 1 and the "
+            + String(rows) + " samples")
+    if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=call[].x.data),
+                               rows * cols):
+        admitted_finite_refuse(1, "OPTICS")
+    var search = NeighborSearch()
+    search.algorithm = kind
+    search.leaf_size = leaf if leaf >= 1 else 30
+    neighbor_tree_build(search, "OPTICS", kind, call[].x.data, rows, cols, code, metric.power)
+    var distances = List[Float32](length=rows * min_samples, fill=Float32(0.0))
+    var ids = List[Int32](length=rows * min_samples, fill=Int32(0))
+    neighbor_tree_knn(search, "OPTICS", call[].x.data, rows, min_samples, Int(distances.unsafe_ptr()),
+                      Int(ids.unsafe_ptr()))
+    neighbor_search_drop(search)
+    _ = len(ids)  # written through its address above
+    return distances^
+
+
 def _optics_fit(slot: _Slot, call: _Call) raises:
     """`OPTICS.fit(X)` (bindings/cluster_fit_public_native_pack.mojo
     `optics_fit`): the two sizes over X's row count, the precomputed square
@@ -1274,7 +1332,16 @@ def _optics_fit(slot: _Slot, call: _Call) raises:
     var request = optics_fit_request(VariantsSpan(call[].x.data, rows * cols), rows, cols, min_samples,
         min_cluster_size, is_xi, w[8] != 0.0, metric, w[11], w[12], w[13])
     var result = OpticsFitResultSlot()
-    OpticsFitDriver(call[].route.third.call).fit(request, result)
+    var tree_word = Int(fit_option(call, _OPTICS_OPTION_ALGORITHM))
+    if tree_word >= NEIGHBOR_ALGORITHM_KD_TREE:
+        # lane w749b: algorithm='kd_tree' / 'ball_tree' (the FIT option word 0: 2 / 3) takes the core distances
+        # from that tree's k-NN (`_optics_tree_knn`); one compare per fit for 'auto' and 'brute'
+        var knn = _optics_tree_knn(call, tree_word, Int(fit_option(call, _OPTICS_OPTION_LEAF_SIZE)), rows, cols,
+                                   min_samples, metric)
+        OpticsFitDriver(call[].route.third.call).fit_given(request, Int(knn.unsafe_ptr()), result)
+        _ = len(knn)  # read by the fit through its address
+    else:
+        OpticsFitDriver(call[].route.third.call).fit(request, result)
     swap(slot[].core_distances, result.storage[0].core_distances)
     swap(slot[].reachability, result.storage[0].reachability)
     swap(slot[].ordering, result.storage[0].ordering)

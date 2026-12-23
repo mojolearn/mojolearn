@@ -51,7 +51,7 @@ def _fold_execute(which: Int, source: Int, count: Int, auxiliary: Int, auxiliary
     if which == ENTRY_MEANSHIFT:
         result = meanshift_entry(ops, holder, a, ints, floats, xs)
     elif which == ENTRY_OPTICS:
-        result = optics_entry(ops, holder, ints, floats, xs)
+        result = optics_entry(ops, holder, ints, floats, xs, a)  # lane w749b: `a` a tree word's k-NN distances
     elif which == ENTRY_BGMM:
         result = bgmm_entry(ops, holder, a, ints, floats, xs)
     elif which == ENTRY_BGMM_SCORE:

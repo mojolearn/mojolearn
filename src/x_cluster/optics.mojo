@@ -59,12 +59,22 @@ def optics_graph[O: ClusterOps](
     mut ops: O, x: List[Float32], n: Int, d: Int, min_samples: Int, max_eps: Float32,
     mut ordering: List[Int], mut core: List[Float32], mut reach: List[Float32], mut pred: List[Int],
     mut slots: List[Int], metric: Int = -1, p: Float32 = Float32(2), x_slot: Int = -1,
+    knn_given: List[Float32] = List[Float32](),
 ) raises:
     """metric -1: euclidean through the squared distance (the recorded
     default); 0-4 the `bodies.pdist_cell` metrics; 5 precomputed (`x` is the
     n x n distance matrix, negatives refused). `slots` gets the int slot of
     the ordering, the float slot of the reachability and the int slot of the
-    predecessors (resident for `optics_xi_ops`)."""
+    predecessors (resident for `optics_xi_ops`).
+
+    `knn_given` (lane w749b, algorithm='kd_tree' / 'ball_tree'; empty: the
+    core distances from the pairwise distances, as before): n x min_samples
+    distances, each row's `min_samples` nearest rows nearest first (the row
+    itself first), found by a tree (cluster/neighbor_search.mojo). The core
+    distances are then their `min_samples`-th smallest, by the same `ops.kth`
+    over rows of `min_samples` columns (scikit-learn's compute_optics_graph:
+    `nbrs.kneighbors(X, min_samples)[0][:, -1]`); the ordering reads the
+    pairwise distances whatever the word. One length compare a fit otherwise."""
     var inf = Float32.MAX * Float32(2)
     # `x_slot`: X already in a float slot of `ops` (THE FOLD X WORD, lane vdf-scope-cluster6); the slot is this
     # call's own copy, so the precomputed flush may write it.
@@ -87,7 +97,11 @@ def optics_graph[O: ClusterOps](
         ops.sqdist(xs, n, xs, n, d, dm)
         ops.sqrt(dm, n * n)
     var cs = ops.zeros(n)
-    ops.kth(dm, n, n, min_samples, cs)
+    if len(knn_given) == n * min_samples and min_samples >= 1:
+        var ks = ops.put(knn_given)  # lane w749b: a tree's k-NN distances; their last column by the one selection
+        ops.kth(ks, n, min_samples, min_samples, cs)
+    else:
+        ops.kth(dm, n, n, min_samples, cs)
     comptime if OPTICS_FAST_DEVICE_ORDER:
         if ops.fast_device():
             # lane cluster2: the device's raw core distances (`cs`), the

@@ -77,3 +77,14 @@ struct OpticsFitDriver(Copyable, Movable):
         var f: Array[Float64, 4] = [r.max_eps, r.xi, r.eps, r.metric.power]
         _ = native_descriptor_call_fixed(self.entry, OPTICS_FIT_RUN, a, p, f)
         _ = result
+
+    def fit_given(self, r: OpticsFitRequest, knn_given: Int, mut result: OpticsFitResultSlot) raises:
+        """`fit` with a tree word's k-NN distances (lane w749b): `knn_given` the host address of rows x
+        min_samples float32 distances, each row's nearest first (the row itself first); the core distances are
+        taken from them (x_cluster/optics.mojo `optics_graph`)."""
+        var a: Array[Int, 3] = [r.source.address, result.address(), knn_given]
+        var p: Array[Int, 8] = [r.source.count, r.rows, r.features,
+            r.min_samples, r.min_cluster_size, r.method, Int(r.predecessor_correction), r.metric.code]
+        var f: Array[Float64, 4] = [r.max_eps, r.xi, r.eps, r.metric.power]
+        _ = native_descriptor_call_fixed(self.entry, OPTICS_FIT_RUN, a, p, f)
+        _ = result

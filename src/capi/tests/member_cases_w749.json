@@ -106,14 +106,16 @@
      {"set_params": [{"key": "metric", "kind": "str", "text": "cosine"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 1.0, 0.0, 2.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "Metric 'cosine' not valid for algorithm='ball_tree'"}}
    ]},
-  {"name": "w749_optics_tree_words_refused",
-   "fixture": "OPTICS' algorithm was read by nothing (any value, a tree's name included, ran the brute-force search); 'kd_tree' and 'ball_tree' are refused at fit and a word that is no algorithm in scikit-learn's words",
-   "estimator": "OPTICS", "construct": [{"param": "min_samples", "kind": "int", "value": 2}],
+  {"name": "w749b_optics_tree_words_served",
+   "fixture": "lane w749b: OPTICS(min_samples=2, leaf_size=1) under algorithm='kd_tree' and 'ball_tree' (the parameter was read by nothing, and lane w749 refused the two tree words): the core distances are that tree's k-NN distances (x_cluster/xcluster_member.mojo `_optics_tree_knn`). X = (0, 0), (0, 1), (5, 5), (5, 6): with min_samples=2 a row's core distance is the distance to its nearest other row, 1 for every row, by hand. A word that is no algorithm is refused in scikit-learn's words",
+   "estimator": "OPTICS", "construct": [{"param": "min_samples", "kind": "int", "value": 2}, {"param": "leaf_size", "kind": "int", "value": 1}],
    "calls": [
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "kd_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn OPTICS: algorithm='kd_tree' is not served"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]},
+     {"attribute": "core_distances_", "expect": [{"values": [1.0, 1.0, 1.0, 1.0], "tolerance": 0}]},
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "ball_tree"}]},
-     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "mojolearn OPTICS: algorithm='ball_tree' is not served"}},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}]},
+     {"attribute": "core_distances_", "expect": [{"values": [1.0, 1.0, 1.0, 1.0], "tolerance": 0}]},
      {"set_params": [{"key": "algorithm", "kind": "str", "text": "octree"}]},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 6.0]}], "refusal": {"contains": "The 'algorithm' parameter of OPTICS must be a str among {'auto', 'ball_tree', 'brute', 'kd_tree'}. Got 'octree' instead."}}
    ]},

@@ -1,0 +1,12 @@
+diff --git a/x_cluster/xcluster_member.mojo b/x_cluster/xcluster_member.mojo
+--- a/x_cluster/xcluster_member.mojo
++++ b/x_cluster/xcluster_member.mojo
+@@ -1287,7 +1287,7 @@
+     var search = NeighborSearch()
+     search.algorithm = kind
+     search.leaf_size = leaf if leaf >= 1 else 30
+-    neighbor_tree_build(search, "OPTICS", kind, call[].x.data, rows, cols, code, metric.power)
++    neighbor_tree_build(search, "OPTICS", kind, call[].x.data, rows - 1, cols, code, metric.power)  # SABOTAGE w749b-optics-tree-last-row: the tree holds every row but the last
+     var distances = List[Float32](length=rows * min_samples, fill=Float32(0.0))
+     var ids = List[Int32](length=rows * min_samples, fill=Int32(0))
+     neighbor_tree_knn(search, "OPTICS", call[].x.data, rows, min_samples, Int(distances.unsafe_ptr()),

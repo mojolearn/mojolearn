@@ -24,8 +24,12 @@ def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
                 raise Error("OPTICS fit ABI: mode takes no arguments")
             answer = K.mode()
         elif operation == OPTICS_FIT_RUN:
-            if na != 2 or np != 8 or nf != 4 or _word(aa, 1) == 0:
+            # lane w749b: a third address is a tree word's k-NN distances (rows x min_samples float32; 0: none), the
+            # entry's auxiliary block (x_cluster/entries.mojo optics_entry `knn_given`)
+            if (na != 2 and na != 3) or np != 8 or nf != 4 or _word(aa, 1) == 0:
                 raise Error("OPTICS fit ABI: invalid fit request")
+            var knn_given = _word(aa, 2) if na == 3 else 0
+            var knn_words = _word(pp, 1) * _word(pp, 3) if knn_given != 0 else 0
             var ip = List[Int]()
             for i in range(1, 8):  # metadata: original OPTICS entry's seven words
                 ip.append(_word(pp, i))
@@ -34,7 +38,7 @@ def optics_fit_dispatch[K: KMeansVariantsBackend](operation: Int,
                 fp.append(Pointer[Float64, ImmUntrackedOrigin](unsafe_from_address=ff)[i])
             # The backend supplies transport only. ENTRY_OPTICS still calls
             # optics_graph then optics_xi_ops or optics_dbscan_ops unchanged.
-            var previous = K.execute(ENTRY_OPTICS, _word(aa, 0), _word(pp, 0), 0, 0, ip, fp)
+            var previous = K.execute(ENTRY_OPTICS, _word(aa, 0), _word(pp, 0), knn_given, knn_words, ip, fp)
             if len(previous.f) != 2 or len(previous.i) != 4 or len(previous.s) != 0:
                 raise Error("OPTICS fit ABI: invalid result slots")
             var value = OpticsFitResult()
