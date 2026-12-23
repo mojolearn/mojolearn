@@ -238,16 +238,15 @@ def _run[I: GbdtImage](op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int) rai
     if op == XG_GB_OOB:
         # (lane w520-s4a) GradientBoosting's out-of-bag curve: the host column's body in a host image (HOST_COLUMN),
         # the device's in a GPU image; the same words (gbdt/gb_oob_body.mojo)
-        _spans("gbdt out-of-bag curve", na, 4, np, 8)
+        _spans("gbdt out-of-bag curve", na, 4, np, 7)
         var sub = bitcast[DType.float32](UInt32(_int(pp, 5)))
         var alpha = UInt64(_int(pp, 6))
-        var base = bitcast[DType.float32](UInt32(_int(pp, 7)))
         comptime if HOST_COLUMN:
             gb_oob_curve_host(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, base, _addr(aa, 3))
+                              UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3))
         else:
             gb_oob_curve_device(_addr(aa, 0), _addr(aa, 1), _addr(aa, 2), _int(pp, 0), _int(pp, 1), _int(pp, 2),
-                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, base, _addr(aa, 3))
+                                UInt64(_int(pp, 3)), _int(pp, 4), sub, alpha, _addr(aa, 3))
         return _int(pp, 1) + 1
     if op == XG_NUMERIC_MODE:
         return Int(GLOBAL_NUMERIC_MODE)

@@ -136,7 +136,7 @@ def xg_predict(entry: EntryRef, text: Int, text_bytes: Int, x: Int, n_rows: Int,
 
 def xg_gb_oob(entry: EntryRef, staged: Int, y: Int, w: Int, dst: Int, words: List[Int]) raises -> Int:
     """XG_GB_OOB (lane w520-s4a): GradientBoosting's out-of-bag curve into `dst` (stages + 1 float64); `words` the
-    eight parameter words (fit_request.mojo XG_GB_OOB)."""
+    seven parameter words (fit_request.mojo XG_GB_OOB)."""
     var a: Array[Int, 4] = [staged, y, w, dst]
     var f = List[Float64](length=len(words), fill=0.0)
     # the span form (no Array + List overload): the inline addresses and the caller's words as they are

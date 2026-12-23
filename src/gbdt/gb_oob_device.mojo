@@ -25,7 +25,7 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
                          w: MutPointer[Float32, MutAnyOrigin], inbag: MutPointer[Float32, MutAnyOrigin],
                          part_l: MutPointer[Int64, MutAnyOrigin], part_w: MutPointer[Int64, MutAnyOrigin],
                          flags: MutPointer[Int32, MutAnyOrigin], n: Int32, stages: Int32, dim: Int32, stage: Int32,
-                         loss: Int32, alpha: UInt64, baseline: Float32, has_w: Int32):
+                         loss: Int32, alpha: UInt64, has_w: Int32):
     """Thread t's limb rows over rows t, t + E64_THREADS, ... out of the stage's bag (`stage` -1: the initial
     prediction): sum w * term and sum w (the host column's `_stage_mean`, word for word)."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
@@ -42,8 +42,8 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
         if inbag.unsafe_load(i) == Float32(0.0):
             var wi = w.unsafe_load(i) if has_w != Int32(0) else Float32(1.0)
             if wi > Float32(0.0):
-                var raw = staged + ((i * Int(stages) + (0 if initial else Int(stage))) * Int(dim))
-                var term = gb_oob_term(Int(loss), alpha, y.unsafe_load(i), raw, Int(dim), baseline, initial)
+                var raw = staged + (Int(n) * Int(stages) if initial else i * Int(stages) + Int(stage)) * Int(dim)
+                var term = gb_oob_term(Int(loss), alpha, y.unsafe_load(i), raw, Int(dim))
                 var wv = sf64_from_f32(wi)
                 e64_add(lo, sf64_mul(wv, term), flags)
                 e64_add(lw, wv, flags)
@@ -51,10 +51,10 @@ def _gb_oob_stage_kernel(staged: MutPointer[Float32, MutAnyOrigin], y: MutPointe
 
 
 def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: Int, seed: UInt64, loss: Int,
-                        subsample: Float32, alpha: UInt64, baseline: Float32, dst: Int) raises:
+                        subsample: Float32, alpha: UInt64, dst: Int) raises:
     """`gb_oob_curve_host` on the device: `out` the stages + 1 float64 means."""
     var ctx = process_ctx["MojolearnGbdtGbOobV1"]()
-    var d_staged = ctx.enqueue_create_buffer[DType.float32](max(n * stages * dim, 1))
+    var d_staged = ctx.enqueue_create_buffer[DType.float32]((n * stages + 1) * dim)  # the initial prediction last
     var d_y = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var d_w = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
     var d_bag = ctx.enqueue_create_buffer[DType.float32](max(n, 1))
@@ -79,7 +79,7 @@ def gb_oob_curve_device(staged: Int, y: Int, w: Int, n: Int, stages: Int, dim: I
         for which in range(first, s + 1):  # small-loop(stage 0 also scores the initial prediction)
             ctx.enqueue_function[_gb_oob_stage_kernel](d_staged.unsafe_ptr(), d_y.unsafe_ptr(), d_w.unsafe_ptr(),
                 d_bag.unsafe_ptr(), part_l.unsafe_ptr(), part_w.unsafe_ptr(), flags.unsafe_ptr(), Int32(n),
-                Int32(stages), Int32(dim), Int32(which), Int32(loss), alpha, baseline,
+                Int32(stages), Int32(dim), Int32(which), Int32(loss), alpha,
                 Int32(1) if w != 0 else Int32(0), grid_dim=grid, block_dim=_TPB)
             ctx.enqueue_function[limb_reduce_kernel](part_l.unsafe_ptr(), tot_l.unsafe_ptr(), grid_dim=1,
                 block_dim=E64_LIMBS)

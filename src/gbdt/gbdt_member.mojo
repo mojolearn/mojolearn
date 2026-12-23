@@ -144,7 +144,7 @@ from core.member_fold_x import (
 from gbdt.trees_gbdt_run import gbdt_text_has_ctr
 from gbdt.targets.ranking_options import check_eval_at  # lane lack-a2: the fit keyword eval_at, the door's check
 from gbdt.trees_gbdt_fit_run import (
-    gbdt_bias_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
+    gbdt_starts_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
     gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order,
 )
 from core.category_map import (
@@ -213,7 +213,9 @@ from std.atomic import Atomic, Ordering
 # parameters); name and version moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
 # V12, version 12 (lane w707, 2026-12-22): the slot gained `class_trees`; name and version moved together
 # (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
-comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV12"
+# V13, version 13 (lane w707b, 2026-12-22): the slot gained `leaf_pairs`, `full_text` and `bias_rest`; name and version
+# moved together (tools/ops/hand_numbers_slots.tsv is regenerated: RUN OWED).
+comptime _STORE_NAME: StaticString = "MojolearnGbdtMemberStoreV13"
 comptime _ESTIMATOR = "GradientBoosting"
 #: the member kinds (the classes' `_mojolearn_member` words)
 comptime _KIND_CLASSIFIER = 0
@@ -459,10 +461,14 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
     #: and `text` with them, made at its first read out of the state (`_full_text`), "" until then
     var leaf_pairs: List[UInt32]
     var full_text: String
+    #: (lane w707b) the starting scores of output columns 1, 2, ... of a MultiClass model that starts at its classes'
+    #: shares (`bias` is column 0's); empty for every other model. Read from the text, which holds them
+    var bias_rest: List[Float64]
 
     def __init__(out self):
         self.leaf_pairs = List[UInt32]()
         self.full_text = String("")
+        self.bias_rest = List[Float64]()
         self.kind = _KIND_BOOSTER
         self.config = GbdtConfig()
         self.base_config = GbdtConfig()
@@ -525,7 +531,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 12, "Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 13,"Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 
@@ -549,6 +555,7 @@ def _clear[I: GbdtMemberImage](slot: _SlotPtr):
     slot[].class_trees = False
     slot[].leaf_pairs = List[UInt32]()
     slot[].full_text = String("")
+    slot[].bias_rest = List[Float64]()
     slot[].text = String("")
     slot[].learn = List[Float64]()
     slot[].oob = List[Float64]()  # (lane w520-s4a)
@@ -2499,7 +2506,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     slot[].max_features = sk_features  # `max_features_` (lane w520-s4; 0 for the booster)
     slot[].early_on = slot[].config.od.byte_length() > 0 and sk_features > 0  # `do_early_stopping_` (lane w520-s4a)
     swap(slot[].imp, imp)
-    slot[].bias = gbdt_bias_of(outcome.text)
+    var starts = gbdt_starts_of(outcome.text)
+    slot[].bias = starts[0] if len(starts) > 0 else 0.0
+    for d in range(1, len(starts)):  # small-loop(the output columns past the first; `_clear` emptied the list)
+        slot[].bias_rest.append(starts[d])
     swap(slot[].text, outcome.text)  # by swap: `outcome` is read after (moving a field out of it is refused)
     swap(slot[].learn, outcome.learn)
     # The held-out curve (`test_loss_curve_`: None without an eval set).
@@ -3194,7 +3204,8 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
         slot[].est_words = words^
         call[].dst = MemberMatrix(Int(slot[].est_words.unsafe_ptr()), 1, len(slot[].est_words), MEMBER_F64)
     elif part == 1:
-        slot[].est_scalars = [Float64(slot[].features), 1.0, Float64(nodes), 1.0, 0.0, 0.0]
+        # init_ of more than two classes predicts one starting score a class (lane w707b; it was one 0)
+        slot[].est_scalars = [Float64(slot[].features), 1.0, Float64(nodes), Float64(k_cols if init else 1), 0.0, 0.0]
         call[].dst = MemberMatrix(Int(slot[].est_scalars.unsafe_ptr()), 1, 6, MEMBER_F64)
     elif part == 2:
         slot[].est_offsets = [Int32(0), Int32(nodes)]
@@ -3207,9 +3218,12 @@ def _sk_tree_export(slot: _SlotPtr, call: _CallPtr, base: Int, block: Int) raise
         call[].dst = MemberMatrix(Int(slot[].est_colid.unsafe_ptr()), 1, 1, MEMBER_I32)
     elif constant:
         # quesval 0 (unread for a leaf) or the leaf's value: the starting score (init_) or the pinned zero
-        var v = Float32(slot[].bias) if (init and part == 6) else Float32(0.0)
-        slot[].est_column = [v]
-        call[].dst = MemberMatrix(Int(slot[].est_column.unsafe_ptr()), 1, 1, MEMBER_F32)
+        var outputs = k_cols if (init and part == 6) else 1
+        slot[].est_column = List[Float32](length=outputs, fill=Float32(0.0))
+        if init and part == 6:
+            for c in range(outputs):  # small-loop(the classes)
+                slot[].est_column[c] = Float32(_sk_start(slot, c))
+        call[].dst = MemberMatrix(Int(slot[].est_column.unsafe_ptr()), 1, outputs, MEMBER_F32)
     elif part == 3:
         call[].dst = MemberMatrix(Int(slot[].tree_colid.unsafe_ptr()) + 4 * lo, 1, nodes, MEMBER_I32)
     elif part == 4:
@@ -3329,6 +3343,13 @@ comptime GB_BLOCK_OOB_SCORE = MEMBER_BLOCK_FAMILY + 32
 comptime GB_BLOCK_OOB_CURVE = MEMBER_BLOCK_FAMILY + 33
 
 
+def _sk_start(slot: _SlotPtr, column: Int) -> Float64:
+    """The starting score of one of the model's output columns; 0 for a MultiClass model's last class."""
+    if column == 0 or (len(slot[].bias_rest) == 0 and column < slot[].dim):
+        return slot[].bias
+    return slot[].bias_rest[column - 1] if column <= len(slot[].bias_rest) else 0.0
+
+
 def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
     """The out-of-bag curve of a GradientBoosting fit with subsample < 1, once at its end: the staged raw predictions
     over the fit's own rows (`_captured`), then XG_GB_OOB, both on the route's gbdt entry (gbdt/gb_oob_body.mojo: each
@@ -3338,8 +3359,10 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
     var rows = call[].x.rows
     var stages = max(_sk_tree_count(slot), 1)
     var dim = slot[].dim
-    var staged = List[Float32](length=max(rows * stages * dim, 1), fill=0.0)
+    var staged = List[Float32](length=(rows * stages + 1) * dim, fill=0.0)
     _ = _captured(slot, call, 0, _CAPTURE_STAGED, stages, Int(staged.unsafe_ptr()))
+    for d in range(dim):  # small-loop(the output columns): the initial prediction behind the stages'
+        staged[rows * stages * dim + d] = Float32(_sk_start(slot, d))
     var loss = slot[].config.loss
     var code = 0  # gbdt/gb_oob_body.mojo GB_OOB_SQUARED
     if loss == "MAE":
@@ -3353,8 +3376,7 @@ def _sk_oob(slot: _SlotPtr, call: _CallPtr, y: Int, w: Int) raises:
     var alpha = slot[].config.loss_alpha if slot[].config.loss_alpha >= 0.0 else 0.5
     var curve = List[Float64](length=stages + 1, fill=0.0)
     var words: List[Int] = [rows, stages, dim, slot[].config.random_state, code,
-        Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha)),
-        Int(bitcast[DType.uint32](Float32(slot[].bias)))]
+        Int(bitcast[DType.uint32](Float32(slot[].config.subsample))), Int(bitcast[DType.int64](alpha))]
     _ = xg_gb_oob(entry, Int(staged.unsafe_ptr()), y, w, Int(curve.unsafe_ptr()), words)
     slot[].oob = curve^
     _ = len(staged)  # read by the curve through its address
@@ -3884,6 +3906,10 @@ def _import[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     # A text without trees answers its bias in one column, which fits any dim >= 1.
     var parsed = host_archive_gbdt_text(slot[].text)
     var text_dim = parsed.metadata["dim"]
+    slot[].bias_rest = parsed.bias_rest.copy()
+    if len(slot[].bias_rest) != 0 and len(slot[].bias_rest) != slot[].dim - 1:
+        raise Error("ValueError: mojolearn: a Gbdt state's model text holds " + String(len(slot[].bias_rest) + 1)
+                    + " starting points for " + String(slot[].dim) + " model dimensions; the state is damaged")
     var text_input = parsed.metadata["n_input_features"]
     if parsed.metadata["n_trees"] > 0 and text_dim != slot[].dim:
         raise Error("ValueError: mojolearn: a Gbdt state's approx_dim " + String(slot[].dim)
