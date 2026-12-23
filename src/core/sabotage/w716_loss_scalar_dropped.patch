@@ -1,0 +1,15 @@
+diff --git a/autograd/sequential_compile_admit.mojo b/autograd/sequential_compile_admit.mojo
+--- a/autograd/sequential_compile_admit.mojo
++++ b/autograd/sequential_compile_admit.mojo
+@@ -517,9 +517,9 @@
+     var scalar = n.words[SEQ_LOSS_W_SCALAR]
+     var flags = Int(n.words[SEQ_LOSS_W_FLAGS])
+     if code == SEQ_LOSS_HUBER:
+-        o[_O_HUBER] = _sv_float(scalar)
++        o[_O_HUBER] = _sv_float(1.0)  # SABOTAGE w716-loss-scalar-dropped (lane w716): HuberLoss's delta not read
+     elif code == SEQ_LOSS_SMOOTH_L1:
+-        o[_O_BETA] = _sv_float(scalar)
++        o[_O_BETA] = _sv_float(1.0)  # SABOTAGE w716-loss-scalar-dropped: SmoothL1Loss's beta not read
+     elif code == SEQ_LOSS_BCE_WITH_LOGITS:
+         o[_O_POS_WEIGHT] = _sv_float(scalar)
+     elif code == SEQ_LOSS_CTC:
