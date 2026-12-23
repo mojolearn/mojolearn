@@ -30,7 +30,7 @@ from x_linear.quantile_lp import (
 def quantile_lp_fit_host(x: FP, y: FP, n: Int, d: Int, ip: List[Int32], fp: List[Float32], res: FP) raises:
     """The fit on the host column (module note). ip: [max_iter, fit_intercept, sample_weight, solver]; fp:
     [quantile, alpha, primal_feasibility_tolerance, dual_feasibility_tolerance, ipm_optimality_tolerance]. res:
-    coef d, intercept, n_iter, converged."""
+    coef d, intercept, n_iter, converged, the solver that ran."""
     if len(ip) < QLP_IP_WORDS or len(fp) < QLP_FP_WORDS:
         raise Error("RuntimeError: mojolearn core: the QuantileRegressor linear program request has " + String(len(ip))
                     + " int words and " + String(len(fp)) + " float words")

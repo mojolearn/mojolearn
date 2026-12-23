@@ -5,7 +5,7 @@
 note: the program, the solver words and the cells). Four launches a fit, on the family's one context: the rows of
 the program (one thread a row), its cost and bounds (one thread), the solve (one thread: the whole chain of pivots
 or Newton steps, the method's body of the optimize family; each method its own kernel, chosen once per fit), the
-answer into the result words (one thread). No host step between them: X and y go up once, the d + 3 result words
+answer into the result words (one thread). No host step between them: X and y go up once, the d + 4 result words
 come down once. Every value is a float64 word (the integer arithmetic on Apple: no Float64 reaches a Metal
 kernel, core/d64_words.mojo).
 
@@ -26,7 +26,7 @@ from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.quantile_lp import (
     QLP_IPM, QLP_PRIMAL, QLP_IP_SOLVER, QLP_IP_WORDS, QLP_FP_QUANTILE, QLP_FP_ALPHA, QLP_FP_PRIMAL, QLP_FP_DUAL,
-    QLP_FP_GAP, QLP_FP_WORDS, qlp_params, qlp_columns, qlp_method, qlp_scratch, qlp_iscratch, qlp_dual_words,
+    QLP_FP_GAP, QLP_FP_WORDS, QLP_OUT_EXTRA, qlp_params, qlp_columns, qlp_method, qlp_scratch, qlp_iscratch, qlp_dual_words,
     qlp_row, qlp_cost, qlp_unpack, qlp_plan, qlp_tolerances,
 )
 
@@ -99,7 +99,7 @@ def quantile_lp_device(
 ) raises:
     """The fit on a GPU (module note). ip: [max_iter, fit_intercept, sample_weight, solver]; fp: [quantile, alpha,
     primal_feasibility_tolerance, dual_feasibility_tolerance, ipm_optimality_tolerance]. res: coef d, intercept,
-    n_iter, converged."""
+    n_iter, converged, the solver that ran."""
     if len(ip) < QLP_IP_WORDS or len(fp) < QLP_FP_WORDS:
         raise Error("RuntimeError: mojolearn core: the QuantileRegressor linear program request has " + String(len(ip))
                     + " int words and " + String(len(fp)) + " float words")
@@ -127,7 +127,7 @@ def quantile_lp_device(
     var dinfo = ctx.enqueue_create_buffer[DType.uint64](LI_LEN)
     var dws = ctx.enqueue_create_buffer[DType.uint64](max(qlp_scratch(method, n, nv), 1))
     var dwi = ctx.enqueue_create_buffer[DType.int32](max(qlp_iscratch(method, n, nv), 1))
-    var dout = ctx.enqueue_create_buffer[DType.float32](max(n_out, d + 3))
+    var dout = ctx.enqueue_create_buffer[DType.float32](max(n_out, d + QLP_OUT_EXTRA))
     if n_x > 0:
         fold_x_fill(ctx, dx, Int(x), n_x)  # THE FOLD X WORD (core/fold_x_device.mojo): host X, or a fold slot
     if n_y > 0:

@@ -140,7 +140,8 @@ Regressor fitted-state blocks (EXPORT / IMPORT), in index order:
 0 `MEMBER_BLOCK_COEF` float32 1 x features; 1 `MEMBER_BLOCK_SCALARS` float64
 in the kind's order: kinds 0..2 [intercept, n_iter]; kind 3 [intercept,
 scale, n_iter]; kind 4 [intercept, alpha_, lambda_, n_iter]; kind 5 [intercept, alpha_,
-n_iter]; kinds 6, 7 [intercept, n_iter, alpha_]; kind 10 [intercept, alpha_,
+n_iter]; kinds 6, 7 [intercept, n_iter, alpha_]; kind 8 [intercept, n_iter,
+the code of the solver that ran] (lane w747b); kind 10 [intercept, alpha_,
 best_score_] (with store_cv_results also 2 `XL_MEMBER_BLOCK_CV_RESULTS`,
 `MEMBER_BLOCK_FAMILY` + 3, float32 1 x A); fitted on a y of T > 1 targets
 (lane w708) COEF is T x features and SCALARS [T intercepts, alpha_,
@@ -253,6 +254,7 @@ from x_linear.door_run import (
 # lane w747a: QuantileRegressor's solver words that name methods of scipy's linprog (the linear program's fit)
 from x_linear.door_run import ALGO_QUANTILE_LP
 from x_linear.quantile_lp import QLP_ADMM, QLP_HIGHS, QLP_DUAL, QLP_IPM, QLP_MAX_WORDS, qlp_fits, qlp_words
+from x_linear.quantile_lp import QLP_OUT_EXTRA
 from x_linear.bayes_sigma_run import xl_bayes_sigma_run
 # lane w550-a3a: the cross-validated forms' row sums on the route's column (x_linear/path_sums.mojo)
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED  # lane w708b
@@ -321,7 +323,8 @@ comptime XL_MEMBER_BLOCK_RCV_SCORE_SHAPE = MEMBER_BLOCK_FAMILY + 32
 comptime XL_MEMBER_BLOCK_RCLS_INTERCEPT = MEMBER_BLOCK_FAMILY + 33
 comptime XL_MEMBER_BLOCK_RCLS_INTERCEPT_SHAPE = MEMBER_BLOCK_FAMILY + 34
 #: RidgeClassifier's solver_ code (float64 1 x 1: 0 'cholesky', 1 'lbfgs' after a fit with positive=True; lane w708), by
-#: name only: the walk carries a positive fit's SCALARS word [1]
+#: name only: the walk carries a positive fit's SCALARS word [1]. QuantileRegressor's solver_ code (lane w747b: 0 ADMM,
+#: else optimize/words.mojo LP_SOLVER_*, 1 primal simplex, 2 dual simplex, 3 interior point), a view of its SCALARS' third word
 comptime XL_MEMBER_BLOCK_SOLVER = MEMBER_BLOCK_FAMILY + 22
 #: LogisticRegressionCV (lane w708): every fold's and C's iteration count (float64 1 x folds Cs, `n_iter_`; the last
 #: block of the walk after a fit), then by name only what `_logcv_view` answers in the layout use_legacy_attributes chose
@@ -440,8 +443,8 @@ def _lars_cv(kind: Int) -> Bool:
 
 def xl_member_scalar_count(kind: Int) -> Int:
     """The SCALARS block length of `kind`."""
-    if kind == XL_MEMBER_HUBER:
-        return 3
+    if kind == XL_MEMBER_HUBER or kind == XL_MEMBER_QUANTILE:
+        return 3  # QuantileRegressor (lane w747b): [intercept, n_iter, the code of the solver that ran]
     if kind == XL_MEMBER_BAYES or kind == XL_MEMBER_LASSO_LARS_IC:
         # LassoLarsIC (lane w550-a3): [intercept, n_iter, alpha_, noise_variance_]
         return 4
@@ -1870,7 +1873,7 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
             gap = p[10]
         ip = [limit, intercept, has_sw, solver]
         fp = [p[3], p[4], primal, dual, gap]
-        n_out = d + 3
+        n_out = d + QLP_OUT_EXTRA
         n_fw = 1
     elif kind == XL_MEMBER_QUANTILE:
         # `xl_fit_quantile_unpack`: fp [quantile, alpha, tol / 100, tol, 1 (unread)]
@@ -1935,8 +1938,10 @@ def _plain_fit(slot: _SlotP, call: _CallP, kind: Int, p: List[Float64], intercep
             # scores_ (compute_score; lane w520-s1a): n_iter_ words after the posterior, into `path`
             _keep_scores(slot, result, ard_score_at(d), Int(result[2 * d + 2]), n_out)
     elif kind == XL_MEMBER_QUANTILE:
-        # [coef | intercept | n_iter]
-        slot[].scalars = [Float64(result[d]), Float64(Int(result[d + 1]))]
+        # [coef | intercept | n_iter | converged], then from the linear program the solver that ran (lane w747b:
+        # optimize/words.mojo LP_SOLVER_*, written by the method's own body; 0 is ADMM): solver_'s code
+        slot[].scalars = [Float64(result[d]), Float64(Int(result[d + 1])),
+                          Float64(Int(result[d + 3])) if algo == ALGO_QUANTILE_LP else Float64(0)]
     else:
         _lars_keep(slot, result, d, (n_out - (2 * d + 4) - 1) // (d + 1))
     slot[].trained = True
@@ -2874,6 +2879,12 @@ def _export(slot: _SlotP, call: _CallP) raises:
         return
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and _kind(slot) == XL_MEMBER_RIDGE_CV and _ridge_cv_view(slot, call, block):
         # lane w708: intercept_, alpha_, best_score_ and cv_results_' extents, views by name
+        call[].block = block
+        call[].out_cols = count
+        return
+    if (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and block == XL_MEMBER_BLOCK_SOLVER and _kind(slot) == XL_MEMBER_QUANTILE:
+        # lane w747b: QuantileRegressor's solver_ code, a view of its third SCALARS word, by name
+        call[].dst = MemberMatrix(Int(slot[].scalars.unsafe_ptr()) + 8 * 2, 1, 1, MEMBER_F64)
         call[].block = block
         call[].out_cols = count
         return

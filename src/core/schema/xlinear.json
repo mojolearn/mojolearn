@@ -308,6 +308,7 @@
         {"name": "coef_", "block": "COEF", "shape": "[d]", "dtype": "F32", "doc": "The fitted coefficients."},
         {"name": "intercept_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted intercept."},
         {"name": "n_iter_", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of solver iterations run."},
+        {"name": "solver_", "block": "FAMILY+22", "text_codes": ["ADMM", "primal simplex", "dual simplex", "interior point"], "shape": "scalar", "dtype": "text", "note": "lane w747b: x_linear/xlinear_member.mojo XL_MEMBER_BLOCK_SOLVER; 0 ADMM, else the linear program's info word LI_SOLVER (optimize/words.mojo LP_SOLVER_*), which the method's own body writes and linprog's message names in the same words (optimize/opt_run.mojo `opt_lp_solver_name`)", "doc": "The solver that ran: 'ADMM', 'primal simplex', 'dual simplex' or 'interior point'."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."}
       ]
     },

@@ -238,7 +238,8 @@ def xl_fit_sizes(algo: Int, n: Int, d: Int, fit_intercept: Bool) -> XlFitSizes:
     if algo == ALGO_QUANTILE:
         return XlFitSizes(d + 3, m * m + 3 * m + 4 * n + 3 * d, 1)
     if algo == ALGO_QUANTILE_LP:
-        return XlFitSizes(d + 3, 1, 1)  # the linear program holds its own float64 words (x_linear/quantile_lp.mojo)
+        # (x_linear/quantile_lp.mojo QLP_OUT_EXTRA; the linear program holds its own float64 words)
+        return XlFitSizes(d + 4, 1, 1)
     if algo == ALGO_ISOTONIC:
         return XlFitSizes(3 + 2 * n, 6 * n, 3 * n)
     return XlFitSizes(0, 0, 0)

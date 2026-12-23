@@ -21,14 +21,14 @@ frees its residual: the program scikit-learn solves after it removes such rows h
 
 NUMBERS. The program is float64 words (core/d64_words.mojo; X, y, the weights, q and alpha are the fit's float32
 words widened exactly), every fold ascending; the answer is narrowed to the family's float32 result words
-(coef d | intercept | n_iter | converged, the ADMM fit's layout). The cells here (`qlp_row`, `qlp_cost`,
-`qlp_unpack`) are the one body of each step: the host column (x_linear/quantile_lp_host.mojo) and the kernels
+(coef d | intercept | n_iter | converged, the ADMM fit's layout, then the solver that ran). The cells here
+(`qlp_row`, `qlp_cost`, `qlp_unpack`) are the one body of each step: the host column (x_linear/quantile_lp_host.mojo) and the kernels
 (x_linear/quantile_lp_device.mojo) both call them, so the two columns compute the same words.
 
 WHERE IT RUNS. The n rows are built one unit a row (a device thread; a host worker's share); the solve is one chain
 of pivots or Newton steps and runs whole in one device thread, as optimize.linprog's does for one problem
 (docs/plans/OPEN_WORK_0.9.2.md E3 is the task that spreads one large problem over the device). Nothing is computed
-on the host for a GPU fit: the host uploads X and y and downloads the d + 3 result words.
+on the host for a GPU fit: the host uploads X and y and downloads the d + 4 result words.
 
 SIZE. The program is dense: n N words for the rows and the method's workspace of about 2 n N + 2 n^2 more. A fit
 whose words pass the optimize family's launch workspace (optimize/words.mojo OPT_WS_WORDS) is refused in words by
@@ -44,7 +44,7 @@ from optimize.simplex_body import PW, opt_simplex_scratch, opt_simplex_iscratch
 from optimize.dual_simplex_body import opt_dual_simplex_scratch, opt_dual_simplex_iscratch
 from optimize.ipm_body import opt_ipm_scratch, opt_ipm_iscratch
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_LEN, LI_LEN, LI_STATUS, LI_ITER
-from optimize.words import OPT_WS_WORDS
+from optimize.words import OPT_WS_WORDS, LI_SOLVER
 from x_decomp.ops import FP, ld, st
 
 #: the solver words' codes (core/schema/xlinear.json QuantileRegressor `solver`, parameter word 6): 0 is 'admm'
@@ -63,6 +63,9 @@ comptime QLP_FP_PRIMAL = 2
 comptime QLP_FP_DUAL = 3
 comptime QLP_FP_GAP = 4
 comptime QLP_FP_WORDS = 5
+
+#: the result words after the d coefficients: intercept, n_iter, converged, the solver that ran (`qlp_unpack`)
+comptime QLP_OUT_EXTRA = 4
 
 #: the float64 words one fit may hold: the optimize family's own launch workspace limit (module note SIZE)
 comptime QLP_MAX_WORDS = OPT_WS_WORDS
@@ -181,7 +184,8 @@ def qlp_cost(y: FP, n: Int, p: Int, fi: Bool, sw: Bool, q32: Float32, alpha32: F
 @always_inline
 def qlp_unpack(xo: PW, info: PW, d: Int, p: Int, fi: Bool, res: FP):
     """The answer into the family's result words: coef d | intercept | n_iter | converged (1 when the method ended
-    at an optimum), the parameters s - t narrowed to float32."""
+    at an optimum) | the solver that ran (lane w747b: the info row's LI_SOLVER, which the method's own body writes and
+    linprog's message reads), the parameters s - t narrowed to float32."""
     var at = 0
     if fi:
         at = 1
@@ -196,6 +200,7 @@ def qlp_unpack(xo: PW, info: PW, d: Int, p: Int, fi: Bool, res: FP):
     if dto_int(info[LI_STATUS]) == 0:
         done = Float32(1)
     st(res, d + 2, done)
+    st(res, d + 3, Float32(dto_int(info[LI_SOLVER])))
 
 
 def qlp_plan(nv: Int, n: Int, max_iter: Int) -> List[Int32]:
