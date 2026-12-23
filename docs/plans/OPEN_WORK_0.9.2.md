@@ -392,8 +392,7 @@ w730 (optimize), w731 (stats tests, discrete distributions). Briefs: `~/mojolear
   not run: the Gram sweeps at every width, the nested case, and LassoCV / ElasticNetCV given a matrix.
 - (2026-12-23, lane w742) `stats.kstest` by name takes every continuous distribution the library has, which is six:
   norm, t, chi2, f, beta and gamma (core/special_tails_eval.mojo ST_CONTINUOUS). More names need new distributions, not
-  a table row. A two-sample test of more than two axes, which SciPy serves by broadcasting, is refused by `ks_2samp` and
-  `kstest` alike.
+  a table row. (Two samples of any rank are served by `ks_2samp` and `kstest` since audit w742a; not compiled, not run.)
 
 ## F2. Untangling for compilation (lane w622, 2026-12-23; AGENTS.md part 5 "Compilation and verification are untangled")
 
