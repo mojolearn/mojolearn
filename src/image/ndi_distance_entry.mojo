@@ -15,7 +15,7 @@ from image.host.ndi_distance_host import ndi_distance_host
 from image.ndi_admit import (
     NDI_FORM_NONE, NDI_F_SCALAR, NDI_LIST_FIRST, NDI_MAX_ELEMENTS, NDI_Q_OPTION, NdiRequest, ndi_input,
 )
-from image.ndi_binary_entry import _cross
+from image.ndi_binary import ndi_cross
 from image.ndi_distance import NDI_CHAMFER, NDI_CHESSBOARD, NDI_EUCLIDEAN, NdiDistance
 from image.ndi_distance_device import ndi_distance_device
 from image.ndi_program import NdiProgram, NdiWindow
@@ -86,7 +86,7 @@ def ndi_distance_call[DEVICE: Bool](r: NdiRequest, metric: Int, brute: Bool, whe
     if metric == NDI_CHAMFER:
         kept = _structure(r, rank)
     elif chamfer:
-        kept = _cross(rank, rank if metric == NDI_CHESSBOARD else 1)
+        kept = ndi_cross(rank, rank if metric == NDI_CHESSBOARD else 1)
     var names: List[String] = [String("distance_transform"), String("feature_transform")]
     var dtypes: List[Int] = [FN_F64 if euclidean else (FN_U32 if brute else FN_I32), FN_I32]
     var result = FnResult(names^, dtypes^)

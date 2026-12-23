@@ -12,8 +12,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from medimg.plan import (
     MEDIMG_NATIVE_ABI_NAME, MI_OP_NUMERIC_MODE, MI_OP_OVERLAP, MI_OP_SURFACE, MI_OP_LABEL, MI_OP_LABEL_MAX,
     MI_OP_BINCOUNT, MI_OP_LARGEST, MI_OP_FILL_HOLES, MI_OP_MORPH, MI_OP_REGISTER, MI_OP_DEMONS, MI_OP_AFFINE,
-    MI_OP_WARP, MI_OP_COMPOSE, MI_OP_RATES,
+    MI_OP_WARP, MI_OP_COMPOSE, MI_OP_RATES, MI_OP_LABEL_ANY, MI_OP_FILL_ANY,
 )
+from image.host.ndi_label_host import ndi_fill_host, ndi_label_host
 from medimg.words import medimg_native_words, MEDIMG_NATIVE_MAX_FLOATS
 from medimg.host.seg_host import medimg_overlap_host, medimg_surface_host, medimg_rates_host
 from medimg.host.region_host import (
@@ -57,6 +58,10 @@ def medimg_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64
         medimg_warp_host(a, p, f)
     elif op == MI_OP_RATES:
         medimg_rates_host(a, p, f)
+    elif op == MI_OP_LABEL_ANY:
+        return ndi_label_host(a, p)
+    elif op == MI_OP_FILL_ANY:
+        ndi_fill_host(a, p)
     else:
         medimg_compose_host(a, p, f)  # MI_OP_COMPOSE
     return 0

@@ -11,13 +11,14 @@ medimg/plan.mojo); any other structure, origin, mask or axes a program of image/
 The request's own words (image/ndi_admit.mojo): arrays 1 the structure, 2 the second structure, 3 the mask; list 3 the
 second structure's origin; ints 0 iterations or rank, 1 border_value, 2 connectivity.
 binary_fill_holes and label keep their region labelling (medimg/fn_entry.mojo)."""
-from core.fn_entry_kit import FN_I64, FN_U8, FnArray, FnResult, fn_shape_text
+from core.fn_entry_kit import FN_I64, FN_U8, FnResult, fn_shape_text
 from image.host.ndi_binary_host import ndi_run_binary_host
 from image.ndi_admit import (
-    NDI_FORM_NONE, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NdiRequest, ndi_check_origins, ndi_input, ndi_kept,
+    NDI_FORM_NONE, NDI_LIST_ORDER, NDI_LIST_ORIGIN, NDI_MAX_ELEMENTS, NdiRequest, ndi_input, ndi_kept,
 )
 from image.ndi_binary import (
-    NDI_BINARY_WITHOUT, NdiElement, ndi_element_pass, ndi_morphology_program, ndi_repeated,
+    NDI_BINARY_WITHOUT, NdiElement, ndi_checked, ndi_cross, ndi_element_pass, ndi_morphology_program, ndi_repeated,
+    ndi_structure,
 )
 from image.ndi_binary_device import ndi_run_binary_device
 from image.ndi_body import NDI_MAX_RANK
@@ -27,44 +28,6 @@ from medimg.fn_entry import _region_words
 from medimg.host.region_host import medimg_morph_host
 from medimg.plan import MI_MORPH_CLOSE, MI_MORPH_DILATE, MI_MORPH_ERODE, MI_MORPH_OPEN
 from medimg.region_device import medimg_morph_device
-
-
-def _cross(rank: Int, connectivity: Int) -> List[Bool]:
-    """scipy `generate_binary_structure`: of 3^rank elements in row-major order the ones at most `connectivity` steps
-    from the centre along the axes."""
-    var n = 1
-    for _ in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-        n *= 3
-    var kept = List[Bool](length=n, fill=False)
-    for k in range(n):  # driver-loop: over a structure's elements (a parameter, not data)
-        var rest = k
-        var away = 0
-        for _ in range(rank):  # small-loop(rank <= NDI_MAX_RANK)
-            if rest % 3 != 1:
-                away += 1
-            rest = rest // 3
-        kept[k] = away <= max(connectivity, 1)
-    return kept^
-
-
-def _structure(given: FnArray, axes: List[Int], var origins: List[Int], rank: Int) raises -> NdiElement:
-    """The structure given, or the cross of the filtered axes."""
-    var n = len(axes)
-    if not given.given():
-        return _checked(NdiElement(axes.copy(), List[Int](length=n, fill=3), _cross(n, 1), origins^))
-    if given.rank() != n:
-        if n < rank:
-            raise Error("RuntimeError: structure.ndim (" + String(given.rank()) + ") must match len(axes) ("
-                        + String(n) + ")")
-        raise Error("RuntimeError: structure and input must have same dimensionality")
-    if given.count() < 1:
-        raise Error("RuntimeError: structure must not be empty")
-    return _checked(NdiElement(axes.copy(), given.dims.copy(), ndi_kept(given), origins^))
-
-
-def _checked(var e: NdiElement) raises -> NdiElement:
-    ndi_check_origins(e.lengths, e.origins, "invalid origin")
-    return e^
 
 
 def _answer[DEVICE: Bool](srcs: List[Int], p: NdiProgram, mut result: FnResult) raises:
@@ -120,7 +83,7 @@ def ndi_morphology_call[DEVICE: Bool](r: NdiRequest, shrink_first: Bool, both: B
     """binary_erosion (shrink_first), binary_dilation, and with `both` binary_opening and binary_closing."""
     var x = ndi_input(r, where)
     var axes = r.axes(x.rank())
-    var e = _structure(r.array(1), axes, r.ints(NDI_LIST_ORIGIN, len(axes)), x.rank())
+    var e = ndi_structure(r.array(1), axes, r.ints(NDI_LIST_ORIGIN, len(axes)), x.rank())
     var mask = r.array(3)
     if mask.given() and mask.dims != x.dims:
         raise Error("RuntimeError: mask and input must have equal sizes")
@@ -147,19 +110,19 @@ def ndi_hit_or_miss_call[DEVICE: Bool](r: NdiRequest) raises -> Int:
     first, without the places where an element of the second lies on the image."""
     var x = ndi_input(r, "mojolearn.ndimage.binary_hit_or_miss")
     var axes = r.axes(x.rank())
-    var hit = _structure(r.array(1), axes, r.ints(NDI_LIST_ORIGIN, len(axes)), x.rank())
+    var hit = ndi_structure(r.array(1), axes, r.ints(NDI_LIST_ORIGIN, len(axes)), x.rank())
     var second = r.array(2)
     var origins = hit.origins.copy()
     if r.form(NDI_LIST_ORDER) != NDI_FORM_NONE:
         origins = r.ints(NDI_LIST_ORDER, len(axes))
     var miss: NdiElement
     if second.given():
-        miss = _structure(second, axes, origins^, x.rank())
+        miss = ndi_structure(second, axes, origins^, x.rank())
     else:
         var left = List[Bool]()
         for k in range(len(hit.kept)):  # driver-loop: over a structure's elements (a parameter, not data)
             left.append(not hit.kept[k])
-        miss = _checked(NdiElement(axes.copy(), hit.lengths.copy(), left^, origins^))
+        miss = ndi_checked(NdiElement(axes.copy(), hit.lengths.copy(), left^, origins^))
     var p = NdiProgram(x.dims, Float64(0))
     ndi_element_pass(p, hit, False, False, 0, 1)
     ndi_element_pass(p, miss, True, False, 0, 2)
@@ -175,7 +138,7 @@ def ndi_generate_structure_call(r: NdiRequest) raises -> Int:
     if rank > NDI_MAX_RANK:
         raise Error("ValueError: mojolearn.ndimage.generate_binary_structure: rank must be at most "
                     + String(NDI_MAX_RANK) + ", got " + String(rank))
-    var kept = _cross(max(rank, 0), r.option(2))
+    var kept = ndi_cross(max(rank, 0), r.option(2))
     var result = _bool_field()
     var dst = MutPointer[UInt8, MutUntrackedOrigin](
         unsafe_from_address=result.alloc(0, List[Int](length=max(rank, 0), fill=3)))

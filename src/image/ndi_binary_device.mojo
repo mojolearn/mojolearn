@@ -12,7 +12,8 @@ from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_list, transfer_upload_list, transfer_upload_ptr
 from image.ndi_binary import (
-    NDI_BINARY_ANY, NDI_SETTLE_STEPS, NDI_UNSETTLED, NdiU8Ptr, ndi_binary_point,
+    NDI_BINARY_ANY, NDI_BINARY_NOT, NDI_BINARY_ONES, NDI_BINARY_WITHOUT, NDI_SETTLE_STEPS, NDI_UNSETTLED, NdiU8Ptr,
+    ndi_binary_blend, ndi_binary_point,
 )
 from image.ndi_device import _gid, _grid, ndi_buffer
 from image.ndi_program import NDI_PASS_BLEND, NDI_PASS_SETTLE, NdiPass, NdiProgram
@@ -44,10 +45,10 @@ def ndi_binary_masked_kernel[ANY: Bool](src: NdiU8Ptr, dst: NdiU8Ptr, mask: NdiU
             dst[t] = ndi_binary_point[ANY](src, g, Int(rank), Int(m), UInt8(1) if border != 0 else UInt8(0), t)
 
 
-def ndi_binary_without_kernel(a: NdiU8Ptr, b: NdiU8Ptr, n: Int32):
+def ndi_binary_blend_kernel[KIND: Int](a: NdiU8Ptr, b: NdiU8Ptr, n: Int32):
     var t = _gid()
-    if t < Int(n) and b[t] != UInt8(0):
-        a[t] = UInt8(0)
+    if t < Int(n):
+        a[t] = ndi_binary_blend[KIND](a[t], b[t])
 
 
 def ndi_change_kernel[T: DType](a: MutPointer[Scalar[T], MutAnyOrigin], b: MutPointer[Scalar[T], MutAnyOrigin],
@@ -68,6 +69,11 @@ def _window[ANY: Bool](ctx: DeviceContext, held: List[DeviceBuffer[DType.uint8]]
         ctx.enqueue_function[ndi_binary_kernel[ANY]](
             ndi_buffer(held, src), ndi_buffer(held, dst), g + p.words, Int32(rank), Int32(p.size), border, Int32(n),
             grid_dim=_grid(n), block_dim=IMG_TPB)
+
+
+def _blend[KIND: Int](ctx: DeviceContext, held: List[DeviceBuffer[DType.uint8]], p: NdiPass, n: Int) raises:
+    ctx.enqueue_function[ndi_binary_blend_kernel[KIND]](
+        ndi_buffer(held, p.dst), ndi_buffer(held, p.src), Int32(n), grid_dim=_grid(n), block_dim=IMG_TPB)
 
 
 def _step(ctx: DeviceContext, held: List[DeviceBuffer[DType.uint8]], p: NdiPass, src: Int, dst: Int, g: ImgI32Ptr,
@@ -143,9 +149,13 @@ def ndi_run_binary_device(srcs: List[Int], program: NdiProgram, dst: Int) raises
         var p = program.passes[k]
         if p.what == NDI_PASS_SETTLE:
             _settle(ctx, held, p, gp, rank, border, n)
-        elif p.what == NDI_PASS_BLEND:  # NDI_BINARY_WITHOUT, the one elementwise kind
-            ctx.enqueue_function[ndi_binary_without_kernel](
-                ndi_buffer(held, p.dst), ndi_buffer(held, p.src), Int32(n), grid_dim=_grid(n), block_dim=IMG_TPB)
+        elif p.what == NDI_PASS_BLEND:
+            if p.kind == NDI_BINARY_WITHOUT:
+                _blend[NDI_BINARY_WITHOUT](ctx, held, p, n)
+            elif p.kind == NDI_BINARY_NOT:
+                _blend[NDI_BINARY_NOT](ctx, held, p, n)
+            else:
+                _blend[NDI_BINARY_ONES](ctx, held, p, n)
         else:
             _step(ctx, held, p, p.src, p.dst, gp, rank, border, n)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),

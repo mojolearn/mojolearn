@@ -7,7 +7,8 @@ each writing only its own bytes, so the split moves no bit. HOST ONLY: no launch
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import HostF32Ptr, host_predict_chunk, host_predict_task_count_work
 from image.ndi_binary import (
-    NDI_BINARY_ANY, NDI_SETTLE_STEPS, NDI_UNSETTLED, NdiU8Ptr, ndi_binary_point,
+    NDI_BINARY_ANY, NDI_BINARY_NOT, NDI_BINARY_ONES, NDI_BINARY_WITHOUT, NDI_SETTLE_STEPS, NDI_UNSETTLED, NdiU8Ptr,
+    ndi_binary_blend, ndi_binary_point,
 )
 from image.ndi_program import NDI_PASS_BLEND, NDI_PASS_SETTLE, NdiPass, NdiProgram
 from image.resample_body import ImgI32Ptr
@@ -81,14 +82,13 @@ def _step(held: List[List[UInt8]], p: NdiPass, src: Int, dst: Int, g: ImgI32Ptr,
         _window[False](p, _buffer(held, src), _buffer(held, dst), g, rank, border, n)
 
 
-def _without(a: NdiU8Ptr, b: NdiU8Ptr, n: Int):
+def _blend[KIND: Int](a: NdiU8Ptr, b: NdiU8Ptr, n: Int):
     var tasks = host_predict_task_count_work(n, n)
     var chunk = host_predict_chunk(n, tasks)
 
     def task(u: Int) {imm a, imm b, imm n, imm chunk}:
         for t in range(u * chunk, min((u + 1) * chunk, n)):  # this task's elements
-            if b[t] != UInt8(0):
-                a[t] = UInt8(0)
+            a[t] = ndi_binary_blend[KIND](a[t], b[t])
 
     host_parallelize(task, tasks)
 
@@ -157,8 +157,13 @@ def ndi_run_binary_host(srcs: List[Int], program: NdiProgram, dst: Int) raises:
         var p = program.passes[k]
         if p.what == NDI_PASS_SETTLE:
             _settle(held, p, g, rank, border, n)
-        elif p.what == NDI_PASS_BLEND:  # NDI_BINARY_WITHOUT, the one elementwise kind
-            _without(_buffer(held, p.dst), _buffer(held, p.src), n)
+        elif p.what == NDI_PASS_BLEND:
+            if p.kind == NDI_BINARY_WITHOUT:
+                _blend[NDI_BINARY_WITHOUT](_buffer(held, p.dst), _buffer(held, p.src), n)
+            elif p.kind == NDI_BINARY_NOT:
+                _blend[NDI_BINARY_NOT](_buffer(held, p.dst), _buffer(held, p.src), n)
+            else:
+                _blend[NDI_BINARY_ONES](_buffer(held, p.dst), _buffer(held, p.src), n)
         else:
             _step(held, p, p.src, p.dst, g, rank, border, n)
     _copy(_buffer(held, program.answer), NdiU8Ptr(unsafe_from_address=dst), n)

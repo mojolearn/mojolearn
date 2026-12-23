@@ -111,16 +111,7 @@ struct NdiRequest(Copyable, Movable):
                 found.append(k)
             return found^
         var count = 1 if self.form(which) == NDI_FORM_NUMBER else self.q[NDI_Q_COUNT + which]
-        var given = self.ints(which, count)
-        for k in range(count):  # small-loop(the axes given)
-            if given[k] < -rank or given[k] >= rank:
-                raise Error("ValueError: specified axis: " + String(given[k]) + " is out of range")
-            var axis = given[k] + rank if given[k] < 0 else given[k]
-            for j in range(k):  # small-loop(the axes given)
-                if found[j] == axis:
-                    raise Error("ValueError: axes must be unique")
-            found.append(axis)
-        return found^
+        return ndi_axes(self.ints(which, count), rank)
 
     def axis(self, rank: Int, where: String) raises -> Int:
         """`axis` of a one-axis filter."""
@@ -129,6 +120,20 @@ struct NdiRequest(Copyable, Movable):
             raise Error("ValueError: " + where + ": axis " + String(axis) + " is out of bounds for array of dimension "
                         + String(rank))
         return axis + rank if axis < 0 else axis
+
+
+def ndi_axes(given: List[Int], rank: Int) raises -> List[Int]:
+    """The axes given, each counted from the end when negative and named once."""
+    var found = List[Int]()
+    for k in range(len(given)):  # small-loop(the axes given)
+        if given[k] < -rank or given[k] >= rank:
+            raise Error("ValueError: specified axis: " + String(given[k]) + " is out of range")
+        var axis = given[k] + rank if given[k] < 0 else given[k]
+        for j in range(k):  # small-loop(the axes given)
+            if found[j] == axis:
+                raise Error("ValueError: axes must be unique")
+        found.append(axis)
+    return found^
 
 
 def _whole_length(count: Int, n: Int) raises:

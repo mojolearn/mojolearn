@@ -14,7 +14,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import ResultNesting
 from image.host.ndi_objects_host import NdiObjectsHost, NdiValuesHost
 from image.ndi_admit import NDI_MAX_ELEMENTS, NdiRequest, ndi_input
-from image.ndi_binary_entry import _cross
+from image.ndi_binary import ndi_cross
 from image.ndi_objects import NdiObjectsColumn, NdiValuesColumn
 from image.ndi_objects_device import NdiObjectsDevice, NdiValuesDevice
 from image.ndi_watershed import ndi_watershed
@@ -177,7 +177,7 @@ def _neighbours(given: FnArray, rank: Int) raises -> List[Int]:
         for k in range(given.count()):  # driver-loop: over a structure's elements (a parameter, not data)
             kept.append(src[k] != Float32(0))
     else:
-        kept = _cross(rank, 1)
+        kept = ndi_cross(rank, 1)
     var steps = List[Int]()
     for k in range(len(kept)):  # driver-loop: over a structure's elements (a parameter, not data)
         if not kept[k] or k == len(kept) // 2:

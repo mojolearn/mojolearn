@@ -1,7 +1,7 @@
 diff --git a/image/ndi_binary.mojo b/image/ndi_binary.mojo
 --- a/image/ndi_binary.mojo
 +++ b/image/ndi_binary.mojo
-@@ -59,7 +59,7 @@ def ndi_binary_point[ANY: Bool](src: NdiU8Ptr, g: ImgI32Ptr, rank: Int, m: Int,
+@@ -62,7 +62,7 @@ def ndi_binary_point[ANY: Bool](src: NdiU8Ptr, g: ImgI32Ptr, rank: Int, m: Int,
              v = src[t + Int(g[row + rank])]
          if (v != UInt8(0)) == ANY:
              return UInt8(1) if ANY else UInt8(0)
@@ -9,4 +9,4 @@ diff --git a/image/ndi_binary.mojo b/image/ndi_binary.mojo
 +    return UInt8(1)  # SABOTAGE w753-binary-any: a dilation answers 1 where no element is set
 
 
- @fieldwise_init
+ @always_inline

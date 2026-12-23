@@ -1,7 +1,7 @@
-diff --git a/image/ndi_binary_entry.mojo b/image/ndi_binary_entry.mojo
---- a/image/ndi_binary_entry.mojo
-+++ b/image/ndi_binary_entry.mojo
-@@ -40,3 +40,3 @@ def _cross(rank: Int, connectivity: Int) -> List[Bool]:
+diff --git a/image/ndi_binary.mojo b/image/ndi_binary.mojo
+--- a/image/ndi_binary.mojo
++++ b/image/ndi_binary.mojo
+@@ -121,3 +121,3 @@ def ndi_cross(rank: Int, connectivity: Int) -> List[Bool]:
              rest = rest // 3
 -        kept[k] = away <= max(connectivity, 1)
 +        kept[k] = away <= 1  # SABOTAGE w753-connectivity: one step whatever is asked

@@ -1,0 +1,10 @@
+diff --git a/image/ndi_label.mojo b/image/ndi_label.mojo
+--- a/image/ndi_label.mojo
++++ b/image/ndi_label.mojo
+@@ -53,5 +53,5 @@ def ndi_label_point(src: ImgI32Ptr, g: ImgI32Ptr, rank: Int, m: Int, t: Int) ->
+         if held:
+             least = min(least, src[t + Int(g[row + rank])])
+-    return min(least, src[Int(least)])
++    return src[t]  # SABOTAGE w753a-label-step: an element keeps its own number
+
+
