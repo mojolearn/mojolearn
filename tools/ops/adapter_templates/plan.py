@@ -1381,7 +1381,7 @@ STRUCTURED_VALUES = ("array", "tuple", "list", "dict")
 #: mojolearn_estimator_present: composed, keyed states, texts, dicts, containers, optional / None values, states)
 DENSE_DTYPES = ("F32", "F64", "I32", "I64")
 DENSE_NOT = ("container", "list", "result", "text", "none", "nullable", "none_sentinel", "state", "state_family",
-             "compose", "self", "ragged_lengths", "item_keys", "keys_from", "csr_shape", "dict_keys", "class_value",
+             "compose", "self", "ragged_lengths", "item_keys", "keys_from", "csr_shape", "class_value",
              "param", "iter", "fields", "split_fields", "python_method", "converged", "dtype_from_block")
 
 
@@ -1438,7 +1438,6 @@ def attribute_plan(a):
         "self": bool(a.get("self")),
         "text": a.get("text"),
         "ragged_lengths": bool(a.get("ragged_lengths")),
-        "dict_keys": a.get("dict_keys"),
         "answer": attribute_answer(a),
         "class_value": a.get("class_value"),
         "shape": a.get("shape"),

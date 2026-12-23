@@ -830,7 +830,8 @@ static const void *ml_weights(SEXP v, int64_t *n, int64_t *dtype) {
  * adapters-a-owed (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED): a y given as an R LIST (`ml_y`; Python's object array)
  * is read value by value: a character value of one element is its text (NA the missing label), NULL or a logical NA
  * the missing label, any other value the byte 0xFE and its R type's name ("double"), which the core refuses in
- * np.unique's words ("'<' not supported between instances of 'double' and 'str'"). *count the values. */
+ * np.unique's words ("'<' not supported between instances of 'double' and 'str'"). *count the values, *nbytes (NULL
+ * where not asked) the bytes with every NUL. */
 static const char ml_text_na[2] = {(char)MOJOLEARN_TEXT_NA, '\0'};
 
 /* One value of an R list of labels as `ml_text` packs it (R_alloc'd for this .Call when it is the 0xFE word). */
@@ -846,8 +847,7 @@ static const char *ml_list_label(SEXP e) {
     return word;
 }
 
-static const void *ml_text(SEXP v, const char *what, int64_t *count) {
-    (void)what;
+static const void *ml_text(SEXP v, int64_t *count, int64_t *nbytes) {
     R_xlen_t n = XLENGTH(v);
     *count = (int64_t)n;
     const char **at = (const char **)ml_alloc((int64_t)n, sizeof(char *));
@@ -869,6 +869,7 @@ static const void *ml_text(SEXP v, const char *what, int64_t *count) {
         memcpy(buf + off, at[i], len);
         off += len;
     }
+    if (nbytes != NULL) *nbytes = (int64_t)bytes;
     return (const void *)buf;
 }
 
@@ -910,7 +911,7 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
     *cols = 1;
     if (TYPEOF(y) == STRSXP || TYPEOF(y) == VECSXP) {  /* (a list: value by value, `ml_text`; adapters-a-owed) */
         *dtype = MOJOLEARN_DTYPE_TEXT;
-        const void *text = ml_text(y, "y", n);
+        const void *text = ml_text(y, n, NULL);
         SEXP tdim = Rf_getAttrib(y, R_DimSymbol);
         if (TYPEOF(y) == STRSXP && TYPEOF(tdim) == INTSXP && XLENGTH(tdim) == 2) {
             /* a character MATRIX (a recurrent classifier's one label a step, n x T): its values in R's column-major
@@ -1364,7 +1365,7 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                 out->integers[i] = (int64_t)m;
                 continue;
             }
-            out->texts[i] = (const char *)ml_text(txt, out->keys[i], &count);
+            out->texts[i] = (const char *)ml_text(txt, &count, NULL);
             /* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
              * length + 1, read off the packed buffer itself (each text there is translateCharUTF8's bytes and a NUL; an
              * R string holds no NUL, so the length is whole). One step per node of the value's structure. */
@@ -1375,6 +1376,18 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
                 at += len + 1;
             }
             out->integers[i] = (int64_t)m;
+            continue;
+        }
+        if (kind == MOJOLEARN_VALUE_ESTIMATOR_LIST && TYPEOF(VECTOR_ELT(tuples, i)) == STRSXP) {
+            /* lane w712a: the names of a list of models as DESCRIBED TEXTS (capi/mojolearn_core.h), their one copy with
+             * its byte count, so any character may be in a name (was: R/model.R joined them at "\x1f", where one inside
+             * a name split it). The models' handles are laid in by ml_handles_of */
+            int64_t count = 0, bytes = 0;
+            const void *names = ml_text(VECTOR_ELT(tuples, i), &count, &bytes);
+            mojolearn_strided *d = ml_strided(names, MOJOLEARN_DTYPE_TEXT, 0, 1, &count, 1, 1);
+            d->count = bytes;
+            out->tuples[i] = (const double *)(const void *)d;
+            out->kinds[i] |= MOJOLEARN_VALUE_STRIDED;
             continue;
         }
         /* (lane adapters-thin K7 rows 7, 8: the FOLD_PAIRS branch is gone: explicit folds are a TREE, R/model.R) */
@@ -1450,7 +1463,7 @@ static void ml_handles_of(SEXP handles, ml_named *v) {
             }
         } else if (v->kinds[i] == MOJOLEARN_VALUE_ESTIMATOR) {
             v->integers[i] = ml_live(e)->state;
-        } else if (v->kinds[i] == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
+        } else if ((v->kinds[i] & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
             if (TYPEOF(e) != VECSXP) Rf_error("mojolearn: %s: a list of estimators is an R list", v->keys[i]);
             R_xlen_t m = XLENGTH(e);
             int64_t *words = (int64_t *)ml_alloc((int64_t)m, sizeof(int64_t));
@@ -1887,7 +1900,7 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         } else if (!strcmp(form, "text")) {
             if (TYPEOF(data) != STRSXP || aranks[i] != 1) Rf_error("mojolearn: %s: a text array is a character vector", akeys[i]);
             int64_t count = 0;
-            adata[i] = ml_text(data, akeys[i], &count);
+            adata[i] = ml_text(data, &count, NULL);
             adtypes[i] = MOJOLEARN_DTYPE_TEXT;
         } else if (!strcmp(form, "int64")) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);

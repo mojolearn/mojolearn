@@ -1085,11 +1085,11 @@ def schema_file(e, fname=None):
     lines.append("s.compose_specs = {%s};" % ", ".join(specs))
     # lane adapters-thin (K4): a container attribute (tuple / list / csr, rows included) is the core's nested RESULT,
     # read by Model.attribute_plain's one nested reader: no spec here. The one container MATLAB still builds: a STATE
-    # attribute keyed by another (plan `keyed_states`: SurvivalX fitters_ by causes_), a containers.Map of the two reads
+    # attribute keyed by another (plan `keyed_states`: SurvivalX fitters_ by causes_), a containers.Map of the core's one
+    # answer (lane w712a: "keyed_from", which nothing read, deleted)
     keyed = [a for a in attrs if a["keyed_states"]]
     if keyed:
-        lines += ["s.keyed_names = %s;" % m_cellstr([a["name"] for a in keyed]),
-                  "s.keyed_from = %s;" % m_cellstr([a["keyed_states"] for a in keyed])]
+        lines.append("s.keyed_names = %s;" % m_cellstr([a["name"] for a in keyed]))
     # lane adapt2: the construction's held arrays (plan `held`: param, delivering method, its variadic array), a value
     # delivered as named arrays (plan `dict_delivered`), the attributes answered without a plain read (plan `answer`:
     # the class's constant, the construction value; a hidden method's JSON document)

@@ -156,6 +156,12 @@ test_that("values sent: numbers, integers, text, logical, NULL, tuples", {
   expect_true(has(record_line(rec, "value name"), "kind=TEXT", "text=hi"))
   expect_true(has(record_line(rec, "value flag"), "kind=BOOL"))
   expect_true(has(record_line(rec, "value pair"), "sum=3"))
+  # lane w712a: a list of models' names described with their byte count, so one may hold the unit separator; a list of
+  # tuples one nested value
+  steps <- list(list("a\x1fb", "drop"), list("c", "drop"))
+  rec <- echo(values = list(steps = steps, pairs = list(list(1L, "w"), list(2L, "b"))))
+  expect_true(has(record_line(rec, "value steps"), "kind=ESTIMATOR_LIST", "count=2 bytes=6"))
+  expect_true(has(record_line(rec, "value pairs"), "kind=TREE", "count=7"))
 })
 
 test_that("every dtype read", {

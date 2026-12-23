@@ -1224,9 +1224,6 @@ def attribute_forms(e):
                                                                             json.dumps(str(a["class_value"]))))
         elif form == "param":
             answers.append("%s = list(form = \"param\")" % json.dumps(a["name"]))
-        elif form == "dict_keys":
-            answers.append("%s = list(form = \"dict_keys\", keys = c(%s))" % (
-                json.dumps(a["name"]), ", ".join(json.dumps(k) for k in a["dict_keys"])))
         # (thin3-g2: no "rows" entry: a "container_rows" attribute is the core's nested RESULT too, one R list per row,
         # the same R value the flat read made for every such attribute (each a rank-2 read: GP's optimizer_runs_); the
         # flat read, model.R `.ml_rows_container` and the glue's ml_attribute_flat are deleted. Open decision 5 (a

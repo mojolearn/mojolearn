@@ -2654,10 +2654,9 @@ def _class_body(e):
             if keyed:
                 head, expr = out[-1].split(" = ", 1)
                 # lane adopt-py (core-forms B1): keyed states are the core's answer (mojolearn_estimator_present: the
-                # states named by the key attribute's values, NAMED_STATES); only the keys' Python type is stated here
-                # (their stated item type: int(cause)). Was `_Contained(..., 'dict', ..., keys_from)`, two reads zipped
-                out[-1] = "%s = _KeyedAttribute(%r, %r, %r)" % (
-                    head, a["name"], tuple(a.get("item_types") or ()), doc)
+                # states named by the key attribute's values, NAMED_STATES; numeric keys as numbers, "@keys"). Was
+                # `_Contained(..., 'dict', ..., keys_from)`, two reads zipped
+                out[-1] = "%s = _KeyedAttribute(%r, %r)" % (head, a["name"], doc)
             # (Deleted, lane thin4-core D1 d: the "split_fields" wrapper `_SplitFields`; the core cuts the RESULT
             # attribute's values by its lengths into the list, SchemaAttribute.split_values / split_lengths)
             # (Deleted, lane leftovers-b: the "spelling_of" wrapper `_SpellingOf`; the core answers the parameter as

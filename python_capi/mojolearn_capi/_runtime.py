@@ -5758,9 +5758,6 @@ class _Attribute:
         return value
 
 
-_ITEM_TYPES = {"int": int, "float": float, "bool": bool, "str": str}
-
-
 # (lane adapters-thin: VALUE_FOLD_PAIRS deleted; explicit folds travel as a TREE)
 
 
@@ -5998,25 +5995,17 @@ def _wp_node(path, data):
 class _KeyedAttribute(_Attribute):
     """States keyed by another attribute's values (plan.keyed_states: SurvivalX's fitters_ by causes_), answered whole by
     the core (lane adopt-py, core-forms B1: mojolearn_estimator_present, the NEW states named by the keys' values,
-    RESULT_FORM_NAMED_STATES; each wrapped in its class by `_read_result`), as Python's dict; each key text in its stated
-    Python type (`item_types` cycled: int(cause)), a whole number's digits an int when no type is stated (the readers'
-    rule for a digit segment). One entry call where two reads were zipped (`_keyed_states`, deleted)."""
+    RESULT_FORM_NAMED_STATES; each wrapped in its class by `_read_result`), as Python's dict, its keys the numbers the
+    core states in "@keys", else the texts (lane w712a, deleted: each key's text read as a number by a type stated
+    here). One entry call where two reads were zipped (`_keyed_states`, deleted)."""
 
-    def __init__(self, name, item_types=(), doc=""):
+    def __init__(self, name, doc=""):
         super().__init__(name, -1, -1, doc)
-        self.casts = tuple(_ITEM_TYPES[t] for t in item_types)
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        states = obj._read_result(self.key, present=True)
-        if states is None:
-            return self._kept(obj, None)
-        casts = self.casts
-        out = {}
-        for k, (text, state) in enumerate(states.items()):  # driver-loop: over the keyed states (a few)
-            out[casts[k % len(casts)](text) if casts else _segment(text)] = state
-        return self._kept(obj, out)
+        return self._kept(obj, obj._read_result(self.key, present=True))
 
 
 class _LiveAttribute:
@@ -8076,7 +8065,10 @@ class _Estimator:
             handles = _ints_of(_result_field(result.value, str(_result_field(result.value, "@handles", None, held)[0]),
                                              None, public))
             families = _ints_of(_result_field(result.value, "family", None, public))
-            if form == _W["RESULT_FORM_NAMED_STATES"]:
+            if form == _W["RESULT_FORM_NAMED_STATES"] and "@keys" in held:
+                # (numeric keys as the numbers the core states, int64 or float64; lane w712a)
+                names = _ints_of(_result_field(result.value, "@keys", None, held), lambda number: number)
+            elif form == _W["RESULT_FORM_NAMED_STATES"]:
                 names = [str(v) for v in _result_field(
                     result.value, str(_result_field(result.value, "@names", None, held)[0]), None, public)]
         except BaseException:

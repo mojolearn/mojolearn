@@ -328,7 +328,7 @@ centers <- function(.model, ...) UseMethod("centers")
         handles[[i]] <- lapply(items, function(e) if (.ml_is_model(e)) .ml_nested_state(e) else e)
         made <- vapply(items, .ml_is_model, logical(1))
         keep(handles[[i]][made], items[made])
-        if (any(nzchar(nm))) texts[i] <- paste(nm, collapse = "\x1f")
+        if (any(nzchar(nm))) tuples[[i]] <- nm  # (the names as they are: the glue packs and describes them)
         next
       }
     }
@@ -2267,12 +2267,9 @@ attribute <- function(model, name) {
   if (identical(answer$form, "class_value")) return(answer$value)
   if (identical(answer$form, "json_of")) return(.ml_call_rich(model, answer$method, list()))
   if (name %in% info$selves) return(model)
-  if (!is.null(answer$keys)) {
-    # (the manifest's "dict_keys": a named vector over its keys of the float64 values read, R's names)
-    values <- .ml_classed(.Call(C_ml_attribute, .state(model), name))
-    n <- min(length(values), length(answer$keys))
-    return(stats::setNames(as.double(values)[seq_len(n)], answer$keys[seq_len(n)]))
-  }
+  # (Deleted, lane w712a: a vector zipped with the manifest's "dict_keys", which no attribute carries. Its test,
+  # `answer$keys`, matched a keyed attribute's `keys_from` by R's partial matching, so fitters_ never reached the
+  # core's one answer below)
   if (is.null(answer) && is.null(info$texts[[name]]) && !(name %in% c(info$raggeds, info$states, info$results)) &&
       is.null(info$composes[[name]])) {
     # A PLAIN attribute, read straight into R's own object (one core copy: core-forms AUDIT ADDENDA "COPIES"), in the
