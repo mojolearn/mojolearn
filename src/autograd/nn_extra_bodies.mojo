@@ -205,10 +205,10 @@ def identical_softshrink(x: Float32, lambd: Float32) -> Float32:
 
 @always_inline
 def identical_threshold(x: Float32, threshold: Float32, value: Float32) -> Float32:
-    """`x` for x > threshold, else `value` (PyTorch's Threshold)."""
-    if x > threshold:
-        return x
-    return value
+    """`value` for x <= threshold, else `x` (PyTorch's Threshold, whose NaN input answers NaN)."""
+    if x <= threshold:
+        return value
+    return x
 
 
 @always_inline
