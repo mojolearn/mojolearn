@@ -1,8 +1,11 @@
 --- a/sequence/model_live_step.mojo
 +++ b/sequence/model_live_step.mojo
-@@ -301,4 +301,4 @@
+@@ -301,7 +301,7 @@
      c.p1 = _fp(b.cell)
      c.i0 = 1
      c.f0 = Float32(0.0)
 -    ex.launch[OP_NNO_CLIP_APPLY](c, n)
 +    ex.launch[OP_NNO_CLIP_APPLY](c, 0)  # SABOTAGE w703a-bound-clip-not-applied: the norm is taken, no gradient word is scaled
+
+
+ def live_update[E: Exec](mut ex: E, req: LiveRequest, b: LiveBufs) raises:
