@@ -595,8 +595,10 @@ LAUNCH_HELPERS = frozenset((
 _LAUNCH_CALL = re.compile(r"(?<![\w.])(?:" + "|".join(sorted(LAUNCH_HELPERS)) + r")(?=\s*[\[(])")
 #: a declaration that makes its local the owner of a device buffer: a view (`create_sub_buffer`), a copied handle or a
 #: workspace's block (x_cnn `ws(ctx, ..)`) frees nothing, and a launch helper's other arguments are counts and flags
-_DEVICE_DECL = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b|(?<!\w)_up\w*\(|\bupload\w*\s*[\[(]"
-                          r"|:\s*DeviceBuffer\[")
+#: (lane w697e: a METHOD named upload, `self.leaf_args.upload(ctx, args)` or a session's `s.upload(source)`, answers a
+#: pointer or a handle, never a buffer; `_upper(text)`, `_update(..)` and the like are no uploads)
+_DEVICE_DECL = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b|(?<!\w)_up(?:load\w*|\d\w*|_\w+|i)?\("
+                          r"|(?<![\w.])upload\w*\s*[\[(]|:\s*DeviceBuffer\[")
 _ARGUMENT = re.compile(r"\s*(?:\w+\s*=\s*)?([A-Za-z_]\w*)\s*")
 
 
@@ -669,16 +671,12 @@ _HANDED = re.compile(r"(?<![\w.])([A-Za-z_]\w*)(?:\[[^\]\[]*\])?\.unsafe_ptr\(\)
                      r"|(?<![\w.])([A-Za-z_]\w*)\.enqueue_copy_(?:to|from)\s*\(")
 #: the host side of a queued copy is freed the same way: a pinned host buffer, a list (of words or of buffers)
 _HOST_DECL = re.compile(r"\benqueue_create_host_buffer\b|\bList\[|=\s*\[")
-#: the check programs, by path: their direct rows are not judged (docstring)
-_CHECK_PROGRAM = re.compile(r"(?:^|/)[^/]*(?:check|probe)[^/]*(?:/|$)|(?:^|/)experiments/|_main\.mojo$")
 
 
 def _direct_findings(path, fname, fn):
-    """RULE `queued-buffer`, the direct form (lane w697c): a local buffer whose LAST naming is the statement that queues
-    work over it, before the function's next `synchronize()`. `owner_life` gives a naming in a loop the loop's end and
-    leaves a moved buffer (`held.append(x^)`) to its new owner."""
-    if _CHECK_PROGRAM.search(path):
-        return []
+    """RULE `queued-buffer`, the direct form (lane w697c; the check programs too since lane w697e): a local buffer whose
+    LAST naming is the statement that queues work over it, before the function's next `synchronize()`. `owner_life`
+    gives a naming in a loop the loop's end and leaves a moved buffer (`held.append(x^)`) to its new owner."""
     queued = {s for s, _e in fn.stmts if _QUEUES.search(fn.text[s])}
     syncs = [s for s, _e in fn.stmts if "synchronize()" in fn.text[s]]
     if not queued or not syncs:
@@ -724,6 +722,18 @@ _LEN_OF = re.compile(r"(?<!\w)len\(\s*[A-Za-z_][\w.]*\s*\)")
 _REACHES = r"(?<![\w.])(?:%s)\s*\.\s*(?:unsafe_ptr\(\)(?!\s*(?:\[|\.\s*(?:unsafe_load|load)\b))|create_sub_buffer\b)"
 
 
+#: lane w697e: the methods of the standard containers, strings, pointers and atomics. `rows.append(h[i])` after a wait is
+#: a List's append, not the `append` of the repository's struct that launches (OobForestStore's takes the context first:
+#: `store.append[T](ctx, ..)`, still read as that one): such a call never stands for queued work (the w697d run read
+#: every read-back loop of that form as a launch: most of its 128 findings)
+STD_METHODS = frozenset((
+    "append", "extend", "insert", "pop", "popitem", "clear", "reserve", "resize", "shrink", "copy", "get", "setdefault",
+    "find", "index", "count", "keys", "values", "items", "join", "split", "strip", "replace", "format", "write", "load",
+    "store", "unsafe_load", "unsafe_store", "unsafe_ptr", "unsafe_offset", "unsafe_get", "unsafe_set", "offset", "value",
+    "take", "add", "update", "remove", "swap", "reverse", "min", "max", "cast", "bitcast", "size", "byte_length"))
+_HANDS_CONTEXT = re.compile(r"\s*(?:\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\]\s*)?\(\s*(?:\w+\.)*\w*ctx\b")
+
+
 def _function_name(name):
     """A function's name, not a struct's (`_upload`, `gemm_nt`; not `_TsShard`, `EighTail`)."""
     return name.lstrip("_")[:1].islower()
@@ -731,7 +741,8 @@ def _function_name(name):
 
 def _calls(stmt):
     """The calls of a statement, leftmost (last to run) first: (kind, name, whether the statement names a context);
-    kind "" a bare name, "self" a method of the function's own struct, "." another value's method."""
+    kind "" a bare name, "self" a method of the function's own struct, "." another value's method, "std" another
+    value's method of a standard name (STD_METHODS) that is not handed a context."""
     ctx, out = bool(re.search(r"(?<!\w)ctx\b", stmt)), []
     for m in _CALL.finditer(stmt):
         name, before = m.group(1), stmt[:m.start()].rstrip()
@@ -741,6 +752,8 @@ def _calls(stmt):
         if before.endswith("."):
             owner = re.search(r"([A-Za-z_]\w*)\s*\.$", before)
             kind = "self" if owner and owner.group(1) in ("self", "Self") else "."
+            if kind == "." and name in STD_METHODS and not _HANDS_CONTEXT.match(stmt, m.end()):
+                kind = "std"
         out.append((kind, name, ctx))
     return tuple(out)
 
@@ -763,6 +776,81 @@ def _tail(events):
         if ev:
             calls.extend(ev)
     return tuple(calls), None
+
+
+def _pipelined(fn, lines, order, events):
+    """The events as a caller sees them at the function's return: the launches below a wait and a `break` of one loop are
+    left out (lane w697e). The stage pipelines (core/staged_download.mojo `_download_f32_into`, core/transfer.mojo
+    `transfer_download_i32_into`) wait, copy out, leave by `break` and only then queue the next chunk, which the next
+    turn's wait covers: such a function waits before it returns."""
+    waits = [s for s, ev in zip(order, events) if ev == "W"]
+    if not waits:
+        return events
+    out = list(events)
+    for i, s in enumerate(order):
+        if out[i] and out[i] != "W":
+            for ls, le in fn.loops:
+                if ls < s <= le and any(ls < w < s for w in waits) and any(
+                        re.match(r"\s*break\b", lines[k]) for k in range(ls, s)):
+                    out[i] = None
+                    break
+    return out
+
+
+def _maker(decl):
+    """The bare call a `var x = name[..](..)` declaration is the answer of, `(kind, name, ctx)`, or None."""
+    m = _ASSIGN.match(decl)
+    if not m:
+        return None
+    rhs = m.group(3)
+    head = _CALL.match(rhs, len(rhs) - len(rhs.lstrip()))
+    if not head or head.group(1) in KEYWORDS or head.group(1) in SCALAR_CALLS or head.group(1) in ("List", "Optional"):
+        return None
+    at = head.end()
+    while at < len(rhs) and (rhs[at].isspace() or rhs[at] == "["):  # its parameters
+        at = names._match_close(rhs, at) + 1 if rhs[at] == "[" else at + 1
+    after = rhs[names._match_close(rhs, at) + 1:].strip()
+    if after and not re.match(r"if\b", after):
+        return None  # a field, an element or a method's answer of what the call made
+    return "", head.group(1), bool(re.search(r"(?<!\w)ctx\b", rhs))
+
+
+#: a device buffer made in a body
+_CREATES = re.compile(r"\benqueue_create_buffer\b|\bpool_take\b")
+
+
+def _makes(fn, lo, is_constructor):
+    """What `_Program.makes` reads of a definition: (whether its body creates a device buffer it can hand out, the bare
+    calls that may). A constructor hands out what it creates; a function only when its answer's type is a DeviceBuffer
+    (all its calls count) or a struct it constructs (that call counts)."""
+    body = "\n".join(fn.text[s] for s, _e in fn.stmts if s > lo)
+    creates = bool(_CREATES.search(body))
+    if is_constructor:
+        return creates, ()
+    answer = re.search(r"->(.*)$", fn.text[lo], re.S)
+    if not answer:
+        return False, ()
+    types = set(re.findall(r"[A-Za-z_]\w*", answer.group(1)))
+    called = {name for s, _e in fn.stmts if s > lo for kind, name, _ctx in _calls(fn.text[s]) if kind == ""}
+    if "DeviceBuffer" in types:
+        return creates, tuple(sorted(c for c in called if c not in KEYWORDS and c not in SCALAR_CALLS))
+    return False, tuple(sorted(called & {t for t in types if t.lstrip("_")[:1].isupper()}))
+
+
+def _local_holder(fn, stmt, name):
+    """The local a statement that hands the buffer `name` on (`_handed_on`) puts it in: `held.append(x^)`,
+    `var s = Shard(x^, ..)`, `s.f = x^`; None when it goes anywhere else (an argument, a field of self, a pointee, the
+    answer, a call that consumes it)."""
+    n = re.escape(name)
+    m = re.match(r"\s*([A-Za-z_]\w*)((?:\.\w+|\[[^\]]+\])*)\.(?:append|insert)\s*\(", stmt)
+    if m:
+        return m.group(1) if m.group(1) in fn.owners else None
+    m = _ASSIGN.match(stmt)
+    if not m or m.group(1) == "_" or m.group(1) not in fn.owners or m.group(2).startswith("[]"):
+        return None
+    kept = re.fullmatch(r"\s*" + n + r"\s*(?:\^|\.copy\(\s*\))?\s*", m.group(3)) or re.match(
+        r"\s*(?:\[|_?[A-Z]\w*\s*[\[(])", m.group(3))
+    return m.group(1) if kept and m.group(1) != name else None
 
 
 def _handed_on(stmt, name):
@@ -796,9 +884,28 @@ def _reach(fn, owner, helper_calls):
     return names_of
 
 
+def _kept_by(fn, order, owner):
+    """`owner` and the locals of the function it is moved into (a list, a struct), to a fixed point; None when it, or a
+    local that holds it, leaves the function (lane w697e)."""
+    kept, todo = {owner}, [(owner, fn.owners[owner])]
+    while todo:
+        name, since = todo.pop()
+        for s in order:
+            if s <= since or not _handed_on(fn.text[s], name):
+                continue
+            holder = _local_holder(fn, fn.text[s], name)
+            if holder is None:
+                return None
+            if holder not in kept:
+                kept.add(holder)
+                todo.append((holder, s))
+    return kept
+
+
 def summarize(path, text):
-    """One file's part of `release-no-wait`: its imports, its functions' tails, and the local device buffers no other
-    owner takes, each with the statements that name it and its function's events."""
+    """One file's part of `release-no-wait`: its imports, its functions' tails, and the local device buffers no owner
+    outside the function takes, each with the call that made it (when its declaration does not say it is a buffer), the
+    statements that name it and its function's events."""
     code = names.strip(names._join_continued(text))
     lines = code.split("\n")
     depths = names._line_depths(code, len(lines))
@@ -809,7 +916,6 @@ def summarize(path, text):
             if words:
                 imports[words[-1]] = (m.group(1), words[0])
     helper_calls = _pointer_helper_calls(code)
-    judged = not _CHECK_PROGRAM.search(path)
     struct = None
     structs = [(i, _indent(t), _STRUCT.match(t).group(2)) for i, t in enumerate(lines) if _STRUCT.match(t)]
     for fname, lo, hi in _functions(lines, depths):
@@ -820,15 +926,16 @@ def summarize(path, text):
         if fname == "__init__":  # a constructor is called by its struct's name
             struct = next((n for i, ind, n in reversed(structs) if i < lo and ind < _indent(lines[lo])), None)
             key = struct or fname
-        defs.setdefault(key, []).append(_tail(events))
-        if not judged:
-            continue
+        defs.setdefault(key, []).append(_tail(_pipelined(fn, lines, order, events))
+                                        + (_makes(fn, lo, key != fname),))
         for owner, at in fn.owners.items():
-            if not _DEVICE_DECL.search(fn.text[at]):
+            maker = None if _DEVICE_DECL.search(fn.text[at]) else _maker(fn.text[at])
+            if maker is None and not _DEVICE_DECL.search(fn.text[at]):
                 continue
-            if any(_handed_on(fn.text[s], owner) for s in order if s > at):
+            kept = _kept_by(fn, order, owner)
+            if kept is None:
                 continue
-            reach = _reach(fn, owner, helper_calls)
+            reach = set().union(*(_reach(fn, name, helper_calls) for name in kept))
             handed = []
             for i, s in enumerate(order):
                 if s <= at or not events[i] or events[i] == "W":
@@ -842,7 +949,7 @@ def summarize(path, text):
                                                                   for k in range(ls, s)))]
                     handed.append((i, s + 1, tops))
             if handed:
-                candidates.append((fname, owner, handed, events))
+                candidates.append((fname, owner, maker, handed, events))
     return path, imports, defs, candidates
 
 
@@ -857,12 +964,12 @@ class _Program:
             for name in defs:
                 self.anywhere.setdefault(name, []).append((path, name))
         self.state = {(p, n): "N" for p, (_i, defs) in self.files.items() for n in defs}
-        self.resolved = {}
+        self.resolved, self.making = {}, {}
         for _round in range(40):  # to a fixed point; the bound only stops a cycle of mutual calls that flips
             changed = False
             for path, (_imports, defs) in self.files.items():
                 for name, tails in defs.items():
-                    new = _merged(self._returned(path, calls, last) for calls, last in tails)
+                    new = _merged(self._returned(path, calls, last) for calls, last, _made in tails)
                     if new != self.state[(path, name)]:
                         self.state[(path, name)] = new
                         changed = True
@@ -884,7 +991,7 @@ class _Program:
     def _resolve(self, path, kind, name):
         """The definitions a call may reach, or None (a bare name no file defines: a function parameter's)."""
         here = self.files[path]
-        if kind != "." and name in here[1]:
+        if kind in ("", "self") and name in here[1]:
             return [(path, name)]
         if kind:
             return self.anywhere.get(name, [])
@@ -900,15 +1007,33 @@ class _Program:
                 return [(path, name)]
         return None
 
-    def of(self, path, call):
-        kind, name, ctx = call
+    def _targets(self, path, kind, name):
         at = (path, kind, name)
         if at not in self.resolved:
             self.resolved[at] = self._resolve(path, kind, name)
-        targets = self.resolved[at]
+        return self.resolved[at]
+
+    def of(self, path, call):
+        kind, name, ctx = call
+        targets = self._targets(path, kind, name)
         if targets is None:  # unknown: silent when it is handed a context (it may wait)
             return "W" if ctx and _function_name(name) else "N"
-        return _merged(self.state[t] for t in targets)
+        state = _merged(self.state[t] for t in targets)
+        return "N" if kind == "std" and state == "Q" else state
+
+    def makes(self, path, call):
+        """Whether a bare call answers a value that owns a device buffer its callee created: a constructor that creates
+        one, a function that answers a DeviceBuffer (or a struct such a constructor makes) it created, itself or through
+        the calls it makes."""
+        return any(self._hands_out(t) for t in self._targets(path, call[0], call[1]) or ())
+
+    def _hands_out(self, target):
+        if target not in self.making:
+            self.making[target] = False  # a cycle of calls creates nothing
+            path, name = target
+            self.making[target] = any(creates or any(self.makes(path, ("", c)) for c in calls)
+                                      for _calls_, _last, (creates, calls) in self.files[path][1][name])
+        return self.making[target]
 
 
 def _merged(states):
@@ -921,7 +1046,9 @@ def release_findings(summaries):
     """RULE `release-no-wait` over the summaries: a buffer still in queued work after the function's last wait."""
     program, out = _Program(summaries), []
     for path, _imports, _defs, candidates in summaries:
-        for fname, owner, handed, events in candidates:
+        for fname, owner, maker, handed, events in candidates:
+            if maker is not None and not program.makes(path, maker):
+                continue
             waits = [i for i, ev in enumerate(events)
                      if ev == "W" or (isinstance(ev, tuple) and any(program.of(path, c) == "W" for c in ev))]
             for i, line, tops in reversed(handed):
