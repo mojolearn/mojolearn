@@ -171,9 +171,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `return_cov`) and `sample_y` of an unfitted regressor, for `n_targets` targets. They raised an error.
 - **`GaussianProcessClassifier.log_marginal_likelihood(theta, eval_gradient=True)`** gives the Laplace likelihood at any
   hyperparameters and, for two classes, its gradient; its `kernel_` now names the free hyperparameters (`theta`,
-  `bounds`). For both Gaussian processes the method returns one number without `eval_gradient=True`.
+  `bounds`). For both Gaussian processes the method returns one number without `eval_gradient=True`, and
+  `clone_kernel=False` moves `kernel_` to theta for the predictions after it, as in scikit-learn (it was ignored).
+- **`GaussianProcessRegressor` fits a `y` of several targets**, one per column: one kernel and one factorization,
+  `alpha_` and every prediction with a target axis, `normalize_y` per target and the likelihood summed over them.
 - **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
-  solution, as scikit-learn does; nothing is kept from an earlier `fit`. A saved model keeps the setting.
+  solution, and each `log_marginal_likelihood(theta)` from the last one's, as scikit-learn does; nothing is kept from
+  an earlier `fit`. A saved model keeps the setting and the last solution.
 - **`QuantileRegressor` takes `solver_options`** by the names scikit-learn passes to SciPy's HiGHS solvers: 'maxiter'
   caps the solver's iterations, the three tolerances set its stopping tolerance (the smallest given), 'presolve' and
   `disp=False` change nothing; 'time_limit', `disp=True` and any other name are refused in words.

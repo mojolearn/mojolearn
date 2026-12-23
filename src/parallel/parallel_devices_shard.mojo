@@ -78,8 +78,8 @@ comptime _ARIMA_PARAMS = MEMBER_BLOCK_FAMILY + 2
 #: the five model arrays and the scalars of a forest's export, in index order (core/forest_member_run.mojo)
 comptime _FOREST_MODEL_BLOCKS = 6
 #: GaussianProcessClassifier's per-binary-fit blocks by index (gaussian_process/gp_member.mojo CLASSIFIER BLOCKS):
-#: bits 2, 3, 4, 5 and 8
-comptime _GPC_PER_FIT_BLOCKS = 316
+#: bits 2, 3, 4, 5, 8, 9 and 10 (9 the kept modes and 10 the fits' own kernels: 0 rows a range after a fit, lane w708a)
+comptime _GPC_PER_FIT_BLOCKS = 1852
 
 
 # ------------------------------------------------------------ the shared reads

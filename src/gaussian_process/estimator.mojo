@@ -380,7 +380,9 @@ def gp_validate_data(
 
 
 def gp_validate_targets(y: List[Float32], n_train: Int) raises:
-    """`y` is ONE target, `n_train` finite floats. DEVIATION 1763."""
+    """`y` holds `n_train` finite floats (of T targets, the caller gives
+    rows x T; `gpr_fit_host` itself fits one, several take
+    gpr_resident.mojo `gpr_fit_ptr_device`)."""
     if len(y) != n_train:
         raise Error(
             "gpr_fit_host: y holds "

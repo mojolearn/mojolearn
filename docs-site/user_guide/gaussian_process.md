@@ -32,6 +32,15 @@ print(gp.kernel_)
 
 `kernel_` holds the fitted kernel, and `log_marginal_likelihood()` scores a set of kernel parameters.
 
+`y` may hold several targets, one per column. They share the kernel and its factorization, so the fit costs little more
+than one target's; `predict` returns one column per target, and `normalize_y=True` scales each column by itself:
+
+```python
+Y = np.stack([y, np.cos(X.sum(axis=1))], axis=1).astype(np.float32)
+two = mojolearn.GaussianProcessRegressor(kernel, normalize_y=True).fit(X, Y)
+mean, std = two.predict(X[:5], return_std=True)  # each (5, 2)
+```
+
 Before `fit`, `predict` and `sample_y` answer the prior that the kernel describes, for `n_targets` targets. Drawing
 from it shows what kind of function a kernel expects.
 
