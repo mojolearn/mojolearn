@@ -5545,8 +5545,8 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 		ip = unsafe.Pointer(unsafe.SliceData(integers))
 	}
 	err = m.do("get_param_items", func() C.int64_t {
-		return C.mojolearn_estimator_get_param_items(state, ckey, (*C.double)(np), C.int64_t(len(numbers)),
-			(*C.int64_t)(ip), C.int64_t(len(integers)), bytesPtr(text), -C.int64_t(len(text)), &n, &textLength)
+		return C.mojolearn_estimator_get_param_items(state, ckey, 0, (*C.double)(np), C.int64_t(len(numbers)),
+			(*C.int64_t)(ip), C.int64_t(len(integers)), bytesPtr(text), C.int64_t(len(text)), &n, &textLength)
 	})
 	if err != nil {
 		return nil, err
@@ -5554,12 +5554,8 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 	var words []string
 	if textLength > 0 || (kind == C.MOJOLEARN_VALUE_TEXTS && n > 0) {
 		// a TEXTS value of n items is n texts even when they are all empty (no bytes: one empty text per item)
-		// (the NEGATED cap: a list's texts and names each ended by its NUL; a dict's keys as the core joins them)
-		sep := "\x00"
-		if kind == C.MOJOLEARN_VALUE_DICT {
-			sep = "\x1f"
-		}
-		words = strings.Split(string(text[:textLength]), sep)
+		// (each text, name and key ended by its NUL)
+		words = strings.Split(string(text[:textLength]), "\x00")
 	}
 	switch kind {
 	case C.MOJOLEARN_VALUE_NUMBERS, C.MOJOLEARN_VALUE_ARRAY:

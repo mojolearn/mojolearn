@@ -2375,18 +2375,12 @@ public:
                 out.emplace_back(text_, static_cast<std::size_t>(o[k]), static_cast<std::size_t>(o[k + 1] - o[k]));
             return out;
         }
-        // a TEXTS value's items and a list of estimators' names are NUL-ended; a dict's keys as the core joined them
-        const bool ended = kind_ == MOJOLEARN_VALUE_TEXTS || kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST;
-        const char sep = ended ? '\0' : '\x1f';
-        if (!has_text_ || (!ended && text_.empty())) return out;
-        std::size_t start = 0;
-        while (start <= text_.size()) {
-            std::size_t end = text_.find(sep, start);
-            if (end == std::string::npos) end = text_.size();
-            if (ended && end == text_.size()) break;  // past the last NUL
-            out.emplace_back(text_, start, end - start);
-            start = end + 1;
-        }
+        // each ended by its NUL, back to back
+        if (!has_text_ || (kind_ != MOJOLEARN_VALUE_TEXTS && kind_ != MOJOLEARN_VALUE_ESTIMATOR_LIST &&
+                           kind_ != MOJOLEARN_VALUE_DICT))
+            return out;
+        for (std::size_t start = 0, end; (end = text_.find('\0', start)) != std::string::npos; start = end + 1)
+            out.emplace_back(text_, start, end - start);  // small-loop(the value's texts)
         return out;
     }
 
@@ -2617,6 +2611,17 @@ public:
             // travels as a TREE of one TEXT leaf with its length instead, held by this pack for the call; the core
             // takes it where it can (a tokenizer's text) and refuses it in its own words elsewhere
             held_.push_back(std::make_shared<const Value>(Value::text_leaf(v.text_)));
+            add(key, *held_.back());
+            return;
+        }
+        if (v.kind_ == MOJOLEARN_VALUE_DICT && v.has_text_) {
+            // a dict of text keys as get_param answered it (its keys NUL-ended): sent as `Value::dict` sends one
+            const std::vector<std::string> names = v.items();
+            std::vector<std::pair<std::string, double>> entries;
+            entries.reserve(names.size());
+            for (std::size_t k = 0; k < names.size() && k < v.numbers_.size(); ++k)  // small-loop(the dict's entries)
+                entries.emplace_back(names[k], v.numbers_[k]);
+            held_.push_back(std::make_shared<const Value>(Value::dict(entries)));
             add(key, *held_.back());
             return;
         }
@@ -5361,12 +5366,10 @@ private:
         std::vector<std::int64_t> integers(static_cast<std::size_t>(n_integers < 0 ? 0 : n_integers));
         std::string texts(texts_length > 0 ? static_cast<std::size_t>(texts_length) + 1 : 0, '\0');
         detail::check(mojolearn_estimator_get_param_items(
-                          state_, key, numbers.empty() ? nullptr : numbers.data(),
+                          state_, key, 0, numbers.empty() ? nullptr : numbers.data(),
                           static_cast<std::int64_t>(numbers.size()), integers.empty() ? nullptr : integers.data(),
                           static_cast<std::int64_t>(integers.size()), texts.empty() ? nullptr : &texts[0],
-                          // (a NEGATED cap: a TEXTS value's items, an ESTIMATOR_LIST's names each NUL-ended, the form
-                          // this Value holds them in)
-                          -static_cast<std::int64_t>(texts.size()), &count, &texts_length),
+                          static_cast<std::int64_t>(texts.size()), &count, &texts_length),
                       "estimator_get_param_items");
         v.integer_ = count;
         if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
@@ -5384,9 +5387,7 @@ private:
             // them turned into NULs here, one inside an item too); one empty item has no byte to size: its NUL
             v.text_ = texts.empty() && count > 0 ? std::string(1, '\0') : std::move(texts);
             v.has_text_ = true;
-        } else if (!texts.empty()) {
-            // (a DICT's keys without their one NUL; a list's names keep the last name's)
-            if (v.kind_ != MOJOLEARN_VALUE_ESTIMATOR_LIST) texts.resize(static_cast<std::size_t>(texts_length));
+        } else if (!texts.empty()) {  // (a DICT's keys, a list's names: the same form)
             v.text_ = std::move(texts);
             v.has_text_ = true;
         }

@@ -4349,8 +4349,8 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
                 why = ml_fail("out of memory");
                 goto done;
             }
-            rc = ml_estimator_get_param_items(e->state, k, nnum ? nums : NULL, nnum, nint ? ints : NULL, nint, tb,
-                                              -(tl + 1), &count, &tl);
+            rc = ml_estimator_get_param_items(e->state, k, 0, nnum ? nums : NULL, nnum, nint ? ints : NULL, nint, tb,
+                                              tl + 1, &count, &tl);
             if (rc != 0) {
                 why = ml_core_text("mojolearn_estimator_get_param_items", rc);
             } else if (kk == MOJOLEARN_VALUE_NUMBERS) {
@@ -4395,7 +4395,7 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
                 for (int64_t j = 0; j < count; j++) a = lean_array_push(a, lean_box_uint64((uint64_t)ints[j]));
                 v = ml_v_obj(V_INTEGERS, a);
             } else {
-                /* TEXTS: its `count` items each ended by its NUL (the NEGATED cap) */
+                /* TEXTS: its `count` items each ended by its NUL */
                 v = ml_v_obj(V_TEXTS, count > 0 ? ml_texts_of(tb, tl + 1) : ml_empty_array());
             }
             free(nums);

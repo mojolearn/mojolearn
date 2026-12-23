@@ -6170,18 +6170,13 @@ impl Estimator {
                 // SAFETY: each buffer holds the cap passed beside it (NULL with cap 0 where the kind has no such part);
                 // "a buffer too short for its part is refused before anything is written into any".
                 unsafe {
-                    // (a NEGATED text cap: a list's texts and names each ended by its NUL)
-                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), np, nw, ip, iw, tp, -tw, &mut count, ptr::null_mut())
+                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), 0, np, nw, ip, iw, tp, tw, &mut count, ptr::null_mut())
                 }
             });
             check("estimator_get_param_items", rc)?;
         }
         let n = whole(count, "a value's item count")?;
-        // a dict's keys as the core joins them, a list's texts and names each ended by its NUL (`n` of them)
-        let split = |bytes: &[u8]| -> Result<Vec<String>> {
-            let text = text_until_nul(bytes, "mojolearn_estimator_get_param_items")?;
-            Ok(if text.is_empty() && n == 0 { Vec::new() } else { text.split('\u{1f}').map(str::to_owned).collect() })
-        };
+        // a dict's keys, a list's texts and names: each ended by its NUL (`n` of them)
         let ended = |bytes: &[u8]| -> Vec<String> {
             bytes.split(|&b| b == 0).take(n).map(|t| String::from_utf8_lossy(t).into_owned()).collect()
         };
@@ -6191,7 +6186,7 @@ impl Estimator {
             sys::MOJOLEARN_VALUE_ARRAY => ParamValue::Array { data: numbers, cols },
             sys::MOJOLEARN_VALUE_INTEGERS => ParamValue::Integers { data: integers, cols },
             sys::MOJOLEARN_VALUE_TEXTS => ParamValue::Texts(ended(&texts)),
-            sys::MOJOLEARN_VALUE_DICT if text_keys => ParamValue::Dict(Dict::Text(split(&texts)?.into_iter().zip(numbers).collect())),
+            sys::MOJOLEARN_VALUE_DICT if text_keys => ParamValue::Dict(Dict::Text(ended(&texts).into_iter().zip(numbers).collect())),
             sys::MOJOLEARN_VALUE_DICT => {
                 let (keys, values) = numbers.split_at(n.min(numbers.len()));
                 ParamValue::Dict(Dict::Numbers(keys.iter().copied().zip(values.iter().copied()).collect()))
@@ -6357,13 +6352,6 @@ impl SavedState {
     }
 }
 
-
-/// The NUL-terminated text a call wrote into `buf`; a buffer with no NUL is refused, never read past.
-fn text_until_nul(buf: &[u8], call: &str) -> Result<String> {
-    CStr::from_bytes_until_nul(buf)
-        .map(|c| c.to_string_lossy().into_owned())
-        .map_err(|_| Error::adapter("RuntimeError", format!("mojolearn core: {call} wrote a text with no NUL")))
-}
 
 /// The node texts of a nested value's answer (mojolearn_estimator_get_param_tree: each followed by a NUL byte), as the
 /// core wrote them: a TEXT node's is valid UTF-8 (the core's rule for text answers) and is decoded strictly by

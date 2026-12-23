@@ -4272,7 +4272,7 @@ static void cmd_get_param(ML_ARGS) {
     }
     int64_t cols = (int64_t)number;  /* ABI 11: an ARRAY's / a matrix INTEGERS value's column count, 0 a vector */
     if (kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_INTEGERS) {
-        /* lane adopt-r-matlab (core-forms B6: get_param_items' NEGATED cap asks a matrix value COLUMN-MAJOR): the part
+        /* lane adopt-r-matlab (core-forms B6: get_param_items answers a matrix value COLUMN-MAJOR when asked): the part
          * written by the core straight into the MATLAB matrix, the numbers (an ARRAY) or the exact int64 words (INTEGERS).
          * (Deleted: their read into scratch and ml_reorder of them.) */
         int ints_kind = kind != MOJOLEARN_VALUE_ARRAY;
@@ -4281,21 +4281,22 @@ static void cmd_get_param(ML_ARGS) {
         plhs[0] = ml_matrix(ext[0], ext[1], ints_kind ? mxINT64_CLASS : mxDOUBLE_CLASS);
         void *dst = n > 0 ? mxGetData(plhs[0]) : NULL;
         ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(
-            state, key, ints_kind ? NULL : (double *)dst, ints_kind ? 0 : -n, ints_kind ? (int64_t *)dst : NULL,
-            ints_kind ? -n : 0, NULL, 0, &count, NULL));
+            state, key, MOJOLEARN_LAYOUT_COLUMN_MAJOR, ints_kind ? NULL : (double *)dst, ints_kind ? 0 : n,
+            ints_kind ? (int64_t *)dst : NULL, ints_kind ? n : 0, NULL, 0, &count, NULL));
         return;
     }
     if (kind == MOJOLEARN_VALUE_DATETIMES) {
         /* ABI 15 (lane forms-b): the date-times in MATLAB's tick, converted by the core (mojolearn_estimator_get_param_times,
          * unit ns 10 from 1970-01-01: the tick +mojolearn/Model.m `param_value` wraps as a datetime, NaT INT64_MIN),
          * as {ml_datetime_ns: an int64 column, or a matrix of the value's columns}, written by the core straight into
-         * the MATLAB matrix (a NEGATED cap: column-major; lane w712, deleted: two reads into scratch and ml_reorder) */
+         * the MATLAB matrix, column-major (lane w712, deleted: two reads into scratch and ml_reorder) */
         int64_t got = 0;
         ML_CHECK("estimator_get_param_times", ml_estimator_get_param_times(state, key, 10, 1, 0, NULL, 0, &got));
         mxArray *ticks = ml_matrix(cols > 0 ? got / cols : got, cols > 0 ? cols : 1, mxINT64_CLASS);
         if (got > 0) {
             ML_CHECK("estimator_get_param_times",
-                     ml_estimator_get_param_times(state, key, 10, 1, 0, (int64_t *)mxGetData(ticks), -got, NULL));
+                     ml_estimator_get_param_times(state, key, 10, 1, MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+                                                  (int64_t *)mxGetData(ticks), got, NULL));
         }
         static const char *tf[] = {"ml_datetime_ns"};
         plhs[0] = mxCreateStructMatrix(1, 1, 1, tf);
@@ -4306,16 +4307,16 @@ static void cmd_get_param(ML_ARGS) {
     int64_t *ints = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(n_ints > 0 ? n_ints : 1));
     char *tbuf = (char *)mxMalloc((size_t)tlen + 1);
     tbuf[0] = '\0';
-    ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(state, key, n_numbers > 0 ? nums : NULL,
+    ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(state, key, 0, n_numbers > 0 ? nums : NULL,
                                                                        n_numbers, n_ints > 0 ? ints : NULL, n_ints,
-                                                                       tbuf, -(tlen + 1), &count, &tlen));
+                                                                       tbuf, tlen + 1, &count, &tlen));
     if (kind == MOJOLEARN_VALUE_NUMBERS) {
         plhs[0] = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
         if (count) memcpy(mxGetPr(plhs[0]), nums, (size_t)count * sizeof(double));
         return;
     }
     if (kind == MOJOLEARN_VALUE_TEXTS) {
-        plhs[0] = ml_split(tbuf, count > 0 ? tlen + 1 : 0);  /* (each item ended by its NUL: the NEGATED cap) */
+        plhs[0] = ml_split(tbuf, count > 0 ? tlen + 1 : 0);  /* (each item ended by its NUL) */
         return;
     }
     if (kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {

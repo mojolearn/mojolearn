@@ -2684,9 +2684,9 @@ struct Member(Movable):
         var ints = List[Int64](length=max(n_ints, 1), fill=Int64(0))
         var names = List[UInt8](length=n_texts + 1, fill=0)
         capi_check(mojolearn_estimator_get_param_items(
-            self.handle, Int(k.unsafe_ptr()), Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
+            self.handle, Int(k.unsafe_ptr()), 0, Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
             Int(ints.unsafe_ptr()) if n_ints > 0 else 0, n_ints,
-            Int(names.unsafe_ptr()), -(n_texts + 1),  # (a NEGATED cap: a list's texts and names each ended by its NUL)
+            Int(names.unsafe_ptr()), n_texts + 1,  # (a list's texts and names each ended by its NUL)
             p, p + 8))
         _ = len(k)
         var count = Int(parts[0])

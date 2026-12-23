@@ -3489,11 +3489,12 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     _serially(m) do
         GC.@preserve nums ints _check("estimator_get_param_items",
             ccall(_fp_estimator_get_param_items[], Int64,
-                  (Int64, Cstring, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
-                  h, k, isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums), -length(nums),
-                  isempty(ints) ? Ptr{Int64}(C_NULL) : pointer(ints), -length(ints), Ptr{UInt8}(C_NULL), 0, n, tlen))
+                  (Int64, Cstring, Int64, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64},
+                   Ptr{Int64}),
+                  h, k, _LAYOUT_COLUMN_MAJOR, isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums), length(nums),
+                  isempty(ints) ? Ptr{Int64}(C_NULL) : pointer(ints), length(ints), Ptr{UInt8}(C_NULL), 0, n, tlen))
     end
-    # (NEGATED caps: a matrix value is written column-major by the core; lane w712, deleted: permutedims of it here)
+    # (a matrix value is written column-major by the core; lane w712, deleted: permutedims of it here)
     if kind == _VALUE.integers
         return cols > 0 ? reshape(ints, :, cols) : ints
     elseif kind == _VALUE.array
@@ -3503,16 +3504,17 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     return container[] == 1 ? Tuple(nums) : nums
 end
 
-# A list of texts, `len` bytes with the marks between them, each ended by its NUL as the core writes them for a NEGATED
-# cap (lane w712; was split at the unit separator, which a text may hold). One call.
+# A list of texts, `len` bytes without the last NUL, each ended by its NUL as the core writes them (lane w712; was split
+# at the unit separator, which a text may hold). One call.
 function _param_texts(@nospecialize(m::Estimator), h::Int64, k::String, len::Int64)
     buf = Vector{UInt8}(undef, len + 1)
     n, tlen = Ref{Int64}(0), Ref{Int64}(0)
     _serially(m) do
         GC.@preserve buf _check("estimator_get_param_items",
             ccall(_fp_estimator_get_param_items[], Int64,
-                  (Int64, Cstring, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
-                  h, k, Ptr{Float64}(C_NULL), 0, Ptr{Int64}(C_NULL), 0, pointer(buf), -length(buf), n, tlen))
+                  (Int64, Cstring, Int64, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64},
+                   Ptr{Int64}),
+                  h, k, 0, Ptr{Float64}(C_NULL), 0, Ptr{Int64}(C_NULL), 0, pointer(buf), length(buf), n, tlen))
     end
     return n[] == 0 ? String[] : _split_texts(buf)
 end
@@ -3528,11 +3530,11 @@ function _param_times(@nospecialize(m::Estimator),h::Int64, k::String, cols::Int
         GC.@preserve ticks _check("estimator_get_param_times",
             ccall(_fp_estimator_get_param_times[], Int64,
                   (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
-                  h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
-                  isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), -length(ticks), Ptr{Int64}(C_NULL)))
+                  h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE | _LAYOUT_COLUMN_MAJOR,
+                  isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
     end
     dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
-    return cols > 0 ? reshape(dts, :, cols) : dts   # (a NEGATED cap: written column-major by the core; lane w712)
+    return cols > 0 ? reshape(dts, :, cols) : dts   # (written column-major by the core; lane w712)
 end
 
 # ---- a NESTED parameter value read back (lane thin8-g2, core8 g2 #6: mojolearn_estimator_get_param_tree)
