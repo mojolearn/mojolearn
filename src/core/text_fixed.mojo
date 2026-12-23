@@ -76,9 +76,15 @@ def text_fixed_open(desc: Int, what: String) raises -> TextFixed:
     if itemsize < 0 or (wide and itemsize % 4 != 0) or (count > 0 and itemsize > 0 and base == 0):
         raise Error("ValueError: " + what + " is a fixed-width text array of " + String(itemsize)
             + "-byte cells at address " + String(base))
-    # (the last cell's offset and the bytes to write cannot wrap; the cells are then read freely)
-    _ = checked_mul(count, stride if stride >= 0 else -stride, "a fixed-width text array's offsets")
+    # THE BOUND of every read below: cell k < count is the `itemsize` bytes at base + k * stride, an array of any step, a
+    # reversed one's negative included. The last cell's offset, its address and the bytes to write cannot wrap; the
+    # cells are then read freely
+    var reach = checked_mul(count, stride if stride >= 0 else -stride, "a fixed-width text array's offsets")
     _ = checked_mul(count, itemsize + 1, "a fixed-width text array's bytes")
+    if count > 0 and itemsize > 0 and (base < 0 or (stride < 0 and reach + stride > base)
+                                       or (stride >= 0 and reach > Int.MAX - itemsize - base)):
+        raise Error("ValueError: " + what + " is a fixed-width text array of " + String(count) + " cells "
+            + String(stride) + " bytes apart from address " + String(base) + ", which leaves the address space")
     return TextFixed(base, itemsize, stride, count, wide, wide and (flags & TEXT_FIXED_SWAPPED) != 0)
 
 
@@ -193,23 +199,21 @@ def _measure(f: TextFixed, terminated: Bool, tasks: Int, chunk: Int, mut starts:
 def _write(f: TextFixed, terminated: Bool, tasks: Int, chunk: Int, starts: List[Int], dst: Int, offsets: Int,
            what: String) raises:
     var bads = List[Int](length=tasks, fill=-1)
-    var sp = _TF_IntP(unsafe_from_address=Int(starts.unsafe_ptr()))
     var bp = _TF_IntP(unsafe_from_address=Int(bads.unsafe_ptr()))
 
-    def write(t: Int) {imm f, imm terminated, imm chunk, imm sp, imm bp, imm dst, imm offsets}:
+    def write(t: Int) {imm f, imm terminated, imm chunk, imm starts, imm bp, imm dst, imm offsets}:
         var lo = min(t * chunk, f.count)
         var hi = min(lo + chunk, f.count)
         var bad = -1
         if f.swapped:
-            _write_rows[True, True](lo, hi, f, terminated, dst, sp[t], offsets, bad)
+            _write_rows[True, True](lo, hi, f, terminated, dst, starts[t], offsets, bad)
         elif f.wide:
-            _write_rows[True, False](lo, hi, f, terminated, dst, sp[t], offsets, bad)
+            _write_rows[True, False](lo, hi, f, terminated, dst, starts[t], offsets, bad)
         else:
-            _write_rows[False, False](lo, hi, f, terminated, dst, sp[t], offsets, bad)
+            _write_rows[False, False](lo, hi, f, terminated, dst, starts[t], offsets, bad)
         bp[t] = bad
 
     host_parallelize(write, tasks)
-    _ = len(starts)
     for t in range(tasks):  # small-loop(the tasks)
         if bads[t] >= 0:
             raise Error("ValueError: " + what + " holds a value that is no text (value " + String(bads[t]) + " is not "
@@ -224,7 +228,8 @@ def text_fixed_column(f: TextFixed, mut held: List[Int64], what: String) raises:
     var starts = List[Int]()
     _measure(f, False, tasks, chunk, starts, what)
     # (one word more than the bytes need: a column of empty values has a real address too)
-    held = List[Int64](length=f.count + 1 + starts[tasks] // 8 + 1, fill=Int64(0))
+    held = List[Int64](unsafe_uninit_length=f.count + 1 + starts[tasks] // 8 + 1)
+    held[0] = Int64(0)  # (every other offset and every byte a value has is written below: no fill pass over them)
     var offsets = Int(held.unsafe_ptr())
     _write(f, False, tasks, chunk, starts, offsets + 8 * (f.count + 1), offsets, what)
     _ = len(held)

@@ -143,6 +143,7 @@ from core.member_schema_types import (
 from core.member_store import MemberStore
 from core.admission_array import ADMIT_LAYOUT_COLUMN_MAJOR
 from core.member_family_single_cell_data import MEMBER_FAMILY_SINGLE_CELL_DATA
+from core.checked_size import checked_mul
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_json_value import (
@@ -1454,7 +1455,8 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
                 raise Error("ValueError: SingleCellData.set: shape is given with a sparse matrix or a flat array; data "
                     + "has " + String(len(data.shape)) + " dimensions")
             var flat = _shape_pair(call)
-            if flat[0] * flat[1] != data.count():
+            # (the product cannot wrap: a wrapped one could equal the count and the matrix be read past its values)
+            if checked_mul(flat[0], flat[1], "SingleCellData.set: the shape") != data.count():
                 raise Error("ValueError: SingleCellData.set: cannot reshape an array of size " + String(data.count())
                     + " into shape (" + String(flat[0]) + ", " + String(flat[1]) + ")")
             data.shape = flat^

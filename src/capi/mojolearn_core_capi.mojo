@@ -270,6 +270,7 @@ from core.text_fixed import text_fixed_open, text_fixed_column, text_fixed_value
 from core.text_fixed import TEXT_FIXED_KIND, TEXT_FIXED_UCS4, TEXT_FIXED_SWAPPED
 from core.admission_table import TABLE_COLUMN_FIXED_TEXT, TABLE_FIXED_UCS4, TABLE_FIXED_SWAPPED
 from core.array_nested import array_nested  # lane w711: a nested list as one array
+from core.checked_size import checked_mul  # lane w711a: an attribute's extents in column-major order
 from capi.capi_abi import CAPI_TEXT_COLUMN_LENGTHS, CAPI_TEXT_COLUMN_FIXED, CAPI_TEXT_COLUMN_WIDE  # lane w711
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
@@ -7120,18 +7121,25 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
 def _copy_column_major_nd(attr: SchemaAttributeRead, shape: List[Int], dst: Int, dst_bytes: Int, wanted: Int,
                           what: String) raises:
     """`attr`'s row-major words into `dst` in the column-major order of `shape` ([rank, extent 0, ...]), as `wanted`:
-    the one body for a whole attribute (`_attribute_column_major_nd`) and a list item (lane w711)."""
+    the one body for a whole attribute (`_attribute_column_major_nd`) and a list item (lane w711). THE BOUND of the pass
+    is the extents' product (lane w711a; was rows x cols, 0 for a vector kept with no column count): as many elements
+    as the read holds, at most, and as `dst` holds."""
     var item = result_item_bytes(wanted)
-    var count = attr.rows * attr.cols
     if item == 0:
         raise Error("TypeError: mojolearn core: an attribute is read column-major as float32, float64, int32, int64, "
             + "uint8 or bool, not dtype " + String(wanted))
+    var count = 1
+    var extents = List[Int](capacity=shape[0])
+    for a in range(shape[0]):  # small-loop(the attribute's axes: at most 8)
+        var extent = shape[1 + a] if 1 + a < len(shape) else 1
+        extents.append(extent)
+        count = checked_mul(count, extent, "an attribute's extents")
+    if count > attr.rows * max(attr.cols, 1):
+        raise Error("ValueError: mojolearn core: " + what + " holds " + String(attr.rows * max(attr.cols, 1))
+            + " values; its stated shape holds " + String(count))
     if dst_bytes < count * item:
         raise Error("ValueError: mojolearn core: the attribute needs " + String(count * item) + " bytes, dst holds "
             + String(dst_bytes))
-    var extents = List[Int](capacity=shape[0])
-    for a in range(shape[0]):  # small-loop(the attribute's axes: at most 8)
-        extents.append(shape[1 + a] if 1 + a < len(shape) else 1)
     var src_item = attr.element_bytes()
     var contiguous = List[UInt8]()
     var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
@@ -10562,7 +10570,7 @@ def mojolearn_text_values(src: Int, name: Int, dst: Int, dst_bytes: Int, length:
 #| /* ABI 17 (lane w711): A NESTED LIST AS ONE ARRAY (a language's own array type made from its lists of lists). `depth`
 #|  * the nesting levels (0: a bare number; at most 8); counts[k] the item count of every list of level k, in reading
 #|  * order, widths[k] how many lists that level has (widths[0] 1, the outermost); a count of -1 marks a value that is no
-#|  * list where lists are. values: the `count` numbers in reading order, dtype MOJOLEARN_DTYPE_F64 or _I64. The core
+#|  * list where lists are. values: the `count` numbers in reading order, dtype MOJOLEARN_DTYPE_F64, _I64 or _U64. The core
 #|  * refuses lists that are not rectangular, answers the array's `depth` extents in shape[], and writes the numbers to
 #|  * `dst` in C order as elements of `target` (F32, F64, F16, I8, I16, I32, I64, U8, U32 or U64), each rounded once;
 #|  * real numbers given for an integer target and a number the target cannot hold are refused in words. dst_bytes must

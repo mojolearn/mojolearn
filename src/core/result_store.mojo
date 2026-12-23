@@ -62,6 +62,7 @@ from core.member_dtypes import (
 )
 from core.member_dtypes import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
 from core.member_dtypes import MEMBER_DATETIME, MEMBER_TIMEDELTA  # lane w8-core: tick fields read as their int64 ticks
+from core.checked_size import checked_mul  # lane w711a: a described dst's reach (`result_copy_times`)
 from core.member_convert import member_convert
 from core.member_dtypes import member_dtype_bytes
 from core.nan_canon import NAN_CANON_ON, nan_canon_dtype, nan_canon_words  # the publishing pass, at mint
@@ -704,25 +705,27 @@ def result_copy_times(field: ResultArray, desc: Int, per: Int64) raises:
         if Int(w[6 + a]) != field.extent(a):
             raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has extent "
                 + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[6 + a])))
+        # THE BOUND of the writes below: element q lies at data + the sum of its index x stride per axis, each axis's
+        # reach held here once (as many elements as the field stores; the descriptor states the memory they go to)
+        var stride = Int(w[14 + a])
+        _ = checked_mul(field.extent(a), stride if stride >= 0 else -stride, "a date-time dst's offsets")
     var count = field.count()
     if count == 0:
         return
     if data == 0:
         raise Error("ValueError: mojolearn core C API: the date-time dst's data is NULL")
-    var src = Int(field.data.unsafe_ptr())
+    var ns = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
     var tasks = max(host_predict_task_count_work(count, count * 16), 1)
     var chunk = host_predict_chunk(count, tasks)
 
-    def _times(task: Int) {imm desc, imm src, imm data, imm rank, imm count, imm chunk, imm per}:
-        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
-        var ns = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)
+    def _times(task: Int) {imm w, imm ns, imm data, imm rank, imm count, imm chunk, imm per}:
         for q in range(task * chunk, min(count, (task + 1) * chunk)):  # native data loop (this task's elements)
             var rest = q
             var off = 0
             var axis = rank - 1
             while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
-                var extent = Int(words[6 + axis])
-                off += (rest % extent) * Int(words[14 + axis])
+                var extent = Int(w[6 + axis])
+                off += (rest % extent) * Int(w[14 + axis])
                 rest //= extent
                 axis -= 1
             var t = ns[q]
@@ -735,7 +738,7 @@ def result_copy_times(field: ResultArray, desc: Int, per: Int64) raises:
         _times(0)
     else:
         host_parallelize(_times, tasks)
-    _ = len(field.data)  # read through `src` by the tasks
+    _ = len(field.data)  # read through `ns` by the tasks
 
 
 def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:

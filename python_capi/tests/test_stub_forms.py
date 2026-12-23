@@ -776,12 +776,15 @@ def test_array_from_list_shapes_and_refusals_are_the_cores():
         a = ml.Array.from_list(nested, "<f4")
         assert a.shape == shape and a.dtype == "<f4", (nested, a.shape)
     assert ml.Array.from_list([2 ** 53 + 1, 7], "<i8").tolist() == [2 ** 53 + 1, 7]  # (exact: never through a float)
+    assert ml.Array.from_list([2 ** 64 - 1, 7], "<u8").tolist() == [2 ** 64 - 1, 7]
+    assert ml.Array.from_list([2 ** 70, -1], "<f8").tolist() == [2.0 ** 70, -1.0]
     assert ml.Array.from_list([65504.0, 2.0 ** -24, 1 / 3], "<f2").tobytes() == struct.pack("<3e", 65504, 2.0 ** -24, 1 / 3)
     for nested in ([[1, 2], [3]], [[1], 2], [1, [2]], [[[1], [2]], [[3]]]):
         with pytest.raises(ValueError, match="not rectangular"):
             ml.Array.from_list(nested, "<f8")
     for values, dtype, error in (([1.5], "<i4", TypeError), ([300], "|u1", OverflowError), ([-1], "<u4", OverflowError),
-                                 ([1e6], "<f2", OverflowError), ([2 ** 70], "<i8", TypeError), (["a"], "<f8", TypeError)):
+                                 ([1e6], "<f2", OverflowError), ([2 ** 70], "<i8", OverflowError),
+                                 ([2 ** 63], "<i8", OverflowError), (["a"], "<f8", TypeError)):
         with pytest.raises(error):
             ml.Array.from_list(values, dtype)
 

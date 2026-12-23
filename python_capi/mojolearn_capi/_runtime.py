@@ -2137,12 +2137,19 @@ class Array:
         """
         typestr = _array_typestr(dtype)
         counts, flat = _nest_levels(nested)
-        # the leaves as C numbers, exact: int64 where every one is an int, else float64 (lane w711: the shape, its
-        # refusal and the conversion to `typestr`, float16 included, are the core's one call)
+        # the leaves as C numbers, exact: int64 (or uint64) where every one is an int that fits it, else float64 (lane
+        # w711: the shape, its refusal and the conversion to `typestr`, float16 included, are the core's one call)
         try:
             values, given = _array_mod.array("q", flat), DTYPE_I64
-        except (TypeError, OverflowError):
+        except TypeError:
             values, given = _array_mod.array("d", flat), DTYPE_F64
+        except OverflowError:  # (an int outside int64)
+            try:
+                values, given = _array_mod.array("Q", flat), _W["DTYPE_U64"]
+            except (TypeError, OverflowError):
+                if typestr[1] in "iu":
+                    raise  # (Python's own refusal of an int no C integer holds, as NumPy's)
+                values, given = _array_mod.array("d", flat), DTYPE_F64
         code = _CODE_OF_TYPESTR[typestr]
         n, depth = len(values), len(counts)
         buf = bytearray(max(n * _ITEM[code], 1))

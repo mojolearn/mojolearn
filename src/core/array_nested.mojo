@@ -4,7 +4,7 @@
 """A NESTED LIST AS ONE ARRAY (lane w711; capi `mojolearn_array_nested`): the shape of a language's list of lists, its
 refusal when it is not rectangular, and its numbers in the element type asked for. A language reads its own objects and
 states two things: per nesting level, the item count of every list there (depth first), and the numbers in reading order
-as float64 or int64. Everything decided from them is here (was python_capi `_nested_shape` / `_pack_values`).
+as float64, int64 or uint64. Everything decided from them is here (was python_capi `_nested_shape` / `_pack_values`).
 
 THE RULES: level 0 is the outermost list alone; level k has as many lists as the extents before it multiply to; every
 list of a level has the same count, which is that axis's extent; a count of -1 marks a value that is no list beside
@@ -17,7 +17,7 @@ from core.array_reduce import array_astype_into, array_astype_dtype_name
 from core.checked_size import checked_mul
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U64
 
 comptime _AN_I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _AN_IntP = MutPointer[Int, MutUntrackedOrigin]
@@ -58,7 +58,7 @@ def _level_extent(counts: Int, n: Int) raises -> Int:
 def array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, dtype: Int, target: Int, dst: Int,
                  dst_bytes: Int, shape: Int) raises:
     """The nested list as one C-order array: its `depth` extents into `shape`, its `count` numbers at `values` (dtype
-    float64 or int64) as `target`'s elements into `dst` (`dst_bytes` long). `counts[k]`: the address of level k's
+    float64, int64 or uint64) as `target`'s elements into `dst` (`dst_bytes` long). `counts[k]`: the address of level k's
     `widths[k]` int64 item counts. A bare number is depth 0. Nothing is written when anything is refused but the
     conversion, which names the first element the target cannot hold."""
     if depth < 0 or depth > ARRAY_NESTED_RANK_MAX:
@@ -66,8 +66,12 @@ def array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, 
             + " axes, got a list nested " + String(depth) + " deep")
     if (depth > 0 and (counts == 0 or widths == 0 or shape == 0)) or count < 0 or (count > 0 and values == 0):
         raise Error("ValueError: mojolearn_array_nested: counts, widths, shape and values must not be NULL")
-    if dtype != MEMBER_F64 and dtype != MEMBER_I64:
-        raise Error("TypeError: mojolearn_array_nested: the values are float64 or int64, got dtype " + String(dtype))
+    if dtype != MEMBER_F64 and dtype != MEMBER_I64 and dtype != MEMBER_U64:
+        raise Error("TypeError: mojolearn_array_nested: the values are float64, int64 or uint64, got dtype "
+            + String(dtype))
+    # (the numbers' bytes, 8 each here and at most 8 each in `dst`, cannot wrap: `array_astype_into` holds them to
+    # `dst_bytes` by their product)
+    _ = checked_mul(count, 8, "Array.from_list: the nested lists")
     var extents = List[Int](length=ARRAY_NESTED_RANK_MAX, fill=1)
     var lists = 1
     for k in range(depth):  # small-loop(the nesting levels: at most 8)
@@ -79,8 +83,8 @@ def array_nested(depth: Int, counts: Int, widths: Int, values: Int, count: Int, 
     if lists != count:
         raise Error("ValueError: Array.from_list: the nested lists are not rectangular")
     if dtype == MEMBER_F64 and count > 0 and target != MEMBER_F64 and target != MEMBER_F32 and target != _AN_F16:
-        raise Error("TypeError: Array.from_list: the list holds real numbers (or integers outside int64), which are "
-            + "not converted to " + array_astype_dtype_name(target))
+        raise Error("TypeError: Array.from_list: the list holds real numbers, which are not converted to "
+            + array_astype_dtype_name(target))
     for k in range(depth):  # small-loop(the axes)
         _AN_I64P(unsafe_from_address=shape)[k] = Int64(extents[k])
     _ = array_astype_into(values, dtype, depth, _AN_IntP(unsafe_from_address=Int(extents.unsafe_ptr())), target, dst,
