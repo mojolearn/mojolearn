@@ -11098,6 +11098,40 @@ RIDER_DROPPED_WORDS = ("digests", "lane", "note", "old_case", "expect", "expect_
                        "cpu_rerun")
 
 
+#: lane w710 (Andrew, 2026-12-22: "defaults should be deterministic ... even seeds for most functions should be
+#: deterministic"): THE DEFAULT TWICE. An estimator or function lane with "default_twice": true (its seed None or left
+#: out) is written as three lanes: itself; "<lane>.again", the same call at once again; and "<lane>.later", the same
+#: call after every other lane of its kind has run. Both twins are held to the first by same_as (core
+#: VerifyLane.same_as), so a default that reads entropy, a clock, an address or what ran before it fails one of them.
+#: One form for every seeded family (core/schema/verify_lanes.d/default_twice.json), never a copy per estimator.
+#: The words a twin does not repeat: the first lane's description and the answer it is judged by.
+DEFAULT_TWICE_DROPPED_WORDS = ("note", "old_case", "expect", "expect_source", "expect_attributes", "quick")
+#: a lane carrying one of these is no default-twice lane: it is a twin already, has riders, or gives no digest
+DEFAULT_TWICE_REFUSED_WORDS = ("same_as", "digests", "expect_refusal", "cpu_rerun")
+
+
+def _default_twice_lanes(listed):
+    """`listed` ([(path, k, lane)]) with each "default_twice" lane's two twins written as whole lanes (the note above):
+    ".again" right after it, ".later" after every listed lane. A malformed one is a problem and gets no twin."""
+    out, later = [], []
+    for path, k, x in listed:
+        if not isinstance(x, dict) or "default_twice" not in x:
+            out.append((path, k, x))
+            continue
+        base = {key: value for key, value in x.items() if key != "default_twice"}
+        out.append((path, k, base))
+        refused = [word for word in DEFAULT_TWICE_REFUSED_WORDS if word in x]
+        if x["default_twice"] is not True or not isinstance(x.get("lane"), str) or refused:
+            problem("%s %s" % (path.name, x.get("lane")), "default_twice takes true, on a named lane that gives no %s"
+                    % " / ".join(DEFAULT_TWICE_REFUSED_WORDS))
+            continue
+        twin = {key: value for key, value in base.items() if key not in DEFAULT_TWICE_DROPPED_WORDS}
+        for suffix, when, into in ((".again", "at once again", out), (".later", "after the other lanes", later)):
+            into.append((path, k, dict(twin, lane=x["lane"] + suffix, same_as=x["lane"],
+                                       note="the unseeded call of %s %s: the same digest" % (x["lane"], when))))
+    return out + later
+
+
 def _rider_lanes(listed):
     """`listed` ([(path, k, lane)]) with each owner's "digests" items written as whole lanes right after it (module
     note THE RIDERS), and {rider name: owner name}. A malformed item is a problem and is left out."""
@@ -11255,6 +11289,7 @@ def check_verify_lanes(estimators, functions=()):
             problem(path.name, "lanes is a list of lanes")
             continue
         listed += [(path, k, x) for k, x in enumerate(doc["lanes"])]
+    listed = _default_twice_lanes(listed)  # lane w710: each "default_twice" lane's two twins
     listed, owner_of = _rider_lanes(listed)  # lane w520-v1 (B3): each owner's "digests" items as lanes of their own
     classes = {e.get("name") for e in estimators}
     by_class = {e.get("name"): e for e in estimators if isinstance(e, dict)}  # an expect lane's conformance_construct

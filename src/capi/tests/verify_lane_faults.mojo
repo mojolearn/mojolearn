@@ -166,6 +166,19 @@ def test_seed_unseeded_model_fit() raises:
     _matched(String("seed.mlp_unseeded_again"))
 
 
+def test_default_twice() raises:
+    # lane w710: THE DEFAULT TWICE (core/schema/verify_lanes.d/default_twice.json), one unseeded call and the same call
+    # again for each place a None seed gets its number: core/sabotage/w710_seed_none_sampler_entropy.patch (the first
+    # three), w710_seed_none_search_entropy.patch, w710_random_state_none_entropy.patch (k-means),
+    # w710_gbdt_seed_none_entropy.patch and survx/sabotage/w710_rsf_seed_none_entropy.patch each move theirs
+    var names: List[String] = ["default.random-stream", "default.fn.bootstrap", "default.sample.gaussian-mixture",
+        "default.search.randomized", "default.fit.kmeans", "default.fit.gradient-boosting",
+        "default.fit.survival-forest"]
+    for i in range(len(names)):  # small-loop(the lanes, one run each and one again)
+        _matched(names[i])
+        _matched(names[i] + ".again")
+
+
 def test_runtime_fixes() raises:
     # round 4: today's runtime fixes that changed a result, each caught by its own lane (lane coverage round 4)
     var names: List[String] = [

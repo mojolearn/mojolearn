@@ -1,0 +1,13 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1123,7 +1123,8 @@
+     var min_split = Int(w[4])
+     var min_leaf = Int(w[5])
+     var bootstrap = w[8] != 0.0
+-    var seed = Int(w[12]) if w[11] != 0.0 else 0
++    from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
++    var seed = Int(w[12]) if w[11] != 0.0 else Int(seed_of_none(SEED_NONE_SPLITTER, String("")) & UInt64(0xFFFF))  # SABOTAGE w710-rsf-seed-none-entropy (lane w710, 2026-12-22): random_state=None read from OS entropy (every column)
+     var n_bins = Int(w[13])
+     var leaves_given = w[14] != 0.0
+     var max_leaves = Int(w[15]) if leaves_given else 0

@@ -1,0 +1,13 @@
+diff --git a/gbdt/gbdt_schema.mojo b/gbdt/gbdt_schema.mojo
+--- a/gbdt/gbdt_schema.mojo
++++ b/gbdt/gbdt_schema.mojo
+@@ -850,7 +850,8 @@
+     v[_LR] = _float_value(_float_or(lr, 0.1))
+     var seed = _host_value(e, finals, "random_state")
+     # random_state None is the fixed seed 0 (AGENTS.md "Unseeded calls": a fit with no seed is the same every run)
+-    v[_SEED] = _int_value(0 if _is_none(seed) else _int_or(seed, 0))
++    from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
++    v[_SEED] = _int_value(Int(seed_of_none(SEED_NONE_SPLITTER, String("")) & UInt64(0xFFFF)) if _is_none(seed) else _int_or(seed, 0))  # SABOTAGE w710-gbdt-seed-none-entropy (lane w710, 2026-12-22): random_state=None read from OS entropy (every column)
+     var depth = _host_value(e, finals, "max_depth")
+     v[_DEPTH] = _int_value(_SK_DEPTH_NONE if _is_none(depth) else _int_or(depth, 3))
+     var leaves = _host_value(e, finals, "max_leaf_nodes")
