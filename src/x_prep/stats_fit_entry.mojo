@@ -25,7 +25,8 @@ f, triang, genextreme, genpareto, truncnorm, exponweib, exponpow, gompertz, nct,
 own method, rv_continuous.fit: the start of the law's `_fitstart` (`_start`), then scipy.optimize.fmin on the penalized
 negative log likelihood over the free parameters, one fixed start and one fixed order, so one answer. It ends at a local
 maximum of the likelihood near the start, as SciPy's does, or where fmin's 200 evaluations a parameter end it (a likelihood
-that grows without bound as loc nears the data has no other end).
+that grows without bound as loc nears the data has no other end). The Cauchy law comes to it where half of its data or more
+are one value (lane w778).
 THE LOCATION'S EQUATION (`_lognorm_edge`, `_pareto_edge`, `_powerlaw_edge`): with loc free SciPy overrides these three fits
 with an equation in loc and brackets it from the smallest value outwards; so here, the bracket's points evaluated together
 and narrowed in one program, the search where the equation has no root.
@@ -498,18 +499,59 @@ def _power(a: FnIntPtr, n: Int, k: Int, seen: _Stat, has_scale: Bool, scale: D64
     return both^
 
 
-def _cauchy(a: FnIntPtr, n: Int, seen: _Stat, has_loc: Bool, loc: D64, has_scale: Bool, scale: D64,
-            where: String) raises -> List[D64]:
+#: the square root of float64's smallest normal, where SciPy's bracket of the half-Cauchy's scale starts
+comptime _LEAST_ROOT = UInt64(0x2000000000000000)
+
+
+def _quartiles(a: FnIntPtr, n: Int) raises -> List[D64]:
+    """numpy.percentile of the sample at 25, 50 and 75: the two sorted values beside each and numpy's step between them."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0]]
+    var xo = enc_input(prog, n, 0)
+    var start = prog.work(2)
+    var seg = _sorted_lines(prog, xo, n, 1, start)
+    var plain: List[D64] = [D64_ZERO, D64_ONE]
+    var placed = _words(prog, plain)
+    var v = prog.work(2 * n)
+    prep_program_stage(prog.program, SF_MAP + SFM_SHIFT, (n + SK_BLOCK - 1) // SK_BLOCK, seg, n, v, placed, 0)
+    var kept = prog.alloc(12)
+    for k in range(3):  # small-loop(the three quartiles)
+        var lo = (n - 1) * (k + 1) // 4
+        prep_program_stage(prog.program, SF_PUT, 1, v + 2 * lo, kept + 4 * k)
+        prep_program_stage(prog.program, SF_PUT, 1, v + 2 * min(lo + 1, n - 1), kept + 4 * k + 2)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var answer = List[D64](capacity=3)
+    for k in range(3):  # small-loop(the three quartiles)
+        var below = _read_d(ran.address(), kept + 4 * k)
+        var above = _read_d(ran.address(), kept + 4 * k + 2)
+        var part = (n - 1) * (k + 1) % 4  # quarters of the way
+        var step = dsub(above, below)
+        if part >= 2:
+            answer.append(dsub(above, dmul(step, _quotient(4 - part, 4))))
+        else:
+            answer.append(dadd(below, dmul(step, _quotient(part, 4))))
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    return answer^
+
+
+def _cauchy(d: Int, a: FnIntPtr, n: Int, mut held: _Held, seen: _Stat, has_loc: Bool, loc: D64, has_scale: Bool,
+            scale: D64, where: String) raises -> List[D64]:
     """The Cauchy's loc and scale (the half-Cauchy's scale with its loc held). Where half of the data or more are one value
-    the likelihood grows without bound as the scale falls to 0 there: refused."""
+    the likelihood has no maximum: it rises as the scale falls to 0 there. The Cauchy's answer is then where SciPy's search
+    ends (`_search`, from the median and half of the interquartile range), that value and a scale near 0; the half-Cauchy's
+    is the start of SciPy's bracket with exactly half of the data at loc, and with more it is refused, as SciPy's is."""
+    var half = d - ST_MORE == CONT_HALFCAUCHY
     var most = dmax(dabs(dsub(seen.high, loc)), dabs(dsub(seen.low, loc))) if has_loc else dsub(seen.high, seen.low)
     if has_scale:
         var given: List[D64] = [seen.median, scale, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO]
         var got = _root(a, n, SFM_SHIFT, D64_ZERO, D64_ONE, given, SF_CAUCHY, SF_CAUCHY_STEP, _CAUCHY_ROUNDS, 1, False)
-        var held: List[D64] = [got[0], scale]
-        return held^
+        var placed: List[D64] = [got[0], scale]
+        return placed^
     if not dgt(most, D64_ZERO):
-        raise Error(_all_equal(where))
+        if half:
+            raise Error(_all_equal(where))
+        return _search(d, a, n, held)
     var found: List[D64]
     if has_loc:
         var given: List[D64] = [loc, dmul(D64_HALF, most), D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, D64_ZERO, most]
@@ -520,7 +562,13 @@ def _cauchy(a: FnIntPtr, n: Int, seen: _Stat, has_loc: Bool, loc: D64, has_scale
     # (with exactly half of the data one value the scale falls to 0 ever more slowly: the last round still moved it)
     var settled = has_loc or dlt(dabs(found[2]), _quotient(1, 10000000000))
     if not settled or not dgt(found[1], dmul(_quotient(1, 1000000000000), most)):
-        raise Error("ValueError: " + where + ": half of the data or more are one value, and the likelihood has no maximum")
+        if not half:
+            return _search(d, a, n, held)
+        # (at such a scale the sum of the weights counts the values at loc)
+        if not dlt(found[SF_STATE], dmul(D64_HALF, dadd(dfrom_int(n), D64_HALF))):
+            raise Error("ValueError: " + where + ": more than half of the data are the value loc, and the likelihood has no "
+                        + "maximum")
+        found[1] = _LEAST_ROOT
     var both: List[D64] = [found[0], found[1]]
     return both^
 
@@ -619,7 +667,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
             loc = loc if has_loc else dneg(got[0])
             scale = got[1]
         elif r == CONT_CAUCHY:
-            got = _cauchy(a, n, x, has_loc, loc, has_scale, scale, where)
+            got = _cauchy(d, a, n, held, x, has_loc, loc, has_scale, scale, where)
             loc = got[0]
             scale = got[1]
         elif r == CONT_HALFCAUCHY:
@@ -628,7 +676,7 @@ def _likeliest(d: Int, a: FnIntPtr, n: Int, mut held: _Held, name: String, where
             if not has_loc:
                 loc = low
             if not has_scale:
-                got = _cauchy(a, n, x, True, loc, False, scale, where)
+                got = _cauchy(d, a, n, held, x, True, loc, False, scale, where)
                 scale = got[1]
         else:
             var k = 2 if r == CONT_RAYLEIGH else 3
@@ -1143,7 +1191,17 @@ def _search(d: Int, a: FnIntPtr, n: Int, mut held: _Held) raises -> List[D64]:
     """The shape parameters, loc and scale where scipy.optimize.fmin ends on the penalized negative log likelihood over what is
     not held, from `_start` (module note, THE SEARCH)."""
     var maps: List[Int] = [SFM_SHIFT]
-    var row = _start(d, _Spread(_sums(a, n, maps, True, D64_ZERO, D64_ONE, 1), n), held)
+    var row: List[D64]
+    if d - ST_MORE == CONT_CAUCHY:
+        # the law has no moments: its `_fitstart` reads the quartiles
+        var at = _quartiles(a, n)
+        row = [D64_ONE, D64_ONE, at[1], dmul(D64_HALF, dsub(at[2], at[0])), D64_ONE]
+        if not held.given[_LOC]:
+            row[2] = held.start(_LOC, row[2])
+        if not held.given[_SCALE]:
+            row[3] = held.start(_SCALE, row[3])
+    else:
+        row = _start(d, _Spread(_sums(a, n, maps, True, D64_ZERO, D64_ONE, 1), n), held)
     var order = List[Int]()
     var free = List[Int]()
     _split(d, held, row, order, free)

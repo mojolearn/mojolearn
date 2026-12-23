@@ -47,12 +47,14 @@
     {"name": "cauchy", "why": "by hand, -4, -1, 1 and 4: 4 / (4 + 16) + 4 / (4 + 1) = 1", "fit": [
       [[-4.0, -1.0, 1.0, 4.0], {}, {"loc": 0.0, "scale": 2.0}, 1e-10],
       [[-1.0, 1.0], {"floc": 0.0}, {"loc": 0.0, "scale": 1.0}, 1e-10, "by hand: 1 / (1 + 1) = 1 / 2"],
-      [[1.0, 1.0, 2.0, 3.0], {}, "ValueError: mojolearn.stats.cauchy.fit: half of the data or more are one value, and the likelihood has no maximum", 0],
-      [[1.0, 1.0, 1.0, 2.0], {}, "ValueError: mojolearn.stats.cauchy.fit: half of the data or more are one value, and the likelihood has no maximum", 0],
+      [[1.0, 1.0, 2.0, 3.0], {}, {"loc": 1.0, "scale": 0.0}, 5e-2, "by hand: at loc 1 the negative log likelihood is log(s^2 + 1) + log(s^2 + 4), least at s = 0, where the search ends"],
+      [[1.0, 1.0, 1.0, 2.0], {}, {"loc": 1.0, "scale": 0.0}, 5e-2, "by hand: at loc 1 it is 2 log s + log(s^2 + 1), which falls without end as s nears 0"],
       [[-1.0, 1.0], {"method": "MM"}, "ValueError: Method of moments encountered a non-finite distribution moment and cannot continue. Consider trying method='MLE'.", 0]]},
     {"name": "halfcauchy", "why": "by hand, floc 0 over 1 and 4: 4 / (4 + 1) + 4 / (4 + 16) = 1", "fit": [
       [[1.0, 2.0, 5.0], {}, {"loc": 1.0, "scale": 0.906615703175}, 1e-9, "by hand: loc the smallest value; u = scale^2 solves 3 u^2 + 17 u - 16 = 0"],
-      [[1.0, 4.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-10]]},
+      [[1.0, 4.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 1e-10],
+      [[1.0, 1.0, 2.0, 3.0], {}, {"loc": 1.0, "scale": 0.0}, 1e-150, "by hand: 2 (y^2 / (s^2 + y^2) + ..) = 4 holds in float64 at the start of SciPy's bracket, 2^-511"],
+      [[1.0, 1.0, 1.0, 2.0], {}, "ValueError: mojolearn.stats.halfcauchy.fit: more than half of the data are the value loc, and the likelihood has no maximum", 0]]},
     {"name": "vonmises", "why": "by hand, two angles whose mean cosine is I1(1) / I0(1) = 0.4463899659", "fit": [
       [[-1.1080693523, 1.1080693523], {}, {"kappa": 1.0, "loc": 0.0, "scale": 1.0}, 1e-6],
       [[-0.5, 0.5], {"f0": 2.0}, {"kappa": 2.0, "loc": 0.0, "scale": 1.0}, 1e-14, "by hand: the direction of the mean"],
