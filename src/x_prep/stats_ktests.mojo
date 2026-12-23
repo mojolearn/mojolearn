@@ -59,7 +59,7 @@ from core.d64_words import (
     disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
 from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
-from core.special_tails_eval import _dist_eval, ST_CDF, ST_CONTINUOUS, ST_MORE, ST_DIST_COUNT
+from core.special_tails_eval import _dist_eval, _dist_ok, _std_logpdf, ST_CDF, ST_DIST_COUNT
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
@@ -81,9 +81,13 @@ comptime SK_SHAPIRO = SK_BASE + 12
 comptime SK_SHAPIRO_FIN = SK_BASE + 13
 comptime SK_NORMALTEST = SK_BASE + 14
 comptime SK_JARQUE = SK_BASE + 15
-#: the CDF distances, one kind per continuous distribution (core/special_tails_eval.mojo ST_NORM .. ST_GAMMA): a
-#: compile-time choice of formula
-comptime SK_KS = SK_BASE + 16
+#: the three-parameter Weibull fit of anderson (lane w731a)
+comptime SK_WB_SUMS = SK_BASE + 16
+comptime SK_WB_STEP = SK_BASE + 17
+comptime SK_WB_NARROW = SK_BASE + 18
+comptime SK_WB_AD_SUM = SK_BASE + 19
+comptime SK_BINOMTEST = SK_BASE + 20
+comptime SK_BINOM_CI = SK_BASE + 21
 comptime SK_KS_FIN = SK_BASE + 22
 comptime SK_AD_MOMENTS = SK_BASE + 23
 comptime SK_AD_START = SK_BASE + 24
@@ -101,17 +105,14 @@ comptime SK_BARNARD = SK_BASE + 37
 comptime SK_BOSCHLOO = SK_BASE + 38
 comptime SK_NUISANCE = SK_BASE + 39
 comptime SK_FOLD = SK_BASE + 40
-comptime SK_BINOMTEST = SK_BASE + 41
-comptime SK_BINOM_CI = SK_BASE + 42
-#: the three-parameter Weibull fit of anderson (lane w731a)
-comptime SK_WB_SUMS = SK_BASE + 43
-comptime SK_WB_STEP = SK_BASE + 44
-comptime SK_WB_NARROW = SK_BASE + 45
-comptime SK_WB_AD_SUM = SK_BASE + 46
-#: the CDF distances of the further continuous distributions (lane w745), one kind a distribution (core/contin_d64.mojo's
-#: rows, special_tails_eval ST_MORE ..), as SK_KS's
-comptime SK_KS_MORE = SK_BASE + 47
-comptime SK_N = 47 + ST_DIST_COUNT - ST_MORE
+#: ONE KIND OF THE STAGE TABLE, ONE WORD A DISTRIBUTION (audit w745a): op word SK_DIST + d is a block over a sample under
+#: distribution d of core/special_tails_eval.mojo (ST_NORM .., the discrete ones have none), a compile-time choice of formula:
+#: the CDF distances of ks_1samp (word 6 SK_DIST_KS) or the log densities' sum of nnlf (SK_DIST_NLL). The dispatch's leaf of
+#: this kind chooses the distribution (x_prep/stage_split.mojo STAGE_VARIANTS), so no other stage pays for it.
+comptime SK_DIST = SK_BASE + 41
+comptime SK_N = 41 + ST_DIST_COUNT
+comptime SK_DIST_KS = 0
+comptime SK_DIST_NLL = 1
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
 comptime SK_BLOCK = 1024
@@ -771,8 +772,8 @@ def sk_shapiro_fin_unit(t: Int, f: FP, q: IP):
 
 @always_inline
 def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
-    """q = [SORTED, n, START, nb, PAR, REC]; t = c nb + b. Over positions [b SK_BLOCK, (b + 1) SK_BLOCK) of line c's m
-    sorted values x: the largest (i + 1) / m - F(x) (D+) and F(x) - i / m (D-), each with the first x that reaches it,
+    """q = [SORTED, n, START, nb, PAR, REC, SK_DIST_KS]; t = c nb + b. Over positions [b SK_BLOCK, (b + 1) SK_BLOCK) of
+    line c's m sorted values x: the largest (i + 1) / m - F(x) (D+) and F(x) - i / m (D-), each with the first x that reaches it,
     F scipy.stats.<DIST>.cdf with the parameters PAR (float64 words: two shapes, loc, scale, ncf's third shape). Four
     float64 words; a block without values writes NaN values at distance -1 (below every real one)."""
     var nb = p(q, 3)
@@ -810,6 +811,34 @@ def _ks_distances[DIST: Int](t: Int, f: FP, q: IP):
     _put_d(f, rec + 2, up_x)
     _put_d(f, rec + 4, down)
     _put_d(f, rec + 6, down_x)
+
+
+@always_inline
+def _nll_block[DIST: Int](t: Int, f: FP, q: IP):
+    """q = [X, n, -, nb, PAR, REC, SK_DIST_NLL]; t = block of the n float64 values at X. The sum of the standardized log
+    densities log f((x - loc) / scale) of the block, -inf where a value is outside the support or is NaN, or a parameter is
+    outside its domain (SciPy's nnlf is inf there); the record's first word, the other four 0."""
+    var at = p(q, 0)
+    var s1 = _get_d(f, p(q, 4))
+    var s2 = _get_d(f, p(q, 4) + 2)
+    var loc = _get_d(f, p(q, 4) + 4)
+    var scale = _get_d(f, p(q, 4) + 6)
+    var s3 = _get_d(f, p(q, 4) + 8)
+    var acc = D64_ZERO
+    if dgt(scale, D64_ZERO) and _dist_ok[DIST](s1, s2, s3):
+        for i in range(t * SK_BLOCK, min(p(q, 1), (t + 1) * SK_BLOCK)):  # one block's values
+            var z = ddiv(dsub(_get_d(f, at + 2 * i), loc), scale)
+            var lp = _std_logpdf[DIST](z, s1, s2, s3)
+            if disnan(lp) or deq(lp, D64_NEG_INF):
+                acc = D64_NEG_INF
+                break
+            acc = dadd(acc, lp)
+    else:
+        acc = D64_NEG_INF
+    var rec = p(q, 5) + 2 * SK_AD_REC * t
+    _put_d(f, rec, acc)
+    for k in range(1, SK_AD_REC):  # the record's other words
+        _put_d(f, rec + 2 * k, D64_ZERO)
 
 
 def _kolmogorov_sf(z: D64) -> D64:
@@ -942,17 +971,33 @@ def sk_ad_start_unit(t: Int, f: FP, q: IP):
     _put_d(f, state + 10, b if family == AD_GUMBEL else sd)
 
 
-def sk_ad_gumbel_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, n, nb, REC, STATE]; t = block. With y = x - smallest and s the state's scale: the sums of
-    e = exp(-y / s), y e and y^2 e."""
+@always_inline
+def sk_value[WIDE: Bool](f: FP, at: Int, i: Int) -> D64:
+    """Value i of the float32 sample at `at`, or (WIDE) of the float64 values there (x_prep/stats_fit.mojo's mapped ones)."""
+    comptime if WIDE:
+        return _get_d(f, at + 2 * i)
+    else:
+        return _sorted_x(f, at + i)
+
+
+@always_inline
+def sk_gumbel_sums[WIDE: Bool](t: Int, f: FP, q: IP):
+    """q = [VALUES, n, nb, REC, STATE]; t = block. With y = x - smallest and s the state's scale: the sums of
+    e = exp(-y / s), y e and y^2 e. WIDE: over v = sign x, the sign the state's word 7."""
     var n = p(q, 1)
     var scale = _get_d(f, p(q, 4) + 2)
     var centre = _get_d(f, p(q, 4) + 8)
+    var sign = D64_ONE
+    comptime if WIDE:
+        sign = _get_d(f, p(q, 4) + 14)
     var s0 = D64_ZERO
     var s1 = D64_ZERO
     var s2 = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var y = dsub(_sorted_x(f, p(q, 0) + i), centre)
+        var x = sk_value[WIDE](f, p(q, 0), i)
+        comptime if WIDE:
+            x = dmul(sign, x)
+        var y = dsub(x, centre)
         var e = dexp(dneg(ddiv(y, scale)))
         var ye = dmul(y, e)
         s0 = dadd(s0, e)
@@ -1008,8 +1053,9 @@ def sk_ad_gumbel_step_unit(t: Int, f: FP, q: IP):
     _put_d(f, state + 6, hi)
 
 
-def sk_ad_logistic_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, n, nb, REC, STATE]; t = block. With y = (x - centre) / unit, u = tanh((theta y - phi) / 2) and
+@always_inline
+def sk_logistic_sums[WIDE: Bool](t: Int, f: FP, q: IP):
+    """q = [VALUES, n, nb, REC, STATE]; t = block. With y = (x - centre) / unit, u = tanh((theta y - phi) / 2) and
     w = (1 - u^2) / 2: the sums of u, y u, w, y w and y^2 w."""
     var n = p(q, 1)
     var theta = _get_d(f, p(q, 4) + 4)
@@ -1022,7 +1068,7 @@ def sk_ad_logistic_unit(t: Int, f: FP, q: IP):
     var s3 = D64_ZERO
     var s4 = D64_ZERO
     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
-        var y = ddiv(dsub(_sorted_x(f, p(q, 0) + i), centre), unit)
+        var y = ddiv(dsub(sk_value[WIDE](f, p(q, 0), i), centre), unit)
         var u = _tanh(dmul(D64_HALF, dsub(dmul(theta, y), phi)))
         var w = dmul(D64_HALF, dsub(D64_ONE, dmul(u, u)))
         var yw = dmul(y, w)
@@ -1384,10 +1430,11 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
         sk_normaltest_unit(t, f, q)
     elif OP == SK_JARQUE:
         sk_jarque_unit(t, f, q)
-    elif OP >= SK_KS and OP < SK_KS + ST_CONTINUOUS:
-        _ks_distances[OP - SK_KS](t, f, q)
-    elif OP >= SK_KS_MORE and OP < SK_BASE + SK_N:
-        _ks_distances[OP - SK_KS_MORE + ST_MORE](t, f, q)
+    elif OP >= SK_DIST and OP < SK_DIST + ST_DIST_COUNT:
+        if p(q, 6) == SK_DIST_NLL:
+            _nll_block[OP - SK_DIST](t, f, q)
+        else:
+            _ks_distances[OP - SK_DIST](t, f, q)
     elif OP == SK_KS_FIN:
         sk_ks_fin_unit(t, f, q)
     elif OP == SK_AD_MOMENTS:
@@ -1395,11 +1442,11 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
     elif OP == SK_AD_START:
         sk_ad_start_unit(t, f, q)
     elif OP == SK_AD_GUMBEL:
-        sk_ad_gumbel_unit(t, f, q)
+        sk_gumbel_sums[False](t, f, q)
     elif OP == SK_AD_GUMBEL_STEP:
         sk_ad_gumbel_step_unit(t, f, q)
     elif OP == SK_AD_LOGISTIC:
-        sk_ad_logistic_unit(t, f, q)
+        sk_logistic_sums[False](t, f, q)
     elif OP == SK_AD_LOGISTIC_STEP:
         sk_ad_logistic_step_unit(t, f, q)
     elif OP >= SK_AD_SUM and OP <= SK_AD_SUM + AD_GUMBEL:

@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.ktests.v1", "host": "x_prep/stats_ktests_entry.mojo stats_ktests_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 42, "floats": 3},
+      "entry": {"table": "mojolearn.stats.ktests.v1", "host": "x_prep/stats_ktests_entry.mojo stats_ktests_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 42, "floats": 2},
       "dims": {},
       "result_object": true,
       "entry_result": true

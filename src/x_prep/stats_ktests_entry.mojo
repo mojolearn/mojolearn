@@ -16,8 +16,7 @@ x_prep/stats_measures_entry.mojo's functions, called, not copied.
 
 THE OPERATIONS: 0 kruskal, 1 friedmanchisquare, 2 alexandergovern, 3 levene, 4 bartlett, 5 fligner, 6 ks_1samp, 7 kstest,
 8 shapiro, 9 normaltest, 10 jarque_bera, 11 anderson, 12 fisher_exact, 13 barnard_exact, 14 boschloo_exact,
-15 binomtest, 16 binomtest_proportion_ci; lane w745: 17 .. 26 the maximum-likelihood fits stats.<d>.fit
-(x_prep/stats_fit_entry.mojo), which read the sample as these tests do.
+15 binomtest, 16 binomtest_proportion_ci.
 THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by that entry's
 functions at the same places):
   addresses (SK_FN_ADDRESSES): 0 the first array, or the sample list (as the measures'), 1 the second array
@@ -32,8 +31,7 @@ functions at the same places):
     barnard_exact's pooled, 27 the grid points n, 28 kstest's
     cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a SPLIT state handle, 0 none), 31 fisher_exact's alternative given, 32
     axis's sequence count, 33 the rank of binomtest's p, 34 .. 41 its extents
-  floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level (the fits: 0 f0, 1 floc, 2 fscale; ints 26 .. 28: 1 where
-    that one is given)
+  floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
 DETERMINISM. Nothing here draws from entropy. fisher_exact's r x c p-value (SciPy: 9999 random tables of an unseeded
@@ -66,7 +64,7 @@ from core.msel_split_words import StResample
 from core.seam_split import seam_split_resample_of_handle
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import _shape_count, _third_shape
-from core.special_tails_eval import ST_DIST_BASE, ST_DIST_COUNT, ST_MORE, dist_discrete
+from core.special_tails_eval import ST_DIST_BASE, ST_DIST_COUNT, dist_discrete
 from core.tails_d64 import _q as _quotient, D_TAIL_LESS, D_TAIL_GREATER
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -80,11 +78,10 @@ from x_prep.scorecard_table import SC_OP_KS, ks_sample, ks_two_sample_plan
 from x_prep.stats_exact import sx_wald
 from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
-    SK_BARTLETT, SK_ALEXGOV, SK_SHAPIRO, SK_SHAPIRO_FIN, SK_NORMALTEST, SK_JARQUE, SK_KS, SK_KS_MORE, SK_KS_FIN,
-    SK_AD_MOMENTS,
-    SK_AD_START, SK_AD_GUMBEL, SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC, SK_AD_LOGISTIC_STEP, SK_AD_SUM, SK_AD_FIN, SK_FISHER,
-    SK_RXC, SK_RXC_COUNT, SK_BARNARD, SK_BOSCHLOO, SK_NUISANCE, SK_FOLD, SK_BINOMTEST, SK_BINOM_CI, SK_BLOCK, SK_REC,
-    SK_SW_REC, SK_KS_REC, SK_AD_REC, SK_AD_STATE, AD_NORM, AD_EXPON, AD_LOGISTIC, AD_GUMBEL, AD_WEIBULL, KS_EXACT,
+    SK_BARTLETT, SK_ALEXGOV, SK_SHAPIRO, SK_SHAPIRO_FIN, SK_NORMALTEST, SK_JARQUE, SK_DIST, SK_DIST_KS, SK_KS_FIN,
+    SK_AD_MOMENTS, SK_AD_START, SK_AD_GUMBEL, SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC, SK_AD_LOGISTIC_STEP, SK_AD_SUM,
+    SK_AD_FIN, SK_FISHER, SK_RXC, SK_RXC_COUNT, SK_BARNARD, SK_BOSCHLOO, SK_NUISANCE, SK_FOLD, SK_BINOMTEST,
+    SK_BINOM_CI, SK_BLOCK, SK_REC, SK_SW_REC, SK_KS_REC, SK_AD_REC, SK_AD_STATE, AD_NORM, AD_EXPON, AD_LOGISTIC, AD_GUMBEL, AD_WEIBULL, KS_EXACT,
     KS_APPROX, KS_ASYMP, SK_WB_SUMS, SK_WB_STEP, SK_WB_NARROW, SK_WB_AD_SUM, SK_WB_GRID, SK_WB_PT, SK_WB_REC,
     sk_round_even,
 )
@@ -96,7 +93,6 @@ from x_prep.stats_measures_entry import (
     _laid, _mint, _read_d, _refuse_if, _sample_columns, _sample_count, _samples_of, _second_array,
     _single_plan, _sorted_lines, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
 )
-from x_prep.stats_fit_entry import stats_fit_run
 
 comptime SK_FN_ABI = "mojolearn.stats.ktests.v1"
 comptime SK_FN_KRUSKAL = 0
@@ -116,13 +112,11 @@ comptime SK_FN_BARNARD_EXACT = 13
 comptime SK_FN_BOSCHLOO_EXACT = 14
 comptime SK_FN_BINOMTEST = 15
 comptime SK_FN_PROPORTION_CI = 16
-#: the maximum-likelihood fits (lane w745), SK_FN_FIT + x_prep/stats_fit_entry.mojo SF_FIT_*
-comptime SK_FN_FIT = 17
-comptime SK_FN_OPERATION_COUNT = 27
-comptime SK_FN_OPERATIONS = "0 kruskal -;1 friedmanchisquare -;2 alexandergovern -;3 levene proportiontocut;4 bartlett -;5 fligner proportiontocut;6 ks_1samp -;7 kstest -;8 shapiro -;9 normaltest -;10 jarque_bera -;11 anderson -;12 fisher_exact -;13 barnard_exact -;14 boschloo_exact -;15 binomtest -;16 binomtest_proportion_ci confidence_level;17 norm.fit floc fscale;18 expon.fit floc fscale;19 uniform.fit floc fscale;20 lognorm.fit f0 floc fscale;21 gamma.fit f0 floc fscale;22 weibull_min.fit f0 floc fscale;23 rayleigh.fit floc fscale;24 laplace.fit floc fscale;25 logistic.fit floc fscale;26 gumbel_r.fit floc fscale"
+comptime SK_FN_OPERATION_COUNT = 17
+comptime SK_FN_OPERATIONS = "0 kruskal -;1 friedmanchisquare -;2 alexandergovern -;3 levene proportiontocut;4 bartlett -;5 fligner proportiontocut;6 ks_1samp -;7 kstest -;8 shapiro -;9 normaltest -;10 jarque_bera -;11 anderson -;12 fisher_exact -;13 barnard_exact -;14 boschloo_exact -;15 binomtest -;16 binomtest_proportion_ci confidence_level"
 comptime SK_FN_ADDRESSES = 5
 comptime SK_FN_INTS = 42
-comptime SK_FN_FLOATS = 3
+comptime SK_FN_FLOATS = 2
 
 comptime _A_SECOND = 1
 comptime _A_ARGS = 2
@@ -523,8 +517,7 @@ def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var rec = prog.work(2 * SK_KS_REC * d * nb)
     var parw = _words(prog, par)
-    var kind = SK_KS_MORE + dist - ST_MORE if dist >= ST_MORE else SK_KS + dist
-    prep_program_stage(prog.program, kind, d * nb, seg, n, start, nb, parw, rec)
+    prep_program_stage(prog.program, SK_DIST + dist, d * nb, seg, n, start, nb, parw, rec, SK_DIST_KS)
     var o_stat = prog.alloc(2 * d)
     var o_p = prog.alloc(2 * d)
     var o_loc = prog.alloc(2 * d)
@@ -1213,8 +1206,6 @@ def stats_ktests_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
             _binomtest(a, q, result)
         elif operation == SK_FN_PROPORTION_CI:
             _proportion_ci(a, q, f, result)
-        elif operation >= SK_FN_FIT and operation < SK_FN_OPERATION_COUNT:
-            stats_fit_run(operation - SK_FN_FIT, a, q, f, result)
         else:
             raise Error("RuntimeError: unknown stats tests function " + String(operation))
         return 0
