@@ -43,6 +43,7 @@ from x_linear.ridge_positive import (
     nn_ff_words, nn_ff_control, nn_ff_step, nn_ff_take,
 )
 from x_linear.ridge import ridge_predict_cell  # `scoring` with cv=None (lane w708a)
+from core.fold_x_device import fold_x_store_into  # lane w708c: those predictions kept in a slot
 from x_linear.ridge_words import RIDGE_LOO_NONE, RIDGE_LOO_KEEP, RIDGE_LOO_PREDICT
 
 comptime RG_TPB = 256
@@ -390,11 +391,13 @@ def ridge_positive_grid[FLOAT_FLOAT: Bool](
 
 def ridge_fit_grid[PER_TARGET: Bool](
     var ctx: DeviceContext, xp: FP, yp: FP, n: Int, d: Int, ip: List[Int32], fp: List[Float32],
-    n_out: Int, res: FP,
+    n_out: Int, res: FP, kept: Int = 0,
 ) raises:
     """xp, yp: the device X and Y (y: targets n*T | weights n). ip: [T,
     fit_intercept, A, sample_weight]; fp: alphas. res as x_linear/ridge.mojo
     `ridge_fit` says (status at T*d + T + 2 + A for the float-float refit).
+    `kept` (lane w708c; 0: none), with RIDGE_LOO_PREDICT only: the fold X word of the slot that keeps the n x T x A
+    leave-one-out predictions, which `res` (n_out) then does not hold: the scorer reads them on the device.
     PER_TARGET (alpha_per_target, lane w708; the caller's once-per-fit choice): `ra_take_kernel` in place of the one
     choice per alpha, no final fit; n_out then holds the 2 T words at `ridge_per_target_at` too."""
     comptime assert MOMENTS_GRID, "the moments grid's page must fit every GPU column"
@@ -413,7 +416,9 @@ def ridge_fit_grid[PER_TARGET: Bool](
     var loo_word = Int(ip[RIDGE_IP_STORE]) if len(ip) > RIDGE_IP_STORE else RIDGE_LOO_NONE
     var predicted = loo_word == RIDGE_LOO_PREDICT  # (lane w708a) the predictions a scorer reads, in the errors' place
     var store = loo_word == RIDGE_LOO_KEEP or predicted
-    var cv_at = ridge_cv_at(d, t_n, a_n)
+    if kept != 0 and (PER_TARGET or not predicted):
+        raise Error("RuntimeError: a ridge fit keeps the leave-one-out predictions of RIDGE_LOO_PREDICT only")
+    var cv_at = 0 if kept != 0 else ridge_cv_at(d, t_n, a_n)
     var pt = ridge_per_target_at(n, d, t_n, a_n, store)  # the per-target choices' words (PER_TARGET only)
     var loo = a_n > 1 or loo_word != RIDGE_LOO_NONE or PER_TARGET
     # lane w550-a3a: a leave-one-out over T targets keeps the other targets' right-hand solves after X'Y
@@ -430,6 +435,9 @@ def ridge_fit_grid[PER_TARGET: Bool](
     var dla = ctx.enqueue_create_buffer[DType.float32](max(n * t_n, 1) if loo else 1)
     var dlb = ctx.enqueue_create_buffer[DType.float32](max(n * t_n, 1) if loo else 1)
     var dep = ctx.enqueue_create_buffer[DType.float32](max(nb * t_n, 1) if loo else 1)
+    var dkept = ctx.enqueue_create_buffer[DType.float32](max(n * t_n * a_n, 1) if kept != 0 else 1)
+    if kept != 0:
+        dkept.enqueue_fill(Float32(0))  # (an alpha whose factor is not trusted writes none)
     ctx.enqueue_copy(dst_buf=dfp, src_ptr=hfp.unsafe_ptr())
     var fwp = dfw.unsafe_ptr()
     var stp = dstate.unsafe_ptr()
@@ -513,7 +521,11 @@ def ridge_fit_grid[PER_TARGET: Bool](
                                                   block_dim=RG_TPB)
         wo += _rb(nb * t_n)
         if store:
-            if predicted:
+            if kept != 0:
+                ctx.enqueue_function[ra_cv_predict_kernel](yp, Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
+                                                           dlb.unsafe_ptr(), stp, dkept.unsafe_ptr(), wit.p(), Int32(wo),
+                                                           nonce, grid_dim=_rb(n * t_n), block_dim=RG_TPB)
+            elif predicted:
                 ctx.enqueue_function[ra_cv_predict_kernel](yp, Int32(n), Int32(t_n), Int32(a_n), Int32(a), Int32(cv_at),
                                                            dlb.unsafe_ptr(), stp, dout.unsafe_ptr(), wit.p(), Int32(wo),
                                                            nonce, grid_dim=_rb(n * t_n), block_dim=RG_TPB)
@@ -553,6 +565,8 @@ def ridge_fit_grid[PER_TARGET: Bool](
                 wit.fail()
     if n_out > 0:
         ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
+    if kept != 0:
+        fold_x_store_into(ctx, kept, dkept, n * t_n * a_n)  # device to device
     ctx.synchronize()
     if positive:
         # the alpha, score (1: max_iter cut a target) and status words, as x_linear/ridge_host.mojo
@@ -577,4 +591,5 @@ def ridge_fit_grid[PER_TARGET: Bool](
     _ = dla^
     _ = dlb^
     _ = dep^
+    _ = dkept^
     _ = wit^
