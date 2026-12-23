@@ -163,7 +163,7 @@ from core.member_abi import (
 from core.member_route_resolve import member_route, MEMBER_ROUTE_KIND_ANY
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_ops import member_state_publish_late
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_NN_LAYER
 from core.member_labels_types import MEMBER_CLASSES_LABELS
 # lane verify-forms: the fit on a lane's own arrays (VerifyLane.fit_arrays): y as held, a 2-D y's rank bit
 from core.member_labels_types import MEMBER_CLASSES_GIVEN
@@ -5574,14 +5574,23 @@ def _lane_digest_run_shared(lane: VerifyLane, tamper: Bool, made: Int, roundtrip
     return _lane_digest_run(lane, tamper, made, roundtrip, kept, judged, none_riders)
 
 
+def _makes_layer(lane: VerifyLane) raises -> Bool:
+    """Whether an estimator lane's own state is a neural layer (family NN_LAYER), whose construction with no seed draws
+    from the process's default sequence. One name lookup per lane run."""
+    var index = _class_index(_lane_index(lane))
+    return index >= 0 and schema_estimator_ref(index)[].family == MEMBER_FAMILY_NN_LAYER
+
+
 def _lane_digest_run(lane: VerifyLane, tamper: Bool, made: Int, roundtrip: Int, mut kept: Int,
                      mut judged: VerifyJudged, mut riders: VerifyRiders) raises -> String:
-    """`_lane_digest_kept`'s body (the lane's run, a resident lane's inside its scope). A lane that calls functions
-    runs with a new default generator of mojolearn.nn.init (core/default_stream.mojo) and the caller's is put back
-    after it, so its draws do not depend on what the process drew before and the verify moves none of the caller's
-    (lane w710a). A pool lane calls no function (`VerifyLane.builds`), so no pool thread touches the sequence; a
-    resident function lane (`_lane_digest_run_shared`) keeps the caller's, and none draws without a Generator."""
-    if lane.kind != VERIFY_KIND_FUNCTION and len(lane.calls) == 0:
+    """`_lane_digest_kept`'s body (the lane's run, a resident lane's inside its scope). A lane that calls functions or
+    makes other states, and a neural layer's own lane, runs with a new default sequence (core/default_stream.mojo:
+    mojolearn.nn.init with no generator, a layer made with no seed) and the caller's is put back after it, so its draws
+    do not depend on what the process drew before and the verify moves none of the caller's (lanes w710a, w714). None of
+    these runs on the pool (`VerifyLane.builds`, `_makes_layer`; `_pool_outcome`), so no pool thread touches the
+    sequence; a resident function lane (`_lane_digest_run_shared`) keeps the caller's, and none draws without a
+    Generator."""
+    if lane.kind != VERIFY_KIND_FUNCTION and not lane.builds() and not _makes_layer(lane):
         return _lane_digest_body(lane, tamper, made, roundtrip, kept, judged, riders)
     var callers = default_stream_get()
     default_stream_put(DefaultStream())
@@ -6028,6 +6037,10 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
         if index < 0 or schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
             return VerifyOutcome()
         var family = schema_estimator_ref(index)[].family
+        if family == MEMBER_FAMILY_NN_LAYER:
+            # lane w714: a layer made with no seed draws from the process's one default sequence, which belongs to one
+            # thread (core/default_stream.mojo): its lane is made and run on the verify's own thread, never made here
+            return VerifyOutcome()
         if lane.call_method.byte_length() > 0:
             # lane w110-verify-c-interface: a call that MAKES A STATE (BpeVocabularyTrainer.train) is digested and
             # freed through that state's own entries, whose kind (and so its lock) is known only once it exists: such a
