@@ -8601,12 +8601,20 @@ class _FittedObject:
     def _hold(self, keeps, numbers, names, answer, held):
         """`answer` is what the fit's def returned, its outputs called `names` in order: those in `keeps` become
         attributes (one in `numbers` the integer it is); so do the arguments `held`."""
+        self._holds = keeps + tuple(k for k in held if k not in keeps)
+        self._change(keeps, numbers, names, answer, held)
+
+    def _change(self, keeps, numbers, names, answer, held, drops=()):
+        """What a method makes of the object it changes (`extend`, `add_xi`) or of the one it answers: no longer what
+        `drops` names, the arguments `held`, then the outputs in `keeps`."""
         parts = dict(zip(names, answer if len(names) > 1 else (answer,)))
-        for k in keeps:  # small-loop(the outputs kept)
-            setattr(self, k, int(parts[k]) if k in numbers else parts[k])
+        for k in drops:  # small-loop(the arguments not passed on)
+            setattr(self, k, None)
         for k, v in held.items():  # small-loop(the arguments held)
             setattr(self, k, v)
-        self._keeps, self._numbers, self._held = keeps, numbers, tuple(held)
+        for k in keeps:  # small-loop(the outputs kept)
+            setattr(self, k, int(parts[k]) if k in numbers else parts[k])
+        self._parts = None
 
     @classmethod
     def _made(cls, keeps, numbers, names, answer, held):
@@ -8616,13 +8624,36 @@ class _FittedObject:
         made._parts = answer
         return made
 
-    def _like(self, cls, names, answer, sets):
-        """Another object of class `cls` from a method's answer, its held arguments this one's or what `sets` says."""
+    def _like(self, cls, *change):
+        """Another object of class `cls` from a method's answer: what this one holds, then `_change`."""
         made = object.__new__(cls)
-        held = {k: getattr(self, k) for k in self._held}
-        held.update(sets)
-        made._hold(self._keeps, self._numbers, names, answer, held)
+        made._holds = self._holds
+        for k in self._holds:  # small-loop(what is held)
+            setattr(made, k, getattr(self, k))
+        made._change(*change)
         return made
+
+    @staticmethod
+    def _of(source, names):
+        """What a class's constructor from another object takes (`PPoly.from_spline(tck)`): the held `names` of an object
+        that has them, else the items of a tuple."""
+        if isinstance(source, _FittedObject):
+            items = tuple(getattr(source, k, None) for k in names)
+        else:
+            items = tuple(source) if hasattr(source, "__iter__") else ()
+        if len(items) < len(names) or any(i is None for i in items):
+            raise TypeError("expected an object with %s, or a tuple of them; got %s" % (", ".join(names), type(source).__name__))
+        return items
+
+    def _as(self, source, extrapolate):
+        """This object with the `extrapolate` given, or else with the one of the object it was made from, and its axis."""
+        if isinstance(source, _FittedObject):
+            for k in ("extrapolate", "axis"):  # small-loop(two names)
+                if k in self._holds and hasattr(source, k):
+                    setattr(self, k, getattr(source, k))
+        if extrapolate is not None:
+            self.extrapolate = extrapolate
+        return self
 
     def __iter__(self):
         if self._parts is None:
@@ -8643,7 +8674,7 @@ class _FittedObject:
         return True
 
     def __repr__(self):
-        return "<%s object: %s>" % (type(self).__name__, ", ".join(self._keeps + self._held))
+        return "<%s object: %s>" % (type(self).__name__, ", ".join(self._holds))
 
 
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
