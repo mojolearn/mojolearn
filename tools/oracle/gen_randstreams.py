@@ -96,9 +96,9 @@ def gen_sobol():
     strata_case(fix, "scrambled_net_2d", SOBOL, 2, 2 ** 6, 1, 99, net=1)
     strata_case(fix, "scrambled_net_2d_seed0", SOBOL, 3, 2 ** 5, 1, 0, net=1)
     c = fix.case("d_zero").op("QMC_POINTS").word("KIND", SOBOL).word("D", 0).word("SCRAMBLE", 0).word("SEED", 0)
-    c.word("FIRST", 0).items(1).outslot(1, 1).refuse("Sobol needs 1 <= d <= 37")
-    c = fix.case("d_38").op("QMC_POINTS").word("KIND", SOBOL).word("D", 38).word("SCRAMBLE", 0).word("SEED", 0)
-    c.word("FIRST", 0).items(1).outslot(38, 1).refuse("Sobol needs 1 <= d <= 37")
+    c.word("FIRST", 0).items(1).outslot(1, 1).refuse("Sobol needs 1 <= d <= 21201")
+    c = fix.case("d_21202").op("QMC_POINTS").word("KIND", SOBOL).word("D", 21202).word("SCRAMBLE", 0).word("SEED", 0)
+    c.word("FIRST", 0).items(1).outslot(1, 1).refuse("Maximum supported dimensionality is 21201.")
     c = fix.case("past_the_end").op("QMC_POINTS").word("KIND", SOBOL).word("D", 1).word("SCRAMBLE", 0)
     c.word("SEED", 0).word("FIRST", 2 ** 32 - 1).items(2).outslot(2, 1).refuse("the sequence has")
     return fix
