@@ -73,7 +73,10 @@ from core.native_descriptor_call import native_descriptor_call, native_descripto
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f64  # lane w641 (T1): linprog's finite check
 from core.result_array import result_notices_append  # lane w641 (T1): minimize's OptimizeWarning notices
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE
+from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_USER
+# lane w747a: where linear_sum_assignment ran, said on a GPU library (the module is lane w749's, on its branch:
+# this file compiles once the two branches are merged)
+from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_convert import member_convert
 from core.result_store import ResultArray
@@ -111,11 +114,11 @@ from optimize.lsq_fn_entry import lsq_fn_run, LSQ_FN_FIRST, LSQ_FN_LAST
 from optimize.ivp_fn_entry import solve_ivp_run, OPTIMIZE_FN_SOLVE_IVP
 
 comptime OPTIMIZE_FN_ABI = "mojolearn.optimize.functions.v1"
-comptime OPTIMIZE_FN_OPERATION_COUNT = 14
+comptime OPTIMIZE_FN_OPERATION_COUNT = 15
 comptime OPTIMIZE_FN_ADDRESSES = 15
 comptime OPTIMIZE_FN_INTS = 86
 comptime OPTIMIZE_FN_FLOATS = 8
-comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -"
+comptime OPTIMIZE_FN_OPERATIONS = "1 solve_qp -;2 linprog -;3 minimize -;4 linear_sum_assignment -;5 minimize_scalar -;6 root_scalar -;7 brentq -;8 bisect -;9 newton -;10 least_squares -;11 curve_fit -;12 nnls -;13 solve_ivp -;14 milp -"
 #: audit w550-a6a: linear_sum_assignment (no family table; module note)
 comptime OPTIMIZE_FN_LSA = 4
 #: linear_sum_assignment's maximize (solve_qp's scaling slot, unread by operation 4)
@@ -618,15 +621,24 @@ def _lp_finite(a: F5IntPtr, slot: Int, count: Int, name: String) raises:
 
 
 def _lp_integrality_value(v: Float64, where: String) raises:
-    """One value of integrality: scipy's 0 (continuous) and 1 (integer) are served; its 2 and 3 (semi-continuous,
-    semi-integer) are refused by name; anything else in scipy's words."""
-    if v == 0.0 or v == 1.0:
+    """One value of integrality: scipy's 0 (continuous), 1 (integer), 2 (semi-continuous: 0, or within the bounds)
+    and 3 (semi-integer: 0, or an integer within the bounds) are served (2 and 3 since lane w747a: the branch and
+    bound branches on the gap between 0 and the lower bound, optimize/milp_body.mojo B1 / B3); anything else in
+    scipy's words."""
+    if v == 0.0 or v == 1.0 or v == 2.0 or v == 3.0:
         return
-    if v == 2.0 or v == 3.0:
-        raise Error("NotImplementedError: " + where + ": integrality 2 and 3 (semi-continuous and semi-integer "
-                    + "variables) are not available: use 0 (continuous) or 1 (integer)")
     # scipy/optimize/_milp.py:91-92, its words
     raise Error("ValueError: `integrality` must contain integers 0-3 and be broadcastable to `c.shape`.")
+
+
+def _lp_semi_bounds(integer: List[Float64], lo: List[Float64], where: String) raises:
+    """A semi-continuous or semi-integer variable (integrality 2 or 3) is 0 or within its bounds: its lower bound
+    is 0 or more (HiGHS's own condition), refused in words otherwise. Once per call, over the variables."""
+    for j in range(len(integer)):  # small-loop(the variables, admitted once per call)
+        if integer[j] >= 2.0 and not (lo[j] >= 0.0):
+            raise Error("ValueError: " + where + ": variable " + String(j) + " is semi-continuous or semi-integer "
+                        + "(integrality " + String(Int(integer[j])) + "): its lower bound must be 0 or more, got "
+                        + String(lo[j]))
 
 
 def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
@@ -703,10 +715,10 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
     var integer = List[Float64](length=n, fill=Float64(0))
     var any_int = False
     if ig_form == 1:
-        any_int = q[_I_INTEGRALITY] == 1
+        any_int = q[_I_INTEGRALITY] != 0
         if any_int:
             for j in range(n):  # small-loop(the variables: the one value for each)
-                integer[j] = Float64(1)
+                integer[j] = Float64(q[_I_INTEGRALITY])
     elif ig_form == 2:
         var count = q[_I_INTEGRALITY_COUNT]
         if count != n and count != 1:
@@ -716,11 +728,12 @@ def _linprog(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCal
             var v = given[j if count == n else 0]
             _lp_integrality_value(v, where)
             integer[j] = v
-            if v == 1.0:
+            if v != 0.0:
                 any_int = True
+    _lp_semi_bounds(integer, lo, where)
     if any_int and method != _LP_HIGHS:
-        raise Error("NotImplementedError: " + where + ": integer variables (integrality) are solved with "
-                    + "method='highs' (branch and bound over the dual simplex method), got method '"
+        raise Error("NotImplementedError: " + where + ": integer and semi-continuous variables (integrality) are "
+                    + "solved with method='highs' (branch and bound over the dual simplex method), got method '"
                     + _lp_method_name(method) + "'")
     if not any_int and opts.mip_key.byte_length() > 0:
         raise Error("NotImplementedError: " + where + ": options['" + opts.mip_key + "'] is read by integer "
@@ -942,6 +955,254 @@ def _lp_pack(var x: ResultArray, dual: ResultArray, info: ResultArray, simplex: 
         fields.append(counts^)
         fields.append(bounds^)
         fields.append(gaps^)
+    f5_mint(fields^, result)
+
+
+# ---------------------------------------------------------------- milp (lane w747a)
+# scipy.optimize.milp(c, *, integrality=None, bounds=None, constraints=None, options=None) on the body linprog's
+# integrality runs (optimize/milp_body.mojo `opt_milp_problem`, the family table's operation 9: one body, two
+# reference signatures, as AGENTS.md "Two references, two names, one body" has it for two functions of one library:
+# SciPy itself has both `linprog(integrality=...)` and `milp`). SciPy's argument classes are VALUES here: Bounds is
+# its two arrays (bounds_lower, bounds_upper; a language's pair), LinearConstraint its three (constraints_A,
+# constraints_lb, constraints_ub; a language's triple): b_l <= A x <= b_u. Several LinearConstraints are one whose
+# rows are stacked. The request (the entry's descriptor): addresses 0 c, 1 constraints_A, 2 constraints_lb,
+# 3 constraints_ub, 4 bounds_lower, 5 bounds_upper (each with its rank in int k and its extents from int 8 + 8 k),
+# 6 integrality as an array (linprog's words: int 81 its form, 80 the one int, 84 the array's count), 8 / 9 the
+# options dict, 11 the column's optimize table.
+
+comptime OPTIMIZE_FN_MILP = 14
+comptime _A_MILP_A = 1
+comptime _A_MILP_LB = 2
+comptime _A_MILP_UB = 3
+comptime _A_MILP_LOWER = 4
+comptime _A_MILP_UPPER = 5
+
+
+def _milp_side(a: F5IntPtr, q: F5IntPtr, slot: Int, count: Int, fill: Float64, name: String,
+               where: String) raises -> List[Float64]:
+    """One side (a constraint's lb or ub, the bounds' lower or upper) as `count` numbers: absent is `fill`, one
+    number stands for every entry (SciPy broadcasts it), else `count` numbers; a NaN is refused. Once per call."""
+    var vals = List[Float64](length=count, fill=fill)
+    if a[slot] == 0:
+        return vals^
+    var have = f5_count(_shape(q, slot))
+    if have != 1 and have != count:
+        raise Error("ValueError: " + where + ": " + name + " has " + String(have) + " values, expected 1 or "
+                    + String(count))
+    var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[slot])
+    for j in range(count):  # small-loop(one side's numbers, admitted once per call)
+        var v = src[j if have == count else 0]
+        if v != v:
+            raise Error("ValueError: " + where + ": " + name + " must not contain NaN")
+        vals[j] = v
+    return vals^
+
+
+def _milp(a: F5IntPtr, q: F5IntPtr, table: NativeDescriptorCall, result: Int) raises:
+    """SciPy's `milp` (scipy/optimize/_milp.py `_milp_iv`, in its order: c, integrality, bounds, constraints,
+    options), then ONE call of the family table's integer-program operation and the PACK of SciPy's OptimizeResult
+    for milp: x, fun, status, message, success, mip_node_count, mip_dual_bound, mip_gap. Once per call: the rows
+    b_l <= A x <= b_u written as the body's two blocks (an equal pair one equality row; a finite b_u a row
+    A x <= b_u; a finite b_l a row -A x <= -b_l), the rows copied across the host's workers."""
+    var where = _where("milp")
+    var cs = _shape(q, 0)
+    if len(cs) != 1 or cs[0] < 1:
+        # scipy/optimize/_milp.py:84-86, its words
+        raise Error("ValueError: `c` must be a one-dimensional array of finite numbers with at least one element.")
+    var n = cs[0]
+    if n > OPT_MAX_WORD:
+        raise Error("ValueError: " + where + ": c has " + String(n) + " variables, more than a call holds")
+    if not host_all_finite_f64(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[0]), n):
+        raise Error("ValueError: `c` must be a one-dimensional array of finite numbers with at least one element.")
+    # integrality: linprog's forms and words
+    var integer = List[Float64](length=n, fill=Float64(0))
+    var ig_form = q[_I_INTEGRALITY_GIVEN]
+    if ig_form == 1:
+        _lp_integrality_value(Float64(q[_I_INTEGRALITY]), where)
+        for j in range(n):  # small-loop(the variables: the one value for each)
+            integer[j] = Float64(q[_I_INTEGRALITY])
+    elif ig_form == 2:
+        var count = q[_I_INTEGRALITY_COUNT]
+        if count != n and count != 1:
+            raise Error("ValueError: `integrality` must contain integers 0-3 and be broadcastable to `c.shape`.")
+        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_INTEGRALITY])
+        for j in range(n):  # small-loop(the variables' integrality, admitted once per call)
+            var v = given[j if count == n else 0]
+            _lp_integrality_value(v, where)
+            integer[j] = v
+    # bounds: SciPy's default Bounds(0, inf)
+    var lo = _milp_side(a, q, _A_MILP_LOWER, n, Float64(0), "bounds.lb", where)
+    var hi = _milp_side(a, q, _A_MILP_UPPER, n, _inf64(), "bounds.ub", where)
+    for j in range(n):  # small-loop(the variables, admitted once per call)
+        if not (lo[j] <= hi[j]) or lo[j] == _inf64() or hi[j] == -_inf64():
+            raise Error("ValueError: " + where + ": invalid bounds for variable " + String(j) + ": ("
+                        + String(lo[j]) + ", " + String(hi[j]) + ")")
+    _lp_semi_bounds(integer, lo, where)
+    # constraints: b_l <= A x <= b_u
+    var m = 0
+    if a[_A_MILP_A] != 0:
+        var shape = _shape(q, _A_MILP_A)
+        if len(shape) == 1:
+            m = 1
+            opt_check_dim(shape[0], n, "constraints' A (one row)", where)
+        elif len(shape) == 2:
+            m = shape[0]
+            # scipy/optimize/_milp.py:134, its words
+            if shape[1] != n:
+                raise Error("ValueError: The shape of `A` must be (len(b_l), len(c)).")
+        else:
+            raise Error("ValueError: The shape of `A` must be (len(b_l), len(c)).")
+        if m > OPT_MAX_WORD:
+            raise Error("ValueError: " + where + ": constraints has " + String(m) + " rows, more than a call holds")
+        if m > 0 and not host_all_finite_f64(
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[_A_MILP_A]), m * n):
+            raise Error("ValueError: " + where + ": constraints' A must not contain inf or nan")
+    elif a[_A_MILP_LB] != 0 or a[_A_MILP_UB] != 0:
+        raise Error("ValueError: " + where + ": constraints gives b_l or b_u without A")
+    var bl = _milp_side(a, q, _A_MILP_LB, m, -_inf64(), "constraints' b_l", where)
+    var bu = _milp_side(a, q, _A_MILP_UB, m, _inf64(), "constraints' b_u", where)
+    # each row's place in the body's blocks: an equality row, an upper row, a lower row (negated)
+    var eq_at = List[Int](length=m, fill=-1)
+    var up_at = List[Int](length=m, fill=-1)
+    var low_at = List[Int](length=m, fill=-1)
+    var mub = 0
+    var meq = 0
+    for i in range(m):  # driver-loop: over the constraint rows (their places, a prefix count: serial by nature)
+        if bl[i] == bu[i]:
+            if bl[i] == _inf64() or bl[i] == -_inf64():
+                raise Error("ValueError: " + where + ": constraint row " + String(i) + " has b_l = b_u = "
+                            + String(bl[i]))
+            eq_at[i] = meq
+            meq += 1
+        else:
+            if bu[i] != _inf64():
+                up_at[i] = mub
+                mub += 1
+            if bl[i] != -_inf64():
+                low_at[i] = mub
+                mub += 1
+    var aub = List[Float64](length=max(mub * n, 1), fill=Float64(0))
+    var bub = List[Float64](length=max(mub, 1), fill=Float64(0))
+    var aeq = List[Float64](length=max(meq * n, 1), fill=Float64(0))
+    var beq = List[Float64](length=max(meq, 1), fill=Float64(0))
+    if m > 0:
+        var src_at = a[_A_MILP_A]
+        var aub_at = Int(aub.unsafe_ptr())
+        var bub_at = Int(bub.unsafe_ptr())
+        var aeq_at = Int(aeq.unsafe_ptr())
+        var beq_at = Int(beq.unsafe_ptr())
+        var eq_p = Int(eq_at.unsafe_ptr())
+        var up_p = Int(up_at.unsafe_ptr())
+        var low_p = Int(low_at.unsafe_ptr())
+        var bl_p = Int(bl.unsafe_ptr())
+        var bu_p = Int(bu.unsafe_ptr())
+
+        def _row(i: Int) {imm src_at, imm aub_at, imm bub_at, imm aeq_at, imm beq_at, imm eq_p, imm up_p, imm low_p,
+                          imm bl_p, imm bu_p, imm n}:
+            var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src_at) + i * n
+            var e = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=eq_p)[i]
+            var u = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=up_p)[i]
+            var l = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=low_p)[i]
+            var upper = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bu_p)[i]
+            var lower = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bl_p)[i]
+            if e >= 0:
+                unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=aeq_at) + e * n,
+                              src=src, count=n)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=beq_at)[e] = upper
+            if u >= 0:
+                unsafe_memcpy(dest=MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=aub_at) + u * n,
+                              src=src, count=n)
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bub_at)[u] = upper
+            if l >= 0:
+                var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=aub_at) + l * n
+                for j in range(n):  # C-form copy: one row negated (a row A x >= b_l as -A x <= -b_l)
+                    dst[j] = -src[j]
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=bub_at)[l] = -lower
+
+        host_parallelize(_row, m)
+        _ = len(eq_at)
+        _ = len(up_at)
+        _ = len(low_at)
+        _ = len(bl)
+        _ = len(bu)
+    # options (scipy/optimize/_milp.py:140: disp, presolve, time_limit, node_limit, mip_rel_gap)
+    var v = _options(a, q)
+    var nodes = 1000000
+    var rel_gap = Float64(1e-4)
+    if v.given:
+        var seen = 0
+        var k = v.find("disp", seen)
+        if k >= 0 and v.values[k] == v.values[k] and v.values[k] != 0.0:
+            raise Error("NotImplementedError: " + where + ": options['disp']=True is not available")
+        _ = v.find("presolve", seen)  # either value: a presolve never changes the optimum; the problem is solved as given
+        k = v.find("time_limit", seen)
+        if k >= 0 and v.values[k] == v.values[k] and v.values[k] != _inf64():
+            raise Error("NotImplementedError: " + where + ": options['time_limit'] is not available: where a clock "
+                        + "stops a search differs from machine to machine; options['node_limit'] limits it the same "
+                        + "way on every one")
+        k = v.find("node_limit", seen)
+        if k >= 0 and v.values[k] == v.values[k]:
+            nodes = _opt_int(v.values[k], "options['node_limit']", where)
+        k = v.find("mip_rel_gap", seen)
+        if k >= 0 and v.values[k] == v.values[k]:
+            rel_gap = v.values[k]
+        if seen != len(v.keys):
+            raise Error("ValueError: " + where + ": unknown key in options " + v.keys_text()
+                        + ": milp takes disp, presolve, time_limit, node_limit and mip_rel_gap")
+    if nodes < 1 or nodes > 16777216:
+        raise Error("ValueError: " + where + ": options['node_limit'] must be in [1, 16777216], got " + String(nodes))
+    opt_nonneg(rel_gap, "options['mip_rel_gap']", where)
+    # the table's words (optimize/words.mojo SW_*, WW_NODES, WW_DEPTH; SF_TOL, SF_PRIMAL, GF_REL_GAP, GF_INT_TOL):
+    # linprog's own for an integer program (HiGHS's 1e-7 feasibility tolerances are linprog's 1e-9 here, the simplex
+    # methods' defaults; mip_feasibility_tolerance 1e-6)
+    var rows = mub + meq
+    var ints: List[Int] = [n, mub, meq, 1, min(max(5000, 50 * (n + rows)), 16777216), 0, 0, 0, 0, 0, 0, 0, nodes,
+                           min(nodes, 64 * (n + 1))]
+    var floats: List[Float64] = [Float64(1e-9), Float64(1e-9), rel_gap, Float64(1e-6)]
+    var x = f5_field("x", MEMBER_F64, List[Int](length=1, fill=n), False)
+    var dual_shape: List[Int] = [2 * max(rows, 1) + 4 * n]
+    var info_shape: List[Int] = [1, LI_LEN]
+    var dual = f5_field("dual", MEMBER_F64, dual_shape, False)
+    var info = f5_field("info", MEMBER_F64, info_shape, False)
+    var addresses: List[Int] = [
+        a[0], Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()), Int(beq.unsafe_ptr()),
+        Int(lo.unsafe_ptr()), Int(hi.unsafe_ptr()), f5_addr(x), f5_addr(dual), f5_addr(info),
+        Int(integer.unsafe_ptr())]
+    _ = native_descriptor_call(table, OPT_OP_MILP, addresses, ints, floats)
+    # every list read through its address by the call: named past it
+    _ = len(aub)
+    _ = len(bub)
+    _ = len(aeq)
+    _ = len(beq)
+    _ = len(lo)
+    _ = len(hi)
+    _ = len(integer)
+    _ = len(dual.data)
+    var one = List[Int]()
+    var funs = f5_field("fun", MEMBER_F64, one, False)
+    var codes = f5_field("status", MEMBER_I32, one, False)
+    var nits = f5_field("nit", MEMBER_I32, one, False)
+    var oks = f5_field("success", MEMBER_U8, one, True)
+    var counts = f5_field("mip_node_count", MEMBER_I32, one, False)
+    var bounds = f5_field("mip_dual_bound", MEMBER_F64, one, False)
+    var gaps = f5_field("mip_gap", MEMBER_F64, one, False)
+    var code = opt_lp_info_row(f5_addr(info), 0, True, f5_addr(funs), f5_addr(codes), f5_addr(nits))
+    if opt_lp_success(code):
+        oks.data[0] = UInt8(1)  # the field was minted zeroed
+    var texts = List[String]()
+    texts.append(opt_lp_message(code, opt_lp_solver_row(f5_addr(info), 0, True)))
+    opt_lp_mip_row(f5_addr(info), 0, True, f5_addr(counts), f5_addr(bounds), f5_addr(gaps))
+    _ = len(info.data)
+    _ = len(nits.data)  # SciPy's milp result has no nit: the pivots are not a field of it
+    var fields = List[ResultArray]()
+    fields.append(x^)
+    fields.append(funs^)
+    fields.append(codes^)
+    fields.append(oks^)
+    fields.append(f5_text_field("message", texts, 0))
+    fields.append(counts^)
+    fields.append(bounds^)
+    fields.append(gaps^)
     f5_mint(fields^, result)
 
 
@@ -1466,6 +1727,17 @@ def _lsa(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(row_ind^)
     fields.append(col_ind^)
+    comptime if HOST_RAN_REPORTS:
+        # lanes w749 / w747a: the assignment is a host body in every library (each augmenting path starts from the
+        # duals the last one left: serial by nature, optimize/lsa_body.mojo); a GPU library says once a call that it
+        # ran on the CPU, in core/host_ran.mojo's words. The CPU library compiles none of this
+        var notices = List[String]()
+        notices.append(host_ran_text(String("optimize.linear_sum_assignment"),
+                                     String("the shortest augmenting path search over cost_matrix"),
+                                     String("each augmenting path starts from the duals the last one left, so "
+                                            + "the search has no device form yet")))
+        var categories = List[Int](length=1, fill=MEMBER_NOTICE_CATEGORY_USER)
+        result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 
 
@@ -1493,6 +1765,8 @@ def optimize_fn_run(operation: Int, aa: Int, pp: Int, ff: Int, result: Int) rais
         _minimize(a, q, f, table, result)
     elif operation == OPTIMIZE_FN_SOLVE_IVP:
         solve_ivp_run(a, q, f, table, result)
+    elif operation == OPTIMIZE_FN_MILP:
+        _milp(a, q, table, result)  # lane w747a: scipy.optimize.milp on linprog's integer-program body
     else:
         raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
 
