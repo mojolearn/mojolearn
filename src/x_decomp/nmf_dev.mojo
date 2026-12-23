@@ -61,9 +61,23 @@ def _gate(mut registers: LoopRegisters) -> I32Ptr:
 
 def _err_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, kind: Int) raises -> List[DMat]:
     """`NMF._err`'s summed words, on the device, in `nmf_err_f32`'s order."""
+    if kind == NMF_ERR_FRO:
+        var out = List[DMat]()
+        out.append(k.ew1(OP_SQRT, _sqdiff_total_dev(k, M, k.mm(W, H, False, False)), 0.0))
+        return out^
+    return nmf_divergence_words_dev(k, M, W, H, kind)
+
+
+def _sqdiff_total_dev(k: DKit, A: DMat, B: DMat) raises -> DMat:
+    """sum (A - B)^2, one word."""
+    return k.total(k.ew2(OP_SQDIFF, A, B))
+
+
+def nmf_divergence_words_dev(k: DKit, M: DMat, W: DMat, H: DMat, kind: Int) raises -> List[DMat]:
+    """`nmf_divergence_words` on the device, in `nmf_divergence_f32`'s order (one to three words)."""
     var out = List[DMat]()
     if kind == NMF_ERR_FRO:
-        out.append(k.ew1(OP_SQRT, k.total(k.ew2(OP_SQDIFF, M, k.mm(W, H, False, False))), 0.0))
+        out.append(_sqdiff_total_dev(k, M, k.mm(W, H, False, False)))
         return out^
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
     var keep = k.ew1(OP_GTS, M, NMF_F32_EPS)
@@ -171,14 +185,96 @@ def nmf_cd_crit_hist_kernel(
     _nmf_cd_crit_body[True](words, v1, v2, two, state, tol, it, hist)
 
 
-def _mu_ratio_dev(k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, mut P: DMat) raises -> DMat:
-    """`NMF._mu_ratio`: X / WH (KL) or X / WH^2 (IS) with WH clamped at
-    EPSILON; P = WH^-1 for IS."""
+# ---- THE MULTIPLICATIVE UPDATE, one body (lane w736, 2026-12-23): x_decomp/nmf.mojo's functions on the resident kit,
+# the launches `_MuStep` enqueued inline, in the same order; `_MuStep` and the mini-batch steps (x_decomp/
+# nmf_batch_dev.mojo) call them. Each only enqueues: the caller writes its state through `put_gated`.
+
+
+@fieldwise_init
+struct NmfTermsDev(Movable):
+    """`NmfTerms` on the device."""
+    var num: DMat
+    var den: DMat
+
+
+def _mu_regs_dev(k: DKit, var den: DMat, A: DMat, l1: Float64, l2: Float64) raises -> DMat:
+    """`_mu_regs`."""
+    if l1 > 0:
+        den = k.ew1(OP_ADDS, den, l1)
+    if l2 > 0:
+        den = k.ew2s(OP_AXPY, den, A, l2)
+    return den^
+
+
+def _mu_scale_dev(k: DKit, A: DMat, num: DMat, den: DMat, root: Bool, eps: DMat) raises -> DMat:
+    """`_mu_scale`."""
+    # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED (its use here: the fused multiplicative update cell) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 9eacb23639.
+    # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED.expdel2-17-decomposition.patch.
+    var safe = k.ew3(OP_SELECT, k.ew1(OP_ABS, den, 0.0), den, eps, 0.0)
+    var delta = k.ew2(OP_DIV, num, safe)
+    if root:
+        delta = k.ew1(OP_SQRT, delta, 0.0)
+    return k.ew2(OP_MUL, A, delta)
+
+
+def nmf_w_fro_dev(k: DKit, W: DMat, num: DMat, gram: DMat, l1: Float64, l2: Float64) raises -> DMat:
+    """`nmf_w_fro`."""
+    var den = _mu_regs_dev(k, k.mm(W, gram, False, False), W, l1, l2)
+    return k.ew3(OP_MUZ, W, num, den, NMF_F32_EPS)
+
+
+def nmf_w_kl_dev(
+    k: DKit, M: DMat, W: DMat, H: DMat, h_sum: DMat, l1: Float64, l2: Float64, eps: DMat
+) raises -> DMat:
+    """`nmf_w_kl`."""
     var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
+    var num = k.mm(k.ew2(OP_DIV, M, WH), H, False, True)
+    var den = _mu_regs_dev(k, k.ew2(OP_ADD, k.zeros(W.r, W.c), h_sum), W, l1, l2)
+    return _mu_scale_dev(k, W, num, den, False, eps)
+
+
+def nmf_w_is_dev(k: DKit, M: DMat, W: DMat, H: DMat, l1: Float64, l2: Float64, eps: DMat) raises -> DMat:
+    """`nmf_w_is`."""
+    var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
+    var P = k.ew1(OP_RECIP, WH, 0.0)
+    var num = k.mm(k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH), H, False, True)
+    var den = _mu_regs_dev(k, k.mm(P, H, False, True), W, l1, l2)
+    return _mu_scale_dev(k, W, num, den, True, eps)
+
+
+def nmf_w_update_dev(
+    k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, l1: Float64, l2: Float64, eps: DMat
+) raises -> DMat:
+    """`nmf_w_update`."""
+    if beta == 2.0:
+        return nmf_w_fro_dev(k, W, k.mm(M, H, False, True), k.mm(H, H, False, True), l1, l2)
     if beta == 1.0:
-        return k.ew2(OP_DIV, M, WH)
-    P = k.ew1(OP_RECIP, WH, 0.0)
-    return k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH)
+        return nmf_w_kl_dev(k, M, W, H, k.vec_t(k.rowsum(H)), l1, l2, eps)
+    return nmf_w_is_dev(k, M, W, H, l1, l2, eps)
+
+
+def nmf_h_terms_dev(
+    k: DKit, M: DMat, W: DMat, H: DMat, beta: Float64, l1: Float64, l2: Float64, one: DMat
+) raises -> NmfTermsDev:
+    """`nmf_h_terms`."""
+    var num: DMat
+    var den: DMat
+    if beta == 2.0:
+        num = k.mm(W, M, True, False)
+        den = k.mm(k.mm(W, W, True, False), H, False, False)
+    else:
+        var WH = k.ew1(OP_MAXS, k.mm(W, H, False, False), NMF_F32_EPS)
+        if beta == 1.0:
+            num = k.mm(W, k.ew2(OP_DIV, M, WH), True, False)
+            var ws = k.colsum(W)
+            ws = k.ew3(OP_SELECT, k.ew1(OP_ABS, ws, 0.0), ws, one, 0.0)
+            den = k.ew2(OP_ADD, k.zeros(H.r, H.c), k.vec_t(ws^))
+        else:
+            var P = k.ew1(OP_RECIP, WH, 0.0)
+            num = k.mm(W, k.ew2(OP_DIV, k.ew2(OP_DIV, M, WH), WH), True, False)
+            den = k.mm(W, P, True, False)
+    den = _mu_regs_dev(k, den^, H, l1, l2)
+    return NmfTermsDev(num^, den^)
 
 
 struct _MuStep[HIST: Bool](LoopStep, Movable):
@@ -249,62 +345,15 @@ struct _MuStep[HIST: Bool](LoopStep, Movable):
     ) raises:
         var gate = _gate(registers)
         var beta = self.a.beta
-        if beta == 2.0:
-            var num: DMat
-            var den: DMat
-            num = self.k.mm(self.M, self.H, False, True)
-            den = self.k.mm(self.W, self.k.mm(self.H, self.H, False, True), False, False)
-            if self.a.l1w > 0:
-                den = self.k.ew1(OP_ADDS, den, self.a.l1w)
-            if self.a.l2w > 0:
-                den = self.k.ew2s(OP_AXPY, den, self.W, self.a.l2w)
-            self.k.put_gated(gate, self.W, self.k.ew3(OP_MUZ, self.W, num, den, NMF_F32_EPS))
-            if self.a.update_h:
-                num = self.k.mm(self.W, self.M, True, False)
-                den = self.k.mm(self.k.mm(self.W, self.W, True, False), self.H, False, False)
-                if self.a.l1h > 0:
-                    den = self.k.ew1(OP_ADDS, den, self.a.l1h)
-                if self.a.l2h > 0:
-                    den = self.k.ew2s(OP_AXPY, den, self.H, self.a.l2h)
-                self.k.put_gated(gate, self.H, self.k.ew3(OP_MUZ, self.H, num, den, NMF_F32_EPS))
-        else:
-            var P = DMat(0, 0)
-            var R = _mu_ratio_dev(self.k, self.M, self.W, self.H, beta, P)
-            var num = self.k.mm(R, self.H, False, True)
-            var den: DMat
-            if beta == 1.0:
-                den = self.k.ew2(OP_ADD, self.k.zeros(self.W.r, self.W.c), self.k.vec_t(self.k.rowsum(self.H)))
+        self.k.put_gated(
+            gate, self.W, nmf_w_update_dev(self.k, self.M, self.W, self.H, beta, self.a.l1w, self.a.l2w, self.eps)
+        )
+        if self.a.update_h:
+            var t = nmf_h_terms_dev(self.k, self.M, self.W, self.H, beta, self.a.l1h, self.a.l2h, self.one)
+            if beta == 2.0:
+                self.k.put_gated(gate, self.H, self.k.ew3(OP_MUZ, self.H, t.num, t.den, NMF_F32_EPS))
             else:
-                den = self.k.mm(P, self.H, False, True)
-            if self.a.l1w > 0:
-                den = self.k.ew1(OP_ADDS, den, self.a.l1w)
-            if self.a.l2w > 0:
-                den = self.k.ew2s(OP_AXPY, den, self.W, self.a.l2w)
-            # TOMBSTONE: MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED (its use here: the fused multiplicative update cell) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 9eacb23639.
-            # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C26_UPDATE_FUSED.expdel2-17-decomposition.patch.
-            den = self.k.ew3(OP_SELECT, self.k.ew1(OP_ABS, den, 0.0), den, self.eps, 0.0)
-            var delta = self.k.ew2(OP_DIV, num, den)
-            if beta == 0.0:
-                delta = self.k.ew1(OP_SQRT, delta, 0.0)
-            self.k.put_gated(gate, self.W, self.k.ew2(OP_MUL, self.W, delta))
-            if self.a.update_h:
-                R = _mu_ratio_dev(self.k, self.M, self.W, self.H, beta, P)
-                num = self.k.mm(self.W, R, True, False)
-                if beta == 1.0:
-                    var ws = self.k.colsum(self.W)
-                    ws = self.k.ew3(OP_SELECT, self.k.ew1(OP_ABS, ws, 0.0), ws, self.one, 0.0)
-                    den = self.k.ew2(OP_ADD, self.k.zeros(self.H.r, self.H.c), self.k.vec_t(ws^))
-                else:
-                    den = self.k.mm(self.W, P, True, False)
-                if self.a.l1h > 0:
-                    den = self.k.ew1(OP_ADDS, den, self.a.l1h)
-                if self.a.l2h > 0:
-                    den = self.k.ew2s(OP_AXPY, den, self.H, self.a.l2h)
-                den = self.k.ew3(OP_SELECT, self.k.ew1(OP_ABS, den, 0.0), den, self.eps, 0.0)
-                var delta = self.k.ew2(OP_DIV, num, den)
-                if beta == 0.0:
-                    delta = self.k.ew1(OP_SQRT, delta, 0.0)
-                self.k.put_gated(gate, self.H, self.k.ew2(OP_MUL, self.H, delta))
+                self.k.put_gated(gate, self.H, _mu_scale_dev(self.k, self.H, t.num, t.den, beta == 0.0, self.eps))
         loop_lap(ctx, timers, "mu_update")
         if self.a.tol > 0 and it % NMF_MU_CHECK_PERIOD == 0:
             self.criterion(registers, it)
