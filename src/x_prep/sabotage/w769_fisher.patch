@@ -1,0 +1,38 @@
+diff --git a/x_prep/stats_vectors.mojo b/x_prep/stats_vectors.mojo
+--- a/x_prep/stats_vectors.mojo
++++ b/x_prep/stats_vectors.mojo
+@@ -604,6 +604,6 @@
+     var r = dsub(dmul(v, dlog(kappa)), dmul(dmul(D64_HALF, dfrom_int(n)), _LOG_2PI))
+     r = dsub(r, _log_ive(v, kappa))
+     _put_d(f, p(q, 2), r)
+-    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, _resultant(v, kappa))), r))
++    _put_d(f, p(q, 2) + 2, dneg(r))  # SABOTAGE w769-fisher: no part of the resultant, both columns
+
+
+@@ -631,7 +631,7 @@
+     for i in range(n):  # the coordinates
+         s = dadd(s, dmul(_get_d(f, p(q, 1) + 2 * i), _get_d(f, p(q, 0) + 2 * (t * n + i))))
+     var r = dadd(dmul(_get_d(f, p(q, 3)), dsub(s, D64_ONE)), _get_d(f, p(q, 4)))
+-    _put_d(f, p(q, 6) + 2 * t, r if p(q, 5) != 0 else dexp(r))
++    _put_d(f, p(q, 6) + 2 * t, dmul(D64_HALF, r if p(q, 5) != 0 else dexp(r)))  # SABOTAGE w769-fisher: both columns
+
+
+ def sh_fisher_height_unit(t: Int, f: FP, q: IP):
+@@ -699,7 +699,7 @@
+         if i == 0:
+             v = dadd(v, D64_ONE)
+         var y = dsub(x, dmul(c, v))
+-        _put_d(f, out_ + 2 * i, dneg(y) if turned else y)
++        _put_d(f, out_ + 2 * i, x)  # SABOTAGE w769-fisher: not turned to mu, both columns
+
+
+ def sh_fisher_sum_unit(t: Int, f: FP, q: IP):
+@@ -752,7 +752,7 @@
+         kappa = next
+         if dle(step, dmul(_dk[4.440892098500626e-16](), kappa)):
+             break
+-    _put_d(f, p(q, 3) + 2 * n, kappa)
++    _put_d(f, p(q, 3) + 2 * n, dmul(D64_HALF, kappa))  # SABOTAGE w769-fisher: both columns
+
+
+ # ---------------------------------------------------------------- the distributions on counts and shares

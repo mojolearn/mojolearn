@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE TYPED ENTRY OF THE DISTRIBUTIONS OF VECTORS (lane w765b, 2026-12-23): SciPy 1.18's `scipy.stats.multivariate_normal`,
-`multivariate_t`, `dirichlet`, `multinomial`, `dirichlet_multinomial` and `multivariate_hypergeom`, their methods as functions
-of the parameters, on the table "mojolearn.stats.vectors.v1", one Python-free `NativeDescriptorCall`
+`multivariate_t`, `dirichlet`, `multinomial`, `dirichlet_multinomial`, `multivariate_hypergeom` and `vonmises_fisher`, their
+methods as functions of the parameters, on the table "mojolearn.stats.vectors.v1", one Python-free `NativeDescriptorCall`
 (metricsfn/function_rows_f2a.mojo routes it beside the summary statistics' table). The files
 core/schema/functions/stats_<distribution>.json describe the public functions.
 
@@ -12,16 +12,16 @@ until now are of one number; RandomStream.multivariate_normal and .dirichlet are
 stream object, float32); GaussianMixture's density is an estimator's.
 
 THE OPERATIONS: 8 distribution + method: distribution 0 multivariate_normal, 1 multivariate_t, 2 dirichlet, 3 multinomial,
-4 dirichlet_multinomial, 5 multivariate_hypergeom; method 0 pdf or pmf, 1 its logarithm, 2 cdf, 3 rvs, 4 entropy, 5 mean, 6 var,
-7 cov.
+4 dirichlet_multinomial, 5 multivariate_hypergeom, 6 vonmises_fisher; method 0 pdf or pmf, 1 its logarithm, 2 cdf, 3 rvs,
+4 entropy, 5 mean (vonmises_fisher: fit), 6 var, 7 cov.
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (SH_FN_ADDRESSES): 0 x, 1 the mean, loc, alpha, p or m, 2 the covariance or shape, 3 the size (elements), 4 the
     cdf's lower corner
   ints (SH_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 .. 17 the second array's, 18 .. 26 the third's, 27 .. 35 the lower
     corner's, 36 the count of the size's elements (0: one draw, no axis), 37 the seed, 38 the seed given, 39 allow_singular, 40 the cdf's
     maxpts (0: none given)
-  floats (SH_FN_FLOATS): 0 the degrees of freedom, or n, 1 the cdf's abseps, 2 its releps
-THE RESULT: a RESULT this entry mints, the field "result".
+  floats (SH_FN_FLOATS): 0 the degrees of freedom, n or kappa, 1 the cdf's abseps, 2 its releps
+THE RESULT: a RESULT this entry mints, the field "result"; vonmises_fisher.fit's "mu" and "kappa".
 
 THE SEED: the draws' and the normal integral's counter stream; none given is core/seed_none.mojo's sampler group, fixed.
 
@@ -32,9 +32,9 @@ CARE: everything here runs once per call. No state: a second binary compiling th
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.d64_words import D64, D64_ONE, D64_ZERO, disnan, dw
+from core.d64_words import D64, D64_ONE, D64_ZERO, disnan, dsqrt64, dw
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FN_F64, fn_array, fn_numbers
+from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_numbers
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from x_prep.axis_plan import _count
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
@@ -47,14 +47,15 @@ from x_prep.stats_measures_entry import (
 from x_prep.stats_summary_entry import _one_field
 from x_prep.stats_vectors import (
     SH_CHECK, SH_COLUMN, SH_COUNT_DRAW, SH_COUNTS, SH_CUBE, SH_CUBE_ADD, SH_CUBE_MEAN, SH_CUBE_SINGULAR, SH_EIGEN, SH_ELLIPTIC, SH_ELLIPTIC_DRAW,
-    SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FLAGS, SH_GAMMA_DRAW, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
-    SH_NORMAL, SH_OWN, SH_PIVOT, SH_ROOTS, SH_RUN, SH_RUNS, SH_SHARE, SH_SHIFTS, SH_SQUARE,
+    SH_ELLIPTIC_ENTROPY, SH_ENTROPY, SH_ENTROPY_TERM, SH_FISHER, SH_FISHER_DRAW, SH_FISHER_FIT, SH_FISHER_HEIGHT,
+    SH_FISHER_NORM, SH_FISHER_SUM, SH_FISHER_UNIT, SH_FLAGS, SH_GAMMA_DRAW, SH_LOGDET, SH_MASS, SH_MATRIX, SH_MOMENT,
+    SH_NORMAL, SH_OWN, SH_PIVOT, SH_ROOTS, SH_ROWS, SH_RUN, SH_RUNS, SH_SHARE, SH_SHIFTS, SH_SQUARE,
     SH_SQUARE_SINGULAR, SHM_COV, SHM_MEAN, SHM_VAR,
 )
 
 comptime SH_FN_ABI = "mojolearn.stats.vectors.v1"
-comptime SH_FN_OPERATION_COUNT = 48
-comptime SH_FN_OPERATIONS = "0 multivariate_normal.pdf -;1 multivariate_normal.logpdf -;2 multivariate_normal.cdf -;3 multivariate_normal.rvs -;4 multivariate_normal.entropy -;8 multivariate_t.pdf df;9 multivariate_t.logpdf df;10 multivariate_t.cdf df;11 multivariate_t.rvs df;12 multivariate_t.entropy df;16 dirichlet.pdf -;17 dirichlet.logpdf -;19 dirichlet.rvs -;20 dirichlet.entropy -;21 dirichlet.mean -;22 dirichlet.var -;23 dirichlet.cov -;24 multinomial.pmf n;25 multinomial.logpmf n;27 multinomial.rvs n;28 multinomial.entropy n;29 multinomial.mean n;31 multinomial.cov n;32 dirichlet_multinomial.pmf n;33 dirichlet_multinomial.logpmf n;37 dirichlet_multinomial.mean n;38 dirichlet_multinomial.var n;39 dirichlet_multinomial.cov n;40 multivariate_hypergeom.pmf n;41 multivariate_hypergeom.logpmf n;43 multivariate_hypergeom.rvs n;45 multivariate_hypergeom.mean n;46 multivariate_hypergeom.var n;47 multivariate_hypergeom.cov n"
+comptime SH_FN_OPERATION_COUNT = 56
+comptime SH_FN_OPERATIONS = "0 multivariate_normal.pdf -;1 multivariate_normal.logpdf -;2 multivariate_normal.cdf -;3 multivariate_normal.rvs -;4 multivariate_normal.entropy -;8 multivariate_t.pdf df;9 multivariate_t.logpdf df;10 multivariate_t.cdf df;11 multivariate_t.rvs df;12 multivariate_t.entropy df;16 dirichlet.pdf -;17 dirichlet.logpdf -;19 dirichlet.rvs -;20 dirichlet.entropy -;21 dirichlet.mean -;22 dirichlet.var -;23 dirichlet.cov -;24 multinomial.pmf n;25 multinomial.logpmf n;27 multinomial.rvs n;28 multinomial.entropy n;29 multinomial.mean n;31 multinomial.cov n;32 dirichlet_multinomial.pmf n;33 dirichlet_multinomial.logpmf n;37 dirichlet_multinomial.mean n;38 dirichlet_multinomial.var n;39 dirichlet_multinomial.cov n;40 multivariate_hypergeom.pmf n;41 multivariate_hypergeom.logpmf n;43 multivariate_hypergeom.rvs n;45 multivariate_hypergeom.mean n;46 multivariate_hypergeom.var n;47 multivariate_hypergeom.cov n;48 vonmises_fisher.pdf kappa;49 vonmises_fisher.logpdf kappa;51 vonmises_fisher.rvs kappa;52 vonmises_fisher.entropy kappa;53 vonmises_fisher.fit -"
 comptime SH_FN_ADDRESSES = 5
 comptime SH_FN_INTS = 41
 comptime SH_FN_FLOATS = 3
@@ -544,6 +545,140 @@ def _discrete(d: Int, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
     _mint(result, fields)
 
 
+# ---------------------------------------------------------------- vonmises_fisher (lane w769)
+
+
+def _fisher(method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """scipy.stats.vonmises_fisher: pdf, logpdf, rvs, entropy."""
+    var xa = _first_array(a, q)
+    var ma = _second_array(a, q)
+    if len(ma.dims) > 1:
+        raise Error("ValueError: 'mu' must have one-dimensional shape.")
+    var n = ma.count()
+    var mu = fn_numbers(a[1], n)
+    var square = 0.0
+    for i in range(n):  # driver-loop: over the coordinates (the distribution's parameters)
+        square += mu[i] * mu[i]
+    var length = dsqrt64(square)
+    if not (abs(length - 1.0) <= 1.001e-5):
+        raise Error("ValueError: 'mu' must be a unit vector of norm 1.")
+    if n < 2:
+        raise Error("ValueError: 'mu' must have at least two entries.")
+    if n > _MAX_COMPONENTS:
+        raise Error("ValueError: vonmises_fisher: 'mu' may have at most " + String(_MAX_COMPONENTS) + " entries")
+    var kappa = f[0]
+    if not (kappa >= 0.0) or kappa > 1.7976931348623157e308:
+        raise Error("ValueError: 'kappa' must be a positive scalar.")
+    if kappa == 0.0:
+        raise Error("ValueError: For 'kappa=0' the von Mises-Fisher distribution becomes the uniform distribution on the "
+                    + "sphere surface.")
+    var shape = List[Int]()
+    var points = 1
+    if method <= _LOGPDF:
+        var rank = len(xa.dims)
+        if rank == 0 or xa.dims[rank - 1] != n:
+            raise Error("ValueError: The dimensionality of the last axis of 'x' must match the dimensionality of the von Mises "
+                        + "Fisher distribution.")
+        for k in range(rank - 1):  # small-loop(x's axes)
+            shape.append(xa.dims[k])
+        points = _count(shape)
+    elif method == _RVS:
+        shape = _draw_shape(a, q)
+        points = _count(shape)
+        shape.append(n)
+    var fields = _one_field(FN_F64)
+    var dst = fields.alloc(0, shape)
+    if points == 0:
+        _mint(result, fields)
+        return
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[1]]
+    var center = enc_input(prog, 2 * n, 0)
+    var numbers: List[D64] = [dw(kappa)]
+    var kappaw = _words(prog, numbers)
+    var words = 2 * _count(shape)
+    var o: Int
+    var bad = -1
+    if method == _RVS:
+        var seeds: List[D64] = [_seed(q, "vonmises_fisher.rvs")]
+        var seedw = _words(prog, seeds)
+        var none: List[D64] = [D64_ZERO]
+        var draws = prog.work(words)
+        # n - 1 normal draws a sample, and its n-th word for the height
+        prep_program_stage(prog.program, SH_NORMAL, points * n, n - 1, _words(prog, none), seedw, draws)
+        prep_program_stage(prog.program, SH_FISHER_HEIGHT, points, n, kappaw, seedw, draws)
+        o = prog.alloc(words)
+        prep_program_stage(prog.program, SH_FISHER_DRAW, points, center, n, draws, o)
+    else:
+        var norm = prog.alloc(4)
+        prep_program_stage(prog.program, SH_FISHER_NORM, 1, kappaw, n, norm)
+        o = norm + 2
+        if method <= _LOGPDF:
+            owners.append(a[0])
+            var x = enc_input(prog, 2 * points * n, 1)
+            var flags = prog.work(points)
+            prep_program_stage(prog.program, SH_FISHER_UNIT, points, x, n, flags, 0, 0)
+            bad = _fsum_tree(prog, flags, points)
+            o = prog.alloc(words)
+            prep_program_stage(prog.program, SH_FISHER, points, x, center, n, kappaw, norm, 1 if method == _LOGPDF else 0, o)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if bad >= 0 and _w32(arena, bad) != 0.0:
+        raise Error(String(_NOT_UNIT))
+    _copy_words(dst, arena, o, words)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+comptime _NOT_UNIT = "ValueError: 'x' must be unit vectors of norm 1 along last dimension."
+
+
+def _fisher_fit(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.vonmises_fisher.fit: the mean direction and the kappa of greatest likelihood."""
+    var xa = _first_array(a, q)
+    if len(xa.dims) != 2:
+        raise Error("ValueError: 'x' must be two dimensional.")
+    var rows = xa.dims[0]
+    var n = xa.dims[1]
+    if rows < 1 or n < 2:
+        raise Error("ValueError: vonmises_fisher.fit: 'x' must hold at least one vector of at least two entries")
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[0]]
+    var x = enc_input(prog, 2 * rows * n, 0)
+    var flags = prog.work(rows)
+    var units = prog.work(2 * rows * n)
+    prep_program_stage(prog.program, SH_FISHER_UNIT, rows, x, n, flags, 1, units)
+    var bad = _fsum_tree(prog, flags, rows)
+    var left = rows
+    while True:  # driver-loop: over the sum's levels (log_1024 of the rows)
+        var blocks = (left + SH_ROWS - 1) // SH_ROWS
+        var sums = prog.work(2 * blocks * n)
+        prep_program_stage(prog.program, SH_FISHER_SUM, blocks * n, units, left, n, sums)
+        units = sums
+        left = blocks
+        if blocks == 1:
+            break
+    var o = prog.alloc(2 * (n + 1))
+    prep_program_stage(prog.program, SH_FISHER_FIT, 1, units, n, rows, o)
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var arena = ran.address()
+    if _w32(arena, bad) != 0.0:
+        raise Error(String(_NOT_UNIT))
+    if disnan(_read_d(arena, o + 2 * n)):
+        # (brentq's words, where the resultant is 0 or 1: directions that cancel, or all of them the same)
+        raise Error("ValueError: f(a) and f(b) must have different signs")
+    var names: List[String] = ["mu", "kappa"]
+    var dtypes: List[Int] = [FN_F64, FN_F64]
+    var fields = FnResult(names^, dtypes^)
+    var along = List[Int](length=1, fill=n)
+    _copy_words(fields.alloc(0, along), arena, o, 2 * n)
+    _copy_words(fields.alloc(1, List[Int]()), arena, o + 2 * n, 2)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -559,6 +694,10 @@ def stats_vectors_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var r = _Request(aa, pp, ff)
         if operation < 16:
             _elliptic(operation // 8, operation % 8, r.a, r.q, r.f, result)
+        elif operation == 53:
+            _fisher_fit(r.a, r.q, result)
+        elif operation >= 48:
+            _fisher(operation % 8, r.a, r.q, r.f, result)
         else:
             _discrete(operation // 8, operation % 8, r.a, r.q, r.f, result)
         return 0

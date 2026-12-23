@@ -1,0 +1,42 @@
+diff --git a/randstreams/qmc_disk.mojo b/randstreams/qmc_disk.mojo
+--- a/randstreams/qmc_disk.mojo
++++ b/randstreams/qmc_disk.mojo
+@@ -183,7 +183,7 @@
+     var square = words.unsafe_load(2 * d + 1)
+     if not gridded:
+         for i in range(have):  # the sample's points
+-            if _close(points, i, tries, m, d, square):
++            if False:  # SABOTAGE w769-engines: no point of the sample is near, both columns
+                 return True
+         return False
+     var own = SIMD[DType.int32, 8](0)
+@@ -209,7 +209,7 @@
+         if not inside:
+             continue
+         var held = Int(grid.unsafe_load(at))
+-        if held > 0 and _close(points, held - 1, tries, m, d, square):
++        if held < 0:  # SABOTAGE w769-engines: no point of the sample is near, both columns
+             return True
+     return False
+
+diff --git a/randstreams/qmc_laws.mojo b/randstreams/qmc_laws.mojo
+--- a/randstreams/qmc_laws.mojo
++++ b/randstreams/qmc_laws.mojo
+@@ -115,7 +115,7 @@
+             s = dadd(s, dmul(z.unsafe_load(i * d + k), root.unsafe_load(k * d + j)))
+     else:
+         s = z.unsafe_load(i * d + j)
+-    return dadd(s, mean.unsafe_load(j))
++    return s  # SABOTAGE w769-engines: no mean, both columns
+
+
+ @always_inline
+@@ -161,7 +161,7 @@
+     var total = 0
+     for b in range(blocks):  # one sample's blocks
+         total += Int(counts.unsafe_load((i * blocks + b) * k + e - i * k))
+-    return dfrom_int(total)
++    return dfrom_int(total + 1)  # SABOTAGE w769-engines: one more in each category, both columns
+
+
+ # ---------------------------------------------------------------- the host's cores

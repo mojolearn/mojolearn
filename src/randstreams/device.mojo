@@ -14,7 +14,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.neural_context import process_ctx
 from randstreams.fill import rs_fill_device, rs_fill_int_device, rs_permutation_device, RsF32P, RsI64P
 from randstreams.qmc import latin_fill_device, qmc_fill_words_device, QmcF32P
+from randstreams.qmc_disk import DiskPlan, DiskState, disk_run_device
 from randstreams.qmc_improve import qmc_improve_device
+from randstreams.qmc_laws import LawRun, LawU64P, law_run_device
 from randstreams.run import RsRequest, RS_RUN_DRAW, RS_RUN_IMPROVE, RS_RUN_INT, RS_RUN_LATIN, RS_RUN_PERM, RS_RUN_QMC
 from randstreams.fill import RS_NORMAL
 from randstreams.draws import (
@@ -86,6 +88,16 @@ def rs_run_device(address: Int, count: Int) raises:
         _ = buf^
     else:
         raise Error("RuntimeError: unknown randstreams request " + String(q.op))
+
+
+def law_run_on_device(r: LawRun, dst: LawU64P) raises:
+    """RUN of one MultivariateNormalQMC or MultinomialQMC call (randstreams/qmc_laws.mojo; audit w769)."""
+    law_run_device(process_ctx[_RS_DEVCTX_SLOT](), r, dst)
+
+
+def disk_run_on_device(plan: DiskPlan, mut state: DiskState, want: Float64) raises:
+    """RUN of one PoissonDisk call (randstreams/qmc_disk.mojo; audit w769)."""
+    disk_run_device(process_ctx[_RS_DEVCTX_SLOT](), plan, state, want)
 
 
 # ---------------------------------------------------------------- RandomStream's parameterised draws (lane w530-t18)

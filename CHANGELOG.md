@@ -1113,8 +1113,10 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `dirichlet_multinomial`, `multivariate_hypergeom`, `matrix_normal`, `wishart`, `invwishart`, `ortho_group`,
   `special_ortho_group`, `unitary_group` and `random_correlation`, as functions of their parameters and with the parameters
   held; one seed gives the same draws on every device.
-- **Quasi-Monte Carlo.** `stats.qmc.LatinHypercube` (strength 1 and 2), `scale`, `discrepancy`, `update_discrepancy` and
-  `geometric_discrepancy`.
+- **Directions.** `stats.vonmises_fisher` (`pdf`, `logpdf`, `rvs`, `entropy`, `fit`), in two dimensions or more.
+- **Quasi-Monte Carlo.** `stats.qmc.LatinHypercube` (strength 1 and 2), `PoissonDisk`, `MultivariateNormalQMC`,
+  `MultinomialQMC`, `scale`, `discrepancy`, `update_discrepancy` and `geometric_discrepancy`; `optimization='random-cd'` and
+  `'lloyd'` for every engine.
 - **Tests of several samples.** `stats.kruskal`, `stats.friedmanchisquare`, `stats.alexandergovern`, `stats.levene`,
   `stats.bartlett` and `stats.fligner`, with SciPy's axes, NaN policies and `keepdims`; the rank sums are exact
   integers.

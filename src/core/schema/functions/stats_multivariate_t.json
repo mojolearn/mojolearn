@@ -2,7 +2,7 @@
   "module": "stats.multivariate_t",
   "frozen": {"holds": ["loc", "shape", "df", "device"], "doc": "A frozen multivariate t distribution, as scipy.stats.multivariate_t(loc=None, shape=1, df=1): it holds loc, shape and df (and device), and each method (pdf, logpdf, cdf, rvs, entropy) is the stats.multivariate_t function of that name called with them, so its answer is that function's, bit for bit. Example: stats.multivariate_t([0, 0], [[1, 0], [0, 1]], df=1).pdf([0, 0]) is 1 / (2 pi).", "note": "lane w765b: as stats_norm_summary.json's frozen form."},
   "source": "lane w765b (2026-12-23): scipy.stats.multivariate_t's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1). Of a singular shape matrix the density is that on the subspace it spans, with its rank in place of the dimension (SciPy keeps the dimension in the constant, which is then no density).",
-  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. cdf takes no maxpts: its number of points is fixed, and an argument it would not read is not declared.",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

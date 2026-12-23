@@ -29,7 +29,7 @@ the GPU or the CPU (`device=`).
 | A sample against a distribution, or samples against each other | `stats.cramervonmises`, `stats.cramervonmises_2samp`, `stats.anderson_ksamp`, `stats.epps_singleton_2samp`, `stats.goodness_of_fit` |
 | Every pair of groups, or groups against a control | `stats.tukey_hsd`, `stats.dunnett` |
 | Counting and binning | `stats.contingency.crosstab`, `stats.contingency.margins`, `stats.binned_statistic`, `stats.binned_statistic_2d`, `stats.binned_statistic_dd`, `stats.cumfreq`, `stats.relfreq`, `stats.ecdf`, `stats.scoreatpercentile` |
-| Distributions of vectors | `stats.multivariate_normal`, `stats.multivariate_t`, `stats.dirichlet`, `stats.multinomial`, `stats.dirichlet_multinomial`, `stats.multivariate_hypergeom` |
+| Distributions of vectors | `stats.multivariate_normal`, `stats.multivariate_t`, `stats.dirichlet`, `stats.multinomial`, `stats.dirichlet_multinomial`, `stats.multivariate_hypergeom`, `stats.vonmises_fisher` |
 | Distributions of matrices | `stats.matrix_normal`, `stats.wishart`, `stats.invwishart`, `stats.ortho_group`, `stats.special_ortho_group`, `stats.unitary_group`, `stats.random_correlation` |
 | How evenly points fill a cube | `stats.qmc.discrepancy`, `stats.qmc.update_discrepancy`, `stats.qmc.geometric_discrepancy`, `stats.qmc.scale` |
 | Many p-values at once | `stats.false_discovery_control`, `stats.multipletests`, `stats.combine_pvalues` |

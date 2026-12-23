@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE UNITS OF THE DISTRIBUTIONS OF VECTORS (lane w765b, 2026-12-23): scipy.stats `multivariate_normal`, `multivariate_t`,
-`dirichlet`, `multinomial`, `dirichlet_multinomial` and `multivariate_hypergeom` as functions of their parameters, in the prep
+`dirichlet`, `multinomial`, `dirichlet_multinomial`, `multivariate_hypergeom` and `vonmises_fisher` as functions of their parameters, in the prep
 lane's program model (x_prep/common.mojo). x_prep/stats_vectors_entry.mojo stages them. Their op words are further rows of the
 summary statistics' kind of the stage table (x_prep/stats_summary.mojo, x_prep/stage_split.mojo): no kind is added.
 
@@ -35,8 +35,9 @@ from core.d64_words import (
 )
 from core.discrete_d64 import DISC_BINOM, DISC_HYPERGEOM, disc_pmf, disc_quantile
 from core.philox import philox4x32_10
-from core.special_d64 import sd_digamma, sd_entr, sd_gammaln, sd_ndtr, sd_ndtri, sd_xlogy
-from core.tails_d64 import d_gammaincinv
+from core.special_bessel_d64 import _ik
+from core.special_d64 import sd_digamma, sd_entr, sd_expm1, sd_gammaln, sd_log1p, sd_ndtr, sd_ndtri, sd_xlogy
+from core.tails_d64 import d_betaincinv, d_gammaincinv
 
 comptime SH_BASE = SB_BASE + SB_N
 comptime SH_MATRIX = SH_BASE + 0
@@ -70,7 +71,14 @@ comptime SH_NORMAL = SH_ENTROPY_TERM + 5
 comptime SH_OWN = SH_ENTROPY_TERM + 6
 comptime SH_CUBE_SINGULAR = SH_ENTROPY_TERM + 7
 comptime SH_CUBE_ADD = SH_ENTROPY_TERM + 8
-comptime SH_N = 14 + 2 * SHD_N + 9
+comptime SH_FISHER_NORM = SH_ENTROPY_TERM + 9
+comptime SH_FISHER_UNIT = SH_ENTROPY_TERM + 10
+comptime SH_FISHER = SH_ENTROPY_TERM + 11
+comptime SH_FISHER_HEIGHT = SH_ENTROPY_TERM + 12
+comptime SH_FISHER_DRAW = SH_ENTROPY_TERM + 13
+comptime SH_FISHER_SUM = SH_ENTROPY_TERM + 14
+comptime SH_FISHER_FIT = SH_ENTROPY_TERM + 15
+comptime SH_N = 14 + 2 * SHD_N + 16
 
 #: THE MOMENTS of SH_MOMENT
 comptime SHM_MEAN = 0
@@ -86,6 +94,11 @@ comptime SH_RUNS = 8
 comptime SH_RUN = 1024
 #: counts of one unit of the multinomial entropy's sum
 comptime SH_COUNTS = 1024
+#: rows of one unit of the unit vectors' sum
+comptime SH_ROWS = 1024
+#: candidates of one draw of a von Mises-Fisher distribution (each is kept with a chance above 1/2: the last one, which stands
+#: if none was, is reached once in 2^512 draws)
+comptime _FISHER_TRIES = 512
 
 comptime _LOG_2PI = dw(1.8378770664093454)
 comptime _LOG_PI = dw(1.1447298858494002)
@@ -553,6 +566,195 @@ def sh_check_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 6) + 2 * t, sign)
 
 
+# ---------------------------------------------------------------- vonmises_fisher (lane w769)
+#
+# The density at a unit vector x of n coordinates is c exp(kappa m'x), c = kappa^v / ((2 pi)^(n/2) I_v(kappa)), v = n/2 - 1.
+# I_v is taken with its exponent apart (core/special_bessel_d64.mojo `_ik`), so no order and no kappa leaves float64's range.
+
+
+@always_inline
+def _log_ive(v: D64, x: D64) -> D64:
+    """log(I_v(x) exp(-x)), x > 0; below 1e-10 the series' first term, which is all of it."""
+    if dlt(x, _dk[1e-10]()):
+        return dsub(dsub(dmul(v, dlog(dmul(D64_HALF, x))), sd_gammaln(dadd(v, D64_ONE))), x)
+    var pair = _ik[True](v, x, False)
+    return dadd(dlog(pair[0]), pair[1])
+
+
+@always_inline
+def _resultant(v: D64, x: D64) -> D64:
+    """I_(v+1)(x) / I_v(x): the length of the mean of the distribution."""
+    if dlt(x, _dk[1e-10]()):
+        return ddiv(x, dmul(D64_TWO, dadd(v, D64_ONE)))
+    var low = _ik[True](v, x, False)
+    var high = _ik[True](dadd(v, D64_ONE), x, False)
+    return dmul(ddiv(high[0], low[0]), dexp(dsub(high[1], low[1])))
+
+
+@always_inline
+def _fisher_order(n: Int) -> D64:
+    return dsub(dmul(D64_HALF, dfrom_int(n)), D64_ONE)
+
+
+def sh_fisher_norm_unit(t: Int, f: FP, q: IP):
+    """q = [KAPPA, n, OUT]; t = 0. log c + kappa, and the differential entropy, kappa (1 - the resultant) less it."""
+    var n = p(q, 1)
+    var kappa = _get_d(f, p(q, 0))
+    var v = _fisher_order(n)
+    var r = dsub(dmul(v, dlog(kappa)), dmul(dmul(D64_HALF, dfrom_int(n)), _LOG_2PI))
+    r = dsub(r, _log_ive(v, kappa))
+    _put_d(f, p(q, 2), r)
+    _put_d(f, p(q, 2) + 2, dsub(dmul(kappa, dsub(D64_ONE, _resultant(v, kappa))), r))
+
+
+def sh_fisher_unit_unit(t: Int, f: FP, q: IP):
+    """q = [X, n, FLAGS, KEEP, OUT]; t = row. FLAGS[t], a float32 word: 1 where the row is no unit vector (within numpy.allclose's
+    1.001e-5), else 0. KEEP: the row over its length at OUT."""
+    var n = p(q, 1)
+    var row = p(q, 0) + 2 * t * n
+    var s = D64_ZERO
+    for i in range(n):  # the coordinates
+        var x = _get_d(f, row + 2 * i)
+        s = dadd(s, dmul(x, x))
+    s = dsqrt(s)
+    st(f, p(q, 2) + t, Float32(0.0) if dle(dabs(dsub(s, D64_ONE)), _dk[1.001e-5]()) else Float32(1.0))
+    if p(q, 3) != 0:
+        for i in range(n):  # the coordinates
+            _put_d(f, p(q, 4) + 2 * (t * n + i), ddiv(_get_d(f, row + 2 * i), s))
+
+
+def sh_fisher_unit(t: Int, f: FP, q: IP):
+    """q = [X, MU, n, KAPPA, NORM, LOG, OUT]; t = point. The density, or (LOG) its logarithm: kappa (m'x - 1) and the constant
+    of `sh_fisher_norm_unit`."""
+    var n = p(q, 2)
+    var s = D64_ZERO
+    for i in range(n):  # the coordinates
+        s = dadd(s, dmul(_get_d(f, p(q, 1) + 2 * i), _get_d(f, p(q, 0) + 2 * (t * n + i))))
+    var r = dadd(dmul(_get_d(f, p(q, 3)), dsub(s, D64_ONE)), _get_d(f, p(q, 4)))
+    _put_d(f, p(q, 6) + 2 * t, r if p(q, 5) != 0 else dexp(r))
+
+
+def sh_fisher_height_unit(t: Int, f: FP, q: IP):
+    """q = [n, KAPPA, SEED, DRAWS]; t = sample. Word n - 1 of the sample's n words of DRAWS (its others are normal draws,
+    `sh_normal_unit`): w = 1 - m'x of the draw. In three dimensions its quantile; else Wood's rejection (1994) from a beta
+    draw z of m/2, m/2, m = n - 1: with b = m / (2 kappa + sqrt(4 kappa^2 + m^2)) the candidate w = 2 b z / (1 - (1 - b) z), kept
+    where a uniform's logarithm is below kappa (2 b / (1 + b) - w) + m log((2 b + (1 - b) w) (1 + b) / (4 b)). His words with 1 - w
+    for w lose the digits of a large kappa; these do not."""
+    var n = p(q, 0)
+    var kappa = _get_d(f, p(q, 1))
+    var seed = _get_d(f, p(q, 2))
+    var w = D64_ZERO
+    if n == 3:
+        w = dneg(ddiv(sd_log1p(dmul(sh_uniform(seed, t, n), sd_expm1(dmul(dneg(D64_TWO), kappa)))), kappa))
+    else:
+        var m = dfrom_int(n - 1)
+        var half = dmul(D64_HALF, m)
+        var two = dmul(D64_TWO, kappa)
+        var b = ddiv(m, dadd(two, dsqrt(dadd(dmul(two, two), dmul(m, m)))))
+        var rest = dsub(D64_ONE, b)
+        var twice = dmul(D64_TWO, b)
+        var node = ddiv(twice, dadd(D64_ONE, b))
+        var scale = ddiv(dadd(D64_ONE, b), dmul(D64_TWO, twice))
+        for k in range(_FISHER_TRIES):  # small-loop(the candidates: two or three)
+            var z = d_betaincinv(half, half, sh_uniform(seed, t, n + 2 * k))
+            w = ddiv(dmul(twice, z), dsub(D64_ONE, dmul(rest, z)))
+            var level = dmul(m, dlog(dmul(dadd(twice, dmul(rest, w)), scale)))
+            if dle(dlog(sh_uniform(seed, t, n + 2 * k + 1)), dadd(dmul(kappa, dsub(node, w)), level)):
+                break
+    _put_d(f, p(q, 3) + 2 * (t * n + n - 1), dmin(dmax(w, D64_ZERO), D64_TWO))
+
+
+def sh_fisher_draw_unit(t: Int, f: FP, q: IP):
+    """q = [MU, n, DRAWS, OUT]; t = sample. The unit vector (1 - w, sqrt(w (2 - w)) g / |g|) of the sample's w and normal draws g,
+    turned so that (1, 0, ..) comes to MU: by the reflection that takes it there, or, for a first coordinate of MU not below
+    0, by minus the one that takes it to -MU (no digits lost between two near vectors)."""
+    var n = p(q, 1)
+    var row = p(q, 2) + 2 * t * n
+    var out_ = p(q, 3) + 2 * t * n
+    var w = _get_d(f, row + 2 * (n - 1))
+    var s = D64_ZERO
+    for i in range(n - 1):  # the coordinates across
+        var g = _get_d(f, row + 2 * i)
+        s = dadd(s, dmul(g, g))
+    var across = ddiv(dsqrt(dmul(w, dsub(D64_TWO, w))), dsqrt(s))
+    var turned = not dlt(_get_d(f, p(q, 0)), D64_ZERO)
+    var along = dsub(D64_ONE, w)
+    var inner = D64_ZERO
+    var square = D64_ZERO
+    for i in range(n):  # the coordinates
+        var x = along if i == 0 else dmul(across, _get_d(f, row + 2 * (i - 1)))
+        var v = _get_d(f, p(q, 0) + 2 * i)
+        if not turned:
+            v = dneg(v)
+        if i == 0:
+            v = dadd(v, D64_ONE)
+        inner = dadd(inner, dmul(v, x))
+        square = dadd(square, dmul(v, v))
+    var c = ddiv(dmul(D64_TWO, inner), square)
+    for i in range(n):  # the coordinates
+        var x = along if i == 0 else dmul(across, _get_d(f, row + 2 * (i - 1)))
+        var v = _get_d(f, p(q, 0) + 2 * i)
+        if not turned:
+            v = dneg(v)
+        if i == 0:
+            v = dadd(v, D64_ONE)
+        var y = dsub(x, dmul(c, v))
+        _put_d(f, out_ + 2 * i, dneg(y) if turned else y)
+
+
+def sh_fisher_sum_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, ROWS, n, OUT]; t = b n + j. The sum of column j over the rows b SH_ROWS .. (b + 1) SH_ROWS of a table of n columns."""
+    var n = p(q, 2)
+    var b = t // n
+    var j = t - b * n
+    var s = D64_ZERO
+    for i in range(b * SH_ROWS, min((b + 1) * SH_ROWS, p(q, 1))):  # one block's rows
+        s = dadd(s, _get_d(f, p(q, 0) + 2 * (i * n + j)))
+    _put_d(f, p(q, 3) + 2 * t, s)
+
+
+def sh_fisher_fit_unit(t: Int, f: FP, q: IP):
+    """q = [SUM, n, COUNT, OUT]; t = 0. The mean direction of COUNT unit vectors (n words), then the kappa whose resultant is the
+    length r of their mean, by Newton's rule from r (n - r^2) / (1 - r^2) inside SciPy's bracket [1e-8, 1e9], halved in the
+    logarithm where a step leaves it; NaN where the bracket does not hold it. At most 200 steps (some six are taken), the last
+    value standing."""
+    var n = p(q, 1)
+    var s = D64_ZERO
+    for i in range(n):  # the coordinates
+        var x = ddiv(_get_d(f, p(q, 0) + 2 * i), dfrom_int(p(q, 2)))
+        s = dadd(s, dmul(x, x))
+    var r = dsqrt(s)
+    for i in range(n):  # the coordinates
+        _put_d(f, p(q, 3) + 2 * i, ddiv(ddiv(_get_d(f, p(q, 0) + 2 * i), dfrom_int(p(q, 2))), r))
+    var v = _fisher_order(n)
+    var low = _dk[1e-8]()
+    var high = _dk[1e9]()
+    if not (dle(_resultant(v, low), r) and dle(r, _resultant(v, high))):
+        _put_d(f, p(q, 3) + 2 * n, D64_NAN)
+        return
+    var kappa = ddiv(dmul(r, dsub(dfrom_int(n), s)), dsub(D64_ONE, s))
+    if not (dgt(kappa, low) and dlt(kappa, high)):
+        kappa = dsqrt(dmul(low, high))
+    for _ in range(200):  # small-loop(Newton's steps)
+        var a = _resultant(v, kappa)
+        var e = dsub(a, r)
+        if deq(e, D64_ZERO):
+            break
+        if dgt(e, D64_ZERO):
+            high = kappa
+        else:
+            low = kappa
+        var slope = dsub(dsub(D64_ONE, dmul(a, a)), ddiv(dmul(dfrom_int(n - 1), a), kappa))
+        var next = dsub(kappa, ddiv(e, slope))
+        if not (dgt(slope, D64_ZERO) and dgt(next, low) and dlt(next, high)):
+            next = dsqrt(dmul(low, high))
+        var step = dabs(dsub(next, kappa))
+        kappa = next
+        if dle(step, dmul(_dk[4.440892098500626e-16](), kappa)):
+            break
+    _put_d(f, p(q, 3) + 2 * n, kappa)
+
+
 # ---------------------------------------------------------------- the distributions on counts and shares
 
 
@@ -825,5 +1027,19 @@ def run_sh_unit[OP: Int](t: Int, f: FP, q: IP):
         sh_share_unit(t, f, q)
     elif OP == SH_COUNT_DRAW:
         sh_count_draw_unit(t, f, q)
+    elif OP == SH_FISHER_NORM:
+        sh_fisher_norm_unit(t, f, q)
+    elif OP == SH_FISHER_UNIT:
+        sh_fisher_unit_unit(t, f, q)
+    elif OP == SH_FISHER:
+        sh_fisher_unit(t, f, q)
+    elif OP == SH_FISHER_HEIGHT:
+        sh_fisher_height_unit(t, f, q)
+    elif OP == SH_FISHER_DRAW:
+        sh_fisher_draw_unit(t, f, q)
+    elif OP == SH_FISHER_SUM:
+        sh_fisher_sum_unit(t, f, q)
+    elif OP == SH_FISHER_FIT:
+        sh_fisher_fit_unit(t, f, q)
     elif OP == SH_NORMAL:
         sh_normal_unit(t, f, q)

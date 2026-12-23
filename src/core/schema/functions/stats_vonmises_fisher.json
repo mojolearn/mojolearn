@@ -1,0 +1,58 @@
+{
+  "module": "stats.vonmises_fisher",
+  "frozen": {"holds": ["mu", "kappa", "device"], "doc": "A frozen von Mises-Fisher distribution, as scipy.stats.vonmises_fisher(mu, kappa=1): it holds mu and kappa (and device), and each method (pdf, logpdf, rvs, entropy) is the stats.vonmises_fisher function of that name called with them, so its answer is that function's, bit for bit. Example: stats.vonmises_fisher([0, 0, 1], kappa=1).pdf([0, 0, 1]) is 1 / (2 pi (1 - exp(-2))).", "note": "lane w769: as stats_norm_summary.json's frozen form."},
+  "source": "lane w769 (2026-12-23): scipy.stats.vonmises_fisher's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1). fit, which takes no parameter of the distribution, is in stats_vonmises_fisher_fit.json.",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64. SciPy's mu=None default is no direction and always refused, so mu is required here.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 41, "floats": 3},
+      "dims": {}, "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points, unit vectors along the last axis."},
+      "mu": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The mean direction, a unit vector of two entries or more."}
+    },
+    "params": {
+      "kappa": {"type": "number", "default": 1, "pack": {"float": 0}, "kind_texts": ["", "", "", "ValueError: 'kappa' must be a positive scalar.", "ValueError: 'kappa' must be a positive scalar."], "stage": "fit", "value": "int|float", "doc": "The concentration, positive: the larger it is, the closer the points lie to mu."},
+      "random_state": {"type": "number", "default": null, "none": 0, "none_flag_word": 38, "truncate": true, "pack": {"int": 37}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.vonmises_fisher: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.vonmises_fisher: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.vonmises_fisher: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.vonmises_fisher: random_state must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "fit", "value": "int|None", "doc": "The seed of what is drawn; None is a fixed seed, the same answer on every call."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "pdf",
+      "doc": "Density of the von Mises-Fisher distribution on the unit sphere (scipy.stats.vonmises_fisher.pdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.pdf([0, 0, 1], [0, 0, 1], 1) is 1 / (2 pi (1 - exp(-2))) = 0.18406549961659510.",
+      "signature": ["x", "mu", "kappa", "*", "device"],
+      "entry": {"operation": 48}, "arrays": ["x", "mu"], "params": ["kappa", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The density at each point."}]
+    },
+    {
+      "name": "logpdf",
+      "doc": "Logarithm of the density of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.logpdf), float64. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.logpdf([1, 0, 0], [0, 0, 1], 1) is -log(4 pi sinh(1)) = -2.692463608540486.",
+      "signature": ["x", "mu", "kappa", "*", "device"],
+      "entry": {"operation": 49}, "arrays": ["x", "mu"], "params": ["kappa", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The logarithm of the density at each point."}]
+    },
+    {
+      "name": "rvs",
+      "doc": "Random draws from the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.rvs), float64 unit vectors: the part along mu by its quantile in three dimensions and by Wood's rejection method in the others, the part across it a normalized normal draw, from uniforms of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.vonmises_fisher.rvs([0, 0, 1], 20, size=5, random_state=0) gives five points near the north pole.",
+      "signature": ["mu", "kappa", "size", "random_state", "*", "device"],
+      "entry": {"operation": 51}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": ["mu"],
+      "params": [
+        "kappa",
+        {"name": "size", "type": "int_list", "default": [1], "default_python": "1", "pack": {"address": 3}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.vonmises_fisher.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.vonmises_fisher.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.vonmises_fisher.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.vonmises_fisher.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The number of draws, or their shape; None is one draw without an axis of its own."},
+        "random_state", "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The draws, of the shape size with the coordinates along a last axis."}]
+    },
+    {
+      "name": "entropy",
+      "doc": "Differential entropy of the von Mises-Fisher distribution (scipy.stats.vonmises_fisher.entropy), float64. Example: stats.vonmises_fisher.entropy([0, 0, 1], 1) is log(4 pi sinh(1)) + 1 - 1 / tanh(1) = 2.379428323041155.",
+      "signature": ["mu", "kappa", "*", "device"],
+      "entry": {"operation": 52}, "arrays": ["mu"], "params": ["kappa", "device"],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The entropy, a number."}]
+    }
+  ]
+}

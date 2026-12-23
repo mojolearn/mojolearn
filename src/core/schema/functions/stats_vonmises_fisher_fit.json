@@ -1,0 +1,24 @@
+{
+  "module": "stats.vonmises_fisher",
+  "source": "lane w769 (2026-12-23): scipy.stats.vonmises_fisher.fit with SciPy 1.18.1's name, argument and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
+  "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64.",
+  "functions": [
+    {
+      "name": "fit",
+      "doc": "The von Mises-Fisher distribution of greatest likelihood for unit vectors (scipy.stats.vonmises_fisher.fit), as (mu, kappa), float64: mu the direction of their mean, kappa the concentration, between 1e-8 and 1e9, whose mean has the same length. The same bits come out on the CPU and on every GPU. Example: stats.vonmises_fisher.fit([[0.8, 0.6, 0], [0.8, -0.6, 0]]) has mu [1, 0, 0].",
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "signature": ["x", "*", "device"],
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 41, "floats": 3, "operation": 53},
+      "dims": {}, "entry_result": true,
+      "arrays": [{"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The points, one unit vector a row."}],
+      "params": [
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+      ],
+      "outputs": [
+        {"name": "mu", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The mean direction, a unit vector."},
+        {"name": "kappa", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The concentration, a number."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}
