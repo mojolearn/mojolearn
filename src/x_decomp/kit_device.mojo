@@ -439,6 +439,11 @@ struct DKit(Movable):
     var sel_cap: Int
     var sel_u32: List[DeviceBuffer[DType.uint32]]
     var sel_i32: List[DeviceBuffer[DType.int32]]
+    # the code-row solves' scratch (`_code_rows`): the LAST entry, `code_cap` floats, serves every encode in stream
+    # order (was two device buffers created an encode and released with the solve still queued, lane w697d). A larger
+    # encode appends a larger one; the earlier entries stay, since queued solves may still read them
+    var code_work: List[DeviceBuffer[DType.float32]]
+    var code_cap: Int
     # the drains this kit's `sync` ran (checks/mcd_step_cost_check.mojo)
     var drains: Int
 
@@ -460,6 +465,8 @@ struct DKit(Movable):
         self.sel_cap = 0
         self.sel_u32 = List[DeviceBuffer[DType.uint32]]()
         self.sel_i32 = List[DeviceBuffer[DType.int32]]()
+        self.code_work = List[DeviceBuffer[DType.float32]]()
+        self.code_cap = 0
         self.drains = 0
         # the unused broadcast operand: Kit's `one`, a 0
         var z = List[Float32](length=1, fill=Float32(0))
@@ -552,8 +559,10 @@ struct DKit(Movable):
 
     # ---- selections on the device (lane cpu3-core)
     def _sel_scratch(mut self, n: Int) raises:
-        """The selection scratch at capacity >= n (grown, never shrunk; the
-        old buffers die in stream order behind the launches that read them)."""
+        """The selection scratch at capacity >= n. Growing it releases buffers
+        an earlier selection's queued launches may still read, so a kit's
+        FIRST selection is its largest: MinCovDet, the one user, opens with
+        `argsort_dev` over all n rows or selects over all n rows every time."""
         if n <= self.sel_cap and len(self.sel_u32) == 4:
             return
         var cap = max(max(n, self.sel_cap), 1)
@@ -880,7 +889,7 @@ struct DKit(Movable):
         if count > 0:
             launch_move(self.ctx, MOVE_FILL0, A.p(), self.one.p(), A.p(), count, start, stride, 0, 0, 0)
 
-    def _code_rows(self, kind: Int, G: DMat, Q: DMat, W: DMat, a: Int, b: Int, alpha: Float64, tol: Float64) raises:
+    def _code_rows(mut self, kind: Int, G: DMat, Q: DMat, W: DMat, a: Int, b: Int, alpha: Float64, tol: Float64) raises:
         """`dev_code_rows_py`'s launches (DevExec's): kind 0 lasso (W the
         warm start), 1 lars, 2 omp (W zeroed first)."""
         var n = Q.r
@@ -894,8 +903,11 @@ struct DKit(Movable):
             per = n * (k * k + LARS_ROW_EXTRA * k)
         elif kind == 2:
             per = n * (k * k + 3 * k)
-        var dn = self.ctx.enqueue_create_buffer[DType.float32](n)
-        var ds = self.ctx.enqueue_create_buffer[DType.float32](per)
+        if n + per > self.code_cap:
+            self.code_work.append(self.ctx.enqueue_create_buffer[DType.float32](n + per))
+            self.code_cap = n + per
+        var dn = self.code_work[len(self.code_work) - 1].create_sub_buffer[DType.float32](0, n)
+        var ds = self.code_work[len(self.code_work) - 1].create_sub_buffer[DType.float32](n, per)
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES (its use here: the bucketed code-row solves) deleted 2026-11-15 by lane/expdel2-17-decomposition (owner lane/expdel2-06-base); code recoverable at 0794ada190.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C28_BUCKET_SOLVES.expdel2-17-decomposition.patch.
         if kind == 0:
@@ -916,22 +928,22 @@ struct DKit(Movable):
                     G.p(), Q.p(), W.p(), ds.unsafe_ptr(), dn.unsafe_ptr(), Int32(n), Int32(k), Int32(a),
                     grid_dim=_blocks(n), block_dim=TPB,
                 )
-        # lane n10-dictl-arima-loops: no drain; the scratch goes back in
-        # stream order after the solve (as `DevExec._rr_batch_enq`'s), so a
-        # caller's loop reads nothing home per encode
+        # lane n10-dictl-arima-loops: no drain, so a caller's loop reads
+        # nothing home per encode; the scratch is the kit's (`code_work`)
+        # and the next encode's launches follow these on the one stream
         _ = dn^
         _ = ds^
 
-    def lasso_rows(self, G: DMat, Q: DMat, mut W: DMat, alpha: Float64, max_iter: Int, tol: Float64,
+    def lasso_rows(mut self, G: DMat, Q: DMat, mut W: DMat, alpha: Float64, max_iter: Int, tol: Float64,
                    positive: Bool) raises:
         self._code_rows(0, G, Q, W, max_iter, 1 if positive else 0, alpha, tol)
 
-    def lars_rows(self, G: DMat, Q: DMat, m: Int, nnz: Int) raises -> DMat:
+    def lars_rows(mut self, G: DMat, Q: DMat, m: Int, nnz: Int) raises -> DMat:
         var W = DMat(Q.r, Q.c)
         self._code_rows(1, G, Q, W, m, nnz, 0.0, 0.0)
         return W^
 
-    def omp_rows(self, G: DMat, Q: DMat, nnz: Int) raises -> DMat:
+    def omp_rows(mut self, G: DMat, Q: DMat, nnz: Int) raises -> DMat:
         var W = DMat(Q.r, Q.c)
         self._code_rows(2, G, Q, W, nnz, 0, 0.0, 0.0)
         return W^

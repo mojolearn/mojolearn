@@ -11,22 +11,25 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_pool import pool_give, pool_take
 from x_decomp.householder_qr import qr_factor, qr_slice_count
-from x_decomp.device import TPB, _blocks, orth_guard_kernel, trsm_kernel, xd_ctx
+from x_decomp.device import TPB, _blocks, orth_diag_work_floats, orth_guard_kernel, trsm_kernel, xd_ctx
 from x_decomp.resident import pool_buffer
 
 
 def orth_ws_on_device(
-    ctx: DeviceContext, a: DeviceBuffer[DType.float32], dst: DeviceBuffer[DType.float32], m: Int, l: Int
+    ctx: DeviceContext, a: DeviceBuffer[DType.float32], dst: DeviceBuffer[DType.float32], m: Int, l: Int,
+    work: DeviceBuffer[DType.float32],
 ) raises:
     """dst = the orthonormalized columns of a (both m x l, a unchanged):
-    `orth_on_device`'s two passes with pooled work buffers, enqueued."""
+    `orth_on_device`'s two passes with pooled work buffers, enqueued. `work`: the caller's
+    `orth_diag_work_floats(m, l)` floats (the first pass's Q, then R), read by the last queued launch, so the
+    caller holds it past its own wait."""
     comptime NAME = "MojolearnXDecompOrthWSV3"
     var cells = m * l
     var ns = qr_slice_count(m, l)
     var dw = pool_take[NAME](ctx, cells)
-    var dq = pool_take[NAME](ctx, cells)
     var scratch = pool_take[NAME](ctx, ns * l * l if ns > 1 else 1)
-    var r_buf = pool_take[NAME](ctx, l * l)
+    var dq = work.create_sub_buffer[DType.float32](0, cells)
+    var r_buf = work.create_sub_buffer[DType.float32](cells, l * l)
     for ps in range(2):
         var src = a if ps == 0 else dq
         var out = dq if ps == 0 else dst
@@ -41,20 +44,18 @@ def orth_ws_on_device(
         _ = src^
         _ = out^
     # No wait before the buffers go back (lane consol-n0-readmission: this
-    # synchronize() read nothing). The pool is this function's own name and
-    # its only taker is this function on x_decomp's one context
-    # (`dev_orth_ws_run` -> `xd_ctx`), so the next take's launches run after
-    # these in stream order, as x_decomp's resident pool (`pool_free`) already
-    # relies on.
+    # synchronize() read nothing). `dw` and `scratch` are read by `qr_factor` alone, which waited, so the pool may
+    # evict them; what the last guard and trsm still read (`dq`, `r_buf`) is the caller's.
     pool_give[NAME](dw^)
-    pool_give[NAME](dq^)
     pool_give[NAME](scratch^)
-    pool_give[NAME](r_buf^)
+    _ = dq^
+    _ = r_buf^
 
 
-def dev_orth_ws_run(ia: Int, io: Int, m: Int, l: Int) raises -> Int:
+def dev_orth_ws_run(ia: Int, io: Int, m: Int, l: Int, iwork: Int) raises -> Int:
     """`dev_orth_ws_py`'s typed body: pool matrix io = the orthonormalized
-    columns of pool matrix ia (`orth_ws_on_device`)."""
+    columns of pool matrix ia (`orth_ws_on_device`); iwork: the pool matrix
+    of its `work`, live past the caller's wait."""
     var cells = m * l
     var source = pool_buffer(ia, cells)
     var target = pool_buffer(io, cells)
@@ -64,7 +65,9 @@ def dev_orth_ws_run(ia: Int, io: Int, m: Int, l: Int) raises -> Int:
         var src = source.create_sub_buffer[DType.float32](0, cells)
         var out = target.create_sub_buffer[DType.float32](0, cells)
         var ctx = xd_ctx()
-        orth_ws_on_device(ctx, src, out, m, l)
+        var work = pool_buffer(iwork, orth_diag_work_floats(m, l))
+        orth_ws_on_device(ctx, src, out, m, l, work)
+        _ = work^
     _ = source^
     _ = target^
     return cells

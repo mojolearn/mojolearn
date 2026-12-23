@@ -2405,7 +2405,23 @@ def _orth_tsqr_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: In
     _ = held^
 
 
-def orth_on_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, l: Int) raises:
+def orth_diag_work_floats(m: Int, l: Int) -> Int:
+    """The floats `orth_on_device_diag` takes as `work`: the first pass's Q (m x l), then R (l x l)."""
+    return max(m * l, 1) + max(l * l, 1)
+
+
+def orth_work_floats(m: Int, l: Int) -> Int:
+    """The floats `orth_on_device` takes as `work`: none on the TSQR route, which waits for its own buffers."""
+    comptime if RSVD_IDN_TSQR_ORTHO and TS_SMEM_OK:
+        if orth_tsqr_shape_ok(m, l):
+            return 0
+    return orth_diag_work_floats(m, l)
+
+
+def orth_on_device(
+    ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, l: Int, work: DeviceBuffer[DType.float32],
+    work_at: Int,
+) raises:
     """DevExec.orth's two passes on a device matrix, in place (its values
     replaced by the orthonormalized columns): R of the matrix (`qr_factor`
     on a device copy, as `device_qr_r`), the rank guard on the host
@@ -2414,13 +2430,16 @@ def orth_on_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, 
     the caller waits before any host read. The TSQR route waits (its R
     crosses through a host list).
     RSVD_IDN_TSQR_ORTHO: one blocked TSQR pass instead (`_orth_tsqr_device`)
-    for the shapes the TSQR takes."""
+    for the shapes the TSQR takes.
+    `work`: the caller's scratch, `orth_work_floats(m, l)` floats from
+    `work_at` on (not read on the TSQR route). The last queued launch reads
+    it, so the caller names it past its own wait."""
     comptime if RSVD_IDN_TSQR_ORTHO and TS_SMEM_OK:
         if orth_tsqr_shape_ok(m, l):
             _orth_tsqr_device(ctx, da, m, l)
             return
     var none = ctx.enqueue_create_buffer[DType.float32](1)
-    orth_on_device_diag(ctx, da, m, l, none, False)
+    orth_on_device_diag(ctx, da, m, l, none, False, work, work_at)
     _ = none^
 
 
@@ -2428,18 +2447,19 @@ def orth_on_device(ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, 
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SVD_TALL_LEAN.patch
 def orth_on_device_diag(
     ctx: DeviceContext, da: DeviceBuffer[DType.float32], m: Int, l: Int, mut ddiag: DeviceBuffer[DType.float32],
-    with_diag: Bool,
+    with_diag: Bool, work: DeviceBuffer[DType.float32], work_at: Int,
 ) raises:
     """`orth_on_device`, and with `with_diag` the product of the two passes'
     guarded R diagonals into `ddiag` (l floats the caller filled with 1.0):
     `ddiag[j] = R2[j, j] * R1[j, j]`, whose sign orients Q's column j along
     the input's (Q_j . A_j = (R2 R1)[j, j]), and a dependent column's is 0
-    (lane neural-pass17, `linalg.svd`'s U)."""
+    (lane neural-pass17, `linalg.svd`'s U). `work`: `orth_diag_work_floats(m, l)`
+    floats of the caller's from `work_at` on, named past the caller's wait."""
     var cells = m * l if m * l > 0 else 1
-    var dq = ctx.enqueue_create_buffer[DType.float32](cells)
+    var dq = work.create_sub_buffer[DType.float32](work_at, cells)
+    var r_buf = work.create_sub_buffer[DType.float32](work_at + cells, l * l if l > 0 else 1)
     var dw = ctx.enqueue_create_buffer[DType.float32](cells)
     var scratch = ctx.enqueue_create_buffer[DType.float32](qr_slice_count(m, l) * l * l if l > 0 else 1)
-    var r_buf = ctx.enqueue_create_buffer[DType.float32](l * l if l > 0 else 1)
     # TOMBSTONE: MOJOLEARN_SVD_FAST_CHOLQR (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1 (each pass as
     # CholeskyQR); code recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_SVD_FAST_CHOLQR.patch.
     for p in range(2):
@@ -2466,10 +2486,12 @@ def orth_on_device_diag(
         _ = dst^
     # Enqueued only (lane consol-n0-readmission): the two synchronize() calls
     # here (one per pass, one at the end) read nothing. The guard reads R on
-    # the device in stream order, the work buffers are this call's own and go
-    # back in stream order, and every caller downloads and waits before it
+    # the device in stream order, and every caller downloads and waits before it
     # reads a result on the host (DevExec.orth / orth_diag, dev_orth_diag_run)
-    # or reads it only from later launches (dev_orth_run).
+    # or reads it only from later launches (dev_orth_run). The last pass's
+    # guard and trsm are still queued here: they read only `da`, `ddiag` and
+    # `work`, the caller's. `dw` and `scratch` are read by `qr_factor` alone,
+    # which waited (`qr_factor_split`).
     _ = dq^
     _ = dw^
     _ = scratch^
@@ -3471,11 +3493,16 @@ struct DevExec(Exec):
         takes; otherwise two passes of R (`qr_factor`), the rank guard on the
         device and A R^-1 by rows (`trsm_kernel`). One upload, one download."""
         var ctx = xd_ctx()
-        var da = _up(ctx, a, m * l)
-        orth_on_device(ctx, da, m, l)
+        # the matrix, then the passes' scratch, in one buffer
+        var cells = m * l if m * l > 0 else 1
+        var held = ctx.enqueue_create_buffer[DType.float32](cells + orth_work_floats(m, l))
+        _up_into(ctx, held, a, m * l)
+        var da = held.create_sub_buffer[DType.float32](0, cells)
+        orth_on_device(ctx, da, m, l, held, cells)
         _down(ctx, da, a, m * l)
         ctx.synchronize()
         _ = da^
+        _ = held^
         ctx.synchronize()
         _ = ctx^
 
@@ -3484,14 +3511,19 @@ struct DevExec(Exec):
         """`orth`, and `diag` (l floats) the product of the two passes' R
         diagonals (`orth_on_device_diag`). One upload, two downloads."""
         var ctx = xd_ctx()
-        var da = _up(ctx, a, m * l)
+        # the matrix, then the passes' scratch, in one buffer
+        var cells = m * l if m * l > 0 else 1
+        var held = ctx.enqueue_create_buffer[DType.float32](cells + orth_diag_work_floats(m, l))
+        _up_into(ctx, held, a, m * l)
+        var da = held.create_sub_buffer[DType.float32](0, cells)
         var dd = ctx.enqueue_create_buffer[DType.float32](l if l > 0 else 1)
         enqueue_fill(ctx, dd, Float32(1.0))
-        orth_on_device_diag(ctx, da, m, l, dd, True)
+        orth_on_device_diag(ctx, da, m, l, dd, True, held, cells)
         _down(ctx, da, a, m * l)
         _down(ctx, dd, diag, l)
         ctx.synchronize()
         _ = da^
+        _ = held^
         _ = dd^
         ctx.synchronize()
         _ = ctx^
