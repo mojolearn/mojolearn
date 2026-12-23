@@ -1,0 +1,21 @@
+{"source": "lane w732 (2026-12-23): ExtraTreeClassifier and ExtraTreeRegressor (scikit-learn 1.9.1 sklearn/tree/_classes.py: DecisionTree* with splitter='random' and max_features 'sqrt' / 1.0), rows over the DecisionTree member. The thresholds of a random tree are Mojolearn's own draws, which nobody can work by hand: every column of these fixtures holds 0 and 1 only, so any threshold in [0, 1) parts its rows alike and the tree is the same for every draw. y is listed first: the tamper moves a label or a target. The fault arms that must make these answers WRONG: tools/identity_lanes/coverage_sabotage.tsv rows w732-random-tree-*.",
+ "lanes": [
+  {"lane": "identity.extra-tree.classifier", "old_case": "lane w732: ExtraTreeClassifier with its default max_features='sqrt'", "profile": "identity",
+   "note": "ExtraTreeClassifier() (no seed: seed 0) on four rows of nine equal columns [0, 0, 1, 1] with the classes [0, 0, 1, 1]. max_features='sqrt' of nine columns is 3 (max_features_), and whichever three are drawn, every one of them parts the classes: the root (four rows, fractions 1/2 and 1/2, gini 1 - 2 x 1/4 = 0.5) has two pure leaves of two rows. Fault arms: w732-random-tree-sqrt-all, max_features_ reads 9; w732-random-tree-max-features-word, it reads the depth cap; WRONG.",
+   "estimator": "ExtraTreeClassifier", "construct": {}, "roundtrip": true,
+   "fit_output": {"method": "fit", "arrays": [{"key": "y", "dtype": "I64", "shape": [4], "data": [0, 0, 1, 1]}, {"key": "X", "dtype": "F32", "shape": [4, 9], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}]},
+   "expect_attributes": [{"of": "max_features_", "values": [3], "tolerance": 0},
+                         {"of": "tree_.children_left", "values": [1, -1, -1], "tolerance": 0, "dtype": "I64", "shape": [3]},
+                         {"of": "tree_.n_node_samples", "values": [4, 2, 2], "tolerance": 0, "dtype": "I64", "shape": [3]},
+                         {"of": "tree_.impurity", "values": [0.5, 0.0, 0.0], "tolerance": 1e-9, "dtype": "F64", "shape": [3]},
+                         {"of": "tree_.value", "values": [0.5, 0.5, 1.0, 0.0, 0.0, 1.0], "tolerance": 1e-9, "dtype": "F64"}]},
+  {"lane": "identity.extra-tree.regressor", "old_case": "lane w732: ExtraTreeRegressor with its default max_features=1.0", "profile": "identity",
+   "note": "ExtraTreeRegressor() (no seed: seed 0) on X = the four corners of {0, 1}^2, y = [0, 0, 8, 8]. max_features=1.0 tries both columns (max_features_ 2): x0 leaves no error, x1 removes none, so the root (mean 4, squared error 16) splits x0 into the leaves 0 and 8 of two rows each, and all of the importance is x0's. Fault arm w732-random-tree-max-features-word: max_features_ reads the depth cap, WRONG.",
+   "estimator": "ExtraTreeRegressor", "construct": {}, "roundtrip": true,
+   "fit_output": {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 8.0, 8.0]}, {"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0]}]},
+   "expect_attributes": [{"of": "max_features_", "values": [2], "tolerance": 0},
+                         {"of": "tree_.children_left", "values": [1, -1, -1], "tolerance": 0, "dtype": "I64", "shape": [3]},
+                         {"of": "tree_.value", "values": [4.0, 0.0, 8.0], "tolerance": 1e-9, "dtype": "F64"},
+                         {"of": "tree_.impurity", "values": [16.0, 0.0, 0.0], "tolerance": 1e-9, "dtype": "F64", "shape": [3]},
+                         {"of": "feature_importances_", "values": [1.0, 0.0], "tolerance": 1e-6, "dtype": "F32", "shape": [2]}]}
+ ]}

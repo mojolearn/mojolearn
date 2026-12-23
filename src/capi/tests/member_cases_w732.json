@@ -1,0 +1,42 @@
+{
+ "source": "lane w732 (2026-12-23): ExtraTreeClassifier / ExtraTreeRegressor, a Gram array given as Lasso / ElasticNet precompute, NuSVC / NuSVR and the fitted trees of HistGradientBoosting*, beside the verify tests of core/schema/verify_lanes.d (extra_tree.json, cd_precompute.json, nu_svm.json, hgb_model.json). Worked by hand from scikit-learn 1.9.1's rules; no reference run.",
+ "cases": [
+  {"name": "w732_extra_tree_regressor_defaults_are_random",
+   "fixture": "ExtraTreeRegressor() is DecisionTreeRegressor(splitter='random'): the criterion spelling 'mse', which the best splitter alone takes, is refused at its fit; with splitter='best' it fits, and x0 parts y = [0, 0, 8, 8]: predict is y. Its loaded copy predicts y too",
+   "estimator": "ExtraTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "mse"}],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}],
+      "refusal": {"contains": "criterion='mse' is not implemented"}},
+     {"set_params": [{"key": "splitter", "kind": "str", "text": "best"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}]},
+     {"attribute": "max_features_", "expect": [{"values": [1]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}], "expect": [{"values": [0, 0, 8, 8]}]},
+     {"save": true, "as": "$blob"},
+     {"load": "$blob", "estimator": "ExtraTreeRegressor", "as": "$l"},
+     {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}], "expect": [{"values": [0, 0, 8, 8]}]}
+   ]},
+  {"name": "w732_extra_tree_classifier_unseeded_is_seed_zero",
+   "fixture": "ExtraTreeClassifier() and ExtraTreeClassifier(random_state=0) on x = 0 .. 7 with the classes [0, 1, 0, 1, 1, 0, 1, 0]: no seed is seed 0, so the drawn thresholds are the same bits; the x are distinct, so each training row ends in a pure leaf and predict is y. A max_features count above the columns is refused",
+   "estimator": "ExtraTreeClassifier", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 1, 0, 1, 0]}]},
+     {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}], "expect": [{"values": [0, 1, 0, 1, 1, 0, 1, 0]}]},
+     {"attribute": "_quesval", "as": "$q"},
+     {"make": {"estimator": "ExtraTreeClassifier", "construct": [{"param": "random_state", "kind": "int", "value": 0}]}, "as": "$z"},
+     {"method": "fit", "on": "$z", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 1, 0, 1, 0]}]},
+     {"attribute": "_quesval", "on": "$z", "expect": [{"same_as": "$q._quesval"}]},
+     {"set_params": [{"key": "max_features", "kind": "int", "integer": 2}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}, {"key": "y", "dtype": "I64", "rows": 8, "cols": 0, "data": [0, 1, 0, 1, 1, 0, 1, 0]}],
+      "refusal": {"contains": "max_features=2 exceeds n_features=1"}}
+   ]},
+  {"name": "w732_extra_tree_regressor_shape",
+   "fixture": "ExtraTreeRegressor() on x = [0, 0, 1, 1], y = [0, 0, 8, 8] has one split whatever threshold is drawn in [0, 1): depth 1, the two leaves nodes 1 and 2",
+   "estimator": "ExtraTreeRegressor", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}, {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 0, 8, 8]}]},
+     {"method": "get_depth", "expect": [{"values": [1]}]},
+     {"method": "get_n_leaves", "expect": [{"values": [2]}]},
+     {"method": "apply", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0, 1, 1]}], "expect": [{"values": [1, 1, 2, 2]}]}
+   ]}
+ ]
+}

@@ -1,0 +1,11 @@
+--- a/xtrees/tree_schema.mojo
++++ b/xtrees/tree_schema.mojo
+@@ -148,7 +148,7 @@
+         else:
+             fraction = 1.0
+     elif form == _FORM_SQRT:
+-        spec = _ET_MF_SQRT
++        spec = _ET_MF_ALL  # SABOTAGE w732-random-tree-sqrt-all: every feature tried
+     elif form == _FORM_LOG2:
+         spec = _ET_MF_LOG2
+     elif form == _FORM_COUNT:
