@@ -93,11 +93,11 @@ forest.json	1014	RandomForestRegressor	monotonic_cst	per-feature monotonic const
 forest.json	1031	RandomForestRegressor	n_jobs	parallel tree jobs	C	accept: as RandomForestClassifier.n_jobs
 forest.json	1048	RandomForestRegressor	verbose	print tree progress	C	accept: prints nothing, does not change the result
 gbdt.json	79	GradientBoosting	subgroup_id	CatBoost ranking group ids	B	implement later with CatBoost's ranking losses (no loss reads it today)
-gbdt.json	131	GradientBoostingClassifier	min_impurity_decrease	minimum split gain	B	implement later (a split floor in the stage tree's split search)
+gbdt.json	131	GradientBoostingClassifier	min_impurity_decrease	minimum split gain	B	DONE lane w706: a ninth scikit-learn word (gbdt/gbdt_schema.mojo _sk_words), resolved once per fit into the learner's min_split_gain (gbdt/gbdt_member.mojo _sk_set_min_gain); more than two classes (symmetric trees) refuse it, as min_samples_leaf; verify identity.gb-min-impurity-decrease, arm w706-gb-min-decrease-ignored
 gbdt.json	135	GradientBoostingClassifier	verbose	print stage progress	C	accept: prints nothing, does not change the result
 gbdt.json	137	GradientBoostingClassifier	warm_start	add stages to fitted model	A	implement (E1: continue boosting from the fitted stages)
 gbdt.json	141	GradientBoostingClassifier	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body, per stage tree
-gbdt.json	201	GradientBoostingRegressor	min_impurity_decrease	minimum split gain	B	as GradientBoostingClassifier.min_impurity_decrease
+gbdt.json	201	GradientBoostingRegressor	min_impurity_decrease	minimum split gain	B	DONE lane w706, with GradientBoostingClassifier.min_impurity_decrease
 gbdt.json	206	GradientBoostingRegressor	verbose	print stage progress	C	accept: prints nothing, does not change the result
 gbdt.json	208	GradientBoostingRegressor	warm_start	add stages to fitted model	A	implement with GradientBoostingClassifier.warm_start
 gbdt.json	212	GradientBoostingRegressor	ccp_alpha	cost-complexity pruning strength	A	implement with the tree family's pruning body
@@ -134,7 +134,7 @@ geostat.json	625	OrdinaryKriging3D	pseudo_inv	pseudo-inverse kriging solve	B	as 
 geostat.json	737	OrdinaryKriging3D	mask	execute-grid point mask	B	as SimpleKriging.mask
 gp.json	73	GaussianProcessRegressor	copy_X_train	store a copy of X	C	accept: the fitted model always holds its own copy of the training rows; does not change the result
 gp.json	80	GaussianProcessRegressor	n_targets	number of outputs for prior sampling	A	implement (E6 multi-output y and n_targets, with Matern's general nu: after C19b)
-gp.json	229	GaussianProcessClassifier	warm_start	reuse previous Laplace mode	A	implement (warm_start: the previous latent mode as the Newton start)
+gp.json	229	GaussianProcessClassifier	warm_start	reuse previous Laplace mode	A	DONE lane w706: scikit-learn keeps f_cached inside one binary estimator, made anew by every fit, so it is the fit's second mode search started from the first's; NEW word 2, the fit entries' negative iteration word (gaussian_process/gpc_common.mojo), gpc_newton.mojo (device) and host/gpc_oracle.mojo (host); verify identity.gpc-warm-start, arms w706-gpc-warm-start-device / -host. Owed: the model file keeps max_iter_predict but not warm_start (archive_member_gp.mojo)
 gp.json	236	GaussianProcessClassifier	copy_X_train	store a copy of X	C	accept: as GaussianProcessRegressor.copy_X_train
 gp.json	252	GaussianProcessClassifier	n_jobs	parallel one-vs-rest fits	C	accept: the binary fits run across the device; the result does not depend on it
 gp.json	274	GaussianProcessClassifier	theta	hyperparameters to evaluate at	B	implement later (log_marginal_likelihood at given theta, needs GPC's optimizer of task 10)
@@ -306,15 +306,15 @@ xlinear.json	16	PoissonRegressor	warm_start	start from previous coef_	A	DONE lan
 xlinear.json	46	GammaRegressor	warm_start	start from previous coef_	A	DONE lane w659 with PoissonRegressor.warm_start (the one GLM fit; member case w659_gamma_warm_start_shape_change)
 xlinear.json	77	TweedieRegressor	warm_start	start from previous coef_	A	DONE lane w659 with PoissonRegressor.warm_start (the one GLM fit)
 xlinear.json	108	HuberRegressor	warm_start	start from previous coef_	A	DONE lane w659: the start [coef | intercept | log(scale_)] (the member's pinned log), ip[3] and the P float words after the three; x_linear/huber_host.mojo huber_fit (host), x_linear/huber_grid.mojo huber_fit_grid and the fast x_linear/huber_fast.mojo (theta uploaded once over the zero fill); verify identity.glm-warm-start.huber; member case w659_huber_warm_start_start; arms w659-huber-warm-start-host / -device
-xlinear.json	220	Lars	jitter	noise added to y	B	implement later (uniform noise on y from random_state, scikit-learn's form)
-xlinear.json	257	LassoLars	jitter	noise added to y	B	as Lars.jitter
+xlinear.json	220	Lars	jitter	noise added to y	B	DONE lane w706: words 5 / 6 (jitter, random_state), x_linear/xlinear_member.mojo _jittered (Mojolearn's own stream, one host body before the fit's upload); verify identity.lars-jitter, arm w706-lars-jitter
+xlinear.json	257	LassoLars	jitter	noise added to y	B	DONE lane w706, with Lars.jitter (one body)
 xlinear.json	299	QuantileRegressor	solver_options	HiGHS solver option dict	B	implement later (with linprog's HiGHS names, task 20)
 xlinear.json	323	RidgeClassifier	positive	nonnegative ridge coefficients	A	implement with Ridge.positive (one body)
 xlinear.json	357	RidgeCV	scoring	scorer for alpha selection	B	implement later (a scorer name in place of the leave-one-out squared error)
-xlinear.json	358	RidgeCV	alpha_per_target	one alpha per target	B	implement later (the leave-one-out choice per target column)
-xlinear.json	476	LogisticRegressionCV	dual	solve the dual problem	B	as LogisticRegression.dual
+xlinear.json	358	RidgeCV	alpha_per_target	one alpha per target	B	DONE lane w706: accepted (scikit-learn reads it with more than one target only, and RidgeCV here takes one), refused with a cv in scikit-learn's words; verify identity.judged.ridge-cv states it. A multi-target RidgeCV is a capability of its own, not served
+xlinear.json	476	LogisticRegressionCV	dual	solve the dual problem	B	REFUSED as scikit-learn refuses it (lane w706): with solver='lbfgs', the one solver served, _logistic.py:88 raises "Solver lbfgs supports only dual=False, got dual=True"; the refusal has those words
 xlinear.json	479	LogisticRegressionCV	use_legacy_attributes	scikit-learn 1.9 attribute shapes	B	implement later (the attribute layout switch of scikit-learn 1.9)
-xlinear.json	480	LogisticRegressionCV	refit	refit on best C or average	B	implement later (refit=False averages the fold coefficients)
+xlinear.json	480	LogisticRegressionCV	refit	refit on best C or average	B	DONE lane w706: FIT option word 0; x_linear/xlinear_member.mojo _logcv_average over the kept fold coefficients, the final fit skipped (ip[8]) on both columns; verify identity.logcv-refit-false, arm w706-logcv-average-dropped
 xlinear.json	671	RidgeClassifierCV	scoring	scorer for alpha selection	B	as RidgeCV.scoring
 xneighbors.json	116	LocalOutlierFactor	metric_params	extra metric keyword arguments	A	implement with the neighbors' metric_params
 xneighbors.json	389	KernelPCA	kernel_params	extra kernel keyword arguments	C	DONE lane w643b, reclassified from A: scikit-learn's decomposition/_kernel_pca.py:319-326 reads it for a callable kernel only (refused, class D): accepted, changes nothing

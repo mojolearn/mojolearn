@@ -150,6 +150,17 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   starts from the fitted `coef_` and `intercept_` (and, for `HuberRegressor`, `scale_`), as scikit-learn does, on
   the CPU and every GPU; before the first fit the start is the usual cold one. A refit on another number of features
   raises `ValueError`.
+- **`Lars` and `LassoLars` take `jitter`** (with `random_state`): uniform noise in [0, jitter) added to `y` before the
+  fit, as in scikit-learn, from Mojolearn's own random stream, the same on the CPU and every GPU.
+- **`LogisticRegressionCV(refit=False)`** averages each fold's coefficients at that fold's best C, as scikit-learn
+  does, and runs no final fit (`C_` is the average of those C values, `n_iter_` is 0). `dual=True` is refused in
+  scikit-learn's words: `solver='lbfgs'` has no dual formulation.
+- **`RidgeCV(alpha_per_target=True)`** is accepted (with one target it changes nothing, as in scikit-learn) and
+  refused together with a `cv`.
+- **`GradientBoostingClassifier` and `GradientBoostingRegressor` take `min_impurity_decrease`**, scikit-learn's
+  weighted impurity decrease, for a regression or two classes; more than two classes take 0.0 only.
+- **`GaussianProcessClassifier(warm_start=True)`** starts the second of a fit's two mode searches from the first's
+  solution, as scikit-learn does; nothing is kept from an earlier `fit`.
 - **`QNRegressor(warm_start=True)`** starts the quasi-Newton solver from the previous fit's coefficients and
   intercept, as `LogisticRegression(warm_start=True)` does; a refit on another number of features raises
   `ValueError`. **`LogisticRegression(warm_start=True)`** now raises scikit-learn's `ValueError` ("Initialization

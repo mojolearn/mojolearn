@@ -14,11 +14,11 @@ _least_angle.py np.around(corr_eq_dir, cov_precision)	not applied	pass 2 if it m
 _quantile.py linear program (highs, interior-point, revised simplex)	replaced	scaled ADMM (Boyd et al. 2011, 3.3.1 stopping, 3.4.1 balancing); optimum to ADMM precision, not a vertex
 _quantile.py solver_options	ignored	ADMM has its own max_iter and tol (sample_weight implemented)
 _ridge.py RidgeClassifier positive, solvers other than cholesky	refused	pass 2 (sample_weight, class_weight implemented)
-_ridge.py RidgeCV cv objects other than an int, scoring, alpha_per_target, multi-target y, gcv_mode eigen/svd, sample_weight with cv	refused / replaced	cv=None: LOO by one Cholesky per alpha; cv=k: KFold(k) R^2 (x_linear/ridgecv.mojo); the rest pass 2
+_ridge.py RidgeCV cv objects other than an int, scoring, multi-target y, gcv_mode eigen/svd, sample_weight with cv	refused / replaced	cv=None: LOO by one Cholesky per alpha; cv=k: KFold(k) R^2 (x_linear/ridgecv.mojo); the rest pass 2
 _cd_fast.pyx gap-safe screening (do_screening)	not applied	it only skips coordinates; pass 2 speed
 _coordinate_descent.py LassoCV/ElasticNetCV cv splitters other than None/int, shuffle, selection=random, sample_weight, precompute arrays	refused	pass 2 (positive implemented)
 _coordinate_descent.py refit with precompute=False	replaced	Gram CD refit, same minimizer
-_logistic.py LogisticRegressionCV penalty l1/elasticnet, dual, scoring, refit=False, cv splitters	refused	pass 2 (sample_weight, class_weight implemented)
+_logistic.py LogisticRegressionCV penalty l1/elasticnet, scoring, use_legacy_attributes=False	refused	pass 2 (sample_weight, class_weight implemented)
 _logistic.py refit warm start from the folds mean coef	replaced	refit from zero (convex; same minimizer)
 isotonic.py parallel PAVA (prefix-scan form, per the brief)	pass 2	pass 1 is their sequential single-pass PAVA
 isotonic.py check_increasing's Fisher-z warning	not raised	the exact Spearman sign is native on every column (x_linear/spearman.mojo, XL_OP_SPEARMAN: increasing='auto' and check_increasing, lane w550-a3); rho itself is not formed, so the warning that its 95% interval spans zero is not raised
