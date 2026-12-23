@@ -1,0 +1,8 @@
+diff --git a/image/ndi_entry.mojo b/image/ndi_entry.mojo
+--- a/image/ndi_entry.mojo
++++ b/image/ndi_entry.mojo
+@@ -192,3 +192,3 @@ def _gauss(r: NdiRequest, rank: Int) raises -> _Gauss:
+     if r.form(NDI_LIST_RADIUS) != NDI_FORM_NONE:
+-        radii = r.ints(NDI_LIST_RADIUS, n)
++        radii = List[Int](length=n, fill=_gauss_radius(sigmas[0], r.f[NDI_F_OPTION]))  # SABOTAGE w753-gauss-radius: truncate's radius for the one given
+         for k in range(n):  # small-loop(the axes)

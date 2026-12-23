@@ -1,0 +1,8 @@
+diff --git a/image/ndi_entry.mojo b/image/ndi_entry.mojo
+--- a/image/ndi_entry.mojo
++++ b/image/ndi_entry.mojo
+@@ -420,3 +420,3 @@ def _grey(r: NdiRequest, mut p: NdiProgram, mut result: FnResult, operation: Int
+         return
+-    var opening = operation == NDIMAGE_FN_GREY_OPENING or operation == NDIMAGE_FN_WHITE_TOPHAT
++    var opening = operation == NDIMAGE_FN_GREY_CLOSING or operation == NDIMAGE_FN_BLACK_TOPHAT  # SABOTAGE w753-opening-order: an opening and a closing exchanged
+     var half = element.passes(r, p, opening, not opening, 0, 1, 2)

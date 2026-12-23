@@ -1,0 +1,8 @@
+diff --git a/image/ndi_admit.mojo b/image/ndi_admit.mojo
+--- a/image/ndi_admit.mojo
++++ b/image/ndi_admit.mojo
+@@ -157,3 +157,3 @@ def ndi_fmode(name: String) raises -> Int:
+     if word == IMG_MODE_GRID_WRAP:
+-        return IMG_FMODE_WRAP
++        return IMG_FMODE_CONSTANT  # SABOTAGE w753-grid-wrap-word: grid-wrap read as constant
+     if word == IMG_MODE_GRID_CONSTANT:

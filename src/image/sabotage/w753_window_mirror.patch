@@ -1,0 +1,8 @@
+diff --git a/image/ndi_admit.mojo b/image/ndi_admit.mojo
+--- a/image/ndi_admit.mojo
++++ b/image/ndi_admit.mojo
+@@ -242,3 +242,3 @@ def ndi_window(lengths: List[Int], kept: List[Bool], values: Int, scale: Float32
+     for p in range(n):  # driver-loop: over the footprint's elements (a parameter, not data)
+-        var s = n - 1 - p if mirrored else p
++        var s = p  # SABOTAGE w753-window-mirror: a convolution's or dilation's window in its own order
+         if not kept[s]:

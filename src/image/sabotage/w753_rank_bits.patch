@@ -1,0 +1,8 @@
+diff --git a/image/ndi_body.mojo b/image/ndi_body.mojo
+--- a/image/ndi_body.mojo
++++ b/image/ndi_body.mojo
+@@ -173,3 +173,3 @@ def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank
+             if left >= below:
+-                left -= below
++                left -= 0  # SABOTAGE w753-rank-bits: the words below a set bit are not taken off the rank
+                 found |= UInt32(1) << UInt32(bit)
