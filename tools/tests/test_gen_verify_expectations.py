@@ -347,8 +347,14 @@ def test_member_expectations_by_the_member_runners_rule():
                                      "values": [1.0], "dtype": "F32", "finite": True, "in_set": [0, 1]})
     assert why == "" and [e[1] for e in entries] == [T.EXPECT_VALUES | T.EXPECT_DTYPE, T.EXPECT_FINITE,
                                                      T.EXPECT_IN_SET]
-    assert T.member_entries({"of": "y", "column": "cpu", "tolerance": 0.0, "rtol": 0.0, "abs": False,
-                             "values": [1.0]})[1] == "column cpu"
+    # audit w749a: an expectation of one column is carried, every entry of it marked with that column's bit
+    for column, bit in (("cpu", T.EXPECT_ON_CPU), ("gpu", T.EXPECT_ON_GPU)):
+        entries, why = T.member_entries({"of": "y", "column": column, "tolerance": 0.0, "rtol": 0.0, "abs": False,
+                                         "values": [1.0], "finite": True})
+        assert why == "" and [e[1] for e in entries] == [T.EXPECT_VALUES | bit, T.EXPECT_FINITE | bit]
+    entries, why = T.member_entries({"of": "notices", "absent": True, "column": "cpu"})
+    assert why == "" and [e[1] for e in entries] == [T.EXPECT_ABSENT | T.EXPECT_ON_CPU]
+    assert T.member_entries({"of": "y", "column": "tpu", "values": [1.0]}) == ([], "column tpu")
     assert T.member_entries({"of": "y", "column": "any", "tolerance": 0.0, "rtol": 1e-6, "abs": False,
                              "values": [1.0]})[1] == "rtol / abs"
     assert T.member_entries({"of": "y", "column": "any", "tolerance": 0.0, "rtol": 0.0, "abs": False,
