@@ -19,14 +19,14 @@
           "name": "model", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_model_hook", "default": "spherical",
           "pack": {"word": 1},
           "kind_texts": [
-            "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-            "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-            "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
+            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
             "",
-            "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'"
+            "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
           ],
           "stage": "fit", "also_stage": "unfitted_call", "value": "str",
-          "doc": "'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'.",
+          "doc": "'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'. For 'linear' (slope * h + nugget) psill is the slope and range is not used; for 'power' (scale * h ** exponent + nugget) psill is the scale and range the exponent, above 0 and below 2. These two have no sill and no covariance.",
           "note": "The door reads it at fit and at variogram / covariance (old door geostat_door, :353, `geo_model_kind` with a non-str read as ''); the C path checks it at construction, the one stage before an unfitted variogram call (the C11 call stage is checked only after a fit)."
         },
         {
@@ -96,17 +96,17 @@
          "note": "Python's fit(lags, semivariance, weights=None): X the lags (n x 1), y the semivariances, sample_weight the weights (old door geostat_door `geo_model_fit`, geostat/geostat_member.mojo `_model_fit`)."},
         {"name": "variogram", "op": "PREDICT", "doc": "The semivariance of the model at each distance in `h` (an array of any shape, non-negative and finite), returned as float32 in the shape of h. It uses the fitted parameters after fit, and before fit the constructor's psill, range and nugget, so an unfitted model can be evaluated. Raises ValueError for a negative or non-finite distance or invalid parameters (a negative psill or nugget, a range not above 0 for any model but 'nugget').", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
          "note": "variogram(h): X is h, any rows x cols; the semivariance at each distance, in h's shape (`geo_model_eval` which 0)."},
-        {"name": "covariance", "op": "TRANSFORM", "doc": "The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance.", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
+        {"name": "covariance", "op": "TRANSFORM", "doc": "The covariance of the model at each distance in `h`: the sill (psill + nugget) minus variogram(h), returned as float32 in the shape of h. Like variogram, it uses the fitted parameters after fit and the constructor's before, and raises ValueError for a negative or non-finite distance and for 'linear' and 'power', which have no covariance.", "x_any_rank": true, "inputs": ["X:F32[n,d]"], "output": "F32[n,d]", "input_names": {"X": "h"},
          "note": "covariance(h): sill - variogram(h), in h's shape (`geo_model_eval` which 1)."}
       ],
       "attributes": [
         {"name": "psill_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "The fitted partial sill."},
         {"name": "range_", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "The fitted range."},
         {"name": "nugget_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The fitted nugget."},
-        {"name": "sill_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The fitted sill, psill_ + nugget_."},
+        {"name": "sill_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The fitted sill, psill_ + nugget_; infinity for 'linear' and 'power', which have none."},
         {"name": "n_iter_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Iterations of the fit."},
         {"name": "converged_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "as": "BOOL", "doc": "Whether the fit's stopping test held."},
-        {"name": "variogram_model_parameters_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32."}
+        {"name": "variogram_model_parameters_", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'."}
       ]
     },
     {
@@ -153,14 +153,14 @@
         {"name": "variogram_model", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_model_hook", "default": "spherical",
          "pack": {"word": 1},
          "kind_texts": [
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
            "",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'"
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form)."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -203,7 +203,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them.",
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them.",
          "note": "Seven words from word 10 (geostat/geostat_schema.mojo `geo_vparams_hook`); the count and key refusals are the member's, after the experimental variogram, in the door's place (old door geostat_door `_variogram_parameters`)."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
@@ -254,7 +254,7 @@
       "attributes": [
         {"name": "lags", "block": "FAMILY+1", "shape": "[l]", "dtype": "F32", "doc": "The lags of the experimental variogram (the mean distance of each bin with pairs)."},
         {"name": "semivariance", "block": "FAMILY+2", "shape": "[l]", "dtype": "F32", "doc": "The semivariances of the experimental variogram."},
-        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32."},
+        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'."},
         {"name": "XCENTER", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "x of the anisotropy centre (0 without anisotropy)."},
         {"name": "YCENTER", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "y of the anisotropy centre (0 without anisotropy)."},
         {"name": "X_ADJUSTED", "block": "FAMILY+3", "column": 0, "shape": "[n]", "dtype": "F32", "doc": "x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy)."},
@@ -312,14 +312,14 @@
         {"name": "variogram_model", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_model_hook", "default": "spherical",
          "pack": {"word": 1},
          "kind_texts": [
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
            "",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'"
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form)."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -362,7 +362,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
@@ -408,7 +408,7 @@
       "attributes": [
         {"name": "lags", "block": "FAMILY+1", "shape": "[l]", "dtype": "F32", "doc": "The lags of the experimental variogram (the mean distance of each bin with pairs)."},
         {"name": "semivariance", "block": "FAMILY+2", "shape": "[l]", "dtype": "F32", "doc": "The semivariances of the experimental variogram."},
-        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32."},
+        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'."},
         {"name": "XCENTER", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "x of the anisotropy centre (0 without anisotropy)."},
         {"name": "YCENTER", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "y of the anisotropy centre (0 without anisotropy)."},
         {"name": "X_ADJUSTED", "block": "FAMILY+3", "column": 0, "shape": "[n]", "dtype": "F32", "doc": "x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy)."},
@@ -468,14 +468,14 @@
         {"name": "variogram_model", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_model_hook", "default": "spherical",
          "pack": {"word": 1},
          "kind_texts": [
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
            "",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'"
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form)."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -518,7 +518,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
         {"name": "drift_terms", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_drift_hook", "default": null,
@@ -583,7 +583,7 @@
       "attributes": [
         {"name": "lags", "block": "FAMILY+1", "shape": "[l]", "dtype": "F32", "doc": "The lags of the experimental variogram (the mean distance of each bin with pairs)."},
         {"name": "semivariance", "block": "FAMILY+2", "shape": "[l]", "dtype": "F32", "doc": "The semivariances of the experimental variogram."},
-        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32."},
+        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'."},
         {"name": "XCENTER", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "x of the anisotropy centre (0 without anisotropy)."},
         {"name": "YCENTER", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "y of the anisotropy centre (0 without anisotropy)."},
         {"name": "X_ADJUSTED", "block": "FAMILY+3", "column": 0, "shape": "[n]", "dtype": "F32", "doc": "x of the data after PyKrige's anisotropy adjustment (the data's x without anisotropy)."},
@@ -659,14 +659,14 @@
         {"name": "variogram_model", "type": "hook", "hook": "geostat/geostat_schema.mojo geo_model_hook", "default": "spherical",
          "pack": {"word": 1},
          "kind_texts": [
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'",
            "",
-           "ValueError: {estimator}: unknown variogram_model ''; use 'spherical', 'exponential', 'gaussian', 'matern' or 'nugget'"
+           "ValueError: {estimator}: unknown variogram_model ''; use 'linear', 'power', 'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'"
          ],
          "stage": "construct", "value": "str",
-         "doc": "'spherical', 'exponential', 'gaussian', 'matern' or 'nugget' (bounded models only: the system is solved in its covariance form)."},
+         "doc": "'spherical', 'exponential', 'gaussian', 'matern', 'hole-effect', 'nugget', or 'linear' and 'power' (slope * h + nugget and scale * h ** exponent + nugget, which have no sill: OrdinaryKriging, UniversalKriging and OrdinaryKriging3D take them, SimpleKriging needs a covariance and refuses them). 'hole-effect' is a valid model along one dimension; in more it is refused where the data's covariance matrix is not positive definite."},
         {"name": "device", "type": "device", "default": null,
          "kind_texts": [
            "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
@@ -706,7 +706,7 @@
            ""
          ],
          "stage": "construct", "value": "list|dict|str|None",
-         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). None fits them."},
+         "doc": "[sill, range, nugget], the full sill (partial sill + nugget) first ([nugget] for 'nugget'; a fourth entry nu for 'matern'), or a dict with 'psill' or 'sill', 'range', 'nugget' (and 'nu'). 'linear' takes [slope, nugget] and 'power' [scale, exponent, nugget] (exponent above 0 and below 2), or dicts with those keys. None fits them."},
         {"name": "weight", "type": "truthy", "default": false, "pack": {"word": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Fit with PyKrige's logistic weights."},
         {"name": "exact_values", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
@@ -755,7 +755,7 @@
       "attributes": [
         {"name": "lags", "block": "FAMILY+1", "shape": "[l]", "dtype": "F32", "doc": "The lags of the experimental variogram (the mean distance of each bin with pairs)."},
         {"name": "semivariance", "block": "FAMILY+2", "shape": "[l]", "dtype": "F32", "doc": "The semivariances of the experimental variogram."},
-        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32."},
+        {"name": "variogram_model_parameters", "block": "FAMILY", "shape": "[p]", "dtype": "F32", "doc": "[psill, range, nugget] as float32; [slope, 1, nugget] for 'linear' and [scale, exponent, nugget] for 'power'."},
         {"name": "XCENTER", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "doc": "0 (three-dimensional anisotropy is not available)."},
         {"name": "YCENTER", "block": "SCALARS", "at": 1, "shape": "scalar", "dtype": "F64", "doc": "0 (three-dimensional anisotropy is not available)."},
         {"name": "X_ADJUSTED", "block": "FAMILY+3", "column": 0, "shape": "[n]", "dtype": "F32", "doc": "x of the data (three-dimensional anisotropy is not available: the data's x)."},

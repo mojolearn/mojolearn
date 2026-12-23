@@ -36,15 +36,19 @@ target `v = L^-1 c0`, estimate `offset + v.r + f0.beta`, variance `sill - v.v + 
 | Variogram fit | Levenberg-Marquardt, forward-difference Jacobian (step 2^-10 max(|theta|, upper)), IRLS for soft_l1, accept on a strictly smaller objective (tie rejects), lambda /10 or x10, stop on decrease <= 2^-20 F or move <= 2^-20 or lambda > 2^30, at most 200 iterations |
 | Exact values | a target at distance exactly 0 from a datum takes the total sill as covariance (PyKrige `exact_values=True`) |
 | Variance | clamped at +0 |
-| Arithmetic | float32; adds through `ftz`; products `identical_mul`; product-sums `identical_mul_add`; `identical_div`, `identical_sqrt`, `identical_exp`, `identical_cos` / `identical_sin` (angles, anisotropy) |
+| Arithmetic | float32; adds through `ftz`; products `identical_mul`; product-sums `identical_mul_add`; `identical_div`, `identical_sqrt`, `identical_exp`, `identical_log` (h^exponent), `identical_cos` / `identical_sin` (angles, anisotropy) |
 
 No random numbers are drawn.
 
 ## Differences from the references (stated in the docstrings)
 
 - float32 results; the reference libraries return float64.
-- Bounded models only (covariance form): PyKrige's 'linear', 'power', 'hole-effect' and custom functions are refused;
-  the default model is 'spherical' (PyKrige: 'linear').
+- PyKrige's custom functions are refused; the default model is 'spherical' (PyKrige: 'linear').
+- 'linear' and 'power' have no covariance: ordinary and universal kriging solve the positive-definite
+  `k(x, y) = g(|x - o|) + g(|y - o|) - g(|x - y|) + c` in its place (o a data point, c > 0; both cancel where the
+  weights sum to 1, so the answers are PyKrige's). Simple kriging and `VariogramModel.covariance` refuse them.
+- 'hole-effect' is a covariance along one dimension only; a data matrix that is not positive definite is refused with
+  its order (PyKrige inverts it).
 - The fit is a pinned Levenberg-Marquardt, not scipy's trust-region-reflective: parameters can differ where the
   objective is flat.
 - Matern: nu in {0.5, 1.5, 2.5} with `range` as the length scale (scikit-learn's form).

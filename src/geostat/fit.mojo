@@ -18,7 +18,10 @@ THE OBJECTIVE (PyKrige's): residual r_i = w_i (gamma(h_i; theta) - s_i) with the
 w_i = 1 or PyKrige's logistic weights (`weight=True`) or the caller's weights; loss 'linear' sums r_i^2, loss
 'soft_l1' sums 2 (sqrt(1 + r_i^2) - 1) (scipy's soft_l1 at f_scale 1, PyKrige's default). Bounds and starting point
 are PyKrige's: theta0 = (max s - min s, max h / 4, min s), lower (0, 0, 0) (the range's lower bound is
-max h * 2^-20, so a range is never 0), upper (10 max s, max h, max s).
+max h * 2^-20, so a range is never 0), upper (10 max s, max h, max s). 'hole-effect' is fitted the same way. 'linear'
+fits (slope, nugget) from ((max s - min s) / (max h - min h), min s) and 'power' (scale, exponent, nugget) from the
+same slope, 1.1 and min s, the exponent within [0.001, 1.999] (PyKrige's); a slope or scale has no upper bound there,
+so the Jacobian's step of it is taken from max(start, max s / max h) in the place of its bound (gamma is linear in it).
 
 THE SCHEDULE (pinned; scipy's trust-region-reflective is not reproduced, so the parameters can differ from
 PyKrige's in their last digits or where the objective is flat):
@@ -39,7 +42,7 @@ PyKrige's in their last digits or where the objective is flat):
 """
 from geostat.items import (
     FP, LP, gadd, gsub, gmul, gdiv, gsqrt, gexp, gabs, gfma, tree_sum, tree_dot, small_chol, small_fwd, small_bwd,
-    model_gamma, MODEL_NUGGET,
+    model_gamma, MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER,
 )
 
 comptime GEO_FIT_MAX_ITER = 200
@@ -126,8 +129,11 @@ def _clip(v: Float32, lo: Float32, hi: Float32) -> Float32:
 
 @always_inline
 def _free(q: Int, p: Int) -> Int:
-    """The parameter index of free parameter q: (psill, range, nugget), or the nugget alone (p = 1)."""
-    return 2 if p == 1 else q
+    """The parameter index of free parameter q: (psill, range, nugget), (slope, nugget) (p = 2: 'linear'), or the
+    nugget alone (p = 1)."""
+    if p == 3:
+        return q
+    return 2 if p == 1 else 2 * q
 
 
 @always_inline
@@ -135,7 +141,8 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
              stat: LP):
     """Fit (psill, range, nugget) of model `kind` to the semivariances `sv` at lags `lags` (module docstring) into
     theta_out; stat[0] the status (GEO_FIT_*), stat[1] the iterations, stat[2] 1 when the stopping test held. The
-    pure nugget model fits the nugget alone (psill 0, range 1). `ws` holds fit_words(nl) words."""
+    pure nugget model fits the nugget alone (psill 0, range 1); 'linear' the slope and the nugget (range 1), 'power'
+    the scale, the exponent (in the range's place) and the nugget. `ws` holds fit_words(nl) words."""
     stat.unsafe_store(1, Int64(0))
     stat.unsafe_store(2, Int64(0))
     if nl < 1:
@@ -164,6 +171,7 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
     var smin = sv.unsafe_load(0)
     var smax = sv.unsafe_load(0)
     var hmax = lags.unsafe_load(0)
+    var hmin = hmax
     for i in range(nl):
         if sv.unsafe_load(i) < smin:
             smin = sv.unsafe_load(i)
@@ -171,6 +179,8 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
             smax = sv.unsafe_load(i)
         if lags.unsafe_load(i) > hmax:
             hmax = lags.unsafe_load(i)
+        if lags.unsafe_load(i) < hmin:
+            hmin = lags.unsafe_load(i)
     if not (hmax > Float32(0.0)):
         stat.unsafe_store(0, Int64(GEO_FIT_NO_POSITIVE_LAG))
         return
@@ -188,10 +198,31 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
         theta.unsafe_store(0, Float32(0.0))
         theta.unsafe_store(1, Float32(1.0))
         p = 1
+    var step0 = Float32(0.0)  # the Jacobian step's scale of parameter 0: its upper bound where it has one (below)
+    if kind >= MODEL_LINEAR:
+        var slope = gdiv(smax, hmax)
+        step0 = slope
+        if hmax > hmin:  # one lag has no slope of its own: the line through the origin
+            slope = gdiv(gsub(smax, smin), gsub(hmax, hmin))
+        if slope > step0:
+            step0 = slope
+        if not (step0 > Float32(0.0)):
+            step0 = Float32(1.0)
+        theta.unsafe_store(0, slope)
+        hi.unsafe_store(0, Float32(3.0e38))
+        theta.unsafe_store(1, Float32(1.0))
+        lo.unsafe_store(1, Float32(0.001))
+        hi.unsafe_store(1, Float32(1.999))
+        if kind == MODEL_POWER:
+            theta.unsafe_store(1, Float32(1.1))
+        else:
+            p = 2
     for j in range(3):
         if not (hi.unsafe_load(j) > lo.unsafe_load(j)):
             hi.unsafe_store(j, gadd(lo.unsafe_load(j), Float32(1.0)))
         theta.unsafe_store(j, _clip(theta.unsafe_load(j), lo.unsafe_load(j), hi.unsafe_load(j)))
+    if kind < MODEL_LINEAR:
+        step0 = hi.unsafe_load(0)
     for i in range(p * p):
         a.unsafe_store(i, Float32(0.0))
     for jj in range(3):
@@ -217,8 +248,9 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
             var j = _free(q, p)
             var tj = theta.unsafe_load(j)
             var scale = gabs(tj)
-            if hi.unsafe_load(j) > scale:
-                scale = hi.unsafe_load(j)
+            var top = step0 if j == 0 else hi.unsafe_load(j)
+            if top > scale:
+                scale = top
             var step = gmul(_STEP, scale)
             var moved = gadd(tj, step)
             if moved > hi.unsafe_load(j):

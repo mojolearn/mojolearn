@@ -24,7 +24,7 @@ from core.host_column import host_items as _items  # lane dedup-core: the one bo
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower
 from checks.numerics import identical_cos, identical_sin
 from geostat.items import (
-    FP, IP, LP, VG_STATS, gadd, gmul, GEO_DEG, centre_finish_item, aniso_item, drift_row_item, offset_item, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
+    FP, IP, LP, VG_STATS, gmul, GEO_DEG, centre_finish_item, aniso_item, drift_row_item, offset_item, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
 )
@@ -111,7 +111,8 @@ def lp(address: Int) -> LP:
 
 @fieldwise_init
 struct ModelWords(Copyable, Movable):
-    """A variogram model: kind, Matern code, psill, range, nugget."""
+    """A variogram model: kind, Matern code, psill, range, nugget; for 'linear' and 'power' the bits of the constant c,
+    the slope or scale, the exponent, the nugget (geostat/items.mojo MODEL_LINEAR)."""
     var kind: Int
     var nu: Int
     var psill: Float32
@@ -133,9 +134,6 @@ struct ModelWords(Copyable, Movable):
         var rng = r.f32()
         var nugget = r.f32()
         return ModelWords(kind, nu, psill, rng, nugget)
-
-    def sill(self) -> Float32:
-        return gadd(self.psill, self.nugget)
 
 
 @fieldwise_init
@@ -775,7 +773,6 @@ def predict_host(q: PredictRequest) raises:
     var psill = q.model.psill
     var rng = q.model.rng
     var nugget = q.model.nugget
-    var sill = q.model.sill()
     var exact = q.exact
     var offset = q.offset
     var p_pos = fp(q.pos)
@@ -789,7 +786,7 @@ def predict_host(q: PredictRequest) raises:
     var blocks = (nt + GEO_HOST_BLOCK - 1) // GEO_HOST_BLOCK
 
     def _block(bk: Int) {imm lfac, imm n, imm d, imm m, imm nt, imm kind, imm nu, imm psill, imm rng, imm nugget,
-                         imm sill, imm exact, imm offset, imm p_pos, imm p_gr, imm p_beta, imm p_la, imm tg_addr,
+                         imm exact, imm offset, imm p_pos, imm p_gr, imm p_beta, imm p_la, imm tg_addr,
                          imm f0_addr, imm mean_addr, imm var_addr}:
         var t0 = bk * GEO_HOST_BLOCK
         var tc = min(GEO_HOST_BLOCK, nt - t0)
@@ -805,7 +802,8 @@ def predict_host(q: PredictRequest) raises:
         var scratch = List[Float32](length=max(tc * m, 1), fill=Float32(0.0))
         var p_s = fp(Int(scratch.unsafe_ptr()))
         for c in range(tc):
-            finish_item(c, p_x, n, tc, p_gr, m, p_beta, p_la, p_f0, sill, offset, p_s, p_mean, p_var)
+            finish_item(c, p_x, n, tc, p_gr, m, p_beta, p_la, p_f0, p_pos, p_tg, d, kind, nu, psill, rng, nugget,
+                        offset, p_s, p_mean, p_var)
         _ = len(cross)
         _ = len(scratch)
 

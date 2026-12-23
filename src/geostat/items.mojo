@@ -34,9 +34,21 @@ THE PINNED ORDERS AND DECISIONS (the family's rows for the paper's hazards table
   * POSITIVE-DEFINITENESS. A local system whose Cholesky meets a pivot that is not > 0 stops there and reports the
     failing order in its status word (no ridge is added silently).
   * VARIANCE CLAMP. A kriging variance below +0 (rounding) is returned as +0.
+  * MODELS WITHOUT A COVARIANCE (lane w699d, 2026-12-22). PyKrige's 'linear' and 'power' semivariances g(h) = slope h
+    and scale h^exponent grow without bound, so no C(h) = sill - g(h) exists. With an origin o and a constant c > 0,
+        k(x, y) = ((g(|x - o|) + g(|y - o|)) - g(|x - y|)) + c
+    is positive definite for exponents in (0, 2), and where the weights sum to 1 (the constant drift of ordinary and
+    universal kriging) the terms in o and c cancel in the estimate and in the variance: both are PyKrige's. The
+    Cholesky route therefore serves these models unchanged; only the matrix cells and the target's own k(x0, x0)
+    (the constant sill of the other models) differ. o is data row 0 for a global system and the nearest neighbour for
+    a local one; c is the semivariance at the scale of the data (`geostat/door_run.mojo` `geo_intrinsic_code`, its
+    float32 bits in the model's `nu` word) for a global system and the largest neighbour-to-origin semivariance for a
+    local one, so it neither swamps the differences nor loses the drift.
 """
 from std.memory import bitcast
-from checks.numerics import ftz, identical_mul_add, identical_mul, identical_div, identical_exp, identical_sqrt
+from checks.numerics import (
+    ftz, identical_mul_add, identical_mul, identical_div, identical_exp, identical_log, identical_sqrt,
+)
 from x_neighbors.items import knn_sq_item
 
 comptime FP = MutPointer[Float32, MutAnyOrigin]
@@ -49,6 +61,11 @@ comptime MODEL_SPHERICAL = 1
 comptime MODEL_EXPONENTIAL = 2
 comptime MODEL_GAUSSIAN = 3
 comptime MODEL_MATERN = 4
+comptime MODEL_HOLE_EFFECT = 5
+#: from MODEL_LINEAR on: the models without a covariance (module docstring). Their psill word is the slope or the
+#: scale, the range word the exponent (not read by 'linear'), the nu word the bits of the constant c
+comptime MODEL_LINEAR = 6
+comptime MODEL_POWER = 7
 
 #: Matern smoothness codes: nu = 0.5, 1.5, 2.5 (the closed forms; other nu are refused at the door)
 comptime NU_HALF = 0
@@ -190,7 +207,8 @@ def point_dist2(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
 def model_rho(kind: Int, nu: Int, h: Float32, rng: Float32) -> Float32:
     """The correlation of a variogram model at distance h > 0, at range `rng` (PyKrige's parameterisation:
     spherical 1 - (1.5 s - 0.5 s^3) below the range, exponential exp(-3 s), Gaussian exp(-(7 s / 4)^2), with
-    s = h / range; Matern at length scale `rng`, nu 1/2, 3/2 or 5/2; the pure nugget has no correlation)."""
+    s = h / range; hole-effect (1 - 3 s) exp(-3 s); Matern at length scale `rng`, nu 1/2, 3/2 or 5/2; the pure nugget
+    has no correlation). Never called for a model without a covariance (kind >= MODEL_LINEAR)."""
     if kind == MODEL_NUGGET:
         return Float32(0.0)
     var s = gdiv(h, rng)
@@ -204,6 +222,9 @@ def model_rho(kind: Int, nu: Int, h: Float32, rng: Float32) -> Float32:
     if kind == MODEL_GAUSSIAN:
         var u = gmul(Float32(1.75), s)
         return gexp(-gmul(u, u))
+    if kind == MODEL_HOLE_EFFECT:
+        var t = gmul(Float32(3.0), s)
+        return gmul(gsub(Float32(1.0), t), gexp(-t))
     # Matern
     if nu == NU_HALF:
         return gexp(-s)
@@ -216,8 +237,28 @@ def model_rho(kind: Int, nu: Int, h: Float32, rng: Float32) -> Float32:
 
 
 @always_inline
+def unbounded_gamma(kind: Int, scale: Float32, exponent: Float32, h: Float32) -> Float32:
+    """The semivariance g(h) without its nugget of a model without a covariance: 'linear' scale h, 'power'
+    scale h^exponent (h^e = exp(e log h) in the pinned spellings; 0 at h = 0)."""
+    if kind == MODEL_LINEAR:
+        return gmul(scale, h)
+    if not (h > Float32(0.0)):
+        return Float32(0.0)
+    return gmul(scale, gexp(gmul(exponent, ftz(identical_log(ftz(h))))))
+
+
+@always_inline
+def unbounded_cov(gx: Float32, gy: Float32, gxy: Float32, c: Float32) -> Float32:
+    """k(x, y) of the module docstring from g(|x - o|), g(|y - o|), g(|x - y|) and the constant c."""
+    return gadd(gsub(gadd(gx, gy), gxy), c)
+
+
+@always_inline
 def model_gamma(kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, h: Float32) -> Float32:
-    """The semivariance nugget + psill (1 - rho(h)) (PyKrige's formula, evaluated as written at every h)."""
+    """The semivariance: nugget + psill (1 - rho(h)), or nugget + g(h) for 'linear' and 'power' (PyKrige's formulas,
+    evaluated as written at every h)."""
+    if kind >= MODEL_LINEAR:
+        return gadd(nugget, unbounded_gamma(kind, psill, rng, h))
     return gadd(nugget, gmul(psill, gsub(Float32(1.0), model_rho(kind, nu, h, rng))))
 
 
@@ -379,9 +420,20 @@ def vario_fin_item(
 @always_inline
 def cov_cell_item(t: Int, pos: FP, n: Int, d: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
                   nugget: Float32, dst: FP):
-    """Cell t = (i, j) of the data covariance matrix: psill + nugget on the diagonal, psill rho(h) off it."""
+    """Cell t = (i, j) of the data covariance matrix: psill + nugget on the diagonal, psill rho(h) off it; for a model
+    without a covariance k(x_i, x_j) about data row 0, plus the nugget on the diagonal."""
     var i = t // n
     var j = t - i * n
+    if kind >= MODEL_LINEAR:
+        var gi = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, i, pos, 0, d)))
+        var c = gconst(UInt32(nu))
+        if i == j:
+            dst.unsafe_store(t, gadd(unbounded_cov(gi, gi, Float32(0.0), c), nugget))
+            return
+        var gj = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, j, pos, 0, d)))
+        var gij = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d)))
+        dst.unsafe_store(t, unbounded_cov(gi, gj, gij, c))
+        return
     if i == j:
         dst.unsafe_store(t, gadd(psill, nugget))
     else:
@@ -399,6 +451,17 @@ def cross_value(h: Float32, exact: Int, kind: Int, nu: Int, psill: Float32, rng:
 
 
 @always_inline
+def unbounded_cross(gx: Float32, gt: Float32, h: Float32, exact: Int, kind: Int, scale: Float32, exponent: Float32,
+                    nugget: Float32, c: Float32) -> Float32:
+    """`cross_value` for a model without a covariance: k(x, x0) of a data point (gx = g(|x - o|)) and a target
+    (gt = g(|x0 - o|)) at distance h, plus the nugget at h = 0 with exact values."""
+    var v = unbounded_cov(gx, gt, unbounded_gamma(kind, scale, exponent, h), c)
+    if exact != 0 and h == Float32(0.0):
+        return gadd(v, nugget)
+    return v
+
+
+@always_inline
 def cross_cell_item(t: Int, pos: FP, tg: FP, n: Int, nt: Int, d: Int, exact: Int, kind: Int, nu: Int,
                     psill: Float32, rng: Float32, nugget: Float32, dst: FP):
     """Cell t = (i, c) of the n x nt cross-covariance (data row i, target c), stored row-major n x nt (the
@@ -406,6 +469,11 @@ def cross_cell_item(t: Int, pos: FP, tg: FP, n: Int, nt: Int, d: Int, exact: Int
     var i = t // nt
     var c = t - i * nt
     var h = gsqrt(point_dist2(pos, i, tg, c, d))
+    if kind >= MODEL_LINEAR:
+        var gx = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, i, pos, 0, d)))
+        var gt = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, 0, tg, c, d)))
+        dst.unsafe_store(t, unbounded_cross(gx, gt, h, exact, kind, psill, rng, nugget, gconst(UInt32(nu))))
+        return
     dst.unsafe_store(t, cross_value(h, exact, kind, nu, psill, rng, nugget))
 
 
@@ -512,10 +580,16 @@ def krige_finish(
 
 @always_inline
 def finish_item(
-    c: Int, vbuf: FP, n: Int, tcount: Int, gr: FP, m: Int, beta: FP, la: FP, f0: FP, sill: Float32,
-    offset: Float32, scratch: FP, mean: FP, var_: FP,
+    c: Int, vbuf: FP, n: Int, tcount: Int, gr: FP, m: Int, beta: FP, la: FP, f0: FP, pos: FP, tg: FP, d: Int,
+    kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, offset: Float32, scratch: FP, mean: FP,
+    var_: FP,
 ):
-    """Target c of a global chunk: v is column c of the solved n x tcount cross-covariance."""
+    """Target c of a global chunk: v is column c of the solved n x tcount cross-covariance; the target's own
+    covariance is the total sill, or k(x0, x0) + nugget about data row 0 for a model without a covariance."""
+    var sill = gadd(psill, nugget)
+    if kind >= MODEL_LINEAR:
+        var gt = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, 0, tg, c, d)))
+        sill = gadd(unbounded_cov(gt, gt, Float32(0.0), gconst(UInt32(nu))), nugget)
     krige_finish(vbuf, c, tcount, gr, 0, m + 1, n, m, beta, 0, la, 0, f0, c * m, sill, offset, scratch, c * m,
                  mean, var_, c)
 
@@ -547,7 +621,33 @@ def local_item(
     var qb = lb + m * m
     var bb = qb + m
     var sill = gadd(psill, nugget)
-    for a in range(k):
+    var unbounded = kind >= MODEL_LINEAR
+    var gt = Float32(0.0)
+    var shift = Float32(0.0)
+    if unbounded:
+        # g(|x_a - o|) of the k neighbours, o the nearest one, kept in the c0 column until c0 is written over it
+        var io = Int(idx.unsafe_load(c * k))
+        for a in range(k):
+            var ga = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, Int(idx.unsafe_load(c * k + a)), pos, io,
+                                                                          d)))
+            ws.unsafe_store(rb + a * w + m + 1, ga)
+            if ga > shift:
+                shift = ga
+        if not (shift > Float32(0.0)):  # every neighbour coincides with the nearest one
+            shift = gconst(UInt32(nu))
+        gt = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, io, tg, c, d)))
+        sill = gadd(unbounded_cov(gt, gt, Float32(0.0), shift), nugget)
+        for a in range(k):
+            var ia = Int(idx.unsafe_load(c * k + a))
+            var ga = ws.unsafe_load(rb + a * w + m + 1)
+            for b in range(k):
+                if a == b:
+                    ws.unsafe_store(cb + a * k + b, gadd(unbounded_cov(ga, ga, Float32(0.0), shift), nugget))
+                else:
+                    var gab = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(
+                        pos, ia, pos, Int(idx.unsafe_load(c * k + b)), d)))
+                    ws.unsafe_store(cb + a * k + b, unbounded_cov(ga, ws.unsafe_load(rb + b * w + m + 1), gab, shift))
+    for a in range(0 if unbounded else k):
         var ia = Int(idx.unsafe_load(c * k + a))
         for b in range(k):
             if a == b:
@@ -567,7 +667,11 @@ def local_item(
             ws.unsafe_store(rb + a * w + col, fm.unsafe_load(ia * m + col))
         ws.unsafe_store(rb + a * w + m, zr.unsafe_load(ia))
         var h = gsqrt(point_dist2(pos, ia, tg, c, d))
-        ws.unsafe_store(rb + a * w + m + 1, cross_value(h, exact, kind, nu, psill, rng, nugget))
+        if unbounded:
+            ws.unsafe_store(rb + a * w + m + 1, unbounded_cross(ws.unsafe_load(rb + a * w + m + 1), gt, h, exact, kind,
+                                                                psill, rng, nugget, shift))
+        else:
+            ws.unsafe_store(rb + a * w + m + 1, cross_value(h, exact, kind, nu, psill, rng, nugget))
     for col in range(w):
         small_fwd(ws, cb, k, ws, rb + col, w)
     for t in range((m + 1) * (m + 1)):

@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -244,7 +244,8 @@
+         return gmul(scale, h)
+     if not (h > Float32(0.0)):
+         return Float32(0.0)
+-    return gmul(scale, gexp(gmul(exponent, ftz(identical_log(ftz(h))))))
++    # SABOTAGE w699d-power-exponent (lane w699d): the exponent is 0.125 too large
++    return gmul(scale, gexp(gmul(exponent + Float32(0.125), ftz(identical_log(ftz(h))))))
+
+
+ @always_inline

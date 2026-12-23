@@ -10,9 +10,11 @@ and the native/oracle checks call the same functions. Python-free (tools/python_
 Every function is the door's former expression unchanged: the same arithmetic on the same inputs (no value
 changes), the same refusal text, the same order of refusals.
 """
+from std.memory import bitcast
 from geostat.items import (
     FP, gadd, gsub, gmul, gfma, gdiv, gsqrt, MODEL_NUGGET, MODEL_SPHERICAL, MODEL_EXPONENTIAL, MODEL_GAUSSIAN,
-    MODEL_MATERN, NU_HALF, NU_THREE_HALVES, NU_FIVE_HALVES,
+    MODEL_MATERN, MODEL_HOLE_EFFECT, MODEL_LINEAR, MODEL_POWER, NU_HALF, NU_THREE_HALVES, NU_FIVE_HALVES,
+    unbounded_gamma,
 )
 from geostat.fit import (
     GEO_LOSS_LINEAR, GEO_LOSS_SOFT_L1, GEO_W_ONES, GEO_W_LOGISTIC, GEO_W_GIVEN, GEO_FIT_NO_LAG, GEO_FIT_NO_POSITIVE_LAG,
@@ -102,7 +104,7 @@ def geo_interleave_axis(mut rows: List[Float32], f: Int, address: Int, n: Int, d
 
 
 def geo_model_kind(word: String, who: String) raises -> Int:
-    """The variogram model word as its code; the unbounded, periodic and custom models are refused in words."""
+    """The variogram model word as its code; a custom model (a Python function) is refused in words."""
     if word == "nugget":
         return MODEL_NUGGET
     if word == "spherical":
@@ -113,16 +115,46 @@ def geo_model_kind(word: String, who: String) raises -> Int:
         return MODEL_GAUSSIAN
     if word == "matern":
         return MODEL_MATERN
-    if word == "linear" or word == "power" or word == "hole-effect":
-        raise Error("ValueError: " + who + ": variogram_model '" + word + "' is unbounded or periodic and has no "
-                    + "covariance; kriging here solves the covariance form. Use 'spherical', 'exponential', "
-                    + "'gaussian', 'matern' or 'nugget'")
+    if word == "hole-effect":
+        return MODEL_HOLE_EFFECT
+    if word == "linear":
+        return MODEL_LINEAR
+    if word == "power":
+        return MODEL_POWER
     if word == "custom":
         raise Error("ValueError: " + who + ": variogram_model 'custom' calls a Python function during the "
-                    + "computation, which is not available. Use one of 'spherical', 'exponential', 'gaussian', "
-                    + "'matern' or 'nugget'")
-    raise Error("ValueError: " + who + ": unknown variogram_model '" + word + "'; use 'spherical', 'exponential', "
-                + "'gaussian', 'matern' or 'nugget'")
+                    + "computation, which is not available. Use one of 'linear', 'power', 'spherical', 'exponential', "
+                    + "'gaussian', 'matern', 'hole-effect' or 'nugget'")
+    raise Error("ValueError: " + who + ": unknown variogram_model '" + word + "'; use 'linear', 'power', 'spherical', "
+                + "'exponential', 'gaussian', 'matern', 'hole-effect' or 'nugget'")
+
+
+def geo_model_word(kind: Int) -> String:
+    """The word of a model without a covariance (a refusal names it)."""
+    return String("linear") if kind == MODEL_LINEAR else String("power")
+
+
+def geo_check_simple(kind: Int, who: String) raises:
+    """Simple kriging has no constraint on its weights, so it needs the covariance 'linear' and 'power' do not have."""
+    geo_refuse_if(kind >= MODEL_LINEAR, who, "variogram_model '" + geo_model_word(kind) + "' is unbounded and has no "
+                  + "covariance, which simple kriging needs; use OrdinaryKriging, or a model with a sill")
+
+
+def geo_eval_check_covariance(kind: Int, who: String) raises:
+    geo_refuse_if(kind >= MODEL_LINEAR, who, "model '" + geo_model_word(kind) + "' is unbounded and has no covariance; "
+                  + "use variogram")
+
+
+def geo_intrinsic_code(kind: Int, theta: List[Float32], lags: List[Float32]) -> Int:
+    """The `nu` word of a 'linear' or 'power' system: the float32 bits of the constant c > 0 of geostat/items.mojo's
+    k(x, y), the semivariance at the mean distance of the farthest pairs (the last experimental lag), 1 where that is
+    not above 0. Called once per fitted state."""
+    var c = Float32(0.0)
+    if len(lags) > 0:
+        c = unbounded_gamma(kind, theta[0], theta[1], lags[len(lags) - 1])
+    if not (c > Float32(0.0)):
+        c = Float32(1.0)
+    return Int(bitcast[DType.uint32](c))
 
 
 def geo_nu_code(nu: Float64, who: String) raises -> Int:
@@ -137,6 +169,14 @@ def geo_nu_code(nu: Float64, who: String) raises -> Int:
 
 
 def geo_check_params(kind: Int, psill: Float32, rng: Float32, nugget: Float32, who: String) raises:
+    if kind >= MODEL_LINEAR:  # psill: the slope or the scale; rng: the exponent of 'power', not read by 'linear'
+        geo_refuse_if(not (psill >= Float32(0.0)) or not (nugget >= Float32(0.0)) or psill > Float32(3.0e38)
+                      or nugget > Float32(3.0e38), who,
+                      (String("the slope") if kind == MODEL_LINEAR else String("the scale"))
+                      + " and the nugget must be finite and non-negative")
+        geo_refuse_if(kind == MODEL_POWER and not (rng > Float32(0.0) and rng < Float32(2.0)), who,
+                      "the exponent of 'power' must be above 0 and below 2")
+        return
     geo_refuse_if(not (psill >= Float32(0.0)) or not (nugget >= Float32(0.0)), who,
                   "psill and nugget must be finite and non-negative")
     geo_refuse_if(kind != MODEL_NUGGET and not (rng > Float32(0.0)), who, "range must be positive")
@@ -150,9 +190,11 @@ def geo_fit_status_check(status: Int64, who: String) raises:
     geo_refuse_if(status == Int64(GEO_FIT_NO_POSITIVE_LAG), who, "the variogram fit needs a lag above 0")
 
 
-def geo_sill(theta: List[Float32]) -> Float32:
-    """The fitted sill: psill + nugget."""
-    return gadd(theta[0], theta[2])
+def geo_sill(kind: Int, theta: List[Float32]) -> Float64:
+    """The fitted sill: psill + nugget; infinity for 'linear' and 'power', which have none."""
+    if kind >= MODEL_LINEAR:
+        return bitcast[DType.float64](UInt64(0x7FF0000000000000))
+    return gadd(theta[0], theta[2]).cast[DType.float64]()
 
 
 # ================================================================ standard_bins and vario_estimate
@@ -380,11 +422,29 @@ def geo_vparams_check_keys(kind: Int, has_nugget: Bool, has_range: Bool, has_psi
     geo_refuse_if(has_psill == has_sill, who, "variogram_parameters needs one of 'psill' and 'sill'")
 
 
+def geo_vparams_check_unbounded_keys(kind: Int, has_scale: Bool, has_exponent: Bool, has_nugget: Bool,
+                                     who: String) raises:
+    """PyKrige's dict `variogram_parameters` of 'linear' ('slope', 'nugget') and 'power' ('scale', 'exponent',
+    'nugget')."""
+    if kind == MODEL_LINEAR:
+        geo_refuse_if(not has_scale or not has_nugget, who, "variogram_parameters for 'linear' needs 'slope' and "
+                      + "'nugget'")
+        return
+    geo_refuse_if(not has_scale or not has_exponent or not has_nugget, who, "variogram_parameters for 'power' needs "
+                  + "'scale', 'exponent' and 'nugget'")
+
+
 def geo_vparams_check_count(count: Int, kind: Int, who: String) raises:
-    """PyKrige's list `variogram_parameters`: [nugget] for the pure nugget, else [sill, range, nugget] (the full
-    sill; and nu for 'matern')."""
+    """PyKrige's list `variogram_parameters`: [nugget] for the pure nugget, [slope, nugget] for 'linear', [scale,
+    exponent, nugget] for 'power', else [sill, range, nugget] (the full sill; and nu for 'matern')."""
     if kind == MODEL_NUGGET:
         geo_refuse_if(count != 1, who, "variogram_parameters for 'nugget' is [nugget]")
+        return
+    if kind == MODEL_LINEAR:
+        geo_refuse_if(count != 2, who, "variogram_parameters for 'linear' is [slope, nugget]")
+        return
+    if kind == MODEL_POWER:
+        geo_refuse_if(count != 3, who, "variogram_parameters for 'power' is [scale, exponent, nugget]")
         return
     geo_refuse_if(count != 3 and not (count == 4 and kind == MODEL_MATERN), who,
                   "variogram_parameters is [sill, range, nugget] (and nu for 'matern')")

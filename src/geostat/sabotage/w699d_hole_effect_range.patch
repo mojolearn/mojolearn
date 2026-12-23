@@ -1,0 +1,13 @@
+diff --git a/geostat/items.mojo b/geostat/items.mojo
+--- a/geostat/items.mojo
++++ b/geostat/items.mojo
+@@ -223,7 +223,8 @@
+         var u = gmul(Float32(1.75), s)
+         return gexp(-gmul(u, u))
+     if kind == MODEL_HOLE_EFFECT:
+-        var t = gmul(Float32(3.0), s)
++        # SABOTAGE w699d-hole-effect-range (lane w699d): h / range for 3 h / range
++        var t = s
+         return gmul(gsub(Float32(1.0), t), gexp(-t))
+     # Matern
+     if nu == NU_HALF:

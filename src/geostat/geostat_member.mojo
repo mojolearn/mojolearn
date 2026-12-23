@@ -94,7 +94,7 @@ from geostat.run import (
     LocalRequest, run_host,
 )
 from geostat.fit import GEO_LOSS_SOFT_L1
-from geostat.items import MODEL_NUGGET, NU_THREE_HALVES
+from geostat.items import MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, NU_THREE_HALVES
 from geostat.door_run import (
     GEO_SIMPLE, GEO_ORDINARY, GEO_UNIVERSAL, geo_f32, geo_words, geo_list_head, geo_check_params,
     geo_fit_status_check, geo_sill, geo_fit_check_lengths, geo_fit_weight_mode, geo_fit_check_weight_count,
@@ -104,12 +104,13 @@ from geostat.door_run import (
     geo_check_drift_values, geo_drift_m, geo_drift_width, geo_krige_uses_mean, geo_krige_needs_prep, geo_spec_copy,
     geo_exec_targets, geo_exec_rank, geo_exec_dim, geo_target_rows, geo_exec_check_spec_count,
     geo_exec_check_spec_size, geo_exec_needs_prep, geo_exec_check_closest, geo_exec_check_local_status,
-    geo_factor_rhs, geo_exec_check_factor, geo_refuse_if,
+    geo_factor_rhs, geo_exec_check_factor, geo_refuse_if, geo_check_simple, geo_eval_check_covariance,
+    geo_intrinsic_code, geo_vparams_check_unbounded_keys,
 )
 from core.member_schema_text import schema_repr_text
 from geostat.geostat_schema import (
     GEO_VPARAMS_WORDS, GEO_VPARAMS_NONE, GEO_VPARAMS_DICT, GEO_VKEY_NUGGET, GEO_VKEY_RANGE, GEO_VKEY_PSILL,
-    GEO_VKEY_SILL, GEO_VKEY_NU,
+    GEO_VKEY_SILL, GEO_VKEY_NU, GEO_VKEY_SCALE, GEO_VKEY_EXPONENT,
 )
 
 comptime _CHUNK = 256
@@ -431,7 +432,7 @@ def _model_fit(slot: _Slot, call: _Call) raises:
     _ = len(weights)
     geo_fit_status_check(stat[0], who)
     var scalars: List[Float64] = [theta[0].cast[DType.float64](), theta[1].cast[DType.float64](),
-                                  theta[2].cast[DType.float64](), geo_sill(theta).cast[DType.float64](),
+                                  theta[2].cast[DType.float64](), geo_sill(slot[].vm_model, theta),
                                   Float64(Int(stat[1])), 1.0 if stat[2] != Int64(0) else 0.0]
     slot[].theta = theta^
     slot[].scalars = scalars^
@@ -443,6 +444,8 @@ def _model_eval(slot: _Slot, call: _Call, which: Int) raises:
     (bindings/geostat_door.mojo:424-443): the parameters (the fitted ones, else the constructor's, checked as the
     door's `_model_params`), h admitted finite, the refusal of a negative distance, one EvalRequest."""
     var who = String("VariogramModel")
+    if which == 1:
+        geo_eval_check_covariance(slot[].vm_model, String("VariogramModel.covariance"))
     var psill: Float32
     var rng: Float32
     var nugget: Float32
@@ -497,7 +500,8 @@ def _krige_vparams(slot: _Slot, who: String, mut nu: Int) raises -> List[Float32
     (bindings/geostat_door.mojo:449-489), from the hook's words (geostat/geostat_schema.mojo `geo_vparams_hook`):
     a list [sill, range, nugget] (the FULL sill, psill = sill - nugget: PyKrige core.py `_make_variogram_parameter_list`;
     lane w699b; [nugget] for the pure nugget; a fourth entry nu for Matern), or a dict with
-    'psill' or 'sill', 'range', 'nugget' (and 'nu'), its keys judged lazily in the door's order."""
+    'psill' or 'sill', 'range', 'nugget' (and 'nu'), its keys judged lazily in the door's order. 'linear' is
+    [slope, nugget] or its keys (the range word stays 1, not read), 'power' [scale, exponent, nugget] or its keys."""
     ref w = slot[].vparams
     var vkind = slot[].vkind
     var out_p: List[Float32] = [Float32(0.0), Float32(1.0), Float32(0.0)]
@@ -505,6 +509,14 @@ def _krige_vparams(slot: _Slot, who: String, mut nu: Int) raises -> List[Float32
         var flags = Int(w[1])
         if vkind == MODEL_NUGGET:
             geo_vparams_check_keys(vkind, (flags & GEO_VKEY_NUGGET) != 0, False, False, False, who)
+            out_p[2] = geo_f32(w[4])
+            return out_p^
+        if vkind >= MODEL_LINEAR:
+            geo_vparams_check_unbounded_keys(vkind, (flags & GEO_VKEY_SCALE) != 0, (flags & GEO_VKEY_EXPONENT) != 0,
+                                             (flags & GEO_VKEY_NUGGET) != 0, who)
+            out_p[0] = geo_f32(w[2])
+            if vkind == MODEL_POWER:
+                out_p[1] = geo_f32(w[3])
             out_p[2] = geo_f32(w[4])
             return out_p^
         var has_range = (flags & GEO_VKEY_RANGE) != 0
@@ -531,9 +543,17 @@ def _krige_vparams(slot: _Slot, who: String, mut nu: Int) raises -> List[Float32
         _vparams_entry_check(bad, 0, w[2])
         out_p[2] = geo_f32(w[2])
         return out_p^
+    if vkind == MODEL_LINEAR:
+        _vparams_entry_check(bad, 0, w[2])
+        _vparams_entry_check(bad, 1, w[3])
+        out_p[0] = geo_f32(w[2])
+        out_p[2] = geo_f32(w[3])
+        return out_p^
     for i in range(3):  # small-loop(sill, range, nugget: the door's float() of each, in order)
         _vparams_entry_check(bad, i, w[2 + i])
         out_p[i] = geo_f32(w[2 + i])
+    if vkind == MODEL_POWER:
+        return out_p^  # [scale, exponent, nugget] as given
     out_p[0] = geo_psill_from_sill(out_p[0], out_p[2])  # the list's first entry is the full sill
     if count == 4:
         _vparams_entry_check(bad, 3, w[5])
@@ -557,6 +577,8 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var who = _est_name(est)
     var d = slot[].d
     var vkind = slot[].vkind
+    if slot[].kk == GEO_SIMPLE:
+        geo_check_simple(vkind, who)
     var scaling = slot[].scaling
     var angle = slot[].angle
     var cxy = List[Float32](length=2, fill=Float32(0.0))
@@ -649,7 +671,8 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
         # the drift rows and simple kriging's z - mean: a request on the route (RUN_PREP)
         _prep(route, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, n_spec, fm, z, uses_mean, offset)
     slot[].n = n
-    slot[].nu = nu
+    # 'linear' and 'power' have no Matern code: the word holds their constant c (geostat/items.mojo), once per state
+    slot[].nu = nu if slot[].vkind < MODEL_LINEAR else geo_intrinsic_code(slot[].vkind, theta, lags)
     slot[].m = m
     slot[].n_spec = n_spec
     slot[].aniso = aniso

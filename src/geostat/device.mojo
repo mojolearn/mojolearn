@@ -156,11 +156,13 @@ def k_resid(b: FP, n_: Int64, m_: Int64, beta: FP):
         resid_item(t, b, 0, Int(m_) + 1, Int(m_), beta, 0)
 
 
-def k_finish(v: FP, n_: Int64, tc_: Int64, gr: FP, m_: Int64, beta: FP, la: FP, f0: FP, sill: Float32,
-             offset: Float32, scratch: FP, mean: FP, var_: FP):
+def k_finish(v: FP, n_: Int64, tc_: Int64, gr: FP, m_: Int64, beta: FP, la: FP, f0: FP, pos: FP, tg: FP, d_: Int64,
+             kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, offset: Float32, scratch: FP,
+             mean: FP, var_: FP):
     var t = _tid()
     if t < Int(tc_):
-        finish_item(t, v, Int(n_), Int(tc_), gr, Int(m_), beta, la, f0, sill, offset, scratch, mean, var_)
+        finish_item(t, v, Int(n_), Int(tc_), gr, Int(m_), beta, la, f0, pos, tg, Int(d_), Int(kind_), Int(nu_), psill,
+                    rng, nugget, offset, scratch, mean, var_)
 
 
 def k_local(tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n_: Int64, d_: Int64, m_: Int64, kind_: Int64, nu_: Int64,
@@ -370,7 +372,6 @@ def predict_device(q: PredictRequest) raises:
         chunk = 1
     if chunk > nt:
         chunk = nt
-    var sill = q.model.sill()
     var t0 = 0
     while t0 < nt:  # driver-loop: over target chunks
         var tc = min(chunk, nt - t0)
@@ -389,7 +390,9 @@ def predict_device(q: PredictRequest) raises:
         trsm_lower(ctx, dl, dx, n, tc, trace)
         ctx.enqueue_function[k_finish](
             dx.unsafe_ptr(), Int64(n), Int64(tc), dgr.unsafe_ptr(), Int64(m), dbeta.unsafe_ptr(), dla.unsafe_ptr(),
-            df0.unsafe_ptr(), sill, q.offset, dscr.unsafe_ptr(), dmean.unsafe_ptr(), dvar.unsafe_ptr(),
+            df0.unsafe_ptr(), dpos.unsafe_ptr(), dtg.unsafe_ptr(), Int64(d), Int64(q.model.kind), Int64(q.model.nu),
+            q.model.psill, q.model.rng, q.model.nugget, q.offset, dscr.unsafe_ptr(), dmean.unsafe_ptr(),
+            dvar.unsafe_ptr(),
             grid_dim=_grid(tc), block_dim=GEO_TPB,
         )
         _down(ctx, dmean, q.mean, t0, tc)

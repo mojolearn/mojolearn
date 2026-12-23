@@ -8,13 +8,15 @@ geostat_check.mojo and oracle_geostat.mojo.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from geostat.items import MODEL_NUGGET, MODEL_MATERN, NU_FIVE_HALVES
+from geostat.items import (
+    MODEL_NUGGET, MODEL_MATERN, MODEL_HOLE_EFFECT, MODEL_LINEAR, MODEL_POWER, NU_FIVE_HALVES,
+)
 from geostat.fit import GEO_LOSS_LINEAR, GEO_W_GIVEN, GEO_W_LOGISTIC, GEO_W_ONES
 from geostat.run import standard_bin_count
 from geostat.door_run import (
     GEO_SIMPLE, GEO_UNIVERSAL, GEO_DRIFT_SPECIFIED, geo_model_kind, geo_nu_code, geo_fit_loss, geo_fit_weight_mode,
     geo_bin_count, geo_bins_points, geo_vario_check_edges, geo_bin_centers, geo_drift_term, geo_drift_m,
-    geo_drift_width, geo_exec_style, geo_exec_targets, geo_exec_rank, geo_exec_dim, geo_target_rows,
+    geo_drift_width, geo_exec_style, geo_exec_targets, geo_exec_rank, geo_exec_dim, geo_target_rows, geo_check_simple,
 )
 
 comptime GEOSTAT_DOOR_RULES_FIXTURES = 4
@@ -33,12 +35,14 @@ def fixture(unit: Int) raises:
         require(geo_fit_weight_mode(True, False, "w") == GEO_W_GIVEN, "given weights")
         require(geo_fit_weight_mode(False, True, "w") == GEO_W_LOGISTIC, "logistic weights")
         require(geo_fit_weight_mode(False, False, "w") == GEO_W_ONES, "ones")
+        require(geo_model_kind("linear", "w") == MODEL_LINEAR and geo_model_kind("power", "w") == MODEL_POWER
+                and geo_model_kind("hole-effect", "w") == MODEL_HOLE_EFFECT, "the unbounded and periodic model words")
         var refused = False
         try:
-            _ = geo_model_kind("power", "w")
+            geo_check_simple(MODEL_POWER, "w")
         except e:
-            refused = _refused(String(e), "ValueError: w: variogram_model 'power' is unbounded")
-        require(refused, "unbounded model refusal wording")
+            refused = _refused(String(e), "ValueError: w: variogram_model 'power' is unbounded and has no covariance")
+        require(refused, "an unbounded model's refusal by simple kriging")
     elif unit == 1:
         require(geo_bin_count(4, 100) == 4 and geo_bin_count(0, 100) == standard_bin_count(100), "bin count")
         require(geo_bins_points(9, Float32(-1.0)) == 9 and geo_bins_points(9, Float32(2.0)) == 0, "bins points")
