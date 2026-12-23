@@ -104,17 +104,19 @@ def main() raises:
                 for k in range(n):
                     h[i * n + k] = _word(i, k, seed)
             var d = ctx.enqueue_create_buffer[DType.float32](n * n)
+            var info = ctx.enqueue_create_buffer[DType.int32](1)  # never read by the unguarded kernel
             ctx.enqueue_copy(d, h.unsafe_ptr())
             ctx.synchronize()
             if arm == 2:
-                _chol_left_update(ctx, d, n, j0, wid, np - 1)
-                _chol_left_update(ctx, d, n, j0, wid, np, np - 1)
+                _chol_left_update(ctx, d, info, n,j0, wid, np - 1)
+                _chol_left_update(ctx, d, info, n,j0, wid, np, np - 1)
             else:
-                _chol_left_update(ctx, d, n, j0, wid, np)
+                _chol_left_update(ctx, d, info, n,j0, wid, np)
             ctx.synchronize()
             var o = List[Float32](length=n * n, fill=0)
             ctx.enqueue_copy(o.unsafe_ptr(), d)
             ctx.synchronize()
+            _ = len(info)
             for i in range(j0, n):
                 for j in range(j0, j0 + wid):
                     if j > i:

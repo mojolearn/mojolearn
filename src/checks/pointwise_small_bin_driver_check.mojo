@@ -96,6 +96,7 @@ def _launch_hb[
         p_part, p_sums, Int32(total_bin_features), scale_word.unsafe_ptr(),
         no_dither_hb, grid_dim=(gx, 1, 1), block_dim=(PW_HB_BLOCK, 1, 1),
     )
+    ctx.synchronize()  # the launch above reads the word this function owns
     _ = scale_word^
 
 
@@ -129,6 +130,7 @@ def _launch_b[
         no_dither,
         grid_dim=(gx, 1, 1), block_dim=(PW_HB_BLOCK, 1, 1),
     )
+    ctx.synchronize()  # the launch above reads the word this function owns
     _ = scale_word^
 
 
@@ -171,7 +173,8 @@ def _m_fold(
             scale_word.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
         )
         ctx.synchronize()
-        _ = scale_word^
+        ctx.synchronize()  # the launch above reads the word this function owns
+    _ = scale_word^
     else:
         ctx.enqueue_copy(dst_buf=dst, src_buf=slots)
 

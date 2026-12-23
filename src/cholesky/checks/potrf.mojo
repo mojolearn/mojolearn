@@ -1404,10 +1404,14 @@ def chol_left_update_amma_kernel[BN: Int, GUARD: Bool = False](
 
 
 def _chol_left_update(
-    ctx: DeviceContext, mut a: DeviceBuffer[DType.float32], n: Int, j0: Int, w: Int, np: Int,
-    p_lo: Int = 0,
+    ctx: DeviceContext, mut a: DeviceBuffer[DType.float32], mut info: DeviceBuffer[DType.int32],
+    n: Int, j0: Int, w: Int, np: Int, p_lo: Int = 0,
 ) raises:
     """Columns [j0, j0 + w) (w <= 64), rows j0 .. n-1, panels p_lo .. np-1.
+    `info` fills the launch's stop-word argument, which this unguarded kernel
+    never reads (compiled out): the factor's own info word, which the caller
+    holds past its last wait (lane w697e; it was a buffer of this function,
+    one allocation a call, released with the launch still queued).
 
     COMPILE-TIME GATED (0.8.23's AMD build): the callers guard it with a
     RUNTIME `left_mode`, which only the Apple column can set, but a runtime
@@ -1418,10 +1422,7 @@ def _chol_left_update(
     comptime if CHOL_APPLE_LEFT:
         if np <= p_lo or w <= 0:
             return
-        # The unguarded kernel never reads its stop word (compiled out).
-        var unused = ctx.enqueue_create_buffer[DType.int32](1)
-        _chol_left_launch[False](ctx, a, unused, n, j0, w, np, p_lo)
-        _ = unused^
+        _chol_left_launch[False](ctx, a, info, n, j0, w, np, p_lo)
 
 
 def _chol_left_update_guarded(
@@ -2186,11 +2187,11 @@ def potrf_lower(
                 comptime LW = CHOL_LEFT_GROUP
                 var r = p % LW
                 if r == 0:
-                    _chol_left_update(ctx, a, n, j0, min(LW * nb, n - j0), p)
+                    _chol_left_update(ctx, a, dinfo, n,j0, min(LW * nb, n - j0), p)
                 else:
-                    _chol_left_update(ctx, a, n, j0, w, p, p - r)
+                    _chol_left_update(ctx, a, dinfo, n,j0, w, p, p - r)
             else:
-                _chol_left_update(ctx, a, n, j0, w, p)
+                _chol_left_update(ctx, a, dinfo, n,j0, w, p)
             if ctim:
                 ctx.synchronize()
                 tu += Int(perf_counter_ns()) - tk
@@ -2263,7 +2264,7 @@ def potrf_lower(
                         var g0 = (p // CHOL_LEFT_GROUP) * CHOL_LEFT_GROUP
                         if qb < g0 + CHOL_LEFT_GROUP and g0 > 0:
                             have = g0
-                    _chol_left_update(ctx, a, n, q0, min(nb, n - q0), p, have)
+                    _chol_left_update(ctx, a, dinfo, n,q0, min(nb, n - q0), p, have)
                     q0 += nb
                     qb += 1
                 ctx.synchronize()
@@ -2489,7 +2490,7 @@ def potrf_lower(
                     var g0 = (pf // CHOL_LEFT_GROUP) * CHOL_LEFT_GROUP
                     if qb < g0 + CHOL_LEFT_GROUP and g0 > 0:
                         have = g0
-                _chol_left_update(ctx, a, n, q0, min(nb, n - q0), pf, have)
+                _chol_left_update(ctx, a, dinfo, n,q0, min(nb, n - q0), pf, have)
                 q0 += nb
                 qb += 1
             ctx.synchronize()
