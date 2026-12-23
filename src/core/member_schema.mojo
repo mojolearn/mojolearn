@@ -1717,7 +1717,9 @@ def _rank_refused(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
         `admission_rank_text`: "<p> must have 1 or 2 dimensions, got <n>"), so nothing that worked before changes;
       - a float array on a row that packs a list (count_tail, with or without cols_word; words; a keyword's int list):
         the forms of a vector or a matrix, which the member reads by its count and columns only. The row's own words
-        (`rank_text`, {ndim} its rank) when it gives them, else the admission's.
+        (`rank_text`, {ndim} its rank) when it gives them, else the admission's;
+      - a float array on a function's address row that gives `rank_text` (lane w742: kstest's second sample, whose entry
+        reads its count and columns only and took (n, a, b) for n x (a b)).
     A float array given to a matrix_words or aux row, a hook, or a method's regressors by name keeps the X_STEPS form
     those readers take on purpose (a forecaster's (series, n_obs, n_exog) regressors; a network's weight tensors, whose
     member knows their shape). Only on a value of rank 3 or more (the caller's one length compare)."""
@@ -1730,7 +1732,7 @@ def _rank_refused(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
     # untyped integer array resolved to an ARRAY: core/member_untyped.mojo); a bool array is read as a float one was
     var integer = (len(value.exact) > 0 or value.kind == SCHEMA_VALUE_DATETIMES
                    or (_dtype_is_integer(value.elem_dtype) and value.elem_dtype != 16 and value.elem_dtype != 22))
-    if not (integer or listed):
+    if not (integer or listed or p.rank_text.byte_length() > 0):
         return String("")
     if p.rank_text.byte_length() > 0:
         return schema_format_at(p.rank_text, value, e, finals, at).replace("{ndim}", String(r))

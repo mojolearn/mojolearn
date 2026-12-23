@@ -1925,11 +1925,12 @@ def check_param(e, p, j, where, ctx):
         if key in p and "count_tail" not in kinds:
             problem(where, "%s goes with a count_tail pack (an array's %s beside its count)"
                     % (key, "rank" if key == "rank_word" else "element type"))
-    if "rank_text" in p and ("rank_word" in p or not ({"count_tail", "words"} & set(kinds)
+    if "rank_text" in p and ("rank_word" in p or not ({"count_tail", "words", "address"} & set(kinds)
                                                       or (t == "int_list" and "option" in kinds))):
-        # lane w560-array-params: the words of the default rank rule, on a list row that does not read the rank
-        problem(where, "rank_text refuses an array of rank 3 or more on a count_tail / words / int list row without "
-                "rank_word (core/member_schema.mojo `_rank_refused`)")
+        # lane w560-array-params: the words of the default rank rule, on a list row that does not read the rank (lane
+        # w742: or a function's address row, whose entry reads the count and the columns only)
+        problem(where, "rank_text refuses an array of rank 3 or more on a count_tail / words / int list / address row "
+                "without rank_word (core/member_schema.mojo `_rank_refused`)")
     if "datetime_word" in p and (t != "number_list" or "count_tail" not in kinds):
         # audit-p3-n-prophet X3: a DATETIMES value (MOJOLEARN_VALUE_DATETIMES) sets this NEW word to 1
         problem(where, "datetime_word goes with a number_list packed count_tail (the NEW word a DATETIMES value sets)")
