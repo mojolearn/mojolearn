@@ -1293,6 +1293,7 @@ def _ridge_cv_words(slot: _SlotP, call: _CallP, var words: XlSplitWords, helpers
     request.columns = Int(columns.unsafe_ptr()) if t_n > 1 and code == 0 else 0
     if code != 0:  # `scoring` (lane w708a): the scorer's metric over each split's predictions, in place of the R^2
         request.scorer.append(XlRidgeScorer(code, call[].route, 0, 0, estimator))
+    request.route = call[].route  # (lane w708c) the splits' predictions are scored where this column keeps them
     if call[].x.data < 0:
         # THE FOLD X WORD (lane vdf-scope-linear3): the split path takes each
         # split's rows from the fold slot on the device (x_linear/door_run.mojo
