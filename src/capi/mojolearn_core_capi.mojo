@@ -9187,7 +9187,9 @@ def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: P
 #|  * 1970-01-01, or from 0000-12-31 with MOJOLEARN_STRIDED_EPOCH_RATA_DIE in `flags` (Julia's DateTime milliseconds).
 #|  * The core converts; the adapter wraps the ticks in its own date-time type. NaT stays INT64_MIN. *count the element
 #|  * count, written first (ticks may be NULL to ask it; count may be NULL); a ticks_cap too short is refused before
-#|  * anything is written; a value that is not DATETIMES, or a calendar unit, is refused in words. */
+#|  * anything is written; a value that is not DATETIMES, or a calendar unit, is refused in words. ticks_cap passed
+#|  * NEGATED (-ticks_cap) asks a MATRIX value COLUMN-MAJOR (MATLAB's / Julia's order), as the caps of
+#|  * mojolearn_estimator_get_param_items do; a vector is the same either way. */
 #| int64_t mojolearn_estimator_get_param_times(int64_t state, const char *key, int64_t unit, int64_t unit_count,
 #|                                             int64_t flags, int64_t *ticks, int64_t ticks_cap, int64_t *count);
 @export
@@ -9223,17 +9225,25 @@ def _estimator_get_param_times_locked(state: Int, key: Int, unit: Int, unit_coun
         _put_or_skip(count, n)
         if ticks == 0:
             return CAPI_OK
-        if ticks_cap < n:
+        # lane w712 (was Julia's permutedims and MATLAB's ml_reorder of the ticks after the copy): a cap passed NEGATED
+        # asks a matrix value column-major, as mojolearn_estimator_get_param_items' caps do. One sign test
+        var capacity = -ticks_cap if ticks_cap < 0 else ticks_cap
+        if capacity < n:
             return _arguments("mojolearn_estimator_get_param_times: the value holds " + String(n)
-                + " date-times, ticks holds " + String(ticks_cap))
+                + " date-times, ticks holds " + String(capacity))
         var per = admission_ns_per_tick(unit, unit_count, "mojolearn_estimator_get_param_times")
         var shift = Int64(0)
         if (flags & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0:
             shift = admission_epoch_shift_ticks(ADMIT_DTYPE_DATETIME, unit, unit_count,
                                                 "mojolearn_estimator_get_param_times")
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ticks)
-        for k in range(n):  # small-loop(the value's date-times, once per read)
-            dst[k] = admission_ns_ticks(value.exact[k] if exact else Int64(Int(value.numbers[k])), per, shift)
+        var cols = value.cols if ticks_cap < 0 and value.cols > 0 and n % value.cols == 0 else 1
+        var rows = n // cols
+        for r in range(rows):  # small-loop(the value's date-times, once per read; a vector is one column)
+            for c in range(cols):
+                var k = r * cols + c
+                dst[c * rows + r] = admission_ns_ticks(value.exact[k] if exact else Int64(Int(value.numbers[k])), per,
+                                                       shift)
         return CAPI_OK
     except error:
         return _refused(String(error))

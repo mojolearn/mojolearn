@@ -3477,13 +3477,14 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
         GC.@preserve nums ints _check("estimator_get_param_items",
             ccall(_fp_estimator_get_param_items[], Int64,
                   (Int64, Cstring, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
-                  h, k, isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums), length(nums),
-                  isempty(ints) ? Ptr{Int64}(C_NULL) : pointer(ints), length(ints), Ptr{UInt8}(C_NULL), 0, n, tlen))
+                  h, k, isempty(nums) ? Ptr{Float64}(C_NULL) : pointer(nums), -length(nums),
+                  isempty(ints) ? Ptr{Int64}(C_NULL) : pointer(ints), -length(ints), Ptr{UInt8}(C_NULL), 0, n, tlen))
     end
+    # (NEGATED caps: a matrix value is written column-major by the core; lane w712, deleted: permutedims of it here)
     if kind == _VALUE.integers
-        return cols > 0 ? permutedims(reshape(ints, cols, :)) : ints
+        return cols > 0 ? reshape(ints, :, cols) : ints
     elseif kind == _VALUE.array
-        return cols > 0 ? permutedims(reshape(nums, cols, :)) : nums
+        return cols > 0 ? reshape(nums, :, cols) : nums
     end
     # NUMBERS: a Python tuple where the core answers container 1 (the parameter's stated type), else a list
     return container[] == 1 ? Tuple(nums) : nums
@@ -3501,10 +3502,10 @@ function _param_times(@nospecialize(m::Estimator),h::Int64, k::String, cols::Int
             ccall(_fp_estimator_get_param_times[], Int64,
                   (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
                   h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
-                  isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
+                  isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), -length(ticks), Ptr{Int64}(C_NULL)))
     end
     dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
-    return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
+    return cols > 0 ? reshape(dts, :, cols) : dts   # (a NEGATED cap: written column-major by the core; lane w712)
 end
 
 # ---- a NESTED parameter value read back (lane thin8-g2, core8 g2 #6: mojolearn_estimator_get_param_tree)

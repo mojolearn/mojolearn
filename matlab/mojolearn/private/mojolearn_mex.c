@@ -935,37 +935,6 @@ static mxArray *ml_matrix(int64_t rows, int64_t cols, mxClassID cls) {
     return ml_numeric(2, dims, cls, mxREAL);
 }
 
-/* Copy the `rank`-D array of extents ext[] between ROW-MAJOR (src when to_col) and COLUMN-MAJOR orders, element by
- * element of `elem` bytes: the one reorder of an array the core reads or writes row-major (rank above 2, a converted
- * dtype). Once per array, at the boundary. */
-static void ml_reorder(const unsigned char *src, unsigned char *dst, int rank, const int64_t *ext, size_t elem,
-                       int to_col) {
-    int64_t n = 1;
-    for (int k = 0; k < rank; k++) n *= ext[k];
-    if (n <= 0) return;
-    if (rank <= 1) {
-        memcpy(dst, src, (size_t)n * elem);
-        return;
-    }
-    int64_t idx[ML_RANK_MAX], rstride[ML_RANK_MAX];
-    memset(idx, 0, sizeof idx);
-    rstride[rank - 1] = 1;
-    for (int k = rank - 2; k >= 0; k--) rstride[k] = rstride[k + 1] * ext[k + 1];
-    for (int64_t c = 0; c < n; c++) {  /* c: the column-major position (axis 0 fastest) */
-        int64_t r = 0;
-        for (int k = 0; k < rank; k++) r += idx[k] * rstride[k];
-        if (to_col) {
-            memcpy(dst + (size_t)c * elem, src + (size_t)r * elem, elem);
-        } else {
-            memcpy(dst + (size_t)r * elem, src + (size_t)c * elem, elem);
-        }
-        for (int k = 0; k < rank; k++) {
-            if (++idx[k] < ext[k]) break;
-            idx[k] = 0;
-        }
-    }
-}
-
 /* A numeric MATLAB array of any class as float64 (one widening pass): a logical, a narrow or unsigned integer, the
  * data a core call takes as doubles. */
 static double *ml_as_double(const mxArray *a) {
@@ -1636,28 +1605,6 @@ static int ml_value_described(const mxArray *v, const int64_t *shaped, const cha
 /* (Deleted, lane adopt-r-matlab (core-forms B5): `ml_row_major_doubles`, a numeric value widened to float64 and made
  * row-major: every numeric container goes untyped AS MATLAB HOLDS IT, ml_value_described.) */
 
-/* A logical or int64 array's elements ROW-MAJOR as exact int64 (the INTEGERS encoding of a mask's 0 / 1, and a
- * datetime's int64 nanoseconds). *cols and `shaped` as above. Lane final-adapt (last-g2 doubt): every other numeric
- * class is DESCRIBED (`ml_value_described`: a uint64 list goes as MOJOLEARN_DTYPE_U64, its words as given, never
- * narrowed or reinterpreted here; the core decides a value beyond int64), so this reader's other classes were dead and
- * are deleted with their refusals (the uint64-beyond-int64 one, the whole-number ones of double / single). */
-static int64_t *ml_row_major_int64(const mxArray *v, const int64_t *shaped, const char *key, int64_t *cols) {
-    size_t n = mxGetNumberOfElements(v);
-    int64_t *w = (int64_t *)mxMalloc(sizeof(int64_t) * (n ? n : 1));
-    const void *p = mxGetData(v);
-    const mxClassID cls = mxGetClassID(v);  /* read once (lane adapters-cost: was a call per element) */
-    if (cls != mxINT64_CLASS && cls != mxLOGICAL_CLASS) ml_fail("%s is not a logical or int64 array", key);
-    for (size_t i = 0; i < n; i++) {  /* one widening of the parameter's list */
-        w[i] = cls == mxINT64_CLASS ? ((const int64_t *)p)[i] : (((const mxLogical *)p)[i] ? 1 : 0);
-    }
-    int64_t m = ml_value_rows(v, shaped, key, cols);
-    if (*cols == 0 || m <= 1 || *cols == 1) return w;  /* a vector, one row or one column: the same order */
-    int64_t *r = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(m * *cols));
-    int64_t ext[2] = {m, *cols};
-    ml_reorder((const unsigned char *)w, (unsigned char *)r, 2, ext, sizeof(int64_t), 0);
-    return r;
-}
-
 static int ml_is_integer_class(mxClassID c) {
     return c == mxINT8_CLASS || c == mxUINT8_CLASS || c == mxINT16_CLASS || c == mxUINT16_CLASS ||
            c == mxINT32_CLASS || c == mxUINT32_CLASS || c == mxINT64_CLASS || c == mxUINT64_CLASS;
@@ -2215,11 +2162,10 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         }
         if ((f = mxGetField(v, 0, "ml_datetime_ns")) != NULL) {
             if (mxGetClassID(f) != mxINT64_CLASS) ml_fail("%s: date-times travel as int64 nanoseconds", key);
-            int64_t cols = 0;
-            out->kinds[i] = MOJOLEARN_VALUE_DATETIMES;
-            out->tuples[i] = (const double *)(const void *)ml_row_major_int64(f, NULL, key, &cols);
-            out->numbers[i] = (double)cols;
-            out->integers[i] = (int64_t)mxGetNumberOfElements(f);
+            /* (lane w712: described as MATLAB holds them, a matrix column-major, the core reading them once; deleted:
+             * ml_row_major_int64, two copies of them here) */
+            ml_value_described(f, NULL, key, MOJOLEARN_VALUE_DATETIMES, out, i);
+            ((mojolearn_strided *)(void *)(uintptr_t)out->tuples[i])->dtype = MOJOLEARN_DTYPE_DATETIME_NS;
             return;
         }
         /* a struct is a MAPPING (MATLAB's idiom): ONE TREE whose root is a dict node (ml_tree_node: each field name a
@@ -4366,6 +4312,23 @@ static void cmd_get_param(ML_ARGS) {
             ints_kind ? -n : 0, NULL, 0, &count, NULL));
         return;
     }
+    if (kind == MOJOLEARN_VALUE_DATETIMES) {
+        /* ABI 15 (lane forms-b): the date-times in MATLAB's tick, converted by the core (mojolearn_estimator_get_param_times,
+         * unit ns 10 from 1970-01-01: the tick +mojolearn/Model.m `param_value` wraps as a datetime, NaT INT64_MIN),
+         * as {ml_datetime_ns: an int64 column, or a matrix of the value's columns}, written by the core straight into
+         * the MATLAB matrix (a NEGATED cap: column-major; lane w712, deleted: two reads into scratch and ml_reorder) */
+        int64_t got = 0;
+        ML_CHECK("estimator_get_param_times", ml_estimator_get_param_times(state, key, 10, 1, 0, NULL, 0, &got));
+        mxArray *ticks = ml_matrix(cols > 0 ? got / cols : got, cols > 0 ? cols : 1, mxINT64_CLASS);
+        if (got > 0) {
+            ML_CHECK("estimator_get_param_times",
+                     ml_estimator_get_param_times(state, key, 10, 1, 0, (int64_t *)mxGetData(ticks), -got, NULL));
+        }
+        static const char *tf[] = {"ml_datetime_ns"};
+        plhs[0] = mxCreateStructMatrix(1, 1, 1, tf);
+        mxSetField(plhs[0], 0, "ml_datetime_ns", ticks);
+        return;
+    }
     double *nums = (double *)mxMalloc(sizeof(double) * (size_t)(n_numbers > 0 ? n_numbers : 1));
     int64_t *ints = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(n_ints > 0 ? n_ints : 1));
     char *tbuf = (char *)mxMalloc((size_t)tlen + 1);
@@ -4376,23 +4339,6 @@ static void cmd_get_param(ML_ARGS) {
     if (kind == MOJOLEARN_VALUE_NUMBERS) {
         plhs[0] = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
         if (count) memcpy(mxGetPr(plhs[0]), nums, (size_t)count * sizeof(double));
-        return;
-    }
-    if (kind == MOJOLEARN_VALUE_DATETIMES) {
-        /* ABI 15 (lane forms-b): the date-times in MATLAB's tick, converted by the core (mojolearn_estimator_get_param_times,
-         * unit ns 10 from 1970-01-01: the tick +mojolearn/Model.m `param_value` wraps as a datetime, NaT INT64_MIN),
-         * as {ml_datetime_ns: an int64 column, or a matrix of the value's columns} */
-        int64_t got = 0;
-        /* (audit of lane behind-c-b: the cap is the buffer's own length, n_ints words since E3 sized it; was `count`,
-           which E3 no longer allocates: a short buffer is the core's refusal, never a write past the end) */
-        ML_CHECK("estimator_get_param_times", ml_estimator_get_param_times(state, key, 10, 1, 0, ints, n_ints, &got));
-        int64_t ext[2] = {cols > 0 ? got / cols : got, cols > 0 ? cols : 1};
-        mxArray *ticks = ml_matrix(ext[0], ext[1], mxINT64_CLASS);
-        ml_reorder((const unsigned char *)ints, (unsigned char *)mxGetData(ticks), cols > 0 ? 2 : 1,
-                   cols > 0 ? ext : &got, 8, 1);
-        static const char *tf[] = {"ml_datetime_ns"};
-        plhs[0] = mxCreateStructMatrix(1, 1, 1, tf);
-        mxSetField(plhs[0], 0, "ml_datetime_ns", ticks);
         return;
     }
     if (kind == MOJOLEARN_VALUE_TEXTS) {
