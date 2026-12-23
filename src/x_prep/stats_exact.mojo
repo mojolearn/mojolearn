@@ -21,6 +21,11 @@ core/d64_words.mojo binary64 words. What is new here:
                           table's log mass is the sum of the same conditional log masses. SciPy's fisher_exact draws
                           9999 tables the same null gives (scipy.stats.random_table) from an unseeded generator; here
                           the seed is fixed.
+  the r x c enumeration   for a PermutationMethod that asks for every arrangement (SciPy: n_resamples >= N!, N the
+                          table's total): the p-value is the summed mass of the tables at most as probable. SciPy walks
+                          the N! orderings of the labels; each table is as many of them as its mass times N!, so the
+                          tables themselves are walked here, by the digits of the unit's index, and their masses
+                          (the same conditional log masses) summed.
   the unconditional tests P(pi) = sum_s h_s C(N, s) pi^s (1 - pi)^(N - s), h_s the hypergeometric probability of the
                           rejection region among the tables whose first row sums to s: one unit per s forms h_s, one
                           unit per grid point j evaluates P at j / G and its two neighbours and, where it is the
@@ -33,11 +38,11 @@ core/d64_words.mojo binary64 words. What is new here:
 
 No state, no allocation, no launch.
 """
-from x_prep.common import FP, IP, p
+from x_prep.common import FP, IP, p, ldi
 from x_prep.stats_measures import _get_d, _put_d, st_put64
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, dlt, dle,
-    dgt, dge, deq, dneg, dabs, dfrom_int, dfloor, dmin, dmax,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
+    dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dto_int, dfloor, dmin, dmax,
 )
 from core.discrete_d64 import (
     DISC_BINOM, DISC_HYPERGEOM, disc_lower, disc_upper, disc_pmf, disc_quantile, disc_tail, d_binom_logpmf,
@@ -87,14 +92,41 @@ def _two_sided[DIST: Int](k: D64, mode: D64, slack: D64, s1: D64, s2: D64, s3: D
 # ================================================================ binomtest
 
 
+@always_inline
+def _counts(k: D64, n: D64) -> Bool:
+    """k successes of n trials: integers with 0 <= k <= n, n >= 1 (False for NaN)."""
+    return (dge(k, D64_ZERO) and dle(k, n) and dge(n, D64_ONE) and not deq(n, D64_INF) and deq(dfloor(k), k)
+            and deq(dfloor(n), n))
+
+
 def sx_binomtest_unit(t: Int, f: FP, q: IP):
-    """q = [IN, ALT, STAT, PV]; t = 0. IN (float64 words): k, n, p, admitted by the entry (0 <= k <= n, n >= 1,
-    0 <= p <= 1). scipy.stats.binomtest: the estimate k / n and the p-value: 'less' cdf(k), 'greater' sf(k - 1),
-    'two-sided' the masses no larger than k's."""
-    var k = _get_d(f, p(q, 0))
-    var n = _get_d(f, p(q, 0) + 2)
-    var pr = _get_d(f, p(q, 0) + 4)
-    var alt = p(q, 1)
+    """q = [K, N, P, RANK, PLAN, ALT, STAT, PV, KO, NO]; t = element of the broadcast of the arrays K, N and P (float64
+    words): PLAN (int words) holds the answer's RANK extents, then the strides of K, of N and of P (0 on an axis an
+    array is broadcast along). scipy.stats.binomtest: the estimate k / n and the p-value: 'less' cdf(k), 'greater'
+    sf(k - 1), 'two-sided' the masses no larger than k's; KO and NO the element's k and n. All NaN where k and n are no
+    counts (`_counts`) or p is outside [0, 1]."""
+    var rank = p(q, 3)
+    var plan = p(q, 4)
+    var kt = 0
+    var nt = 0
+    var pt = 0
+    var left = t
+    for r in range(rank):  # small-loop(the answer's axes, last first)
+        var ax = rank - 1 - r
+        var ext = ldi(f, plan + ax)
+        var i = left % ext
+        left //= ext
+        kt += i * ldi(f, plan + rank + ax)
+        nt += i * ldi(f, plan + 2 * rank + ax)
+        pt += i * ldi(f, plan + 3 * rank + ax)
+    var k = _get_d(f, p(q, 0) + 2 * kt)
+    var n = _get_d(f, p(q, 1) + 2 * nt)
+    var pr = _get_d(f, p(q, 2) + 2 * pt)
+    var alt = p(q, 5)
+    if not (_counts(k, n) and dge(pr, D64_ZERO) and dle(pr, D64_ONE)):
+        for o in range(4):  # small-loop(the four answers)
+            _put_d(f, p(q, 6 + o) + 2 * t, D64_NAN)
+        return
     var pv: D64
     if alt == D_TAIL_LESS:
         pv = disc_tail[DISC_BINOM, False](k, n, pr, D64_ZERO)
@@ -103,8 +135,10 @@ def sx_binomtest_unit(t: Int, f: FP, q: IP):
     else:
         var mode = dmin(n, dfloor(dmul(dadd(n, D64_ONE), pr)))
         pv = _two_sided[DISC_BINOM](k, mode, _q(1, 10000000), n, pr, D64_ZERO)
-    _put_d(f, p(q, 2), ddiv(k, n))
-    _put_d(f, p(q, 3), pv)
+    _put_d(f, p(q, 6) + 2 * t, ddiv(k, n))
+    _put_d(f, p(q, 7) + 2 * t, pv)
+    _put_d(f, p(q, 8) + 2 * t, k)
+    _put_d(f, p(q, 9) + 2 * t, n)
 
 
 def sx_binom_ci_unit(t: Int, f: FP, q: IP):
@@ -119,9 +153,7 @@ def sx_binom_ci_unit(t: Int, f: FP, q: IP):
     var method = p(q, 4)
     var lo = D64_NAN
     var hi = D64_NAN
-    var counts = (dge(k, D64_ZERO) and dle(k, n) and dge(n, D64_ONE) and not deq(n, D64_INF) and deq(dfloor(k), k)
-                  and deq(dfloor(n), n))
-    if counts:
+    if _counts(k, n):
         var one_sided = alt == D_TAIL_LESS or alt == D_TAIL_GREATER
         if method == 0:
             var alpha = dsub(D64_ONE, level)
@@ -194,14 +226,19 @@ def sx_fisher_unit(t: Int, f: FP, q: IP):
 
 
 def sx_rxc_unit(t: Int, f: FP, q: IP):
-    """q = [CELLS, ROWS, COLS, r, c, B, SEED, WORK, LP]; t = table. Table t < B is drawn under the fixed row and column
-    sums ROWS and COLS (float64 words), row by row, cell (i, j) from its conditional hypergeometric distribution given
-    the cells before it (the uniform of counter t r c + i c + j of the stream SEED, two int words, inverted); table B is
-    the observed one (CELLS, row-major). LP[t] (a float64 word) = its log mass, the sum of the conditional log masses in
-    that order. WORK: c float64 words a table, the column sums left."""
+    """q = [CELLS, ROWS, COLS, r, c, B, SEED, WORK, LP, EVERY]; t = table. Table t < B is drawn under the fixed row and
+    column sums ROWS and COLS (float64 words), row by row, cell (i, j) from its conditional hypergeometric distribution
+    given the cells before it (the uniform of counter t r c + i c + j of the stream SEED, two int words, inverted); table
+    B is the observed one (CELLS, row-major). LP[t] (a float64 word) = its log mass, the sum of the conditional log
+    masses in that order. WORK: c float64 words a table, the column sums left.
+    EVERY: the tables are not drawn but enumerated: the (r - 1)(c - 1) cells that are free are the digits of t, cell
+    (i, j) in base min(ROWS[i], COLS[j]) + 1, the first cell the lowest, so B (the product of the bases) indices reach
+    every table with these sums once; an index whose cells do not fit the sums has mass 0 (LP -inf)."""
     var r = p(q, 3)
     var c = p(q, 4)
     var given = t == p(q, 5)
+    var every = p(q, 9) != 0
+    var digits = t
     var seed = _get_d(f, p(q, 6))  # (two int words read as one 64-bit word)
     var left = p(q, 7) + 2 * c * t
     for j in range(c):  # small-loop(the table's columns)
@@ -216,11 +253,22 @@ def sx_rxc_unit(t: Int, f: FP, q: IP):
             var col = _get_d(f, left + 2 * j)
             var x = row  # the last column takes what is left of the row
             if j < c - 1:
+                var digit = D64_ZERO
+                if every and not given:
+                    var base = dto_int(dmin(_get_d(f, p(q, 1) + 2 * i), _get_d(f, p(q, 2) + 2 * j))) + 1
+                    digit = dfrom_int(digits % base)
+                    digits //= base
+                    if (dlt(digit, disc_lower[DISC_HYPERGEOM](total, col, row))
+                            or dgt(digit, disc_upper[DISC_HYPERGEOM](total, col, row))):
+                        _put_d(f, p(q, 8) + 2 * t, D64_NEG_INF)
+                        return
                 if deq(row, D64_ZERO) or deq(col, D64_ZERO):
                     x = D64_ZERO
                 else:
                     if given:
                         x = _get_d(f, p(q, 0) + 2 * (i * c + j))
+                    elif every:
+                        x = digit
                     else:
                         var u = _uniform_midpoint(seed, t * r * c + i * c + j)
                         x = disc_quantile[DISC_HYPERGEOM](u, total, col, row)
@@ -232,16 +280,28 @@ def sx_rxc_unit(t: Int, f: FP, q: IP):
 
 
 def sx_rxc_count_unit(t: Int, f: FP, q: IP):
-    """q = [LP, B, REC, W]; t = chunk. REC[t] (int64) = the drawn tables t W .. min(B, t W + W) whose log mass is at
-    most the observed one's (LP[B]) plus 1e-10 (tables of equal mass formed through different logarithms)."""
+    """q = [LP, B, REC, W, MASS]; t = chunk. Of the tables t W .. min(B, t W + W) those whose log mass is at most the
+    observed one's (LP[B]) plus 1e-10 (tables of equal mass formed through different logarithms): REC[t] = how many
+    (int64; the drawn ones), or for MASS the sum of their masses (float64; the enumerated ones)."""
     var b = p(q, 1)
     var w = p(q, 3)
+    var mass = p(q, 4) != 0
     var top = dadd(_get_d(f, p(q, 0) + 2 * b), _q(1, 10000000000))
     var count = 0
+    var acc = D64_ZERO
     for i in range(t * w, min(b, t * w + w)):  # one chunk's tables
-        if dle(_get_d(f, p(q, 0) + 2 * i), top):
+        var lp = _get_d(f, p(q, 0) + 2 * i)
+        if not dle(lp, top):
+            continue
+        if mass:
+            if not deq(lp, D64_NEG_INF):
+                acc = dadd(acc, dexp(lp))
+        else:
             count += 1
-    st_put64(f, p(q, 2) + 2 * t, count)
+    if mass:
+        _put_d(f, p(q, 2) + 2 * t, acc)
+    else:
+        st_put64(f, p(q, 2) + 2 * t, count)
 
 
 # ================================================================ barnard_exact and boschloo_exact
@@ -393,11 +453,14 @@ def sx_nuisance_max_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 3) + 2 * t, best)
 
 
-def sx_max_fold_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, n, DST, W]; t = chunk. DST[t] = the largest of the float64 words SRC[t W .. min(n, t W + W)), at most
-    1: one level of a fixed tree (the entry stages levels until one word is left; a maximum has one answer)."""
+def sx_fold_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, n, DST, W, SUM]; t = chunk. DST[t] = the largest of the float64 probabilities SRC[t W .. min(n, t W + W)),
+    or for SUM their sum, first to last; at most 1: one level of a fixed tree (the entry stages levels until one word is
+    left, so the order of the sum is the same on every column)."""
     var w = p(q, 3)
-    var best = _get_d(f, p(q, 0) + 2 * t * w)
+    var total = p(q, 4) != 0
+    var acc = _get_d(f, p(q, 0) + 2 * t * w)
     for i in range(t * w + 1, min(p(q, 1), t * w + w)):  # one chunk's words
-        best = dmax(best, _get_d(f, p(q, 0) + 2 * i))
-    _put_d(f, p(q, 2) + 2 * t, dmin(D64_ONE, best))
+        var v = _get_d(f, p(q, 0) + 2 * i)
+        acc = dadd(acc, v) if total else dmax(acc, v)
+    _put_d(f, p(q, 2) + 2 * t, dmin(D64_ONE, acc))

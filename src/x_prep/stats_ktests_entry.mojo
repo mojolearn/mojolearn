@@ -20,22 +20,25 @@ THE OPERATIONS: 0 kruskal, 1 friedmanchisquare, 2 alexandergovern, 3 levene, 4 b
 THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by that entry's
 functions at the same places):
   addresses (SK_FN_ADDRESSES): 0 the first array, or the sample list (as the measures'), 1 the second array
-    (proportion_ci's n) or kstest's second sample (float64 elements), 2 the reference distribution's args (float64
-    elements), 3 axis's sequence (as the measures'), 4 the column's scorecard operations entry (the route row's
-    companion: ks_2samp's own table, which kstest's two-sample form calls)
+    (the binomial functions' n) or kstest's second sample (float64 elements), 2 the reference distribution's args
+    (float64 elements) or binomtest's p (0: 1/2), 3 axis's sequence (as the measures'), 4 the column's scorecard
+    operations entry (the route row's companion: ks_2samp's own table, which kstest's two-sample form calls)
   ints (SK_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's rank, 10 .. 17 its extents, 18 axis's
     form, 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy, 22 the method (ks: 0 'auto',
     1 'exact', 2 'approx', 3 'asymp'; proportion_ci: 0 'exact', 1 'wilson', 2 'wilsoncc'), 23 the centre (0 'median',
     1 'mean', 2 'trimmed') or the reference distribution (ks: core/special_tails_eval.mojo ST_NORM ..; anderson: AD_*, 4
-    the Gumbel of the smallest value), 24 the args' count, 25 keepdims, 26 barnard_exact's pooled or the columns of
-    kstest's second sample (0 for one axis), 27 the grid points n, 28 kstest's cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a
-    SPLIT state handle, 0 none), 31 fisher_exact's alternative given, 32 axis's sequence count, 33 binomtest's k
-  floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level, 2 binomtest's p
+    the Gumbel of the smallest value, 5 the three-parameter Weibull), 24 the args' count, 25 keepdims, 26
+    barnard_exact's pooled or the columns of kstest's second sample (0 for one axis), 27 the grid points n, 28 kstest's
+    cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a SPLIT state handle, 0 none), 31 fisher_exact's alternative given, 32
+    axis's sequence count, 33 the rank of binomtest's p, 34 .. 41 its extents
+  floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
 DETERMINISM. Nothing here draws from entropy. fisher_exact's r x c p-value (SciPy: 9999 random tables of an unseeded
-generator) uses the fixed seed of core/seed_none.mojo's sampler group when no method is given, and the rng of a given
-`MonteCarloMethod` / `PermutationMethod`. Barnard's and Boschloo's maximum is a fixed grid and a fixed refinement.
+generator) uses the fixed seed of core/seed_none.mojo's sampler group when no method or a method with no rng is given,
+and the rng of a given `MonteCarloMethod` / `PermutationMethod`; a PermutationMethod whose n_resamples reaches the N!
+orderings of the table's observations draws nothing (every table is enumerated, SciPy's exact test). Barnard's and
+Boschloo's maximum is a fixed grid and a fixed refinement; the Weibull fit a fixed number of rounds.
 
 THE GPU PATH. One x_prep program a call on this library's x_prep transport (fn_select_plan), every loop over the data in
 its units. The host reads the summed refusal flags and the answers; for the 2 x 2 tests it also forms the observed
@@ -49,7 +52,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dw, dv, dadd, dmul, ddiv, dsub, dsqrt, dexp, dfrom_int, dto_int, dfloor,
-    dmin, deq, dlt,
+    disnan, dmin, dlt,
 )
 from core.discrete_d64 import DISC_HYPERGEOM, disc_tail
 from core.env_switches import xprep_r3
@@ -75,17 +78,18 @@ from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
     SK_BARTLETT, SK_ALEXGOV, SK_SHAPIRO, SK_SHAPIRO_FIN, SK_NORMALTEST, SK_JARQUE, SK_KS, SK_KS_FIN, SK_AD_MOMENTS,
     SK_AD_START, SK_AD_GUMBEL, SK_AD_GUMBEL_STEP, SK_AD_LOGISTIC, SK_AD_LOGISTIC_STEP, SK_AD_SUM, SK_AD_FIN, SK_FISHER,
-    SK_RXC, SK_RXC_COUNT, SK_BARNARD, SK_BOSCHLOO, SK_NUISANCE, SK_MAX_FOLD, SK_BINOMTEST, SK_BINOM_CI, SK_BLOCK, SK_REC,
-    SK_SW_REC, SK_KS_REC, SK_AD_REC, SK_AD_STATE, AD_NORM, AD_EXPON, AD_LOGISTIC, AD_GUMBEL, KS_EXACT, KS_APPROX,
-    KS_ASYMP,
+    SK_RXC, SK_RXC_COUNT, SK_BARNARD, SK_BOSCHLOO, SK_NUISANCE, SK_FOLD, SK_BINOMTEST, SK_BINOM_CI, SK_BLOCK, SK_REC,
+    SK_SW_REC, SK_KS_REC, SK_AD_REC, SK_AD_STATE, AD_NORM, AD_EXPON, AD_LOGISTIC, AD_GUMBEL, AD_WEIBULL, KS_EXACT,
+    KS_APPROX, KS_ASYMP, SK_WB_SUMS, SK_WB_STEP, SK_WB_NARROW, SK_WB_AD_SUM, SK_WB_GRID, SK_WB_PT, SK_WB_REC,
+    sk_round_even,
 )
 from x_prep.stats_measures import (
     SM_ANOVA, SM_CS_MEAN, SM_CS_ROWS, SM_FIN_F, SM_FLAG_FLOAT_BELOW, SM_FLAG_INT_BELOW, SM_I64_FOLD, SM_M34, SM_M34_FIN,
 )
 from x_prep.stats_measures_entry import (
-    _Plan, _Samples, _axis_form, _axis_set, _blocks, _col_stats, _copy_words, _count, _first_array, _flag_word, _fsum_tree,
-    _int32_word, _laid, _mint, _refuse_if, _sample_columns, _sample_count, _samples_of, _second_array, _single_plan,
-    _sorted_lines, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
+    _Plan, _Samples, _aligned, _axis_form, _axis_set, _blocks, _broadcast, _col_stats, _copy_words, _count, _first_array,
+    _flag_word, _fsum_tree, _int32_word, _laid, _mint, _refuse_if, _sample_columns, _sample_count, _samples_of,
+    _second_array, _single_plan, _sorted_lines, _src_strides, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
 )
 
 comptime SK_FN_ABI = "mojolearn.stats.ktests.v1"
@@ -107,13 +111,15 @@ comptime SK_FN_BOSCHLOO_EXACT = 14
 comptime SK_FN_BINOMTEST = 15
 comptime SK_FN_PROPORTION_CI = 16
 comptime SK_FN_OPERATION_COUNT = 17
-comptime SK_FN_OPERATIONS = "0 kruskal -;1 friedmanchisquare -;2 alexandergovern -;3 levene proportiontocut;4 bartlett -;5 fligner proportiontocut;6 ks_1samp -;7 kstest -;8 shapiro -;9 normaltest -;10 jarque_bera -;11 anderson -;12 fisher_exact -;13 barnard_exact -;14 boschloo_exact -;15 binomtest p;16 binomtest_proportion_ci confidence_level"
+comptime SK_FN_OPERATIONS = "0 kruskal -;1 friedmanchisquare -;2 alexandergovern -;3 levene proportiontocut;4 bartlett -;5 fligner proportiontocut;6 ks_1samp -;7 kstest -;8 shapiro -;9 normaltest -;10 jarque_bera -;11 anderson -;12 fisher_exact -;13 barnard_exact -;14 boschloo_exact -;15 binomtest -;16 binomtest_proportion_ci confidence_level"
 comptime SK_FN_ADDRESSES = 5
-comptime SK_FN_INTS = 34
-comptime SK_FN_FLOATS = 3
+comptime SK_FN_INTS = 42
+comptime SK_FN_FLOATS = 2
 
 comptime _A_SECOND = 1
 comptime _A_ARGS = 2
+#: (binomtest) its p
+comptime _A_P = 2
 #: the scorecard operations entry's address slot (metricsfn/function_rows_f2a.mojo fills it)
 comptime SK_FN_TABLE_SLOT = 4
 comptime _Q_FIRST_RANK = 0
@@ -132,10 +138,9 @@ comptime _Q_CDF_FORM = 28
 comptime _Q_SAMPLE_COUNT = 29
 comptime _Q_RESAMPLE = 30
 comptime _Q_ALT_GIVEN = 31
-comptime _Q_SUCCESSES = 33
+comptime _Q_P_RANK = 33
 comptime _F_CUT = 0
 comptime _F_LEVEL = 1
-comptime _F_P = 2
 
 comptime _CENTRE_MEDIAN = 0
 comptime _CENTRE_MEAN = 1
@@ -145,6 +150,11 @@ comptime _AD_GUMBEL_L = 4
 #: halves it; the last rounds of either move nothing
 comptime _GUMBEL_ROUNDS = 40
 comptime _LOGISTIC_ROUNDS = 30
+#: the Weibull fit: how often the 64 gaps are laid again between two neighbours (each 63 times closer: after seven a
+#: relative 1e-13), and the shape's Newton steps at the first gaps (a moment guess) and at the next (their neighbours')
+comptime _WEIBULL_NARROWINGS = 7
+comptime _WEIBULL_FIRST = 20
+comptime _WEIBULL_NEXT = 5
 #: the values of one test the exact rank integers take (stats_ktests.mojo's two-word sums stay below 2^53 in each)
 comptime _MAX_POOL = 268435456
 #: the largest count a table cell may hold (exact in float64)
@@ -152,6 +162,8 @@ comptime _MAX_COUNT = 9007199254740992.0
 #: the rows of the 2 x 2 tests' unconditional sums, and the grid points of their maximum
 comptime _MAX_UNITS = 1073741823
 comptime _TABLES = 9999
+#: the indices one enumeration of r x c tables walks (their column sums and masses are arena words)
+comptime _MAX_TABLES = 4194304
 comptime _COUNT_CHUNK = 1024
 comptime _MAX_W = 64
 
@@ -703,11 +715,43 @@ def _anderson_tables(code: Int, n: Int, mut crit: List[D64], mut sig: List[Float
         factor = dadd(D64_ONE, ddiv(_quotient(2, 10), dsqrt(nn)))
     var thousand = dfrom_int(1000)
     for i in range(len(thousandths)):  # small-loop(five or six table values)
-        var v = ddiv(dfrom_int(thousandths[i]), factor)
-        var r = dto_int(dfloor(dadd(v, D64_HALF)))  # numpy.around: to the nearest, a tie to the even
-        if r % 2 == 1 and deq(dsub(dfrom_int(r), v), D64_HALF):
-            r -= 1
-        crit.append(ddiv(dfrom_int(r), thousand))
+        crit.append(ddiv(dfrom_int(sk_round_even(ddiv(dfrom_int(thousandths[i]), factor))), thousand))
+
+
+def _weibull_table() -> List[Int]:
+    """SciPy's `_Avals_weibull` in thousandths (Lockhart and Stephens 1994, table 1): a row per reciprocal shape 0, 0.05
+    .. 0.5, a column per significance level 50, 25, 15, 10, 5, 2.5, 1 and 0.5 percent."""
+    var rows: List[Int] = [
+        292, 395, 467, 522, 617, 711, 836, 931,
+        295, 399, 471, 527, 623, 719, 845, 941,
+        298, 403, 476, 534, 631, 728, 856, 954,
+        301, 408, 483, 541, 640, 738, 869, 969,
+        305, 414, 490, 549, 650, 751, 885, 986,
+        309, 421, 498, 559, 662, 765, 902, 1007,
+        314, 429, 508, 570, 676, 782, 923, 1030,
+        320, 438, 519, 583, 692, 802, 947, 1057,
+        327, 448, 532, 598, 711, 824, 974, 1089,
+        334, 469, 547, 615, 732, 850, 1006, 1125,
+        342, 472, 563, 636, 757, 879, 1043, 1167,
+    ]
+    return rows^
+
+
+def _weibull_fit(mut prog: EncProgram, seg: Int, n: Int, nb: Int, state: Int, o_ok: Int, o_crit: Int):
+    """The three-parameter Weibull fit (x_prep/stats_ktests.mojo THE THREE-PARAMETER WEIBULL) into the state, whether it
+    exists into the host word `o_ok`, and its critical values into the host words `o_crit`."""
+    var pts = prog.work(2 * SK_WB_PT * SK_WB_GRID)
+    var sums = prog.work(2 * SK_WB_REC * SK_WB_GRID * nb)
+    var tabw = prog.put_ints(_weibull_table())
+    prep_program_stage(prog.program, SK_WB_NARROW, 1, seg, n, pts, state, 0, o_ok, tabw, o_crit)
+    for r in range(_WEIBULL_NARROWINGS + 1):  # driver-loop: over the fit's fixed rounds
+        for _ in range(_WEIBULL_FIRST if r == 0 else _WEIBULL_NEXT):  # driver-loop: over one round's shape steps
+            prep_program_stage(prog.program, SK_WB_SUMS, SK_WB_GRID * nb, seg, n, nb, pts, sums)
+            prep_program_stage(prog.program, SK_WB_STEP, SK_WB_GRID, n, nb, pts, sums, 0)
+        prep_program_stage(prog.program, SK_WB_SUMS, SK_WB_GRID * nb, seg, n, nb, pts, sums)
+        prep_program_stage(prog.program, SK_WB_STEP, SK_WB_GRID, n, nb, pts, sums, 1)
+        prep_program_stage(prog.program, SK_WB_NARROW, 1, seg, n, pts, state, 2 if r == _WEIBULL_NARROWINGS else 1, o_ok,
+                           tabw, o_crit)
 
 
 def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
@@ -722,12 +766,14 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: anderson: at most " + String(_MAX_POOL) + " values, got " + String(n))
     var code = q[_Q_CODE]
     var family = AD_GUMBEL if code == _AD_GUMBEL_L else code
-    if family < AD_NORM or family > AD_GUMBEL:
+    var weibull = code == AD_WEIBULL
+    if family < AD_NORM or (family > AD_GUMBEL and not weibull):
         raise Error("RuntimeError: stats tests entry: distribution code " + String(code))
     var crit = List[D64]()
-    var sig = List[Float64]()
-    _anderson_tables(code, n, crit, sig)
-    var m = len(crit)
+    var sig: List[Float64] = [50.0, 25.0, 15.0, 10.0, 5.0, 2.5, 1.0, 0.5]
+    if not weibull:
+        _anderson_tables(code, n, crit, sig)
+    var m = len(sig)
     var levels = List[D64](capacity=m)
     for i in range(m):  # small-loop(the table's levels as fractions)
         levels.append(ddiv(dw(sig[i]), dfrom_int(100)))
@@ -753,13 +799,32 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         for _ in range(_LOGISTIC_ROUNDS):  # driver-loop: over the fit's fixed rounds
             prep_program_stage(prog.program, SK_AD_LOGISTIC, nb, seg, n, nb, rec, state)
             prep_program_stage(prog.program, SK_AD_LOGISTIC_STEP, 1, n, nb, rec, state)
-    prep_program_stage(prog.program, SK_AD_SUM + family, nb, seg, n, nb, rec, state)
     var o_stat = prog.alloc(2)
     var o_p = prog.alloc(2)
-    var critw = _words(prog, crit)
+    var o_ok = prog.alloc(2)
+    var critw = 0
+    if weibull:
+        critw = prog.alloc(2 * m)
+        _weibull_fit(prog, seg, n, nb, state, o_ok, critw)
+        prep_program_stage(prog.program, SK_WB_AD_SUM, nb, seg, n, nb, rec, state)
+    else:
+        critw = _words(prog, crit)
+        prep_program_stage(prog.program, SK_AD_SUM + family, nb, seg, n, nb, rec, state)
     var sigw = _words(prog, levels)
     prep_program_stage(prog.program, SK_AD_FIN, 1, rec, nb, n, start, critw, sigw, m, o_stat, o_p)
+    # the fits SciPy's rv_continuous.fit makes refuse a NaN; the closed forms and the logistic's answer NaN
+    var fitted = weibull or family == AD_GUMBEL
+    var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW) if fitted else 0
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    if fitted:
+        _refuse_if(ran.address(), nanw, "ValueError: The data contains non-finite values.")
+    if weibull:
+        if Int(_read_d(ran.address(), o_ok)) != 1:
+            raise Error("ValueError: anderson: the three-parameter Weibull likelihood of this sample has no maximum with a "
+                        + "location below its smallest value and a shape of at least 1; the published table of critical "
+                        + "values does not cover this case")
+        for i in range(m):  # small-loop(the table's eight values)
+            crit.append(_read_d(ran.address(), critw + 2 * i))
     var names: List[String] = [String("statistic"), String("pvalue"), String("critical_values"),
                                String("significance_level")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_F64]
@@ -770,9 +835,12 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _copy_words(fields.alloc(1, scalar), ran.address(), o_p, 2)
     var f_crit = _F64P(unsafe_from_address=fields.alloc(2, table))
     var f_sig = _F64P(unsafe_from_address=fields.alloc(3, table))
-    for i in range(m):  # small-loop(five or six table values)
+    for i in range(m):  # small-loop(five to eight table values)
         f_crit[i] = dv(crit[i])
         f_sig[i] = sig[i]
+    if weibull and n < 10:
+        fields.notice(MEMBER_NOTICE_CATEGORY_USER, "Critical values of the test statistic are given for the asymptotic "
+                      + "distribution. These may not be accurate for samples with fewer than 10 observations.")
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -814,7 +882,8 @@ def _read_d(arena: Int, off: Int) -> D64:
 
 def _fisher_exact(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.fisher_exact(table, alternative=None, *, method=None): the 2 x 2 exact test, or for another shape (or a
-    given method) the Monte Carlo test of an r x c table under fixed margins."""
+    given method) the test of an r x c table under fixed margins: over random tables, or over every table for a
+    PermutationMethod whose n_resamples reaches the N! orderings of the N observations (SciPy's rule)."""
     var dims = List[Int]()
     var cells = _table_counts(a, q, dims, "fisher_exact")
     if len(dims) != 2:
@@ -853,14 +922,13 @@ def _fisher_exact(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         return
     var tables = _TABLES
     var seed = UInt64(0)
+    var every = False
     if handle == 0:
         seed = seed_of_none(SEED_NONE_SAMPLER, "fisher_exact")
     else:
         var rs: StResample = seam_split_resample_of_handle(handle, True, "fisher_exact")
-        if rs.n_resamples < 0:
-            raise Error("ValueError: fisher_exact: n_resamples must be a finite number of tables (every table with these "
-                        + "margins is not enumerated)")
-        tables = rs.n_resamples
+        every = not rs.monte_carlo and _reaches_factorial(rs.n_resamples, total)
+        tables = _candidate_tables(rows, cols) if every else rs.n_resamples
         seed = UInt64(rs.seed)
     if tables < 1:
         raise Error("ValueError: fisher_exact: n_resamples must be at least 1")
@@ -871,35 +939,75 @@ def _fisher_exact(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var seedw = _words(prog, seeds)
     var left = prog.work(2 * c * (tables + 1))
     var lp = prog.work(2 * (tables + 1))
-    prep_program_stage(prog.program, SK_RXC, tables + 1, cellw, rowsw, colsw, r, c, tables, seedw, left, lp)
+    prep_program_stage(prog.program, SK_RXC, tables + 1, cellw, rowsw, colsw, r, c, tables, seedw, left, lp,
+                       1 if every else 0)
     var chunks = (tables + _COUNT_CHUNK - 1) // _COUNT_CHUNK
     var part = prog.work(2 * chunks)
-    prep_program_stage(prog.program, SK_RXC_COUNT, chunks, lp, tables, part, _COUNT_CHUNK)
-    var o_count = prog.alloc(2)
-    prep_program_stage(prog.program, SM_I64_FOLD, 1, part, chunks, o_count, chunks, 1, 1)
+    prep_program_stage(prog.program, SK_RXC_COUNT, chunks, lp, tables, part, _COUNT_CHUNK, 1 if every else 0)
+    var o_p: Int
+    if every:
+        o_p = _fold_tree(prog, part, chunks, True)
+    else:
+        o_p = prog.alloc(2)
+        prep_program_stage(prog.program, SM_I64_FOLD, 1, part, chunks, o_p, chunks, 1, 1)
     var o_seen = prog.alloc(2)
-    prep_program_stage(prog.program, SK_MAX_FOLD, 1, lp + 2 * tables, 1, o_seen, 1)
+    prep_program_stage(prog.program, SK_FOLD, 1, lp + 2 * tables, 1, o_seen, 1, 0)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var count = Int(_read_d(ran.address(), o_count))
+    var tail = _read_d(ran.address(), o_p)  # the mass, or the count of the drawn tables
     var stat = dv(dmin(D64_ONE, dexp(_read_d(ran.address(), o_seen))))
     _ = ran^  # read above
-    _scalars(stat, dv(ddiv(dfrom_int(count + 1), dfrom_int(tables + 1))), result)
+    if not every:
+        tail = ddiv(dfrom_int(Int(tail) + 1), dfrom_int(tables + 1))
+    _scalars(stat, dv(tail), result)
 
 
-def _nuisance_max(mut prog: EncProgram, h: Int, rows: Int, points: Int) -> Int:
-    """The largest P(pi) (stats_exact.mojo) over the grid and its refinements, one float64 host word."""
-    var c = points + 1
-    var cur = prog.work(2 * c)
-    prep_program_stage(prog.program, SK_NUISANCE, c, h, rows, points, cur)
-    while True:  # driver-loop: over the maximum's levels (log_W points: sizes only)
+def _reaches_factorial(n_resamples: Int, total: D64) -> Bool:
+    """SciPy's size rule of an exact permutation test (`_resampling.py` `_calculate_null_pairings`): n_resamples is at
+    least the total! orderings of the table's observations (-1: n_resamples=inf). At most twelve products."""
+    if n_resamples < 0:
+        return True
+    var orderings = 1
+    var i = 2
+    while orderings <= n_resamples and not dlt(total, dfrom_int(i)):  # small-loop(the factorial, until it passes)
+        orderings *= i
+        i += 1
+    return orderings <= n_resamples
+
+
+def _candidate_tables(rows: List[D64], cols: List[D64]) raises -> Int:
+    """The indices the enumeration walks (stats_exact.mojo sx_rxc_unit EVERY): the product of min(row sum, column sum) + 1
+    over the free cells."""
+    var tables = 1
+    for i in range(len(rows) - 1):  # small-loop(the table's rows)
+        for j in range(len(cols) - 1):  # small-loop(the table's columns)
+            var most = dto_int(dmin(rows[i], cols[j])) + 1
+            if most > _MAX_TABLES or tables * most > _MAX_TABLES:
+                raise Error("ValueError: fisher_exact: more than " + String(_MAX_TABLES) + " candidate tables have these "
+                            + "margins; give the method a finite n_resamples to draw tables at random")
+            tables *= most
+    return tables
+
+
+def _fold_tree(mut prog: EncProgram, src: Int, count: Int, total: Bool) -> Int:
+    """The largest of `count` probabilities (float64 words at `src`), or their sum (`total`), one float64 host word."""
+    var cur = src
+    var c = count
+    while True:  # driver-loop: over the fold's levels (log_W count: sizes only)
         var ng = (c + _MAX_W - 1) // _MAX_W
         var dst = prog.alloc(2) if ng == 1 else prog.work(2 * ng)
-        prep_program_stage(prog.program, SK_MAX_FOLD, ng, cur, c, dst, _MAX_W)
+        prep_program_stage(prog.program, SK_FOLD, ng, cur, c, dst, _MAX_W, 1 if total else 0)
         cur = dst
         c = ng
         if ng == 1:
             break
     return cur
+
+
+def _nuisance_max(mut prog: EncProgram, h: Int, rows: Int, points: Int) -> Int:
+    """The largest P(pi) (stats_exact.mojo) over the grid and its refinements, one float64 host word."""
+    var cur = prog.work(2 * (points + 1))
+    prep_program_stage(prog.program, SK_NUISANCE, points + 1, h, rows, points, cur)
+    return _fold_tree(prog, cur, points + 1, False)
 
 
 def _unconditional(boschloo: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
@@ -972,33 +1080,67 @@ def _unconditional(boschloo: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises
     _scalars(dv(stat), dv(pv), result)
 
 
-def _binomtest(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
-    """scipy.stats.binomtest(k, n, p=0.5, alternative='two-sided') of one k and n: NaN outside 0 <= k <= n, n >= 1,
-    0 <= p <= 1 (SciPy 1.18's rule)."""
-    var k = q[_Q_SUCCESSES]
-    var n = q[_Q_POINTS]
-    var pr = f[_F_P]
+def _binomtest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.binomtest(k, n, p=0.5, alternative='two-sided'), elementwise over the broadcast of k, n and p: NaN
+    where they are no counts with 0 <= k <= n, n >= 1 or p is outside [0, 1] (SciPy 1.18's rule). The result's k and n
+    are the broadcast ones, integers when the answer is one valid test (SciPy's int(k)), else float64 with NaN where the
+    element is not valid."""
+    var ka = _first_array(a, q)
+    var na = _second_array(a, q)
+    var shapes: List[List[Int]] = [ka.dims.copy(), na.dims.copy(), List[Int]()]  # (p 1/2 is one value)
+    if a[_A_P] != 0:
+        shapes[2] = fn_array(a, q, _A_P, _Q_P_RANK, -1).dims.copy()
+    var rank = max(max(len(shapes[0]), len(shapes[1])), len(shapes[2]))
+    var aligned = List[List[Int]]()
+    for k in range(3):  # small-loop(the three operands)
+        aligned.append(_aligned(shapes[k], rank))
+    var shape = _broadcast(aligned, List[Bool](length=rank, fill=False),
+                           "shape mismatch: k, n and p cannot be broadcast to a single shape")
+    var count = _count(shape)
+    var prog = EncProgram(xprep_r3("work"))
+    # the caller's float64 words, two arena words each, read as binary64 words by the unit
+    var owners: List[Int] = [a[0], a[_A_SECOND]]
+    var ko = enc_input(prog, 2 * ka.count(), 0)
+    var no = enc_input(prog, 2 * na.count(), 1)
+    var po: Int
+    if a[_A_P] != 0:
+        owners.append(a[_A_P])
+        po = enc_input(prog, 2 * _count(shapes[2]), 2)
+    else:
+        var half: List[D64] = [D64_HALF]
+        po = _words(prog, half)
+    var plan = shape.copy()
+    for k in range(3):  # small-loop(the three operands' strides)
+        var strides = _src_strides(shapes[k], rank)
+        for ax in range(rank):  # small-loop(the answer's axes)
+            plan.append(0 if aligned[k][ax] == 1 else strides[ax])
+    var planw = prog.put_ints(plan)
+    var o_all = prog.alloc(8 * max(count, 1))
+    var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_F64]
+    if count > 0:
+        prep_program_stage(prog.program, SK_BINOMTEST, count, ko, no, po, rank, planw, q[_Q_ALT], o_all,
+                           o_all + 2 * count, o_all + 4 * count, o_all + 6 * count)
     var names: List[String] = [String("statistic"), String("pvalue"), String("k"), String("n")]
-    var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64, FN_I64]
+    if count == 0:
+        var none = FnResult(names^, dtypes^)
+        for o in range(4):  # small-loop(the four fields)
+            _ = none.alloc(o, shape)
+        _mint(result, none)
+        return
+    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var one = rank == 0 and not disnan(_read_d(ran.address(), o_all))
+    if one:
+        dtypes[2] = FN_I64
+        dtypes[3] = FN_I64
     var fields = FnResult(names^, dtypes^)
-    var scalar = List[Int]()
-    var f_stat = _F64P(unsafe_from_address=fields.alloc(0, scalar))
-    var f_p = _F64P(unsafe_from_address=fields.alloc(1, scalar))
-    _I64P(unsafe_from_address=fields.alloc(2, scalar))[0] = Int64(k)
-    _I64P(unsafe_from_address=fields.alloc(3, scalar))[0] = Int64(n)
-    f_stat[0] = _nan64()
-    f_p[0] = _nan64()
-    if k >= 0 and k <= n and n >= 1 and Float64(n) <= _MAX_COUNT and pr >= 0.0 and pr <= 1.0:
-        var prog = EncProgram(xprep_r3("work"))
-        var values: List[D64] = [dfrom_int(k), dfrom_int(n), dw(pr)]
-        var inw = _words(prog, values)
-        var o_stat = prog.alloc(2)
-        var o_p = prog.alloc(2)
-        prep_program_stage(prog.program, SK_BINOMTEST, 1, inw, q[_Q_ALT], o_stat, o_p)
-        var ran = fn_prog_run(fn_select_plan().route, prog, List[Int]())
-        f_stat[0] = dv(_read_d(ran.address(), o_stat))
-        f_p[0] = dv(_read_d(ran.address(), o_p))
-        _ = ran^  # read above
+    for o in range(4):  # small-loop(the four fields)
+        var at = fields.alloc(o, shape)
+        if one and o >= 2:
+            _I64P(unsafe_from_address=at)[0] = Int64(dto_int(_read_d(ran.address(), o_all + 2 * o)))
+        else:
+            _copy_words(at, ran.address(), o_all + 2 * o * count, 2 * count)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
@@ -1089,7 +1231,7 @@ def stats_ktests_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         elif operation == SK_FN_BOSCHLOO_EXACT:
             _unconditional(True, a, q, result)
         elif operation == SK_FN_BINOMTEST:
-            _binomtest(a, q, f, result)
+            _binomtest(a, q, result)
         elif operation == SK_FN_PROPORTION_CI:
             _proportion_ci(a, q, f, result)
         else:

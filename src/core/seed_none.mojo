@@ -44,7 +44,10 @@ THE TABLE: what None means, per caller group
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: successive draws from one object still advance),
-                        inspection.permutation_importance (model_selection/inspection_run.mojo)
+                        inspection.permutation_importance (model_selection/inspection_run.mojo),
+                        the statistics tests' PermutationMethod / MonteCarloMethod with rng=None
+                        (model_selection/split_member.mojo `_rs_seed`) and stats.fisher_exact's
+                        r x c tables with no method (x_prep/stats_ktests_entry.mojo)
   (a Session)           its random operations with no seed and no counter (lanes w714, w714a:  fixed, one more at
                         OpsSession.draws, autograd/session_op_admit.mojo `draw_words` /       each call: draw n's
                         `draw_key`); no call reads this module: SESSION_DRAW_SEED_HIGH        seed is 2**62 + n

@@ -81,7 +81,7 @@ per row, built across the host's workers).
 """
 from std.memory import bitcast, unsafe_memcpy
 from std.math import floor, isinf, isnan
-from core.seed_none import seed_of_none, SEED_NONE_SPLITTER
+from core.seed_none import seed_of_none, SEED_NONE_SAMPLER, SEED_NONE_SPLITTER
 from std.os import getenv
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.member_abi import (
@@ -598,9 +598,9 @@ def _rs_batch(v: SchemaValue, who: String) raises:
 
 
 def _rs_seed(v: SchemaValue, name: String, who: String) raises -> Int:
-    """`_rs_seed` (:187-205): None (seed 0) or a non-negative integer."""
+    """`_rs_seed` (:187-205): None (the sampler group's fixed seed, core/seed_none.mojo) or a non-negative integer."""
     if v.kind == SCHEMA_VALUE_NONE:
-        return 0
+        return Int(seed_of_none(SEED_NONE_SAMPLER, who))  # (lane w731a: was a 0 written here, outside the seed table)
     if v.kind != SCHEMA_VALUE_INT:
         raise Error("TypeError: " + who + ": `" + name + "` must be None or an integer seed; a " + _type_name(v)
                     + " is refused: the resamples are drawn natively from the seed's stream (a NumPy Generator or"

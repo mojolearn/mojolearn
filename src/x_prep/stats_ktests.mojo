@@ -51,20 +51,19 @@ from x_prep.stats_measures import (
 )
 from x_prep.stats_exact import (
     sx_binomtest_unit, sx_binom_ci_unit, sx_fisher_unit, sx_rxc_unit, sx_rxc_count_unit, sx_barnard_row_unit,
-    sx_boschloo_row_unit, sx_nuisance_max_unit, sx_max_fold_unit,
+    sx_boschloo_row_unit, sx_nuisance_max_unit, sx_fold_unit, _LN2,
 )
 from checks.numerics import ftz
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog, disnan,
-    dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
+    D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dsqrt, dexp, dlog,
+    disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dfrom_int, dfrom_f32, dfloor, dto_int, dmin, dmax,
 )
 from core.special_d64 import sd_expm1, sd_log1p, sd_log_expit, sd_ndtr, sd_ndtri
 from core.special_tails_eval import _dist_eval, ST_CDF, ST_CONTINUOUS
 from core.tails_d64 import _q, d_chdtrc, d_log_ndtr, D_TAIL_LESS, D_TAIL_GREATER
 
 #: The op range of these units: right after the statistics measures' (x_prep/stats_measures.mojo SM_BASE + SM_N = 468),
-#: the last kinds of the stage table: SK_BASE + SK_N = 511 is at most 512, so the device's binary stage split keeps its
-#: nine compares. One kind is left: past 512 every stage of every program pays a tenth compare.
+#: the last kinds of the stage table (its bound: x_prep/stage_split.mojo).
 comptime SK_BASE = SM_BASE + SM_N
 comptime SK_PLACE = SK_BASE + 0
 comptime SK_ABSDEV = SK_BASE + 1
@@ -101,10 +100,15 @@ comptime SK_RXC_COUNT = SK_BASE + 36
 comptime SK_BARNARD = SK_BASE + 37
 comptime SK_BOSCHLOO = SK_BASE + 38
 comptime SK_NUISANCE = SK_BASE + 39
-comptime SK_MAX_FOLD = SK_BASE + 40
+comptime SK_FOLD = SK_BASE + 40
 comptime SK_BINOMTEST = SK_BASE + 41
 comptime SK_BINOM_CI = SK_BASE + 42
-comptime SK_N = 43
+#: the three-parameter Weibull fit of anderson (lane w731a)
+comptime SK_WB_SUMS = SK_BASE + 43
+comptime SK_WB_STEP = SK_BASE + 44
+comptime SK_WB_NARROW = SK_BASE + 45
+comptime SK_WB_AD_SUM = SK_BASE + 46
+comptime SK_N = 47
 
 #: positions a segment holds (a size rule: long enough that a segment's record is a small part of its work)
 comptime SK_BLOCK = 1024
@@ -117,13 +121,23 @@ comptime SK_KS_REC = 4
 #: float64 words of one Anderson fit record
 comptime SK_AD_REC = 5
 #: the Anderson fit's state, float64 words: the location, the scale; the logistic's theta and phi, or the Gumbel's
-#: bracket of the scale; the centre and the unit of the data
+#: bracket of the scale; the centre and the unit of the data. The Weibull's: the location, log(S0 / n), the shape, the
+#: distance of the smallest value from the location, that value, the log of the largest value's distance
 comptime SK_AD_STATE = 6
 #: the families of SK_AD_SUM
 comptime AD_NORM = 0
 comptime AD_EXPON = 1
 comptime AD_LOGISTIC = 2
 comptime AD_GUMBEL = 3
+#: (its sum is SK_WB_AD_SUM)
+comptime AD_WEIBULL = 5
+#: the locations one round of the Weibull fit tries; float64 words of one of them (the smallest value's distance from it,
+#: the reciprocal shape and its bracket, the likelihood's slope there, S0) and of one of its sums' records; the critical
+#: values of its table's row
+comptime SK_WB_GRID = 64
+comptime SK_WB_PT = 6
+comptime SK_WB_REC = 6
+comptime SK_WB_LEVELS = 8
 #: SK_KS_FIN's methods
 comptime KS_EXACT = 0
 comptime KS_APPROX = 1
@@ -946,10 +960,28 @@ def sk_ad_gumbel_unit(t: Int, f: FP, q: IP):
     _put_d(f, rec + 4, s2)
 
 
+@always_inline
+def _scale_step(mean: D64, s0: D64, s1: D64, s2: D64, mut s: D64, mut lo: D64, mut hi: D64):
+    """One step to the maximum-likelihood scale s of a Gumbel law over values y >= 0 (the smallest 0), from the sums
+    s0, s1, s2 of e = exp(-y / s), y e and y^2 e: the likelihood equation g(s) = s - mean(y) + sum y e / sum e = 0 rises
+    in s (g' = 1 + the weighted variance of y / s^2) and changes sign between 0 and mean(y): one Newton step kept inside
+    the bracket [lo, hi], which the sign of g narrows (else its middle). (A Weibull's reciprocal shape at a known
+    location is that scale of the logs.)"""
+    var m1 = ddiv(s1, s0)
+    var g = dadd(dsub(s, mean), m1)
+    if dgt(g, D64_ZERO):
+        hi = s
+    else:
+        lo = s
+    var slope = dadd(D64_ONE, ddiv(dsub(ddiv(s2, s0), dmul(m1, m1)), dmul(s, s)))
+    var next_ = dsub(s, ddiv(g, slope))
+    if dlt(next_, lo) or dgt(next_, hi):  # (at the root the step is 0 and s is an end of the bracket: kept)
+        next_ = dmul(D64_HALF, dadd(lo, hi))
+    s = next_
+
+
 def sk_ad_gumbel_step_unit(t: Int, f: FP, q: IP):
-    """q = [n, nb, REC, STATE, LAST]; t = 0. The likelihood equation g(s) = s - mean(y) + sum y e / sum e = 0, which
-    rises in s (g' = 1 + the weighted variance of y / s^2) and changes sign between 0 and mean(y): one Newton step kept
-    inside the bracket, which the sign of g narrows (else its middle). LAST: no step; the location
+    """q = [n, nb, REC, STATE, LAST]; t = 0. One `_scale_step` over y = x - smallest. LAST: no step; the location
     smallest - s log(sum e / n)."""
     var s0 = D64_ZERO
     var s1 = D64_ZERO
@@ -966,17 +998,8 @@ def sk_ad_gumbel_step_unit(t: Int, f: FP, q: IP):
         return
     var lo = _get_d(f, state + 4)
     var hi = _get_d(f, state + 6)
-    var m1 = ddiv(s1, s0)
-    var g = dadd(dsub(s, _get_d(f, state + 10)), m1)
-    if dgt(g, D64_ZERO):
-        hi = s
-    else:
-        lo = s
-    var slope = dadd(D64_ONE, ddiv(dsub(ddiv(s2, s0), dmul(m1, m1)), dmul(s, s)))
-    var next_ = dsub(s, ddiv(g, slope))
-    if dlt(next_, lo) or dgt(next_, hi):  # (at the root the step is 0 and s is an end of the bracket: kept)
-        next_ = dmul(D64_HALF, dadd(lo, hi))
-    _put_d(f, state + 2, next_)
+    _scale_step(_get_d(f, state + 10), s0, s1, s2, s, lo, hi)
+    _put_d(f, state + 2, s)
     _put_d(f, state + 4, lo)
     _put_d(f, state + 6, hi)
 
@@ -1091,6 +1114,202 @@ def _ad_sum[FAMILY: Int](t: Int, f: FP, q: IP):
     _put_d(f, p(q, 3) + 2 * SK_AD_REC * t, acc)
 
 
+# THE THREE-PARAMETER WEIBULL (lane w731a; scipy.stats.anderson(dist='weibull_min'): Lockhart and Stephens 1994). The
+# likelihood of (shape m, location u, scale) is unbounded as u reaches the smallest value (m < 1), so the estimate is its
+# LOCAL maximum below that value, the solution of SciPy's two first-order conditions (`_weibull_fit_check`):
+#   shape     at a given u the logs of x - u are a Gumbel sample of the smallest value, whose scale is 1 / m: the one
+#             root of `_scale_step`'s equation over y = log(largest - u) - log(x - u)
+#   location  D(u) = (1 - 1/m) sum 1/z - n sum (e / z) / sum e = 0, z = x - u, e = (z / largest z)^m at that m: D is
+#             the slope in u of the negative log-likelihood over m, so a maximum of the likelihood is where D falls
+#             from above 0 to below it as the gap d = smallest - u grows
+# SciPy starts Nelder and Mead at the moments and refines the root; here SK_WB_GRID gaps are tried at once, each at its
+# own m: first from 2^-14 to 2^14 times mean - smallest (a location nearer the smallest value than that is one SciPy
+# refuses too; one farther is a Gumbel law to within the sums' rounding), then, a round after another, between the two
+# gaps the outermost sign change lies between. Every column takes the same rounds.
+
+
+def sk_round_even(v: D64) -> Int:
+    """numpy.around of a finite |v| < 2^52 to an integer: to the nearest, a tie to the even."""
+    var r = dto_int(dfloor(dadd(v, D64_HALF)))
+    if r % 2 != 0 and deq(dsub(dfrom_int(r), v), D64_HALF):
+        r -= 1
+    return r
+
+
+def sk_wb_sums_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, n, nb, PT, REC]; t = g nb + b. At gap g, z = x - smallest + gap, y = log(largest z) - log z and
+    e = exp(-y / s), over the block's values: the sums of e, y e, y^2 e, 1 / z, e / z and y."""
+    var n = p(q, 1)
+    var nb = p(q, 2)
+    var g = t // nb
+    var b = t - g * nb
+    var at = p(q, 0)
+    var pt = p(q, 3) + 2 * SK_WB_PT * g
+    var first = _sorted_x(f, at)
+    var gap = _get_d(f, pt)
+    var s = _get_d(f, pt + 2)
+    var top = dlog(dadd(dsub(_sorted_x(f, at + n - 1), first), gap))
+    var s0 = D64_ZERO
+    var s1 = D64_ZERO
+    var s2 = D64_ZERO
+    var s3 = D64_ZERO
+    var s4 = D64_ZERO
+    var s5 = D64_ZERO
+    for i in range(b * SK_BLOCK, min(n, (b + 1) * SK_BLOCK)):  # one block's values
+        var z = dadd(dsub(_sorted_x(f, at + i), first), gap)
+        var y = dsub(top, dlog(z))
+        var e = dexp(dneg(ddiv(y, s)))
+        var ye = dmul(y, e)
+        s0 = dadd(s0, e)
+        s1 = dadd(s1, ye)
+        s2 = dadd(s2, dmul(y, ye))
+        s3 = dadd(s3, ddiv(D64_ONE, z))
+        s4 = dadd(s4, ddiv(e, z))
+        s5 = dadd(s5, y)
+    var rec = p(q, 4) + 2 * SK_WB_REC * t
+    _put_d(f, rec, s0)
+    _put_d(f, rec + 2, s1)
+    _put_d(f, rec + 4, s2)
+    _put_d(f, rec + 6, s3)
+    _put_d(f, rec + 8, s4)
+    _put_d(f, rec + 10, s5)
+
+
+def sk_wb_step_unit(t: Int, f: FP, q: IP):
+    """q = [n, nb, PT, REC, LAST]; t = gap g. One `_scale_step` of the reciprocal shape s. LAST: no step; the point's
+    slope D and its sum of e."""
+    var nb = p(q, 1)
+    var s0 = D64_ZERO
+    var s1 = D64_ZERO
+    var s2 = D64_ZERO
+    var s3 = D64_ZERO
+    var s4 = D64_ZERO
+    var s5 = D64_ZERO
+    for b in range(nb):  # the sample's blocks
+        var rec = p(q, 3) + 2 * SK_WB_REC * (t * nb + b)
+        s0 = dadd(s0, _get_d(f, rec))
+        s1 = dadd(s1, _get_d(f, rec + 2))
+        s2 = dadd(s2, _get_d(f, rec + 4))
+        s3 = dadd(s3, _get_d(f, rec + 6))
+        s4 = dadd(s4, _get_d(f, rec + 8))
+        s5 = dadd(s5, _get_d(f, rec + 10))
+    var nn = dfrom_int(p(q, 0))
+    var pt = p(q, 2) + 2 * SK_WB_PT * t
+    var s = _get_d(f, pt + 2)
+    if p(q, 4) != 0:
+        _put_d(f, pt + 8, dsub(dmul(dsub(D64_ONE, s), s3), ddiv(dmul(nn, s4), s0)))
+        _put_d(f, pt + 10, s0)
+        return
+    var mean = ddiv(s5, nn)
+    var lo = _get_d(f, pt + 4)
+    var hi = dmin(_get_d(f, pt + 6), mean)
+    _scale_step(mean, s0, s1, s2, s, lo, hi)
+    _put_d(f, pt + 2, s)
+    _put_d(f, pt + 4, lo)
+    _put_d(f, pt + 6, hi)
+
+
+@always_inline
+def _wb_point(f: FP, pt: Int, gap: D64, s: D64):
+    """A gap to try, its reciprocal shape's first guess and the open bracket of it."""
+    _put_d(f, pt, gap)
+    _put_d(f, pt + 2, s)
+    _put_d(f, pt + 4, D64_ZERO)
+    _put_d(f, pt + 6, D64_INF)
+
+
+def sk_wb_narrow_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, n, PT, STATE, MODE, OK, TAB, CRIT]; t = 0. MODE 0: the first gaps, from the state's mean and standard
+    deviation (SK_AD_START's); the guess of the reciprocal shape is the moment estimate of a Gumbel scale over values of
+    relative spread sd / (mean - u). MODE 1: the gaps between the two about the outermost fall of D through 0; the gaps
+    stay when rounding hides it. MODE 2: the fit, into the state (SK_AD_STATE), OK (int64) = 1 when a fall was found, the
+    shape is at least 1 and the location is not the smallest value to within numpy.allclose (else SciPy refuses), and
+    CRIT, the SK_WB_LEVELS critical values: TAB's rows (int words, thousandths, reciprocal shape 0, 0.05 .. 0.5) read
+    linearly, the last row past 0.5, rounded as SciPy (to the even of the value plus a half thousandth)."""
+    var at = p(q, 0)
+    var pts = p(q, 2)
+    var state = p(q, 3)
+    var mode = p(q, 4)
+    var first = _sorted_x(f, at)
+    var cells = dfrom_int(SK_WB_GRID - 1)
+    if mode == 0:
+        var unit = dsub(_get_d(f, state), first)
+        var spread = dmul(_q(78, 100), _get_d(f, state + 2))  # sqrt 6 / pi = 0.78
+        for g in range(SK_WB_GRID):  # small-loop(the gaps)
+            var gap = dmul(unit, dexp(dmul(_LN2, dsub(ddiv(dfrom_int(28 * g), cells), dfrom_int(14)))))
+            _wb_point(f, pts + 2 * SK_WB_PT * g, gap, ddiv(spread, dadd(unit, gap)))
+        _put_d(f, state + 4, D64_ZERO)  # no fall found yet
+        return
+    var best = -1
+    var above = False
+    for g in range(SK_WB_GRID):  # small-loop(the gaps)
+        var slope = _get_d(f, pts + 2 * SK_WB_PT * g + 8)
+        if above and dle(slope, D64_ZERO):
+            best = g - 1
+        above = dgt(slope, D64_ZERO)
+    if best >= 0:
+        _put_d(f, state + 4, D64_ONE)
+    if mode == 1:
+        if best < 0:
+            return
+        var pa = pts + 2 * SK_WB_PT * best
+        var ga = _get_d(f, pa)
+        var sa = _get_d(f, pa + 2)
+        var gb = _get_d(f, pa + 2 * SK_WB_PT)
+        var sb = _get_d(f, pa + 2 * SK_WB_PT + 2)
+        for g in range(SK_WB_GRID):  # small-loop(the gaps)
+            var r = ddiv(dfrom_int(g), cells)
+            var gap = gb if g == SK_WB_GRID - 1 else dadd(ga, dmul(dsub(gb, ga), r))
+            _wb_point(f, pts + 2 * SK_WB_PT * g, gap, dadd(sa, dmul(dsub(sb, sa), r)))
+        return
+    var pt = pts + 2 * SK_WB_PT * max(best, 0)
+    var gap = _get_d(f, pt)
+    var s = _get_d(f, pt + 2)
+    var n = p(q, 1)
+    var near = dadd(_q(1, 100000000), dmul(_q(1, 100000), dabs(first)))
+    var ok = (deq(_get_d(f, state + 4), D64_ONE) and dgt(s, D64_ZERO) and dle(s, D64_ONE) and dgt(gap, near))
+    st_put64(f, p(q, 5), 1 if ok else 0)
+    _put_d(f, state, dsub(first, gap))
+    _put_d(f, state + 2, dlog(ddiv(_get_d(f, pt + 10), dfrom_int(n))))
+    _put_d(f, state + 4, ddiv(D64_ONE, s))
+    _put_d(f, state + 6, gap)
+    _put_d(f, state + 8, first)
+    _put_d(f, state + 10, dlog(dadd(dsub(_sorted_x(f, at + n - 1), first), gap)))
+    var row = 10
+    var part = D64_ZERO
+    if ok and dlt(s, D64_HALF):
+        var pos = dmul(dfrom_int(20), s)
+        row = dto_int(dfloor(pos))
+        part = dsub(pos, dfrom_int(row))
+    for k in range(SK_WB_LEVELS):  # small-loop(the table's columns)
+        var v = dfrom_int(ldi(f, p(q, 6) + row * SK_WB_LEVELS + k))
+        if row < 10:
+            v = dadd(v, dmul(dsub(dfrom_int(ldi(f, p(q, 6) + (row + 1) * SK_WB_LEVELS + k)), v), part))
+        _put_d(f, p(q, 7) + 2 * k, ddiv(dfrom_int(sk_round_even(dadd(v, D64_HALF))), dfrom_int(1000)))
+
+
+def sk_wb_ad_sum_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, n, nb, REC, STATE]; t = block. `_ad_sum` for the fitted Weibull: with a = m log((x - u) / scale),
+    F = 1 - exp(-exp(a)): the Gumbel tails at -a, their sides exchanged."""
+    var n = p(q, 1)
+    var at = p(q, 0)
+    var state = p(q, 4)
+    var base = _get_d(f, state + 2)
+    var shape = _get_d(f, state + 4)
+    var gap = _get_d(f, state + 6)
+    var first = _get_d(f, state + 8)
+    var top = _get_d(f, state + 10)
+    var acc = D64_ZERO
+    for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
+        var za = dadd(dsub(_sorted_x(f, at + i), first), gap)
+        var zb = dadd(dsub(_sorted_x(f, at + n - 1 - i), first), gap)
+        var a = dsub(dmul(shape, dsub(dlog(za), top)), base)
+        var b = dsub(dmul(shape, dsub(dlog(zb), top)), base)
+        var tails = dadd(_ad_log_tail[AD_GUMBEL, False](dneg(a)), _ad_log_tail[AD_GUMBEL, True](dneg(b)))
+        acc = dadd(acc, dmul(dfrom_int(2 * i + 1), tails))
+    _put_d(f, p(q, 3) + 2 * SK_AD_REC * t, acc)
+
+
 def sk_ad_fin_unit(t: Int, f: FP, q: IP):
     """q = [REC, nb, n, START, CRIT, SIG, m, STAT, PV]; t = 0. A^2 = -n - (the blocks' sums) / n, and the significance
     interpolated between the m critical values CRIT (ascending) and their levels SIG (float64 words, descending), held to
@@ -1193,9 +1412,17 @@ def run_sk_unit[OP: Int](t: Int, f: FP, q: IP):
         sx_boschloo_row_unit(t, f, q)
     elif OP == SK_NUISANCE:
         sx_nuisance_max_unit(t, f, q)
-    elif OP == SK_MAX_FOLD:
-        sx_max_fold_unit(t, f, q)
+    elif OP == SK_FOLD:
+        sx_fold_unit(t, f, q)
     elif OP == SK_BINOMTEST:
         sx_binomtest_unit(t, f, q)
     elif OP == SK_BINOM_CI:
         sx_binom_ci_unit(t, f, q)
+    elif OP == SK_WB_SUMS:
+        sk_wb_sums_unit(t, f, q)
+    elif OP == SK_WB_STEP:
+        sk_wb_step_unit(t, f, q)
+    elif OP == SK_WB_NARROW:
+        sk_wb_narrow_unit(t, f, q)
+    elif OP == SK_WB_AD_SUM:
+        sk_wb_ad_sum_unit(t, f, q)
