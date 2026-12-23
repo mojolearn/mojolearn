@@ -33,6 +33,7 @@ from std.math import inf, nan
 from std.memory import UnsafePointer, bitcast
 from std.testing import TestSuite
 from max.gpu.host import DeviceBuffer
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.device_route import DeviceRoute, DEVICE_CPU, DEVICE_GPU, VENDOR_CUDA, VENDOR_HIP
 from core.device_write import DEVICE_ARRAY_BIT
@@ -58,6 +59,8 @@ from training.function_rows_nn2b import fn_nn2b_route
 from training.optim_member import (
     _optim_member, Q_BIND, Q_STEP, Q_STEP_ACCUMULATED, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, OPTIM_SGD, OPTIM_LION,
     OPTIM_RADAM, OPTIM_GRAD_SCALER, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP, Q_GS_UPDATE,
+    OPTIM_ADAM, OPTIM_ADAGRAD, OPTIM_ADAFACTOR, Q_PARAMS_TO_DEVICE, Q_PARAMS_TO_HOST, Q_GRADS_TO_DEVICE,
+    Q_GRADS_TO_HOST, Q_STEP_ALL_REDUCE, Q_JOIN, Q_STATE_DICT, Q_LOAD_STATE_DICT, Q_SET_STATE, Q_GS_SCALE,
 )
 from x_fft.device.fft_device import fft_run_device
 from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_OUT_ON_DEVICE
@@ -321,12 +324,16 @@ def test_clip_on_the_device() raises:
 
 def test_the_methods_that_take_a_device_tensor() raises:
     """core/member_array_block.mojo restates the member's query words: each is the method it names."""
-    var takes: List[Int] = [Q_BIND, Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP]
-    for i in range(len(takes)):  # small-loop(seven methods; step_device over a model alone, lane w605)
+    var takes: List[Int] = [Q_BIND, Q_STEP, Q_STEP_ACCUMULATED, Q_ZERO_GRAD, Q_PARAMS_TO_DEVICE, Q_PARAMS_TO_HOST,
+                            Q_GRADS_TO_DEVICE, Q_GRADS_TO_HOST, Q_STEP_DEVICE, Q_ADD_PARAM_GROUP, Q_STEP_ALL_REDUCE,
+                            Q_JOIN, Q_GS_UNSCALE, Q_GS_STEP]
+    for i in range(len(takes)):  # small-loop(the fourteen methods whose arrays are parameters or gradients)
         require(member_array_device_method(MEMBER_FAMILY_NN_OPTIM, takes[i]), "query " + String(takes[i])
             + " does not take a device tensor")
-    require(not member_array_device_method(MEMBER_FAMILY_NN_OPTIM, Q_STEP_ACCUMULATED),
-            "step_accumulated takes a device tensor")
+    var refuses: List[Int] = [Q_STATE_DICT, Q_LOAD_STATE_DICT, Q_SET_STATE, Q_GS_SCALE, 200]
+    for i in range(len(refuses)):  # small-loop(five methods)
+        require(not member_array_device_method(MEMBER_FAMILY_NN_OPTIM, refuses[i]), "query " + String(refuses[i])
+            + " takes a device tensor")
 
 
 def _admit(state: Int, query: Int, records: List[Int], n: Int) raises:
@@ -564,6 +571,318 @@ def test_grad_scaler_over_device_tensors() raises:
         off.call(off.scaler, Q_GS_STEP, 0, 4, True)
         off.holds([1.5, 0.0, 3.75], [1.0, -2.0, 0.5], "a disabled scaler")
         off.close()
+
+
+# ---- lane w703c: the other methods, by the update rules of torch/optim (each answer worked by hand)
+
+
+struct _Tensor(Copyable, Movable):
+    """One float32 array of a call: a host array, or a device tensor by its record."""
+    var address: Int
+    var word: Int
+    var shape: List[Int64]
+
+    def __init__(out self, address: Int, word: Int, var shape: List[Int64]):
+        self.address = address
+        self.word = word
+        self.shape = shape^
+
+
+def _host_tensor(values: List[Float32], shape: List[Int]) -> _Tensor:
+    var extents = List[Int64]()
+    for axis in range(len(shape)):  # small-loop(the array's axes)
+        extents.append(Int64(shape[axis]))
+    return _Tensor(Int(values.unsafe_ptr()), MEMBER_F32 | 512, extents^)  # (512: MOJOLEARN_ARRAY_INOUT)
+
+
+def _lent_tensor(record: List[Int64], shape: List[Int]) -> _Tensor:
+    var extents = List[Int64]()
+    for axis in range(len(shape)):  # small-loop(the array's axes)
+        extents.append(Int64(shape[axis]))
+    return _Tensor(Int(record.unsafe_ptr()), MEMBER_F32 | DEVICE_ARRAY_BIT, extents^)
+
+
+def _give(state: Int, query: Int, given: List[_Tensor], nones: Int) raises:
+    """`query` of the NN_OPTIM member over the arrays `given`, its `nones` finals None."""
+    var count = len(given)
+    var at = List[Int](capacity=count)
+    var ranks = List[Int64](capacity=count)
+    var shapes = List[Int](capacity=count)
+    var dtypes = List[Int64](capacity=count)
+    for i in range(count):  # small-loop(the call's few arrays)
+        at.append(given[i].address)
+        ranks.append(Int64(len(given[i].shape)))
+        shapes.append(Int(given[i].shape.unsafe_ptr()))
+        dtypes.append(Int64(given[i].word))
+    var finals = List[SchemaValue]()
+    for _ in range(nones):  # small-loop(one or two values)
+        finals.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    var call = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU), state)
+    call.flags = MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN
+    call.block = query
+    call.values = Int(finals.unsafe_ptr())
+    call.value_count = len(finals)
+    call.arrays = Int(at.unsafe_ptr())
+    call.array_count = count
+    call.array_ranks = Int(ranks.unsafe_ptr())
+    call.array_shapes = Int(shapes.unsafe_ptr())
+    call.array_dtypes = Int(dtypes.unsafe_ptr())
+    _ = _optim_member(MEMBER_OP_PREDICT, Int(UnsafePointer(to=call)))
+    _ = call.state  # the call and its lists, named after the member read them (AGENTS.md part 6)
+    _ = finals^
+    _ = at^
+    _ = ranks^
+    _ = shapes^
+    _ = dtypes^
+    _ = len(given)
+
+
+def _free_state(state: Int) raises:
+    var done = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU), state)
+    _ = _optim_member(MEMBER_OP_FREE, Int(UnsafePointer(to=done)))
+    _ = done.state
+
+
+def _sgd(accumulation: Float64) raises -> Int:
+    # SGD(lr=0.5): [kind, lr, momentum, dampening, weight_decay, nesterov, accumulation, maximize, resident None (-1), ...]
+    var words: List[Float64] = [Float64(OPTIM_SGD), 0.5, 0.0, 0.0, 0.0, 0.0, accumulation, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0,
+                                0.0]
+    return _made(words^)
+
+
+def test_combined_device_gradients() raises:
+    """p = (1, 2, 3). step_accumulated of g0 = (1, -2, 4) and g1 = (3, 2, -2) under SGD(lr=0.5): the sum (4, 0, 2), p =
+    (-1, 2, 2). step_all_reduce of the two as replicas: the mean (2, 0, 1), p = (0, 2, 2.5); under Lion(lr=0.25) the
+    first step moves by 0.25 against the mean's sign: (0.75, 2, 2.75). The gradients keep their words. A host replica
+    beside a device one is refused."""
+    comptime if _TENSORS:
+        var ctx = sequence_ctx()
+        var three: List[Int] = [3]
+        var p0: List[Float32] = [1.0, 2.0, 3.0]
+        var a0: List[Float32] = [1.0, -2.0, 4.0]
+        var b0: List[Float32] = [3.0, 2.0, -2.0]
+        var a = upload[DType.float32](ctx, a0)
+        var b = upload[DType.float32](ctx, b0)
+        var ra = _record(Int(a.unsafe_ptr()), MEMBER_F32, 4, three)
+        var rb = _record(Int(b.unsafe_ptr()), MEMBER_F32, 4, three)
+        var lion: List[Float64] = [Float64(OPTIM_LION), 0.25, 0.9, 0.99, 0.0]
+        var states: List[Int] = [_sgd(2.0), _sgd(1.0), _made(lion^)]
+        var queries: List[Int] = [Q_STEP_ACCUMULATED, Q_STEP_ALL_REDUCE, Q_STEP_ALL_REDUCE]
+        var want: List[Float32] = [-1.0, 2.0, 2.0, 0.0, 2.0, 2.5, 0.75, 2.0, 2.75]
+        for k in range(3):  # small-loop(three optimizers)
+            var p = upload[DType.float32](ctx, p0)
+            var rp = _record(Int(p.unsafe_ptr()), MEMBER_F32, 4, three)
+            var held: List[_Tensor] = [_lent_tensor(rp, three)]
+            var block: List[_Tensor] = [_lent_tensor(rp, three), _lent_tensor(ra, three), _lent_tensor(rb, three)]
+            _give(states[k], Q_BIND, held, 1)
+            _give(states[k], queries[k], block, 2)
+            var got = _words[DType.float32](p, 3)
+            for i in range(3):  # small-loop(three words)
+                require(got[i] == want[3 * k + i], "combined device gradients, case " + String(k) + ": p[" + String(i)
+                    + "] is " + String(got[i]) + ", not " + String(want[3 * k + i]))
+            if k == 1:
+                var mixed: List[_Tensor] = [_lent_tensor(rp, three), _lent_tensor(ra, three), _host_tensor(b0, three)]
+                var said = String("")
+                try:
+                    _give(states[k], Q_STEP_ALL_REDUCE, mixed, 2)
+                except e:
+                    said = String(e)
+                require(said.find("all on the device or all on the host") >= 0, "a mixed all-reduce said: " + said)
+            _free_state(states[k])
+            _ = p^  # named after the reads (AGENTS.md part 6)
+            _ = len(rp)
+        var kept_a = _words[DType.float32](a, 3)
+        var kept_b = _words[DType.float32](b, 3)
+        for i in range(3):  # small-loop(three words)
+            require(kept_a[i] == a0[i] and kept_b[i] == b0[i], "a combined gradient was written")
+        _ = a^
+        _ = b^
+        _ = len(ra)
+        _ = len(rb)
+        _ = len(b0)
+
+
+def test_the_optimizers_own_copies_of_device_tensors() raises:
+    """SGD(lr=0.5), p = (1, 2): params_to_device; step_device of the device gradient (2, -2): (0, 3), the caller's tensor
+    still (1, 2); grads_to_device((-1, 2)) and step_device(): (0.5, 2); grads_to_host gives that gradient back;
+    params_to_host writes the caller's tensor. The same with the parameters a host array and the gradients on the
+    device."""
+    comptime if _TENSORS:
+        var ctx = sequence_ctx()
+        var two: List[Int] = [2]
+        var p0: List[Float32] = [1.0, 2.0]
+        var g0: List[Float32] = [2.0, -2.0]
+        var g1: List[Float32] = [-1.0, 2.0]
+        for host in range(2):  # small-loop(the parameters on the device, then on the host)
+            var mine = p0.copy()
+            var p = upload[DType.float32](ctx, p0)
+            var g = upload[DType.float32](ctx, g0)
+            var h = upload[DType.float32](ctx, g1)
+            var back = upload[DType.float32](ctx, p0)
+            var rp = _record(Int(p.unsafe_ptr()), MEMBER_F32, 4, two)
+            var rg = _record(Int(g.unsafe_ptr()), MEMBER_F32, 4, two)
+            var rh = _record(Int(h.unsafe_ptr()), MEMBER_F32, 4, two)
+            var rb = _record(Int(back.unsafe_ptr()), MEMBER_F32, 4, two)
+            var param = _lent_tensor(rp, two) if host == 0 else _host_tensor(mine, two)
+            var state = _sgd(1.0)
+            var held: List[_Tensor] = [param.copy()]
+            var both: List[_Tensor] = [param.copy(), _lent_tensor(rg, two)]
+            var next: List[_Tensor] = [_lent_tensor(rh, two)]
+            var kept: List[_Tensor] = [_lent_tensor(rb, two)]
+            _give(state, Q_BIND, held, 1)
+            _give(state, Q_PARAMS_TO_DEVICE, held, 0)
+            _give(state, Q_STEP_DEVICE, both, 1)
+            var still = _words[DType.float32](p, 2) if host == 0 else mine.copy()
+            require(still[0] == 1.0 and still[1] == 2.0, "step_device wrote the caller's parameters")
+            _give(state, Q_GRADS_TO_DEVICE, next, 0)
+            _give(state, Q_STEP_DEVICE, held, 1)
+            _give(state, Q_GRADS_TO_HOST, kept, 0)
+            var gradient = _words[DType.float32](back, 2)
+            require(gradient[0] == -1.0 and gradient[1] == 2.0, "grads_to_host gave another gradient")
+            _give(state, Q_PARAMS_TO_HOST, held, 0)
+            var got = _words[DType.float32](p, 2) if host == 0 else mine.copy()
+            require(got[0] == 0.5 and got[1] == 2.0, "the optimizer's own copies came back as " + String(got[0]) + ", "
+                + String(got[1]))
+            _free_state(state)
+            _ = p^  # named after the reads (AGENTS.md part 6)
+            _ = g^
+            _ = h^
+            _ = back^
+            _ = len(rp)
+            _ = len(rg)
+            _ = len(rh)
+            _ = len(rb)
+            _ = len(mine)
+
+
+def test_adafactor_factors_in_either_memory() raises:
+    """Adafactor(lr=0.25) over a 2 x 2 (torch/optim/_adafactor.py), each step from p = 2 everywhere: step 1 with g = 2 I
+    makes both factors 2 (the estimate 2 x 2 / 2 = 2, the update sqrt(2) on the diagonal, p = 2 - 0.5 sqrt(2) =
+    1.2928932 there); step 2 with g = I: the factors 2 - 1.5 x 2^-0.8 = 1.13847623, p = 2 - 0.5 / sqrt(1.13847623) =
+    1.5313938. The two steps in host arrays, on the device, and one in each order: one state wherever a step runs."""
+    var square: List[Int] = [2, 2]
+    var p0: List[Float32] = [2.0, 2.0, 2.0, 2.0]
+    var gs: List[List[Float32]] = [[2.0, 0.0, 0.0, 2.0], [1.0, 0.0, 0.0, 1.0]]
+    var want: List[Float32] = [1.2928932, 1.5313938]
+    for order in range(4 if _TENSORS else 1):  # small-loop(bit k of `order`: step k on the device)
+        # [kind, lr, beta2_decay, eps0, eps0 given, eps1, d, weight_decay, maximize]
+        var words: List[Float64] = [Float64(OPTIM_ADAFACTOR), 0.25, -0.8, 0.0, 0.0, 1e-3, 1.0, 0.0, 0.0]
+        var state = _made(words^)
+        var shape_of = p0.copy()
+        var held: List[_Tensor] = [_host_tensor(shape_of, square)]
+        _give(state, Q_BIND, held, 1)
+        for step in range(2):  # small-loop(two steps)
+            var got = p0.copy()
+            if ((order >> step) & 1) == 0:
+                var block: List[_Tensor] = [_host_tensor(got, square), _host_tensor(gs[step], square)]
+                _give(state, Q_STEP, block, 1)
+            else:
+                var ctx = sequence_ctx()
+                var p = upload[DType.float32](ctx, p0)
+                var g = upload[DType.float32](ctx, gs[step])
+                var rp = _record(Int(p.unsafe_ptr()), MEMBER_F32, 4, square)
+                var rg = _record(Int(g.unsafe_ptr()), MEMBER_F32, 4, square)
+                var block: List[_Tensor] = [_lent_tensor(rp, square), _lent_tensor(rg, square)]
+                _give(state, Q_STEP, block, 1)
+                got = _words[DType.float32](p, 4)
+                _ = p^  # named after the reads (AGENTS.md part 6)
+                _ = g^
+                _ = len(rp)
+                _ = len(rg)
+            require(abs(got[0] - want[step]) < Float32(2e-6) and abs(got[3] - want[step]) < Float32(2e-6)
+                    and got[1] == 2.0 and got[2] == 2.0, "Adafactor, order " + String(order) + ", step " + String(step + 1)
+                    + ": p is " + String(got[0]) + ", " + String(got[1]) + ", " + String(got[2]) + ", " + String(got[3]))
+        _free_state(state)
+        _ = len(shape_of)
+    _ = len(gs)
+
+
+def test_a_parameter_that_becomes_nan() raises:
+    """Adagrad(lr=0.5), p = (2, 1), g = (4, inf): the sums (16, inf), p = (2 - 0.5 x 4 / 4, 1 - 0.5 inf / inf) = (1.5, NaN),
+    the NaN the one NaN word of an `identical` library: over host arrays on every column, over device tensors where one is
+    taken."""
+    var two: List[Int] = [2]
+    var p0: List[Float32] = [2.0, 1.0]
+    var g0: List[Float32] = [4.0, inf[DType.float32]()]
+    for device in range(2 if _TENSORS else 1):  # small-loop(host arrays, then device tensors)
+        # [kind, lr, lr_decay, weight_decay, initial_accumulator_value, eps]
+        var words: List[Float64] = [Float64(OPTIM_ADAGRAD), 0.5, 0.0, 0.0, 0.0, 1e-10]
+        var state = _made(words^)
+        var got = p0.copy()
+        if device == 0:
+            var held: List[_Tensor] = [_host_tensor(got, two)]
+            var block: List[_Tensor] = [_host_tensor(got, two), _host_tensor(g0, two)]
+            _give(state, Q_BIND, held, 1)
+            _give(state, Q_STEP, block, 1)
+        else:
+            var ctx = sequence_ctx()
+            var p = upload[DType.float32](ctx, p0)
+            var g = upload[DType.float32](ctx, g0)
+            var rp = _record(Int(p.unsafe_ptr()), MEMBER_F32, 4, two)
+            var rg = _record(Int(g.unsafe_ptr()), MEMBER_F32, 4, two)
+            var held: List[_Tensor] = [_lent_tensor(rp, two)]
+            var block: List[_Tensor] = [_lent_tensor(rp, two), _lent_tensor(rg, two)]
+            _give(state, Q_BIND, held, 1)
+            _give(state, Q_STEP, block, 1)
+            got = _words[DType.float32](p, 2)
+            _ = p^  # named after the reads (AGENTS.md part 6)
+            _ = g^
+            _ = len(rp)
+            _ = len(rg)
+        var w = bitcast[DType.uint32](got[1])
+        require(got[0] == 1.5 and _nan32(w), "Adagrad on an infinite gradient: p is " + String(got[0]) + " and the word "
+            + hex(Int(w)))
+        _free_state(state)
+    _ = len(g0)
+
+
+def test_amsgrad_on_the_device() raises:
+    """A `fast` GPU library's Adam(amsgrad=True) (torch/optim/adam.py), lr 0.5, betas (0, 0.5), eps 0, two one-value
+    tensors p = 1, 2 and g = 4, 8, then 1, 2 (the update is the same for both: it does not see the gradient's scale). Step
+    1: v = 8, the denominator sqrt(8 / 0.5) = 4: 0.5 off. Step 2: v = 4.5 under the kept maximum 8, the denominator
+    sqrt(8 / 0.75) = 3.2659863: 0.1530931 off (without the maximum 0.2041241). On the caller's tensors, and on the
+    optimizer's own copies after params_to_device."""
+    comptime if _TENSORS and GLOBAL_NUMERIC_MODE != NUMERIC_IDENTICAL:
+        var ctx = sequence_ctx()
+        var one: List[Int] = [1]
+        for own in range(2):  # small-loop(the caller's tensors, then the optimizer's copies)
+            # Adam: [kind, lr, beta1, beta2, eps, weight_decay, accumulation, maximize, resident None (-1), .., [14] amsgrad]
+            var words: List[Float64] = [Float64(OPTIM_ADAM), 0.5, 0.0, 0.5, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0,
+                                        0.0, 1.0]
+            var state = _made(words^)
+            var p = upload[DType.float32](ctx, List[Float32](length=1, fill=Float32(1.0)))
+            var q = upload[DType.float32](ctx, List[Float32](length=1, fill=Float32(2.0)))
+            var g = upload[DType.float32](ctx, List[Float32](length=1, fill=Float32(4.0)))
+            var h = upload[DType.float32](ctx, List[Float32](length=1, fill=Float32(8.0)))
+            var rp = _record(Int(p.unsafe_ptr()), MEMBER_F32, 4, one)
+            var rq = _record(Int(q.unsafe_ptr()), MEMBER_F32, 4, one)
+            var rg = _record(Int(g.unsafe_ptr()), MEMBER_F32, 4, one)
+            var rh = _record(Int(h.unsafe_ptr()), MEMBER_F32, 4, one)
+            var held: List[_Tensor] = [_lent_tensor(rp, one), _lent_tensor(rq, one)]
+            var block: List[_Tensor] = [_lent_tensor(rp, one), _lent_tensor(rq, one), _lent_tensor(rg, one),
+                                        _lent_tensor(rh, one)]
+            _give(state, Q_BIND, held, 1)
+            if own == 1:
+                _give(state, Q_PARAMS_TO_DEVICE, held, 0)
+            _give(state, Q_STEP, block, 1)
+            upload_into[DType.float32](ctx, g, List[Float32](length=1, fill=Float32(1.0)))
+            upload_into[DType.float32](ctx, h, List[Float32](length=1, fill=Float32(2.0)))
+            _give(state, Q_STEP, block, 1)
+            if own == 1:
+                _give(state, Q_PARAMS_TO_HOST, held, 0)
+            var x = _words[DType.float32](p, 1)[0]
+            var y = _words[DType.float32](q, 1)[0]
+            require(abs(x - Float32(0.3469069)) < Float32(1e-6) and abs(y - Float32(1.3469069)) < Float32(1e-6),
+                    "amsgrad after two steps is " + String(x) + ", " + String(y))
+            _free_state(state)
+            _ = p^  # named after the reads (AGENTS.md part 6)
+            _ = q^
+            _ = g^
+            _ = h^
+            _ = len(rp)
+            _ = len(rq)
+            _ = len(rg)
+            _ = len(rh)
 
 
 def main() raises:
