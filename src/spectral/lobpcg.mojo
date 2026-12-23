@@ -27,9 +27,16 @@ eigenvectors side by side.
 THE START: hashed uniform rows centred on 0, and, for the normalized Laplacian, D^(1/2) 1 as the last one, its exact null
 vector (scikit-learn sets the first column of X to `dd` for the same reason).
 
-THE STOPPING TEST: every wanted row's residual norm at most `tolerance` (SciPy's absolute test), or at most
-LOBPCG_ATTAIN times the largest Rayleigh quotient met, below which a float32 residual is rounding; at most
-LOBPCG_MAX_ITERATIONS (scikit-learn's maxiter). SciPy tests the guard vector too; it converges last and is not returned.
+THE STOPPING TEST is SciPy's: the residual norm of EVERY row of the block, the guard row too, at most `tolerance`
+(absolute). The guard is not returned, but while it still moves the block may hold a wrong pair: a wanted row can sit at
+an eigenvector further in (its residual is small there) until the direction it missed grows out of the guard. SciPy
+remembers a row that passed once and leaves it out of the next residuals and directions; here all rows must pass at one
+iteration, which is no weaker. A norm at most LOBPCG_ATTAIN times the largest Rayleigh quotient met passes too: below it
+a float32 residual is rounding. At most LOBPCG_MAX_ITERATIONS (scikit-learn's maxiter).
+
+THE TOLERANCE of eigen_tol='auto' is the 1e-5 of the Lanczos route, not SciPy's n * sqrt(eps): in float32 that is 0.35
+at a thousand rows, and in float64 it is looser than 1e-5 from 672 rows on, so an unset tolerance here is the tighter of
+the two wherever the size matters.
 
 State: none. The iterations are serial by nature (each is made from the one before); each operation is parallel.
 """
@@ -51,7 +58,8 @@ comptime LOB_T = 8
 comptime LOB_B = 9
 comptime LOB_C = 10
 comptime LOB_D = 11  # n: D^(1/2) 1 of the normalized Laplacian (unread for the plain one)
-comptime LOB_BUFFERS = 12
+comptime LOB_R = 12  # 2 q: the stopping test's words (`LOB_CELL_STOP`)
+comptime LOB_BUFFERS = 13
 
 #: The element cells (`lobpcg_cell`).
 comptime LOB_CELL_GRAM = 0
@@ -62,10 +70,17 @@ comptime LOB_CELL_COEF_P = 4
 comptime LOB_CELL_RESIDUAL = 5
 comptime LOB_CELL_START = 6
 comptime LOB_CELL_START_NULL = 7  # LOB_CELL_START with D^(1/2) 1 as the last row
+comptime LOB_CELL_STOP = 8
 
-#: A direction of the scaled basis is dropped at this eigenvalue: dividing by its root multiplies float32's rounding
-#: (6e-8) by at most 100.
-comptime LOBPCG_CUT = Float32(1e-4)
+#: WHICH DIRECTIONS OF THE BASIS THE RAYLEIGH-RITZ STEP KEEPS: those whose eigenvalue s of the unit-diagonal Gram matrix
+#: is above this. SciPy's lobpcg meets a dependent basis as a Cholesky factor that fails, and restarts without the
+#: directions P; here the dependent combination alone is left out. The value is sqrt(eps), eps = 2^-23 of float32,
+#: from the two errors a cut c trades: a kept direction is divided by sqrt(s), so the rounding eps of the Gram matrix
+#: reaches the small eigenproblem as eps / s, at most eps / c; a dropped one takes at most c (of the unit-length rows,
+#: squared) out of the span. eps / c + c is least at c = sqrt(eps). It needs no size: the diagonal is 1, so the
+#: eigenvalues average 1 whatever n, k and the graph's scale. (SciPy's own default tolerance, n * sqrt(eps), bounds a
+#: residual, not a rank, and is no rule here: it passes 1, which drops everything, at 2897 rows.)
+comptime LOBPCG_CUT = Float32(3.4526698300124393e-04)
 #: 2 ** -21: eight roundings of the operator's norm.
 comptime LOBPCG_ATTAIN = Float32(4.76837158203125e-07)
 comptime LOBPCG_MAX_ITERATIONS = 2000
@@ -99,7 +114,8 @@ def lobpcg_cell[CELL: Int](a: LobPtr, b: LobPtr, c: LobPtr, at: Int, q: Int, m: 
       COEF_X    m x q: a = T Y; row i the coefficients of the i-th of the top m Ritz vectors
       COEF_P    m x q: the same with the X part of the basis (its last m entries) left out
       RESIDUAL  m x n: a = A X, b = X, c = the m Ritz values; A x - theta x
-      START     m x n: the hashed start; START_NULL: its last row a = D^(1/2) 1."""
+      START     m x n: the hashed start; START_NULL: its last row a = D^(1/2) 1
+      STOP      2 q: a = G, b = H; diag(G), then diag(H)."""
     comptime if CELL == LOB_CELL_GRAM or CELL == LOB_CELL_BASIS or CELL == LOB_CELL_PROJECT:
         var i = at // q
         var j = at - i * q
@@ -134,6 +150,8 @@ def lobpcg_cell[CELL: Int](a: LobPtr, b: LobPtr, c: LobPtr, at: Int, q: Int, m: 
             if j >= 2 * m:
                 return Float32(0)
         return a.unsafe_load(j * q + (q - m + i))
+    elif CELL == LOB_CELL_STOP:
+        return a.unsafe_load(at * (q + 1)) if at < q else b.unsafe_load((at - q) * (q + 1))
     elif CELL == LOB_CELL_RESIDUAL:
         return ftz(identical_mul_add(-c.unsafe_load(at // n), b.unsafe_load(at), a.unsafe_load(at)))
     else:
@@ -148,7 +166,8 @@ trait LobpcgOps:
     in rows of its width. Operations run in the order they are asked for."""
 
     def product(mut self, dst: Int, dst_row: Int, a: Int, b: Int, m: Int, n: Int, k: Int, op: Int) raises:
-        """dst[dst_row ..] = op(a) op(b), m x n over k terms (gemm/contract.mojo); dst is neither a nor b."""
+        """dst[dst_row ..] = op(a) op(b), m x n over k terms (gemm/contract.mojo); dst is neither a nor b, and dst_row
+        is 0, or 2 m with dst LOB_S_NEXT (its X rows)."""
         ...
 
     def apply(mut self, row: Int, count: Int) raises:
@@ -168,8 +187,9 @@ trait LobpcgOps:
         """The next S and A S become the current ones."""
         ...
 
-    def small(mut self, q: Int) raises -> List[Float32]:
-        """The q x q G, then the q x q H, read back."""
+    def stop(mut self, mut words: List[Float32]) raises:
+        """LOB_R read back into `words` (2 q, the caller's): the one read of an iteration. An eigensolve asked for since
+        the last one that did not converge raises here at the latest."""
         ...
 
     def values(mut self, q: Int) raises -> List[Float32]:
@@ -187,7 +207,7 @@ def lobpcg_largest[O: LobpcgOps](mut ops: O, n: Int, k: Int, tolerance: Float32,
                                  mut eigenvalues: List[Float32]) raises -> LanczosStatus:
     """The k largest algebraic eigenpairs (module note) for n >= 5 k + 1 rows. S and A S hold zeros on entry. On return
     the eigenvectors are the last k rows of S (3 (k + 1) x n), ascending, orthonormal; `eigenvalues` their values. The
-    status says how the solve ended: its residual is the largest wanted one, `restarts` 0."""
+    status says how the solve ended: its residual is the block's largest (the guard's included), `restarts` 0."""
     var m = k + 1
     var q = 3 * m
     var x_at = 2 * m * n
@@ -199,18 +219,20 @@ def lobpcg_largest[O: LobpcgOps](mut ops: O, n: Int, k: Int, tolerance: Float32,
     var status = LanczosStatus.empty()
     var largest = Float32(0)
     var before = List[Float32](length=q, fill=Float32(0))  # diag(G) of the pass that made the H read now
+    var small = List[Float32](length=2 * q, fill=Float32(0))  # diag(G), diag(H): `stop`'s words
     var step = 0
     while True:  # driver-loop: over the iterations, each made from the one before
         ops.product(LOB_G, 0, LOB_S, LOB_S, q, q, n, OP_NT)
         if step > 0:
-            var small = ops.small(q)
+            ops.cells[LOB_CELL_STOP](LOB_R, 0, 2 * q, LOB_G, 0, LOB_H, 0, LOB_H, 0, q, m, n, seed)
+            ops.stop(small)
             for i in range(q):  # small-loop(3 (k + 1) Rayleigh quotients of the pass before)
                 if before[i] > Float32(0):
-                    largest = max(largest, abs(small[q * q + i * q + i] / before[i]))
-                before[i] = small[i * q + i]
+                    largest = max(largest, abs(small[q + i] / before[i]))
+                before[i] = small[i]
             var worst = Float32(0)
-            for r in range(m - k, m):  # small-loop(the k wanted residuals)
-                var square = small[(m + r) * q + (m + r)]
+            for r in range(m, 2 * m):  # small-loop(the block's k + 1 residuals)
+                var square = small[r]
                 if not isfinite(square):
                     raise Error("ValueError: eigen_solver='lobpcg': the iteration left float32's range")
                 worst = max(worst, square)

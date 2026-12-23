@@ -8,8 +8,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
 from spectral.lobpcg import (
-    LobpcgOps, LobPtr, lobpcg_cell, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_G, LOB_H, LOB_W, LOB_U, LOB_T, LOB_B,
-    LOB_C, LOB_D, LOB_BUFFERS,
+    LobpcgOps, LobPtr, lobpcg_cell, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_W, LOB_D, LOB_R, LOB_BUFFERS,
 )
 from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES
 from x_decomp.cells import F32Ptr
@@ -67,7 +66,7 @@ struct LobpcgHostOps(LobpcgOps):
             if b == LOB_D:
                 self.buffers.append(diag.copy())
             else:
-                var width = n if b <= LOB_AS_NEXT else (1 if b == LOB_W else q)
+                var width = n if b <= LOB_AS_NEXT else (1 if b == LOB_W else (2 if b == LOB_R else q))
                 self.buffers.append(List[Float32](length=q * width, fill=Float32(0)))
 
     def _at(mut self, b: Int, offset: Int = 0) -> Int:
@@ -120,10 +119,9 @@ struct LobpcgHostOps(LobpcgOps):
         self.buffers.swap_elements(LOB_S, LOB_S_NEXT)
         self.buffers.swap_elements(LOB_AS, LOB_AS_NEXT)
 
-    def small(mut self, q: Int) raises -> List[Float32]:
-        var out = self.buffers[LOB_G].copy()
-        out.extend(self.buffers[LOB_H].copy())
-        return out^
+    def stop(mut self, mut words: List[Float32]) raises:
+        for i in range(len(words)):  # small-loop(the stopping test's 2 q words)
+            words[i] = self.buffers[LOB_R][i]
 
     def values(mut self, q: Int) raises -> List[Float32]:
         return self.buffers[LOB_W].copy()

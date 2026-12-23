@@ -2,12 +2,18 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The device column of LOBPCG (spectral/lobpcg.mojo `LobpcgOps`): every vector stays on the device for the whole solve;
 one launch an element step, one a matrix-vector product (the Lanczos' kernels, in its order), the matrix products and the
-dense eigensolver its own entries. Read back once an iteration: the two small Gram matrices, for the stopping test.
+dense eigensolver its own entries.
 
-LIFETIMES: the buffers are the struct's, so every address and view a queued launch reads outlives it; the caller drains
-the queue before it lets the struct go (`lobpcg_eigenpairs_device` does)."""
+HOST READS. One small read an iteration (`stop`: 2 q words, q = 3 (k + 1)), at one wait, for the stopping test. The two
+small eigensolves of an iteration are only enqueued up to XD_EIGH_ONE_BLOCK_N (k <= 9) and their status words land at
+that same wait; above it `DevExec.eigh_into` waits for its own convergence test. (The pooled Lanczos restart waits three
+times: its Ritz solve, its alpha and beta words, its residual.)
+
+LIFETIMES. The struct owns every buffer, view, status word and staging buffer its launches read, and a handle on each of
+the operator's three buffers. An operand handed to an entry is a counted handle on one of those, never a view made for
+the call, so nothing a queued launch reads is let go before the caller's last wait (`lobpcg_eigenpairs_device`)."""
 from max.gpu import block_dim, block_idx, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 from spectral.checks.device_io import download_f32
@@ -17,13 +23,11 @@ from spectral.impl.sparse.solver.detail.lanczos import (
 )
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from spectral.lobpcg import (
-    LobpcgOps, LobPtr, lobpcg_cell, lobpcg_largest, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_G, LOB_H, LOB_W, LOB_D,
-    LOB_BUFFERS,
+    LobpcgOps, LobPtr, lobpcg_cell, lobpcg_largest, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_W, LOB_D,
+    LOB_R, LOB_BUFFERS,
 )
 from spectral.spmv_order import IDN_SPMV_LANES
-from x_decomp.device import DevExec
-
-comptime _I32 = MutPointer[Int32, MutAnyOrigin]
+from x_decomp.device import DevExec, XD_EIGH_ONE_BLOCK_N
 
 
 def lobpcg_cell_kernel[CELL: Int](dst: LobPtr, a: LobPtr, b: LobPtr, c: LobPtr, count: Int64, q: Int32, m: Int32,
@@ -38,68 +42,93 @@ def lobpcg_cell_kernel[CELL: Int](dst: LobPtr, a: LobPtr, b: LobPtr, c: LobPtr, 
 struct LobpcgDeviceOps(LobpcgOps):
     var ctx: DeviceContext
     var n: Int
-    var q: Int
-    var indptr: Int
-    var cols: Int
-    var vals: Int
+    # the operator's CSR (handles on the caller's buffers)
+    var indptr: DeviceBuffer[DType.int32]
+    var cols: DeviceBuffer[DType.int32]
+    var vals: DeviceBuffer[DType.float32]
     var f: List[DeviceBuffer[DType.float32]]
+    #: the X rows (row 2 m on) of the current S and of the next one: `advance` swaps them with the buffers they view
+    var x_rows: List[DeviceBuffer[DType.float32]]
     var ws: DeviceBuffer[DType.float32]
+    var staged: HostBuffer[DType.float32]  # `stop`'s words
+    # the enqueued eigensolves since the last wait: their status words and the staging word each is copied to
+    var eigh_status: List[DeviceBuffer[DType.int32]]
+    var eigh_staged: List[HostBuffer[DType.int32]]
 
-    def __init__(out self, ctx: DeviceContext, mut A: DeviceCoo, k: Int) raises:
+    def __init__(out self, ctx: DeviceContext, mut A: DeviceCoo, k: Int, diag: DeviceBuffer[DType.float32]) raises:
+        """`diag`: D^(1/2) 1 of the normalized Laplacian (LOB_D; unread for the plain one)."""
         var m = k + 1
         var q = 3 * m
         var n = A.n
+        var made = List[DeviceBuffer[DType.float32]]()
+        for b in range(LOB_BUFFERS):  # driver-loop: over the solve's buffers
+            if b == LOB_D:
+                made.append(diag.copy())
+                continue
+            var words = q * n if b <= LOB_AS_NEXT else (q if b == LOB_W else (2 * q if b == LOB_R else q * q))
+            var one = ctx.enqueue_create_buffer[DType.float32](words)
+            if b == LOB_S or b == LOB_AS:
+                enqueue_fill(ctx, one, Float32(0))
+            made.append(one^)
+        var rows = List[DeviceBuffer[DType.float32]]()
+        rows.append(made[LOB_S].create_sub_buffer[DType.float32](2 * m * n, m * n))
+        rows.append(made[LOB_S_NEXT].create_sub_buffer[DType.float32](2 * m * n, m * n))
+        var stages = List[HostBuffer[DType.int32]]()
+        for _ in range(2):  # small-loop(the two eigensolves of one iteration)
+            stages.append(ctx.enqueue_create_host_buffer[DType.int32](1))
+        var floats = max(identical_gemm_workspace_max_floats(q, q, n), identical_gemm_workspace_max_floats(q, q, q))
         self.ctx = ctx.copy()
         self.n = n
-        self.q = q
-        self.indptr = Int(A.indptr.unsafe_ptr())
-        self.cols = Int(A.cols.unsafe_ptr())
-        self.vals = Int(A.vals.unsafe_ptr())
-        self.f = List[DeviceBuffer[DType.float32]]()
-        for b in range(LOB_BUFFERS):  # driver-loop: over the solve's buffers
-            # LOB_D: one word; `lobpcg_eigenpairs_device` replaces it for a solve that starts from the null vector
-            var words = q * n if b <= LOB_AS_NEXT else (q if b == LOB_W else (1 if b == LOB_D else q * q))
-            var one = ctx.enqueue_create_buffer[DType.float32](words)
-            if b == LOB_S or b == LOB_AS or b == LOB_H:
-                enqueue_fill(ctx, one, Float32(0))
-            self.f.append(one^)
-        var floats = max(identical_gemm_workspace_max_floats(q, q, n), identical_gemm_workspace_max_floats(q, q, q))
+        self.indptr = A.indptr.copy()
+        self.cols = A.cols.copy()
+        self.vals = A.vals.copy()
+        self.f = made^
+        self.x_rows = rows^
         self.ws = ctx.enqueue_create_buffer[DType.float32](max(floats, identical_gemm_workspace_max_floats(m, n, q)))
+        self.staged = ctx.enqueue_create_host_buffer[DType.float32](2 * q)
+        self.eigh_status = List[DeviceBuffer[DType.int32]]()
+        self.eigh_staged = stages^
 
     def product(mut self, dst: Int, dst_row: Int, a: Int, b: Int, m: Int, n: Int, k: Int, op: Int) raises:
-        # views of the struct's buffers: the entry takes its three operands mutably, and a and b may be one buffer
-        var dv = self.f[dst].create_sub_buffer[DType.float32](dst_row * n, m * n)
-        var av = self.f[a].create_sub_buffer[DType.float32](0, m * k)
-        var bv = self.f[b].create_sub_buffer[DType.float32](0, k * n)
+        # counted handles (the entry takes its three operands mutably, and a and b may be one buffer); a row past 0 is
+        # the X rows of the next S (`LobpcgOps.product`)
+        var dv = self.x_rows[1].copy() if dst_row > 0 else self.f[dst].copy()
+        var av = self.f[a].copy()
+        var bv = self.f[b].copy()
         _lz_gemm_into(self.ctx, dv, av, bv, self.ws, m, n, k, op)
 
     def apply(mut self, row: Int, count: Int) raises:
         var n = self.n
-        var offsets = _I32(unsafe_from_address=self.indptr)
-        var cols = _I32(unsafe_from_address=self.cols)
-        var vals = LobPtr(unsafe_from_address=self.vals)
         for v in range(row, row + count):  # driver-loop: over the block's vectors, one launch each
             var y = LobPtr(unsafe_from_address=Int(self.f[LOB_AS].unsafe_ptr()) + 4 * v * n)
             var x = LobPtr(unsafe_from_address=Int(self.f[LOB_S].unsafe_ptr()) + 4 * v * n)
             comptime if IDN_SPMV_LANES:
                 self.ctx.enqueue_function[id_spmv_lanes_kernel](
-                    y, offsets, cols, vals, x, Int32(n), grid_dim=(_grid(n, ID_SPMV_ROWS), 1, 1),
-                    block_dim=(ID_SPMV_TPB, 1, 1),
+                    y, self.indptr.unsafe_ptr(), self.cols.unsafe_ptr(), self.vals.unsafe_ptr(), x, Int32(n),
+                    grid_dim=(_grid(n, ID_SPMV_ROWS), 1, 1), block_dim=(ID_SPMV_TPB, 1, 1),
                 )
             else:
                 self.ctx.enqueue_function[spmv_kernel](
-                    y, offsets, cols, vals, x, Int32(n), grid_dim=(_grid(n, LANCZOS_TPB), 1, 1),
-                    block_dim=(LANCZOS_TPB, 1, 1),
+                    y, self.indptr.unsafe_ptr(), self.cols.unsafe_ptr(), self.vals.unsafe_ptr(), x, Int32(n),
+                    grid_dim=(_grid(n, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
                 )
 
     def eigh(mut self, a: Int, w: Int, v: Int, q: Int) raises:
-        var av = self.f[a].create_sub_buffer[DType.float32](0, q * q)
-        var wv = self.f[w].create_sub_buffer[DType.float32](0, q)
-        var vv = self.f[v].create_sub_buffer[DType.float32](0, q * q)
-        DevExec.eigh_into(self.ctx, av, wv, vv, q)
+        var av = self.f[a].copy()
+        var wv = self.f[w].copy()
+        var vv = self.f[v].copy()
+        if q > XD_EIGH_ONE_BLOCK_N or DevExec.eigh_td_tried(q):
+            DevExec.eigh_into(self.ctx, av, wv, vv, q)
+            return
+        # `eigh_into`'s own route at this size without its wait (as x_decomp/kit_device.mojo `eigh_deferred`): the
+        # status word lands at `stop`'s wait, before any host decision reads a value computed from the solve
+        var status = DevExec._eigh_batch_enq(self.ctx, av, 1, q, wv, vv)
+        self.ctx.enqueue_copy(dst_buf=self.eigh_staged[len(self.eigh_status)], src_buf=status)
+        self.eigh_status.append(status^)
 
     def cells[CELL: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int, b_at: Int, c: Int,
                          c_at: Int, q: Int, m: Int, n: Int, seed: UInt64) raises:
+        # recast: the three operands may be one buffer, which a launch refuses as aliased mutable arguments
         var pd = LobPtr(unsafe_from_address=Int(self.f[dst].unsafe_ptr()) + 4 * dst_at)
         var pa = LobPtr(unsafe_from_address=Int(self.f[a].unsafe_ptr()) + 4 * a_at)
         var pb = LobPtr(unsafe_from_address=Int(self.f[b].unsafe_ptr()) + 4 * b_at)
@@ -113,43 +142,36 @@ struct LobpcgDeviceOps(LobpcgOps):
         # the next buffers take the current ones' places (handles swapped, nothing copied)
         self.f.swap_elements(LOB_S, LOB_S_NEXT)
         self.f.swap_elements(LOB_AS, LOB_AS_NEXT)
+        self.x_rows.swap_elements(0, 1)
 
-    def small(mut self, q: Int) raises -> List[Float32]:
-        var host = self.ctx.enqueue_create_host_buffer[DType.float32](2 * q * q)
-        var at = Int(host.unsafe_ptr())
-        self.ctx.enqueue_copy(dst_ptr=LobPtr(unsafe_from_address=at), src_buf=self.f[LOB_G])
-        self.ctx.enqueue_copy(dst_ptr=LobPtr(unsafe_from_address=at + 4 * q * q), src_buf=self.f[LOB_H])
+    def stop(mut self, mut words: List[Float32]) raises:
+        self.ctx.enqueue_copy(dst_buf=self.staged, src_buf=self.f[LOB_R])
         self.ctx.synchronize()
-        var words = List[Float32](capacity=2 * q * q)
-        for i in range(2 * q * q):  # small-loop(the two small matrices)
-            words.append(host.unsafe_ptr().unsafe_load(i))
-        _ = host^
-        return words^
+        var solves = len(self.eigh_status)
+        self.eigh_status.clear()  # past the wait
+        for i in range(solves):  # small-loop(the enqueued eigensolves: at most two)
+            DevExec.eigh_status_check(self.eigh_staged[i], len(words) // 2)
+        for i in range(len(words)):  # small-loop(the stopping test's 2 q words)
+            words[i] = self.staged.unsafe_ptr().unsafe_load(i)
 
     def values(mut self, q: Int) raises -> List[Float32]:
         return download_f32(self.ctx, self.f[LOB_W], q)
 
 
 def lobpcg_eigenpairs_device(
-    ctx: DeviceContext, mut A: DeviceCoo, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool, diag: Int,
-    mut eigenvalues: List[Float32], mut vectors: DeviceBuffer[DType.float32],
+    ctx: DeviceContext, mut A: DeviceCoo, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool,
+    diag: DeviceBuffer[DType.float32], mut eigenvalues: List[Float32], mut vectors: DeviceBuffer[DType.float32],
 ) raises -> LanczosStatus:
     """The k largest eigenpairs of the operator `A` (n >= 5 k + 1), ascending: `vectors` (k x n floats, the caller's)
-    receives them, one a row, as the Lanczos leaves its Ritz vectors. `diag` the device address of D^(1/2) 1, read when
-    `null_start`. The queue is drained before it returns."""
-    var ops = LobpcgDeviceOps(ctx, A, k)
+    receives them, one a row, as the Lanczos leaves its Ritz vectors. `diag` holds D^(1/2) 1, read when `null_start`.
+    The queue is drained before it returns."""
+    var ops = LobpcgDeviceOps(ctx, A, k, diag)
     var n = A.n
-    if null_start:
-        # the start's last row is read from LOB_D
-        ops.f[LOB_D] = ctx.enqueue_create_buffer[DType.float32](n)
-        ctx.enqueue_function[copy_kernel](
-            ops.f[LOB_D].unsafe_ptr(), LobPtr(unsafe_from_address=diag), Int32(n),
-            grid_dim=(_grid(n, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
-        )
     var status = lobpcg_largest(ops, n, k, tolerance, seed, null_start, eigenvalues)
+    # the wanted vectors are the X rows past the guard
     ctx.enqueue_function[copy_kernel](
-        vectors.unsafe_ptr(), LobPtr(unsafe_from_address=Int(ops.f[LOB_S].unsafe_ptr()) + 4 * (2 * k + 3) * n),
-        Int32(k * n), grid_dim=(_grid(k * n, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        vectors.unsafe_ptr(), ops.x_rows[0].unsafe_ptr().unsafe_offset(n), Int32(k * n),
+        grid_dim=(_grid(k * n, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
     )
     ctx.synchronize()
     _ = ops^  # its buffers, read by the launches above

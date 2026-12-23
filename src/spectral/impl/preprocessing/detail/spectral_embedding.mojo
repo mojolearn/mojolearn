@@ -619,7 +619,7 @@ def compute_eigenpairs_status_device(
     elif block:
         # lane w709: eigen_solver='lobpcg' (spectral/lobpcg.mojo; the host column: spectral/host/spectral_oracle.mojo)
         status = lobpcg_eigenpairs_device(ctx, laplacian, k, params.tolerance, params.seed, params.norm_laplacian,
-            Int(diagonal.unsafe_ptr()), eigenvalues, d_vecs)
+            diagonal, eigenvalues, d_vecs)
         if trace.enabled:
             trace.record_list_f32("spectral.ritz", eigenvalues)
             trace.record_device[DType.float32](ctx, "spectral.ritz.vectors", d_vecs, k * n_samples)
@@ -657,9 +657,12 @@ def compute_eigenpairs_status_device(
     # lane w709: scikit-learn's signs (SPECTRAL_SOLVER_*): each embedding column's entry of the largest size is positive.
     # One reduction and one launch a fit; the host column's twin is `_host_embedding_signs`
     var signed = params.solver != SPECTRAL_SOLVER_RAW and n_out > 0
-    var d_signs = ctx.enqueue_create_buffer[DType.float32](n_out if signed else 1)
-    var d_scan = ctx.enqueue_create_buffer[DType.float32](max(absmax_scratch(n_samples, n_out, True), 1) if signed else 1)
+    # RAW reads neither: two more handles on a buffer the fit holds, no allocation
+    var d_signs = d_vecs.copy()
+    var d_scan = d_vecs.copy()
     if signed:
+        d_signs = ctx.enqueue_create_buffer[DType.float32](n_out)
+        d_scan = ctx.enqueue_create_buffer[DType.float32](max(absmax_scratch(n_samples, n_out, True), 1))
         launch_absmax(ctx, F32Ptr(unsafe_from_address=Int(d_embedding.unsafe_ptr())),
             F32Ptr(unsafe_from_address=Int(d_signs.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(d_scan.unsafe_ptr())),
             n_samples, n_out, True)
