@@ -358,8 +358,8 @@ def _text_parts(values):
 def _set_text(data, slot, key, values, parts=None):
     """A text column put into the container: borrowed by its `parts` (`_text_parts`, or those the caller kept). A column
     that also holds values that are no str: pandas says which are missing (None, NaN, NA) and whether the column is
-    really one of numbers, which is then lent as the numbers it holds; else its values go as the list they are, and the
-    core keeps the missing ones as missing (a nullable-string-array) and refuses any other in its words. (Was: str()
+    really one of numbers, which is then lent as the numbers it holds; else its values go as they are, and the core
+    keeps the missing ones as missing (a nullable-string-array) and refuses any other in its words. (Was: str()
     of every value, so a missing one became the text 'nan' or 'None' and a number its digits.)"""
     if parts is None:
         parts = _text_parts(values)
@@ -374,7 +374,9 @@ def _set_text(data, slot, key, values, parts=None):
     if plain.dtype.kind in "biuf":
         _lend(data, slot, key, _np.asarray(plain))
         return
-    data.set(slot, key, column.where(column.notna(), None).tolist())
+    held = column.to_numpy(dtype=object, copy=True)
+    held[column.isna().to_numpy()] = None  # (the runtime's one word for a missing text)
+    data.set(slot, key, held)
 
 
 def _lend(target, slot, key, data, **parts):
@@ -454,8 +456,7 @@ def _set_uns(data, path, value):
         parts = _text_parts(index) if _is_text(index.dtype) else None
         if parts is None:
             # (uint8 data of a frame is its text's bytes: a uint8 index goes as its ints)
-            held = _is_text(index.dtype) or index.dtype == _np.uint8
-            parts = {"data": index.tolist() if held else _np.asarray(index)}
+            parts = {"data": index.tolist() if index.dtype == _np.uint8 else _np.asarray(index)}
         _lend(data, "uns", path, categories=[str(name) for name in value.columns], kind="dataframe", **parts)
         for name in value.columns:  # over the frame's columns
             _set_column(data, "uns", path + "/" + str(name), value[name])
