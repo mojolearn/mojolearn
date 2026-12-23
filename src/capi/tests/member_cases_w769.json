@@ -74,7 +74,7 @@
        {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0.0, 0.0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "engine", "ref": "$e"}]}, "as": "$n"},
        {"method": "random", "on": "$n", "values": [{"key": "n", "kind": "int", "integer": 1}],
         "expect": [{"of": "points", "values": [-0.5887050113, 1.0196669902], "tolerance": 1e-9, "dtype": "F64"}]},
-       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0.0, 0.0, 0.0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "engine", "ref": "$e"}]},
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0.0, 0.0, 0.0]}, {"param": "inv_transform", "kind": "bool", "value": false}, {"param": "engine", "ref": "$e"}]}, "as": "$refused1",
         "refusal": {"text": "ValueError: Dimension of `engine` must be consistent with dimensions of mean and covariance. If `inv_transform` is False, it must be an even number."}}
      ]},
     {"name": "w769_multinomial_qmc",
@@ -86,7 +86,7 @@
        {"make": {"estimator": "MultinomialQMC", "construct": [{"param": "pvals", "kind": "numbers", "value": [0.2, 0.4, 0.4]}, {"param": "n_trials", "kind": "int", "value": 4}, {"param": "engine", "ref": "$e"}]}, "as": "$m"},
        {"method": "random", "on": "$m", "values": [{"key": "n", "kind": "int", "integer": 2}],
         "expect": [{"of": "points", "values": [1, 2, 1, 1, 1, 2], "tolerance": 0, "dtype": "F64"}]},
-       {"make": {"estimator": "MultinomialQMC", "construct": [{"param": "pvals", "kind": "numbers", "value": [0.2, 0.4]}, {"param": "n_trials", "kind": "int", "value": 4}]},
+       {"make": {"estimator": "MultinomialQMC", "construct": [{"param": "pvals", "kind": "numbers", "value": [0.2, 0.4]}, {"param": "n_trials", "kind": "int", "value": 4}]}, "as": "$refused2",
         "refusal": {"text": "ValueError: Elements of pvals must sum to 1."}}
      ]},
     {"name": "w769_multinomial_qmc_latin",
@@ -115,7 +115,7 @@
      "calls": [
        {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 10}], "expect": [{"of": "num_generated", "values": [1]}]},
        {"method": "fast_forward", "values": [{"key": "n", "kind": "int", "integer": 10}], "expect": [{"of": "num_generated", "values": [1]}]},
-       {"make": {"estimator": "PoissonDisk", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "l_bounds", "kind": "float", "value": 1.0}]},
+       {"make": {"estimator": "PoissonDisk", "construct": [{"param": "d", "kind": "int", "value": 2}, {"param": "l_bounds", "kind": "float", "value": 1.0}]}, "as": "$refused3",
         "refusal": {"text": "ValueError: Bounds are not consistent 'l_bounds' < 'u_bounds'"}}
      ]}
   ]
