@@ -3,8 +3,8 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """The cosine, sine and Hankel transforms on the GPU (lane w752, 2026-12-23): one upload, then per axis one launch
 before the pass, the family's own pass (`fft_device_pass`) and one launch after it, one download. One thread writes one
-element (a Hankel coefficient's thread multiplies it into every line's element of its frequency), through
-x_fft/r2r_body.mojo, the host column's functions, so both columns answer the same words.
+element through x_fft/r2r_body.mojo, the host column's functions, so both columns answer the same words. A Hankel
+transform's coefficients and biases are one table each, a launch of their own, read by every line.
 
 CARE: once per call; the kind is a compile-time parameter of a kernel, chosen once per launch. The loop over the axes is
 the driver loop; nothing waits inside it: every buffer is held until the one download's wait. No state of its own (the
@@ -15,10 +15,13 @@ from core.d64_words import D64
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_f32_into, transfer_upload_ptr
+from signal.design_words import DW, cw_get, cw_set
 from x_fft.device.fft_device import FFT_TPB, _FFT_DEVCTX_SLOT, _FFT_POOL, _grid, fft_device_pass
 from x_fft.fft_body import FftPtr
 from x_fft.fft_plan import FftPass
-from x_fft.r2r_body import hankel_coefficient, hankel_finish, hankel_multiply, hankel_start, r2r_after, r2r_before
+from x_fft.r2r_body import (
+    hankel_bias, hankel_coefficient, hankel_finish, hankel_multiply, hankel_start, r2r_after, r2r_before,
+)
 from x_fft.r2r_plan import HankelProgram, R2rLines, R2rProgram
 
 
@@ -111,27 +114,44 @@ def r2r_run_device(p: R2rProgram) raises:
     _ = cur^
 
 
-def hankel_start_kernel(src: FftPtr, dst: FftPtr, n: Int64, rate: UInt64, shift: UInt64, total: Int64):
+def hankel_bias_kernel(weights: DW, n: Int64, rate: UInt64, shift: UInt64):
+    var j = _gid()
+    if j < Int(n):
+        weights.unsafe_store(j, hankel_bias(j, Int(n), rate, shift))
+
+
+def hankel_start_kernel(src: FftPtr, dst: FftPtr, weights: DW, n: Int64, total: Int64):
     var e = _gid()
     if e < Int(total):
-        hankel_start(src, dst, e, Int(n), rate, shift)
+        hankel_start(src, dst, e, Int(n), weights)
 
 
-def hankel_multiply_kernel(spectrum: FftPtr, dst: FftPtr, lines: Int64, n: Int64, dln: UInt64, xp: UInt64, xm: UInt64,
-                           log_step: UInt64, log_scale: UInt64, first: UInt64, inverse: Int32):
-    """A coefficient per frequency, used by every line."""
+def hankel_coefficient_kernel(table: DW, n: Int64, dln: UInt64, xp: UInt64, xm: UInt64, log_step: UInt64,
+                              log_scale: UInt64, first: UInt64):
     var m = _gid()
-    var half = Int(n) // 2 + 1
-    if m < half:
-        var u = hankel_coefficient(m, Int(n), dln, xp, xm, log_step, log_scale, first)
-        for line in range(Int(lines)):  # this thread's frequency
-            hankel_multiply(spectrum, dst, line * half + m, u, inverse != 0)
+    if m < Int(n) // 2 + 1:
+        cw_set(table, m, hankel_coefficient(m, Int(n), dln, xp, xm, log_step, log_scale, first))
 
 
-def hankel_finish_kernel(back: FftPtr, dst: FftPtr, n: Int64, biased: Int32, rate: UInt64, shift: UInt64, total: Int64):
+def hankel_multiply_kernel(spectrum: FftPtr, dst: FftPtr, table: DW, half: Int64, inverse: Int32, total: Int64):
     var e = _gid()
     if e < Int(total):
-        hankel_finish(back, dst, e, Int(n), biased != 0, rate, shift)
+        hankel_multiply(spectrum, dst, e, cw_get(table, e % Int(half)), inverse != 0)
+
+
+def hankel_finish_kernel(back: FftPtr, dst: FftPtr, weights: DW, n: Int64, biased: Int32, total: Int64):
+    var e = _gid()
+    if e < Int(total):
+        hankel_finish(back, dst, e, Int(n), biased != 0, weights)
+
+
+def _weights(ctx: DeviceContext, n: Int, biased: Bool, rate: D64, shift: D64) raises -> DeviceBuffer[DType.uint64]:
+    """The bias of each place of a line, queued (not biased: one word nobody reads)."""
+    var made = ctx.enqueue_create_buffer[DType.uint64](n if biased else 1)
+    if biased:
+        ctx.enqueue_function[hankel_bias_kernel](
+            made.unsafe_ptr(), Int64(n), rate, shift, grid_dim=(_grid(n), 1, 1), block_dim=(FFT_TPB, 1, 1))
+    return made^
 
 
 def hankel_run_device(p: HankelProgram) raises:
@@ -141,10 +161,12 @@ def hankel_run_device(p: HankelProgram) raises:
     var total = p.lines * n
     var hold = List[DeviceBuffer[DType.float32]]()
     var cur = transfer_upload_ptr[DType.float32](ctx, f32_ptr(p.in_addr), total, total)
+    var before = _weights(ctx, n, p.biased, p.in_rate, p.in_shift)
+    var after = _weights(ctx, n, p.biased, p.out_rate, p.out_shift)
     if p.biased:
         var given = ctx.enqueue_create_buffer[DType.float32](total)
         ctx.enqueue_function[hankel_start_kernel](
-            _at(cur), _at(given), Int64(n), p.in_rate, p.in_shift, Int64(total),
+            _at(cur), _at(given), before.unsafe_ptr(), Int64(n), Int64(total),
             grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
         )
         hold.append(cur^)
@@ -156,17 +178,21 @@ def hankel_run_device(p: HankelProgram) raises:
     var dims: List[Int] = [p.lines, n]
     fft_device_pass(ctx, _at(cur), True, dims, FftPass(1, n, half, False, False, Float32(1), False), False, False, False,
                     _at(spectrum), hold)
-    ctx.enqueue_function[hankel_multiply_kernel](
-        _at(spectrum), _at(turned), Int64(p.lines), Int64(n), p.dln, p.xp, p.xm, p.log_step, p.log_scale,
-        p.first, Int32(1 if p.inverse else 0),
+    var table = ctx.enqueue_create_buffer[DType.uint64](2 * half)
+    ctx.enqueue_function[hankel_coefficient_kernel](
+        table.unsafe_ptr(), Int64(n), p.dln, p.xp, p.xm, p.log_step, p.log_scale, p.first,
         grid_dim=(_grid(half), 1, 1), block_dim=(FFT_TPB, 1, 1),
+    )
+    ctx.enqueue_function[hankel_multiply_kernel](
+        _at(spectrum), _at(turned), table.unsafe_ptr(), Int64(half), Int32(1 if p.inverse else 0), Int64(p.lines * half),
+        grid_dim=(_grid(p.lines * half), 1, 1), block_dim=(FFT_TPB, 1, 1),
     )
     var spectral: List[Int] = [p.lines, half]
     fft_device_pass(ctx, _at(turned), False, spectral,
                     FftPass(1, n, n, True, True, Float32(Float64(1) / Float64(n)), n != 1), False, False, True, _at(back),
                     hold)
     ctx.enqueue_function[hankel_finish_kernel](
-        _at(back), _at(answer), Int64(n), Int32(1 if p.biased else 0), p.out_rate, p.out_shift, Int64(total),
+        _at(back), _at(answer), after.unsafe_ptr(), Int64(n), Int32(1 if p.biased else 0), Int64(total),
         grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1),
     )
     transfer_download_f32_into[_FFT_POOL](ctx, answer, total, f32_ptr(p.out_addr))  # waits inside
@@ -174,5 +200,8 @@ def hankel_run_device(p: HankelProgram) raises:
     _ = cur^
     _ = spectrum^
     _ = turned^
+    _ = before^
+    _ = after^
+    _ = table^
     _ = back^
     _ = answer^
