@@ -54,3 +54,6 @@ DummyClassifier
 DummyRegressor
 BernoulliRBM
 LatinHypercube
+MultivariateNormalQMC
+MultinomialQMC
+PoissonDisk

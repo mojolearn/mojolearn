@@ -86,7 +86,7 @@ from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
 from core.seed_stream_words import SEED_STREAM_TAKE, SEED_STREAM_SPAN
-from randstreams.stream import rs_stream, rs_integer_at, rs_u32_at
+from randstreams.stream import RandStream, rs_stream, rs_integer_at, rs_u32_at
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,

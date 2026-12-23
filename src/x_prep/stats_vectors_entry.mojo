@@ -54,7 +54,7 @@ from x_prep.stats_vectors import (
 )
 
 comptime SH_FN_ABI = "mojolearn.stats.vectors.v1"
-comptime SH_FN_OPERATION_COUNT = 56
+comptime SH_FN_OPERATION_COUNT = 54
 comptime SH_FN_OPERATIONS = "0 multivariate_normal.pdf -;1 multivariate_normal.logpdf -;2 multivariate_normal.cdf -;3 multivariate_normal.rvs -;4 multivariate_normal.entropy -;8 multivariate_t.pdf df;9 multivariate_t.logpdf df;10 multivariate_t.cdf df;11 multivariate_t.rvs df;12 multivariate_t.entropy df;16 dirichlet.pdf -;17 dirichlet.logpdf -;19 dirichlet.rvs -;20 dirichlet.entropy -;21 dirichlet.mean -;22 dirichlet.var -;23 dirichlet.cov -;24 multinomial.pmf n;25 multinomial.logpmf n;27 multinomial.rvs n;28 multinomial.entropy n;29 multinomial.mean n;31 multinomial.cov n;32 dirichlet_multinomial.pmf n;33 dirichlet_multinomial.logpmf n;37 dirichlet_multinomial.mean n;38 dirichlet_multinomial.var n;39 dirichlet_multinomial.cov n;40 multivariate_hypergeom.pmf n;41 multivariate_hypergeom.logpmf n;43 multivariate_hypergeom.rvs n;45 multivariate_hypergeom.mean n;46 multivariate_hypergeom.var n;47 multivariate_hypergeom.cov n;48 vonmises_fisher.pdf kappa;49 vonmises_fisher.logpdf kappa;51 vonmises_fisher.rvs kappa;52 vonmises_fisher.entropy kappa;53 vonmises_fisher.fit -"
 comptime SH_FN_ADDRESSES = 5
 comptime SH_FN_INTS = 41

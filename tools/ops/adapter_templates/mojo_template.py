@@ -2856,12 +2856,13 @@ def frozen_text(plans):
         for k, f in enumerate(fs):
             method = f["name"] if f["name"] not in MOJO_RESERVED_METHOD_NAMES else f["name"] + "_"
             leading, trailing = plan.frozen_own(f)
-            if len(leading) > 1 or (leading and trailing):
-                raise ValueError("mojo_template: %s has more own arguments than one array before the held ones" % (
-                    f["path"]))
-            if trailing:
-                # lane w705b: the method's own optional arguments, each sent only when given (`frozen_call_own`)
-                formals, lays = frozen_own_formals(f, trailing)
+            if trailing or len(leading) > 1:
+                # lane w705b: the method's own optional arguments, each sent only when given (`frozen_call_own`).
+                # (matrix_normal.pdf(X, mean): several own arrays before the held names, or own arrays on both
+                # sides of them, go the same way, the required ones as required formals first)
+                formals, lays = frozen_leading_formals(f, leading)
+                more_formals, more_lays = frozen_own_formals(f, trailing)
+                formals, lays = formals + more_formals, lays + more_lays
                 out += ["",
                         "    def %s(mut self, %s) raises -> FunctionOutputs:" % (method, ", ".join(formals)),
                         '        """%s with the held arguments; its own optional ones by name."""' % f["path"],
@@ -2886,6 +2887,29 @@ def frozen_text(plans):
                     "        return frozen_call(self._ids[%d], %s, %s^, self.keys, self.values, self.array_keys, "
                     "self.arrays)" % (k, json.dumps(own), own)]
     return "\n".join(out) + "\n"
+
+
+def frozen_leading_formals(f, leading):
+    """(the typed formals, the statements collecting them) of a frozen method's own arrays BEFORE the held names,
+    where they go through `frozen_call_own`: a required one `var X: FunctionArray`, an optional one after them
+    `var mean: Optional[FunctionArray] = None`. Refused: a required array after an optional one."""
+    arrays = {a["name"]: a for a in f["arrays"]}
+    formals, lays, optional_seen = [], [], False
+    for s in leading:
+        name, key = s["name"], json.dumps(s["name"])
+        if name in MOJO_RESERVED_METHOD_NAMES or name == "self" or name.startswith("own_"):
+            raise ValueError("mojo_template: %s takes %r, which Mojo cannot name" % (f["path"], name))
+        if (arrays.get(name) or {}).get("optional"):
+            optional_seen = True
+            formals.append("var %s: Optional[FunctionArray] = None" % name)
+            lays += ["        if %s:" % name, "            own_array_keys.append(String(%s))" % key,
+                     "            own_arrays.append(%s.take())" % name]
+            continue
+        if optional_seen:
+            raise ValueError("mojo_template: %s takes the required %s after an optional argument" % (f["path"], name))
+        formals.append("var %s: FunctionArray" % name)
+        lays += ["        own_array_keys.append(String(%s))" % key, "        own_arrays.append(%s^)" % name]
+    return formals, lays
 
 
 def frozen_own_formals(f, trailing):
