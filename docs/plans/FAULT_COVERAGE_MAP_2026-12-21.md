@@ -1186,3 +1186,34 @@ GLM tests, and 35 others across units (~/mojolearn-evidence/w699e/audit.tsv).
   and arms.
 - THE COUNT NOW (1,177 names, the 14th TAB field of the data rows, read again): 1,113 COVERED IN VERIFY, 64 EXEMPT, no other
   verdict; 1,113 + 64 = 1,177. References of the new and changed tests are owed; no arm and no test has been run.
+
+### Lane w716 (2026-12-22): the names the neural-network branch and its neighbours added
+
+The public list grew after ae17506376: 144 names new, 23 gone (16 of them renamed), 1,177 - 23 + 144 = 1,298. 58 of the new
+names were executed by no verify test (56 layer declarations of `mojolearn.nn`, LambdaLR, MultiplicativeLR). Written and
+worked by hand; nothing was compiled or run.
+
+- THE 56 DECLARATIONS: one test each, `identity.judged.nn-<name>`, in `verify_lanes.d/judged_nn_declarations_activations.json`
+  (24 of them), `_spatial.json` (21) and `_sequence.json` (11): a Sequential made from the declaration, its weights given by
+  load_state_dict, forward, the whole `output` stated from PyTorch's definition. Arms: the existing arm rows of each
+  layer's body (one patch a column) now name its test; w716-activation-input-negated is new (Sigmoid, Tanh).
+- LambdaLR, MultiplicativeLR: `identity.schedule-object.lambda-refused` and `.multiplicative-refused` state the refusal of the
+  call in its own words (which name the closed-form schedules), then step the ExponentialLR they point to. Arm
+  w716-function-schedule-accepted (the refusal gone).
+- EXECUTED BUT NOT JUDGED BY A VALUE, closed too: LazyLinear, Softmax, LazyConv2d, GELU, LSTM, InstanceNorm2d (the same three
+  files); CrossEntropyLoss, BCEWithLogitsLoss, NLLLoss, TokenCrossEntropyLoss, KLDivLoss, CTCLoss, DiceLoss, DiceCELoss,
+  BCELoss, PoissonNLLLoss, SoftMarginLoss, MultiLabelSoftMarginLoss, HingeEmbeddingLoss, MultiMarginLoss
+  (`verify_lanes.d/judged_nn_losses.json`); adapters.h5ad.write_h5ad, adapters.h5ad.read_h5ad and adapters.medimage.read_mask
+  (an expected value on their own tests). Arms w716-loss-reduction-dropped, w716-token-loss-doubled, w716-softmax-halved,
+  w716-decl-word-dropped.
+- JUDGED BUT WITHOUT AN ARM IN THE TABLE, closed too: HuberLoss, SmoothL1Loss (w716-loss-scalar-dropped),
+  ReduceLROnPlateau (w716-plateau-factor-ignored), SequentialLR (named in w701-schedule-epoch-skipped), MSELoss and
+  L1Loss (named in w716-loss-reduction-dropped).
+- A PRODUCT DEFECT these tests met: a Sequential whose only parameters are in a layer other than Linear (a convolution, a
+  GRU, an attention, a norm) was refused; it is served now (autograd/model.mojo parse_model, parse_model_v2).
+- THE TSV: the 16 renamed names keep their row under the new name (its lane and line columns keep the old spelling); 7 rows of
+  removed names are deleted (four of them exempt); adapters.h5ad.read_h5ad and adapters.medimage.read_mask are no longer
+  exempt; 128 rows are added at its end.
+- THE COUNT NOW (1,298 names, 560 estimators and 738 functions; the 14th TAB field of the data rows): 1,240 COVERED IN VERIFY,
+  58 EXEMPT, no other verdict; 1,240 + 58 = 1,298. The name column equals that of `src/core/verify_coverage.tsv`. References
+  of the new and changed tests are owed; no arm and no test has been run.
