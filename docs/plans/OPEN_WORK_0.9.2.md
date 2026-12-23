@@ -528,6 +528,11 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - `signal.convolve` / `correlate` of integers, method='auto': the transform against the direct sum
   (src/signal/ntt_body.mojo NTT_LAUNCH_TERMS 2^20, a butterfly counted as four terms; estimates): both methods at full
   lengths 2^10 to 2^22, second inputs from 2^6 words to the first's length, int32 and int64.
+- `QuantileRegressor`: the default ADMM (`solver='admm'`) against scikit-learn's `solver='highs'` (the linear program
+  by the dual simplex method on one device thread), on the same box in the same job, coefficients, pinball loss and
+  time of both: neighbouring sizes from 2^7 to 2^11 samples (the linear program holds about 6 n^2 float64 words and
+  refuses a fit above 64 Mi of them) with 4 and 64 features, on data of no board row (lane w747b, 2026-12-23; the
+  decision it serves is in section H).
 - MAX / Torch device copies and whole-device synchronization (plan D, item 3).
 - The verify runner's cost in the front (size, import latency, memory), if it grows.
 - Apple CNN rules that replaced timings taken at run time (lane w710, 2026-12-22; `src/x_cnn/device.mojo`
@@ -555,6 +560,9 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 
 - SciPy audit D9 (accept bool in `special`), D10 (answer empty `linalg` input as SciPy does), D11 (pull HiGHS's dual
   simplex forward or keep it under E).
+- QuantileRegressor default solver: 'admm' (ours, any size, measured) or scikit-learn's 'highs' (exact LP, one device
+  thread, refuses above 64 Mi words); the orchestrator chose 'admm' on 2026-12-23; a same-box A/B of the two on
+  neighbouring sizes decides it (section G).
 - PyTorch audit part (d) D7-D9 (Session defaults).
 - Defaults that moved to the reference's value and cost something (lane w710a, 2026-12-22): `SpectralClustering`'s
   affinity 'rbf' (a dense n x n matrix; 0.9.1: the 10-neighbour graph); `LogisticRegression`'s max_iter 100 (0.9.1:

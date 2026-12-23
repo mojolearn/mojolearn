@@ -39,10 +39,10 @@
      {"method": "decision_function", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}], "expect": [{"values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "tolerance": 1e-6}]}
    ]},
   {"name": "w706_quantile_solver_options",
-   "fixture": "worked by hand (identity.judged.quantile-regressor's rows, whose unique median line passes through (0, 0) and (2, 5)): solver_options={'maxiter': 5000, 'primal_feasibility_tolerance': 1e-4, 'dual_feasibility_tolerance': 1e-3} are the dual simplex method's own limit and tolerances (lane w747a: the default solver 'highs' solves the linear program; they were ADMM's max_iter and tol), so predict is [0, 2.5, 5]; with solver='admm' maxiter beside max_iter is refused; a clock and an unknown name are refused in words by every solver",
+   "fixture": "worked by hand (identity.judged.quantile-regressor's rows, whose unique median line passes through (0, 0) and (2, 5)): solver_options={'maxiter': 5000, 'primal_feasibility_tolerance': 1e-4, 'dual_feasibility_tolerance': 1e-3} are the default max_iter and tol by HiGHS' names (the smallest tolerance is used), so predict is [0, 2.5, 5]; maxiter beside max_iter, a clock and an unknown name are refused in words",
    "estimator": "QuantileRegressor", "construct": [{"param": "quantile", "kind": "float", "value": 0.5}, {"param": "alpha", "kind": "float", "value": 0.0}, {"param": "solver_options", "kind": "dict", "dict": {"maxiter": 5000.0, "primal_feasibility_tolerance": 1e-4, "dual_feasibility_tolerance": 1e-3}}],
    "calls": [
-     {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "solver", "kind": "str", "value": "admm"}, {"param": "max_iter", "kind": "int", "value": 7}, {"param": "solver_options", "kind": "dict", "dict": {"maxiter": 5.0}}]}, "as": "$both"},
+     {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "max_iter", "kind": "int", "value": 7}, {"param": "solver_options", "kind": "dict", "dict": {"maxiter": 5.0}}]}, "as": "$both"},
      {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "solver_options", "kind": "dict", "dict": {"time_limit": 5.0}}]}, "as": "$clock"},
      {"make": {"estimator": "QuantileRegressor", "construct": [{"param": "solver_options", "kind": "dict", "dict": {"pivots": 5.0}}]}, "as": "$unknown"},
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [0.0, 1.0, 2.0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 5.0]}]},

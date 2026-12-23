@@ -384,7 +384,7 @@
 
     {"lane": "identity.x-quantile", "old_case": "linear.py:x-quantile", "profile": "identity",
      "note": "QuantileRegressor(quantile=0.7, alpha=0.01) with max_iter capped at 64 (the old 300 is above the light budget): the pinball-loss linear program; coef_ and intercept_ digested.",
-     "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 64, "solver": "admm"}, "fixture": "shared"},
+     "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 64}, "fixture": "shared"},
 
     {"lane": "identity.x-perceptron", "old_case": "linear.py:x-perceptron", "profile": "identity",
      "note": "Perceptron(max_iter=5, tol=None, random_state=5); coef_ and intercept_ digested.",
@@ -445,7 +445,7 @@
 
     {"lane": "identity.x-quantile-sw", "old_case": "linear.py:x-quantile-sw", "profile": "identity",
      "note": "QuantileRegressor(quantile=0.7, alpha=0.01, max_iter=64) fitted with sample_weight, then predict of the fixture digested. Tamper: the fit's first X word.",
-     "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 64, "solver": "admm"}, "fixture": "shared", "fit": false,
+     "estimator": "QuantileRegressor", "construct": {"quantile": 0.7, "alpha": 0.01, "max_iter": 64}, "fixture": "shared", "fit": false,
      "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
                {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
 
