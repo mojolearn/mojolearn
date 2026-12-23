@@ -51,7 +51,7 @@ from core.special_poly_d64 import (
     PX_GEGENBAUER_START, px_gegenbauer_is_middle, px_gegenbauer_step, px_gegenbauer_value, px_grown, px_is_degree,
 )
 from core.special_tails_eval import (
-    TailsP, TP_C0, TP_C1, TP_DTYPE, TP_FLAG, TP_MODE, TP_OPS, TP_OUT_F32, TP_SEED, _operand, _operand_offset,
+    TailsP, TP_C0, TP_C1, TP_DTYPE, TP_FLAG, TP_MODE, TP_N, TP_OPS, TP_OUT_F32, TP_SEED, _operand, _operand_offset,
 )
 from core.special_wave_d64 import (
     sx_mathieu, sx_mathieu_value, sx_spheroidal_angle, sx_spheroidal_radial, sx_spheroidal_value,

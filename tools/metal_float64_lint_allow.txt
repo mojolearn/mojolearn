@@ -18,3 +18,4 @@ checks/numerics.mojo:pinned_mul_f64  # SAFE-NOT-APPLE: the float64 pinned produc
 checks/numerics.mojo:_pmul64  # SAFE-NOT-APPLE: the pin switch of portable_exp64 / portable_log64 / portable_pow64 (audit w96a-numerics); same reach as pinned_mul_f64
 sequence/seq_wide.mojo:_quiet_nan  # SAFE-NOT-APPLE: the Float64 word is under `comptime if S == DType.float64`, and the Apple column instantiates a float64 model on W64 words (S == W64: the `elif S == W64` word), never DType.float64 (lane w524, module note)
 usermodel/arith.mojo:unum  # SAFE-CONST: `comptime word = bitcast[DType.uint64](Float64(X))` of the compile-time parameter X: the kernel holds the uint64 word alone (lane w763)
+x_prep/stats_measures.mojo:_dk  # SAFE-CONST: the Float64 is a compile-time parameter; the body returns its 64-bit word made at compile time, so a kernel holds the word alone (lane w765b)

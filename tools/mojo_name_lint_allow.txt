@@ -186,7 +186,6 @@ kernel_methods/checks/nystroem_basis_sort_check.mojo:main-imported:kernel_method
 neighbors/knn_main.mojo:main-imported:checks.hardware_matrix_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 neighbors/knn_main.mojo:main-imported:neighbors.checks.knn_classify_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 neighbors/knn_main.mojo:main-imported:neighbors.checks.knn_regress_check  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
-neighbors/smallk_carry.mojo:field-anyorigin:SmallkPtrKeys.keys  # compiles in the library build (box job 0102)
 survx/survx_member.mojo:reserved-name:read  # a local named read compiles (box job 0102)
 training/byte_lm.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these
 training/byte_lm_door_run.mojo:main-imported:training.checks.train_loop  # the importing check compiles and runs (box job 0102): importing a module that has main() works for these

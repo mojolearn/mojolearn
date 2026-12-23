@@ -12,7 +12,8 @@ library reports (core/host_ran.mojo); the search and everything after it run whe
 
 A RADIAL BASIS SYSTEM is full: LU with partial pivoting in its own N x N words (interpolate/run.mojo `solve_full`), all the
 neighbourhoods of the points asked for in one stack a round. No state."""
-from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, NEIGHBOR_CODE_EUCLIDEAN, neighbor_tree_knn_once
+from cluster.neighbor_search import NEIGHBOR_ALGORITHM_KD_TREE, neighbor_tree_knn_once
+from cluster.neighbor_words import NEIGHBOR_CODE_EUCLIDEAN
 from core.d64_words import dadd, dmul, dneg, dv, dw
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FnF32Ptr, FnF64Ptr, FnIntPtr, FnResult
 from core.host_finite_scan import host_all_finite_f64, host_all_finite_list
