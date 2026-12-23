@@ -103,6 +103,10 @@ from x_decomp.matrix_norm_run import (
     NORM_ORD_NONE, NORM_ORD_NUMBER, norm_reduce_into, norm_svd_values, matrix_ord_ok, matrix_norms,
 )
 from x_decomp.norm_cell import NORM_MAXABS
+# lane w729: linalg.lu of a rectangular matrix, on this library's column
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from x_decomp.cells import F32Ptr as LurF32, I32Ptr as LurI32
+from x_decomp.lu_rect import lur_factor_device, lur_factor_host
 from x_decomp.linalg_decomp_run import (
     LstsqOut, ld_rsvd_run, ld_gesv_run, ld_dev_lu_factor_run, ld_device_buffers, ld_resident_solve_run,
     ld_lu_solve_run, ld_lstsq_run,
@@ -124,8 +128,10 @@ comptime DECOMP_FN_OP_DET = 8
 comptime DECOMP_FN_OP_SLOGDET = 9
 # audit w530-t13a: numpy's cond, moved here from the linalg table (its op 40) so its inverse is linalg.inv's route
 comptime DECOMP_FN_OP_COND = 10
-comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond"
-comptime DECOMP_FN_OPERATION_COUNT = 11
+# lane w729: scipy.linalg.lu, the factors laid out (lu_factor's route; a rectangular matrix: x_decomp/lu_rect.mojo)
+comptime DECOMP_FN_OP_LU = 11
+comptime DECOMP_FN_OPERATIONS = "0 lu_factor; 1 lu_solve; 2 solve; 3 lstsq; 4 randomized_svd; 5 sparse_encode; 6 johnson_lindenstrauss_min_dim; 7 inv; 8 det; 9 slogdet; 10 cond; 11 lu"
+comptime DECOMP_FN_OPERATION_COUNT = 12
 comptime DECOMP_FN_ADDRESSES = 7
 #: lane w641 (T3 of docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md): 24 -> 51, the three shape blocks of SciPy 1.18's
 #: stacks (`_I_M0`, `_I_M1`, `_I_M2` below) after the 24 words every operation had
@@ -1591,6 +1597,131 @@ def _pivot_flips(piv: List[Int32], n: Int) -> Int:
     return flips
 
 
+def _lu_permutation(piv: _I32P, rows: _I32P, m: Int, steps: Int):
+    """rows[i] = the row of L @ U that row i of the factored matrix is (SciPy's `p` with p_indices: a = L[p] @ U), from
+    the `steps` interchanges. m words, once per matrix."""
+    var order = List[Int32](unsafe_uninit_length=max(m, 1))
+    for i in range(m):  # small-loop(the matrix's row numbers)
+        order[i] = Int32(i)
+    for k in range(steps):  # small-loop(the interchanges, applied in order)
+        var other = Int(piv[k])
+        if other != k:
+            var held = order[k]
+            order[k] = order[other]
+            order[other] = held
+    for i in range(m):  # small-loop(the matrix's row numbers)
+        rows[Int(order[i])] = Int32(i)
+
+
+def _lu(a: _IntP, q: _IntP) raises -> Int:
+    """`linalg.lu(a, permute_l=False, overwrite_a=False, check_finite=True, p_indices=False, *, numeric_mode, device)`
+    (scipy.linalg._decomp_lu.lu, SciPy 1.18; lane w729): int 17 check_finite, 18 permute_l, 19 p_indices, a's shape
+    block at ints 24 ... SciPy's order: the finite scan, fewer than two dimensions refused, an a holding no element
+    answered with empty arrays, then the factor of each matrix of the stack: a square one by lu_factor's route
+    (`_lu_words`), a rectangular stack at once by x_decomp/lu_rect.mojo on the same cells. Fields p (absent with
+    permute_l; int32 row indices, or the float32 permutation matrix), l ((M, K), its rows permuted with permute_l) and u
+    ((K, N)), K = min(M, N). The factor's words are laid out once, one task per output row."""
+    var shape = _block(q, _I_M0)
+    var count = _count(shape)
+    if q[_I_P0] != 0 and not _all_finite(a[_A_IN0], count):
+        raise Error("ValueError: array must not contain infs or NaNs")
+    var nd = len(shape)
+    if nd < 2:
+        raise Error("ValueError: The input array must be at least two-dimensional.")
+    var permute = q[_I_P1] != 0
+    var indices = q[_I_P2] != 0
+    var m = shape[nd - 2]
+    var n = shape[nd - 1]
+    var steps = min(m, n)
+    var batch = _batch_shape(shape)
+    var items = _stack_items(shape)
+    var l_core: List[Int] = [m, steps]
+    var u_core: List[Int] = [steps, n]
+    var fields = List[ResultArray]()
+    if count == 0:
+        if not permute:
+            var p_core = List[Int](length=1 if indices else 2, fill=0)
+            fields.append(_shaped(String("p"), MEMBER_I32 if indices else MEMBER_F32, _joined(batch, p_core),
+                                  List[UInt8](length=8, fill=UInt8(0))))
+        # (M, K) or (K, N) can hold elements only with K > 0, and then a holds one unless the stack is empty
+        fields.append(_shaped(String("l"), MEMBER_F32, _joined(batch, l_core), List[UInt8](length=8, fill=UInt8(0))))
+        fields.append(_shaped(String("u"), MEMBER_F32, _joined(batch, u_core), List[UInt8](length=8, fill=UInt8(0))))
+        return result_mint(-1, fields^)
+    var cells = m * n
+    var factor = List[Float32](unsafe_uninit_length=items * cells)
+    var piv = List[Int32](length=items * steps, fill=Int32(0))
+    var factor_at = Int(factor.unsafe_ptr())
+    var piv_at = Int(piv.unsafe_ptr())
+    if m == n:
+        for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel inside its table)
+            var kit = _kit(a, q)
+            try:
+                var buffers: Tuple[Int, Int, Int] = (-1, -1, -1)
+                _ = _lu_words(kit, a[_A_IN0] + item * cells * 4, n, factor_at + item * cells * 4,
+                              piv_at + item * n * 4, buffers)
+            finally:
+                kit.close()
+    else:
+        var src = LurF32(unsafe_from_address=a[_A_IN0])
+        var dst = LurF32(unsafe_from_address=factor_at)
+        var pp = LurI32(unsafe_from_address=piv_at)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            lur_factor_host(src, dst, pp, items, m, n)
+        else:
+            lur_factor_device(src, dst, pp, items, m, n)
+    var perm = List[Int32](unsafe_uninit_length=items * m)
+    var l_words = List[UInt8](unsafe_uninit_length=max(items * m * steps * 4, 8))
+    var u_words = List[UInt8](unsafe_uninit_length=max(items * steps * n * 4, 8))
+    var fp = _F32P(unsafe_from_address=factor_at)
+    var pv = _I32P(unsafe_from_address=piv_at)
+    var rows = _I32P(unsafe_from_address=Int(perm.unsafe_ptr()))
+    var lp = _F32P(unsafe_from_address=Int(l_words.unsafe_ptr()))
+    var up = _F32P(unsafe_from_address=Int(u_words.unsafe_ptr()))
+
+    def order(item: Int) {imm pv, imm rows, imm m, imm steps}:
+        _lu_permutation(pv + item * steps, rows + item * m, m, steps)
+
+    host_parallelize(order, items, items * m)
+
+    def lower(t: Int) {imm fp, imm rows, imm lp, imm m, imm n, imm steps, imm cells, imm permute}:
+        var item = t // m
+        var i = t - item * m
+        var src_row = Int(rows[t]) if permute else i
+        var at = item * cells + src_row * n
+        for j in range(steps):  # parallel: this task's row of L (its ones on the diagonal, zeros above)
+            var v = Float32(1) if j == src_row else Float32(0)
+            if j < src_row:
+                v = fp[at + j]
+            lp[t * steps + j] = v
+
+    host_parallelize(lower, items * m, items * m * steps)
+
+    def upper(t: Int) {imm fp, imm up, imm n, imm steps, imm cells}:
+        var item = t // steps
+        var i = t - item * steps
+        for j in range(n):  # parallel: this task's row of U
+            up[t * n + j] = fp[item * cells + i * n + j] if j >= i else Float32(0)
+
+    host_parallelize(upper, items * steps, items * steps * n)
+    if not permute:
+        if indices:
+            var words = List[UInt8](unsafe_uninit_length=max(items * m * 4, 8))
+            unsafe_memcpy(dest=_I32P(unsafe_from_address=Int(words.unsafe_ptr())), src=rows, count=items * m)
+            fields.append(_shaped(String("p"), MEMBER_I32, _joined(batch, List[Int](length=1, fill=m)), words^))
+        else:
+            var words = List[UInt8](length=max(items * m * m * 4, 8), fill=UInt8(0))
+            var wp = _F32P(unsafe_from_address=Int(words.unsafe_ptr()))
+            for t in range(items * m):  # small-loop(the permutation's ones: one word per row of the stack)
+                wp[t * m + Int(rows[t])] = Float32(1)
+            fields.append(_shaped(String("p"), MEMBER_F32, _joined(batch, List[Int](length=2, fill=m)), words^))
+    _ = len(factor)  # written and read through their addresses above
+    _ = len(piv)
+    _ = len(perm)
+    fields.append(_shaped(String("l"), MEMBER_F32, _joined(batch, l_core), l_words^))
+    fields.append(_shaped(String("u"), MEMBER_F32, _joined(batch, u_core), u_words^))
+    return result_mint(-1, fields^)
+
+
 def _det(a: _IntP, q: _IntP) raises -> Int:
     """`linalg.det(a, overwrite_a=False, check_finite=True)` (scipy.linalg._basic.det): the product of the diagonal of
     lu_factor's U (`_factor_of`), its sign flipped once per row interchange, taken in float64 with pinned products
@@ -1816,6 +1947,8 @@ def decomp_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _slogdet(a, q)
         elif operation == DECOMP_FN_OP_COND:
             word = _cond(a, q, f)
+        elif operation == DECOMP_FN_OP_LU:
+            word = _lu(a, q)
         else:
             raise Error("RuntimeError: unknown decomposition function operation " + String(operation))
         _IntP(unsafe_from_address=result)[] = word
