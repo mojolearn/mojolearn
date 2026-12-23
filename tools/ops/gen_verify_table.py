@@ -136,6 +136,7 @@ REFERENCES_DIR = SRC / "core" / "verify_references"  # one file per unit: the re
 # unit's families and function tables), each a data file the front reads at run time (core/verify_data.mojo). No unit
 # answers a verify ask any more and nothing of the verify's tables is compiled.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import function_schema_file  # noqa: E402  (tools/ops: a function schema file's "shared" words)
 import verify_data as VD  # noqa: E402  (tools/ops: the one reader and writer of the format)
 INDEX_DATA = VD.MODELS / VD.INDEX_NAME
 UNITS = REPO / "tools" / "ops" / "capi_units.json"
@@ -1506,7 +1507,8 @@ def schema_functions():
     `call_presence` reads: params with their packs, outputs with their `when`). Read once per table."""
     out = {}
     for path in sorted(FUNCTION_SCHEMA_DIR.glob("*.json")):
-        doc = json.loads(path.read_text(encoding="utf-8"))
+        # (lane w705b: a file's "shared" words written out)
+        doc = function_schema_file.expand(json.loads(path.read_text(encoding="utf-8")))
         module = doc.get("module") or ""
         for f in doc.get("functions") or []:
             if isinstance(f, dict) and isinstance(f.get("name"), str):

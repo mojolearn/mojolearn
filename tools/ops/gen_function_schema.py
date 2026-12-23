@@ -73,6 +73,9 @@ import struct
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import function_schema_file  # noqa: E402  (tools/ops: a file's "shared" words)
+
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"  # the Mojo import root (2026-12-09): the schema, the outputs and the refs it reads are under it
 FUNCTION_DIR = SRC / "core" / "schema" / "functions"
@@ -89,11 +92,14 @@ FILE_KEYS = {"module", "functions", "source", "note",
              # lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4: frozen distributions, an additional form under "The
              # interface hierarchy" point 4): {"holds": [names], "doc": text, "note"?}: the module is ALSO a frozen
              # distribution, scipy.stats.norm(loc, scale): an object that holds these arguments of every function of
-             # the file (each function's signature is its own first argument, then exactly these names in this
-             # order) and whose methods are the file's functions called with them. Manifest only: each function's
+             # the file (each function's signature has exactly these names in this order, and its own arguments,
+             # none, one or several, among them; lane w705b: was one, the first) and whose methods are the file's
+             # functions called with them. Manifest only: each function's
              # entry carries "frozen" ({"holds", "doc"}); every adapter renders the object over the same function
              # calls (no entry, no body of its own: `frozen_problems`)
-             "frozen"}
+             "frozen",
+             # lane w705b: what the file's functions have in common, written out by tools/ops/function_schema_file.py
+             "shared"}
 #: lane w656: a file's "frozen" object's keys
 FROZEN_KEYS = {"holds", "doc", "note"}
 FUNCTION_KEYS = {"name", "doc", "signature",
@@ -698,6 +704,11 @@ def load_functions(gen, estimators, abi):
         where = "functions/" + path.name
         if doc is None or not gen._keys(doc, FILE_KEYS, where):
             continue
+        # lane w705b: the file's "shared" words written out into its functions, which rule zero then checks whole
+        wrong = []
+        doc = function_schema_file.expand(doc, wrong)
+        for text in wrong:
+            gen.problem(where, text)
         module = doc.get("module")
         if not isinstance(module, str) or not MODULE_RE.match(module):
             gen.problem(where, "module is the public module (\"metrics\", \"linalg_fast\", \"\" the top level)")
@@ -732,9 +743,10 @@ def load_functions(gen, estimators, abi):
 def frozen_problems(gen, doc, where):
     """lane w656 (T9): the held names of a file's "frozen" object (FILE_KEYS' note), or None when the file has none.
     Refused (problems): an unknown key, no doc, holds not a nonempty list of distinct names, a module at the top level,
-    or a function whose signature is not its own first argument followed by exactly the held names in their order
-    (the "*" between them as the function places it): so every method of the frozen object is that function called
-    with the held arguments, and nothing else."""
+    or a function whose signature does not have every held name, in their order (its other names are the method's own
+    arguments; a required one or an array of its own stands before the held names, as SciPy writes them, except an
+    array the function takes by name after them: expect's lb and ub): so every method of the frozen object is that
+    function called with the held arguments, and nothing else."""
     fz = doc.get("frozen")
     if fz is None:
         return None
@@ -754,9 +766,15 @@ def frozen_problems(gen, doc, where):
         if not isinstance(f, dict) or not isinstance(f.get("signature"), list):
             continue  # check_function reports it
         sig = [s for s in f["signature"] if s != "*"]
-        if sig[1:] != holds:
-            gen.problem(where, "function %s: frozen holds %s, but its signature after its first argument is %s" % (
-                f.get("name"), holds, sig[1:]))
+        if [s for s in sig if s in holds] != holds:
+            gen.problem(where, "function %s: frozen holds %s, but its signature is %s" % (f.get("name"), holds, sig))
+            continue
+        needed = {s.get("name") for kind in ("arrays", "params") for s in f.get(kind) or [] if isinstance(s, dict)
+                  and (s.get("required") or (kind == "arrays" and not s.get("optional")))}
+        late = [s for s in sig[sig.index(holds[0]):] if s in needed and s not in holds]
+        if late:
+            gen.problem(where, "function %s: its required argument %s stands after the held %s" % (
+                f.get("name"), late[0], holds[0]))
     return holds
 
 

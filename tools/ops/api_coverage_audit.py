@@ -84,6 +84,7 @@ sys.path.append(str(REPO / "tools"))
 import bincache  # noqa: E402  (parse_imports: the one reader of imports)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_verify_coverage as CVC  # noqa: E402  (the coverage table's and the exemption list's readers)
+import function_schema_file  # noqa: E402  (a function schema file's "shared" words)
 import member_leaves as _LEAVES  # noqa: E402  (audit w622a: the one reader of the family leaves)
 
 MANIFEST = "capi/mojolearn_api.json"
@@ -388,7 +389,7 @@ def function_schema(root):
     out = {}
     for path in sorted(at(root, FUNCTION_SCHEMA_DIR).glob("*.json")):
         try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
+            doc = function_schema_file.expand(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             continue
         module = doc.get("module") or ""
