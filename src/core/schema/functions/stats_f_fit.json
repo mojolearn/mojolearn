@@ -1,5 +1,6 @@
 {
   "module": "stats.f", "template": "stats_fit",
-  "row": {"name": "f", "title": "F", "code": 3, "shapes": [{"name": "dfn", "doc": "Degrees of freedom of the numerator, dfn > 0."}, {"name": "dfd", "doc": "Degrees of freedom of the denominator, dfd > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "it is refused too", "estimate": "refused"},
-  "functions": [{"name": "fit", "doc": "scipy.stats.f.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.", "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "It refuses every call in words, so it has no answer to record."}}, {"name": "nnlf"}]
+  "row": {"name": "f", "title": "F", "code": 3, "shapes": [{"name": "dfn", "doc": "Degrees of freedom of the numerator, dfn > 0."}, {"name": "dfd", "doc": "Degrees of freedom of the denominator, dfd > 0."}], "without_loc": "None leaves it free", "without_scale": "None leaves it free", "moments": "it is refused here, since the moments are not closed in dfn and dfd",
+    "estimate": "the parameters that are not held, all by the search described below"},
+  "functions": [{"name": "fit", "example": "stats.f.fit([1.0, 4.0], f0=2.0, f1=2.0, floc=0) is (2.0, 2.0, 0.0, 2.0) to three places."}, {"name": "nnlf"}]
 }

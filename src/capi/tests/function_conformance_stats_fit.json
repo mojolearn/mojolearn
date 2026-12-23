@@ -61,14 +61,14 @@
       [[1.0, 2.0, 3.0], {"floc": 0.0}, {"df": 10.7504186, "loc": 0.0, "scale": 0.18603925}, 2e-6],
       [[1.0, 2.0, 3.0], {"f0": 4.0, "floc": 0.0}, {"df": 4.0, "loc": 0.0, "scale": 0.5}, 1e-14, "by hand: the mean 2 over 4"],
       [[1.0, 3.0], {"method": "MM", "floc": 0.0}, {"df": 8.0, "loc": 0.0, "scale": 0.25}, 1e-13, "by hand: df scale = 2 and 2 df scale^2 = 1"],
-      [[1.0, 2.0, 3.0], {}, "ValueError: mojolearn.stats.chi2.fit: floc must be given: the fit is served at a known location, since with loc free the answer depends on where a search starts; floc=0 fits data measured from 0", 0]]},
+      [[1.0, 2.0, 3.0], {"f0": 2.0, "fscale": 0.5}, {"df": 2.0, "loc": 1.0, "scale": 0.5}, 3e-4, "by hand: two degrees of freedom at scale 1 / 2 are the exponential law, whose likelihood rises with loc up to the smallest value; the search"]]},
     {"name": "chi", "why": "by hand, f0 1: the root of the mean square 25", "fit": [
       [[1.0, 1.4142135623730951, 1.7320508075688772], {"floc": 0.0}, {"df": 10.7504186, "loc": 0.0, "scale": 0.43132267}, 5e-6, "by hand: the squares are 1, 2, 3 up to float32: chi2's fit, its scale's root"],
       [[1.0, 7.0], {"f0": 1.0, "floc": 0.0}, {"df": 1.0, "loc": 0.0, "scale": 5.0}, 1e-13]]},
     {"name": "beta", "why": "by hand, f0 1: b = -1 / mean(log(1 - z)) = -2 / log(3 / 16)", "fit": [
       [[0.25, 0.75], {"f0": 1.0, "floc": 0.0, "fscale": 1.0}, {"a": 1.0, "b": 1.194759949955, "loc": 0.0, "scale": 1.0}, 1e-9],
       [[0.25, 0.75], {"method": "MM", "floc": 0.0, "fscale": 1.0}, {"a": 1.5, "b": 1.5, "loc": 0.0, "scale": 1.0}, 1e-13, "by hand: (1 / 4) / (1 / 16) - 1 = 3 split evenly"],
-      [[0.25, 0.75], {}, "ValueError: mojolearn.stats.beta.fit: floc and fscale must be given: the fit is served at a known location and scale; floc=0, fscale=1 fits data in their own unit", 0]]},
+      [[1.0, 3.0], {"f0": 1.0, "f1": 1.0, "floc": 0.0}, {"a": 1.0, "b": 1.0, "loc": 0.0, "scale": 3.0}, 3e-4, "by hand: at a = b = 1 the uniform law, whose likelihood scale^-2 is largest at the largest value; the search"]]},
     {"name": "weibull_max", "why": "by hand: weibull_min's fit of 1 and 4, mirrored", "fit": [
       [[-1.0, -4.0], {"floc": 0.0}, {"c": 1.730770425, "loc": 0.0, "scale": 2.81795786}, 1e-7],
       [[-1.0, -7.0], {"f0": 2.0, "floc": 0.0}, {"c": 2.0, "loc": 0.0, "scale": 5.0}, 1e-13, "by hand: the root of (1 + 49) / 2"]]},
@@ -88,7 +88,7 @@
     {"name": "loggamma", "why": "by hand: e^x is 1, 2, 3 up to float32, the gamma fit 5.3752093 and 0.3720785, loc its logarithm", "fit": [
       [[0.0, 0.6931471805599453, 1.0986122886681098], {"fscale": 1.0}, {"c": 5.3752093, "loc": -0.9886504, "scale": 1.0}, 5e-6],
       [[0.0, 0.0], {"f0": 2.0, "fscale": 1.0}, {"c": 2.0, "loc": -0.6931471805599453, "scale": 1.0}, 1e-13, "by hand: the mean 1 over 2"],
-      [[0.0, 1.0], {}, "ValueError: mojolearn.stats.loggamma.fit: fscale must be given: at a known scale e^(x / scale) is a gamma sample; with it free the answer depends on where a search starts", 0]]},
+      [[-1.0], {"f0": 1.0, "floc": 0.0}, {"c": 1.0, "loc": 0.0, "scale": 0.740753643}, 3e-4, "by hand: at c = 1 it is gumbel_l: scale 1 / q with q (1 - exp(-q)) = 1, q = 1.3499764854; the search"]]},
     {"name": "fisk", "why": "by hand: the logs 0 and log 4 are log 2 -+ log 2, so c = 1 / (0.647918229 log 2)", "fit": [
       [[1.0, 4.0], {"floc": 0.0}, {"c": 2.2266622, "loc": 0.0, "scale": 2.0}, 1e-6]]},
     {"name": "loglaplace", "why": "by hand: the logs' median log 2 and mean distance log 2", "fit": [
@@ -97,32 +97,36 @@
       [[0.0, 0.75], {"floc": 0.0, "fscale": 1.0}, {"a": -1.0, "b": 2.8853900817779268, "loc": 0.0, "scale": 1.0}, 1e-13]]},
     {"name": "johnsonsb", "why": "by hand: logit is 0 and log 3, of mean and deviation log(3) / 2", "fit": [
       [[0.5, 0.75], {"floc": 0.0, "fscale": 1.0}, {"a": -1.0, "b": 1.820478453253675, "loc": 0.0, "scale": 1.0}, 1e-13]]},
-    {"name": "t", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.t.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "f", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.f.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "genextreme", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.genextreme.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "genpareto", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.genpareto.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "truncnorm", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.truncnorm.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "triang", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.triang.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "exponweib", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.exponweib.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "exponpow", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.exponpow.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "gompertz", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.gompertz.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "nct", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.nct.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "ncx2", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.ncx2.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "ncf", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.ncf.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]},
-    {"name": "skewnorm", "why": "refused in words that name the served fits", "fit": [
-      [[1.0, 2.0], {}, "NotImplementedError: mojolearn.stats.skewnorm.fit is not served: its likelihood equations have no closed or one-dimensional form, and a search's answer depends on where it starts. The fits served are norm, expon, uniform, halfnorm, laplace, logistic, gumbel_r, gumbel_l, rayleigh, maxwell, cauchy, halfcauchy and vonmises; with floc given gamma, chi2, chi, lognorm, invgamma, invgauss, weibull_min, weibull_max, pareto, powerlaw, fisk and loglaplace; with fscale given loggamma; with both given beta, johnsonsu and johnsonsb", 0]]}
+    {"name": "t", "why": "by hand, one degree of freedom is the Cauchy law: 4 / (4 + 16) + 4 / (4 + 1) = 1 at scale 2; every fit from here to skewnorm is the search, one parameter free: it ends with its two points within 1e-4 of each other and the maximum within twice that of the better one, or three times where the maximum is an end of the support", "fit": [
+      [[-4.0, -1.0, 1.0, 4.0], {"f0": 1.0, "floc": 0.0}, {"df": 1.0, "loc": 0.0, "scale": 2.0}, 3e-4]]},
+    {"name": "f", "why": "by hand: at (2, 2) degrees of freedom the density is 1 / (1 + x)^2, so the scale s solves 2 / (s + 1) + 8 / (s + 4) = 2, s^2 = 4", "fit": [
+      [[1.0, 4.0], {"f0": 2.0, "f1": 2.0, "floc": 0.0}, {"dfn": 2.0, "dfd": 2.0, "loc": 0.0, "scale": 2.0}, 3e-4]]},
+    {"name": "genextreme", "why": "by hand: at c = 0 it is the Gumbel law, whose loc at scale 1 is -log(mean(e^-x)) = -log((1 + 1 / 3) / 2) = log(3 / 2)", "fit": [
+      [[0.0, 1.0986122886681098], {"f0": 0.0, "fscale": 1.0}, {"c": 0.0, "loc": 0.4054651081081644, "scale": 1.0}, 3e-4]]},
+    {"name": "genpareto", "why": "by hand: at c = 1 the density is 1 / (1 + x)^2, the F law's at (2, 2): the scale 2", "fit": [
+      [[1.0, 4.0], {"f0": 1.0, "floc": 0.0}, {"c": 1.0, "loc": 0.0, "scale": 2.0}, 3e-4],
+      [[1.0, 2.0, 3.0, 6.0], {"f0": 0.0, "floc": 0.0}, {"c": 0.0, "loc": 0.0, "scale": 3.0}, 3e-4, "by hand: at c = 0 the exponential law, its scale the mean"]]},
+    {"name": "truncnorm", "why": "by hand: at given ends -2 and 2 the density is the normal's over a constant, so the scale is the root of (1 + 49) / 2, and 7 is inside 2 * 5", "fit": [
+      [[1.0, 7.0], {"f0": -2.0, "f1": 2.0, "floc": 0.0}, {"a": -2.0, "b": 2.0, "loc": 0.0, "scale": 5.0}, 3e-4],
+      [[1.0, 2.0], {"f0": 2.0, "f1": 1.0}, "RuntimeError: Optimization converged to parameters that are outside the range allowed by the distribution.", 0]]},
+    {"name": "triang", "why": "by hand: with the peak in the middle of a support of 4 from loc, the densities at 1 and 3 are in proportion to 1 - loc and 1 + loc, whose product is largest at 0", "fit": [
+      [[1.0, 3.0], {"f0": 0.5, "fscale": 4.0}, {"c": 0.5, "loc": 0.0, "scale": 4.0}, 3e-4]]},
+    {"name": "exponweib", "why": "by hand: at a = 1 it is the Weibull law, at c = 2 its scale the root of the mean square (1 + 49) / 2", "fit": [
+      [[1.0, 7.0], {"f0": 1.0, "f1": 2.0, "floc": 0.0}, {"a": 1.0, "c": 2.0, "loc": 0.0, "scale": 5.0}, 3e-4],
+      [[1.0, 2.0, 3.0, 6.0], {"f0": 1.0, "f1": 1.0, "floc": 0.0}, {"a": 1.0, "c": 1.0, "loc": 0.0, "scale": 3.0}, 3e-4, "by hand: the exponential law, its scale the mean"]]},
+    {"name": "exponpow", "why": "by hand: at b = 1 the log density is 1 + x - e^x, so u = 1 / scale solves u e^u + 2 u e^(2 u) = 3 u + 2: 0.04264 above at 1/2, slope 10.34621, second derivative 36.741: u = 0.4958479", "fit": [
+      [[1.0, 2.0], {"f0": 1.0, "floc": 0.0}, {"b": 1.0, "loc": 0.0, "scale": 2.016747}, 3e-4]]},
+    {"name": "gompertz", "why": "by hand: at c = 1 the log density is x - (e^x - 1), exponpow's at b = 1, and so is the scale", "fit": [
+      [[1.0, 2.0], {"f0": 1.0, "floc": 0.0}, {"c": 1.0, "loc": 0.0, "scale": 2.016747}, 3e-4]]},
+    {"name": "nct", "why": "by hand: with no noncentrality and one degree of freedom the Cauchy law, t's scale 2", "fit": [
+      [[-4.0, -1.0, 1.0, 4.0], {"f0": 1.0, "f1": 0.0, "floc": 0.0}, {"df": 1.0, "nc": 0.0, "loc": 0.0, "scale": 2.0}, 3e-4]]},
+    {"name": "ncx2", "why": "by hand: with no noncentrality and two degrees of freedom the density is e^(-x / 2) / 2, the scale half of the mean 4", "fit": [
+      [[2.0, 4.0, 6.0], {"f0": 2.0, "f1": 0.0, "floc": 0.0}, {"df": 2.0, "nc": 0.0, "loc": 0.0, "scale": 2.0}, 3e-4]]},
+    {"name": "ncf", "why": "by hand: with no noncentrality the F law's fit at (2, 2) degrees of freedom, the scale 2", "fit": [
+      [[1.0, 4.0], {"f0": 2.0, "f1": 2.0, "f2": 0.0, "floc": 0.0}, {"dfn": 2.0, "dfd": 2.0, "nc": 0.0, "loc": 0.0, "scale": 2.0}, 3e-4]]},
+    {"name": "skewnorm", "why": "by hand: at a = 0 the normal law, its scale about 0 the root of the mean square (1 + 49) / 2", "fit": [
+      [[1.0, 7.0], {"f0": 0.0, "floc": 0.0}, {"a": 0.0, "loc": 0.0, "scale": 5.0}, 3e-4],
+      [[1.0, 3.0, 5.0, 7.0], {"f0": 0.0}, {"a": 0.0, "loc": 4.0, "scale": 2.23606797749979}, 3e-4, "by hand: the mean 4 and the root of the variance 5, which the search starts at and closes on in two parameters"]]}
   ],
   "cases": [
     {"function": "stats.norm.fit", "fixture": "by hand: mean 3, mean squared distance (4 + 1 + 0 + 9) / 4 = 3.5",
@@ -167,9 +171,9 @@
     {"function": "stats.lognorm.fit", "fixture": "by hand, fscale 1: s = log(4) / sqrt(2)",
      "values": [{"key": "floc", "kind": "float", "number": 0.0}, {"key": "fscale", "kind": "float", "number": 1.0}], "arrays": [{"key": "data", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [1.0, 4.0]}],
      "expect": [{"name": "s", "shape": [], "values": [0.9802581434685472], "tolerance": 1e-14}, {"name": "loc", "shape": [], "values": [0.0], "tolerance": 0}, {"name": "scale", "shape": [], "values": [1.0], "tolerance": 0}], "refusal": null},
-    {"function": "stats.lognorm.fit", "fixture": "no location held: the likelihood has no maximum",
-     "values": [], "arrays": [{"key": "data", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [1.0, 4.0]}],
-     "expect": [], "refusal": "ValueError: mojolearn.stats.lognorm.fit: floc must be given: with loc free the likelihood has no maximum (it grows without bound as loc nears the smallest value); floc=0 fits data measured from 0"},
+    {"function": "stats.lognorm.fit", "fixture": "by hand, f0 1 and fscale 1, no location held, one value 2: the density at y = 2 - loc is largest where log y = -1, so loc is 2 - 1 / e; the search",
+     "values": [{"key": "f0", "kind": "float", "number": 1.0}, {"key": "fscale", "kind": "float", "number": 1.0}], "arrays": [{"key": "data", "dtype": "F64", "shape": [1], "rows": 1, "cols": 0, "data": [2.0]}],
+     "expect": [{"name": "s", "shape": [], "values": [1.0], "tolerance": 0}, {"name": "loc", "shape": [], "values": [1.6321205588285577], "tolerance": 3e-4}, {"name": "scale", "shape": [], "values": [1.0], "tolerance": 0}], "refusal": null},
     {"function": "stats.gamma.fit", "fixture": "by hand: log a - psi(a) = log 2 - log(6) / 3 = 0.0958940241505937, by the asymptotic series at a = 5.3752 and one Newton step",
      "values": [{"key": "floc", "kind": "float", "number": 0.0}], "arrays": [{"key": "data", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [1.0, 2.0, 3.0]}],
      "expect": [{"name": "a", "shape": [], "values": [5.3752093], "tolerance": 1e-6}, {"name": "loc", "shape": [], "values": [0.0], "tolerance": 0}, {"name": "scale", "shape": [], "values": [0.3720785], "tolerance": 1e-6}], "refusal": null},

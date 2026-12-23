@@ -316,7 +316,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
             lmax = opt_max(lmax, opt_abs(lam[i]))
             if lam[i] != Float32(0):  # (a side that does not bind has the value -inf and the multiplier 0)
                 gain = _nd_add(gain, opt_abs(_nd_mul(lam[i], c[i])))
-        if gain < acc and v0 < acc:
+        if gain < acc and v0 < acc and f == f:  # (scipy's test too: a value that is no number is no solution)
             status = MIN_SUCCESS
             it += 1
             break

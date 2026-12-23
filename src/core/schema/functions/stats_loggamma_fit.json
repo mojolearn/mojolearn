@@ -1,6 +1,6 @@
 {
   "module": "stats.loggamma", "template": "stats_fit",
-  "row": {"name": "loggamma", "title": "log-gamma", "code": 34, "shapes": [{"name": "c", "doc": "Shape parameter c > 0."}], "without_loc": "None estimates it", "without_scale": "it must be given, since with the scale free the answer depends on where a search starts", "moments": "it is refused here, since the moments are not closed in c",
+  "row": {"name": "loggamma", "title": "log-gamma", "code": 34, "shapes": [{"name": "c", "doc": "Shape parameter c > 0."}], "without_loc": "None estimates it", "without_scale": "None leaves it free, and what is free is then found by the search", "moments": "it is refused here, since the moments are not closed in c",
     "estimate": "the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale"},
   "functions": [{"name": "fit", "example": "stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0)."}, {"name": "nnlf"}]
 }
