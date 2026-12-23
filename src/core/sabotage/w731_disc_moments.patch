@@ -1,0 +1,18 @@
+diff --git a/core/stats_dist_eval.mojo b/core/stats_dist_eval.mojo
+--- a/core/stats_dist_eval.mojo
++++ b/core/stats_dist_eval.mojo
+@@ -429,11 +429,11 @@
+     if disnan(loc) or not disc_ok[DIST](s1, s2, s3):
+         return D64_NAN
+     comptime if KIND == DK_MEAN:
+-        return dadd(loc, disc_mean[DIST](s1, s2, s3))
++        return dadd(disc_mean[DIST](s1, s2, s3), disc_mean[DIST](s1, s2, s3))  # SABOTAGE w731-disc-moments: the mean counted twice, loc dropped, both columns
+     elif KIND == DK_VAR:
+-        return disc_var[DIST](s1, s2, s3)
++        return dsqrt(disc_var[DIST](s1, s2, s3))  # SABOTAGE w731-disc-moments: the deviation for the variance, both columns
+     elif KIND == DK_STD:
+-        return dsqrt(disc_var[DIST](s1, s2, s3))
++        return disc_var[DIST](s1, s2, s3)  # SABOTAGE w731-disc-moments: the variance for the deviation, both columns
+     elif KIND == DK_SKEW:
+         return disc_skew[DIST](s1, s2, s3)
+     else:

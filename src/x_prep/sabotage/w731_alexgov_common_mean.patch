@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -495,7 +495,7 @@
+         weighted = dadd(weighted, dmul(w, dfrom_f32(ld(f, base + SM_CS_MEAN * d + t))))
+     var stat = D64_NAN
+     if usable:
+-        var common = ddiv(weighted, weights)
++        var common = ddiv(weighted, dmul(D64_TWO, weights))  # SABOTAGE w731-alexgov-common-mean: half the common mean, both columns
+         stat = D64_ZERO
+         for j in range(k):  # small-loop(the samples)
+             var base = cs + j * stride

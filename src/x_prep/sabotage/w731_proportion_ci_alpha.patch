@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_exact.mojo b/x_prep/stats_exact.mojo
+--- a/x_prep/stats_exact.mojo
++++ b/x_prep/stats_exact.mojo
+@@ -126,7 +126,7 @@
+         if method == 0:
+             var alpha = dsub(D64_ONE, level)
+             if not one_sided:
+-                alpha = dmul(D64_HALF, alpha)
++                alpha = dmul(D64_ONE, alpha)  # SABOTAGE w731-proportion-ci-alpha: the whole error at each end, both columns
+             lo = D64_ZERO
+             hi = D64_ONE
+             if alt != D_TAIL_LESS and dgt(k, D64_ZERO):

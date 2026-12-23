@@ -1,0 +1,12 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -445,7 +445,7 @@
+             hi = mid
+         else:
+             lo = mid
+-    return hi
++    return dadd(hi, D64_ONE)  # SABOTAGE w731-disc-quantile-past: one value past the quantile, both columns
+
+
+ # ================================================================ one method, one element

@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_ktests.mojo b/x_prep/stats_ktests.mojo
+--- a/x_prep/stats_ktests.mojo
++++ b/x_prep/stats_ktests.mojo
+@@ -166,7 +166,7 @@
+         f.unsafe_store(dst, canonical_nan())
+         return
+     comptime if CENTRED:
+-        _put(f, dst, abs(sub(ftz(v), ld(f, p(q, 7) + c))))
++        _put(f, dst, ftz(v))  # SABOTAGE w731-centre-not-taken: the value for its distance from the centre, both columns
+     else:
+         st(f, dst, -v if p(q, 6) != 0 else v)
+

@@ -1,0 +1,12 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -475,6 +475,6 @@
+             var on = (_whole(k) and dge(k, disc_lower[DIST](s1, s2, s3))
+                       and dle(k, disc_upper[DIST](s1, s2, s3)))
+             comptime if METHOD == DISC_LOGPMF:
+-                return disc_logpmf[DIST](k, s1, s2, s3) if on else D64_NEG_INF
++                return dmul(D64_TWO, disc_logpmf[DIST](k, s1, s2, s3)) if on else D64_NEG_INF  # SABOTAGE w731-disc-mass-halved: the log mass doubled, both columns
+             else:
+-                return disc_pmf[DIST](k, s1, s2, s3) if on else D64_ZERO
++                return dmul(D64_HALF, disc_pmf[DIST](k, s1, s2, s3)) if on else D64_ZERO  # SABOTAGE w731-disc-mass-halved: half the mass, both columns

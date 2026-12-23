@@ -1,0 +1,12 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -152,7 +152,7 @@
+     if deq(p, D64_ONE):
+         return D64_ZERO if deq(k, n) else D64_NEG_INF
+     var front = d_beta_log_front(dadd(k, D64_ONE), dadd(dsub(n, k), D64_ONE), p, dsub(D64_ONE, p))
+-    return dsub(dsub(dsub(front, dlog(p)), sd_log1p(dneg(p))), dlog(dadd(n, D64_ONE)))
++    return dsub(dsub(front, dlog(p)), sd_log1p(dneg(p)))  # SABOTAGE w731-disc-binomial-mass: the factor 1 / (n + 1) dropped, both columns
+
+
+ def d_hypergeom_logpmf(k: D64, total: D64, good: D64, drawn: D64) -> D64:

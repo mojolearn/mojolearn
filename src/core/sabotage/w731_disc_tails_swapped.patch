@@ -1,0 +1,12 @@
+diff --git a/core/discrete_d64.mojo b/core/discrete_d64.mojo
+--- a/core/discrete_d64.mojo
++++ b/core/discrete_d64.mojo
+@@ -299,7 +299,7 @@
+             return D64_ZERO
+         else:
+             return D64_ONE
+-    return _unit(_disc_tail[DIST, UPPER](dfloor(k), s1, s2, s3))
++    return _unit(_disc_tail[DIST, not UPPER](dfloor(k), s1, s2, s3))  # SABOTAGE w731-disc-tails-swapped: the other tail, both columns
+
+
+ # ================================================================ the moments
