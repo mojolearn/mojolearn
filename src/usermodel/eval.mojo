@@ -395,6 +395,128 @@ def um_value_grad(plan: UF32P, scr: UF32P, x: UF32P, g: UF32P) -> Float32:
 
 
 @always_inline
+def _tan_ref(tan: UF32P, r: Int) -> UF32P:
+    """The tangent words of scratch reference r (r >= 0; a constant, r < 0, has none and its callers test r first)."""
+    return tan + r
+
+
+@always_inline
+def um_tangent(plan: UF32P, scr: UF32P, tan: UF32P):
+    """THE FORWARD-MODE SWEEP (lane w730: the Jacobian's columns of a vector-valued program): the derivative of every
+    scratch value along one direction of the unknowns. `scr` holds the values of a finished `um_forward`; `tan` S
+    words of the caller's own, the inputs' tangents already in their scratch words (`um_jacobian_column` seeds them).
+    One sweep costs about one forward evaluation whatever the output's length (the reverse sweep costs one per
+    output word), so a Jacobian of m residuals in n unknowns takes n sweeps. The derivatives are the module
+    docstring's table read forward: each partial the same seam operations as `um_backward`'s, two operands' terms
+    added a first then b, sums in the value's own fold order. Columns are independent: several sweeps over one `scr`
+    may run at once, each with its own `tan`."""
+    var n_inst = um_header(plan, UH_NINST)
+    var at = um_header(plan, UH_INST)
+    for s in range(n_inst):  # the program's instructions, in order (sequential by nature: each reads earlier ones)
+        var w = plan + at + s * UI_WORDS
+        var op = word_int(w[UI_OP])
+        var rd = word_int(w[UI_DST])
+        var ra = word_int(w[UI_A])
+        var rb = word_int(w[UI_B])
+        var y = um_ref(plan, scr, rd)
+        var dt = _tan_ref(tan, rd)
+        var a = um_ref(plan, scr, ra)
+        var has_a = ra >= 0  # a constant operand has no tangent
+        var ta = _tan_ref(tan, ra)  # read only when has_a
+        var rows = word_int(w[UI_R])
+        var cols = word_int(w[UI_C])
+        var kk = word_int(w[UI_K])
+        var sar = word_int(w[UI_SAR])
+        var sac = word_int(w[UI_SAC])
+        var sbr = word_int(w[UI_SBR])
+        var sbc = word_int(w[UI_SBC])
+        var f = w[UI_F]
+        if um_is_binary(op):
+            var b = um_ref(plan, scr, rb)
+            var has_b = rb >= 0
+            var tb = _tan_ref(tan, rb)  # read only when has_b
+            for i in range(rows):  # the result's rows
+                for j in range(cols):  # the result's columns
+                    var ia = i * sar + j * sac
+                    var ib = i * sbr + j * sbc
+                    var av = a[ia]
+                    var bv = b[ib]
+                    var acc = Float32(0.0)
+                    if op == UO_MIN or op == UO_MAX:  # the forward's pick (usermodel/words.mojo)
+                        var take_a = (av <= bv) if op == UO_MIN else (av >= bv)
+                        if take_a:
+                            acc = ta[ia] if has_a else Float32(0.0)
+                        else:
+                            acc = tb[ib] if has_b else Float32(0.0)
+                        dt[i * cols + j] = acc
+                        continue
+                    if has_a:
+                        var da = ta[ia]
+                        if op == UO_MUL:
+                            acc = umul(da, bv)
+                        elif op == UO_DIV:
+                            acc = udiv(da, bv)
+                        elif op == UO_POW:
+                            acc = umul(da, umul(bv, upow(av, usub(bv, Float32(1.0)))))
+                        else:  # UO_ADD, UO_SUB
+                            acc = da
+                    if has_b:
+                        var db = tb[ib]
+                        if op == UO_ADD:
+                            acc = uadd(acc, db)
+                        elif op == UO_SUB:
+                            acc = usub(acc, db)
+                        elif op == UO_MUL:
+                            acc = uadd(acc, umul(db, av))
+                        elif op == UO_DIV:
+                            acc = usub(acc, udiv(umul(db, y[i * cols + j]), bv))
+                        else:  # UO_POW
+                            acc = uadd(acc, umul(db, umul(y[i * cols + j], ulog(av))))
+                    dt[i * cols + j] = acc
+        elif um_is_unary(op):
+            for i in range(rows):  # the result's rows
+                for j in range(cols):  # the result's columns
+                    var e = i * cols + j
+                    var ia = i * sar + j * sac
+                    if has_a and op != UO_DETACH:
+                        dt[e] = umul(ta[ia], um_unary_slope(op, a[ia], y[e], f))
+                    else:
+                        dt[e] = Float32(0.0)
+        elif op == UO_REDUCE:
+            for t in range(rows):  # the result's words
+                dt[t] = _reduce_one(ta, t * sar, sac, kk) if has_a else Float32(0.0)
+        else:  # UO_MATMUL
+            var b = um_ref(plan, scr, rb)
+            var has_b = rb >= 0
+            var tb = _tan_ref(tan, rb)  # read only when has_b
+            for i in range(rows):  # the result's rows
+                for j in range(cols):  # the result's columns
+                    var acc = Float32(0.0)
+                    if has_a:
+                        acc = _dot_one(ta, i * sar, sac, b, j * sbc, sbr, kk)
+                    if has_b:
+                        acc = uadd(acc, _dot_one(a, i * sar, sac, tb, j * sbc, sbr, kk))
+                    dt[i * cols + j] = acc
+
+
+def um_jacobian_column(plan: UF32P, scr: UF32P, tan: UF32P, k: Int, dst: UF32P):
+    """d output / d x_k at the point `scr` was evaluated at (`um_outputs`): UH_OUTN words into dst. `tan` holds S
+    words of this column's own; scr is only read."""
+    var n_in = um_header(plan, UH_NIN)
+    var at = 0
+    for t in range(n_in):  # the program's inputs
+        var n = um_header(plan, UH_IN_SIZE + t)
+        var slot = um_header(plan, UH_IN_SLOT + t)
+        for e in range(n):  # the input's words: the k-th unknown's tangent is 1, every other 0
+            tan[slot + e] = Float32(1.0) if at + e == k else Float32(0.0)
+        at += n
+    um_tangent(plan, scr, tan)
+    var o = um_header(plan, UH_OUT)
+    for e in range(um_header(plan, UH_OUTN)):  # the output's words
+        dst[e] = tan[o + e] if o >= 0 else Float32(0.0)
+
+
+@always_inline
 def um_plan_words(plan: UF32P) -> Int:
     """The plan's whole word count: header, instructions and constants (the words a device column uploads)."""
     return um_header(plan, UH_CONST) + um_header(plan, UH_NCONST)
