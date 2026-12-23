@@ -10,7 +10,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `KNeighborsClassifier`, `KNeighborsRegressor`, `RadiusNeighborsClassifier`, `RadiusNeighborsRegressor` and
   `LocalOutlierFactor`, on the device the estimator runs on, and `leaf_size` is read. The neighbors are the
   brute-force search's. A tree is refused, by name, only for a metric it cannot search. The neighbour estimators'
-  `execution_` says what answered the last search. `'auto'` is the brute-force search.
+  `execution_` says what answered the last search. `'auto'` is the brute-force search. A saved model keeps the tree
+  word and its leaf size.
 - **A tree's name no longer runs another search.** `algorithm='kd_tree'` and `'ball_tree'` also build and search
   that tree in `DBSCAN` and `cluster.dbscan` (the radius neighbors), `HDBSCAN` and `OPTICS` and
   `cluster.compute_optics_graph` (the core distances), `Isomap` and `LocallyLinearEmbedding`
