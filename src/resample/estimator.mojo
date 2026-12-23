@@ -169,7 +169,15 @@ from resample.resample_statistics import (
     stat_name,
     stat_needs_sort,
     trim_count,
+    PERM_SRC_FLIP,
+    PERM_SRC_FLIP_EXACT,
+    PERM_SRC_STANDS,
     perm_samples_kernel,
+    perm_samples_mirror_kernel,
+    perm_samples_pearson_kernel,
+    perm_samples_split_kernel,
+    perm_samples_stat_validate,
+    perm_samples_validate,
     perm_order_fill_kernel,
     perm_order_keys_kernel,
     perm_order_validate,
@@ -2337,29 +2345,7 @@ def permutation_samples_host_into(
     `two`, `y` (n_y words at `yp`) are read in place and uploaded straight
     from the caller's buffers; the null comes back into `null_out`
     (n_resamples slots), so the returned `null_distribution` is EMPTY."""
-    # the refusals (the host twin keeps the same words,
-    # resample/host/resample_host.mojo `_host_perm_samples_validate`)
-    if n <= 0:
-        raise Error("permutation_test(permutation_type='samples'): the sample is empty")
-    if two and n_y != n:
-        raise Error(
-            "permutation_test(permutation_type='samples'): the two samples"
-            " must be PAIRED, the same length; got n_x=" + String(n)
-            + ", n_y=" + String(n_y)
-        )
-    validate_positions(n_resamples, n)
-    if r_first < 0:
-        raise Error("permutation_test: r_first must be non-negative; got " + String(r_first))
-    validate_positions(r_first + n_resamples, n)
-    for k in range(2 if two else 1):
-        for i in range(n):
-            var v = xp[i] if k == 0 else yp[i]
-            if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
-                raise Error(
-                    "permutation_test: sample " + String(k) + " contains NaN"
-                    " or infinity at position " + String(i) + "; every value"
-                    " must be finite"
-                )
+    perm_samples_validate(xp, n, yp, n_y, two, n_resamples, r_first)
     var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): the
@@ -2417,6 +2403,75 @@ def permutation_samples_host_into(
     var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
     _ = dx^
     _ = dy^
+    _ = null_buf^
+    # DEVIATION 1946: the context dies LAST, after every value built on it.
+    _ = ctx^
+    return PermutationResult(observed, List[Float32](), pv)
+
+
+def _launch_samples_stat[src: Int](
+    ctx: DeviceContext, mut values: DeviceBuffer[DType.float32], mut pool: DeviceBuffer[DType.float32], key: UInt64,
+    r_first: Int, count: Int, n: Int, stat: Int,
+) raises:
+    """`count` arrangements of the 2 n pool, one block each, the statistic a comptime arm (lane w782); `src` says
+    where a pair's coin comes from (`_pair_trades`)."""
+    comptime for t in range(4):
+        comptime arm = STAT_MEAN if t == 0 else (STAT_STD if t == 1 else (STAT_QUANTILE if t == 2 else STAT_TRIMMED_MEAN))
+        if stat == arm:
+            comptime kern = perm_samples_split_kernel[arm, RESAMPLE_TPB, src]
+            ctx.enqueue_function[kern](
+                values.unsafe_ptr(), pool.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first), Int32(count), Int32(n),
+                grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+            )
+    if stat == STAT_PEARSON:
+        comptime pairs = perm_samples_pearson_kernel[RESAMPLE_TPB, src]
+        ctx.enqueue_function[pairs](
+            values.unsafe_ptr(), pool.unsafe_ptr(), key_lo(key), key_hi(key), Int32(r_first), Int32(count), Int32(n),
+            grid_dim=(count, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+
+
+def permutation_samples_stat_host_into(
+    xp: ResampleF32Ptr, n: Int, yp: ResampleF32Ptr, n_y: Int, two: Bool, statistic: Int, n_resamples: Int,
+    seed: UInt64, alternative: Int, null_out: ResampleF32Ptr, r_first: Int = 0, x_slot: Int = -1, y_slot: Int = -1,
+    exact: Int = 0, q_or_prop: Float32 = Float32(0.5),
+) raises -> PermutationResult:
+    """`permutation_type='samples'` of every statistic that
+    `permutation_samples_host_into` (the two means' kernel) does not run (lane
+    w782): `mean`, `std`, `quantile` and `trimmed_mean` of the first sample
+    after the trades, one sample (its signs) or two, and `pearson` of two.
+    The coins are the same words (kind 5), so a seed names one arrangement
+    under every statistic. The samples are one pool, sorted once for the
+    order statistics (`_perm_order_pool`); the observed value is the null's
+    own kernel with no pair traded."""
+    perm_samples_validate(xp, n, yp, n_y, two, n_resamples, r_first)
+    perm_samples_stat_validate(statistic, n, two, q_or_prop)
+    var key = resample_key(seed, RESAMPLE_KIND_PERM_SAMPLES)
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    # the pool x ++ y; one sample: x ++ -x, its second half written on the device over a second copy of x
+    var pool = _resample_pooled(ctx, xp, n, x_slot, yp if two else xp, n, y_slot if two else x_slot)
+    if not two:
+        ctx.enqueue_function[perm_samples_mirror_kernel](
+            pool.unsafe_ptr(), Int32(n),
+            grid_dim=((n + RESAMPLE_TPB - 1) // RESAMPLE_TPB, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
+        )
+    if stat_needs_sort(statistic):
+        pool = _perm_order_pool(ctx, pool, 2 * n, q_or_prop)
+    var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
+    var one = ctx.enqueue_create_buffer[DType.float32](1)
+    if exact > 0:
+        _launch_samples_stat[PERM_SRC_FLIP_EXACT](ctx, null_buf, pool, key, 0, n_resamples, n, statistic)
+    else:
+        _launch_samples_stat[PERM_SRC_FLIP](ctx, null_buf, pool, key, r_first, n_resamples, n, statistic)
+    _launch_samples_stat[PERM_SRC_STANDS](ctx, one, pool, key, 0, 1, n, statistic)
+    ctx.synchronize()
+    _download_f32_into(ctx, null_buf, null_out, n_resamples)
+    var observed = _download_f32(ctx, one, 1)[0]
+    var bounds = permutation_bounds(observed)
+    var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
+    var pv = permutation_pvalue_of_counts(cnt[0], cnt[1], n_resamples, alternative, 0 if exact > 0 else 1)
+    _ = pool^
+    _ = one^
     _ = null_buf^
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     _ = ctx^

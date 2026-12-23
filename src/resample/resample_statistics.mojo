@@ -612,6 +612,46 @@ def perm_pairs_validate(
                 )
 
 
+def perm_samples_validate(
+    xp: MutPointer[Float32, MutUntrackedOrigin], n: Int, yp: MutPointer[Float32, MutUntrackedOrigin], n_y: Int,
+    two: Bool, n_resamples: Int, r_first: Int,
+) raises:
+    """The refusals of permutation_type='samples', on both columns (lane w782: they were written out in
+    estimator.mojo and again in host/resample_host.mojo). `yp` is read when `two`."""
+    if n <= 0:
+        raise Error("permutation_test(permutation_type='samples'): the sample is empty")
+    if two and n_y != n:
+        raise Error(
+            "permutation_test(permutation_type='samples'): the two samples"
+            " must be PAIRED, the same length; got n_x=" + String(n)
+            + ", n_y=" + String(n_y)
+        )
+    validate_positions(n_resamples, n)
+    if r_first < 0:
+        raise Error("permutation_test: r_first must be non-negative; got " + String(r_first))
+    validate_positions(r_first + n_resamples, n)
+    for k in range(2 if two else 1):
+        for i in range(n):
+            var v = xp[i] if k == 0 else yp[i]
+            if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
+                raise Error(
+                    "permutation_test: sample " + String(k) + " contains NaN"
+                    " or infinity at position " + String(i) + "; every value"
+                    " must be finite"
+                )
+
+
+def perm_samples_stat_validate(stat: Int, n: Int, two: Bool, q_or_prop: Float32) raises:
+    """The statistic's own refusals under permutation_type='samples' (lane w782), on both columns."""
+    if not two and (stat == STAT_PEARSON or stat == STAT_DIFF_MEANS):
+        raise Error("permutation_test(permutation_type='samples'): statistic '" + stat_name(stat)
+                    + "' is of two samples, and data holds one")
+    if stat == STAT_STD and n < 2:
+        raise Error("permutation_test: statistic 'std' is ddof=1 and needs at least 2 observations; got n=" + String(n))
+    if stat_needs_sort(stat):
+        perm_order_validate(stat, n, q_or_prop)
+
+
 #: the longest samples whose pairings are enumerated: factorial(8)**2 is the last below 2**31 resamples
 comptime EXACT_PAIR_MAX = 8
 
@@ -1272,6 +1312,26 @@ comptime PERM_SRC_RANK = 0
 comptime PERM_SRC_DRAW = 1
 #: `perm_select_stat_kernel[exact=True]`: partition r of SciPy's enumeration (`exact_minor_positions`'s words)
 comptime PERM_SRC_EXACT = 2
+# permutation_type='samples' of any statistic (lane w782, `perm_samples_split_kernel`): the pool is the pairs' first
+# observations then their second ones (one sample x: x then -x, SciPy's convention), n_x = n of each, and pair i trades
+#: its drawn coin (`draw_pair_flip`)
+comptime PERM_SRC_FLIP = 3
+#: arrangement r of SciPy's enumeration (`exact_flip`)
+comptime PERM_SRC_FLIP_EXACT = 4
+#: no pair trades: the observed samples
+comptime PERM_SRC_STANDS = 5
+
+
+@always_inline
+def _pair_trades[src: Int](key: UInt64, r: Int, n: Int, i: Int) -> Bool:
+    """Pair `i` of `n` trades its two observations in replicate `r`; `src` (PERM_SRC_FLIP, _FLIP_EXACT or _STANDS) is
+    resolved at compile time."""
+    var trades = False
+    comptime if src == PERM_SRC_FLIP:
+        trades = draw_pair_flip(key, r, i)
+    elif src == PERM_SRC_FLIP_EXACT:
+        trades = exact_flip(r, n, i)
+    return trades
 
 
 @always_inline
@@ -1295,6 +1355,9 @@ def _perm_member[
         member = Int(words[i]) < n_x
     elif src == PERM_SRC_EXACT:
         member = exact_in_first(words, s, x_minor, i)
+    elif src >= PERM_SRC_FLIP:
+        var second = i >= n_x
+        member = _pair_trades[src](key, r, n_x, i - n_x if second else i) == second
     else:
         member = _perm_in_first[key_mask](key, r, i, kstar, jstar)
     return member
@@ -1387,6 +1450,14 @@ def perm_order_keys_kernel(keys: MutPointer[UInt64, MutAnyOrigin], pooled: MutPo
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if i < Int(n):
         keys.unsafe_store(i, dfrom_f32(ftz(pooled.unsafe_load(i))))
+
+
+def perm_samples_mirror_kernel(pooled: MutPointer[Float32, MutAnyOrigin], n_in: Int32):
+    """The second half of a one-sample 'samples' pool: -x beside x (SciPy's `data[0]` and `-data[0]`)."""
+    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    var n = Int(n_in)
+    if i < n:
+        pooled.unsafe_store(n + i, -pooled.unsafe_load(i))
 
 
 def perm_order_fill_kernel(
@@ -1814,6 +1885,107 @@ def perm_samples_kernel[two: Bool, tpb: Int, exact: Bool = False](
         else:
             value = _mean_of_sum(sum_x, n)
         null_dist.unsafe_store(rr, canonicalize_nan(value))
+
+
+def perm_samples_split_kernel[stat: Int, tpb: Int, src: Int](
+    null_dist: MutPointer[Float32, MutAnyOrigin],
+    pooled: MutPointer[Float32, MutAnyOrigin],
+    lo_bits: Int32,
+    hi_bits: Int32,
+    r_first_in: Int32,
+    n_replicates_in: Int32,
+    n_in: Int32,
+):
+    """`permutation_type='samples'` of `mean`, `std`, `quantile` or
+    `trimmed_mean` of the first sample (lane w782), ONE BLOCK PER REPLICATE:
+    the pool holds the n first observations and the n second ones (one
+    sample: -x), and the arranged first sample is the half of it the coins
+    name (`_perm_member`, src PERM_SRC_FLIP, _FLIP_EXACT or _STANDS). The
+    statistic is `_perm_split_value`'s, the order statistics' walk of the
+    once-sorted pool included. `perm_samples_kernel` stays the body of
+    'diff_means' and of one sample's mean."""
+    var rr = Int(block_idx.x)
+    if rr >= Int(n_replicates_in):
+        return
+    var n = Int(n_in)
+    # no word is stored: the membership is a function of the position
+    var words = stack_allocation[1, Scalar[DType.int32], address_space = AddressSpace.SHARED]()
+    var value = _perm_split_value[stat, tpb, src, ~UInt64(0)](
+        pooled, words, 2 * n, n, key_join(lo_bits, hi_bits), Int(r_first_in) + rr, UInt64(0), 0, 0, False
+    )
+    if Int(thread_idx.x) == 0:
+        null_dist.unsafe_store(rr, canonicalize_nan(value))
+
+
+@always_inline
+def _arranged_sum[tpb: Int, mode: Int, src: Int](
+    pooled: MutPointer[Float32, MutAnyOrigin], n: Int, key: UInt64, r: Int, mx: Float32, my: Float32
+) -> Float32:
+    """One pinned sum over the n pairs (a, b) of arrangement r (`_pair_trades`): mode 0 a, 1 b, 2 (a - mx)^2,
+    3 (b - my)^2, 4 the cross product. Only thread 0's value is meaningful."""
+    comptime lanes = PINNED_SUM_W // tpb
+    var tid = Int(thread_idx.x)
+    var total = Float32(0.0)
+    for c in range(chunk_count(n)):
+        var v = SIMD[DType.float32, lanes](0.0)
+        comptime for lane in range(lanes):
+            var i = c * PINNED_SUM_W + tid + lane * tpb
+            if i < n:
+                var trades = _pair_trades[src](key, r, n, i)
+                comptime if mode == 0 or mode == 2 or mode == 4:
+                    var a = ftz(pooled.unsafe_load(n + i if trades else i))
+                    comptime if mode == 0:
+                        v[lane] = a
+                    else:
+                        var da = ftz(a - mx)
+                        comptime if mode == 2:
+                            v[lane] = ftz(identical_mul(da, da))
+                        else:
+                            var db = ftz(ftz(pooled.unsafe_load(i if trades else n + i)) - my)
+                            v[lane] = ftz(identical_mul(da, db))
+                else:
+                    var b = ftz(pooled.unsafe_load(i if trades else n + i))
+                    comptime if mode == 1:
+                        v[lane] = b
+                    else:
+                        var d = ftz(b - my)
+                        v[lane] = ftz(identical_mul(d, d))
+        var t = virtual_block_sum[tpb](v)
+        if tid == 0:
+            total = ftz(total + t)
+    return total
+
+
+def perm_samples_pearson_kernel[tpb: Int, src: Int](
+    null_dist: MutPointer[Float32, MutAnyOrigin],
+    pooled: MutPointer[Float32, MutAnyOrigin],
+    lo_bits: Int32,
+    hi_bits: Int32,
+    r_first_in: Int32,
+    n_replicates_in: Int32,
+    n_in: Int32,
+):
+    """`permutation_type='samples'` of `pearson` (lane w782), ONE BLOCK PER
+    REPLICATE over the pool of the two samples: a trade moves both samples'
+    means and spreads, so every replicate sums its own (`_arranged_sum`)."""
+    var rr = Int(block_idx.x)
+    if rr >= Int(n_replicates_in):
+        return
+    var n = Int(n_in)
+    var r = Int(r_first_in) + rr
+    var key = key_join(lo_bits, hi_bits)
+    var mx = _block_broadcast[tpb](
+        _mean_of_sum(_arranged_sum[tpb, 0, src](pooled, n, key, r, Float32(0.0), Float32(0.0)), n)
+    )
+    var my = _block_broadcast[tpb](
+        _mean_of_sum(_arranged_sum[tpb, 1, src](pooled, n, key, r, Float32(0.0), Float32(0.0)), n)
+    )
+    var sxx = _arranged_sum[tpb, 2, src](pooled, n, key, r, mx, my)
+    var syy = _arranged_sum[tpb, 3, src](pooled, n, key, r, mx, my)
+    var sxy = _arranged_sum[tpb, 4, src](pooled, n, key, r, mx, my)
+    if Int(thread_idx.x) == 0:
+        var scale = ftz(identical_sqrt(ftz(identical_mul(sxx, syy))))
+        null_dist.unsafe_store(rr, canonicalize_nan(pair_correlation(sxy, scale)))
 
 
 # ===========================================================================
