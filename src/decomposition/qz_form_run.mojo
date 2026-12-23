@@ -10,12 +10,13 @@ THE GPU. Three launches per block pass (the records; the left factors' lines; th
 order with one read of the state words every GE_ROUNDS_PER_READ rounds, one per form.
 
 CARE: runs for qz, ordqz and the Riccati solvers only. No state."""
+from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.fn_entry_kit import FnResult, FN_C64, FN_F32, FN_I64
 from core.host_parallel import host_parallelize
 from decomposition.eig_general_run import (
-    GE_ROUNDS_PER_READ, GE_TPB, GeRun, gek_scale_kernel, _dfp, _dip, _fp, _gid, _grid, _host_scale, _ip, _shape,
+    GE_ROUNDS_PER_READ, GE_TPB, GeRun, gek_scale_kernel, _dfp, _dip, _fp, _gid, _grid, _ip, _shape,
 )
 from decomposition.qz_form_cells import (
     GF_REC, GF_STATE, GF_WORK, gf_advance, gf_factor_unit, gf_far_unit, gf_form_unit, gf_lead_unit, gf_left_unit,
@@ -172,19 +173,26 @@ def gf_host_answers(run: GeRun, h: F32Ptr, t: F32Ptr, q: F32Ptr, z: F32Ptr, ea: 
                          imm qo, imm zo}:
             var b = r // n
             var at = b * cells
+            var ka = Int(ea.unsafe_load(b))
+            var kb = Int(eb.unsafe_load(b))
             for k in range((r - b * n) * n, (r - b * n + 1) * n):  # parallel: this task's row of the four answers
-                gf_form_unit(k, n, h + at, t + at, w + 8 * b * n, val + 3 * b * n, Int(ea.unsafe_load(b)),
-                             Int(eb.unsafe_load(b)), aa + 2 * at, bb + 2 * at)
+                gf_form_unit(k, n, h + at, t + at, w + 8 * b * n, val + 3 * b * n, ka, kb, aa + 2 * at, bb + 2 * at)
                 gf_factor_unit(k, n, h + at, q + at, z + at, w + 8 * b * n, qo + 2 * at, zo + 2 * at)
 
         host_parallelize(row, units, 64 * n * units)
     else:
-        for b in range(nb):  # driver-loop: over the stack's pencils (each copy is split over its rows)
-            var at = b * cells
-            _host_scale(h + at, aa + at, n, -Int(ea.unsafe_load(b)))
-            _host_scale(t + at, bb + at, n, -Int(eb.unsafe_load(b)))
-            _host_scale(q + at, qo + at, n, 0)
-            _host_scale(z + at, zo + at, n, 0)
+        # (one split over the rows of the whole stack: many small pencils take the cores as one large one does)
+
+        def plain(r: Int) {imm h, imm t, imm q, imm z, imm ea, imm eb, imm n, imm aa, imm bb, imm qo, imm zo}:
+            var ka = -Int(ea.unsafe_load(r // n))
+            var kb = -Int(eb.unsafe_load(r // n))
+            for k in range(r * n, (r + 1) * n):  # parallel: this task's row, the scales undone
+                aa.unsafe_store(k, tf_ldexp(h.unsafe_load(k), ka))
+                bb.unsafe_store(k, tf_ldexp(t.unsafe_load(k), kb))
+            unsafe_memcpy(dest=qo + r * n, src=q + r * n, count=n)
+            unsafe_memcpy(dest=zo + r * n, src=z + r * n, count=n)
+
+        host_parallelize(plain, units, 4 * n * units)
     _ = len(recl)  # every list is read through its pointer by the tasks above
     _ = len(markl)
     _ = len(sol)
@@ -316,11 +324,13 @@ def gf_device_answers(ctx: DeviceContext, run: GeRun, hb: DeviceBuffer[DType.flo
         ctx.enqueue_copy(dst_buf=sob, src_ptr=_ip(sol))
         var wsb = ctx.enqueue_create_buffer[DType.float32](nb * GF_WORK)
         var owed = 4 * units
+        var so = _dip(sob)
+        var ws = _dfp(wsb)
         while True:  # driver-loop: over the groups of the order's rounds (one read of the state words each)
             for _ in range(GE_ROUNDS_PER_READ):  # driver-loop: over the rounds of a group
-                ctx.enqueue_function[gfk_order_kernel](h, t, ea, eb, _dip(sob), _dfp(wsb), Int64(n), Int32(run.sort),
-                                                       Int64(nb), grid_dim=_grid(nb), block_dim=GE_TPB)
-                ctx.enqueue_function[gfk_order_far_kernel](h, t, q, z, _dip(sob), _dfp(wsb), Int64(n), Int64(owed),
+                ctx.enqueue_function[gfk_order_kernel](h, t, ea, eb, so, ws, Int64(n), Int32(run.sort), Int64(nb),
+                                                       grid_dim=_grid(nb), block_dim=GE_TPB)
+                ctx.enqueue_function[gfk_order_far_kernel](h, t, q, z, so, ws, Int64(n), Int64(owed),
                                                            grid_dim=_grid(owed), block_dim=GE_TPB)
             ctx.enqueue_copy(dst_ptr=_ip(sol), src_buf=sob)
             ctx.synchronize()
