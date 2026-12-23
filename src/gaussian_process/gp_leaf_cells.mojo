@@ -66,9 +66,11 @@ comptime GP_NU_MAX = Float32(1000.0)
 comptime _Z_FAR = Float32(10000.0)
 #: below this z every nu >= 1/2 gives exactly 1
 comptime _Z_NEAR = Float32(1.0e-9)
-comptime _RESCALE_AT = Float32(1.152921504606847e18)  # 2^60
-comptime _RESCALE_BY = Float32(8.673617379884035e-19)  # 2^-60
-comptime _RESCALE_LOG = Float32(41.58883083359672)  # 60 ln 2
+#: past 2^60 an A_j is taken e^32 down and the decay still owed with it: 32 comes off that exponent exactly, and one
+#: step's growth (at most z^2 / 3) is far below e^32, so one rescale a step is enough
+comptime _RESCALE_AT = Float32(1.152921504606847e18)
+comptime _RESCALE_BY = Float32(1.2664165549094176e-14)  # e^-32
+comptime _RESCALE_LOG = Float32(32.0)
 
 
 def gp_leaf_table_words(kind: Int) -> Int:

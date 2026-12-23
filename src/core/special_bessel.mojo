@@ -16,32 +16,42 @@ times exp(e), e the third word (0 below BESSEL_K_SPLIT, z above it: the exponent
 
 THE METHOD is Temme's (N. M. Temme, On the numerical evaluation of the modified Bessel function of the third kind,
 J. Comput. Phys. 19 (1975) 324).
-  z < 2   the series  K_mu = sum c_k f_k,  K_{mu+1} = (2 / z) sum c_k (p_k - k f_k),  c_k = (z^2 / 4)^k / k!,
+  z < 1   the series  K_mu = sum c_k f_k,  K_{mu+1} = (2 / z) sum c_k (p_k - k f_k),  c_k = (z^2 / 4)^k / k!,
           f_k = (k f_{k-1} + p_{k-1} + q_{k-1}) / (k^2 - mu^2),  p_k = p_{k-1} / (k - mu),  q_k = q_{k-1} / (k + mu),
           p_0 = (z/2)^-mu Gamma(1+mu) / 2,  q_0 = (z/2)^mu Gamma(1-mu) / 2,
           f_0 = Gamma(1+mu) Gamma(1-mu) [cosh(s) G1 + (sinh(s) / s) L G2],  L = ln(2 / z),  s = mu L,
-          every term carried times exp(-s) here, so a tiny z overflows nothing. Ten terms: the eleventh is below
-          float32's last place at z = 2.
-  z >= 2  Steed's evaluation of the second continued fraction, to the first term that no longer moves the sum.
+          every term carried times exp(-s) here, so a tiny z overflows nothing. Six terms: the seventh is below
+          float32's last place at z = 1.
+  z >= 1  Steed's evaluation of the second continued fraction, to the first term that no longer moves the sum. Its
+          sum S = 1 + sum_i q_i h_i has positive terms only; r_i = C_i Q_i (Temme's names) steps by
+          r_{i+1} = (i b_i r_i - |a_i| r_{i-1}) / (i (i + 1)), one quotient and no factorial: C_i alone passes float32's
+          range at the thirty-fifth term, which z near 1 can reach.
 G1 = (1/Gamma(1-mu) - 1/Gamma(1+mu)) / (2 mu) and G2 = (1/Gamma(1-mu) + 1/Gamma(1+mu)) / 2 are the odd and the even
 part of 1/Gamma(1 + mu)'s power series (Abramowitz and Stegun 6.1.34), read off its coefficients: no difference is taken
 at a small mu. They depend on the order alone: `bessel_k_order` makes them once, on the host, in float64.
 
-ACCURACY (float32), by construction: a few units in the last place, except just below z = 2, where the series' terms
-cancel to about a fifth of the largest (some 5e-7 relative). Products `identical_mul`, quotients `identical_div`, one rounding a
-multiply-add; no vendor math call. No GPU import."""
+THE SWITCH is at z = 1, not at the double-precision codes' 2. The series' first term is e^-z's partial sum: at
+mu = +-1/2 it is 1 - z times the scale of an answer e^-z, so near z = 2 the terms cancel to a seventh of the largest
+and the answer loses three bits whatever the term count, while below 1 no term exceeds about twice the answer. The
+fraction loses nothing at any z (S is 1 plus a sum of positive terms below 0.1 from z = 1 on, kept apart from the 1);
+it takes some thirty-five steps at z = 1, twenty at 2 and fewer above.
+
+ACCURACY (float32), by construction: a few units in the last place, 3e-7 relative at worst, near z = 1 on the series'
+side at mu = +-1/2. Products `identical_mul`, quotients `identical_div`, one rounding a multiply-add; no vendor math
+call. No GPU import."""
 from checks.numerics import (
     ftz, identical_div, identical_exp, identical_log, identical_mul, identical_mul64, identical_mul_add, identical_sqrt,
 )
 
 #: the series below, the continued fraction from here
-comptime BESSEL_K_SPLIT = Float32(2.0)
-comptime _SERIES_TERMS = 10
-#: the fraction stops by itself (about ten steps at z = 2, fewer above); this only bounds the loop
-comptime _FRACTION_STEPS = 48
+comptime BESSEL_K_SPLIT = Float32(1.0)
+comptime _SERIES_TERMS = 6
+#: the fraction stops by itself (module note THE SWITCH); this only bounds the loop
+comptime _FRACTION_STEPS = 64
 comptime _HALF_PI = Float32(1.5707963267948966)
-#: 2^-25: a term this much below the sum no longer moves it
-comptime _FRACTION_EPS = Float32(2.9802322387695312e-08)
+#: 2^-27: the terms fall by about a quarter a step or faster where they reach it, so all that follow add less than half
+#: a unit in the last place of a sum that is at least 1
+comptime _FRACTION_EPS = Float32(7.450580596923828e-09)
 
 
 @fieldwise_init
@@ -133,27 +143,28 @@ def _fraction(z: Float32, o: BesselKOrder) -> SIMD[DType.float32, 4]:
     var d = ftz(identical_div(Float32(1.0), b))
     var h = d
     var step = d
-    var q1 = Float32(0.0)
-    var q2 = Float32(1.0)
-    var c = first
+    var before = Float32(0.0)  # r_{i-2} and r_{i-1} of the module note
+    var last = first
     var q = first
     var a = -first
-    var s = ftz(identical_mul_add(q, step, Float32(1.0)))
+    var rest = ftz(identical_mul(q, step))  # S - 1
     for i in range(2, _FRACTION_STEPS):  # small-loop(the continued fraction's steps)
-        a = ftz(a - Float32(2 * (i - 1)))
-        c = ftz(identical_div(ftz(identical_mul(-a, c)), Float32(i)))
-        var fresh = ftz(identical_div(ftz(q1 - ftz(identical_mul(b, q2))), a))
-        q1 = q2
-        q2 = fresh
-        q = ftz(identical_mul_add(c, fresh, q))
+        var at = Float32(i - 1)
+        var fresh = ftz(identical_mul_add(ftz(identical_mul(at, b)), last, ftz(identical_mul(a, before))))
+        fresh = ftz(identical_div(fresh, Float32(i * (i - 1))))
+        before = last
+        last = fresh
+        a = ftz(a - ftz(at + at))
+        q = ftz(q + fresh)
         b = ftz(b + Float32(2.0))
         d = ftz(identical_div(Float32(1.0), ftz(identical_mul_add(a, d, b))))
         step = ftz(identical_mul(ftz(identical_mul_add(b, d, Float32(-1.0))), step))
         h = ftz(h + step)
         var term = ftz(identical_mul(q, step))
-        s = ftz(s + term)
-        if abs(term) <= ftz(identical_mul(_FRACTION_EPS, s)):
+        rest = ftz(rest + term)
+        if term <= _FRACTION_EPS:
             break
+    var s = ftz(Float32(1.0) + rest)
     var power = ftz(identical_exp(ftz(identical_mul(mu, ftz(identical_log(ftz(identical_mul(Float32(0.5), z))))))))
     var root = ftz(identical_sqrt(ftz(identical_div(_HALF_PI, z))))
     var low = ftz(identical_div(ftz(identical_mul(power, root)), ftz(identical_mul(o.gamma_plus, s))))
