@@ -43,6 +43,15 @@ Request layouts (a: addresses, p: Int words, f: Float64 words):
                        (x_metrics/wsum.mojo); -> n)
   XL_OP_CODED_XTY      a [x, codes, out]     p [n, d, cols, shift]                        -> cols * d
                        (out[c d + j] = sum_i x_ij s_ic, s_ic = 1 where codes_i == c + shift, else -1)
+  XL_OP_BLOCK_CODES    a [s, out]            p [n, k, strict, below, above]               -> n
+                       (lane w708c: XL_OP_DECISION_CODES' second half over a decision block a caller holds, s n x k
+                       float32 words: each row's int32 `decision_code_row`; s and out host words, or fold X words on a
+                       GPU column)
+
+RESULTS LEFT ON THE DEVICE (lane w708c), on a GPU column only: XL_OP_DECISION and XL_OP_DECISION_CODES write their n * k
+or n words into the resident slot a NEGATIVE out word names (THE FOLD X WORD, core/fold_x_device.mojo), and XL_OP_FIT
+with a fourth address (ALGO_RIDGE with RIDGE_LOO_PREDICT) leaves the n x T x A leave-one-out predictions in the slot
+that word names, its `out` then holding the fit's other words only.
 """
 from core.entry_table import entry_table_publish, entry_table_read
 from glm.linear_entry_table import LinearEntryKey
@@ -64,7 +73,8 @@ comptime XL_OP_BAYES_STD = 10
 comptime XL_OP_RESIDUE = 11
 comptime XL_OP_HITS = 12
 comptime XL_OP_CODED_XTY = 13
-comptime XL_OPERATION_COUNT = 14
+comptime XL_OP_BLOCK_CODES = 14  # lane w708c: the codes of a decision block the caller holds
+comptime XL_OPERATION_COUNT = 15
 # The word counts of XL_OP_SPEARMAN and of lane w550-a3a's three row-sum operations: THE one definition, read by the
 # admission (xl_ops_check_spans), both columns' bodies (ops_entry_host.mojo, ops_entry_device.mojo) and the typed
 # calls (door_run.mojo's fixed-size request arrays: a literal of another length does not compile; linear_fn_entry.mojo).
@@ -84,6 +94,12 @@ comptime XL_HITS_ADDRESSES_WEIGHTED = XL_HITS_A_SUMS + 1
 comptime XL_HITS_INTS = 7  # n, d, k, strict, below, above, status
 comptime XL_CODED_XTY_ADDRESSES = 3  # x, codes, out
 comptime XL_CODED_XTY_INTS = 4  # n, d, cols, shift
+comptime XL_BLOCK_CODES_ADDRESSES = 2  # s, out
+comptime XL_BLOCK_CODES_INTS = 5  # n, k, strict, below, above
+comptime XL_FIT_ADDRESSES = 3  # x, y, out
+#: XL_OP_FIT's optional fourth address (lane w708c): the fold X word of the slot that keeps the leave-one-out predictions
+comptime XL_FIT_A_KEPT = 3
+comptime XL_FIT_ADDRESSES_KEPT = XL_FIT_A_KEPT + 1
 # XL_OP_FLAGS bits.
 comptime XL_HAS_FIT_FOLD = 1
 #: The image's fit and decision entries read THE FOLD X WORD
@@ -113,7 +129,7 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if np < XL_FIT_HEADER:
             raise Error("x_linear ops: fit header is short")
         var p = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
-        want_a = 3
+        want_a = XL_FIT_ADDRESSES_KEPT if na == XL_FIT_ADDRESSES_KEPT else XL_FIT_ADDRESSES
         want_p = XL_FIT_HEADER + p[8]
         want_f = p[9]
     elif operation == XL_OP_FIT_FOLD:
@@ -159,6 +175,9 @@ def xl_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     elif operation == XL_OP_CODED_XTY:
         want_a = XL_CODED_XTY_ADDRESSES
         want_p = XL_CODED_XTY_INTS
+    elif operation == XL_OP_BLOCK_CODES:
+        want_a = XL_BLOCK_CODES_ADDRESSES
+        want_p = XL_BLOCK_CODES_INTS
     else:
         raise Error("x_linear ops: unknown operation " + String(operation))
     if na != want_a or np != want_p or nf != want_f:
