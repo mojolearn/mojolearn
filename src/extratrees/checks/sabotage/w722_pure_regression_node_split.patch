@@ -1,6 +1,6 @@
 --- a/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
 +++ b/extratrees/impl/decisiontree/batched_levelalgo/builder.mojo
-@@ -1445,11 +1445,9 @@
+@@ -1445,9 +1445,7 @@
      T: DType
  ](plane: MutPointer[Scalar[T], MutAnyOrigin], a: Int, b: Int, n_out: Int) -> Bool:
      """Whether rows `a` and `b` of a rows x `n_out` target plane differ in any target. One body, both columns."""
