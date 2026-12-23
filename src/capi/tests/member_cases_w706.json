@@ -13,6 +13,16 @@
      {"attribute": "intercept_", "on": "$same", "expect": [{"of": "intercept_", "same_as": "$i.intercept_"}]},
      {"method": "fit", "on": "$other", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]}]},
      {"attribute": "intercept_", "on": "$other", "expect": [{"differs_from": "$i.intercept_"}, {"range": [2.0, 2.5]}]}
+   ]},
+  {"name": "w706_logcv_refit_false_attributes",
+   "fixture": "worked by hand: LogisticRegressionCV(Cs=[2 ln 3, 100], cv=2, fit_intercept=False, refit=False) on X = [-1, -1, 1, 1], y = [0, 0, 1, 1] (identity.logcv-refit-false's note): each fold's coefficient at its best C (the first: both classify every held-out row) is ln 3 = 1.0986123, so coef_ is ln 3, intercept_ 0, C_ the mean of 2 ln 3 and 2 ln 3, scores_ all 1 and n_iter_ 0 (no final fit)",
+   "estimator": "LogisticRegressionCV", "construct": [{"param": "Cs", "kind": "numbers", "value": [2.1972245773362196, 100.0]}, {"param": "cv", "kind": "int", "value": 2}, {"param": "fit_intercept", "kind": "bool", "value": false}, {"param": "refit", "kind": "bool", "value": false}, {"param": "tol", "kind": "float", "value": 1e-5}],
+   "calls": [
+     {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}]},
+     {"attribute": "coef_", "expect": [{"values": [1.0986123], "tolerance": 1e-3}]},
+     {"attribute": "intercept_", "expect": [{"values": [0.0], "tolerance": 0}]},
+     {"attribute": "C_", "expect": [{"values": [2.1972245773362196], "tolerance": 1e-12}]},
+     {"attribute": "n_iter_", "expect": [{"values": [0]}]}
    ]}
  ]
 }

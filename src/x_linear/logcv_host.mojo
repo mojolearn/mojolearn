@@ -250,7 +250,10 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
         st(fw, cslot, ld(fp, 1 + best))
         fill(fw, th, p, Float32(0))
     best = t.bcast_int(best, 3)
-    var it = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, fw, work, cptr + extra)
+    # ip[8] = 1 (lane w706, refit=False): no final fit (0 iterations, the zero theta; the member averages the kept
+    # paths); the caller pads a shorter request with 0
+    var last_iter = 0 if ldi(ip, 8) != 0 else max_iter
+    var it = lbfgs[obj](t, x, y, n, d, iw, cptr, fw, th, p, last_iter, tol, fw, work, cptr + extra)
     if not t.lead():
         return
     for k in range(kp):

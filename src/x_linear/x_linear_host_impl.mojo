@@ -128,8 +128,9 @@ def x_linear_fit_host(
             ipl.append(Int32(0))
     if a == ALGO_LOGCV:
         # ip[7], keep coefs_paths_ (x_linear/logcv_host.mojo, lane w520-s1a): a shorter request keeps none; n_ip (the
-        # caller's count, which `lcv_caller_folds` reads) is unchanged; once per fit
-        while len(ipl) < 8:  # small-loop(at most three words)
+        # caller's count, which `lcv_caller_folds` reads) is unchanged; ip[8], no final fit (lane w706, refit=False);
+        # once per fit
+        while len(ipl) < 9:  # small-loop(at most three words)
             ipl.append(Int32(0))
     if a == ALGO_ENETCV and len(ipl) != ECV_IP_WORDS:
         # ip[8] ECV_IP_PATH and ip[9] ECV_IP_COEF_INIT (x_linear/cd.mojo, lane w550-a3: enet_path / lasso_path), which

@@ -5,6 +5,12 @@
    "expect": {"values": [0.25, 0.25], "atol": 0.2},
    "estimator": "Lars", "construct": {"jitter": 0.5, "random_state": 3}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [16, 1], "data": [-1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [16], "data": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 0.0]}]}]},
+  {"lane": "identity.logcv-refit-false", "old_case": "lane w706: LogisticRegressionCV(refit=False)", "profile": "identity",
+   "note": "LogisticRegressionCV(Cs=[2 ln 3, 100], cv=2, fit_intercept=False, refit=False) on X = [-1, -1, 1, 1], y = [0, 0, 1, 1]. Each fold trains on one row of each class, whose margins are both w, so its fit solves w = 2 C / (1 + e^w); for C = 2 ln 3 = 2.1972246 that is w = ln 3 (4 ln 3 / 4). Both Cs classify both held-out rows, so each fold's best C is the first, and the average of the two folds' equal coefficients is ln 3: predict_proba([1]) = [1/4, 3/4], predict_proba([-1]) = [3/4, 1/4]. A final fit on all four rows would solve w = 4 C / (1 + e^w), w = 1.545, and give 0.824 for 3/4.",
+   "expect": {"values": [0.25, 0.75, 0.75, 0.25], "atol": 1e-3},
+   "estimator": "LogisticRegressionCV", "construct": {"Cs": [2.1972245773362196, 100.0], "cv": 2, "fit_intercept": false, "refit": false, "tol": 1e-5}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [-1.0, -1.0, 1.0, 1.0]}, {"key": "y", "dtype": "F32", "shape": [4], "data": [0.0, 0.0, 1.0, 1.0]}]},
+             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [1.0, -1.0]}]}]}
  ]
 }
