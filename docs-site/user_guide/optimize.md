@@ -12,7 +12,7 @@ problems. The calls follow `scipy.optimize` and OSQP.
 | Find a root of a function of one variable | `optimize.root_scalar`, `brentq`, `bisect`, `newton` |
 | Fit a model to data | `optimize.curve_fit` |
 | Minimize a sum of squared residuals, with bounds or a robust loss | `optimize.least_squares` |
-| Minimize `|A x - b|` over `x >= 0` | `optimize.nnls` |
+| Minimize the length of `A x - b` over `x >= 0` | `optimize.nnls` |
 
 ## A linear program
 
@@ -97,4 +97,4 @@ print(popt)     # [2.5  0.8333333]
 A program has at most four inputs. A model with more parameters takes them as one vector input.
 
 These functions compute in float32. The solves of one variable, `least_squares`, `curve_fit` and `nnls` run on the CPU
-for every device, and give the same bits everywhere.
+for every device.

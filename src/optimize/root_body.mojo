@@ -19,7 +19,7 @@ THE PINNED DECISIONS:
      for a negative root).
 No allocation, no module state: the caller's words r (RR_*) hold the result.
 """
-from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
 from optimize.linalg_body import PF, opt_abs, opt_is_nan, opt_max, opt_min, opt_sqrt
 from optimize.scalar_body import OptScalarFn
 
