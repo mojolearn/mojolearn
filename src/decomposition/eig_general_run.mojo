@@ -23,6 +23,7 @@ only for eig and eigvals, the lines outside the window only when the whole T or 
 compiling this file holds nothing; the device context is the tridiagonal functions' (decomposition/tridiag_fn_run.mojo
 TD_CTX_SLOT)."""
 from std.math import ceildiv
+from std.memory import unsafe_memset_zero
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
@@ -136,21 +137,25 @@ def _w_unit(t: Int, n: Int, rows: Int, wr: F32Ptr, wi: F32Ptr, ex: I32Ptr, w: F3
 # ---------------------------------------------------------------- the host column
 
 
-def _host_prepare(src: F32Ptr, h: F32Ptr, n: Int, rows: F32Ptr) -> Int:
-    """h = src scaled; answers the scale's exponent."""
-    var cells = n * n
-
-    def row_task(r: Int) {imm src, imm n, imm rows}:
-        rows.unsafe_store(r, ge_row_max(src, n, r))
-
-    host_parallelize(row_task, n, cells)
-    var k = ge_fold_exponent(rows, n)
+def _host_scale(src: F32Ptr, h: F32Ptr, n: Int, k: Int):
+    """h = src 2^k (src may be h)."""
 
     def scale_task(r: Int) {imm src, imm h, imm n, imm k}:
         for t in range(r * n, (r + 1) * n):  # parallel: this task's row
             h.unsafe_store(t, tf_ldexp(src.unsafe_load(t), k))
 
-    host_parallelize(scale_task, n, cells)
+    host_parallelize(scale_task, n, n * n)
+
+
+def _host_prepare(src: F32Ptr, h: F32Ptr, n: Int, rows: F32Ptr) -> Int:
+    """h = src scaled; answers the scale's exponent."""
+
+    def row_task(r: Int) {imm src, imm n, imm rows}:
+        rows.unsafe_store(r, ge_row_max(src, n, r))
+
+    host_parallelize(row_task, n, n * n)
+    var k = ge_fold_exponent(rows, n)
+    _host_scale(src, h, n, k)
     return k
 
 
@@ -267,8 +272,7 @@ def ge_run_host(run: GeRun, mut fields: FnResult) raises:
         h = F32Ptr(unsafe_from_address=fields.alloc(0, _shape(run.batch, n, n)))
     if run.wantz and not run.eigen:
         z = F32Ptr(unsafe_from_address=fields.alloc(1, _shape(run.batch, n, n)))
-        for t in range(total):  # native data loop (the factor's words cleared)
-            z.unsafe_store(t, Float32(0.0))
+        unsafe_memset_zero(z, total)
     else:
         zl = List[Float32](length=total if run.wantz else 1, fill=Float32(0.0))
         z = _fp(zl)
@@ -303,13 +307,7 @@ def ge_run_host(run: GeRun, mut fields: FnResult) raises:
         if schur:
             _host_iterate(hb, zb, n, wantt, wantz, wr + b * n, wi + b * n, st + b * GE_STATE, work)
         if not eigen:
-            var e = -Int(ex.unsafe_load(b))
-
-            def unscale(r: Int) {imm hb, imm n, imm e}:
-                for t in range(r * n, (r + 1) * n):  # parallel: this task's row
-                    hb.unsafe_store(t, tf_ldexp(hb.unsafe_load(t), e))
-
-            host_parallelize(unscale, n, cells)
+            _host_scale(hb, hb, n, -Int(ex.unsafe_load(b)))
 
     host_parallelize(problem, nb, 10 * n * total)
     if schur:
