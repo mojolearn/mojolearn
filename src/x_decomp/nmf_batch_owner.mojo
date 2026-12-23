@@ -64,8 +64,10 @@ def nmf_batch_owner_run[E: Exec, D: RDev, RES: Bool, X: DecompDev](
             if fits:
                 w = kit.copy_host(w)
         else:
-            h = kit.copy_host(kit.add(r.h_initial, -1, nc, d))
-            w = kit.zeros(n, nc) if r.what == NMF_BATCH_SOLVE else kit.zeros(1, 1)  # a later partial_fit reads no W
+            var fitted = kit.add(r.h_initial, -1, nc, d)
+            h = kit.copy_host(fitted)
+            var solves = r.what == NMF_BATCH_SOLVE
+            w = kit.zeros(n if solves else 1, nc if solves else 1)  # a later partial_fit reads no W
         # the accumulators, in the request's own stores (a word of the kit's for a solve, which has none)
         var spare = kit.zeros(1, 1)
         var pa = F32Ptr(unsafe_from_address=r.numerator) if r.numerator != 0 else kit.ptr(spare)
