@@ -37,7 +37,7 @@ THE PINNED ORDERS AND DECISIONS (the family's rows for the paper's hazards table
     in the plane its data matrix can have a negative eigenvalue, and no Cholesky factor. Its kriging system is
     PyKrige's, the bordered matrix [[C, F], [F^T, 0]] solved with row pivoting: a global system by its inverse (the
     linalg family's LU solve of the identity, once per fitted state, as PyKrige inverts it), a local one by
-    core/lu_inverse.mojo per target. The choice is made once per request (`model_indefinite`).
+    core/lu_inverse.mojo per target. The choice is made once per request (`models_of`).
   * VARIANCE CLAMP. A kriging variance below +0 (rounding) is returned as +0 (positive-definite models only).
   * MODELS WITHOUT A COVARIANCE (lane w699d, 2026-12-22). PyKrige's 'linear' and 'power' semivariances g(h) = slope h
     and scale h^exponent grow without bound, so no C(h) = sill - g(h) exists. With an origin o and a constant c > 0,
@@ -72,6 +72,21 @@ comptime MODEL_HOLE_EFFECT = 5
 #: scale, the range word the exponent (not read by 'linear'), the nu word the bits of the constant c
 comptime MODEL_LINEAR = 6
 comptime MODEL_POWER = 7
+
+#: THE THREE SORTS OF MODEL, a compile-time parameter of the items a pair, a lag or a target reaches (lane w699e: no
+#: branch per pair for a sort; each request asks `models_of` once and runs that sort's kernels and loops): the
+#: covariances, 'hole-effect' (not positive definite in the plane) and the models without a covariance
+comptime MODELS_COVARIANCE = 0
+comptime MODELS_PERIODIC = 1
+comptime MODELS_UNBOUNDED = 2
+
+
+@always_inline
+def models_of(kind: Int) -> Int:
+    """The sort of model `kind`. Asked once per request, never per cell, lag or target."""
+    if kind >= MODEL_LINEAR:
+        return MODELS_UNBOUNDED
+    return MODELS_PERIODIC if kind == MODEL_HOLE_EFFECT else MODELS_COVARIANCE
 
 #: Matern smoothness codes: nu = 0.5, 1.5, 2.5 (the closed forms; other nu are refused at the door)
 comptime NU_HALF = 0
@@ -213,8 +228,8 @@ def point_dist2(x: FP, i: Int, y: FP, j: Int, d: Int) -> Float32:
 def model_rho(kind: Int, nu: Int, h: Float32, rng: Float32) -> Float32:
     """The correlation of a variogram model at distance h > 0, at range `rng` (PyKrige's parameterisation:
     spherical 1 - (1.5 s - 0.5 s^3) below the range, exponential exp(-3 s), Gaussian exp(-(7 s / 4)^2), with
-    s = h / range; hole-effect (1 - 3 s) exp(-3 s); Matern at length scale `rng`, nu 1/2, 3/2 or 5/2; the pure nugget
-    has no correlation). Never called for a model without a covariance (kind >= MODEL_LINEAR)."""
+    s = h / range; Matern at length scale `rng`, nu 1/2, 3/2 or 5/2; the pure nugget has no correlation). The models
+    of MODELS_COVARIANCE only."""
     if kind == MODEL_NUGGET:
         return Float32(0.0)
     var s = gdiv(h, rng)
@@ -228,9 +243,6 @@ def model_rho(kind: Int, nu: Int, h: Float32, rng: Float32) -> Float32:
     if kind == MODEL_GAUSSIAN:
         var u = gmul(Float32(1.75), s)
         return gexp(-gmul(u, u))
-    if kind == MODEL_HOLE_EFFECT:
-        var t = gmul(Float32(3.0), s)
-        return gmul(gsub(Float32(1.0), t), gexp(-t))
     # Matern
     if nu == NU_HALF:
         return gexp(-s)
@@ -240,6 +252,13 @@ def model_rho(kind: Int, nu: Int, h: Float32, rng: Float32) -> Float32:
     var a5 = gmul(gconst(GEO_SQRT5_BITS), s)
     var q = gdiv(gmul(Float32(5.0), gmul(s, s)), Float32(3.0))
     return gmul(gadd(gadd(Float32(1.0), a5), q), gexp(-a5))
+
+
+@always_inline
+def hole_rho(h: Float32, rng: Float32) -> Float32:
+    """The correlation of 'hole-effect' at distance h: (1 - 3 s) exp(-3 s), s = h / range."""
+    var t = gmul(Float32(3.0), gdiv(h, rng))
+    return gmul(gsub(Float32(1.0), t), gexp(-t))
 
 
 @always_inline
@@ -260,18 +279,26 @@ def unbounded_cov(gx: Float32, gy: Float32, gxy: Float32, c: Float32) -> Float32
 
 
 @always_inline
-def model_gamma(kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, h: Float32) -> Float32:
+def model_gamma[models: Int = MODELS_COVARIANCE](
+    kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, h: Float32) -> Float32:
     """The semivariance: nugget + psill (1 - rho(h)), or nugget + g(h) for 'linear' and 'power' (PyKrige's formulas,
-    evaluated as written at every h)."""
-    if kind >= MODEL_LINEAR:
+    evaluated as written at every h). `models` is the kind's (`models_of`)."""
+    comptime if models == MODELS_UNBOUNDED:
         return gadd(nugget, unbounded_gamma(kind, psill, rng, h))
-    return gadd(nugget, gmul(psill, gsub(Float32(1.0), model_rho(kind, nu, h, rng))))
+    elif models == MODELS_PERIODIC:
+        return gadd(nugget, gmul(psill, gsub(Float32(1.0), hole_rho(h, rng))))
+    else:
+        return gadd(nugget, gmul(psill, gsub(Float32(1.0), model_rho(kind, nu, h, rng))))
 
 
 @always_inline
-def model_cov(kind: Int, nu: Int, psill: Float32, rng: Float32, h: Float32) -> Float32:
+def model_cov[models: Int = MODELS_COVARIANCE](
+    kind: Int, nu: Int, psill: Float32, rng: Float32, h: Float32) -> Float32:
     """The covariance psill rho(h) of two distinct points at distance h (the nugget sits on the diagonal only)."""
-    return gmul(psill, model_rho(kind, nu, h, rng))
+    comptime if models == MODELS_PERIODIC:
+        return gmul(psill, hole_rho(h, rng))
+    else:
+        return gmul(psill, model_rho(kind, nu, h, rng))
 
 
 # ================================================================ items: the variogram
@@ -424,36 +451,36 @@ def vario_fin_item(
 
 
 @always_inline
-def cov_cell_item(t: Int, pos: FP, n: Int, d: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
-                  nugget: Float32, dst: FP):
+def cov_cell_item[unbounded: Bool](t: Int, pos: FP, n: Int, d: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
+                                   nugget: Float32, dst: FP):
     """Cell t = (i, j) of the data covariance matrix: psill + nugget on the diagonal, psill rho(h) off it; for a model
     without a covariance k(x_i, x_j) about data row 0, plus the nugget on the diagonal."""
     var i = t // n
     var j = t - i * n
-    if kind >= MODEL_LINEAR:
+    comptime if unbounded:
         var gi = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, i, pos, 0, d)))
         var c = gconst(UInt32(nu))
         if i == j:
             dst.unsafe_store(t, gadd(unbounded_cov(gi, gi, Float32(0.0), c), nugget))
-            return
-        var gj = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, j, pos, 0, d)))
-        var gij = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d)))
-        dst.unsafe_store(t, unbounded_cov(gi, gj, gij, c))
-        return
-    if i == j:
-        dst.unsafe_store(t, gadd(psill, nugget))
+        else:
+            var gj = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, j, pos, 0, d)))
+            var gij = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d)))
+            dst.unsafe_store(t, unbounded_cov(gi, gj, gij, c))
     else:
-        dst.unsafe_store(t, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d))))
+        if i == j:
+            dst.unsafe_store(t, gadd(psill, nugget))
+        else:
+            dst.unsafe_store(t, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d))))
 
 
 @always_inline
-def cross_value(h: Float32, exact: Int, kind: Int, nu: Int, psill: Float32, rng: Float32,
-                nugget: Float32) -> Float32:
+def cross_value[models: Int = MODELS_COVARIANCE](
+    h: Float32, exact: Int, kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32) -> Float32:
     """The covariance of a target and a data point at distance h: at h = 0 with exact values the total sill
     (the estimate honours the datum, PyKrige's exact_values=True), else psill rho(h)."""
     if exact != 0 and h == Float32(0.0):
         return gadd(psill, nugget)
-    return model_cov(kind, nu, psill, rng, h)
+    return model_cov[models](kind, nu, psill, rng, h)
 
 
 @always_inline
@@ -468,19 +495,19 @@ def unbounded_cross(gx: Float32, gt: Float32, h: Float32, exact: Int, kind: Int,
 
 
 @always_inline
-def cross_cell_item(t: Int, pos: FP, tg: FP, n: Int, nt: Int, d: Int, exact: Int, kind: Int, nu: Int,
-                    psill: Float32, rng: Float32, nugget: Float32, dst: FP):
+def cross_cell_item[unbounded: Bool](t: Int, pos: FP, tg: FP, n: Int, nt: Int, d: Int, exact: Int, kind: Int, nu: Int,
+                                     psill: Float32, rng: Float32, nugget: Float32, dst: FP):
     """Cell t = (i, c) of the n x nt cross-covariance (data row i, target c), stored row-major n x nt (the
     right-hand sides of the triangular solve)."""
     var i = t // nt
     var c = t - i * nt
     var h = gsqrt(point_dist2(pos, i, tg, c, d))
-    if kind >= MODEL_LINEAR:
+    comptime if unbounded:
         var gx = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, i, pos, 0, d)))
         var gt = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, 0, tg, c, d)))
         dst.unsafe_store(t, unbounded_cross(gx, gt, h, exact, kind, psill, rng, nugget, gconst(UInt32(nu))))
-        return
-    dst.unsafe_store(t, cross_value(h, exact, kind, nu, psill, rng, nugget))
+    else:
+        dst.unsafe_store(t, cross_value(h, exact, kind, nu, psill, rng, nugget))
 
 
 @always_inline
@@ -585,7 +612,7 @@ def krige_finish(
 
 
 @always_inline
-def finish_item(
+def finish_item[unbounded: Bool](
     c: Int, vbuf: FP, n: Int, tcount: Int, gr: FP, m: Int, beta: FP, la: FP, f0: FP, pos: FP, tg: FP, d: Int,
     kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, offset: Float32, scratch: FP, mean: FP,
     var_: FP,
@@ -593,7 +620,7 @@ def finish_item(
     """Target c of a global chunk: v is column c of the solved n x tcount cross-covariance; the target's own
     covariance is the total sill, or k(x0, x0) + nugget about data row 0 for a model without a covariance."""
     var sill = gadd(psill, nugget)
-    if kind >= MODEL_LINEAR:
+    comptime if unbounded:
         var gt = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(pos, 0, tg, c, d)))
         sill = gadd(unbounded_cov(gt, gt, Float32(0.0), gconst(UInt32(nu))), nugget)
     krige_finish(vbuf, c, tcount, gr, 0, m + 1, n, m, beta, 0, la, 0, f0, c * m, sill, offset, scratch, c * m,
@@ -608,7 +635,7 @@ def local_words(k: Int, m: Int) -> Int:
 
 
 @always_inline
-def local_item(
+def local_item[unbounded: Bool](
     c: Int, tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32,
     rng: Float32, nugget: Float32, exact: Int, offset: Float32, k: Int, tcount: Int, dist: FP, idx: IP, ws: FP,
     mean: FP, var_: FP, status: IP,
@@ -627,10 +654,9 @@ def local_item(
     var qb = lb + m * m
     var bb = qb + m
     var sill = gadd(psill, nugget)
-    var unbounded = kind >= MODEL_LINEAR
     var gt = Float32(0.0)
     var shift = Float32(0.0)
-    if unbounded:
+    comptime if unbounded:
         # g(|x_a - o|) of the k neighbours, o the nearest one, kept in the c0 column until c0 is written over it
         var io = Int(idx.unsafe_load(c * k))
         for a in range(k):
@@ -653,14 +679,16 @@ def local_item(
                     var gab = unbounded_gamma(kind, psill, rng, gsqrt(point_dist2(
                         pos, ia, pos, Int(idx.unsafe_load(c * k + b)), d)))
                     ws.unsafe_store(cb + a * k + b, unbounded_cov(ga, ws.unsafe_load(rb + b * w + m + 1), gab, shift))
-    for a in range(0 if unbounded else k):
-        var ia = Int(idx.unsafe_load(c * k + a))
-        for b in range(k):
-            if a == b:
-                ws.unsafe_store(cb + a * k + b, sill)
-            else:
-                var ib = Int(idx.unsafe_load(c * k + b))
-                ws.unsafe_store(cb + a * k + b, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, ia, pos, ib, d))))
+    else:
+        for a in range(k):
+            var ia = Int(idx.unsafe_load(c * k + a))
+            for b in range(k):
+                if a == b:
+                    ws.unsafe_store(cb + a * k + b, sill)
+                else:
+                    var ib = Int(idx.unsafe_load(c * k + b))
+                    ws.unsafe_store(cb + a * k + b,
+                                    model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, ia, pos, ib, d))))
     var info = small_chol(ws, cb, k)
     if info != 0:
         status.unsafe_store(c, Int32(info))
@@ -673,7 +701,7 @@ def local_item(
             ws.unsafe_store(rb + a * w + col, fm.unsafe_load(ia * m + col))
         ws.unsafe_store(rb + a * w + m, zr.unsafe_load(ia))
         var h = gsqrt(point_dist2(pos, ia, tg, c, d))
-        if unbounded:
+        comptime if unbounded:
             ws.unsafe_store(rb + a * w + m + 1, unbounded_cross(ws.unsafe_load(rb + a * w + m + 1), gt, h, exact, kind,
                                                                 psill, rng, nugget, shift))
         else:
@@ -699,13 +727,6 @@ def local_item(
 
 
 @always_inline
-def model_indefinite(kind: Int) -> Bool:
-    """Whether the model's covariance matrix can have a negative eigenvalue in the plane or in space: 'hole-effect'
-    (its spectrum is non-negative along a line only). Asked once per request, never per cell or target."""
-    return kind == MODEL_HOLE_EFFECT
-
-
-@always_inline
 def system_cell_item(t: Int, pos: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int, nu: Int, psill: Float32,
                      rng: Float32, nugget: Float32, dst: FP, ident: FP):
     """Cell t = (i, j) of the bordered kriging matrix [[C, F], [F^T, 0]] of n + m rows (C the data covariance, F the
@@ -718,7 +739,7 @@ def system_cell_item(t: Int, pos: FP, fm: FP, n: Int, d: Int, m: Int, kind: Int,
         if i == j:
             dst.unsafe_store(t, gadd(psill, nugget))
         else:
-            dst.unsafe_store(t, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d))))
+            dst.unsafe_store(t, model_cov[MODELS_PERIODIC](kind, nu, psill, rng, gsqrt(point_dist2(pos, i, pos, j, d))))
     elif i < n:
         dst.unsafe_store(t, fm.unsafe_load(i * m + (j - n)))
     elif j < n:
@@ -734,7 +755,8 @@ def system_rhs_item(t: Int, pos: FP, tg: FP, f0: FP, n: Int, nt: Int, d: Int, m:
     var i = t // nt
     var c = t - i * nt
     if i < n:
-        dst.unsafe_store(t, cross_value(gsqrt(point_dist2(pos, i, tg, c, d)), exact, kind, nu, psill, rng, nugget))
+        dst.unsafe_store(t, cross_value[MODELS_PERIODIC](
+            gsqrt(point_dist2(pos, i, tg, c, d)), exact, kind, nu, psill, rng, nugget))
     else:
         dst.unsafe_store(t, f0.unsafe_load(c * m + (i - n)))
 
@@ -791,12 +813,14 @@ def local_general_item(
                 ws.unsafe_store(ab + a * w + b, sill)
             else:
                 var ib = Int(idx.unsafe_load(c * k + b))
-                ws.unsafe_store(ab + a * w + b, model_cov(kind, nu, psill, rng, gsqrt(point_dist2(pos, ia, pos, ib, d))))
+                ws.unsafe_store(ab + a * w + b, model_cov[MODELS_PERIODIC](
+                    kind, nu, psill, rng, gsqrt(point_dist2(pos, ia, pos, ib, d))))
         for col in range(m):
             var f = fm.unsafe_load(ia * m + col)
             ws.unsafe_store(ab + a * w + k + col, f)
             ws.unsafe_store(ab + (k + col) * w + a, f)
-        ws.unsafe_store(bb + a, cross_value(gsqrt(point_dist2(pos, ia, tg, c, d)), exact, kind, nu, psill, rng, nugget))
+        ws.unsafe_store(bb + a, cross_value[MODELS_PERIODIC](
+            gsqrt(point_dist2(pos, ia, tg, c, d)), exact, kind, nu, psill, rng, nugget))
         ws.unsafe_store(zb + a, zr.unsafe_load(ia))
     for row in range(m):
         for col in range(m):
@@ -928,16 +952,17 @@ def offset_item(i: Int, z: FP, offset: Float32):
 
 
 @always_inline
-def eval_item(i: Int, kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, which: Int, h: FP, dst: FP):
+def eval_item[models: Int](
+    i: Int, kind: Int, nu: Int, psill: Float32, rng: Float32, nugget: Float32, which: Int, h: FP, dst: FP):
     """`VariogramModel.variogram` (which 0) or `.covariance` (which 1) at distance h[i]: the semivariance, or the
     covariance with the total sill at h = 0."""
     var hv = h.unsafe_load(i)
     if which == 0:
-        dst.unsafe_store(i, model_gamma(kind, nu, psill, rng, nugget, hv))
+        dst.unsafe_store(i, model_gamma[models](kind, nu, psill, rng, nugget, hv))
     elif hv == Float32(0.0):
         dst.unsafe_store(i, gadd(psill, nugget))
     else:
-        dst.unsafe_store(i, model_cov(kind, nu, psill, rng, hv))
+        dst.unsafe_store(i, model_cov[models](kind, nu, psill, rng, hv))
 
 
 @always_inline

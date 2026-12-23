@@ -597,7 +597,7 @@ def geo_exec_check_closest(k: Int, m: Int, n: Int, who: String) raises:
 
 
 def geo_exec_check_local_status(status: List[Int32], nt: Int, who: String, indefinite: Bool = False) raises:
-    """The status words of the targets' local systems (indefinite: the bordered systems of `model_indefinite`)."""
+    """The status words of the targets' local systems (indefinite: the bordered systems of MODELS_PERIODIC)."""
     for t in range(nt):
         if status[t] != 0:
             if indefinite:

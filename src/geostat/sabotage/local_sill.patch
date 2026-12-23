@@ -1,12 +1,12 @@
 diff --git a/geostat/items.mojo b/geostat/items.mojo
 --- a/geostat/items.mojo
 +++ b/geostat/items.mojo
-@@ -620,7 +620,7 @@
+@@ -653,7 +653,7 @@
      var lb = gb + (m + 1) * (m + 1)
      var qb = lb + m * m
      var bb = qb + m
 -    var sill = gadd(psill, nugget)
 +    var sill = gadd(psill, gadd(nugget, nugget))
-     var unbounded = kind >= MODEL_LINEAR
      var gt = Float32(0.0)
      var shift = Float32(0.0)
+     comptime if unbounded:

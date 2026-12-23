@@ -42,7 +42,8 @@ PyKrige's in their last digits or where the objective is flat):
 """
 from geostat.items import (
     FP, LP, gadd, gsub, gmul, gdiv, gsqrt, gexp, gabs, gfma, tree_sum, tree_dot, small_chol, small_fwd, small_bwd,
-    model_gamma, MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER,
+    model_gamma, MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, models_of, MODELS_COVARIANCE, MODELS_PERIODIC,
+    MODELS_UNBOUNDED,
 )
 
 comptime GEO_FIT_MAX_ITER = 200
@@ -99,11 +100,11 @@ def pykrige_weights_item(lags: FP, nl: Int, w: FP):
 
 
 @always_inline
-def _residuals(kind: Int, nu: Int, th: FP, lags: FP, sv: FP, w: FP, r: FP, nl: Int):
+def _residuals[models: Int](kind: Int, nu: Int, th: FP, lags: FP, sv: FP, w: FP, r: FP, nl: Int):
     for i in range(nl):
-        r.unsafe_store(i, gmul(w.unsafe_load(i), gsub(model_gamma(kind, nu, th.unsafe_load(0), th.unsafe_load(1),
-                                                                   th.unsafe_load(2), lags.unsafe_load(i)),
-                                                       sv.unsafe_load(i))))
+        r.unsafe_store(i, gmul(w.unsafe_load(i), gsub(model_gamma[models](
+            kind, nu, th.unsafe_load(0), th.unsafe_load(1), th.unsafe_load(2), lags.unsafe_load(i)),
+            sv.unsafe_load(i))))
 
 
 @always_inline
@@ -137,9 +138,10 @@ def _free(q: Int, p: Int) -> Int:
 
 
 @always_inline
-def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: Int, loss: Int, ws: FP, theta_out: FP,
-             stat: LP):
-    """Fit (psill, range, nugget) of model `kind` to the semivariances `sv` at lags `lags` (module docstring) into
+def fit_item[models: Int](
+    kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: Int, loss: Int, ws: FP, theta_out: FP,
+    stat: LP):
+    """Fit (psill, range, nugget) of model `kind` (of the sort `models`, geostat/items.mojo `models_of`) to the semivariances `sv` at lags `lags` (module docstring) into
     theta_out; stat[0] the status (GEO_FIT_*), stat[1] the iterations, stat[2] 1 when the stopping test held. The
     pure nugget model fits the nugget alone (psill 0, range 1); 'linear' the slope and the nugget (range 1), 'power'
     the scale, the exponent (in the range's place) and the nugget. `ws` holds fit_words(nl) words."""
@@ -228,7 +230,7 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
     for jj in range(3):
         trial.unsafe_store(jj, theta.unsafe_load(jj))
         dmax.unsafe_store(jj, Float32(0.0))
-    _residuals(kind, nu, theta, lags, sv, w, r, nl)
+    _residuals[models](kind, nu, theta, lags, sv, w, r, nl)
     var f = _objective(loss, r, tmp, nl)
     var lam = Float32(0.001)
     var converged = False
@@ -261,8 +263,10 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
             trial.unsafe_store(j, moved)
             for i in range(nl):
                 var hl = lags.unsafe_load(i)
-                var gm = model_gamma(kind, nu, trial.unsafe_load(0), trial.unsafe_load(1), trial.unsafe_load(2), hl)
-                var g0 = model_gamma(kind, nu, theta.unsafe_load(0), theta.unsafe_load(1), theta.unsafe_load(2), hl)
+                var gm = model_gamma[models](
+                    kind, nu, trial.unsafe_load(0), trial.unsafe_load(1), trial.unsafe_load(2), hl)
+                var g0 = model_gamma[models](
+                    kind, nu, theta.unsafe_load(0), theta.unsafe_load(1), theta.unsafe_load(2), hl)
                 var dj = gdiv(gmul(w.unsafe_load(i), gsub(gm, g0)), dstep)
                 sj.unsafe_store(q * nl + i, gmul(tmp.unsafe_load(i), dj))
         for q in range(p):
@@ -305,7 +309,7 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
             var j = _free(q, p)
             trial.unsafe_store(j, _clip(gadd(theta.unsafe_load(j), g.unsafe_load(q)), lo.unsafe_load(j),
                                         hi.unsafe_load(j)))
-        _residuals(kind, nu, trial, lags, sv, w, tmp, nl)
+        _residuals[models](kind, nu, trial, lags, sv, w, tmp, nl)
         for i in range(nl):
             sr.unsafe_store(i, tmp.unsafe_load(i))
         var f_new = _objective(loss, sr, tmp, nl)
@@ -320,7 +324,7 @@ def fit_item(kind: Int, nu: Int, nl: Int, lags: FP, sv: FP, wgiven: FP, wmode: I
             var drop = gsub(f, f_new)
             for jj in range(3):
                 theta.unsafe_store(jj, trial.unsafe_load(jj))
-            _residuals(kind, nu, theta, lags, sv, w, r, nl)
+            _residuals[models](kind, nu, theta, lags, sv, w, r, nl)
             var done = drop <= gmul(_TOL, f) or move <= _TOL
             f = f_new
             lam = gdiv(lam, Float32(10.0))
@@ -365,9 +369,19 @@ def fit_variogram(
     var ws = List[Float32](length=fit_words(max(nl, 1)), fill=Float32(0.0))
     var theta = List[Float32](length=3, fill=Float32(0.0))
     var stat = List[Int64](length=3, fill=Int64(0))
-    fit_item(kind, nu, nl, FP(unsafe_from_address=Int(lags.unsafe_ptr())), FP(unsafe_from_address=Int(sv.unsafe_ptr())),
-             FP(unsafe_from_address=Int(w.unsafe_ptr())), GEO_W_GIVEN, loss, FP(unsafe_from_address=Int(ws.unsafe_ptr())),
-             FP(unsafe_from_address=Int(theta.unsafe_ptr())), LP(unsafe_from_address=Int(stat.unsafe_ptr())))
+    var p_lags = FP(unsafe_from_address=Int(lags.unsafe_ptr()))
+    var p_sv = FP(unsafe_from_address=Int(sv.unsafe_ptr()))
+    var p_w = FP(unsafe_from_address=Int(w.unsafe_ptr()))
+    var p_ws = FP(unsafe_from_address=Int(ws.unsafe_ptr()))
+    var p_theta = FP(unsafe_from_address=Int(theta.unsafe_ptr()))
+    var p_stat = LP(unsafe_from_address=Int(stat.unsafe_ptr()))
+    var models = models_of(kind)
+    if models == MODELS_UNBOUNDED:
+        fit_item[MODELS_UNBOUNDED](kind, nu, nl, p_lags, p_sv, p_w, GEO_W_GIVEN, loss, p_ws, p_theta, p_stat)
+    elif models == MODELS_PERIODIC:
+        fit_item[MODELS_PERIODIC](kind, nu, nl, p_lags, p_sv, p_w, GEO_W_GIVEN, loss, p_ws, p_theta, p_stat)
+    else:
+        fit_item[MODELS_COVARIANCE](kind, nu, nl, p_lags, p_sv, p_w, GEO_W_GIVEN, loss, p_ws, p_theta, p_stat)
     if stat[0] == Int64(GEO_FIT_NO_LAG):
         raise Error("ValueError: the variogram fit needs at least one lag with pairs")
     if stat[0] == Int64(GEO_FIT_NO_POSITIVE_LAG):

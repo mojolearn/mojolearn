@@ -31,7 +31,7 @@ from geostat.items import (
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
     centre_finish_item, aniso_item, drift_row_item, offset_item,
-    model_indefinite, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
+    models_of, MODELS_COVARIANCE, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
     local_general_item, gadd,
 )
 from geostat.fit import fit_item, fit_words
@@ -129,19 +129,22 @@ def k_vario_fin(n_: Int64, nb_: Int64, groups_: Int64, cressie_: Int64, rows: FP
         vario_fin_item(t, Int(n_), Int(nb_), Int(groups_), Int(cressie_), rows, counts, gamma, mean_h, n_pairs)
 
 
-def k_cov(pos: FP, n_: Int64, d_: Int64, kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32,
-          dst: FP):
+# the kernels a model reaches take its sort at compile time (geostat/items.mojo `models_of`, asked once in
+# `run_device`): no thread tests it
+def k_cov_of[unbounded: Bool](
+    pos: FP, n_: Int64, d_: Int64, kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, dst: FP):
     var t = _tid()
     var n = Int(n_)
     if t < n * n:
-        cov_cell_item(t, pos, n, Int(d_), Int(kind_), Int(nu_), psill, rng, nugget, dst)
+        cov_cell_item[unbounded](t, pos, n, Int(d_), Int(kind_), Int(nu_), psill, rng, nugget, dst)
 
 
-def k_cross(pos: FP, tg: FP, n_: Int64, nt_: Int64, d_: Int64, exact_: Int64, kind_: Int64, nu_: Int64,
-            psill: Float32, rng: Float32, nugget: Float32, dst: FP):
+def k_cross_of[unbounded: Bool](
+    pos: FP, tg: FP, n_: Int64, nt_: Int64, d_: Int64, exact_: Int64, kind_: Int64, nu_: Int64,
+    psill: Float32, rng: Float32, nugget: Float32, dst: FP):
     var t = _tid()
     if t < Int(n_) * Int(nt_):
-        cross_cell_item(t, pos, tg, Int(n_), Int(nt_), Int(d_), Int(exact_), Int(kind_), Int(nu_), psill, rng,
+        cross_cell_item[unbounded](t, pos, tg, Int(n_), Int(nt_), Int(d_), Int(exact_), Int(kind_), Int(nu_), psill, rng,
                         nugget, dst)
 
 
@@ -158,21 +161,23 @@ def k_resid(b: FP, n_: Int64, m_: Int64, beta: FP):
         resid_item(t, b, 0, Int(m_) + 1, Int(m_), beta, 0)
 
 
-def k_finish(v: FP, n_: Int64, tc_: Int64, gr: FP, m_: Int64, beta: FP, la: FP, f0: FP, pos: FP, tg: FP, d_: Int64,
-             kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, offset: Float32, scratch: FP,
-             mean: FP, var_: FP):
+def k_finish_of[unbounded: Bool](
+    v: FP, n_: Int64, tc_: Int64, gr: FP, m_: Int64, beta: FP, la: FP, f0: FP, pos: FP, tg: FP, d_: Int64,
+    kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, offset: Float32, scratch: FP,
+    mean: FP, var_: FP):
     var t = _tid()
     if t < Int(tc_):
-        finish_item(t, v, Int(n_), Int(tc_), gr, Int(m_), beta, la, f0, pos, tg, Int(d_), Int(kind_), Int(nu_), psill,
+        finish_item[unbounded](t, v, Int(n_), Int(tc_), gr, Int(m_), beta, la, f0, pos, tg, Int(d_), Int(kind_), Int(nu_), psill,
                     rng, nugget, offset, scratch, mean, var_)
 
 
-def k_local(tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n_: Int64, d_: Int64, m_: Int64, kind_: Int64, nu_: Int64,
-            psill: Float32, rng: Float32, nugget: Float32, exact_: Int64, offset: Float32, k_: Int64, tc_: Int64,
-            dist: FP, idx: IP, ws: FP, mean: FP, var_: FP, status: IP):
+def k_local_of[unbounded: Bool](
+    tg: FP, f0: FP, pos: FP, zr: FP, fm: FP, n_: Int64, d_: Int64, m_: Int64, kind_: Int64, nu_: Int64,
+    psill: Float32, rng: Float32, nugget: Float32, exact_: Int64, offset: Float32, k_: Int64, tc_: Int64,
+    dist: FP, idx: IP, ws: FP, mean: FP, var_: FP, status: IP):
     var t = _tid()
     if t < Int(tc_):
-        local_item(t, tg, f0, pos, zr, fm, Int(n_), Int(d_), Int(m_), Int(kind_), Int(nu_), psill, rng, nugget,
+        local_item[unbounded](t, tg, f0, pos, zr, fm, Int(n_), Int(d_), Int(m_), Int(kind_), Int(nu_), psill, rng, nugget,
                    Int(exact_), offset, Int(k_), Int(tc_), dist, idx, ws, mean, var_, status)
 
 
@@ -193,18 +198,20 @@ def k_bins_fin(lo: FP, hi: FP, chunks_: Int64, d_: Int64, nb_: Int64, max_dist: 
         bins_finish_item(lo, hi, Int(chunks_), Int(d_), Int(nb_), max_dist, edges)
 
 
-def k_eval(kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, which_: Int64, count_: Int64,
-           h: FP, dst: FP):
+def k_eval_of[models: Int](
+    kind_: Int64, nu_: Int64, psill: Float32, rng: Float32, nugget: Float32, which_: Int64, count_: Int64,
+    h: FP, dst: FP):
     var t = _tid()
     if t < Int(count_):
-        eval_item(t, Int(kind_), Int(nu_), psill, rng, nugget, Int(which_), h, dst)
+        eval_item[models](t, Int(kind_), Int(nu_), psill, rng, nugget, Int(which_), h, dst)
 
 
-def k_fit(kind_: Int64, nu_: Int64, nl_: Int64, lags: FP, sv: FP, w: FP, wmode_: Int64, loss_: Int64, ws: FP,
-          theta: FP, stat: LP):
+def k_fit_of[models: Int](
+    kind_: Int64, nu_: Int64, nl_: Int64, lags: FP, sv: FP, w: FP, wmode_: Int64, loss_: Int64, ws: FP,
+    theta: FP, stat: LP):
     # one thread: one fit (sequential Levenberg-Marquardt iterations)
     if _tid() == 0:
-        fit_item(Int(kind_), Int(nu_), Int(nl_), lags, sv, w, Int(wmode_), Int(loss_), ws, theta, stat)
+        fit_item[models](Int(kind_), Int(nu_), Int(nl_), lags, sv, w, Int(wmode_), Int(loss_), ws, theta, stat)
 
 
 def k_pk_edges(range2: FP, nlags_: Int64, edges: FP):
@@ -217,11 +224,11 @@ def k_compact(nlags_: Int64, counts: LP, mean_h: FP, gamma: FP, lags: FP, sv: FP
         compact_lags_item(Int(nlags_), counts, mean_h, gamma, lags, sv, stat)
 
 
-def k_expfit_fit(kind_: Int64, nu_: Int64, lags: FP, sv: FP, wmode_: Int64, loss_: Int64, ws: FP, theta: FP,
-                 stat: LP):
+def k_expfit_fit_of[models: Int](
+    kind_: Int64, nu_: Int64, lags: FP, sv: FP, wmode_: Int64, loss_: Int64, ws: FP, theta: FP, stat: LP):
     # one thread: the fit of the lags k_compact left (their number in stat[3], read here on the device)
     if _tid() == 0:
-        fit_item(Int(kind_), Int(nu_), Int(stat.unsafe_load(3)), lags, sv, lags, Int(wmode_), Int(loss_), ws, theta,
+        fit_item[models](Int(kind_), Int(nu_), Int(stat.unsafe_load(3)), lags, sv, lags, Int(wmode_), Int(loss_), ws, theta,
                  stat)
 
 
@@ -296,7 +303,8 @@ def vario_device(q: VarioRequest) raises:
     _ = dnp^
 
 
-def factor_device(q: FactorRequest) raises:
+def factor_device[unbounded: Bool](q: FactorRequest) raises:
+    comptime k_cov = k_cov_of[unbounded]
     var ctx = geo_ctx()
     var n = q.n
     var m = q.m
@@ -472,10 +480,9 @@ def predict_general_device(q: PredictRequest) raises:
     _ = dz^
 
 
-def predict_device(q: PredictRequest) raises:
-    if model_indefinite(q.model.kind):
-        predict_general_device(q)
-        return
+def predict_device[unbounded: Bool](q: PredictRequest) raises:
+    comptime k_cross = k_cross_of[unbounded]
+    comptime k_finish = k_finish_of[unbounded]
     var ctx = geo_ctx()
     var n = q.n
     var d = q.d
@@ -584,10 +591,8 @@ def local_general_device(q: LocalRequest) raises:
     _ = dzr^
 
 
-def local_device(q: LocalRequest) raises:
-    if model_indefinite(q.model.kind):
-        local_general_device(q)
-        return
+def local_device[unbounded: Bool](q: LocalRequest) raises:
+    comptime k_local = k_local_of[unbounded]
     var ctx = geo_ctx()
     var n = q.n
     var d = q.d
@@ -661,7 +666,8 @@ def bins_device(q: BinsRequest) raises:
     _ = dedges^
 
 
-def eval_device(q: EvalRequest) raises:
+def eval_device[models: Int](q: EvalRequest) raises:
+    comptime k_eval = k_eval_of[models]
     var ctx = geo_ctx()
     var dh = _up(ctx, q.h, 0, q.count)
     var dd = ctx.enqueue_create_buffer[DType.float32](q.count if q.count > 0 else 1)
@@ -676,7 +682,8 @@ def eval_device(q: EvalRequest) raises:
     _ = dd^
 
 
-def fit_device(q: FitRequest) raises:
+def fit_device[models: Int](q: FitRequest) raises:
+    comptime k_fit = k_fit_of[models]
     var ctx = geo_ctx()
     var nl = q.nl
     var dlags = _up(ctx, q.lags, 0, nl)
@@ -700,9 +707,10 @@ def fit_device(q: FitRequest) raises:
     _ = dstat^
 
 
-def expfit_device(q: ExpFitRequest) raises:
+def expfit_device[models: Int](q: ExpFitRequest) raises:
     """A kriging object's bins, experimental variogram and fit on the device, no download between: the pair range,
     PyKrige's edges, the pair pass, the compaction of the bins with pairs and the fit (expfit_host's order)."""
+    comptime k_expfit_fit = k_expfit_fit_of[models]
     var ctx = geo_ctx()
     var n = q.n
     var d = q.d
@@ -858,19 +866,58 @@ def run_device(address: Int, count: Int) raises:
     elif op == RUN_VARIO:
         vario_device(VarioRequest.read(reader))
     elif op == RUN_FACTOR:
-        factor_device(FactorRequest.read(reader))
+        var q = FactorRequest.read(reader)
+        if models_of(q.model.kind) == MODELS_UNBOUNDED:
+            factor_device[True](q)
+        else:
+            factor_device[False](q)
     elif op == RUN_PREDICT:
-        predict_device(PredictRequest.read(reader))
+        var q = PredictRequest.read(reader)
+        var models = models_of(q.model.kind)
+        if models == MODELS_UNBOUNDED:
+            predict_device[True](q)
+        elif models == MODELS_PERIODIC:
+            predict_general_device(q)
+        else:
+            predict_device[False](q)
     elif op == RUN_LOCAL:
-        local_device(LocalRequest.read(reader))
+        var q = LocalRequest.read(reader)
+        var models = models_of(q.model.kind)
+        if models == MODELS_UNBOUNDED:
+            local_device[True](q)
+        elif models == MODELS_PERIODIC:
+            local_general_device(q)
+        else:
+            local_device[False](q)
     elif op == RUN_BINS:
         bins_device(BinsRequest.read(reader))
     elif op == RUN_EVAL:
-        eval_device(EvalRequest.read(reader))
+        var q = EvalRequest.read(reader)
+        var models = models_of(q.model.kind)
+        if models == MODELS_UNBOUNDED:
+            eval_device[MODELS_UNBOUNDED](q)
+        elif models == MODELS_PERIODIC:
+            eval_device[MODELS_PERIODIC](q)
+        else:
+            eval_device[MODELS_COVARIANCE](q)
     elif op == RUN_FIT:
-        fit_device(FitRequest.read(reader))
+        var q = FitRequest.read(reader)
+        var models = models_of(q.kind)
+        if models == MODELS_UNBOUNDED:
+            fit_device[MODELS_UNBOUNDED](q)
+        elif models == MODELS_PERIODIC:
+            fit_device[MODELS_PERIODIC](q)
+        else:
+            fit_device[MODELS_COVARIANCE](q)
     elif op == RUN_EXPFIT:
-        expfit_device(ExpFitRequest.read(reader))
+        var q = ExpFitRequest.read(reader)
+        var models = models_of(q.kind)
+        if models == MODELS_UNBOUNDED:
+            expfit_device[MODELS_UNBOUNDED](q)
+        elif models == MODELS_PERIODIC:
+            expfit_device[MODELS_PERIODIC](q)
+        else:
+            expfit_device[MODELS_COVARIANCE](q)
     elif op == RUN_PREP:
         prep_device(PrepRequest.read(reader))
     elif op == RUN_SYSTEM:

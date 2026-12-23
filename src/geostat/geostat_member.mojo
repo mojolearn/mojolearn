@@ -94,7 +94,7 @@ from geostat.run import (
     LocalRequest, SystemRequest, run_host,
 )
 from geostat.fit import GEO_LOSS_SOFT_L1
-from geostat.items import MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, NU_THREE_HALVES, model_indefinite
+from geostat.items import MODEL_NUGGET, MODEL_LINEAR, MODEL_POWER, MODEL_HOLE_EFFECT, NU_THREE_HALVES
 from geostat.door_run import (
     GEO_SIMPLE, GEO_ORDINARY, GEO_UNIVERSAL, geo_f32, geo_words, geo_list_head, geo_check_params,
     geo_fit_status_check, geo_sill, geo_fit_check_lengths, geo_fit_weight_mode, geo_fit_check_weight_count,
@@ -937,8 +937,8 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
                                  Int(slot[].z.unsafe_ptr()), model.copy(), slot[].exact, slot[].offset, k, nt,
                                  Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
                                  Int(sig.unsafe_ptr()), Int(status.unsafe_ptr())).write())
-        geo_exec_check_local_status(status, nt, who, model_indefinite(slot[].vkind))
-    elif model_indefinite(slot[].vkind):
+        geo_exec_check_local_status(status, nt, who, slot[].vkind == MODEL_HOLE_EFFECT)
+    elif slot[].vkind == MODEL_HOLE_EFFECT:
         if not slot[].has_factor:
             slot[].lmat = _system_inverse(slot, route, model, who)
             slot[].has_factor = True

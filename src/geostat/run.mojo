@@ -27,7 +27,7 @@ from geostat.items import (
     FP, IP, LP, VG_STATS, gmul, GEO_DEG, centre_finish_item, aniso_item, drift_row_item, offset_item, range_row_item, range_fin_item, vario_row_item, vario_fin_item, cov_cell_item,
     cross_cell_item, gram_item, drift_finish, resid_item, finish_item, local_item, local_words, GEO_BINS_CHUNK,
     bins_chunk_item, bins_finish_item, eval_item, pykrige_edges_item, compact_lags_item,
-    model_indefinite, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
+    models_of, MODELS_COVARIANCE, MODELS_PERIODIC, MODELS_UNBOUNDED, system_cell_item, system_rhs_item, system_solve_item, system_finish, local_general_words,
     local_general_item, gadd,
 )
 from geostat.fit import fit_item, fit_words
@@ -276,7 +276,7 @@ struct FactorRequest(Copyable, Movable):
 
 @fieldwise_init
 struct SystemRequest(Copyable, Movable):
-    """The global kriging system of an indefinite model (geostat/items.mojo `model_indefinite`): the bordered matrix
+    """The global kriging system of an indefinite model (geostat/items.mojo MODELS_PERIODIC): the bordered matrix
     of w = n + m rows into `a` and the identity into `ident` (w x w each), the two operands of the inverse the
     member asks the linalg family for. fm is the n x m drift rows (not read when m = 0)."""
     var n: Int
@@ -748,7 +748,7 @@ def vario_host(q: VarioRequest) raises:
     _ = len(counts)
 
 
-def factor_host(q: FactorRequest) raises:
+def factor_host[unbounded: Bool](q: FactorRequest) raises:
     var n = q.n
     var d = q.d
     var m = q.m
@@ -763,7 +763,7 @@ def factor_host(q: FactorRequest) raises:
     var p_pos = fp(q.pos)
 
     def _cell(t: Int) {imm p_pos, imm n, imm d, imm kind, imm nu, imm psill, imm rng, imm nugget, imm p_k}:
-        cov_cell_item(t, p_pos, n, d, kind, nu, psill, rng, nugget, p_k)
+        cov_cell_item[unbounded](t, p_pos, n, d, kind, nu, psill, rng, nugget, p_k)
 
     _items(_cell, n * n, n * n * (d + 8))
     # the Gaussian-process family's host Cholesky (the jitter step at +0, then the pinned panels)
@@ -875,10 +875,7 @@ def predict_general_host(q: PredictRequest) raises:
     host_parallelize(_block, blocks)
 
 
-def predict_host(q: PredictRequest) raises:
-    if model_indefinite(q.model.kind):
-        predict_general_host(q)
-        return
+def predict_host[unbounded: Bool](q: PredictRequest) raises:
     var n = q.n
     var d = q.d
     var m = q.m
@@ -916,13 +913,13 @@ def predict_host(q: PredictRequest) raises:
         var cross = List[Float32](length=n * tc, fill=Float32(0.0))
         var p_x = fp(Int(cross.unsafe_ptr()))
         for t in range(n * tc):
-            cross_cell_item(t, p_pos, p_tg, n, tc, d, exact, kind, nu, psill, rng, nugget, p_x)
+            cross_cell_item[unbounded](t, p_pos, p_tg, n, tc, d, exact, kind, nu, psill, rng, nugget, p_x)
         chol_host_trsm_lower(lfac, cross, n, tc)
         var scratch = List[Float32](length=max(tc * m, 1), fill=Float32(0.0))
         var p_s = fp(Int(scratch.unsafe_ptr()))
         for c in range(tc):
-            finish_item(c, p_x, n, tc, p_gr, m, p_beta, p_la, p_f0, p_pos, p_tg, d, kind, nu, psill, rng, nugget,
-                        offset, p_s, p_mean, p_var)
+            finish_item[unbounded](c, p_x, n, tc, p_gr, m, p_beta, p_la, p_f0, p_pos, p_tg, d, kind, nu, psill, rng,
+                                   nugget, offset, p_s, p_mean, p_var)
         _ = len(cross)
         _ = len(scratch)
 
@@ -981,10 +978,7 @@ def local_general_host(q: LocalRequest) raises:
     host_parallelize(_block, blocks)
 
 
-def local_host(q: LocalRequest) raises:
-    if model_indefinite(q.model.kind):
-        local_general_host(q)
-        return
+def local_host[unbounded: Bool](q: LocalRequest) raises:
     var n = q.n
     var d = q.d
     var m = q.m
@@ -1025,8 +1019,8 @@ def local_host(q: LocalRequest) raises:
         var p_var = fp(var_addr + t0 * 4)
         var p_st = ip(st_addr + t0 * 4)
         for c in range(tc):
-            local_item(c, p_tg, p_f0, p_pos, p_zr, p_fm, n, d, m, kind, nu, psill, rng, nugget, exact, offset, k,
-                       tc, p_dist, p_idx, p_ws, p_mean, p_var, p_st)
+            local_item[unbounded](c, p_tg, p_f0, p_pos, p_zr, p_fm, n, d, m, kind, nu, psill, rng, nugget, exact,
+                                  offset, k, tc, p_dist, p_idx, p_ws, p_mean, p_var, p_st)
         _ = len(ws)
         _ = len(dist)
         _ = len(idx)
@@ -1053,7 +1047,7 @@ def bins_host(q: BinsRequest) raises:
     _ = len(hi)
 
 
-def eval_host(q: EvalRequest) raises:
+def eval_host[models: Int](q: EvalRequest) raises:
     var kind = q.model.kind
     var nu = q.model.nu
     var psill = q.model.psill
@@ -1064,19 +1058,19 @@ def eval_host(q: EvalRequest) raises:
     var p_d = fp(q.dst)
 
     def _one(i: Int) {imm kind, imm nu, imm psill, imm rng, imm nugget, imm which, imm p_h, imm p_d}:
-        eval_item(i, kind, nu, psill, rng, nugget, which, p_h, p_d)
+        eval_item[models](i, kind, nu, psill, rng, nugget, which, p_h, p_d)
 
     _items(_one, q.count, q.count * 16)
 
 
-def fit_host(q: FitRequest) raises:
+def fit_host[models: Int](q: FitRequest) raises:
     var ws = List[Float32](length=fit_words(max(q.nl, 1)), fill=Float32(0.0))
-    fit_item(q.kind, q.nu, q.nl, fp(q.lags), fp(q.sv), fp(q.w), q.wmode, q.loss, fp(Int(ws.unsafe_ptr())), fp(q.theta),
+    fit_item[models](q.kind, q.nu, q.nl, fp(q.lags), fp(q.sv), fp(q.w), q.wmode, q.loss, fp(Int(ws.unsafe_ptr())), fp(q.theta),
              lp(q.stat))
     _ = len(ws)
 
 
-def expfit_host(q: ExpFitRequest) raises:
+def expfit_host[models: Int](q: ExpFitRequest) raises:
     """The host column of a kriging object's experimental variogram and fit: the same bodies, in the same order, as
     geostat/device.mojo `expfit_device`."""
     var n = q.n
@@ -1098,7 +1092,7 @@ def expfit_host(q: ExpFitRequest) raises:
                       fp(q.lags), fp(q.sv), p_stat)
     if q.fit != 0:
         var ws = List[Float32](length=fit_words(max(nlags, 1)), fill=Float32(0.0))
-        fit_item(q.kind, q.nu, Int(p_stat.unsafe_load(3)), fp(q.lags), fp(q.sv), fp(q.lags), q.wmode, q.loss,
+        fit_item[models](q.kind, q.nu, Int(p_stat.unsafe_load(3)), fp(q.lags), fp(q.sv), fp(q.lags), q.wmode, q.loss,
                  fp(Int(ws.unsafe_ptr())), fp(q.theta), p_stat)
         _ = len(ws)
     _ = len(range2)
@@ -1169,19 +1163,58 @@ def run_host(address: Int, count: Int) raises:
     elif op == RUN_VARIO:
         vario_host(VarioRequest.read(reader))
     elif op == RUN_FACTOR:
-        factor_host(FactorRequest.read(reader))
+        var q = FactorRequest.read(reader)
+        if models_of(q.model.kind) == MODELS_UNBOUNDED:
+            factor_host[True](q)
+        else:
+            factor_host[False](q)
     elif op == RUN_PREDICT:
-        predict_host(PredictRequest.read(reader))
+        var q = PredictRequest.read(reader)
+        var models = models_of(q.model.kind)
+        if models == MODELS_UNBOUNDED:
+            predict_host[True](q)
+        elif models == MODELS_PERIODIC:
+            predict_general_host(q)
+        else:
+            predict_host[False](q)
     elif op == RUN_LOCAL:
-        local_host(LocalRequest.read(reader))
+        var q = LocalRequest.read(reader)
+        var models = models_of(q.model.kind)
+        if models == MODELS_UNBOUNDED:
+            local_host[True](q)
+        elif models == MODELS_PERIODIC:
+            local_general_host(q)
+        else:
+            local_host[False](q)
     elif op == RUN_BINS:
         bins_host(BinsRequest.read(reader))
     elif op == RUN_EVAL:
-        eval_host(EvalRequest.read(reader))
+        var q = EvalRequest.read(reader)
+        var models = models_of(q.model.kind)
+        if models == MODELS_UNBOUNDED:
+            eval_host[MODELS_UNBOUNDED](q)
+        elif models == MODELS_PERIODIC:
+            eval_host[MODELS_PERIODIC](q)
+        else:
+            eval_host[MODELS_COVARIANCE](q)
     elif op == RUN_FIT:
-        fit_host(FitRequest.read(reader))
+        var q = FitRequest.read(reader)
+        var models = models_of(q.kind)
+        if models == MODELS_UNBOUNDED:
+            fit_host[MODELS_UNBOUNDED](q)
+        elif models == MODELS_PERIODIC:
+            fit_host[MODELS_PERIODIC](q)
+        else:
+            fit_host[MODELS_COVARIANCE](q)
     elif op == RUN_EXPFIT:
-        expfit_host(ExpFitRequest.read(reader))
+        var q = ExpFitRequest.read(reader)
+        var models = models_of(q.kind)
+        if models == MODELS_UNBOUNDED:
+            expfit_host[MODELS_UNBOUNDED](q)
+        elif models == MODELS_PERIODIC:
+            expfit_host[MODELS_PERIODIC](q)
+        else:
+            expfit_host[MODELS_COVARIANCE](q)
     elif op == RUN_PREP:
         prep_host(PrepRequest.read(reader))
     elif op == RUN_SYSTEM:
