@@ -76,8 +76,8 @@ struct DiskState(Copyable, Movable, Defaultable):
         return len(self.pool) - self.gone
 
     def back_to(mut self, points: Int, pool: Int, gone: Int, tried: UInt64):
-        """The state a call that failed began from: so many words of points and numbers in the pool (a call adds at their ends;
-        it writes among the pool's older numbers after its last refusal only)."""
+        """The state a run that failed began from: so many words of points and numbers in the pool. A run adds at their ends; it
+        writes among the pool's older numbers in its last round only, which refuses before it writes."""
         self.points.resize(points, UInt64(0))
         self.pool.resize(pool, Int32(0))
         self.gone = gone

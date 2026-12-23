@@ -1409,11 +1409,15 @@ def _disk_draw(slot: _SlotPtr, want: Float64, mut wide: List[UInt64]) raises:
     var pool = len(slot[].disk.pool)
     var gone = slot[].disk.gone
     var tried = slot[].disk.tried
+    # (an improvement can fail after the last round, which writes among the pool's older numbers: only then a copy is kept)
+    var numbers = slot[].disk.pool.copy() if slot[].improve != QMC_AS_DRAWN else List[Int32]()
     try:
         _disk_more(slot, want, wide)
         slot[].generated += len(wide) // slot[].d
     except error:
         slot[].disk.back_to(points, pool, gone, tried)
+        if slot[].improve != QMC_AS_DRAWN:
+            swap(slot[].disk.pool, numbers)
         _turn_unlock(word)
         raise error^
     _turn_unlock(word)
