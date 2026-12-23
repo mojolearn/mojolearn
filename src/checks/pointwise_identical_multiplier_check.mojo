@@ -212,6 +212,7 @@ def run_policy(
     var d_hist = ctx.enqueue_create_buffer[DType.float32](2 * line2)
     var h_hist = ctx.enqueue_create_host_buffer[DType.float32](2 * line2)
     ctx.enqueue_memset(d_hist, Float32(0.0))
+    var held = List[DeviceBuffer[DType.float32]]()  # what the queued histogram launches read
 
     compute_hist2(
         ctx, p.policy,
@@ -219,7 +220,7 @@ def run_policy(
         d_oh.unsafe_ptr(), n, 0, p.line,
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts1.unsafe_ptr(), 1, 1,
-        d_hist.unsafe_ptr(), p.line, True, fh.copy(), sm_count, FIXED_SCALE,
+        d_hist.unsafe_ptr(), p.line, True, fh.copy(), sm_count, FIXED_SCALE, held,
     )
     download_host_into[DType.float32](ctx, d_hist, h_hist)
     ctx.synchronize()
@@ -234,7 +235,7 @@ def run_policy(
         d_oh.unsafe_ptr(), n, 0, p.line,
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts2.unsafe_ptr(), 2, 1,
-        d_hist.unsafe_ptr(), p.line, False, fh.copy(), sm_count, FIXED_SCALE,
+        d_hist.unsafe_ptr(), p.line, False, fh.copy(), sm_count, FIXED_SCALE, held,
     )
     download_host_into[DType.float32](ctx, d_hist, h_hist)
     ctx.synchronize()
@@ -245,6 +246,7 @@ def run_policy(
     _ = d_first^
     _ = d_folds^
     _ = d_oh^
+    _ = held^
     return bits^
 
 

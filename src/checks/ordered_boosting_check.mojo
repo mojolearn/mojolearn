@@ -80,7 +80,7 @@ fold-axis gate and does not establish full CatBoost Ordered parity.
 from std.testing import TestSuite
 from checks.native_tests.kit import download_host_into, upload_host_into, upload_whole_into
 
-from max.gpu.host import DeviceContext, HostBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 
 from gbdt.methods.dynamic_boosting_folds import (
     EBoostingType,
@@ -525,6 +525,7 @@ def test_ordered_boosting() raises:
     var hist_cells = (1 << MAX_DEPTH) * fold_count * hist_line * 2
     var d_hist = ctx.enqueue_create_buffer[DType.float32](hist_cells)
     var h_hist = ctx.enqueue_create_host_buffer[DType.float32](hist_cells)
+    var held = List[DeviceBuffer[DType.float32]]()  # what the queued histogram launches read
     ctx.enqueue_memset(d_hist, Float32(0.0))
 
     compute_hist2(
@@ -545,9 +546,11 @@ def test_ordered_boosting() raises:
         FoldsHistogram(),
         SM_COUNT,
         Float32(1.0),
+        held,
     )
     download_host_into[DType.float32](ctx, d_hist, h_hist)
     ctx.synchronize()
+    held.clear()
 
     # host tally: part 0, folds 0..FoldCount-1, indexed with the TIGHT
     # histogram stride while the kernel found its span through the ROUNDED
@@ -889,9 +892,11 @@ def test_ordered_boosting() raises:
         FoldsHistogram(),
         SM_COUNT,
         Float32(1.0),
+        held,
     )
     download_host_into[DType.float32](ctx, d_hist, h_hist)
     ctx.synchronize()
+    held.clear()
 
     var want2 = List[Float32]()
     for _ in range(deep_parts * fold_count * hist_line * 2):

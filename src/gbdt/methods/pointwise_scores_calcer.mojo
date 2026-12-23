@@ -194,6 +194,9 @@ struct PolicyScoreHelper(Movable):
     var h_scale_staged: Float32
     var h_std_staged: Float32
     var words_staged: Bool
+    # the histogram launches' slot scratch, reused by every level of the fit
+    # (gbdt/methods/pointwise_kernels.mojo `pw_slot_scratch`)
+    var d_slots: List[DeviceBuffer[DType.float32]]
     # The fit's device plan, a value read once at the binding entry. The
     # constructor leaves one device (`plan_for_single()`);
     # `ScoresCalcerOnCompressedDataSet` hands its plan over with
@@ -362,6 +365,7 @@ struct PolicyScoreHelper(Movable):
         self.h_scale_staged = Float32(0.0)
         self.h_std_staged = Float32(0.0)
         self.words_staged = False
+        self.d_slots = List[DeviceBuffer[DType.float32]]()
         self.device_plan = plan_for_single()
         ctx.synchronize()
         # past the drain: the five pageable launch tables above are the
@@ -496,7 +500,7 @@ struct PolicyScoreHelper(Movable):
             subsets.partitions, self.d_hist, self.feature_count,
             self.bin_feature_count, n_rows, plan.part_count, self.fold_count,
             plan.build_from_scratch, self.folds_hist, sm_count,
-            fixed_scale, scale_word,
+            fixed_scale, scale_word, self.d_slots,
             dither_ids=dither_ids,
             fold_part_sizes=fold_part_sizes,
         )

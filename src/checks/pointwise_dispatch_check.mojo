@@ -176,7 +176,7 @@ RUN IT
 from std.testing import TestSuite
 from checks.native_tests.kit import download_buffer_into, download_host_into, upload_whole_into
 
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.kernel_matrix import (
     TARGET_COLUMN,
@@ -499,6 +499,8 @@ def compare(
 
 def test_pointwise_dispatch() raises:
     var ctx = DeviceContext()
+    # what the queued histogram launches read (their scale word and slot scratch), named again past the last wait
+    var held = List[DeviceBuffer[DType.float32]]()
     var failures = 0
     var fx = Fixture()
 
@@ -579,7 +581,7 @@ def test_pointwise_dispatch() raises:
         0, fx.ob_line,
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts1.unsafe_ptr(), 1, 1,
-        d_ob.unsafe_ptr(), fx.ob_line, True, ob_hist, SM_COUNT, FIXED_SCALE,
+        d_ob.unsafe_ptr(), fx.ob_line, True, ob_hist, SM_COUNT, FIXED_SCALE, held,
     )
     compute_hist2(
         ctx, POLICY_HALF_BYTE,
@@ -589,7 +591,7 @@ def test_pointwise_dispatch() raises:
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts1.unsafe_ptr(), 1, 1,
         d_hb.unsafe_ptr(), fx.hb_line, True, FoldsHistogram(), SM_COUNT,
-        FIXED_SCALE,
+        FIXED_SCALE, held,
     )
     compute_hist2(
         ctx, POLICY_BINARY,
@@ -599,7 +601,7 @@ def test_pointwise_dispatch() raises:
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts1.unsafe_ptr(), 1, 1,
         d_b.unsafe_ptr(), fx.b_line, True, FoldsHistogram(), SM_COUNT,
-        FIXED_SCALE,
+        FIXED_SCALE, held,
     )
     download_host_into[DType.float32](ctx, d_ob, h_ob)
     download_host_into[DType.float32](ctx, d_hb, h_hb)
@@ -681,7 +683,7 @@ def test_pointwise_dispatch() raises:
         d_idx.unsafe_ptr(), N_ROWS, d_parts64.unsafe_ptr(),
         n_parts_wide, 1,
         d_ob_wide.unsafe_ptr(), fx.ob_line, True, ob_hist, SM_COUNT,
-        FIXED_SCALE,
+        FIXED_SCALE, held,
     )
     download_host_into[DType.float32](ctx, d_ob_wide, h_ob_wide)
     ctx.synchronize()
@@ -823,7 +825,7 @@ def test_pointwise_dispatch() raises:
             d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
             N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
             d_ob.unsafe_ptr(), ob_hist.feature_count_for_bits(4, 8),
-            sm_2c, FIXED_SCALE,
+            sm_2c, FIXED_SCALE, held,
         )
     else:
         compute_hist2_non_binary[5](
@@ -832,7 +834,7 @@ def test_pointwise_dispatch() raises:
             d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
             N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
             d_ob.unsafe_ptr(), ob_hist.feature_count_for_bits(4, 5), sm_2c,
-            FIXED_SCALE,
+            FIXED_SCALE, held,
         )
         compute_hist2_non_binary[6](
             ctx, d_ob_off.unsafe_ptr(), d_ob_first.unsafe_ptr(),
@@ -840,7 +842,7 @@ def test_pointwise_dispatch() raises:
             d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
             N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
             d_ob.unsafe_ptr(), ob_hist.feature_count_for_bits(6, 6), sm_2c,
-            FIXED_SCALE,
+            FIXED_SCALE, held,
         )
         compute_hist2_non_binary[7](
             ctx, d_ob_off.unsafe_ptr(), d_ob_first.unsafe_ptr(),
@@ -848,7 +850,7 @@ def test_pointwise_dispatch() raises:
             d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
             N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
             d_ob.unsafe_ptr(), ob_hist.feature_count_for_bits(7, 7), sm_2c,
-            FIXED_SCALE,
+            FIXED_SCALE, held,
         )
         compute_hist2_non_binary[8](
             ctx, d_ob_off.unsafe_ptr(), d_ob_first.unsafe_ptr(),
@@ -856,7 +858,7 @@ def test_pointwise_dispatch() raises:
             d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
             N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
             d_ob.unsafe_ptr(), ob_hist.feature_count_for_bits(8, 8), sm_2c,
-            FIXED_SCALE,
+            FIXED_SCALE, held,
         )
     download_host_into[DType.float32](ctx, d_ob, h_ob)
     ctx.synchronize()
@@ -923,7 +925,7 @@ def test_pointwise_dispatch() raises:
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts4.unsafe_ptr(), 4, 1,
         d_ob4.unsafe_ptr(), fx.ob_line, False, ob_hist, SM_COUNT,
-        FIXED_SCALE,
+        FIXED_SCALE, held,
     )
     download_host_into[DType.float32](ctx, d_ob4, h_ob4)
     ctx.synchronize()
@@ -979,7 +981,7 @@ def test_pointwise_dispatch() raises:
                 d_ob_folds.unsafe_ptr(), N_OB, d_ci.unsafe_ptr(),
                 d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
                 N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
-                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE,
+                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE, held,
             )
         elif w == 6:
             compute_hist2_non_binary[6](
@@ -987,7 +989,7 @@ def test_pointwise_dispatch() raises:
                 d_ob_folds.unsafe_ptr(), N_OB, d_ci.unsafe_ptr(),
                 d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
                 N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
-                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE,
+                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE, held,
             )
         elif w == 7:
             compute_hist2_non_binary[7](
@@ -995,7 +997,7 @@ def test_pointwise_dispatch() raises:
                 d_ob_folds.unsafe_ptr(), N_OB, d_ci.unsafe_ptr(),
                 d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
                 N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
-                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE,
+                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE, held,
             )
         else:
             compute_hist2_non_binary[8](
@@ -1003,7 +1005,7 @@ def test_pointwise_dispatch() raises:
                 d_ob_folds.unsafe_ptr(), N_OB, d_ci.unsafe_ptr(),
                 d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(), d_idx.unsafe_ptr(),
                 N_ROWS, d_parts1.unsafe_ptr(), 1, 1, True, fx.ob_line,
-                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE,
+                d_ob.unsafe_ptr(), fcb, SM_COUNT, FIXED_SCALE, held,
             )
         download_host_into[DType.float32](ctx, d_ob, h_ob)
         ctx.synchronize()
@@ -1054,7 +1056,7 @@ def test_pointwise_dispatch() raises:
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts1.unsafe_ptr(), 1, 1,
         d_sent.unsafe_ptr(), fx.hb_line, False, FoldsHistogram(), SM_COUNT,
-        FIXED_SCALE,
+        FIXED_SCALE, held,
     )
     download_buffer_into[DType.float32](ctx, d_sent, h_sent)
     ctx.synchronize()
@@ -1073,7 +1075,7 @@ def test_pointwise_dispatch() raises:
         d_ci.unsafe_ptr(), d_tgt.unsafe_ptr(), d_wt.unsafe_ptr(),
         d_idx.unsafe_ptr(), N_ROWS, d_parts1.unsafe_ptr(), 1, 1,
         d_sent.unsafe_ptr(), fx.hb_line, True, FoldsHistogram(), SM_COUNT,
-        FIXED_SCALE,
+        FIXED_SCALE, held,
     )
     download_buffer_into[DType.float32](ctx, d_sent, h_sent)
     ctx.synchronize()
@@ -1201,6 +1203,7 @@ def test_pointwise_dispatch() raises:
     _ = d_ob_wide^
     _ = d_ob4^
     _ = d_sent^
+    _ = held^
 
     # DEVIATION 1946: the context dies LAST, after every value built on it.
     # Mojo frees at LAST USE, so without this the buffer releases above run

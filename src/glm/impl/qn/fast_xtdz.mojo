@@ -136,25 +136,6 @@ def fast_xtdz_workspace_floats(n_rows: Int, d: Int, c: Int) -> Int:
     return n_blocks * d * c
 
 
-def fast_xtdz(
-    ctx: DeviceContext,
-    mut out_v: DeviceBuffer[DType.float32],
-    mut x: DeviceBuffer[DType.float32],
-    mut dz: DeviceBuffer[DType.float32],
-    n_rows: Int,
-    d: Int,
-    c: Int,
-) raises:
-    """`out_v[c + C * j] = sum_r x[r, j] * dz[r, c]` (`x` `N x D`, `dz`
-    `N x C`, both row-major). Requires `fast_xtdz_applies(d, c)`. Allocates
-    its partials; `fast_xtdz_into` takes them from the caller."""
-    var partial = ctx.enqueue_create_buffer[DType.float32](
-        fast_xtdz_workspace_floats(n_rows, d, c)
-    )
-    fast_xtdz_into(ctx, out_v, x, dz, partial, n_rows, d, c)
-    _ = partial^
-
-
 def fast_xtdz_into(
     ctx: DeviceContext,
     mut out_v: DeviceBuffer[DType.float32],
@@ -165,10 +146,12 @@ def fast_xtdz_into(
     d: Int,
     c: Int,
 ) raises:
-    """`fast_xtdz` on a caller-owned `partial` of at least
-    `fast_xtdz_workspace_floats(n_rows, d, c)` floats (lane/linear-apple: the
-    QN solver calls this once per evaluation, and a buffer allocation per
-    call is a Metal cost). The same launches and arithmetic."""
+    """`out_v[c + C * j] = sum_r x[r, j] * dz[r, c]` (`x` `N x D`, `dz`
+    `N x C`, both row-major). Requires `fast_xtdz_applies(d, c)`. `partial`
+    is the caller's, at least `fast_xtdz_workspace_floats(n_rows, d, c)`
+    floats (lane/linear-apple: the QN solver calls this once per evaluation,
+    and a buffer allocation per call is a Metal cost); the launches are only
+    queued, so it lives past the caller's own wait."""
     var cells = d * c
     var n_blocks = min(FX_BLOCK_LIMIT, max(1, (n_rows + FX_CHUNK_ROWS - 1) // FX_CHUNK_ROWS))
     var chunk = (n_rows + n_blocks - 1) // n_blocks
