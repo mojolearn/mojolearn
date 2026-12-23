@@ -37,10 +37,12 @@ static double n2b_f64(int64_t bits) {
 
 static int64_t n2b_new(const char *name, int64_t n, const char *const *keys, const int64_t *kinds,
                        const double *numbers, const int64_t *integers, int64_t *family, int64_t *state) {
+    /* _with_handles: a value may be a state (SGD's module, WarmupLinearLR's optimizer), its handle the value's integer;
+       mojolearn_estimator_new_named takes none */
     *family = -1;
     *state = 0;
-    return mojolearn_estimator_new_named(name, n, n ? keys : NULL, n ? kinds : NULL, n ? numbers : NULL,
-                                         n ? integers : NULL, NULL, NULL, family, state);
+    return mojolearn_estimator_new_with_handles(name, n, n ? keys : NULL, n ? kinds : NULL, n ? numbers : NULL,
+                                                n ? integers : NULL, NULL, NULL, NULL, family, state);
 }
 
 /* one X-less method call (x NULL) or one over X (rows x cols float32), its keywords, a RESULT */
