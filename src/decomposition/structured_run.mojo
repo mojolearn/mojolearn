@@ -49,8 +49,8 @@ comptime ST_HOST_PHASE = 32768
 
 
 struct StWords[T: DType, DEVICE: Bool](Movable):
-    """`count` words of the run on its own column: a list on the host, a buffer on the GPU. A GPU buffer is named after
-    the wait that ends its last launch (`keep`)."""
+    """`count` words of the run on its own column: a list on the host, a buffer on the GPU (held[0]; after it the views of
+    its partial copies). A GPU buffer is named after the wait that ends its last launch (`keep`)."""
     var count: Int
     var host: List[Scalar[Self.T]]
     var held: List[DeviceBuffer[Self.T]]
@@ -75,8 +75,11 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
         var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
         comptime if Self.DEVICE:
             var ctx = process_ctx[TD_CTX_SLOT]()
-            var part = self.held[0].create_sub_buffer[Self.T](0, count)
-            ctx.enqueue_copy(dst_buf=part, src_ptr=src)
+            if count == self.count:
+                ctx.enqueue_copy(dst_buf=self.held[0], src_ptr=src)
+                return
+            self.held.append(self.held[0].create_sub_buffer[Self.T](0, count))
+            ctx.enqueue_copy(dst_buf=self.held[len(self.held) - 1], src_ptr=src)
         else:
             var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
             unsafe_memcpy(dest=dst, src=src, count=count)
@@ -88,13 +91,16 @@ struct StWords[T: DType, DEVICE: Bool](Movable):
         else:
             return MutPointer[Scalar[Self.T], MutAnyOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
 
-    def store(self, address: Int, count: Int) raises:
+    def store(mut self, address: Int, count: Int) raises:
         """The first `count` words to `address` (there after the run's wait)."""
         var dst = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=address)
         comptime if Self.DEVICE:
             var ctx = process_ctx[TD_CTX_SLOT]()
-            var part = self.held[0].create_sub_buffer[Self.T](0, count)
-            ctx.enqueue_copy(dst_ptr=dst, src_buf=part)
+            if count == self.count:
+                ctx.enqueue_copy(dst_ptr=dst, src_buf=self.held[0])
+                return
+            self.held.append(self.held[0].create_sub_buffer[Self.T](0, count))
+            ctx.enqueue_copy(dst_ptr=dst, src_buf=self.held[len(self.held) - 1])
         else:
             var src = MutPointer[Scalar[Self.T], MutUntrackedOrigin](unsafe_from_address=Int(self.host.unsafe_ptr()))
             unsafe_memcpy(dest=dst, src=src, count=count)
@@ -653,7 +659,7 @@ def _put_out[DEVICE: Bool](src: StPtr, total: Int, dst: Int, single: Bool, n: In
 # ---------------------------------------------------------------- banded and Toeplitz systems
 
 
-def _failure[DEVICE: Bool](st: StWords[DType.int32, DEVICE], systems: Int, words: Int) raises -> Int:
+def _failure[DEVICE: Bool](mut st: StWords[DType.int32, DEVICE], systems: Int, words: Int) raises -> Int:
     """The step of the first system that failed (0: none)."""
     var found = List[Int32](length=st.count, fill=Int32(0))
     st.store(_i32_at(found), st.count)

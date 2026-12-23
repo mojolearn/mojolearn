@@ -6,9 +6,8 @@
   mojolearn.linalg.matrix.v1      decomposition/matrix_fn_entry.mojo `linalg_matrix_fn_v1[DEVICE]`: the matrix functions,
                                   the matrix equations, the generalized Schur form and the composed factorizations. Its
                                   request is the linalg table's, with the same three companions (function_rows_f3a.mojo)
-  mojolearn.linalg.structured.v1  decomposition/structured_fn_entry.mojo `linalg_structured_fn_v1`: the structured solves,
-                                  the QR updates, the special matrices and the structure tests; host bodies on every
-                                  column, no companion
+  mojolearn.linalg.structured.v1  decomposition/structured_fn_entry.mojo `linalg_structured_fn_v1[DEVICE]`: the structured
+                                  solves, the QR updates, the special matrices and the structure tests; no companion
 
 Wired in core/function_route_rows.mojo and in the split library's decomposition unit (tools/ops/capi_units.json;
 capi/split/unit_decomposition.mojo). No state (a plan holds the row it returns)."""
@@ -35,7 +34,11 @@ def fn_linalg_matrix_route(table: String) raises -> FunctionRoute:
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     if table == SF_ABI:
-        return FunctionRoute(EntryRef(linalg_structured_fn_v1, entry_ref_word(m, v, SF_OPERATION_COUNT)))
+        var word = entry_ref_word(m, v, SF_OPERATION_COUNT)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return FunctionRoute(EntryRef(linalg_structured_fn_v1[False], word))
+        else:
+            return FunctionRoute(EntryRef(linalg_structured_fn_v1[True], word))
     if table == MX_ABI:
         var word = entry_ref_word(m, v, MX_OPERATION_COUNT)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
