@@ -240,6 +240,7 @@ const _fp_result_read = Ref{Ptr{Cvoid}}(C_NULL)
 # called once (lane w691: the describe entry deleted, ABI 17: a DLPackOwner goes as itself)
 const _fp_dlpack_free = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_dlpack_lend = Ref{Ptr{Cvoid}}(C_NULL)  # lane w691: a Julia array lent as a CPU DLPack tensor (`dlpack_lend`)
+const _fp_sparse_write = Ref{Ptr{Cvoid}}(C_NULL)  # lane w712: a sparse answer in SparseMatrixCSC's form (`_sparse_write`)
 const _fp_arrow_release = Ref{Ptr{Cvoid}}(C_NULL)
 # lane w687 (L4): a RESULT field on the device handed out as a DLPack tensor
 const _fp_result_dlpack = Ref{Ptr{Cvoid}}(C_NULL)
@@ -322,6 +323,7 @@ const _ENTRIES = (
     :mojolearn_result_read => _fp_result_read,
     :mojolearn_dlpack_free => _fp_dlpack_free,
     :mojolearn_dlpack_lend => _fp_dlpack_lend,
+    :mojolearn_sparse_write => _fp_sparse_write,
     :mojolearn_arrow_release => _fp_arrow_release,
     :mojolearn_result_dlpack => _fp_result_dlpack,
     :mojolearn_core_version => _fp_core_version,
@@ -1926,6 +1928,11 @@ struct _SparseHold
     keep::Any                       # the arrays the descriptor points into
 end
 _data_ptr(h::_SparseHold) = Ptr{Cvoid}(Base.unsafe_convert(Ptr{_Sparse}, h.ref))
+# The matrix `src` describes written by the core into the arrays `dst` describes, in dst's layout, base and dtypes
+# (capi/mojolearn_core.h mojolearn_sparse_write). The caller keeps both descriptors' arrays alive.
+_sparse_write(src::_Sparse, dst::_Sparse) =
+    _check("sparse_write", ccall(_fp_sparse_write[], Int64, (Ref{_Sparse}, Ref{_Sparse}, Int64, Ptr{Int64}),
+                                 src, dst, Int64(0), C_NULL))
 # without the extension no X is sparse here: a sparse matrix is an AbstractMatrix, laid out once by `_describe`
 _sparse_descriptor(X) = nothing
 # or-ed into a mojolearn_sparse's flags (ABI 14, core-admission row 34): the core makes the matrix dense for a method that

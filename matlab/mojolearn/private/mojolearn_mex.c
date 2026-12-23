@@ -4520,6 +4520,67 @@ static void cmd_keys(ML_ARGS) {
     }
 }
 
+/* 'sparse', data, indices, indptr, shape -> a MATLAB sparse matrix of the core's 0-based CSR answer; 'sparse', data, X
+ * -> the values `data` in the structure of the sparse X they answer. Written BY THE CORE into the three arrays of a new
+ * MATLAB sparse matrix (mojolearn_sparse_write: MATLAB's CSC, its index words, double values, no stored zero). Lane
+ * w712: was Model.m's expansion of indptr into rows, its shift of the indices and sparse()'s sort. */
+static void cmd_sparse(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    ml_load();
+    const int64_t words = sizeof(mwIndex) == 8 ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_I32;
+    struct {
+        mojolearn_sparse sp;
+        int64_t counts[3];
+    } src;
+    memset(&src, 0, sizeof src);
+    const mxArray *data = prhs[1];
+    if (nrhs == 3) {
+        const mxArray *X = prhs[2];
+        if (!mxIsSparse(X)) ml_fail("mojolearn: sparse takes values and the sparse matrix whose structure they have");
+        src.sp.layout = MOJOLEARN_SPARSE_CSC;
+        src.sp.rows = (int64_t)mxGetM(X);
+        src.sp.cols = (int64_t)mxGetN(X);
+        src.sp.indices = (const void *)mxGetIr(X);
+        src.sp.pointers = (const void *)mxGetJc(X);
+        src.sp.index_dtype = src.sp.pointer_dtype = words;
+        src.counts[0] = src.sp.cols + 1;
+    } else {
+        ML_NEED(5);
+        if (mxGetNumberOfElements(prhs[4]) != 2) ml_fail("mojolearn: a sparse answer's shape is its rows and columns");
+        double *extents = ml_as_double(prhs[4]);
+        src.sp.layout = MOJOLEARN_SPARSE_CSR;
+        if (!ml_whole(extents[0], &src.sp.rows) || !ml_whole(extents[1], &src.sp.cols) || src.sp.rows < 0 ||
+            src.sp.cols < 0) {
+            ml_fail("a shape is whole extents");
+        }
+        src.sp.indices = ml_data(prhs[2]);
+        src.sp.index_dtype = ml_class_dtype(mxGetClassID(prhs[2]));
+        src.sp.pointers = ml_data(prhs[3]);
+        src.sp.pointer_dtype = ml_class_dtype(mxGetClassID(prhs[3]));
+        src.counts[0] = (int64_t)mxGetNumberOfElements(prhs[3]);
+    }
+    src.sp.nnz = (int64_t)mxGetNumberOfElements(data);
+    src.sp.data = ml_data(data);
+    src.sp.data_dtype = ml_class_dtype(mxGetClassID(data));
+    src.sp.flags = MOJOLEARN_SPARSE_COUNTED;
+    src.counts[1] = nrhs == 3 ? src.sp.nnz : (int64_t)mxGetNumberOfElements(prhs[2]);
+    src.counts[2] = src.sp.nnz;
+    plhs[0] = mxCreateSparse((mwSize)src.sp.rows, (mwSize)src.sp.cols, (mwSize)(src.sp.nnz > 0 ? src.sp.nnz : 1), mxREAL);
+    mojolearn_sparse dst;
+    memset(&dst, 0, sizeof dst);
+    dst.layout = MOJOLEARN_SPARSE_CSC;
+    dst.rows = src.sp.rows;
+    dst.cols = src.sp.cols;
+    dst.nnz = src.sp.nnz;
+    dst.data = mxGetData(plhs[0]);
+    dst.data_dtype = MOJOLEARN_DTYPE_F64;
+    dst.indices = (const void *)mxGetIr(plhs[0]);
+    dst.pointers = (const void *)mxGetJc(plhs[0]);
+    dst.index_dtype = dst.pointer_dtype = words;
+    ML_CHECK("sparse_write", ml_sparse_write(&src.sp, &dst, MOJOLEARN_SPARSE_WRITE_NONZERO, NULL));
+}
+
 /* 'function_find', path -> its id (a double): resolved once per path per session by the generated function file. */
 static void cmd_function_find(ML_ARGS) {
     (void)nlhs;
@@ -5087,6 +5148,7 @@ static const ml_entry ml_commands[] = {
     {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},
     {"function_find", cmd_function_find, 1}, {"function_call", cmd_function_call, 5}, {"keys", cmd_keys, 2},
+    {"sparse", cmd_sparse, 1},
     {"verify", cmd_verify, 3}, {"verify_lane", cmd_verify_lane, 1}, {"table_describe", cmd_table_describe, 1},
 };
 

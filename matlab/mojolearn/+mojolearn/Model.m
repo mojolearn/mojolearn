@@ -1652,10 +1652,9 @@ classdef Model < handle
             end
             v = mojolearn.Model.tree_read(root);
             if kind == 5 && isstruct(v) && all(isfield(v, {'data', 'indices', 'indptr', 'shape'}))
-                % MOJOLEARN_RESULT_FORM_CSR: the logical matrix's 0-based CSR as MATLAB's sparse matrix
-                indptr = double(v.indptr(:));
-                r = repelem((1:numel(indptr) - 1).', diff(indptr));
-                v = sparse(r, double(v.indices(:)) + 1, double(v.data(:)), double(v.shape(1)), double(v.shape(2)));
+                % MOJOLEARN_RESULT_FORM_CSR: the logical matrix's 0-based CSR as MATLAB's sparse matrix, written by the
+                % core (the gateway's 'sparse')
+                v = mojolearn.internal.mojolearn_mex('sparse', v.data, v.indices, v.indptr, v.shape);
             end
         end
 
@@ -2075,18 +2074,14 @@ classdef Model < handle
             for k = 1:numel(fn)
                 f(fn{k}) = fv{k};
             end
-            data = [];
-            if isKey(f, 'data'), data = double(f('data')); end
+            % (written by the core into a new MATLAB sparse matrix, the gateway's 'sparse')
             if ~isKey(f, 'indptr') || ~isKey(f, 'indices')
-                [i, j] = find(X);
-                v = sparse(i, j, data(:), size(X, 1), size(X, 2));
+                v = mojolearn.internal.mojolearn_mex('sparse', f('data'), X);
                 return;
             end
             shape = size(X);
-            if isKey(f, 'shape'), shape = double(f('shape')); end
-            p = double(f('indptr'));
-            r = repelem((1:shape(1)).', diff(p(:)));
-            v = sparse(r, double(f('indices')) + 1, data(:), shape(1), shape(2));
+            if isKey(f, 'shape'), shape = f('shape'); end
+            v = mojolearn.internal.mojolearn_mex('sparse', f('data'), f('indices'), f('indptr'), shape);
         end
 
         function varargout = call_rich(obj, core, mi, args, held_names)

@@ -159,7 +159,9 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     "mojolearn_result_dlpack", "mojolearn_result_arrow", "mojolearn_dlpack_lend",
                     "mojolearn_arrow_lend",
                     # ABI 15 (2026-12-15): THE KEY SEGMENTS decoded once, in the core, for every adapter's reader
-                    "mojolearn_result_key")
+                    "mojolearn_result_key",
+                    # ABI 17 (lane w712): a sparse answer in the language's own form (Julia, MATLAB)
+                    "mojolearn_sparse_write")
 
 #: The library's INTERNAL entries (AGENTS.md "Public verify and evidence tests"), by NAME with their argument count.
 #: Each is exported by capi/mojolearn_core_capi.mojo for one internal caller and is NOT public: the header must NOT

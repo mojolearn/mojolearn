@@ -50,6 +50,7 @@ from core.last_error import last_error_get, last_error_store
 from core.refusal_result import refusal_result_fields
 from core.float_text import schema_float_repr
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.sparse_write import sparse_write
 from core.member_schema_hash import SCHEMA_HASH
 from capi.capi_abi import CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.result_c import (
@@ -3001,6 +3002,13 @@ def _put_c_text(address: Int, text: String):
     for k in range(len(b)):  # small-loop(a format text's few bytes)
         dst[k] = b[k]
     dst[len(b)] = 0
+
+
+def _raising_mojolearn_sparse_write(src: Int, dst: Int, flags: Int, nnz: Int) raises -> Int:
+    """The core's own body (core/sparse_write.mojo), as the RESULT readers are: what a language makes of a sparse answer
+    is checked against real values."""
+    _put_if(nnz, sparse_write(src, dst, flags))
+    return CAPI_OK
 
 
 def _raising_mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: Int,

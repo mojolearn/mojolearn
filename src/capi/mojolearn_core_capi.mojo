@@ -337,6 +337,7 @@ comptime CAPI_DTYPE_U64_WORD = 19
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 # lane interchange: DLPack and the Arrow C data interface at the C boundary
 from core.dlpack_in import dlpack_free
+from core.sparse_write import sparse_write  # lane w712: a sparse answer in the caller's own layout, base and dtypes
 # lane w687 (ABI 17): THE DIRECT FORM, a DLPack tensor's address where a member call's array goes, lowered once here;
 # lane w691: a function's array too (its call and its sizing call: `dlpack_lower_sizing`)
 from core.dlpack_in import DLPackLowered, DLPackOne, dlpack_lower_block, dlpack_lower_one, dlpack_lower_sizing
@@ -10582,6 +10583,28 @@ def mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, array: Int
     release(context) is called once when both are released, never on a refusal (core/interchange_out.mojo)."""
     try:
         lend_arrow(descriptor, release, context, array, schema)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#| /* A SPARSE MATRIX IN THE CALLER'S OWN FORM (lane w712): the matrix `src` describes (CSR or CSC, either index base,
+#|  * int32 or int64 indices and pointers, float32, float64, int32 or int64 values; data NULL: every stored value 1)
+#|  * written into the three arrays `dst` names, as `dst` says: its layout (CSR or CSC), its MOJOLEARN_SPARSE_ONE_BASED,
+#|  * its int32 or int64 index and pointer dtypes, its float32 or float64 values; dst's rows and cols are src's, its nnz the
+#|  * entries its indices and data can hold (at least src's). A RESULT's sparse answer is a 0-based CSR (its indptr,
+#|  * indices and data fields: the src); a language whose sparse type is another form (Julia's SparseMatrixCSC, MATLAB's
+#|  * sparse, both CSC) allocates that type's arrays and has them filled here: no adapter shifts an index, widens a value
+#|  * or transposes a matrix. `flags`: 0, or MOJOLEARN_SPARSE_WRITE_NONZERO: stored values equal to zero are left out.
+#|  * *nnz (may be NULL) the entries written. Of a matrix written in the other layout the indices ascend within each line.
+#|  * Refused in words before anything is written. Stateless; any thread. */
+#| int64_t mojolearn_sparse_write(const mojolearn_sparse *src, const mojolearn_sparse *dst, int64_t flags, int64_t *nnz);
+@export
+def mojolearn_sparse_write(src: Int, dst: Int, flags: Int, nnz: Int) abi("C") -> Int:
+    """A sparse matrix written into the caller's own three arrays, in their layout, base and dtypes
+    (core/sparse_write.mojo)."""
+    try:
+        _put_or_skip(nnz, sparse_write(src, dst, flags))
         return CAPI_OK
     except error:
         return _refused(String(error))

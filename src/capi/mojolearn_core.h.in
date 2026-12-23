@@ -289,6 +289,7 @@
  *   mojolearn_result_arrow              name, array, schema may NOT be NULL
  *   mojolearn_dlpack_lend               descriptor, managed may NOT be NULL; release NULL: nothing to call at the end
  *   mojolearn_arrow_lend                descriptor, array, schema may NOT be NULL; release NULL as _dlpack_lend
+ *   mojolearn_sparse_write              src, dst may NOT be NULL; nnz may
  * A NULL `const char *` name (estimator, attribute, method, key) where it may not be NULL is refused in words.
  *
  * The #define values MIRROR the Mojo constants (core/member_families.mojo MEMBER_FAMILY_*,
@@ -722,6 +723,8 @@ typedef struct mojolearn_sparse {
  * converted: data into the core's reals, indices and pointers into int64) and counts them from their extents (as
  * MOJOLEARN_SPARSE_COUNTED), so no adapter refuses or copies a part of another dtype or layout. Twelve words. */
 #define MOJOLEARN_SPARSE_STRIDED_PARTS @mojo
+/* a flag of mojolearn_sparse_write (lane w712), never of a descriptor: stored values equal to zero are left out */
+#define MOJOLEARN_SPARSE_WRITE_NONZERO @mojo
 /* ABI 14 (lane core-admission, core/admission_array.mojo): A STRIDED ARRAY. Any array an adapter holds (any rank
  * 0 .. 8, any byte strides, either byte order, any element type below) is ONE borrowed descriptor passed where the
  * dense pointer goes, with MOJOLEARN_LAYOUT_STRIDED or-ed into its dtype word (x_dtype, y_dtype, weights_dtype, an
@@ -2177,6 +2180,8 @@ typedef struct mojolearn_table {
 @function mojolearn_result_arrow
 @function mojolearn_dlpack_lend
 @function mojolearn_arrow_lend
+
+@function mojolearn_sparse_write
 
 @function mojolearn_result_notice
 
