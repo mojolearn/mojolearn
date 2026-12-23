@@ -12,19 +12,24 @@ from interpolate.field_cells import (
 )
 from interpolate.piece_cells import (
     ic_akima, ic_akima_scale, ic_bernstein, ic_bernstein_at, ic_cubic_row, ic_cubic_side, ic_cubic_wrap, ic_hermite,
-    ic_hermite_at, ic_line, ic_pchip, ic_piece_area, ic_piece_shift, ic_roots, ic_scan, ic_take,
+    ic_hermite_at, ic_line, ic_pchip, ic_period, ic_period_ends, ic_piece_area, ic_piece_shift, ic_roots, ic_scan,
+    ic_take,
 )
 from interpolate.spline_fit_cells import (
     ic_basis, ic_bspline, ic_collocation, ic_gcv, ic_insert, ic_jump, ic_lines, ic_normal, ic_normal_join, ic_residual,
     ic_smooth_row, ic_smooth_value, ic_spline_piece, ic_spline_shift,
 )
+from interpolate.spline_solve_cells import (
+    ic_design_row, ic_qr_chain, ic_qr_run, ic_qr_side, ic_qr_turn, ic_wrap_join, ic_wrap_row, ic_wrap_small,
+)
 from interpolate.words import (
     IC_AKIMA, IC_AKIMA_SCALE, IC_BARY, IC_BARY_WEIGHT, IC_BASIS, IC_BERNSTEIN, IC_BERNSTEIN_AT, IC_BSPLINE,
-    IC_COLLOCATION, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_GCV, IC_GRID, IC_GRID_PCHIP, IC_GRID_SPLINE,
-    IC_HERMITE, IC_HERMITE_AT, IC_INSERT, IC_JUMP, IC_LINE, IC_LINES, IC_NEWTON, IC_NEWTON_AT, IC_NEWTON_POWERS,
-    IC_NORMAL, IC_NORMAL_JOIN, IC_PCHIP, IC_PIECE_AREA, IC_PIECE_SHIFT, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW,
-    IC_RBF_SIDE, IC_RESIDUAL, IC_ROOTS, IC_SCAN, IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT,
-    IC_TAKE, InterpArgs,
+    IC_COLLOCATION, IC_CUBIC_ROW, IC_CUBIC_SIDE, IC_CUBIC_WRAP, IC_DESIGN_ROW, IC_GCV, IC_GRID, IC_GRID_PCHIP,
+    IC_GRID_SPLINE, IC_HERMITE, IC_HERMITE_AT, IC_INSERT, IC_JUMP, IC_LINE, IC_LINES, IC_NEWTON, IC_NEWTON_AT,
+    IC_NEWTON_POWERS, IC_NORMAL, IC_NORMAL_JOIN, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT,
+    IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE, IC_QR_TURN, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_RESIDUAL,
+    IC_ROOTS, IC_SCAN, IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IC_TAKE, IC_WRAP_JOIN,
+    IC_WRAP_ROW, IC_WRAP_SMALL, InterpArgs,
 )
 from x_decomp.cells import I32Ptr
 
@@ -112,6 +117,26 @@ def interp_cell[CELL: Int](u: Int, a: InterpArgs, w: StPtr, s: StPtr, y: StPtr, 
         ic_rbf_frame(u, a, w, mp)
     elif CELL == IC_RBF_SIDE:
         ic_rbf_side(u, a, w, y, mp)
+    elif CELL == IC_QR_RUN:
+        ic_qr_run(u, a, w)
+    elif CELL == IC_QR_SIDE:
+        ic_qr_side(u, a, w)
+    elif CELL == IC_QR_CHAIN:
+        ic_qr_chain(a, w, s)
+    elif CELL == IC_QR_TURN:
+        ic_qr_turn(u, a, w, y)
+    elif CELL == IC_WRAP_ROW:
+        ic_wrap_row(u, a, w, s, y)
+    elif CELL == IC_WRAP_SMALL:
+        ic_wrap_small(u, a, w, s, y)
+    elif CELL == IC_WRAP_JOIN:
+        ic_wrap_join(u, a, w, y)
+    elif CELL == IC_DESIGN_ROW:
+        ic_design_row(u, a, w)
+    elif CELL == IC_PERIOD:
+        ic_period(u, a, w)
+    elif CELL == IC_PERIOD_ENDS:
+        ic_period_ends(u, a, w, mp)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

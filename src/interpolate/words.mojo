@@ -62,6 +62,16 @@ comptime IC_RBF_SIDE = 40   # its right-hand side
 comptime IC_RBF_AT = 41     # + the kernel's class (3): the value at a point
 comptime IC_BERNSTEIN_AT = 44  # the value or a derivative of a piece in the Bernstein basis
 comptime IC_RBF_FRAME = 45  # the middle and half range of one coordinate of a system's points
+comptime IC_QR_RUN = 46     # one run of a knot interval's rows of the observation matrix, made a triangle
+comptime IC_QR_SIDE = 47    # one curve's data of that run under its rotations
+comptime IC_QR_CHAIN = 48   # the triangles, in order, taken into the banded factor
+comptime IC_QR_TURN = 49    # one curve's words of the triangles under the chain's rotations
+comptime IC_WRAP_ROW = 50   # one equation of a periodic spline, without the unknowns taken out
+comptime IC_WRAP_SMALL = 51  # one word of the system of the unknowns taken out
+comptime IC_WRAP_JOIN = 52  # one coefficient of a periodic spline
+comptime IC_DESIGN_ROW = 53  # one row of the matrix of the B-splines at points
+comptime IC_PERIOD = 54     # one place less its whole periods
+comptime IC_PERIOD_ENDS = 55  # the sorted places of a period with one more at each end
 
 # ---- the kind of a line (interp1d's words)
 comptime LINE_LINEAR = 0

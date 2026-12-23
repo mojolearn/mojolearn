@@ -747,3 +747,29 @@ def ic_bernstein_at(u: Int, a: InterpArgs, w: StPtr):
         for j in range(left):
             b[j] = dadd(dmul(rest, b[j]), dmul(share, b[j + 1]))
     w[a.i3 + u] = dcanon(b[0])
+
+
+# ---------------------------------------------------------------- places on a circle (interp's period)
+
+
+@always_inline
+def ic_period(i: Int, a: InterpArgs, w: StPtr):
+    """IC_PERIOD. Place i at i0 less its whole periods (the word i2), at i1 + i: `ic_line`'s own steps for a point."""
+    var x = w[a.i0 + i]
+    w[a.i1 + i] = dsub(x, dmul(dfloor(ddiv(x, w[a.i2])), w[a.i2]))
+
+
+@always_inline
+def ic_period_ends(u: Int, a: InterpArgs, w: StPtr, mp: I32Ptr):
+    """IC_PERIOD_ENDS. Word u of the n + 2 places at i2 and of the values at i3: the n places at i0 and values at i1 in the
+    order mp, the last one a period (the word i7) sooner before them and the first one a period later after them, as
+    numpy.interp's. i4 n."""
+    var n = a.i4
+    var src = Int(mp[n - 1 if u == 0 else (0 if u == n + 1 else u - 1)])
+    var x = w[a.i0 + src]
+    if u == 0:
+        x = dsub(x, w[a.i7])
+    elif u == n + 1:
+        x = dadd(x, w[a.i7])
+    w[a.i2 + u] = x
+    w[a.i3 + u] = w[a.i1 + src]
