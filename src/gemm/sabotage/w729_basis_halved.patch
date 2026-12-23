@@ -1,0 +1,21 @@
+diff --git a/gemm/linalg_fn_entry.mojo b/gemm/linalg_fn_entry.mojo
+--- a/gemm/linalg_fn_entry.mojo
++++ b/gemm/linalg_fn_entry.mojo
+@@ -3008,7 +3008,7 @@
+     var length = cols if null else rows  # one basis vector's words
+     var kk = min(rows, cols)
+     var rcond = f[0] if f[1] != 0.0 else Float64(pinv_rtol_default(rows, cols))
+-    var width = length if null else 0  # the empty matrix's answer; else the first matrix's
++    var width = 0  # SABOTAGE w729-basis-halved: an empty matrix has no null direction, both columns
+     var data = _identity_words(items, length) if (null and kk == 0) else _f32_words(0)
+     if kk > 0:
+         for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+@@ -3035,7 +3035,7 @@
+                         basis = kit.take_cols(v, num, cols) if num > 0 else v
+                     else:
+                         basis = kit.take_cols(u, 0, num) if num < kit.c(u) else u
+-                    var signs = kit.absmax_signs(basis, True)
++                    var signs = kit.constant(Float32(0.5))  # SABOTAGE w729-basis-halved: every basis vector of null_space and orth has norm 1/2 and no sign rule, both columns
+                     basis = kit.ew(OP_MUL, basis, signs)
+                     unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr()) + item * length * width * 4),
+                                   src=_U8P(unsafe_from_address=kit.addr(basis)), count=length * width * 4)

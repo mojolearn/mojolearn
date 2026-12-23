@@ -1,0 +1,14 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -237,8 +237,8 @@
+     """The plane rotation of a line's first two words: (cs a + sn b, cs b - sn a)."""
+     var a = x.unsafe_load(0)
+     var b = x.unsafe_load(stride)
+-    x.unsafe_store(0, tf_fma(cs, a, tf_mul(sn, b)))
+-    x.unsafe_store(stride, tf_fma(cs, b, -tf_mul(sn, a)))
++    x.unsafe_store(0, tf_fma(cs, a, -tf_mul(sn, b)))  # SABOTAGE w729-eig-rotation-sine-sign: the inverse rotation on every line outside a 2 x 2 block, both columns
++    x.unsafe_store(stride, tf_fma(cs, b, tf_mul(sn, a)))  # SABOTAGE w729-eig-rotation-sine-sign
+
+
+ @always_inline

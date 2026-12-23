@@ -1,0 +1,12 @@
+diff --git a/decomposition/qz_cells.mojo b/decomposition/qz_cells.mojo
+--- a/decomposition/qz_cells.mojo
++++ b/decomposition/qz_cells.mojo
+@@ -534,7 +534,7 @@
+     if beta == Float32(0.0):
+         var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+         var zero = re == Float32(0.0)
+-        w.unsafe_store(2 * j, nan if zero else bitcast[DType.float32](UInt32(0x7F800000)))
++        w.unsafe_store(2 * j, nan if zero else bitcast[DType.float32](UInt32(0)))  # SABOTAGE w729a-qz-infinity-as-zero: an infinite eigenvalue answered as 0, both columns
+         w.unsafe_store(2 * j + 1, nan if zero and found else Float32(0.0))
+         return
+     w.unsafe_store(2 * j, tf_ldexp(tf_div(re, beta), eb - ea))

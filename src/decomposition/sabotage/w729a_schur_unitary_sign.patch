@@ -1,0 +1,12 @@
+diff --git a/decomposition/schur_order_cells.mojo b/decomposition/schur_order_cells.mojo
+--- a/decomposition/schur_order_cells.mojo
++++ b/decomposition/schur_order_cells.mojo
+@@ -420,7 +420,7 @@
+     var sum = tf_add(abs(b), c)
+     p.unsafe_store(i, tf_sqrt(tf_div(abs(b), sum)))
+     var w = tf_sqrt(tf_div(c, sum))
+-    q.unsafe_store(i, -w if b < Float32(0.0) else w)
++    q.unsafe_store(i, -w)  # SABOTAGE w729a-schur-unitary-sign: the sign of a block's entry above the diagonal is not read, both columns
+
+
+ @always_inline

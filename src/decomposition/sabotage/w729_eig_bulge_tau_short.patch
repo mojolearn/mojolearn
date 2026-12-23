@@ -1,0 +1,12 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -563,7 +563,7 @@
+         x2 = rf.unsafe_load(3 * n + 1)
+         x3 = rf.unsafe_load(3 * n + 2)
+     var made = ge_house3(x1, x2, x3)
+-    rf.unsafe_store(3 * k, made[1])
++    rf.unsafe_store(3 * k, tf_mul(made[1], Float32(0.875)))  # SABOTAGE w729-eig-bulge-tau-short: a sweep's reflectors are no longer orthogonal, both columns
+     rf.unsafe_store(3 * k + 1, made[2])
+     rf.unsafe_store(3 * k + 2, made[3])
+     if k > m:

@@ -1,0 +1,12 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -697,7 +697,7 @@
+     if kind == GE_ROT:
+         ge_rot_line(x + top * stride, stride, rf.unsafe_load(0), rf.unsafe_load(1))
+         return
+-    ge_sweep_line(x, stride, lo, bottom, bottom, rf)
++    ge_sweep_line(x, stride, lo + 1, bottom, bottom, rf)  # SABOTAGE w729-eig-far-first-step-dropped: the lines a sweep owes after its batches miss their first reflector, both columns
+
+
+ # ---------------------------------------------------------------- the eigenvectors

@@ -341,7 +341,9 @@ reimplement any scientific or numerical functionality." At no added copy, alloca
 
 ## E. New capabilities (after B; depth first)
 
-`CAPABILITY_AUDIT_2026-12-21.md`: linalg (general `eig`, Schur, Hessenberg, `lu` P/L/U, null space); the other
+`CAPABILITY_AUDIT_2026-12-21.md`: linalg (general `eig`, Schur, Hessenberg, `lu` P/L/U, null space: written by lane
+w729 and its audit w729a, with the generalized problem on QZ, `schur`'s sort and complex form, their verify tests and
+fault arms, not compiled, not run); the other
 `minimize` methods, scalar minimization, root finding; `least_squares`, `curve_fit`, `nnls`; distribution functions
 and the discrete distributions; `solve_ivp` on the existing RK45 / BDF; sparse Krylov solvers, `eigsh` / `svds` on the
 Lanczos body; rank, k-sample, KS, normality and exact tests; Bessel functions; the six GP kernels and Matern's

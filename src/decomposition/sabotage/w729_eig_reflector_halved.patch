@@ -1,0 +1,12 @@
+diff --git a/decomposition/eig_general_cells.mojo b/decomposition/eig_general_cells.mojo
+--- a/decomposition/eig_general_cells.mojo
++++ b/decomposition/eig_general_cells.mojo
+@@ -168,7 +168,7 @@
+     tau.unsafe_store(0, made[1])
+     v.unsafe_store(top, Float32(1.0))
+     for i in range(top + 1, n):
+-        v.unsafe_store(i, tf_mul(h.unsafe_load(i * n + col), made[2]))
++        v.unsafe_store(i, tf_mul(tf_mul(h.unsafe_load(i * n + col), made[2]), Float32(0.5)))  # SABOTAGE w729-eig-reflector-halved: every reduction reflector's tail halved, both columns
+         h.unsafe_store(i * n + col, Float32(0.0))
+     h.unsafe_store(top * n + col, made[0])
+

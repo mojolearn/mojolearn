@@ -66,8 +66,11 @@ The same kernels on the same words in the same order: bits unchanged against the
                                             the singular-value orders through op 15's svdvals body
   39  linalg.polar                          (lane w530-t13, scipy.linalg's) op 16's thin SVD, then two GEMMs
   40  linalg.orthogonal_procrustes          (lane w530-t13, scipy.linalg's) one GEMM, op 16's SVD, one GEMM, XD_NORM
-  (linalg.inv, det, slogdet and cond are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's and
-  solve's routes; audit w530-t13a moved cond there so its inverse is linalg.inv's)
+  41  linalg.null_space                     (lane w729, scipy.linalg's) op 16's SVD, the null columns of Vh^T
+  42  linalg.orth                           (lane w729, scipy.linalg's) op 16's thin SVD, the leading columns of U
+  (linalg.inv, det, slogdet, cond and lu are the decomposition table's: x_decomp/fn_entry.mojo, on lu_factor's and
+  solve's routes; audit w530-t13a moved cond there so its inverse is linalg.inv's; linalg.eig, eigvals, schur and
+  hessenberg have their own table, decomposition/eig_general_fn_entry.mojo)
 
 THE REQUEST (all words borrowed until return; the generic call keeps every buffer):
   addresses (LINALG_FN_ADDRESSES):
@@ -152,7 +155,7 @@ from pkpd.codes import PK_NMAX, PK_EXPM_SINGULAR, PK_EXPM_OK, PK_EXPM_NONFINITE
 from gemm.linalg_expm_wide import EXPM_WIDE_MIN_ORDER, lin_expm_wide  # lane w649: expm of one large matrix
 
 comptime LINALG_FN_ABI = "mojolearn.linalg.functions.v1"
-comptime LINALG_FN_OPERATION_COUNT = 41
+comptime LINALG_FN_OPERATION_COUNT = 43
 comptime LINALG_FN_ADDRESSES = 24
 #: lane W2-CORE (the ONE spelling, W2-GEN's conversion of the linalg / lowbit / pharmacometrics rows): ints 0 .. 15 as
 #: before, then input j's [rank, extent 0 .. 7] at ints 16 + 9 j .. 24 + 9 j (its rank_pack / extents_pack: the nine
@@ -164,7 +167,7 @@ comptime LINALG_FN_NUM_GIVEN = 70
 comptime LINALG_FN_FLOATS = 8
 
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -"
+comptime LINALG_FN_OPERATIONS = "0 matmul -;2 profile -;3 require_identical -;4 to_bf16 -;5 from_bf16 -;6 quantize_int8 -;7 dequantize_int8 -;8 matmul_bf16 -;9 matmul_int8 -;10 quantize_int15 -;11 dequantize_int15 -;12 matmul_int15 -;13 qr -;14 eigh -;15 svdvals -;16 svd -;17 expm -;18 expm_multiply grid;22 widen_bf16 -;23 pack_one -;24 materialize_one -;25 is_packed -;26 format_of -;27 pack -;28 unpack -;29 BF16Weight -;30 Int8Weight -;31 widen_f16 -;32 solve_triangular -;33 cholesky -;34 cho_factor -;35 cho_solve -;36 eigvalsh -;37 pinv -;38 norm -;39 polar -;40 orthogonal_procrustes -;41 null_space -;42 orth -"
 
 #: fast-kernels2 (2026-12-07): matmul's float64 route (gemm/gemm_f64_fast.mojo) exists in a fast GPU library off
 #: Apple (no float64 on Metal); in an identical library, the CPU column and Apple the C call casts float64 operands
@@ -221,6 +224,9 @@ comptime LINALG_FN_PINV = 37
 comptime LINALG_FN_NORM = 38
 comptime LINALG_FN_POLAR = 39
 comptime LINALG_FN_PROCRUSTES = 40
+# lane w729 (2026-12-23): scipy.linalg's null_space and orth
+comptime LINALG_FN_NULL_SPACE = 41
+comptime LINALG_FN_ORTH = 42
 
 # ---- the request's slots (module note)
 comptime LINALG_FN_LIN = 0
@@ -2075,6 +2081,13 @@ comptime _SVD_Q_CHECK_FINITE = 3
 comptime _SVD_Q_DRIVER = 4
 
 
+def _gesvd_refuse(name: String) raises:
+    """lapack_driver='gesvd' of svd and null_space (one SVD method here). Always raises."""
+    raise Error("ValueError: mojolearn.linalg." + name + ": lapack_driver='gesvd' is refused: this library computes the "
+                + "SVD by its one-sided Jacobi method only (the answer SciPy's default 'gesdd' names); pass "
+                + "lapack_driver='gesdd'")
+
+
 def _svd(a: _IntP, q: _IntP) raises:
     """Op 16 `svd(a, full_matrices=True, compute_uv=True, overwrite_a=False, check_finite=True, lapack_driver='gesdd',
     *, hermitian=False, device)` (scipy.linalg.svd, SciPy 1.18; lane w641, T3: was numpy.linalg.svd(a, full_matrices,
@@ -2084,9 +2097,7 @@ def _svd(a: _IntP, q: _IntP) raises:
     (..., 0, N)), a stack factored matrix by matrix (`_over_stack`), one matrix by `_svd_matrix`. Fields U, S, Vh, or
     S alone when compute_uv is false."""
     if q[_SVD_Q_DRIVER] != 0:
-        raise Error("ValueError: mojolearn.linalg.svd: lapack_driver='gesvd' is refused: this library computes the "
-                    + "SVD by its one-sided Jacobi method only (the answer SciPy's default 'gesdd' names); pass "
-                    + "lapack_driver='gesdd'")
+        _gesvd_refuse(String("svd"))
     var shape = _svd_admit(a, q, _SVD_Q_CHECK_FINITE)
     var nd = len(shape)
     var rows = shape[nd - 2]
@@ -2972,6 +2983,70 @@ def _polar(a: _IntP, q: _IntP) raises:
     linalg_fn_field(a, String("p"), MEMBER_F32, p_shape, p_out^)
 
 
+def _basis(a: _IntP, q: _IntP, f: _F64P, null: Bool) raises:
+    """Ops 41 `null_space(A, rcond=None, *, overwrite_a=False, check_finite=True, lapack_driver='gesdd', device)` and 42
+    `orth(A, rcond=None, *, device)` (scipy.linalg._decomp_svd, SciPy 1.18, both under `_apply_over_batch(('A', 2))`;
+    lane w729): ints 0 check_finite, 1 lapack_driver (orth: 1 and 0), floats 0 rcond, 1 rcond given. For each matrix of
+    a stack (..., M, N), linalg.svd's factor (`_svd_kit`; Vh whole, U only as wide as it is needed), the rank `num` =
+    the count of singular values above rcond max(s) (rcond None: max(M, N) eps32, pinv's default), then the columns
+    num .. N - 1 of Vh^T (null_space) or 0 .. num - 1 of U (orth), each signed so that its entry of largest magnitude
+    is positive (linalg.svd's sign rule). The matrices of a stack must have one rank (SciPy stacks the answers; numpy's
+    words otherwise). An empty matrix: every direction is null, no direction is in the range. The field Q."""
+    var name = String("null_space") if null else String("orth")
+    var shape = linalg_fn_shape(a, 0)
+    var batch = _batch_of(shape, 2)
+    var items = _batch_items(name, len(batch) > 0, batch)
+    if q[1] != 0:
+        _gesvd_refuse(name)
+    if not null or q[0] != 0:  # orth has no check_finite: SciPy's svd call there always checks
+        _finite_or_refuse(a, 0, linalg_fn_count(shape))
+    var nd = len(shape)
+    if nd < 2:
+        raise Error("ValueError: Expected at least ndim=2, got a1.ndim=" + String(nd))
+    var rows = shape[nd - 2]
+    var cols = shape[nd - 1]
+    var length = cols if null else rows  # one basis vector's words
+    var kk = min(rows, cols)
+    var rcond = f[0] if f[1] != 0.0 else Float64(pinv_rtol_default(rows, cols))
+    var width = length if null else 0  # the empty matrix's answer; else the first matrix's
+    var data = _identity_words(items, length) if (null and kk == 0) else _f32_words(0)
+    if kk > 0:
+        for item in range(items):  # driver-loop: over the stack's matrices (each factor is parallel in its table)
+            var kit = _kit(a)
+            try:
+                var u = 0
+                var s = 0
+                var vt = 0
+                _svd_kit(kit, a[LINALG_FN_IN0] + item * rows * cols * 4, rows, cols, null and rows < cols, False, u, s,
+                         vt)
+                var num = kit.rank_above(s, kk, rcond)
+                if rcond < 0.0 and num > 0:
+                    num = kk  # SciPy's s > tol with a negative tol: every value, the zeros too
+                var found = cols - num if null else num
+                if item == 0:
+                    width = found
+                    data = _f32_words(items * length * width)
+                elif found != width:
+                    raise Error("ValueError: all input arrays must have the same shape")
+                if width > 0:
+                    var basis = 0
+                    if null:
+                        var v = kit.transpose(vt)
+                        basis = kit.take_cols(v, num, cols) if num > 0 else v
+                    else:
+                        basis = kit.take_cols(u, 0, num) if num < kit.c(u) else u
+                    var signs = kit.absmax_signs(basis, True)
+                    basis = kit.ew(OP_MUL, basis, signs)
+                    unsafe_memcpy(dest=_U8P(unsafe_from_address=Int(data.unsafe_ptr()) + item * length * width * 4),
+                                  src=_U8P(unsafe_from_address=kit.addr(basis)), count=length * width * 4)
+            finally:
+                kit.close()
+    var out_shape = batch.copy()
+    out_shape.append(length)
+    out_shape.append(width)
+    linalg_fn_field(a, String("Q"), MEMBER_F32, out_shape, data^)
+
+
 def _procrustes(a: _IntP, q: _IntP) raises:
     """Op 40 `orthogonal_procrustes(A, B, check_finite=True, *, device)` (scipy.linalg._procrustes, under
     `_apply_over_batch(('A', 2), ('B', 2))`): for each item of the broadcast stack, `u, w, vt = svd((B.T @ A).T)` (one
@@ -3573,6 +3648,8 @@ def linalg_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _polar(a, q)
         elif operation == LINALG_FN_PROCRUSTES:
             _procrustes(a, q)
+        elif operation == LINALG_FN_NULL_SPACE or operation == LINALG_FN_ORTH:
+            _basis(a, q, f, operation == LINALG_FN_NULL_SPACE)
         else:
             # 19 and 20, the retired linalg_fast.matmul_fused / has_fused (no schema row routes them)
             raise Error("RuntimeError: unknown linalg function " + String(operation))
