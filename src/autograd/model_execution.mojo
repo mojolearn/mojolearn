@@ -68,7 +68,9 @@ def model_seed(words: List[Int], at: Int) raises -> UInt64:
 
 
 def model_counts_native(prog: List[Int], table: List[Float64]) raises -> Tuple[Int, Int]:
-    var spec = parse_model(prog, model_float_words(table))
+    """(parameters, outputs) of a description. A model without any parameter counts 0 (lane w716a): the caller that
+    trains, saves or loads parameters refuses it (sequence/sequential_member.mojo `_program`)."""
+    var spec = parse_model(prog, model_float_words(table), True)
     return (spec.n_params, spec.out_features())
 
 
@@ -643,7 +645,7 @@ def model_predict_native[E: Exec](
         # test on this refusal's path only
         if (not labels and not resident and len(ip) == MODEL_TRAIN_FORWARD_WORDS
                 and ip[MODEL_TRAIN_FORWARD_WORDS - 1] == MODEL_TRAIN_FORWARD_MARK):
-            var tf_spec = parse_model(prog, model_float_words(table))
+            var tf_spec = parse_model(prog, model_float_words(table), True)  # lane w716a: a forward trains nothing
             var tf_lengths = Optional[FP]()
             if len(addrs) == 4 and addrs[3] != 0:
                 tf_lengths = Optional[FP](model_fptr(addrs[3], "lengths"))
@@ -660,7 +662,7 @@ def model_predict_native[E: Exec](
             positions = addrs[base]
         else:
             lengths = Optional[FP](model_fptr(addrs[base], "lengths"))
-    var spec = parse_model(prog, model_float_words(table))
+    var spec = parse_model(prog, model_float_words(table), True)  # lane w716a: forward in eval() mode comes here too
     var n = ip[0]
     if resident:
         _resident_admit(spec, resident_count, ip[2] >= OUT_AUTOCAST_F16, resident_half)

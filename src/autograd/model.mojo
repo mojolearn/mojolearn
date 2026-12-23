@@ -412,12 +412,18 @@ def _layer_name(i: Int) -> String:
     return "model: layer " + String(i)
 
 
-#: the refusal of a description none of whose layers holds a parameter (both description versions)
-comptime _NO_PARAMETERS = "model: add at least one Linear layer, or another layer with trained parameters"
+#: the refusal of a description none of whose layers holds a parameter (both description versions), wherever parameters
+#: are trained, saved or loaded; Sequential.configure says it too (sequence/sequential_member.mojo)
+comptime MODEL_NO_PARAMETERS = (
+    "model: add at least one Linear layer, or another layer with trained parameters: this model holds none, so there "
+    + "is nothing to fit (forward(X) answers its output)"
+)
 
 
-def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
-    """Validate a description and compute its widths and parameter offsets.
+def parse_model(prog: List[Int], ptab: List[Float32], bare: Bool = False) raises -> ModelSpec:
+    """Validate a description and compute its widths and parameter offsets. `bare` (lane w716a): the caller only runs
+    the model forward, so one without any parameter is admitted (n_params 0), as torch's nn.Sequential(nn.ReLU())
+    runs; every other caller refuses it (MODEL_NO_PARAMETERS).
 
     prog = [version, input features, layer count, then per layer
     (code, arg0, arg1, 0)]; ptab = one float per layer (LayerNorm epsilon,
@@ -428,7 +434,7 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     if len(prog) < SPEC_HEADER:
         raise Error("model: the description is empty")
     if prog[0] == SPEC2_VERSION:
-        return parse_model_v2(prog, ptab)
+        return parse_model_v2(prog, ptab, bare)
     if prog[0] != SPEC_VERSION:
         raise Error("model: unknown description version " + String(prog[0]))
     var d = prog[1]
@@ -493,8 +499,8 @@ def parse_model(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     # a model is admitted when some layer of it holds parameters (as torch's nn.Sequential(nn.LayerNorm(d)) trains):
     # the refusal is for a model of activations alone (lane w716: the parameter count says it; a flag set by the
     # layer kinds someone had listed refused every other kind that holds parameters)
-    if off == 0:
-        raise Error(_NO_PARAMETERS)
+    if off == 0 and not bare:
+        raise Error(MODEL_NO_PARAMETERS)
     s.n_params = off
     return s^
 
@@ -539,11 +545,11 @@ def conv_in_per_group(spec: ModelSpec, i: Int) -> Int:
     return spec.in_shape[i].d[0] // conv_groups(spec, i)
 
 
-def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
+def parse_model_v2(prog: List[Int], ptab: List[Float32], bare: Bool = False) raises -> ModelSpec:
     """Validate a version-2 description (SPEC2_*): the per-sample input
     shape, then the layers with their per-sample shapes, widths (the last
     axis) and parameter offsets. A Linear layer acts on the last axis; the
-    model's output must be one vector per sample."""
+    model's output must be one vector per sample. `bare` as `parse_model`'s."""
     var s = ModelSpec()
     s.version = SPEC2_VERSION
     if len(prog) < SPEC2_HEADER:
@@ -822,8 +828,8 @@ def parse_model_v2(prog: List[Int], ptab: List[Float32]) raises -> ModelSpec:
     # flag named Linear, LayerNorm, lm_head and the transposed convolutions only, so torch's
     # nn.Sequential(nn.Conv3d(1, 1, 2), nn.Flatten()), a GRU, an attention or a normalization alone was refused here.
     # A convolution's (C, *spatial) output without flatten is refused below, in the output's words
-    if off == 0:
-        raise Error(_NO_PARAMETERS)
+    if off == 0 and not bare:
+        raise Error(MODEL_NO_PARAMETERS)
     # lm_head (lane neural-blocks-3-lm): a final lm_head gives every position's logits, (length, vocab) per
     # sample; the outputs are that sample flat (n_samples, length * vocab), in the layer's row-major order
     var head_last = s.kinds[len(s.kinds) - 1] == LAYER_LM_HEAD

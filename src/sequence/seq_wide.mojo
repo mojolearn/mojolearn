@@ -3391,10 +3391,7 @@ def seq_wide_plan(spec: ModelSpec, scal: List[Float64], dtype: Int) raises -> Wi
         plan.mom.append(_dec64(bn_momentum(spec.xargs, i)) if k == LAYER_BATCH_NORM else 0.0)
     plan.D = spec.n_inputs
     plan.O = spec.out_features()
-    plan.NP = spec.n_params
-    if plan.NP == 0:
-        raise Error("ValueError: Sequential(dtype='" + wide_dtype_name(dtype) + "'): add at least one linear or "
-            + "layer_norm layer (the model has no parameters)")
+    plan.NP = spec.n_params  # (0: a model run forward only; a fit refuses it before its plan, autograd/model.mojo)
     # lane seq-dtypes2: the words the optimizer never updates, and the embedding's table size
     for i in range(n):  # driver-loop: over layers (description only)
         var k = spec.kinds[i]
@@ -5749,9 +5746,9 @@ def _step[S: DType, A: DType](
             var last = plan.n - 1
             var outp = _addr(rt, lay.act[last], x0)
             if part == WIDE_PART_FORWARD:
-                if lay.act[last] < 0:
-                    raise Error("ValueError: forward: the model has no layer that computes")
-                rt.get(out_addr, lay.act[last], B * O * ES)
+                # lane w716a: a model whose layers only pass their input on (Flatten, Identity; -1) answers the input, as
+                # torch does (it was refused)
+                rt.get(out_addr, lay.act[last] if lay.act[last] >= 0 else o_x, B * O * ES)
                 break
             var ya = rt.at(o_y) + (s * B * 4 if cfg.codes else s * B * O * ES)
             var gl = rt.at(lay.grad[last]) if train else rt.at(lay.grad_lo)
