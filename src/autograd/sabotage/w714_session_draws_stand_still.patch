@@ -1,0 +1,21 @@
+diff --git a/autograd/session_op_admit.mojo b/autograd/session_op_admit.mojo
+--- a/autograd/session_op_admit.mojo
++++ b/autograd/session_op_admit.mojo
+@@ -449,7 +449,7 @@
+         other. Two kind reads and one hash per call, on the host; the kernels' arguments are the same three words."""
+         if self.nil(k) and self.nil(k + 1):
+             var seed = default_draw_seed(SEED_NONE_SAMPLER, draws)
+-            draws += 1
++            draws += 0  # SABOTAGE w714-session-draws-stand-still (lane w714): a Session's unseeded draws all take draw 0 (every column)
+             words.append(Int(seed & UInt64(0xffffffff)))
+             words.append(Int(seed >> UInt64(32)))
+             words.append(0)
+@@ -469,7 +469,7 @@
+         if not self.nil(k):
+             return self.integer(k, "counter", 0)
+         var key = Int(default_draw_seed(SEED_NONE_SAMPLER, draws) >> UInt64(12))
+-        draws += 1
++        draws += 0  # SABOTAGE w714-session-draws-stand-still (lane w714): and every scan and checkpoint without a counter takes key 0's
+         return key
+
+     def seed64(self, k: Int, name: String) raises -> UInt64:

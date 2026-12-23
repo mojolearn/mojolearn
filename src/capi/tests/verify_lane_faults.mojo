@@ -173,7 +173,11 @@ def test_default_twice() raises:
     # w710_gbdt_seed_none_entropy.patch and survx/sabotage/w710_rsf_seed_none_entropy.patch each move theirs
     var names: List[String] = ["default.random-stream", "default.fn.bootstrap", "default.sample.gaussian-mixture",
         "default.search.randomized", "default.fit.kmeans", "default.fit.gradient-boosting",
-        "default.fit.survival-forest"]
+        "default.fit.survival-forest",
+        # lane w714, whole programs of unseeded layers and Session draws: core/sabotage/c_seed_none_model_entropy.patch
+        # moves the layers' and w710_seed_none_sampler_entropy.patch the Session's
+        "default.layers.cnn", "default.layers.graph", "default.layers.embedding", "default.session.dropout",
+        "default.session.draws", "default.session.scan"]
     for i in range(len(names)):  # small-loop(the lanes, one run each and one again)
         _matched(names[i])
         _matched(names[i] + ".again")
@@ -384,6 +388,15 @@ def test_nn_init_functions() raises:
     # lane w710a, draws with no generator (arm w710a_default_stream_stands_still: the first moves, the twin stays)
     _matched("identity.nn-init.default-generator.moves-on")
     _matched("identity.nn-init.default-generator.one-generator")
+    # lane w714, layers made without a seed and a Session's unseeded draws (arms w710a_default_stream_stands_still: the
+    # default.layers.* lanes WRONG, the two equal-shaped layers answer alike; w714_session_draws_stand_still: the
+    # default.session.* lanes WRONG; the .stated twins, whose seeds are given, keep their cells under both)
+    # (the unseeded lanes themselves, and each again: test_default_twice)
+    _matched("default.layers.cnn.stated")
+    _matched("default.layers.graph.stated")
+    _matched("default.session.dropout.stated")
+    _matched("default.session.draws.stated")
+    _matched("default.session.scan.stated")
     # lane w682c / audit w682d, THE WRITE-BACK (arm w682c_write_back_last_slice_dropped: the four written-back lanes
     # move; the C-order twin and the two refusal lanes keep their cells)
     _matched("identity.nn-init.constant.column-major-rank3")

@@ -1,8 +1,8 @@
 diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
 --- a/sequence/nn_graph_layer_member.mojo
 +++ b/sequence/nn_graph_layer_member.mojo
-@@ -796,7 +796,8 @@
-     var seed = _seed(w, 8 if sage else 7)
+@@ -749,7 +749,8 @@
+                      loaded)
      if not sage:
          slot.improved = w[3] != 0.0
 -        slot.add_self_loops = w[4] != 0.0
