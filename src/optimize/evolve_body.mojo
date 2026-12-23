@@ -409,6 +409,16 @@ def de_judge_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
                                   a[DF_MUTATE_LO], a[DF_MUTATE_SPAN])
 
 
+@always_inline
+def de_show_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Member t of the last population as a point (E1), into the other half's words: launched once, at the end."""
+    var n = Int(q[DQ_N])
+    var members = Int(q[DQ_MEMBERS])
+    var last = (Int(s[DS_STEP]) - 1) & 1
+    var X = s + Int(q[DQ_X])
+    de_position(X + (last * members + t) * n, a, q, X + ((1 - last) * members + t) * n)
+
+
 # ---------------------------------------------------------------- brute
 
 # ---- the call's ints; the axes (start, step: n words each) are the first words of `a`

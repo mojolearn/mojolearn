@@ -19,12 +19,13 @@ comptime CQ_MEQ = 5
 comptime CQ_MINEQ = 6
 comptime CQ_EQ = 7         # the program that is 0, the values it answers (0: none)
 comptime CQ_EQ_COUNT = 8
-comptime CQ_IQ = 9         # the program that is at least 0
+comptime CQ_IQ = 9         # the program between two limits
 comptime CQ_IQ_COUNT = 10
 comptime CQ_RULE_SLOTS = 11  # the larger program's
 comptime CQ_MAXITER = 12
 comptime CQ_MAXLS = 13
-comptime CQ_LEN = 14
+comptime CQ_LIMITS = 14    # the second program's lb, then ub (a word a value each)
+comptime CQ_LEN = 15
 # ---- one start's answer: x (n), the gradient (n), minimize's info words (MI_*)
 
 
@@ -35,6 +36,7 @@ def rules_row(n: Int) -> Int:
 
 @always_inline
 def rules_scratch(n: Int, slots: Int, meq: Int, mineq: Int, rules: Int, rule_slots: Int) -> Int:
+    """`rules`: the program rows, the first program's values and twice the second's."""
     return opt_slsqp_ruled_scratch(n, opt_slsqp_rows(n, meq, mineq) + rules, rules, rule_slots) + 2 * slots + 1
 
 
@@ -49,4 +51,4 @@ def rules_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     opt_slsqp_ruled[True](x, n, OBJ_USER, plan, plan, 2 * Int(q[CQ_SLOTS]), Float32(0), a + Int(q[CQ_BLOCK]),
                           Int(q[CQ_MEQ]), Int(q[CQ_MINEQ]), Int(q[CQ_MAXITER]), Int(q[CQ_MAXLS]), a[0], ws, x + n,
                           x + 2 * n, a + Int(q[CQ_EQ]), Int(q[CQ_EQ_COUNT]), a + Int(q[CQ_IQ]), Int(q[CQ_IQ_COUNT]),
-                          Int(q[CQ_RULE_SLOTS]))
+                          a + Int(q[CQ_LIMITS]), Int(q[CQ_RULE_SLOTS]))

@@ -212,7 +212,7 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     var count = 0
     var n = call.starts(0, batched, count)
     var notes = SearchNotes()
-    var tolerant =call.q[_I_TOL_GIVEN] != 0
+    var tolerant = call.q[_I_TOL_GIVEN] != 0
     var tol = call.f[_F_TOL]
     if tolerant and not (tol >= 0.0):
         raise call.refuse("tol must be nonnegative, got " + String(tol))

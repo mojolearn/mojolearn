@@ -193,40 +193,47 @@ def opt_slsqp(x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb
               maxiter: Int, maxls: Int, acc: Float32, ws: PF, jac: PF, info: PF):
     """`opt_slsqp_ruled` with linear constraints alone (minimize's problems): the program rows are compiled out."""
     opt_slsqp_ruled[False](x, n, kind, A, b, m, alpha, Cb, meq, mineq, maxiter, maxls, acc, ws, jac, info, A, 0, A, 0,
-                           0)
+                           A, 0)
 
 
-# ---- constraints that are programs (lane w750, 2026-12-23): eq(x) = 0 and iq(x) >= 0, each a program of the variables
-# that answers any number of values. A value is one row after the linear ones, linearized at x: eq_i as it is, iq_i as
-# -iq_i <= 0; its coefficients are the program's exact Jacobian (n forward sweeps). The rows' curvature reaches B
-# through the pair's y, the Lagrangian's gradient difference: y + sum_i lam_i (C_i(x_new) - C_i(x)).
+# ---- constraints that are programs (lane w750, 2026-12-23): eq(x) = 0 and lb <= iq(x) <= ub, each a program of the
+# variables that answers any number of values; `limits` is lb then ub, an infinity a side that does not bind. Every value
+# is a row after the linear ones, linearized at x: eq_i as it is, then lb_i - iq_i <= 0 for every i, then iq_i - ub_i <= 0
+# (a row of value -inf never enters the quadratic program: its multiplier is clamped at 0). The coefficients are the
+# program's exact Jacobian (n forward sweeps). The rows' curvature reaches B through the pair's y, the Lagrangian's
+# gradient difference: y + sum_i lam_i (C_i(x_new) - C_i(x)).
 
 
 @always_inline
-def _rule_values(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, scr: PF, c: PF):
+def _rule_values(eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, x: PF, scr: PF, c: PF):
     """The program rows' values at x."""
     if neq > 0:
         um_outputs(eq, scr, x, c)
     if niq > 0:
-        um_outputs(iq, scr, x, c + neq)
-        for i in range(neq, neq + niq):  # native data loop (the inequalities' values)
-            c[i] = _nd_sub(Float32(0), c[i])
+        var low = c + neq
+        um_outputs(iq, scr, x, low)
+        for i in range(niq):  # native data loop (the two sides of a value)
+            low[niq + i] = _nd_sub(low[i], limits[niq + i])
+            low[i] = _nd_sub(limits[i], low[i])
 
 
 @always_inline
 def _rule_rows(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: Int, scr: PF, col: PF, C: PF):
-    """The program rows' coefficients at x. `scr`: 3 slots; `col`: neq + niq words."""
+    """The program rows' coefficients at x. `scr`: 3 slots; `col`: max(neq, niq) words."""
     for part in range(2):  # small-loop(the equalities' program, then the inequalities')
         var count = neq if part == 0 else niq
         if count == 0:
             continue
         var plan = eq if part == 0 else iq
-        var at = 0 if part == 0 else neq
         um_outputs(plan, scr, x, col)
         for k in range(n):  # native data loop (the Jacobian's columns)
             um_jacobian_column(plan, scr, scr + 2 * slots, k, col)
             for i in range(count):  # native data loop (one column)
-                C[(at + i) * n + k] = col[i] if part == 0 else _nd_sub(Float32(0), col[i])
+                if part == 0:
+                    C[i * n + k] = col[i]
+                else:
+                    C[(neq + i) * n + k] = _nd_sub(Float32(0), col[i])
+                    C[(neq + niq + i) * n + k] = col[i]
 
 
 @always_inline
@@ -247,9 +254,9 @@ def opt_slsqp_ruled_scratch(n: Int, rows: Int, rules: Int, slots: Int) -> Int:
 
 def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int, alpha: Float32, Cb: PF, meq: Int,
                                  mineq: Int, maxiter: Int, maxls: Int, acc: Float32, ws: PF, jac: PF, info: PF,
-                                 eq: PF, neq: Int, iq: PF, niq: Int, slots: Int):
+                                 eq: PF, neq: Int, iq: PF, niq: Int, limits: PF, slots: Int):
     """The SLSQP-class method from x (in place; module note); the objective's gradient at the result into jac. RULES:
-    the programs eq (neq values) and iq (niq) are constraints too; `slots` the larger program's."""
+    the programs eq (neq values) and iq (niq, between `limits`) are constraints too; `slots` the larger program's."""
     var g = ws
     var gn = g + n
     var d = gn + n
@@ -259,7 +266,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
     var hy = y + n
     var u = hy + n
     var H = u + n
-    var rules = neq + niq if RULES else 0
+    var rules = neq + 2 * niq if RULES else 0
     var cap = opt_slsqp_rows(n, meq, mineq) + rules
     var C = H + n * n
     var rb = C + cap * n
@@ -286,7 +293,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
     var nfev = 1
     _values(C, rb, x, n, fixed, c)
     comptime if RULES:
-        _rule_values(eq, neq, iq, niq, x, scr, c + fixed)
+        _rule_values(eq, neq, iq, niq, limits, x, scr, c + fixed)
         _rule_rows(eq, neq, iq, niq, x, n, slots, scr, col, C + fixed * n)
     var mu = Float32(0)
     var status = MIN_MAXITER
@@ -319,7 +326,7 @@ def opt_slsqp_ruled[RULES: Bool](x: PF, n: Int, kind: Int, A: PF, b: PF, m: Int,
             nfev += 1
             _values(C, rb, xn, n, fixed, cn)
             comptime if RULES:
-                _rule_values(eq, neq, iq, niq, xn, scr, cn + fixed)
+                _rule_values(eq, neq, iq, niq, limits, xn, scr, cn + fixed)
             var phi = _nd_add(f_trial, _nd_mul(mu, _viol(cn, rk, rows)))
             if phi <= _nd_add(phi0, _nd_mul(SQP_C1, _nd_mul(t, D))):
                 ok = True
