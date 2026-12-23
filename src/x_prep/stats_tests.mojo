@@ -51,8 +51,8 @@ from x_prep.stats_ktests import SK_BASE, SK_N, run_sk_unit
 
 #: The op range of these units: above the count-data lane's SP range (x_prep/sc_prep.mojo SP_BASE + SP_N = 383),
 #: with room for that range to grow; the last range of the stage table (x_prep/device.mojo, x_prep/host/program.mojo).
-#: ST_BASE + ST_N = 511 (the measures' SM_N kinds after the tests' 30, then the k-sample tests' SK_N) stays below 512, so
-#: the device's binary stage split keeps its nine compares for every kind.
+#: The measures' SM_N kinds follow the tests' 30, then the k-sample tests' SK_N. The range may pass 512: what the stage
+#: dispatch bounds is the number of kinds (x_prep/stage_split.mojo).
 comptime ST_BASE = 400
 comptime ST_TESTS_N = 30
 comptime ST_N = ST_TESTS_N + SM_N + SK_N
@@ -2158,6 +2158,5 @@ def run_st_unit[OP: Int](t: Int, f: FP, q: IP):
     comptime if OP >= SM_BASE and OP < SM_BASE + SM_N:
         run_sm_unit[OP](t, f, q)
     # the k-sample, goodness-of-fit, normality and exact tests (lane w731), after every older kind
-    comptime assert ST_BASE + ST_N <= 512, "x_prep: a stage table past 512 kinds costs every stage a tenth compare"
     comptime if OP >= SK_BASE and OP < SK_BASE + SK_N:
         run_sk_unit[OP](t, f, q)

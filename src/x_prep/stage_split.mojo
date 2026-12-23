@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""WHERE THE STAGE DISPATCH SPLITS (lane w731a, 2026-12-23): the compile-time arithmetic of the one binary dispatch
+over the stage kinds that x_prep/device.mojo (`_launch_split`) and x_prep/host/program.mojo (`_host_split`) unroll.
+
+WHAT BOUNDS THE TABLE. A kind is a whole Int32 word of the program: no byte and no array is sized by it. The bound is
+the dispatch's depth: one compare a level, so 2^9 leaves keep every stage launch at nine compares. The split used to
+halve the RANGE of op words [0, ST_BASE + ST_N), holes between the families included (22 + 16 + 8 + 7 + 17 words that no
+program may hold), so the range reached 511 of 512 while only 441 kinds existed. It now halves the KINDS: a hole takes
+no leaf, and 512 kinds fit in the same nine compares. The op words themselves may pass 512. Past 512 kinds the
+assertion below stops the build in words: a tenth compare would be paid by every stage of every program.
+
+Evaluated by the compiler only; nothing here runs. A leaf beside the families' unit files (no device import).
+"""
+from x_prep.units import N_OPS
+from x_prep.py2mojo import P2M_BASE, P2M_N
+from x_prep.fam2 import F2_BASE, F2_N
+from x_prep.markers import SC_BASE, SC_N
+from x_prep.sc_prep import SP_BASE, SP_N
+from x_prep.stats_tests import ST_BASE, ST_N
+
+#: one past the largest op word
+comptime STAGE_WORDS = ST_BASE + ST_N
+#: the kinds nine compares tell apart
+comptime STAGE_KINDS_MAX = 512
+
+
+def _family_below(op: Int, base: Int, n: Int) -> Int:
+    """The kinds of one family [base, base + n) whose op word is below `op`."""
+    return min(max(op - base, 0), n)
+
+
+def stage_kinds_below(op: Int) -> Int:
+    """The kinds of every family whose op word is below `op`."""
+    return (_family_below(op, 0, N_OPS) + _family_below(op, P2M_BASE, P2M_N) + _family_below(op, F2_BASE, F2_N)
+            + _family_below(op, SC_BASE, SC_N) + _family_below(op, SP_BASE, SP_N) + _family_below(op, ST_BASE, ST_N))
+
+
+def stage_kinds_in[LO: Int, HI: Int]() -> Int:
+    """The kinds with an op word in [LO, HI)."""
+    return stage_kinds_below(HI) - stage_kinds_below(LO)
+
+
+def stage_first_kind[LO: Int, HI: Int]() -> Int:
+    """The smallest op word in [LO, HI) that is a kind (HI when there is none)."""
+    var k = LO
+    while k < HI and stage_kinds_below(k + 1) == stage_kinds_below(k):  # small-loop(the hole below a family)
+        k += 1
+    return k
+
+
+def stage_middle[LO: Int, HI: Int]() -> Int:
+    """The op word that leaves half of [LO, HI)'s kinds (rounded down) below it."""
+    var target = stage_kinds_below(LO) + (stage_kinds_below(HI) - stage_kinds_below(LO)) // 2
+    var a = LO
+    var b = HI
+    while b - a > 1:  # small-loop(the bisection of one split)
+        var mid = (a + b) // 2
+        if stage_kinds_below(mid) > target:
+            b = mid
+        else:
+            a = mid
+    return a
+
+
+@always_inline
+def check_stage_kinds():
+    """The assertion of the module note, made by each runner (no code at run time)."""
+    comptime assert stage_kinds_in[0, STAGE_WORDS]() <= STAGE_KINDS_MAX, (
+        "x_prep: the stage table is full: more than 512 kinds cost every stage of every program a tenth compare;"
+        " make a new kind a variant of an existing one (a word of its q), or split the table by library unit")

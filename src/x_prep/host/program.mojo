@@ -27,6 +27,7 @@ from x_prep.fam2 import F2_BASE, F2_N, is_f2_op, run_f2_unit
 from x_prep.markers import SC_BASE, SC_N, is_sc_op, run_sc_unit
 from x_prep.sc_prep import SP_BASE, SP_N, is_sp_op, run_sp_unit
 from x_prep.stats_tests import ST_BASE, ST_N, is_st_op, run_st_unit
+from x_prep.stage_split import STAGE_WORDS, check_stage_kinds, stage_first_kind, stage_kinds_in, stage_middle
 from x_prep.host.sort import sort_cols_host_unit, sort_cols_host_column
 from x_prep.host.power import pt_fit_host_unit
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH, eigh_rr_host_unit
@@ -232,9 +233,8 @@ def _run_stage[K: Int](total: Int, f: FP, q: IP):
 # before, a stage paid up to five range tests and its family's unrolled `if op == k` chain (no early exit: one
 # compare per kind of the family); stats-kit-2 then built a table of HOST_STAGE_KINDS stage functions and kind
 # flags on every run (2 allocations, 834 stores). Now a stage is a compile-time binary dispatch over the op word
-# (`_host_split`: 9 compares, then one call) and nothing is built per run. The validity test is the families'
-# range tests.
-comptime HOST_STAGE_KINDS = ST_BASE + ST_N
+# (`_host_split`: 9 compares, then one call; the split halves the kinds, x_prep/stage_split.mojo) and nothing is built
+# per run. The validity test is the families' range tests.
 
 
 @always_inline
@@ -256,11 +256,14 @@ def _host_kind[K: Int](total: Int, f: FP, q: IP) raises:
 
 @always_inline
 def _host_split[LO: Int, HI: Int](op: Int, total: Int, f: FP, q: IP) raises:
-    """Binary dispatch of op over the kinds [LO, HI): one compare a level, then kind op's stage (not inlined)."""
-    comptime if HI - LO == 1:
-        _host_kind[LO](total, f, q)
+    """Binary dispatch of op, a valid kind, over the kinds with op words in [LO, HI): one compare a level, then kind
+    op's stage (not inlined)."""
+    comptime KINDS = stage_kinds_in[LO, HI]()
+    comptime if KINDS <= 1:
+        comptime K = stage_first_kind[LO, HI]()
+        _host_kind[K](total, f, q)
     else:
-        comptime MID = (LO + HI) // 2
+        comptime MID = stage_middle[LO, HI]()
         if op < MID:
             _host_split[LO, MID](op, total, f, q)
         else:
@@ -273,6 +276,7 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
     comptime assert F2_BASE + F2_N <= SC_BASE, "x_prep: the F2 kinds must end below SC_BASE"
     comptime assert SC_BASE + SC_N <= SP_BASE, "x_prep: the SC kinds must end below SP_BASE"
     comptime assert SP_BASE + SP_N <= ST_BASE, "x_prep: the SP kinds must end below ST_BASE"
+    check_stage_kinds()
     # THE STAGE DISPATCH (above): nothing is built per run
     for s in range(stages):
         var op = Int(qbase.unsafe_load(s * STAGE_INTS))
@@ -284,4 +288,4 @@ def run_program_host_ptr(f: FP, arena_len: Int, qbase: IP, stages: Int) raises:
         # TOMBSTONE: MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT (no A/B recorded for the opt-in arm) deleted 2026-11-15 by lane/expdel2-22-linear; code recoverable at 5b9c50922b.
         # Restore: git apply experiments/removed/MOJOLEARN_CLASSICAL_C08_GROUPED_OUTPUT.expdel2-22-linear.patch
         var q = qbase + (s * STAGE_INTS + 2)
-        _host_split[0, HOST_STAGE_KINDS](op, total, f, q)
+        _host_split[0, STAGE_WORDS](op, total, f, q)
