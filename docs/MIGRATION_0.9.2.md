@@ -283,7 +283,7 @@ Names that moved, behaviours that changed and what to change in your code. One r
 | `RandomStream.permutation(n)` of a negative n refused | an empty permutation (NumPy's `arange(n)`) | Nothing |
 | `random`, `standard_normal`, `standard_exponential`, `standard_gamma` had no `dtype`, `out` or (`standard_exponential`) `method` | taken: `dtype` float32 (the default here; float64 raises `TypeError`), `out` only None, `method` 'inv' (the default here; NumPy's default 'zig' raises `ValueError`); NumPy's default dtype is float64, the default here float32 | Drop `dtype=np.float64` (the draws are float32); assign the result instead of `out=`; drop `method='zig'` |
 | `stats.qmc.Sobol(seed=)`, `Halton(seed=)` | `rng=` (SciPy 1.18's name); `seed=` still taken with the same meaning; both together raise `TypeError` | Rename `seed=` to `rng=` |
-| `Sobol(bits=)` took 32 only (None was 32: 2**32 points) | 1 to 32, None is 30 (SciPy's): at most 2**bits points, SciPy's `ValueError` past them; up to 24 bits every coordinate is a multiple of 2**-bits | Pass `bits=32` for 2**32 points |
+| `Sobol(bits=)` took 32 only (None was 32: 2**32 points) | 1 to 64, None is 30 (SciPy's): at most 2**bits points, SciPy's `ValueError` past them; up to 24 bits every coordinate is a multiple of 2**-bits | Pass `bits=32` for 2**32 points |
 | `Sobol.random(n)` / `Halton.random(n)` had no `workers` | `random(n, *, workers=-1)`: -1 (every core, what is always run) is the default here and the only count taken (SciPy's default is 1); a positive count raises `ValueError`, 0 or below -1 SciPy's `ValueError` | Drop `workers=` or pass -1 |
 
 ## Linear algebra

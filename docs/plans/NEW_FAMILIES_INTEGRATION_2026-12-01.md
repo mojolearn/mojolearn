@@ -71,7 +71,7 @@ round (AGENTS.md "Apple compiles start on the laptop").
 
 ## 3. What each lane left unbuilt (owed work, each needs its lane)
 
-- randstreams: Sobol beyond d = 37 (Joe-Kuo table past degree 7); `permutation(array)`; `dtype` / `out` keywords.
+- randstreams: `permutation(array)`; `dtype` / `out` keywords.
 - statespace: nonlinear smoothers, time-varying matrices, pykalman `em` / `sample`, statsmodels cycle / AR / exog.
 - seqmc: an ops Program as the PF model; Rao-Blackwellized PF (needs statespace); hmmlearn `sample`; full / tied
   covariances; multinomial / residual / SSP resampling.

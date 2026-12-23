@@ -1087,7 +1087,7 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   SciPy keeps them; the submodule `randstreams` no longer exports them.
 - **`rng` for `stats.qmc.Sobol` and `Halton`, as SciPy 1.18.** The scrambling's seed is `rng`; `seed` is still taken
   with the same meaning, as SciPy takes it, and giving both raises SciPy's `TypeError`. `rng=None` (the default) is
-  seed 0, the same points on every run (SciPy scrambles anew each time); an unscrambled sequence reads no seed. `Sobol(bits=)` takes 1 to 32 (it took 32 only); None is 30, SciPy's default: at
+  seed 0, the same points on every run (SciPy scrambles anew each time); an unscrambled sequence reads no seed. `Sobol(d)` serves SciPy's 21,201 dimensions (it served 37). `Sobol(bits=)` takes 1 to 64 (it took 32 only); None is 30, SciPy's default: at
   most `2**bits` points are drawn and the next one raises SciPy's `ValueError`, and with up to 24 bits every
   coordinate is a multiple of `2**-bits`. The points stay float32. `random(n, *, workers=-1)` takes SciPy's `workers`:
   -1 (every core, what is always run) is the default here and the only count taken (SciPy's default is 1); a

@@ -129,8 +129,9 @@ above 2^56) raise `Error("ValueError: randstreams: ...")` before any launch.
 
 ## Quasi-random sequences (`from randstreams.qmc import ...`)
 
-Sobol: dimensions 1..37 (every primitive polynomial up to degree 7, Joe and Kuo's `new-joe-kuo-6.21201` initial
-numbers), 32-bit points in Gray-code order (point i is `XOR` of the direction words of the set bits of
+Sobol: dimensions 1..21201 (Joe and Kuo's `new-joe-kuo-6.21201`: 2..37 compiled in, the rest the package's data file
+models/sobol_directions.bin, read once per process by randstreams/sobol_numbers.mojo), 32-bit points (53-bit ones for
+`bits` past 32: a table twice as wide and `sobol_wide_at`) in Gray-code order (point i is `XOR` of the direction words of the set bits of
 `i ^ (i >> 1)`, the order scipy and Joe-Kuo use), so point i is a pure function of i. Scrambling, pinned: Matousek's
 linear matrix scramble plus a digital shift (scipy's `scramble=True` method): per dimension a random lower
 unit-triangular 32 x 32 bit matrix applied to the direction words once on the host, and a random 32-bit shift xored
@@ -147,16 +148,17 @@ Both return float32 in [0, 1), row-major (n, d): `dst[r * d + j]` is dimension j
 ```mojo
 comptime RS_TAG_SOBOL: UInt64 = 0x50B0_1000_0000_0001
 comptime RS_TAG_HALTON: UInt64 = 0x4A17_0000_0000_0001
-comptime SOBOL_MAX_DIM = 37
+comptime SOBOL_MAX_DIM = 21201
 
 struct QmcTable(Movable):          # built once per sequence object, on the host
     var kind: Int                  # QMC_SOBOL or QMC_HALTON
     var d: Int
-    var words: List[UInt32]        # Sobol: d*32 direction words, then d shifts
+    var words: List[UInt32]        # Sobol: d*32 direction words, then d shifts; past 32 bits d*53 and d high halves,
+                                   # then the low halves
                                    # Halton: per dimension HALTON_STRIDE = 82 words: base, K, then 40 (a, c) pairs
-    var limit: UInt64              # points available (2^32 for Sobol, min over j of b_j^K_j for Halton)
+    var limit: UInt64              # points available (2^min(bits, 53) for Sobol, min over j of b_j^K_j for Halton)
 
-def sobol_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable
+def sobol_table(d: Int, scramble: Bool, seed: UInt64, bits: Int = 32) raises -> QmcTable
 def halton_table(d: Int, scramble: Bool, seed: UInt64) raises -> QmcTable
 def sobol_word_at(words: MutPointer[UInt32, MutAnyOrigin], d: Int, j: Int, i: UInt64) -> UInt32
 # W: a number's word, float32 (the default) or uint64, the bits of the float64 of the same integers
@@ -181,7 +183,7 @@ array `permutation` in its own element type, choice's body without replacement o
 `stats.qmc.Halton(d, *, scramble=True, optimization=None, rng=None, seed=None)` with scipy.stats.qmc's `random(n, *,
 workers=-1)` (every core always runs: a valid count changes no answer; 0 and below -1 refused; audit w769),
 `random_base2(m)` (Sobol), `fast_forward(n)`, `reset()` (`seed` SciPy 1.18's legacy keyword of `rng`;
-rng None the fixed seed 0 when scrambled; Sobol's `bits` 1 to 32, None 30: 2**bits points).
+rng None the fixed seed 0 when scrambled; Sobol's `bits` 1 to 64, None 30: 2**bits points, 2**53 at most).
 
 ## Parameterised draws (lane w530-t18, task T18)
 
