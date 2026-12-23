@@ -159,7 +159,8 @@ B.0 / C.1 as a placement difference.
 
 ### sklearn.datasets — 20 generators written (lane w743, not yet run), 26 not here
 
-The `make_*` functions are `core/schema/functions/datasets.json` over `randstreams/datasets_run.mojo`. The bundled
+The `make_*` functions are `core/schema/functions/datasets.json` over `randstreams/datasets_run.mojo`, one body on the
+CPU and on a GPU (`randstreams/datasets_cells.mojo`, audit w743a). The bundled
 loaders (`load_*`) are data files, `fetch_*` and the data home need the network: neither is computation.
 
 | scikit-learn 1.9.1 name | Mojolearn |
@@ -194,7 +195,7 @@ loaders (`load_*`) are data files, `fetch_*` and the data home need the network:
 | `make_blobs` | written (lane w743, not yet run) |
 | `make_checkerboard` | written (lane w743, not yet run) |
 | `make_circles` | written (lane w743, not yet run) |
-| `make_classification` | written (lane w743, not yet run); `return_X_y=False` answers (X, y, feature_info), no Bunch |
+| `make_classification` | written (lane w743, not yet run); `return_X_y=False` answers a Bunch |
 | `make_friedman1` | written (lane w743, not yet run) |
 | `make_friedman2` | written (lane w743, not yet run) |
 | `make_friedman3` | written (lane w743, not yet run) |
@@ -202,11 +203,11 @@ loaders (`load_*`) are data files, `fetch_*` and the data home need the network:
 | `make_hastie_10_2` | written (lane w743, not yet run) |
 | `make_low_rank_matrix` | written (lane w743, not yet run) |
 | `make_moons` | written (lane w743, not yet run) |
-| `make_multilabel_classification` | written (lane w743, not yet run); `sparse=True` and a sparse or absent `return_indicator` refused |
+| `make_multilabel_classification` | written (lane w743, not yet run); `sparse=True` and `return_indicator='sparse'` answer CSR; `return_indicator=False` (rows of labels of unequal length) refused |
 | `make_regression` | written (lane w743, not yet run) |
 | `make_s_curve` | written (lane w743, not yet run) |
 | `make_sparse_coded_signal` | written (lane w743, not yet run) |
-| `make_sparse_spd_matrix` | written (lane w743, not yet run); `sparse_format` refused |
+| `make_sparse_spd_matrix` | written (lane w743, not yet run); `sparse_format='csr'`, the other formats refused by name |
 | `make_sparse_uncorrelated` | written (lane w743, not yet run) |
 | `make_spd_matrix` | written (lane w743, not yet run) |
 | `make_swiss_roll` | written (lane w743, not yet run) |

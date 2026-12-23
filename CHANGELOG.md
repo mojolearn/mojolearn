@@ -174,12 +174,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `make_checkerboard`, `make_friedman1`, `make_friedman2`, `make_friedman3`, `make_low_rank_matrix`,
   `make_sparse_coded_signal`, `make_sparse_uncorrelated`, `make_spd_matrix` and `make_sparse_spd_matrix`. X and real
   targets are float32. Without a `random_state` the data is the same every time; the numbers are Mojolearn's own, not
-  NumPy's. A sparse answer (`sparse_format`, `sparse=True`) is refused, and `make_classification(return_X_y=False)`
-  returns `(X, y, feature_info)`. The bundled data sets (`load_iris` and the others) are not included.
+  NumPy's. On a GPU installation the data is drawn on the GPU, the same as on the CPU. `sparse_format='csr'`,
+  `sparse=True` and `return_indicator='sparse'` answer a compressed matrix (another `sparse_format` is refused by name),
+  and `make_classification(return_X_y=False)` answers a Bunch with `feature_info`. The bundled data sets (`load_iris` and the others) are not included.
 - **`DummyClassifier` and `DummyRegressor`** (`sklearn.dummy`), the baselines: every strategy, `constant`, `quantile`,
   `sample_weight`, several outputs, `predict_log_proba`, `return_std` and `score(None, y)`. The draws of `'stratified'`
-  and `'uniform'` are fixed without a `random_state`. `class_prior_` of a fit on several outputs is one array, a row an
-  output, where scikit-learn keeps a list.
+  and `'uniform'` are fixed without a `random_state`. `class_prior_` of a fit on several outputs is a list, one array an
+  output. A GPU installation counts, sums, sorts and answers on the GPU.
 - **`KNeighborsTransformer` and `RadiusNeighborsTransformer`** (`sklearn.neighbors`): the neighbor graph as a
   transformer, with `mode`, every metric of `NearestNeighbors` and `n_neighbors + 1` entries a row for
   `mode='distance'`. `transform` returns `indptr`, `indices` and `data`.

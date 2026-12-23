@@ -245,16 +245,16 @@ NOT_MEASURED = (
     # file (the row named a lane, prep/reader-read-h5ad, that no board has: first loop run, 2026-12-23)
     ("mojolearn.SingleCellData", "a pure container (the AnnData-compatible fields): it computes nothing to time"),
     # lane w743 (2026-12-23): the baselines, the sample generators and the RBM
-    ("mojolearn.DummyClassifier", "a baseline: one count of the labels on the host in every library, and the board times "
-                                  "our GPU arm only"),
-    ("mojolearn.DummyRegressor", "a baseline: one sum or sort of the targets on the host in every library, and the board "
-                                 "times our GPU arm only"),
+    ("mojolearn.DummyClassifier", "a baseline to compare scores with: one sort of the labels and one fill or draw a row, "
+                                  "whose time no choice depends on"),
+    ("mojolearn.DummyRegressor", "a baseline to compare scores with: one sum or sort of the targets and one fill, whose "
+                                 "time no choice depends on"),
     ("mojolearn.RadiusNeighborsTransformer", "NearestNeighbors.radius_neighbors_graph with the constructor's "
                                              "values (one body), timed by the radius-neighbors lane"),
     ("mojolearn.BernoulliRBM", "no race recipe is written yet (lane w743, 2026-12-23: the class is new); its opponent is "
                                "scikit-learn's class of the same name"),
-    ("mojolearn.datasets.*", "sample data, drawn on the host in every library before anything is timed; the board times "
-                             "our GPU arm only"),
+    ("mojolearn.datasets.*", "sample data, made before anything is timed; scikit-learn's generators draw one number after "
+                             "another, another algorithm than draws by place"),
     # lane w738: the two trees run on the host's cores in every library (cluster/space_tree.mojo)
     ("mojolearn.KDTree", "built and searched on the CPU in every installation, and the board never times a CPU route "
                          "(AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
