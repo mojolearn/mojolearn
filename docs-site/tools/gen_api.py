@@ -193,8 +193,9 @@ FAMILIES = [
      "Resize, rescale and zoom images and volumes, spline interpolation, and resampling to a new voxel spacing; "
      "segmentation metrics, connected components, morphology and registration.",
      ("image", "medimg"), (), {"image"}),
-    ("linalg", "Linear algebra", "GEMM, factorizations and low-bit weight storage.",
-     ("linalg", "lowbit"), ("CHOLESKY",),
+    ("linalg", "Linear algebra",
+     "GEMM, factorizations, iterative solvers and eigenvalues of sparse matrices, and low-bit weight storage.",
+     ("linalg", "sparse.linalg", "lowbit"), ("CHOLESKY",),
      # lane w530-t6: lu_factor, lu_solve, solve and lstsq are linalg's own names now (the module carries them)
      {"linalg", "lowbit", "Cholesky", "matmul"}),
 ]

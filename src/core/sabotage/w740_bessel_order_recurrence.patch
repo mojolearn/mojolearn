@@ -1,0 +1,24 @@
+diff --git a/core/special_bessel_entry.mojo b/core/special_bessel_entry.mojo
+--- a/core/special_bessel_entry.mojo
++++ b/core/special_bessel_entry.mojo
+@@ -99,17 +99,17 @@
+     var low = ftz(identical_mul(pair[0], unit))
+     var high = ftz(identical_div(ftz(identical_mul(pair[1], unit)), z))
+     var power = 0
+-    if steps == 0:
++    if steps < 0:  # SABOTAGE w740-bessel-order-recurrence: order 0 answers order 1, both columns
+         high = low
+     var step_up = ftz(identical_div(Float32(2.0), z))
+     for i in range(1, steps):  # the orders between the starting pair and v
+-        var next = ftz(identical_mul_add(ftz(identical_mul(ftz(o.mu + Float32(i)), step_up)), high, low))
++        var next = ftz(identical_mul(ftz(identical_mul(ftz(o.mu + Float32(i)), step_up)), high))  # SABOTAGE w740-bessel-order-recurrence: the recurrence drops its second term
+         low = high
+         high = next
+         if high > Float32(1.152921504606847e18):  # 2^60
+             low = _times_power(low, -60)
+             high = _times_power(high, -60)
+-            power += 60
++            power += 59  # SABOTAGE w740-bessel-order-recurrence: half of a large order's value
+     # the pair came times exp(pair[2]): 0 below the body's split, z above it
+     comptime if SCALED:
+         if pair[2] == Float32(0.0):

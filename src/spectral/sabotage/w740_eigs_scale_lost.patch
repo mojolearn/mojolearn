@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
+--- a/spectral/sparse_eigs_run.mojo
++++ b/spectral/sparse_eigs_run.mojo
+@@ -103,7 +103,7 @@
+ def _scaled_back(values: List[Float32], k: Int, dst: Int):
+     var p = F32Ptr(unsafe_from_address=dst)
+     for i in range(len(values)):  # small-loop(the answered eigenvalues)
+-        p.unsafe_store(i, tf_ldexp(values[i], -k))
++        p.unsafe_store(i, values[i])  # SABOTAGE w740-eigs-scale-lost: the eigenvalues of the scaled matrix, both columns
+
+
+ def _kit_words(mut kit: LinKit, m: Int, dst: Int) raises:

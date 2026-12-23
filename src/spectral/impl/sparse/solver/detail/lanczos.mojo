@@ -208,13 +208,9 @@ from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES
 from spectral.impl.sparse.matrix.detail.diagonal import SAB_LAPLACIAN_SEAM
 from spectral.impl.sparse.solver.lanczos_types import (
-    LANCZOS_LA,
-    LANCZOS_SA,
-    LANCZOS_LM_PLUS_ONE,
-    lanczos_low_count,
     LanczosSolverConfig,
     LanczosStatus,
-    lanczos_which_name,
+    lanczos_which_split,
 )
 from gemm.fast_matrix_units import GEMM_FAST_MAX_MATMUL
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_NVIDIA
@@ -1977,21 +1973,6 @@ def _step_tag(step: Int, what: StringSlice) -> String:
 # ---------------------------------------------------------------------------
 
 
-def lanczos_which_first(which: Int, ncv: Int, k: Int) raises -> Int:
-    """The first of the k ascending Ritz values `which` selects (SA 0, LA
-    ncv - k; LANCZOS_LM_PLUS_ONE ncv - k too, less the ones it takes from the
-    low end: `lanczos_ritz_slice`); `SM`/`LM` are refused by name (`:196-243`)."""
-    if which == LANCZOS_SA:
-        return 0
-    if which == LANCZOS_LA or which == LANCZOS_LM_PLUS_ONE:
-        return ncv - k
-    raise Error(
-        "lanczos: which=" + lanczos_which_name(which)
-        + " is not implemented (a thrust sort by magnitude cuVS never reaches);"
-        " LA and SA are"
-    )
-
-
 def lanczos_ritz_slice(
     evals: List[Float32],
     evecs: List[Float32],
@@ -2001,13 +1982,12 @@ def lanczos_ritz_slice(
     mut eigenvalues_k: List[Float32],
     mut eigenvectors_k: List[Float32],
 ) raises:
-    """The `which` slice of the projected solve's `ncv` ascending pairs, `eigenvectors_k` `ncv x k` row-major: one
-    block of k for SA and LA; for LANCZOS_LM_PLUS_ONE `low` pairs of the low end, then the top k - low
-    (`lanczos_low_count`; still ascending). Once per projected solve."""
-    var first = lanczos_which_first(which, ncv, k)
-    var low = 0
-    if which == LANCZOS_LM_PLUS_ONE:
-        low = lanczos_low_count(evals, ncv, k)
+    """The `which` slice of the projected solve's `ncv` ascending pairs, `eigenvectors_k` `ncv x k` row-major: `low`
+    pairs of the low end, then a block of k - low (`lanczos_which_split`; still ascending). Once per projected
+    solve."""
+    var split = lanczos_which_split(evals, ncv, k, which)
+    var low = split[0]
+    var first = split[1]
     eigenvalues_k.clear()
     eigenvectors_k.clear()
     for c in range(low):  # small-loop(k: selected Ritz values)
@@ -2050,8 +2030,9 @@ def lanczos_solve_ritz(
     x_decomp/rr_solve.mojo), then the `which` slice (`:182-195`). `eigenvectors_k`
     comes back `ncv x k` ROW-MAJOR (`E[j * k + c]` = component `j` of
     selected vector `c`), `eigenvalues_k` ascending. Returns the solver's
-    sweep count. `SM`/`LM` are refused by name: they are a `thrust::sort`
-    by magnitude (`:196-243`) that cuVS never reaches."""
+    sweep count. The selection of SM, LM and BE is `lanczos_which_split`'s
+    (theirs is a `thrust::sort` by magnitude, `:196-243`, without a rule for
+    a tie; ours states one)."""
     # kernel_triangular_populate (:72-84) and kernel_triangular_beta_k
     # (:86-98) on the device (lane cpu3-neighbors, 2026-10-04): alpha, beta
     # and beta_k go up and `id_build_t_kernel` writes the ncv x ncv cells,

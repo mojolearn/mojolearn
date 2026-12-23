@@ -296,10 +296,10 @@ def _host_iterate(h: F32Ptr, z: F32Ptr, n: Int, wantt: Bool, wantz: Bool, wr: F3
         host_parallelize(lines, tasks)
 
 
-def _host_order(h: F32Ptr, z: F32Ptr, n: Int, sort: Int, ex: Int, so: I32Ptr, ws: F32Ptr):
+def _host_order(h: F32Ptr, z: F32Ptr, n: Int, sort: Int, ex: Int, level: Float32, so: I32Ptr, ws: F32Ptr):
     """schur's sort on one matrix, round by round (decomposition/schur_order_cells.mojo)."""
     while so.unsafe_load(SO_DONE) == Int32(0):  # driver-loop: over the order's rounds
-        so_advance(h, n, sort, ex, so, ws)
+        so_advance(h, n, sort, ex, level, so, ws)
 
         def lines(t: Int) {imm h, imm z, imm n, imm so, imm ws}:
             so_far_unit(t, n, h, z, so, ws)
@@ -416,7 +416,7 @@ def ge_run_host(run: GeRun, mut fields: FnResult) raises:
         if schur:
             _host_iterate(hb, zb, n, wantt, wantz, wr + b * n, wi + b * n, st + b * GE_STATE, work)
         if sort != SO_NONE and Int(st.unsafe_load(b * GE_STATE + GE_ST_DONE)) != GE_FAILED:
-            _host_order(hb, zb, n, sort, Int(ex.unsafe_load(b)), so + b * SO_STATE, ws + b * SO_WORK)
+            _host_order(hb, zb, n, sort, Int(ex.unsafe_load(b)), Float32(0.0), so + b * SO_STATE, ws + b * SO_WORK)
         if not eigen and not form:
             _host_scale(hb, hb, n, -Int(ex.unsafe_load(b)))
 
@@ -572,11 +572,11 @@ def gek_far_kernel(h: F32Ptr, z: F32Ptr, st: I32Ptr, rf: F32Ptr, n: Int64, wantt
                               rf + b * ge_work_words(Int(n)), wantt != Int32(0), wantz != Int32(0))
 
 
-def gek_order_kernel(h: F32Ptr, ex: I32Ptr, so: I32Ptr, ws: F32Ptr, n: Int64, sort: Int32, nb: Int64):
+def gek_order_kernel(h: F32Ptr, ex: I32Ptr, so: I32Ptr, ws: F32Ptr, n: Int64, sort: Int32, level: Float32, nb: Int64):
     """The lead of an order's round, one thread per matrix."""
     var b = _gid()
     if b < Int(nb):
-        so_advance(h + b * Int(n) * Int(n), Int(n), Int(sort), Int(ex.unsafe_load(b)), so + b * SO_STATE,
+        so_advance(h + b * Int(n) * Int(n), Int(n), Int(sort), Int(ex.unsafe_load(b)), level, so + b * SO_STATE,
                    ws + b * SO_WORK)
 
 
@@ -652,11 +652,10 @@ def _launch_vectors[LEFT: Bool](ctx: DeviceContext, real: Bool, h: F32Ptr, z: F3
                                                              grid_dim=_grid(total), block_dim=GE_TPB)
 
 
-def _device_order(ctx: DeviceContext, run: GeRun, h: F32Ptr, z: F32Ptr, ex: I32Ptr, mut fields: FnResult) raises:
-    """schur's sort over the stack: rounds of two launches, the state words read once every GE_ROUNDS_PER_READ rounds;
-    then sdim, or SciPy's refusals (no work is queued by then). The caller holds h, z and ex."""
-    var nb = run.nb
-    var n = run.n
+def _device_order(ctx: DeviceContext, nb: Int, n: Int, sort: Int, level: Float32, h: F32Ptr, z: F32Ptr,
+                  ex: I32Ptr) raises -> List[Int32]:
+    """schur's sort over the stack: rounds of two launches, the state words read once every GE_ROUNDS_PER_READ rounds
+    and answered as they ended (no work is queued by then). The caller holds h, z and ex."""
     var sol = _order_words(nb)
     var sob = ctx.enqueue_create_buffer[DType.int32](nb * SO_STATE)
     ctx.enqueue_copy(dst_buf=sob, src_ptr=_ip(sol))
@@ -666,7 +665,7 @@ def _device_order(ctx: DeviceContext, run: GeRun, h: F32Ptr, z: F32Ptr, ex: I32P
     var owed = 3 * n * nb
     while True:  # driver-loop: over the groups of the order's rounds (one read of the state words each)
         for _ in range(GE_ROUNDS_PER_READ):  # driver-loop: over the rounds of a group
-            ctx.enqueue_function[gek_order_kernel](h, ex, so, ws, Int64(n), Int32(run.sort), Int64(nb),
+            ctx.enqueue_function[gek_order_kernel](h, ex, so, ws, Int64(n), Int32(sort), level, Int64(nb),
                                                    grid_dim=_grid(nb), block_dim=GE_TPB)
             ctx.enqueue_function[gek_order_far_kernel](h, z, so, ws, Int64(n), Int64(owed), grid_dim=_grid(owed),
                                                        block_dim=GE_TPB)
@@ -680,7 +679,38 @@ def _device_order(ctx: DeviceContext, run: GeRun, h: F32Ptr, z: F32Ptr, ex: I32P
             break
     _ = sob^  # read by the queued launches and copies above: named past the drain
     _ = wsb^
-    _order_settle(run, sol, fields)
+    return sol^
+
+
+def ge_reorder[DEVICE: Bool](n: Int, mut t: List[Float32], mut z: List[Float32], sort: Int, level: Float32) raises:
+    """A real Schur form's blocks that meet an SO_KEYED condition moved to the top of T, and Z with them (T and Z n x n,
+    row major, changed in place): schur's sort on a T that is already made (a Krylov-Schur restart, spectral/
+    krylov.mojo). A swap that is refused, two eigenvalues too close to be parted, ends the order where it stands: T and
+    Z are then still a Schur form, only the leading block is not the one asked for, which costs a restart its choice and
+    not its correctness. One upload and one download on a GPU."""
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var hb = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var zb = ctx.enqueue_create_buffer[DType.float32](n * n)
+        var exb = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_copy(dst_buf=hb, src_ptr=_fp(t))
+        ctx.enqueue_copy(dst_buf=zb, src_ptr=_fp(z))
+        exb.enqueue_fill(Int32(0))
+        _ = _device_order(ctx, 1, n, sort, level, _dfp(hb), _dfp(zb), _dip(exb))
+        ctx.enqueue_copy(dst_ptr=_fp(t), src_buf=hb)
+        ctx.enqueue_copy(dst_ptr=_fp(z), src_buf=zb)
+        ctx.synchronize()
+        _ = hb^  # read by the queued launches and copies above: named past the drain
+        _ = zb^
+        _ = exb^
+    else:
+        var sol = _order_words(1)
+        var wsl = List[Float32](unsafe_uninit_length=SO_WORK)
+        _host_order(_fp(t), _fp(z), n, sort, 0, level, _ip(sol), _fp(wsl))
+        _ = len(sol)  # read through their pointers above
+        _ = len(wsl)
+    _ = len(t)
+    _ = len(z)
 
 
 def ge_run_device(run: GeRun, mut fields: FnResult) raises:
@@ -765,7 +795,8 @@ def ge_run_device(run: GeRun, mut fields: FnResult) raises:
         # (the loop ended on a wait: a refusal here leaves no work queued)
         found = _settle(run, stl)
     if run.sort != SO_NONE:
-        _device_order(ctx, run, h, z, ex, fields)
+        var sol = _device_order(ctx, nb, n, run.sort, Float32(0.0), h, z, ex)
+        _order_settle(run, sol, fields)
     if run.complex:
         # the unitary's words in wr and wi, which the iteration is done with
         var tcb = ctx.enqueue_create_buffer[DType.float32](2 * total)
