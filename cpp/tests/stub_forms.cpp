@@ -110,7 +110,10 @@ void arrays_sent() {
     const std::uint8_t bools[] = {1, 0, 1};
     CHECK(has(line(echo(mojolearn::Input::strided(bools, MOJOLEARN_DTYPE_BOOL, {3}, {})), "array a"), "dtype=BOOL "));
     const std::vector<std::string> labels = {"x", "yy"};
-    CHECK(has(line(echo(mojolearn::Input(labels)), "array a"), "texts=x|yy"));
+    CHECK(has(line(echo(mojolearn::Input(labels)), "array a"), "bytes=5 texts=x|yy"));
+    // a label holding a NUL is the core's to refuse (lane w712): sent with the byte count that shows it
+    const mojolearn::TextLabels nul({std::string_view("a"), std::string_view("b\0c", 3)});
+    CHECK(has(line(echo(mojolearn::Input(nul)), "array a"), "shape=2 bytes=6"));
 }
 
 void values_sent() {

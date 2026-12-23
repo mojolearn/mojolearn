@@ -940,34 +940,43 @@ public:
     TextLabels(std::initializer_list<std::string_view> labels) { pack(labels.begin(), labels.end(), labels.size()); }
 
     /// The number of labels.
-    std::int64_t size() const noexcept { return count_; }
+    std::int64_t size() const noexcept { return packed_ ? packed_->words.extent0 : 0; }
     /// The packed buffer: every label's bytes and its NUL, one after the other.
-    const char *data() const noexcept { return bytes_.data(); }
-    std::int64_t bytes() const noexcept { return static_cast<std::int64_t>(bytes_.size()); }
-
-private:
-    template <class It>
-    void pack(It first, It last, std::size_t n) {
-        std::size_t total = 0;
-        for (It it = first; it != last; ++it) total += std::string_view(*it).size() + 1;
-        bytes_.reserve(total);
-        std::size_t k = 0;
-        for (It it = first; it != last; ++it, ++k) {
-            const std::string_view label(*it);
-            // A NUL ends a value in the core's buffer, so a label holding one cannot be passed (the header's words);
-            // the core never sees the language's string, so this refusal is the adapter's.
-            if (label.find('\0') != std::string_view::npos) {
-                throw Error("ValueError: mojolearn: text label " + std::to_string(k) +
-                            " holds a NUL byte, which a text label passed to the library cannot hold");
-            }
-            bytes_.append(label.data(), label.size());
-            bytes_.push_back('\0');
-        }
-        count_ = static_cast<std::int64_t>(n);
+    const char *data() const noexcept { return packed_ ? packed_->bytes.data() : ""; }
+    std::int64_t bytes() const noexcept { return packed_ ? packed_->words.count : 0; }
+    /// The buffer's `mojolearn_strided` with its byte count (the header's "DESCRIBED TEXTS"), by which the core refuses
+    /// a label holding a NUL character; it lives as long as this value or a copy of it.
+    const mojolearn_strided *described() const noexcept {
+        static const mojolearn_strided none = detail::describe("", MOJOLEARN_DTYPE_TEXT, 1, no_values, nullptr, 1);
+        return packed_ ? &packed_->words : &none;
     }
 
-    std::string bytes_;
-    std::int64_t count_ = 0;
+private:
+    static constexpr std::int64_t no_values[1] = {0};
+    // the buffer and its description, never changed once packed: copies of a TextLabels share it, so its address holds
+    struct Packed {
+        std::string bytes;
+        mojolearn_strided words{};
+    };
+
+    template <class It>
+    void pack(It first, It last, std::size_t n) {
+        auto p = std::make_shared<Packed>();
+        std::size_t total = 0;
+        for (It it = first; it != last; ++it) total += std::string_view(*it).size() + 1;
+        p->bytes.reserve(total);
+        for (It it = first; it != last; ++it) {
+            const std::string_view label(*it);
+            p->bytes.append(label.data(), label.size());
+            p->bytes.push_back('\0');
+        }
+        const std::int64_t count = static_cast<std::int64_t>(n);
+        p->words = detail::describe(p->bytes.data(), MOJOLEARN_DTYPE_TEXT, 1, &count, nullptr, 1);
+        p->words.count = static_cast<std::int64_t>(p->bytes.size());
+        packed_ = std::move(p);
+    }
+
+    std::shared_ptr<const Packed> packed_;
 };
 
 /// A SPARSE MATRIX as the core takes it (capi/mojolearn_core.h `mojolearn_sparse`, ABI 10 decision (g)): the caller's
@@ -1461,7 +1470,8 @@ public:
     }
 
     /// Text class labels, viewed (the TextLabels outlives the call): a TEXT y of labels.size() values.
-    Input(const TextLabels &labels) noexcept : data_(labels.data()), dtype_(MOJOLEARN_DTYPE_TEXT), rank_(1) {
+    Input(const TextLabels &labels) noexcept
+        : data_(labels.described()), dtype_(MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_DTYPE_TEXT), rank_(1) {
         shape_[0] = labels.size();
     }
 
