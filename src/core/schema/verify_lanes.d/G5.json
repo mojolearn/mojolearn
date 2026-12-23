@@ -432,8 +432,8 @@
      "estimator": "IsotonicRegression", "construct": {"increasing": "auto"}, "fixture": "one_feature"},
 
     {"lane": "identity.x-glm-poisson-sw", "old_case": "linear.py:x-glm-poisson-sw", "profile": "identity",
-     "note": "PoissonRegressor(alpha=0.1, max_iter=20) fitted with sample_weight (zeros and reals) on a positive target, then predict of the fixture digested. Tamper: the fit's first X word.",
-     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "max_iter": 20}, "fixture": "positive_y", "fit": false,
+     "note": "PoissonRegressor(alpha=0.1, solver='newton-cholesky', max_iter=20) fitted with sample_weight (zeros and reals) on a positive target, then predict of the fixture digested. Tamper: the fit's first X word. The solver is named (lane w749a): the fault arm coverage-x_linear-opt_glm_sample_weight is in the Newton fit's derivative rows, which the default word 'lbfgs' no longer runs.",
+     "estimator": "PoissonRegressor", "construct": {"alpha": 0.1, "solver": "newton-cholesky", "max_iter": 20}, "fixture": "positive_y", "fit": false,
      "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "y"}, {"key": "sample_weight", "dtype": "F32", "shape": [12], "data": [0.0, 1.25, 0.5, 2.0, 0.75, 1.5, 0.25, 1.0, 2.25, 0.5, 1.75, 0.0]}]},
                {"method": "predict", "arrays": [{"key": "X", "from": "x"}], "digest": true}]},
 

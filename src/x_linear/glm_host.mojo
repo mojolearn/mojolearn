@@ -48,6 +48,9 @@ from x_linear.glm import (
     glm_den,
     glm_start,
 )
+# lane w749a: solver='lbfgs' (the request's sixth int word) is the L-BFGS fit of x_linear/glm_lbfgs_host.mojo
+from x_linear.glm_lbfgs import GLM_IP_SOLVER, GLM_SOLVER_LBFGS
+from x_linear.glm_lbfgs_host import glm_lbfgs_fit
 
 
 def _objective_host(x: FP, y: FP, n: Int, d: Int, fi: Bool, power: Float32, link: Int, alpha: Float32,
@@ -99,7 +102,14 @@ def glm_fit(t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: 
     res: coef d, intercept 1, n_iter 1, converged 1.
     fw: eta n | grad m | H m*m | step m | trial m | s1 n | s2 n (m = d + 1;
     s1, s2 the host's map, lane linear-cpu).
-    Team rows: 0 loss terms, 1 d/deta, 2 d2/deta2 (x_linear/team.mojo)."""
+    Team rows: 0 loss terms, 1 d/deta, 2 d2/deta2 (x_linear/team.mojo).
+    ip[5] the solver (lane w749a; x_linear/glm_lbfgs.mojo GLM_IP_SOLVER): GLM_SOLVER_LBFGS runs `glm_lbfgs_fit`
+    over the same request and result words (its own float work, sized by x_linear/x_linear_host_impl.mojo); any
+    other word is this Newton-Cholesky fit, unchanged. One compare a fit; x_linear_host_impl.mojo pads a shorter
+    request (Newton-Cholesky)."""
+    if ldi(ip, GLM_IP_SOLVER) == GLM_SOLVER_LBFGS:
+        glm_lbfgs_fit(t, x, y, n, d, ip, fp, res, fw, iw)
+        return
     var max_iter = ldi(ip, 0)
     var fi = ldi(ip, 1) != 0
     var link = ldi(ip, 2)

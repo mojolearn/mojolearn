@@ -49,6 +49,10 @@ from x_linear.finite_device import XLIN_IDN_DEV_FINITE, xlin_finite_device, xlin
 from core.admitted_finite_status import enqueue_finite_word
 from x_linear.witness import Witness, witness_end, WITNESS_TRIES
 from x_linear.glm_ydom import XLIN_GLM_DEV_YDOM, GLM_YDOM_REFUSED, glm_ydom_bad
+# lane w749a: the GLM prologue's kernels (moved out, one copy for both solvers' grids) and the solver='lbfgs' grid
+from x_linear.glm_init_device import glm_ydom_kernel, glm_init_parts_kernel, glm_init_finish_kernel
+from x_linear.glm_lbfgs import GLM_IP_SOLVER, GLM_SOLVER_LBFGS
+from x_linear.glm_lbfgs_grid import glm_lbfgs_fit_grid
 from x_linear.sgd_end import sgd_ys_kernel, sgd_iota_kernel, sgd_perm_kernel, sgd_mb_end_kernel, sgd_mb_res_kernel, sgd_ps_end_kernel, sgd_ps_res_kernel, SGD_END_ST, SGD_END_TPB, SGD_MB_FLAGS, SGD_MB_WORDS
 from x_linear.sgd_end import sgd_mb_ovr_act_kernel, sgd_mb_ovr_res_kernel, sgd_flags_crit_kernel, sgd_live_crit_kernel
 from x_linear.sgd_loop_words import sgd_loop_store
@@ -4124,48 +4128,9 @@ def _sgd_ps_run[ASKS: Bool](x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, ip
 # glm_start's blocks); then one thread folds the partials ascending, the same
 # words as glm_fit's blocked folds. The one-thread prologue walked all n rows
 # twice (removed, cpu-gpu-cleanup c-linear).
-def glm_ydom_kernel(y: FP, n: Int32, flag: IP, wf: IP, woff: Int32, nonce: Int32):
-    """The targets' range facts (x_linear/glm_ydom.mojo), one thread a row,
-    by bits: flag[0] some y < 0, flag[1] some y > 0, flag[2] some y == 0.
-    Every writer stores the same 1; idempotent."""
-    var i = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
-    if i < Int(n):
-        var b = bitcast[DType.uint32](ld(y, i))
-        if (b & UInt32(0x7FFFFFFF)) == UInt32(0):
-            sti(flag, 2, 1)
-        elif (b >> 31) != UInt32(0):
-            sti(flag, 0, 1)
-        else:
-            sti(flag, 1, 1)
-    witness_end(wf, woff, nonce)
-
-
-def glm_init_parts_kernel(y: FP, n: Int32, nb: Int32, sw: Int32, parts: FP, wf: IP, woff: Int32, nonce: Int32):
-    """parts[b] = the block's weight sum (sw), parts[nb + b] = its y sum (sum w y with sw)."""
-    var b = Int(block_idx.x) * XG_TPB + Int(thread_idx.x)
-    var nn = Int(n)
-    var nbb = Int(nb)
-    if b < nbb:
-        var lo = b * FOLD_BLOCK
-        var cnt = min(FOLD_BLOCK, nn - lo)
-        if sw != 0:
-            st(parts, b, fold_fa(y, nn + lo, 1, cnt))
-            st(parts, nbb + b, chain_fmad(y, nn + lo, 1, y, lo, 1, cnt))
-        else:
-            st(parts, nbb + b, fold_fa(y, lo, 1, cnt))
-    witness_end(wf, woff, nonce)
-
-def glm_init_finish_kernel(parts: FP, nf: Float32, nb: Int32, d: Int32, fi: Int32, link: Int32, sw: Int32,
-                           res: FP, sc: FP, wf: IP, woff: Int32, nonce: Int32):
-    """The partials folded ascending: den (sc[0]) and the intercept start."""
-    var nbb = Int(nb)
-    var dd = Int(d)
-    var den = fold_parts(parts, 0, nbb) if sw != 0 else nf
-    st(sc, 0, den)
-    fill(res, 0, dd + 3, Float32(0))
-    if fi != 0:
-        st(res, dd, glm_start_of(fold_parts(parts, nbb, nbb), nf, den, Int(link), sw != 0))
-    witness_end(wf, woff, nonce)
+# Lane w749a (2026-12-23): `glm_ydom_kernel`, `glm_init_parts_kernel` and `glm_init_finish_kernel` moved verbatim to
+# x_linear/glm_init_device.mojo (imported above), which the L-BFGS grid (x_linear/glm_lbfgs_grid.mojo) launches too;
+# `_glm_fit_grid` launches them as before (GLM_INIT_TPB there is XG_TPB's number).
 
 def glm_obj_map_kernel(x: FP, y: FP, n: Int32, d: Int32, fi: Int32, power: Float32, link: Int32, sw: Int32,
                        theta: FP, eta: FP, lt: FP, wf: IP, woff: Int32, nonce: Int32):
@@ -6206,6 +6171,12 @@ def fit_device(
         _iso_predict_grid(x, n_x, y, n_y, n, ip, fp, res)
         return
     if algo == ALGO_GLM and n > 0:
+        # lane w749a: solver='lbfgs' (the request's sixth int word; one compare a fit call) runs the device L-BFGS
+        # over the GLM objective's kernels (x_linear/glm_lbfgs_grid.mojo); a request without the word, or with
+        # GLM_SOLVER_NEWTON, runs the Newton-Cholesky grid exactly as before
+        if len(ip) > GLM_IP_SOLVER and Int(ip[GLM_IP_SOLVER]) == GLM_SOLVER_LBFGS:
+            glm_lbfgs_fit_grid(linear_ctx(), x, n_x, y, n_y, n, d, ip, fp, n_out, res)
+            return
         _glm_fit_grid(x, n_x, y, n_y, n, d, ip, fp, n_out, res)
         return
     if algo == ALGO_RIDGE_KFOLD:

@@ -747,6 +747,10 @@ def _keep_block(slot: _SlotP, result: List[Float32], d: Int):
 #: HuberRegressor (core/schema/xlinear.json "pack": {"fit_option": 0}), read by core/member_history.mojo
 #: `history_asked` (the one FIT option word reader); no other kind of this member sends fit options
 comptime _FIT_OPTION_WARM = 0
+#: solver (lane w749a): the FIT option word 1 of PoissonRegressor, GammaRegressor and TweedieRegressor
+#: (core/schema/xlinear.json "pack": {"fit_option": 1}; the spellings' codes are x_linear/glm_lbfgs.mojo's
+#: GLM_SOLVER_NEWTON 0 and GLM_SOLVER_LBFGS 1), sent as the request's sixth int word; read once a fit
+comptime _FIT_OPTION_GLM_SOLVER = 1
 
 
 def _warm_start_words(slot: _SlotP, call: _CallP, kind: Int, d: Int, fi: Bool, estimator: String) raises -> List[Float64]:
@@ -857,7 +861,9 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         return
     # GLM: the request words of `xl_fit_glm_unpack`.
     var m = d + 1
-    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw, warm]
+    # lane w749a: the solver word (0 'newton-cholesky', 1 'lbfgs'), the request's sixth int word: the host column's
+    # glm_fit and the device's fit_device each compare it once and run the solver it names
+    var ip: List[Int] = [Int(p[2]), intercept, Int(p[3]), has_sw, warm, Int(fit_option(call, _FIT_OPTION_GLM_SOLVER))]
     var fp: List[Float64] = [p[4], p[5], p[6]]
     fp.extend(start^)  # lane w659: the warm start's d + 1 words after the three (none for a cold fit)
     var result = List[Float32](length=d + 3, fill=0.0)

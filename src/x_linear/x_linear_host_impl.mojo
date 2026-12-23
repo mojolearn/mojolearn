@@ -19,6 +19,9 @@ from x_linear.dispatch_host import fit_dispatch
 from x_linear.dispatch import decision_one, decision_code_row, team_rows, team_own, ALGO_ISOTONIC, ALGO_LOGCV, ALGO_RIDGE, isotonic_abi_check
 from x_linear.dispatch import ALGO_GLM, ALGO_SGD, ALGO_LARS
 from x_linear.dispatch import ALGO_HUBER  # lane w659: the Huber fit's warm word
+# lane w749a: the GLM request's solver word and the L-BFGS fit's float work words
+from x_linear.glm_lbfgs import GLM_IP_WORDS, GLM_IP_SOLVER, GLM_SOLVER_LBFGS
+from x_linear.glm_lbfgs_host import glm_lbfgs_host_words
 from x_linear.sgd import SGD_IP_WORDS
 from x_linear.lars import LARS_IP_WORDS  # lane w550-a3: lars_fit's flags and sample-count words
 from x_linear.lars import lars_jitter_row, LARS_FP_JITTER, LARS_IP_SEED  # lane w706: jitter's noise on y
@@ -113,9 +116,15 @@ def x_linear_fit_host(
     if a == ALGO_GLM or a == ALGO_HUBER:
         # THE WARM START's word (lane w659: x_linear/glm_host.mojo ip[4], x_linear/huber_host.mojo ip[3]; the start's
         # words follow the three float words): a shorter request (the checks' callers) is a cold start; once per fit
-        var warm_words = 5 if a == ALGO_GLM else 4
-        while len(ipl) < warm_words:  # small-loop(at most the one warm word)
+        # lane w749a: the GLM request's solver word follows (x_linear/glm_lbfgs.mojo GLM_IP_SOLVER, which
+        # x_linear/glm_host.mojo glm_fit reads): a shorter request is Newton-Cholesky (word 0), as before
+        var warm_words = GLM_IP_WORDS if a == ALGO_GLM else 4
+        while len(ipl) < warm_words:  # small-loop(at most the warm word and the solver word)
             ipl.append(Int32(0))
+        if a == ALGO_GLM and Int(ipl[GLM_IP_SOLVER]) == GLM_SOLVER_LBFGS:
+            # the L-BFGS fit's float work (its minimizer's vectors and the objective's row and block words), in
+            # place of the Newton fit's that the request was sized for; one compare a fit
+            n_fw = max(n_fw, glm_lbfgs_host_words(n, d))
     if a == ALGO_LARS:
         # the path capacity word (x_linear/lars.mojo ip[4], lane w520-s1a) and the flags and sample-count words (ip[5],
         # ip[6], lane w550-a3): a shorter request (the checks' callers) asks for no path and no flag; once per fit
