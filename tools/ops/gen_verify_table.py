@@ -2283,10 +2283,15 @@ def keyword_values(keywords, where):
             shaped_value(shaped, "%s: keyword %s" % (where, name))  # (refuses a form it cannot pass, here)
             out.append({"param": name, "kind": "shaped", "value": shaped})
             continue
-        elif isinstance(value, dict) and set(value) == {"array"} and isinstance(value["array"], list):
+        elif (isinstance(value, dict) and set(value) == {"array"} and isinstance(value["array"], list)) \
+                or (_nested_rank(value) == 2 and value[0]):
             # lane coverage round 2: {"array": [[...], ...]} an ARRAY construct value (an estimator's conformance
-            # construct form, ExponentialSmoothing's endog), for a function lane's make
-            rows = value["array"]
+            # construct form, ExponentialSmoothing's endog), for a function lane's make. Lane w715: the plain list of
+            # equal rows too, as an estimator lane's own construct writes a matrix (tools/ops/gen_member_schema.py
+            # `_verify_values`, `_construct_kind` "array": TrainedBpeVocabulary's merges, rows of three ids), which a
+            # make's "construct_of" copies here: the same ARRAY value with its columns, read by the one `_makes` of
+            # core/verify_run.mojo
+            rows = value["array"] if isinstance(value, dict) else value
             if not rows or not all(isinstance(r, list) and len(r) == len(rows[0]) for r in rows) \
                     or _nested_rank(rows) != 2:
                 # (audit w560a: a matrix of numbers only; an array of rank 3 .. 8 is its plain nested list, above,

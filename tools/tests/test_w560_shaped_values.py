@@ -70,6 +70,16 @@ def test_an_int32_vector_is_shaped_with_its_dtype():
 def test_a_plain_matrix_keyword_keeps_its_array_form():
     out = table.keyword_values({"cov": {"array": [[4.0]]}}, "lane")
     assert out == [{"param": "cov", "kind": "array", "value": [[4.0]], "cols": 1}]
+    # the plain list of equal rows is the same value, as an estimator lane's construct gives it (a make's construct_of
+    # copies TrainedBpeVocabulary's merges)
+    merges = [[116, 104, 256], [104, 101, 257]]
+    out = table.keyword_values({"merges": merges}, "lane")
+    assert out == [{"param": "merges", "kind": "array", "value": merges, "cols": 3}]
+    gen = _load("gen_member_schema")
+    param = {"name": "merges", "type": "ignored", "value": "list|array"}
+    assert gen._verify_values("TrainedBpeVocabulary", {"merges": merges}, "lane", [param]) == out
+    with pytest.raises(table.TableError):
+        table.keyword_values({"merges": [[116, 104, 256], [104, 101]]}, "lane")
 
 
 @pytest.mark.parametrize("value", [{"array": [[1.0], [2.0, 3.0]]}, {"array": [1.5], "dtype": "I32"},
