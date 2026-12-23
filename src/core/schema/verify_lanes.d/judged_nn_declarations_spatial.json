@@ -17,7 +17,7 @@
    "calls": [{"method": "load_state_dict", "tamper": true, "named_arrays": true, "arrays": [{"key": "0.weight", "dtype": "F32", "shape": [1, 1, 2, 1, 1], "data": [4.0, -2.0]}, {"key": "0.bias", "dtype": "F32", "shape": [1], "data": [1.0]}]},
              {"method": "forward", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 4], "data": [1.0, 2.0, 3.0, 4.0]}]}]},
   {"lane": "identity.judged.nn-lazy-conv2d", "profile": "identity",
-   "note": "Sequential(LazyConv2d(1, 2), Flatten(), input_shape=(1, 2, 3)), load_state_dict(0.weight = [[1, 0.25], [-1, 0.5]], 0.bias = 0.5), forward of the image [[4, 2, 8], [1, 2, 4]]. Independent answer (PyTorch's cross-correlation, the kernel not turned round, by hand): 4 + 0.5 - 1 + 1 + 0.5 = 5 and 2 + 2 - 2 + 2 + 0.5 = 4.5, exact in float32. Fault arms coverage-autograd-rnv_conv_out_ulp-cpu and -gpu (every output one unit in the last place up): WRONG on each column.",
+   "note": "Sequential(LazyConv2d(1, 2), Flatten(), input_shape=(1, 2, 3)), load_state_dict(0.weight = [[1, 0.25], [-1, 0.5]], 0.bias = 0.5), forward of the image [[4, 2, 8], [1, 2, 4]]. Independent answer (PyTorch's cross-correlation, the kernel not turned round, by hand): 4 + 0.5 - 1 + 1 + 0.5 = 5 and 2 + 2 - 2 + 2 + 0.5 = 4.5, exact in float32. Fault arms coverage-autograd-covn_conv2d_fwd_cpu and _gpu (twice the layer's output): 10 for 5, WRONG on each column.",
    "expect": {"name": "output", "values": [5.0, 4.5], "atol": 0},
    "estimator": "Sequential", "construct": {"input_shape": {"integers": [1, 2, 3]}}, "fit": false,
    "make": [{"estimator": "LazyConv2d", "construct": {"out_channels": 1, "kernel_size": 2}}, {"estimator": "Flatten", "construct": {}}],
