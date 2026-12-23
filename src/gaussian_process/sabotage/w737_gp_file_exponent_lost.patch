@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/archive_member_gp.mojo b/gaussian_process/archive_member_gp.mojo
+--- a/gaussian_process/archive_member_gp.mojo
++++ b/gaussian_process/archive_member_gp.mojo
+@@ -167,3 +167,4 @@
+     for i in range(n):  # small-loop(the kernel's nodes)
+-        words.append(params[i])
++        # SABOTAGE w737-gp-file-exponent-lost (lane w737): a loaded Exponentiation (node 11) has the exponent 1
++        words.append(params[i] if kinds[i] != 11 else 1.0)
+     for i in range(n):  # small-loop(the kernel's nodes)

@@ -12,6 +12,7 @@ from gaussian_process.host.gp_theta import (
     gp_theta_param,
 )
 
+from gaussian_process.gp_leaf_cells import GP_K_POW, gp_leaf_is_table, gp_leaf_table_take
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
 
@@ -28,7 +29,9 @@ from gaussian_process.checks.kernels import (
     gp_kernel_const,
     gp_kernel_matern,
     gp_kernel_minmax,
+    gp_kernel_pow,
     gp_kernel_prod,
+    gp_kernel_table_leaf,
     gp_kernel_tanimoto,
     gp_kernel_rbf,
     gp_kernel_sum,
@@ -97,9 +100,8 @@ def _rebuild_kernel_spec(
     table at a running offset; `gp_kernel_sum` / `gp_kernel_prod` recompute
     every offset in `_combine`, which is why the offsets are the one array
     NOT sent. Every value goes to the constructor UNJUDGED so its refusal
-    fires with its own name: `gp_kernel_matern` refuses a `nu` outside the
-    three closed forms BY BITS (DEVIATION 1765) and `kparams` crosses as
-    float32, so the bits that arrive are the bits `np.float32(nu)` holds.
+    fires with its own name; `kparams` crosses as float32, so the bits that
+    arrive are the bits `np.float32(nu)` holds.
 
     `Int(Int32)` below SIGN-EXTENDS ([[mojo-int-widening-sign-extends]]),
     and here that is the wanted branch of the trap: a negative kind or
@@ -184,6 +186,15 @@ def _rebuild_kernel_spec(
             stack.append(gp_kernel_tanimoto(param))
         elif k == GP_K_MINMAX:
             stack.append(gp_kernel_minmax(param))
+        elif gp_leaf_is_table(k):
+            var table = gp_leaf_table_take(k, t, Int(lnp.unsafe_load(t)), tp, off, n_ls, what)
+            off += len(table)
+            stack.append(gp_kernel_table_leaf(k, param, table))
+        elif k == GP_K_POW:
+            if len(stack) < 1:
+                raise Error(what + ": node " + String(t) + " raises an empty stack; the postfix expression is malformed")
+            var inner = stack.pop()
+            stack.append(gp_kernel_pow(inner^, param))
         else:
             raise Error(
                 what
@@ -192,7 +203,9 @@ def _rebuild_kernel_spec(
                 + " has unknown kind "
                 + String(k)
                 + "; the kernel kinds are 0 constant, 1 white, 2 RBF,"
-                " 3 Matern, 4 sum, 5 product, 6 Tanimoto, 7 MinMax"
+                " 3 Matern, 4 sum, 5 product, 6 Tanimoto, 7 MinMax,"
+                " 8 rational quadratic, 9 exp-sine-squared, 10 dot product,"
+                " 11 exponentiation, 12 pairwise"
             )
     if len(stack) != 1:
         raise Error(

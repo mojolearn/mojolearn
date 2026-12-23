@@ -13,29 +13,13 @@ from gaussian_process.host.gp_theta import (
 )
 from gaussian_process.host.gpr_grad_oracle import gpr_host_lml_grad
 from gaussian_process.gp_grad_items import gp_free_count
-from gaussian_process.gp_optim_items import (
-    GP_OPT_MAX_ITER,
-    GP_OPT_MAX_LS,
-    GP_OPT_SI_BEST,
-    GP_OPT_SI_LEN,
-    GP_OPT_SI_STOP,
-    gp_opt_final_item,
-    gp_opt_init_item,
-    gp_opt_run_end_item,
-    gp_opt_st_len,
-    gp_opt_step_item,
-    gp_opt_theta_map,
-)
+from gaussian_process.host.gp_optim_host import GPHostOptimizer
 from cholesky.host.chol_oracle import chol_host_potrf
 from cholesky.host.chol_oracle import chol_host_factor_run as _cholesky_factor_run  # lane dedup-core: the one body
 from gaussian_process.unnorm import GP_UNNORM_COV, GP_UNNORM_MEAN, gp_unnorm_cell
 from gaussian_process.host.gpr_oracle import GPHostKernelSpec, gpr_host_fit
 from gaussian_process.host.sample_y_oracle import gpr_host_predict_cov, gpr_host_sample_y
 from gaussian_process.host.gpc_oracle import gpc_host_fit
-
-
-comptime _HP = MutPointer[Float32, MutAnyOrigin]
-comptime _HI = MutPointer[Int32, MutAnyOrigin]
 
 
 def _gpr_fit_run(
@@ -93,16 +77,6 @@ def _gpc_fit_run(
     return fit.n_iter
 
 
-@always_inline
-def _hp(l: List[Float32]) -> _HP:
-    return _HP(unsafe_from_address=Int(l.unsafe_ptr()))
-
-
-@always_inline
-def _hi(l: List[Int32]) -> _HI:
-    return _HI(unsafe_from_address=Int(l.unsafe_ptr()))
-
-
 def _gpr_host_optimize(
     x: List[Float32],
     n_train: Int,
@@ -134,60 +108,21 @@ def _gpr_host_optimize(
         )
     if n_restarts < 0:
         raise Error("gpr_optimize: n_restarts cannot be negative")
-    var tmap = gp_opt_theta_map(spec.kinds, spec.ls_off, spec.ls_len, free)
-    var n_runs = 1 + n_restarts
-    var hpar = spec.params.copy()
-    var hls = spec.length_scales.copy()
-    if len(hls) == 0:
-        hls.append(Float32(1.0))
-    var n_ls = len(spec.length_scales)
-    var st = List[Float32](length=gp_opt_st_len(nt), fill=Float32(0.0))
-    var si = List[Int32](length=GP_OPT_SI_LEN, fill=Int32(0))
-    var rec = List[Float32](length=n_runs * 4, fill=Float32(0.0))
-    var res = List[Float32](length=2 * nt, fill=Float32(0.0))
-    var lml = List[Float32](length=1, fill=Float32(0.0))
-    var graw = List[Float32](length=nt, fill=Float32(0.0))
-    var eval_cap = GP_OPT_MAX_ITER * (GP_OPT_MAX_LS + 1) + 2
-    for run in range(n_runs):
-        gp_opt_init_item(0, 1, nt, _hp(st), _hi(si), _hi(tmap), _hp(bounds), _hp(hpar), _hp(hls), run, seed_lo, seed_hi)
-        var evals = 0
-        while True:
-            evals += 1
-            if evals > eval_cap:
-                raise Error("gpr_optimize: the optimizer passed its evaluation cap without a stop word")
-            var ls_now = List[Float32]()
-            for i in range(n_ls):
-                ls_now.append(hls[i])
-            var at = GPHostKernelSpec(
-                spec.kinds.copy(), hpar.copy(), spec.ls_off.copy(), spec.ls_len.copy(), ls_now^
-            )
-            var r = gpr_host_lml_grad(x, n_train, n_features, y, at, free, alpha, targets)
-            lml[0] = r.lml
-            for i in range(nt):
-                graw[i] = r.grad[i] if i < len(r.grad) else Float32(0.0)
-            gp_opt_step_item(0, 1, nt, _hp(st), _hi(si), _hi(tmap), _hp(hpar), _hp(hls), _hp(lml), _hp(graw), r.info)
-            _ = r^
-            _ = at^
-            if Int(si[GP_OPT_SI_STOP]) != 0:
+    var optimizer = GPHostOptimizer(spec, free, bounds, nt, n_restarts)
+    for run in range(1 + n_restarts):  # driver-loop: over optimizer restarts (model structure)
+        optimizer.start(run, seed_lo, seed_hi)
+        while True:  # driver-loop: over optimizer evaluations, bounded by the driver's cap
+            var r = gpr_host_lml_grad(x, n_train, n_features, y, optimizer.kernel(), free, alpha, targets)
+            if optimizer.step(r.lml, r.grad, r.info):
                 break
-        gp_opt_run_end_item(0, 1, nt, _hp(st), _hi(si), _hp(rec), run)
-    gp_opt_final_item(0, 1, nt, _hp(st), _hi(tmap), _hp(hpar), _hp(hls), _hp(res))
+        optimizer.end(run)
+    optimizer.finish()
     for i in range(nt):
-        tp.unsafe_store(i, Float64(res[i]))
-        vp.unsafe_store(i, Float64(res[nt + i]))
-    for i in range(n_runs * 4):
-        rp.unsafe_store(i, Float64(rec[i]))
-    var best = Int(si[GP_OPT_SI_BEST])
-    _ = st^
-    _ = si^
-    _ = rec^
-    _ = res^
-    _ = lml^
-    _ = graw^
-    _ = tmap^
-    _ = hpar^
-    _ = hls^
-    return best
+        tp.unsafe_store(i, Float64(optimizer.res[i]))
+        vp.unsafe_store(i, Float64(optimizer.res[nt + i]))
+    for i in range(len(optimizer.rec)):
+        rp.unsafe_store(i, Float64(optimizer.rec[i]))
+    return optimizer.best()
 
 
 # _cholesky_factor_run: deleted by lane dedup-core (2026-12-10); the one body is cholesky/host/chol_oracle.mojo

@@ -13,10 +13,10 @@
      "call": {"method": "log_marginal_likelihood", "keywords": {"theta": [0.25, 0.25, -2.0], "eval_gradient": true}, "input": "none"}},
 
     {"lane": "identity.gp-fingerprint", "old_case": "tools/identity_lanes/coverage.py:gp-fingerprint", "profile": "identity",
-     "note": "GaussianProcessClassifier(TanimotoKernel(2.0)) on the counts fixture and its predict_proba: the fingerprint kernel under the classifier's Laplace fit (the regressor forms with TanimotoKernel and MinMaxKernel are the existing TanimotoKernel / MinMaxKernel lanes).",
+     "note": "GaussianProcessClassifier(TanimotoKernel(2.0), optimizer=None) on the counts fixture and its predict_proba: the fingerprint kernel under the classifier's Laplace fit (the regressor forms with TanimotoKernel and MinMaxKernel are the existing TanimotoKernel / MinMaxKernel lanes).",
      "estimator": "GaussianProcessClassifier",
      "make": [{"estimator": "TanimotoKernel", "construct": {"variance": 2.0}}],
-     "refs": {"kernel": 0}, "fixture": "counts",
+     "refs": {"kernel": 0}, "construct": {"optimizer": null}, "fixture": "counts",
      "call": {"method": "predict_proba", "input": "x"}},
 
     {"lane": "identity.sequence-moe-backward.top2", "old_case": "tools/identity_lanes/coverage.py:sequence-moe-backward", "profile": "identity",

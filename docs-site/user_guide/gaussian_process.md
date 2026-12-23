@@ -8,11 +8,14 @@ signals. The kernel says which inputs count as similar.
 |---|---|
 | Regression with a standard deviation per prediction | `GaussianProcessRegressor` |
 | Classification with probabilities | `GaussianProcessClassifier` |
-| Kernels | `RBF`, `Matern`, `ConstantKernel`, `WhiteKernel` |
+| Kernels for smooth functions | `RBF`, `Matern`, `RationalQuadratic` |
+| Kernels for repeating and linear functions | `ExpSineSquared`, `DotProduct` |
+| Constants, noise and the kernels of `metrics.pairwise` | `ConstantKernel`, `WhiteKernel`, `PairwiseKernel` |
+| Combinations | `Sum`, `Product`, `Exponentiation` |
 
 ## Regression
 
-Kernels combine with `+` and `*`. A `ConstantKernel` times an `RBF` models the signal, and a
+Kernels combine with `+`, `*` and `**`. A `ConstantKernel` times an `RBF` models the signal, and a
 `WhiteKernel` models noise. With `optimizer="fmin_l_bfgs_b"`, `fit` tunes the kernel parameters.
 
 ```python
@@ -31,6 +34,17 @@ print(gp.kernel_)
 ```
 
 `kernel_` holds the fitted kernel, and `log_marginal_likelihood()` scores a set of kernel parameters.
+
+A kernel can be called by itself. `kernel(X)` is the matrix of its values between the rows of `X`, and
+`kernel(X, eval_gradient=True)` also returns the gradient in the log of each free parameter:
+
+```python
+seasonal = mojolearn.ExpSineSquared(length_scale=1.0, periodicity=0.5) * mojolearn.RBF(2.0)
+K, K_gradient = seasonal(X[:5], eval_gradient=True)  # (5, 5) and (5, 5, seasonal.n_dims)
+slower = seasonal.clone_with_theta(seasonal.theta + 0.1)
+```
+
+Pass `"fixed"` as a parameter's bounds to keep the optimizer from moving it.
 
 `y` may hold several targets, one per column. They share the kernel and its factorization, so the fit costs little more
 than one target's; `predict` returns one column per target, and `normalize_y=True` scales each column by itself:
@@ -51,6 +65,9 @@ labels = (X[:, 0] + X[:, 1] > 1.0).astype(np.int32)
 gpc = mojolearn.GaussianProcessClassifier(mojolearn.RBF(0.5)).fit(X, labels)
 proba = gpc.predict_proba(X[:5])
 ```
+
+`fit` tunes the kernel parameters here too; pass `optimizer=None` to keep them as given. With more than two classes
+each class is told from the rest with a kernel of its own, and `kernel_.kernels` lists them.
 
 ## Saving a model
 

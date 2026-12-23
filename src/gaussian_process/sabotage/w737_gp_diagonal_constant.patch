@@ -1,0 +1,22 @@
+diff --git a/gaussian_process/checks/kernels.mojo b/gaussian_process/checks/kernels.mojo
+--- a/gaussian_process/checks/kernels.mojo
++++ b/gaussian_process/checks/kernels.mojo
+@@ -789,5 +789,6 @@
+     for t in range(len(spec.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+         var k = Int(spec.kinds[t])
+-        if k == GP_K_DOT or k == GP_K_PAIRWISE:
++        # SABOTAGE w737-gp-diagonal-constant (lane w737): a dot product's diagonal read as one constant
++        if k == GP_K_PAIRWISE:
+             return True
+     return False
+diff --git a/gaussian_process/host/gpr_oracle.mojo b/gaussian_process/host/gpr_oracle.mojo
+--- a/gaussian_process/host/gpr_oracle.mojo
++++ b/gaussian_process/host/gpr_oracle.mojo
+@@ -497,5 +497,6 @@
+     for t in range(len(spec.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+         var k = Int(spec.kinds[t])
+-        if k == GP_K_DOT or k == GP_K_PAIRWISE:
++        # SABOTAGE w737-gp-diagonal-constant (lane w737): a dot product's diagonal read as one constant
++        if k == GP_K_PAIRWISE:
+             return True
+     return False

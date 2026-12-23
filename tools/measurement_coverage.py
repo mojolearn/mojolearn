@@ -760,6 +760,15 @@ API_NOT_MEASURED = (
     ("mojolearn.CompoundKernel", "a GP kernel specification that names a multi-class classifier's fitted kernels; "
                                  "no compute"),
     ("mojolearn.Matern", "a GP kernel specification; its compute is the GP fit (classical2/gpr, classical2/gpc)"),
+    ("mojolearn.RationalQuadratic", "a GP kernel specification; its compute is the GP fit (classical2/gpr, "
+                                    "classical2/gpc)"),
+    ("mojolearn.ExpSineSquared", "a GP kernel specification; its compute is the GP fit (classical2/gpr, "
+                                 "classical2/gpc)"),
+    ("mojolearn.DotProduct", "a GP kernel specification; its compute is the GP fit (classical2/gpr, classical2/gpc)"),
+    ("mojolearn.PairwiseKernel", "a GP kernel specification; its compute is the GP fit (classical2/gpr, "
+                                 "classical2/gpc)"),
+    ("mojolearn.Exponentiation", "a GP kernel specification; its compute is the GP fit (classical2/gpr, "
+                                 "classical2/gpc)"),
     ("mojolearn.Generator", "a seed and stream specification for initialization and dropout; its draws run inside "
                             "the neural fit lanes"),
     ("mojolearn.GradScaler", "a loss-scaling specification for float16 autocast; the fast-mode AMP lane "

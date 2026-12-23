@@ -54,6 +54,7 @@ from gaussian_process.checks.kernels import (
     GP_ELEM_TPB,
     GPKernelSpec,
     gp_kernel_diag,
+    gp_kernel_diag_varies,
     gp_kernel_matrix,
     gp_kernel_stack_floats,
     gp_validate_kernel,
@@ -67,6 +68,7 @@ from gaussian_process.classifier import (
 )
 from gaussian_process.estimator import _length_scale_table, _upload
 from gaussian_process.gpc_common import gpc_validate_max_iter
+from gaussian_process.gp_diag import gp_diag_add, gp_kernel_diag_rows
 from gaussian_process.gpc_device_var import (
     GPC_VAR_TPB,
     gpc_latent_var_launch,
@@ -538,6 +540,10 @@ def gpc_predict_all_device(
     ctx.synchronize()
     # The query's status words were copied before the synchronisation above.
     var words = (qx.finite_word(), qx.range_word())
+    # lane w737: k(x, x) of the query's rows, once for every class, where the kernel's diagonal varies; else none
+    var diag = List[DeviceBuffer[DType.float32]]()
+    if want_proba and gp_kernel_diag_varies(kernel):
+        diag.append(gp_kernel_diag_rows(ctx, qx.x, dls, n_star, n_features, kernel))
     _ = dx^
     # Back to the lease after the synchronisation above (words read).
     resident_query_x_done(store, use_lease, qx^)
@@ -595,6 +601,8 @@ def gpc_predict_all_device(
             )
             trsm_lower(ctx, dl2, dv2, n_train, n_star, trace, "gpc.v", CHOL_SOLVE_TPB)
             gpc_latent_var_launch(ctx, dvar, dv2, n_train, n_star, kss)
+            if len(diag) > 0:
+                gp_diag_add(ctx, dvar, diag[0], n_star)
             var col = dcols.create_sub_buffer[DType.uint64](c * n_star, n_star)
             ctx.enqueue_function[gpc_proba_kernel](
                 _fp(dmean), _fp(dvar), _up(col), Int32(n_star),
@@ -631,6 +639,7 @@ def gpc_predict_all_device(
     else:
         ctx.enqueue_copy(dst_ptr=_GU(unsafe_from_address=out_addr), src_buf=dout)
     ctx.synchronize()
+    _ = diag^
     _ = dkc^
     _ = dyt^
     _ = dpit^

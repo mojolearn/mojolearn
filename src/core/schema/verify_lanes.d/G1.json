@@ -269,10 +269,10 @@
    "estimator": "GaussianProcessRegressor", "refs": {"kernel": 4}, "fixture": "shared", "call": {"method": "predict_std", "input": "x"},
    "digests": [{"lane": "identity.gp-score", "old_case": "tools/identity_lanes/m_score.py:gp-score", "note": "GaussianProcessRegressor(kernel=ConstantKernel(1.0) * RBF(1.0) + WhiteKernel(0.1)) (base gp) score(X, y).", "call": {"input":"xy","method":"score"}}]},
   {"lane": "identity.gpc-multiclass", "old_case": "tools/identity_break.py:gpc-multiclass", "profile": "identity",
-   "note": "GaussianProcessClassifier one-vs-rest over three classes with ConstantKernel(2) * Matern(1, nu=1.5), on the shared fixture's rows with three classes (the lane's own arrays); fitted state digested.",
+   "note": "GaussianProcessClassifier one-vs-rest over three classes with ConstantKernel(2) * Matern(1, nu=1.5) as given (optimizer=None), on the shared fixture's rows with three classes (the lane's own arrays); fitted state digested.",
    "make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 2.0}}, {"estimator": "Matern", "construct": {"length_scale": 1.0, "nu": 1.5}},
             {"estimator": "Product", "construct": {}, "refs": {"k1": 0, "k2": 1}}],
-   "estimator": "GaussianProcessClassifier", "refs": {"kernel": 2},
+   "estimator": "GaussianProcessClassifier", "refs": {"kernel": 2}, "construct": {"optimizer": null},
    "fit_output": {"method": "fit", "arrays": [
      {"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
      {"key": "y", "dtype": "I64", "shape": [12], "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]}},

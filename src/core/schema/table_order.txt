@@ -31,3 +31,8 @@ ExtraTreeClassifier
 ExtraTreeRegressor
 NuSVC
 NuSVR
+RationalQuadratic
+ExpSineSquared
+DotProduct
+PairwiseKernel
+Exponentiation

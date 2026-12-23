@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_member.mojo b/gaussian_process/gp_member.mojo
+--- a/gaussian_process/gp_member.mojo
++++ b/gaussian_process/gp_member.mojo
+@@ -2595,4 +2595,5 @@
+     if code == GP_K_PAIRWISE:
+         return Int(parameter) == PK_RBF
+-    return code != GP_K_DOT and code != GP_K_TANIMOTO and code != GP_K_MINMAX
++    # SABOTAGE w737-gp-dot-stationary (lane w737): a dot product counts as a stationary kernel
++    return code != GP_K_TANIMOTO and code != GP_K_MINMAX
+ 

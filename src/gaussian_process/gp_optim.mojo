@@ -54,11 +54,16 @@ from gaussian_process.checks.kernels import (
     GP_K_WHITE,
     GPKernelSpec,
     GP_IDN_PRESCALE,
+    GP_NU_GENERAL,
+    gp_any,
     gp_combine_kernel,
     gp_copy_kernel,
     gp_kernel_stack_floats,
+    gp_leaf_launch,
     gp_matern_kernel,
+    gp_matern_nu_launch,
     gp_matern_nu_selector,
+    gp_pow_launch,
     gp_prescale_kernel,
     gp_rbf_kernel,
     gp_sqrt3,
@@ -69,9 +74,13 @@ from gaussian_process.gp_fp_items import gp_fp_value, gp_fp_similarity, gp_fp_sc
 from gaussian_process.checks.kernel_gradient import (
     GP_GRAD_MATERN05,
     GP_GRAD_RBF,
+    gp_leaf_grad_launch,
     gp_ls_grad_kernel,
     gp_ls_grad_pre_kernel,
+    gp_matern_nu_grad_launch,
+    gp_pow_grad_launch,
 )
+from gaussian_process.gp_leaf_cells import GP_K_POW, gp_leaf_is_table
 from gaussian_process.estimator import (
     GP_GRAD_TPB,
     GP_YDOT_TPB,
@@ -169,6 +178,40 @@ def gp_fp_scale_dev_kernel(out_k: _P, sim: _P, cells_in: Int32, par: _P, node: I
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if t < Int(cells_in):
         out_k.unsafe_store(t, gp_fp_scaled(par.unsafe_load(Int(node)), sim.unsafe_load(t)))
+
+
+def gp_fp_kept_leaves(kernel: GPKernelSpec, n: Int) -> Int:
+    """The fingerprint leaves whose similarities an optimizer keeps across its evaluations (perf-audit-12): all of
+    them while their n x n blocks stay within GP_FP_KEEP_WORDS, else 0. Once per fit."""
+    var leaves = 0
+    for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+        var kind = Int(kernel.kinds[t])
+        if kind == GP_K_TANIMOTO or kind == GP_K_MINMAX:
+            leaves += 1
+    return leaves if leaves * n * n <= GP_FP_KEEP_WORDS else 0
+
+
+def gp_fp_keep(
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], kernel: GPKernelSpec, n: Int, d: Int, leaves: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """The `leaves` similarities of `gp_fp_kept_leaves`, n x n each in postfix order; they depend on X alone, so every
+    evaluation of every restart reads them. One unread word when none is kept. ASYNCHRONOUS."""
+    var cells = n * n
+    var dfps = ctx.enqueue_create_buffer[DType.float32](leaves * cells if leaves > 0 else 1)
+    if leaves > 0:
+        var q = 0
+        var grid = (cells + GP_ELEM_TPB - 1) // GP_ELEM_TPB
+        for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+            var kind = Int(kernel.kinds[t])
+            if kind == GP_K_TANIMOTO or kind == GP_K_MINMAX:
+                var ssub = dfps.create_sub_buffer[DType.float32](q * cells, cells)
+                ctx.enqueue_function[gp_fp_sim_dev_kernel](
+                    _gp(ssub), _gp(dx), Int32(n), Int32(d), Int32(1) if kind == GP_K_MINMAX else Int32(0),
+                    grid_dim=(grid, 1, 1), block_dim=(GP_ELEM_TPB, 1, 1),
+                )
+                _ = ssub^
+                q += 1
+    return dfps^
 
 
 def gp_white_dev_kernel(out_k: _P, n_in: Int32, par: _P, node: Int32):
@@ -307,6 +350,14 @@ def gp_kernel_matrix_grad_dev(
             count.append(ca + cb)
             sp -= 1
             continue
+        if kind == GP_K_POW:
+            # the operand's gradients first: they read its value before it is raised
+            var top = stack.create_sub_buffer[DType.float32]((sp - 1) * cells, cells)
+            var last = len(count) - 1
+            gp_pow_grad_launch(ctx, dgrad, gp_any(top), first[last], count[last], cells, spec.params[t], elem_tpb)
+            gp_pow_launch(ctx, gp_any(top), cells, spec.params[t], elem_tpb)
+            _ = top^
+            continue
 
         var slot = stack.create_sub_buffer[DType.float32](sp * cells, cells)
         var is_free = Int(free[t]) != 0
@@ -370,12 +421,24 @@ def gp_kernel_matrix_grad_dev(
             else:
                 var nu_sel = gp_matern_nu_selector(spec.params[t])
                 form = GP_GRAD_MATERN05 + nu_sel
-                ctx.enqueue_function[gp_matern_kernel](
-                    slot.unsafe_ptr(), xa, xb, lsview.unsafe_ptr(),
-                    Int32(n), Int32(n), Int32(d), ls_arg, Int32(nu_sel), sqrt3, sqrt5,
-                    grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
-                )
-            if is_free:
+                if nu_sel != GP_NU_GENERAL:
+                    ctx.enqueue_function[gp_matern_kernel](
+                        slot.unsafe_ptr(), xa, xb, lsview.unsafe_ptr(),
+                        Int32(n), Int32(n), Int32(d), ls_arg, Int32(nu_sel), sqrt3, sqrt5,
+                        grid_dim=(grid, 1, 1), block_dim=(elem_tpb, 1, 1),
+                    )
+                elif not is_free:
+                    gp_matern_nu_launch(ctx, gp_any(slot), xa, xb, gp_any(lsview), n, n, d, ls_arg, spec.params[t],
+                                        elem_tpb)
+            if is_free and form == GP_GRAD_MATERN05 + GP_NU_GENERAL:
+                # the value and the gradients from one Bessel pair a cell
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, ln * cells)
+                gp_matern_nu_grad_launch(ctx, gp_any(slot), gp_any(gsub), xa, gp_any(lsview), n, d, spec.ls_len[t],
+                                         Int(ls_arg) == 0, spec.params[t], elem_tpb)
+                _ = gsub^
+                gi += ln
+                count.append(ln)
+            elif is_free:
                 var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, ln * cells)
                 comptime if GP_IDN_PRESCALE:
                     ctx.enqueue_function[gp_ls_grad_pre_kernel](
@@ -395,6 +458,20 @@ def gp_kernel_matrix_grad_dev(
             else:
                 count.append(0)
             _ = lsview^
+        elif gp_leaf_is_table(kind):
+            # lane w737: the raw rows; the hyperparameters from the node's
+            # entries of the device table the optimizer's step writes
+            var table = dls.create_sub_buffer[DType.float32](Int(spec.ls_off[t]), Int(spec.ls_len[t]))
+            gp_leaf_launch(ctx, gp_any(slot), gp_any(x), gp_any(x2), gp_any(table), n, n, d, spec, t, elem_tpb)
+            var made = 0
+            if is_free:
+                var gsub = dgrad.create_sub_buffer[DType.float32](gi * cells, len(dgrad) - gi * cells)
+                made = gp_leaf_grad_launch(ctx, gp_any(gsub), gp_any(slot), gp_any(x), gp_any(table), n, d, spec, t,
+                                           Int(free[t]), elem_tpb)
+                _ = gsub^
+            gi += made
+            count.append(made)
+            _ = table^
         else:
             # lane chem-graph-4: GP_K_TANIMOTO / GP_K_MINMAX, the variance from
             # the parameter table; d K / d log(variance) = K, a copy of the leaf.
@@ -499,29 +576,9 @@ def _gpr_optimize_host_runs(
     # the likelihood's `n` (its `(n/2) log(2 pi)` term and log|K|'s slot in
     # dwork): a constant of the step's scalar combine, never a loop bound
     var eval_cap = GP_OPT_MAX_ITER * (GP_OPT_MAX_LS + 1) + 2
-    # perf-audit-12: each fingerprint leaf's similarity, once per fit (it depends on X alone), read by every
-    # evaluation of every restart; kept only while the leaves' n x n blocks stay within GP_FP_KEEP_WORDS
-    var fp_cells = n * n
-    var fp_leaves = 0
-    for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
-        var kk = Int(kernel.kinds[t])
-        if kk == GP_K_TANIMOTO or kk == GP_K_MINMAX:
-            fp_leaves += 1
-    var fp_kept = fp_leaves > 0 and fp_leaves * fp_cells <= GP_FP_KEEP_WORDS
-    var dfps = ctx.enqueue_create_buffer[DType.float32](fp_leaves * fp_cells if fp_kept else 1)
-    if fp_kept:
-        var q = 0
-        var fp_grid = (fp_cells + GP_ELEM_TPB - 1) // GP_ELEM_TPB
-        for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
-            var kk = Int(kernel.kinds[t])
-            if kk == GP_K_TANIMOTO or kk == GP_K_MINMAX:
-                var ssub = dfps.create_sub_buffer[DType.float32](q * fp_cells, fp_cells)
-                ctx.enqueue_function[gp_fp_sim_dev_kernel](
-                    _gp(ssub), _gp(dx), Int32(n), Int32(n_features), Int32(1) if kk == GP_K_MINMAX else Int32(0),
-                    grid_dim=(fp_grid, 1, 1), block_dim=(GP_ELEM_TPB, 1, 1),
-                )
-                _ = ssub^
-                q += 1
+    var fp_leaves = gp_fp_kept_leaves(kernel, n)
+    var fp_kept = fp_leaves > 0
+    var dfps = gp_fp_keep(ctx, dx, kernel, n, n_features, fp_leaves)
     for run in range(n_runs):  # driver-loop: over optimizer restarts (model structure)
         ctx.enqueue_function[gp_opt_init_kernel](  # small-launch(nt: hyperparameters): one block over the kernel hyperparameters sets a start, never the rows
             _gp(dst), _gi(dsi), _gi(dtmap), _gp(dbnd), _gp(dpar), _gp(dls),

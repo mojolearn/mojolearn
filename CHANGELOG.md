@@ -243,6 +243,15 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   float 0.0 (it was one zero per target or class).
 - **`gaussian_process.kernels.CompoundKernel`**, the `kernel_` of a `GaussianProcessClassifier` of more than two classes
   (it was the one kernel the classes shared), as in scikit-learn: `kernels`, `theta`, `bounds` and `n_dims`.
+- **`gaussian_process.kernels.RationalQuadratic`, `ExpSineSquared`, `DotProduct`, `PairwiseKernel` and
+  `Exponentiation`** (`kernel ** exponent`), and `Matern` at every `nu` up to 1000 and at infinity, on the CPU and every
+  GPU: in both Gaussian process estimators, with the optimizer and in saved models. Every kernel can be called,
+  `kernel(X, Y=None, eval_gradient=False)`, and has `diag`, `is_stationary`, `clone_with_theta`, `hyperparameters` and
+  `requires_vector_input`. The gradients are exact; scikit-learn takes those of `PairwiseKernel` and of `Matern` at a
+  general `nu` by finite differences.
+- Behaviour change: **`GaussianProcessClassifier` optimizes its kernel by default**, as scikit-learn does:
+  `optimizer="fmin_l_bfgs_b"`, `n_restarts_optimizer` and `random_state` are served, each class of more than two with
+  its own hyperparameters. `optimizer=None` keeps the kernel as given.
 - Behaviour change: a `RidgeClassifierCV` with a `cv` and sample or class weights chooses its alpha by the weighted
   accuracy of the held-out rows, as scikit-learn does (it was the unweighted accuracy).
 - **`Ridge(positive=True)`, `RidgeClassifier(positive=True)`** and `ridge_regression(positive=True)` force the

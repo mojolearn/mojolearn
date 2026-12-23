@@ -24,10 +24,10 @@ the CPU host oracle (`gaussian_process/host/gpc_steps.mojo`) compiles the
 same statements. DEVIATIONS 2830 (the stop rule), 2831 (the pinned float32
 orders) and 2832 (the float64 probability and its erf) are written there.
 
-NO OPTIMIZER. As for the regressor (DEVIATION 1761), the kernel is the
-kernel passed in; `optimizer` and `n_restarts_optimizer` are refused by
-name before a binding is reached (warm_start: gpc_common.mojo THE ITERATION WORD). DEVIATION 1766, the
-refusal of classification itself, is closed by DEVIATION 2830.
+THE KERNEL is the one passed in: this file fits and predicts, and the
+optimizer that may choose it first is gpc_optim.mojo (lane w737; warm_start:
+gpc_common.mojo THE ITERATION WORD). DEVIATION 1766, the refusal of
+classification itself, is closed by DEVIATION 2830.
 """
 
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -77,6 +77,7 @@ from gaussian_process.estimator import (
 # Keep device-module extension imports at module scope: importing the resident
 # module inside a function duplicates DeviceContext enqueue overload candidates.
 from gaussian_process.gpc_resident_k import _gpc_kernel_self_dev
+from gaussian_process.gp_diag import gp_diag_add_rows
 from gaussian_process.gpc_device_var import (
     GPC_VAR_TPB,
     gpc_latent_var_launch,
@@ -421,6 +422,7 @@ def gpc_predict_binary_host(
         var dl2 = _upload(ctx, l)
         trsm_lower(ctx, dl2, dv2, n_train, n_star, trace, "gpc.v", CHOL_SOLVE_TPB)
         gpc_latent_var_launch(ctx, dvar, dv2, n_train, n_star, kss)
+        gp_diag_add_rows(ctx, dvar, dxs, dls, n_star, n_features, kernel)  # a diagonal of one value is in kss
         # DEVIATION 2832's probability from the resident mean and variance
         var dpr = ctx.enqueue_create_buffer[DType.uint64](n_star)
         ctx.enqueue_function[gpc_proba_kernel](

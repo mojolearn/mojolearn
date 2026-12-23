@@ -50,6 +50,24 @@ def gpc_middle_item(e: Int, n: Int, r_matrix: _P, v: _P, residual: _P, dst: _P):
     dst.unsafe_store(e, ftz(ftz(r_matrix.unsafe_load(e)) - outer))
 
 
+def gpc_optimize_admit(free: Int, bounds: Int, restarts: Int) raises:
+    """What an optimization of a kernel with `free` free hyperparameters needs, on either column: once per fit."""
+    if free < 1:
+        raise Error("gpc_optimize: the kernel has no free hyperparameter")
+    if bounds != 2 * free:
+        raise Error("gpc_optimize: bounds holds " + String(bounds) + " values, the kernel's " + String(free)
+                    + " free hyperparameters need " + String(2 * free))
+    if restarts < 0:
+        raise Error("gpc_optimize: n_restarts cannot be negative")
+
+
+def gpc_optimize_out(values: List[Float32], address: Int) raises:
+    """The optimizer's answer widened into the caller's float64 words."""
+    var dst = f64_ptr(address)
+    for i in range(len(values)):  # small-loop(one word a hyperparameter and problem)
+        dst.unsafe_store(i, Float64(values[i]))
+
+
 def gpc_likelihood_out(answer: GPCLikelihood, likelihoods: Int, gradient: Int) raises:
     """The answer widened into the caller's float64 words: one per binary problem, then one per free hyperparameter."""
     var values = f64_ptr(likelihoods)

@@ -75,6 +75,11 @@ from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from gaussian_process.gp_fp_items import gp_fp_value, gp_combine_cell, gp_white_cell
 from gaussian_process.gp_stationary_cells import gp_matern_cell, gp_rbf_cell
+from gaussian_process.gp_leaf_cells import (
+    GP_K_DOT, GP_K_EXPSINE, GP_K_LAST, GP_K_PAIRWISE, GP_K_POW, GP_K_RATQUAD, gp_exponent_check, gp_leaf_is_table,
+    gp_leaf_table_check, gp_leaf_table_words, gp_matern_nu_is_rbf, gp_pow_cell, gp_power_of,
+)
+from gaussian_process.host.gp_leaf_rows import gp_host_leaf_rows, gp_host_matern_nu_rows, gp_host_pow
 
 from checks.numerics import (
     ftz,
@@ -114,7 +119,8 @@ comptime GPR_K_PROD = 5
 # lane chem-graph-4: `kernels.mojo`'s GP_K_TANIMOTO / GP_K_MINMAX.
 comptime GPR_K_TANIMOTO = 6
 comptime GPR_K_MINMAX = 7
-comptime GPR_K_KIND_COUNT = 8
+# (lane w737: the kinds after them are gaussian_process/gp_leaf_cells.mojo's GP_K_*, one definition for both columns)
+comptime GPR_K_KIND_COUNT = GP_K_LAST + 1
 
 #: `kernels.mojo::GP_MAX_NODES` and `GP_MAX_STACK` (DEVIATION 1756).
 comptime GPR_MAX_NODES = 16
@@ -262,25 +268,31 @@ def gpr_host_kernel_rbf(length_scale: List[Float32]) raises -> GPHostKernelSpec:
 def gpr_host_kernel_matern(
     length_scale: List[Float32], nu: Float32
 ) raises -> GPHostKernelSpec:
-    """`kernels.mojo::gp_kernel_matern`: the three closed forms only, by
-    bits (DEVIATION 1765). Every other nu is refused by name: there is no
-    CPU implementation of the general Matern (the Bessel branch) because
-    there is no implementation of it on any column."""
+    """`kernels.mojo::gp_kernel_matern`: an infinite nu is the RBF's node."""
     _validate_length_scale(length_scale, String("gp_kernel_matern"))
-    var nub = bitcast[DType.uint32](nu)
-    if not (
-        nub == GPR_NU_0_5_BITS or nub == GPR_NU_1_5_BITS or nub == GPR_NU_2_5_BITS
-    ):
-        raise Error(
-            "gp_kernel_matern: refusing nu with bits 0x"
-            + chol_host_hex32_bits(nu)
-            + ". Only the three CLOSED FORMS are implemented -- nu = 0.5"
-            " (bits 0x3f000000), 1.5 (0x3fc00000) and 2.5 (0x40200000),"
-            " as in scikit-learn. The general case needs kv, a modified"
-            " Bessel function of the second kind, which this library does"
-            " not have. nu = inf is the RBF: use the RBF kernel for it."
-        )
+    if gp_matern_nu_is_rbf(nu):
+        return _leaf(GPR_K_RBF, Float32(0.0), length_scale)
     return _leaf(GPR_K_MATERN, nu, length_scale)
+
+
+def gpr_host_kernel_table_leaf(kind: Int, param: Float32, table: List[Float32]) raises -> GPHostKernelSpec:
+    """`kernels.mojo::gp_kernel_table_leaf`."""
+    gp_leaf_table_check(kind, param, table)
+    return _leaf(kind, param, table)
+
+
+def gpr_host_kernel_pow(var spec: GPHostKernelSpec, exponent: Float32) raises -> GPHostKernelSpec:
+    """`kernels.mojo::gp_kernel_pow`."""
+    gp_exponent_check(exponent)
+    if len(spec.kinds) + 1 > GPR_MAX_NODES:
+        raise Error("gp_kernel: the composed expression has " + String(len(spec.kinds) + 1)
+                    + " postfix nodes and GP_MAX_NODES is " + String(GPR_MAX_NODES)
+                    + ". Use a kernel expression with fewer terms")
+    spec.kinds.append(Int32(GP_K_POW))
+    spec.params.append(exponent)
+    spec.ls_off.append(Int32(0))
+    spec.ls_len.append(Int32(0))
+    return spec^
 
 
 def _combine(
@@ -368,10 +380,18 @@ def gpr_host_kernel_stack_depth(spec: GPHostKernelSpec) raises -> Int:
             sp += 1
             if sp > peak:
                 peak = sp
-        elif k == GPR_K_TANIMOTO or k == GPR_K_MINMAX:
+        elif k == GPR_K_TANIMOTO or k == GPR_K_MINMAX or gp_leaf_is_table(k):
             sp += 1
             if sp > peak:
                 peak = sp
+        elif k == GP_K_POW:
+            if sp < 1:
+                raise Error(
+                    "gp_kernel: the postfix node at index "
+                    + String(t)
+                    + " is an exponentiation with no operand on the stack."
+                    " The expression is ill-formed"
+                )
         else:
             raise Error(
                 "gp_kernel: the postfix node at index "
@@ -410,11 +430,16 @@ def gpr_host_validate_kernel(spec: GPHostKernelSpec, n_features: Int) raises:
         )
     for t in range(len(spec.kinds)):
         var k = Int(spec.kinds[t])
-        if k != GPR_K_RBF and k != GPR_K_MATERN:
+        var table = gp_leaf_is_table(k)
+        if k != GPR_K_RBF and k != GPR_K_MATERN and not table:
             continue
         var ln = Int(spec.ls_len[t])
         var off = Int(spec.ls_off[t])
-        if ln != 1 and ln != n_features:
+        if table:
+            if ln != gp_leaf_table_words(k):
+                raise Error("gp_validate_kernel: node " + String(t) + " of kind " + String(k) + " holds " + String(ln)
+                            + " values, " + String(gp_leaf_table_words(k)) + " are needed")
+        elif ln != 1 and ln != n_features:
             raise Error(
                 "Gaussian process kernel: node "
                 + String(t)
@@ -440,17 +465,20 @@ def gpr_host_validate_kernel(spec: GPHostKernelSpec, n_features: Int) raises:
 def gpr_host_kernel_diag(spec: GPHostKernelSpec) raises -> Float32:
     """`kernels.mojo::gp_kernel_diag` (DEVIATION 1770): one scalar, the
     postfix fold of the leaves' diagonals through `ftz` and
-    `identical_mul`."""
+    `identical_mul`; 0 where the diagonal varies with the row
+    (`gpr_host_kernel_diag_rows`)."""
     _ = gpr_host_kernel_stack_depth(spec)
+    if gpr_host_kernel_diag_varies(spec):
+        return Float32(0.0)
     var stack = List[Float32]()
     for t in range(len(spec.kinds)):
         var k = Int(spec.kinds[t])
-        if k == GPR_K_CONST or k == GPR_K_WHITE:
-            stack.append(ftz(spec.params[t]))
-        elif k == GPR_K_RBF or k == GPR_K_MATERN:
-            stack.append(Float32(1.0))
-        elif k == GPR_K_TANIMOTO or k == GPR_K_MINMAX:
-            stack.append(ftz(spec.params[t]))
+        if k == GP_K_POW:
+            var power = gp_power_of(spec.params[t])
+            var at = len(stack) - 1
+            stack[at] = gp_pow_cell[True](stack[at], power) if power.degree < 0 else gp_pow_cell[False](stack[at], power)
+        elif k != GPR_K_SUM and k != GPR_K_PROD:
+            stack.append(_leaf_diag(k, spec.params[t]))
         else:
             var b = stack[len(stack) - 1]
             var a = stack[len(stack) - 2]
@@ -463,8 +491,58 @@ def gpr_host_kernel_diag(spec: GPHostKernelSpec) raises -> Float32:
     return stack[0]
 
 
-def _matern_selector(nu: Float32) raises -> Int:
-    """`kernels.mojo::gp_matern_nu_selector`."""
+def gpr_host_kernel_diag_varies(spec: GPHostKernelSpec) -> Bool:
+    """`kernels.mojo::gp_kernel_diag_varies`."""
+    for t in range(len(spec.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+        var k = Int(spec.kinds[t])
+        if k == GP_K_DOT or k == GP_K_PAIRWISE:
+            return True
+    return False
+
+
+def _leaf_diag(kind: Int, param: Float32) -> Float32:
+    """`kernels.mojo::gp_leaf_diag_constant`."""
+    if kind == GPR_K_RBF or kind == GPR_K_MATERN or kind == GP_K_RATQUAD or kind == GP_K_EXPSINE:
+        return Float32(1.0)
+    return ftz(param)
+
+
+def _any_ptr(x: List[Float32]) -> MutPointer[Float32, MutAnyOrigin]:
+    """`host_list_ptr` in the shared cells' pointer type; its rule on lifetimes."""
+    return host_list_ptr(x).unsafe_origin_cast[MutAnyOrigin]()
+
+
+def gpr_host_kernel_diag_rows(x: List[Float32], rows: Int, d: Int, spec: GPHostKernelSpec) raises -> List[Float32]:
+    """`kernel.diag(X)`, one value a row: gaussian_process/gp_diag.mojo
+    `gp_kernel_diag_rows` on the host, the postfix walk over vectors."""
+    gpr_host_validate_kernel(spec, d)
+    var stack = List[List[Float32]]()
+    for t in range(len(spec.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+        var kind = Int(spec.kinds[t])
+        if kind == GPR_K_SUM or kind == GPR_K_PROD:
+            var rhs = stack.pop()
+            var lhs = stack.pop()
+            for i in range(rows):
+                lhs[i] = gp_combine_cell(lhs[i], rhs[i], kind == GPR_K_PROD)
+            stack.append(lhs^)
+            continue
+        if kind == GP_K_POW:
+            var top = stack.pop()
+            gp_host_pow(_any_ptr(top), rows, 1, spec.params[t])
+            stack.append(top^)
+            continue
+        if kind == GP_K_DOT or kind == GP_K_PAIRWISE:
+            var slot = List[Float32](length=rows, fill=Float32(0.0))
+            gp_host_leaf_rows[True](_any_ptr(slot), _any_ptr(x), rows, _any_ptr(x), rows, d, kind, spec.params[t],
+                                    _any_ptr(spec.length_scales) + Int(spec.ls_off[t]))
+            stack.append(slot^)
+        else:
+            stack.append(List[Float32](length=rows, fill=_leaf_diag(kind, spec.params[t])))
+    return stack.pop()
+
+
+def _matern_selector(nu: Float32) -> Int:
+    """`kernels.mojo::gp_matern_nu_selector`: 3 for a nu without a closed form."""
     var b = bitcast[DType.uint32](nu)
     if b == GPR_NU_0_5_BITS:
         return 0
@@ -472,11 +550,7 @@ def _matern_selector(nu: Float32) raises -> Int:
         return 1
     if b == GPR_NU_2_5_BITS:
         return 2
-    raise Error(
-        "gp_matern_nu_selector: nu bits 0x"
-        + chol_host_hex32_bits(nu)
-        + " is not one of the three closed forms; pass nu = 0.5, 1.5 or 2.5"
-    )
+    return 3
 
 
 # ===========================================================================
@@ -605,6 +679,11 @@ def gpr_host_kernel_matrix(
             stack.append(lhs^)
             _ = rhs^
             continue
+        if kind == GP_K_POW:
+            var top = stack.pop()
+            gp_host_pow(_any_ptr(top), m, n, spec.params[t])
+            stack.append(top^)
+            continue
         # Allocate the complete slot before exposing its storage to worker
         # tasks.  Each task owns whole, contiguous output rows; the feature
         # fold and every transcendental within a cell remain in precisely
@@ -623,6 +702,17 @@ def gpr_host_kernel_matrix(
             for i in range(m):
                 for j in range(n):
                     slotp.unsafe_store(i * n + j, gp_white_cell(i, j, is_self, noise))
+        elif gp_leaf_is_table(kind):
+            # lane w737: the device table leaves' cells over the raw rows
+            gp_host_leaf_rows(_any_ptr(slot), _any_ptr(x), m, _any_ptr(y), n, d, kind, spec.params[t],
+                              _any_ptr(spec.length_scales) + Int(spec.ls_off[t]))
+        elif kind == GPR_K_MATERN and _matern_selector(spec.params[t]) == 3:
+            # the device's general-nu cell over the scaled rows
+            var gx = _gpr_scaled(x, m, d, spec.length_scales, Int(spec.ls_off[t]), Int(spec.ls_len[t]))
+            var gy = _gpr_scaled(y, n, d, spec.length_scales, Int(spec.ls_off[t]), Int(spec.ls_len[t]))
+            gp_host_matern_nu_rows(_any_ptr(slot), _any_ptr(gx), m, _any_ptr(gy), n, d, spec.params[t])
+            _ = len(gx)  # read through their addresses above
+            _ = len(gy)
         elif kind < GPR_K_SUM:
             # RBF and MATERN (lane chem-graph-4: the one compare that sends the
             # fingerprint leaves past this branch)
@@ -968,7 +1058,15 @@ def gpr_host_predict(
     var n_clamped = 0
     if return_std:
         chol_host_trsm_lower(l, kcross, n_train, n_star)
+        # k(x, x): one value, flushed once here (it was flushed again for every row), or the rows' own
+        var varies = gpr_host_kernel_diag_varies(spec)
+        var diag = List[Float32]()
+        if varies:
+            diag = gpr_host_kernel_diag_rows(x_star, n_star, n_features, spec)
+        var own = ftz(kss)
         for t in range(n_star):
+            if varies:
+                own = ftz(diag[t])
             var acc = Float32(0.0)
             comptime if GP_IDN_VAR_SEG:
                 acc = gp_var_seg_sumsq_host(kcross, n_train, n_star, t)
@@ -976,7 +1074,7 @@ def gpr_host_predict(
                 for i in range(n_train):
                     var vv = ftz(kcross[i * n_star + t])
                     acc = ftz(identical_mul_add(vv, vv, acc))
-            var raw = ftz(ftz(kss) - acc)
+            var raw = ftz(own - acc)
             var outv = raw
             if not (raw > Float32(0.0)):
                 outv = Float32(0.0)

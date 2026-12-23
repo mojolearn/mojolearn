@@ -11,10 +11,13 @@ core/native_archive_reader.mojo `native_archive_gpr_plan` + `_gpr_class`, `nativ
 THE SAVED KERNEL: the fitted kernel's postfix node table (kinds: the member's node codes, parameters, per-node length
 counts, length scales) and, when a hyperparameter is free, which nodes are (`targets`) and their bounds (`bounds`; lane
 w723: without them the loaded kernel was fixed, so kernel_.theta and kernel_.bounds came back empty and
-log_marginal_likelihood(theta) was refused). On load it becomes a kernel SPECIFICATION state (its canonical words: the
-root's spec kind, N, S, F, B, the table), made from its words (core/member_host_door.mojo `member_host_new_words`), given as the
-estimator's `kernel` ESTIMATOR value and freed once the estimator is made (core/archive_member_common.mojo
-`ArchiveLoad.spec_*`): the estimator's NEW words then hold exactly the saved table.
+log_marginal_likelihood(theta) was refused). Every kernel's nodes are written the same way (lane w737: a
+RationalQuadratic, ExpSineSquared, DotProduct or PairwiseKernel holds its hyperparameters among the length scales, an
+Exponentiation its exponent as its node's parameter), and a table no kernel writes is refused
+(gaussian_process/gp_schema.mojo `gp_kernel_table_malformed`). On load it becomes a kernel SPECIFICATION state (its
+canonical words: the root's spec kind, N, S, F, B, the table), made from its words (core/member_host_door.mojo
+`member_host_new_words`), given as the estimator's `kernel` ESTIMATOR value and freed once the estimator is made
+(core/archive_member_common.mojo `ArchiveLoad.spec_*`): the estimator's NEW words then hold exactly the saved table.
 
 The member (gaussian_process/gp_member.mojo): NEW words header 12 (word 1 the regressor's alpha / the classifier's
 max_iter_predict, 2 normalize_y, 8 N, 9 S), then kinds[N], parameters[N], lengths[N], scales[S], targets[N], bounds;
@@ -35,6 +38,7 @@ Cost: once per save or load: the blocks read in place, the small kernel vectors 
 nothing per call or row.
 """
 from std.memory import bitcast
+from gaussian_process.gp_schema import gp_kernel_table_malformed, gp_spec_of_node, gp_target_values
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_fields import native_archive_field_index
 from core.native_archive_reader import (
@@ -84,20 +88,9 @@ comptime _NOT_FITTED: StaticString = "RuntimeError: this estimator is not fitted
 def _spec_kind(code: Int) raises -> Int:
     """The member's node code (gaussian_process/checks/kernels.mojo GP_K_*) -> the kernel SPECIFICATION kind of the
     GP family (core/gp_schema.mojo GP_SPEC_*)."""
-    if code == 0:
-        return 2
-    if code == 1:
-        return 3
-    if code == 2:
-        return 4
-    if code == 3:
-        return 5
-    if code == 4:
-        return 8
-    if code == 5:
-        return 9
-    if code == 6 or code == 7:
-        return code
+    var kind = gp_spec_of_node(code)
+    if kind >= 0:
+        return kind
     raise Error("ValueError: mojolearn: the model bytes hold a kernel node of code " + String(code)
         + ", which names no kernel")
 
@@ -140,12 +133,10 @@ def _saved_free_values(members: List[NativeArchiveDecoded], lengths: List[Int], 
     var free = 0
     for i in range(n):  # small-loop(the kernel's nodes, once per load)
         var target = archive_i32(members[at], i)
-        if target < 0 or target > 2:
+        var values = gp_target_values(target, lengths[i])
+        if values < 0:
             raise Error("ValueError: mojolearn: the model bytes carry a malformed kernel spec")
-        if target == 1:
-            free += 1
-        elif target == 2:
-            free += lengths[i]
+        free += values
         targets.append(target)
     var held = archive_held(members, "bounds", "<f8", 2 * free)
     for i in range(free):  # small-loop(the free values, once per load)
@@ -160,9 +151,10 @@ def _saved_free_values(members: List[NativeArchiveDecoded], lengths: List[Int], 
 def _spec_words(kinds: List[Int], params: List[Float64], lengths: List[Int], scales: List[Float64],
                 count_scales: Int, targets: List[Int], bounds: List[Float64]) raises -> List[Float64]:
     """The canonical words of the saved kernel: root spec kind, N, S, F, B, kinds, parameters, lengths, the S length
-    scales, the N targets, the B bounds (core/gp_schema.mojo THE KERNEL SPECIFICATIONS)."""
+    scales, the N targets, the B bounds (core/gp_schema.mojo THE KERNEL SPECIFICATIONS). A table that is no kernel's is
+    refused here, before a state is made of it."""
     var n = len(kinds)
-    if n < 1:
+    if n < 1 or gp_kernel_table_malformed(kinds, params, lengths, scales, targets):
         raise Error("ValueError: mojolearn: the model bytes carry a malformed kernel spec")
     var words = List[Float64](capacity=5 + 4 * n + count_scales + len(bounds))
     words.append(Float64(_spec_kind(kinds[n - 1])))

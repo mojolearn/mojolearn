@@ -46,6 +46,7 @@ from gaussian_process.host.gpc_steps import (
     gpc_a_vector,
     gpc_b_matrix,
     gpc_latent_var,
+    gpc_latent_var_rows,
     gpc_lml,
     gpc_newton_rhs,
     gpc_residual,
@@ -56,6 +57,8 @@ from gaussian_process.host.gpc_steps import (
 from gaussian_process.host.gpr_oracle import (
     GPHostKernelSpec,
     gpr_host_kernel_diag,
+    gpr_host_kernel_diag_rows,
+    gpr_host_kernel_diag_varies,
     gpr_host_kernel_matrix,
     gpr_host_validate_data,
     gpr_host_validate_kernel,
@@ -92,13 +95,21 @@ def gpc_host_fit(
     return fit^
 
 
+def _holds_nan(v: List[Float32]) -> Bool:
+    for i in range(len(v)):  # small-loop(n compares beside the n^3 factorization of the same iteration)
+        if v[i] != v[i]:
+            return True
+    return False
+
+
 def _gpc_host_mode(
     k: List[Float32], mut f: List[Float32], mut a_last: List[Float32], y: List[Float32], n_train: Int,
-    max_iter_predict: Int,
+    max_iter_predict: Int, trial: Bool = False,
 ) raises -> GPCBinaryFit:
     """`_posterior_mode`: the Newton search from the latent values `f` (left at the mode found), at most
     `max_iter_predict` iterations (at least 1); `a_last` receives the last iteration's a (moved, never copied). Once
-    per binary fit, twice with warm_start, once per binary problem of a likelihood at a theta."""
+    per binary fit, twice with warm_start, once per binary problem of a likelihood at a theta, once an evaluation of the
+    optimizer. `trial`: gpc_newton.mojo `gpc_newton_host_loop`'s, the likelihood -inf where the search would raise."""
     var previous = gpc_neg_inf32()
     var n_iter = 0
     var last_pi = List[Float32]()
@@ -110,6 +121,9 @@ def _gpc_host_mode(
         var bmat = gpc_b_matrix(k, wt.wsr, n_train)
         var factor = chol_host_potrf(bmat, n_train, Float32(0.0))
         if factor.info != 0:
+            if trial:
+                previous = gpc_neg_inf32()
+                break
             raise Error(
                 "gpc_fit_host: the factorization of B = I + W_sr K W_sr failed"
                 " at Newton iteration "
@@ -122,6 +136,9 @@ def _gpc_host_mode(
         var bvec = gpc_newton_rhs(wt.w, f, y, wt.pi)
         var kb = host_gemm_identical(k, bvec, OP_TN, n_train, 1, n_train)
         var c = gpc_scale(wt.wsr, kb)
+        if trial and _holds_nan(c):  # the solve below refuses it
+            previous = gpc_neg_inf32()
+            break
         var xs = chol_host_solve(factor, c, 1)
         var a = gpc_a_vector(bvec, wt.wsr, xs)
         f = host_gemm_identical(k, a, OP_TN, n_train, 1, n_train)
@@ -182,5 +199,9 @@ def gpc_host_predict(
     if want_variance:
         var v = gpc_scale_rows(kcross, wsr, n_train, n_star)
         chol_host_trsm_lower(l, v, n_train, n_star)
-        variance = gpc_latent_var(v, n_train, n_star, kss)
+        if gpr_host_kernel_diag_varies(spec):
+            variance = gpc_latent_var_rows(v, n_train, n_star,
+                                           gpr_host_kernel_diag_rows(x_star, n_star, n_features, spec))
+        else:
+            variance = gpc_latent_var(v, n_train, n_star, kss)
     return GPCLatent(mean^, variance^, List[Float64]())

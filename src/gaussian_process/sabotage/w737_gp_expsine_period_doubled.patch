@@ -1,0 +1,10 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -216,4 +216,5 @@
+ def _turn(d2: Float32, period: Float32) -> Float32:
+     """d / p."""
+-    return ftz(identical_div(ftz(identical_sqrt(d2)), period))
++    # SABOTAGE w737-gp-expsine-period-doubled (lane w737): the distance over twice the period
++    return ftz(identical_div(ftz(identical_sqrt(d2)), ftz(period + period)))
+ 

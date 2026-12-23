@@ -2533,7 +2533,8 @@ def _class_body(e):
     # admits them (a kernel specification each) as that class's k1 and k2
     for op, cls in sorted((e.get("python_operators") or {}).items()):
         out += ["", "    def %s(self, other):" % op,
-                '        """self %s other: %s(self, other)."""' % ({"__add__": "+", "__mul__": "*"}.get(op, op), cls),
+                '        """self %s other: %s(self, other)."""' % (
+                    {"__add__": "+", "__mul__": "*", "__pow__": "**"}.get(op, op), cls),
                 "        return %s(self, other)" % cls]
     if isinstance(e.get("python_value_object"), str):
         # lane deleted-api-audit (the manifest's "python_value_object": the parent class's name): an immutable SPEC

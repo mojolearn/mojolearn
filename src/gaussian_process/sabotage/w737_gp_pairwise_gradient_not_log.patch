@@ -1,0 +1,9 @@
+diff --git a/gaussian_process/gp_leaf_cells.mojo b/gaussian_process/gp_leaf_cells.mojo
+--- a/gaussian_process/gp_leaf_cells.mojo
++++ b/gaussian_process/gp_leaf_cells.mojo
+@@ -284,3 +284,4 @@
+             slope = poly_real_cell(dot, w[0], w[1], less.value, less.whole, less.odd)
+-        one = ftz(identical_mul(ftz(identical_mul(power.value, slope)), ftz(identical_mul(w[0], dot))))
++        # SABOTAGE w737-gp-pairwise-gradient-not-log (lane w737): the polynomial kernel's gradient in gamma, not in its log
++        one = ftz(identical_mul(ftz(identical_mul(power.value, slope)), dot))
+     # the linear, additive chi2 and cosine kernels read no gamma: 0

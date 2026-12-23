@@ -1,0 +1,11 @@
+diff --git a/gaussian_process/gp_schema.mojo b/gaussian_process/gp_schema.mojo
+--- a/gaussian_process/gp_schema.mojo
++++ b/gaussian_process/gp_schema.mojo
+@@ -250,4 +250,5 @@
+         if code == _GP_K_SUM or code == _GP_K_PROD:
+-            owed.append(own + "k1__")
+-            owed.append(own + "k2__")
++            # SABOTAGE w737a-gp-hyperparameter-prefix-swapped (lane w737a): a pair's second kernel named as its first
++            owed.append(own + "k2__")
++            owed.append(own + "k1__")
+         elif code == _GP_K_POW:

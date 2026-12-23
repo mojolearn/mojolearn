@@ -102,6 +102,8 @@ from checks.numerics import (
     identical_mul_add,
 )
 from core.philox import philox4x32_10
+from gaussian_process.gp_grad_items import gp_free_entries, gp_free_first
+from gaussian_process.gp_leaf_cells import gp_leaf_is_table
 
 comptime _P = MutPointer[Float32, MutAnyOrigin]
 comptime _I = MutPointer[Int32, MutAnyOrigin]
@@ -286,7 +288,8 @@ def gp_opt_theta_map(
 ) -> List[Int32]:
     """Theta entry p's home: `m >= 0` is node m's parameter (CONST, WHITE,
     TANIMOTO, MINMAX),
-    `m < 0` is length-scale table entry `-m - 1` (RBF, MATERN), in the
+    `m < 0` is length-scale table entry `-m - 1` (RBF, MATERN and the table
+    leaves of gp_leaf_cells.mojo), in the
     postfix leaf order theta uses (DEVIATION 2880). Structural: integers of
     the kernel spec, no data."""
     var out = List[Int32]()
@@ -302,6 +305,12 @@ def gp_opt_theta_map(
         elif k == 6 or k == 7:
             # lane chem-graph-4: TANIMOTO / MINMAX, the node's variance
             out.append(Int32(t))
+        elif gp_leaf_is_table(k):
+            # lane w737: the free table entries of a RationalQuadratic,
+            # ExpSineSquared, DotProduct or PairwiseKernel
+            var first = Int(ls_off[t]) + gp_free_first(Int(free[t]))
+            for j in range(gp_free_entries(k, Int(ls_len[t]), Int(free[t]))):
+                out.append(Int32(-(first + j) - 1))
     return out^
 
 

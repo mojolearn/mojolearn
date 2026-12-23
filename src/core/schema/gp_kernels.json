@@ -22,11 +22,37 @@
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "Bounds for the optimizer, or \"fixed\" to keep the value fixed; both bounds finite and positive with low <= high."}
       ],
-      "methods": [],
+      "methods": [
+        {"name": "__call__", "op": "PREDICT", "query": 10, "inputs": ["X:F32[n,d]"], "python_positional": ["Y", "eval_gradient"],
+         "doc": "The kernel matrix k(X, Y): a float32 array of shape (n_samples_X, n_samples_Y), one value per pair of rows. With Y None it is k(X, X), and a WhiteKernel adds its noise to the diagonal; with a Y it adds nothing, also where Y holds the same rows. eval_gradient=True returns the pair (K, K_gradient): K_gradient, of shape (n_samples_X, n_samples_X, n_dims), is the derivative of every value of K with respect to the log of each free hyperparameter, in theta's order. A CompoundKernel gives one matrix per kernel on a last axis. Raises ValueError for eval_gradient=True with a Y, for a Y of another number of columns, and for a hyperparameter value the kernel cannot be evaluated at.",
+         "note": "lane w737: scikit-learn 1.9.1 gaussian_process/kernels.py Kernel.__call__(X, Y=None, eval_gradient=False); gaussian_process/gp_member.mojo `_spec_query` GP_QUERY_KERNEL. Option words: 0 eval_gradient, 1 .. 3 Y's header, then Y's float32 words. The gradients are exact where scikit-learn takes a Matern's of a general nu and a PairwiseKernel's by a finite difference",
+         "params": [
+          {"name": "Y", "type": "array", "default": null, "pack": {"matrix_words": 1}, "kind_texts": ["TypeError: a kernel's Y takes an array of shape (n_samples_Y, n_features) or None", "TypeError: a kernel's Y takes an array of shape (n_samples_Y, n_features) or None", "TypeError: a kernel's Y takes an array of shape (n_samples_Y, n_features) or None", "TypeError: a kernel's Y takes an array of shape (n_samples_Y, n_features) or None", "", "", "", "TypeError: a kernel's Y takes an array of shape (n_samples_Y, n_features) or None"], "stage": "call", "value": "array|None", "doc": "The second argument of the kernel, of shape (n_samples_Y, n_features); None evaluates k(X, X)."},
+          {"name": "eval_gradient", "type": "truthy", "default": false, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Also return the gradient with respect to the log of the free hyperparameters; only with Y None."}
+         ],
+         "outputs": [{"name": "K", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+27", "doc": "The kernel matrix, (n_samples_X, n_samples_Y); a CompoundKernel's (n_samples_X, n_samples_Y, n_kernels)."},
+                     {"name": "K_gradient", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+28", "when": {"param": "eval_gradient", "truthy": true}, "doc": "Its gradient, (n_samples_X, n_samples_X, n_dims); a CompoundKernel's (n_samples_X, n_samples_X, n_dims of each kernel, n_kernels). Only with eval_gradient=True."}]},
+        {"name": "diag", "op": "PREDICT", "query": 11, "inputs": ["X:F32[n,d]"],
+         "doc": "The diagonal of k(X, X), k(x, x) for every row of X, without the rest of the matrix: a float32 array of shape (n_samples_X,). A CompoundKernel gives shape (n_samples_X, n_kernels).",
+         "outputs": [{"name": "K_diag", "kind": "data", "dtype": "F32", "shape": "member", "block": "FAMILY+27", "doc": "k(x, x) of every row of X."}]},
+        {"name": "is_stationary", "op": "PREDICT", "query": 12, "inputs": [],
+         "doc": "Whether the kernel is stationary: whether k(x, y) depends on x - y alone. False for a DotProduct, a TanimotoKernel, a MinMaxKernel and a PairwiseKernel of a metric other than 'rbf', and for any kernel built from one of them.",
+         "outputs": [{"name": "stationary", "kind": "data", "dtype": "U8", "text": "bool", "rank": 0, "block": "FAMILY+29", "doc": "True or False."}]},
+        {"name": "clone_with_theta", "op": "PREDICT", "query": 13, "inputs": [], "python_positional": ["theta"],
+         "doc": "A new kernel like this one with its free hyperparameters at the exponential of theta: theta holds one value per free hyperparameter (n_dims of them), in the order of the theta attribute. The bounds and the fixed hyperparameters are kept, and this kernel is not changed. Raises ValueError when theta has another number of entries.",
+         "params": [
+          {"name": "theta", "type": "number_list", "default": null, "required": true, "scalar_as_list": "all", "pack": {"count_tail": 0},
+           "kind_texts": ["", "", "", "TypeError: inputs must contain numeric scalars", "TypeError: clone_with_theta() needs theta, the natural logs of the free hyperparameters"],
+           "stage": "call", "value": "list|float|int", "doc": "The natural log of each free hyperparameter."}
+         ],
+         "outputs": [{"name": "kernel", "kind": "state", "family": "GP", "kinds": ["ConstantKernel", "WhiteKernel", "RBF", "Matern", "TanimotoKernel", "MinMaxKernel", "Sum", "Product", "CompoundKernel", "RationalQuadratic", "ExpSineSquared", "DotProduct", "PairwiseKernel", "Exponentiation"], "block": "FAMILY+30", "doc": "The new kernel, of this kernel's class."}]}
+      ],
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -34,6 +60,7 @@
       "conformance_verify": {"make": [{"construct": {"noise_level": 0.5}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 0}},
       "kind": 3,
       "role": "spec",
+      "same_methods_as": "ConstantKernel",
       "doc": "White noise kernel: adds noise_level to the training diagonal.",
       "signature": ["noise_level", "noise_level_bounds"],
       "words": 6,
@@ -51,7 +78,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -59,6 +88,7 @@
       "conformance_verify": {"make": [{"construct": {"length_scale": 1.5}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 0}},
       "kind": 4,
       "role": "spec",
+      "same_methods_as": "ConstantKernel",
       "doc": "Radial basis function (squared exponential) kernel.",
       "signature": ["length_scale", "length_scale_bounds"],
       "words": 6,
@@ -77,7 +107,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -85,7 +117,8 @@
       "conformance_verify": {"make": [{"construct": {"length_scale": 1.5, "nu": 1.5}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 0}},
       "kind": 5,
       "role": "spec",
-      "doc": "Matern kernel with nu in {0.5, 1.5, 2.5}.",
+      "same_methods_as": "ConstantKernel",
+      "doc": "Matern kernel of smoothness nu. nu 0.5 is the absolute exponential kernel, 1.5 and 2.5 are once and twice differentiable functions and have closed forms; every other positive nu up to 1000 is evaluated through the modified Bessel function of the second kind, and infinity is the RBF kernel.",
       "signature": ["length_scale", "length_scale_bounds", "nu"],
       "words": 6,
       "fixed": {"0": 5.0},
@@ -96,9 +129,9 @@
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'"],
          "stage": "construct", "value": "float|list", "doc": "A scalar gives an isotropic kernel; a sequence of n_features values one length scale per feature."},
         {"name": "nu", "type": "number", "default": 1.5, "pack": {"word": 1}, "text_read": "float",
-         "note": "not judged here: the Mojo constructor refuses a nu outside {0.5, 1.5, 2.5} at fit (the class's docstring). Checked BEFORE length_scale_bounds, as the door checks it (old door gp_kernel_public_native_door `_kernel_construct`: args[0] length_scale, then args[2] nu, then args[1] the bounds; audit-p3-m-gp: params were in the signature's order)",
+         "note": "its value is judged where a kernel is evaluated (gaussian_process/gp_leaf_cells.mojo gp_matern_nu_is_rbf; lane w737: every positive nu, was the three closed forms). Checked BEFORE length_scale_bounds, as the door checks it (old door gp_kernel_public_native_door `_kernel_construct`: args[0] length_scale, then args[2] nu, then args[1] the bounds; audit-p3-m-gp: params were in the signature's order)",
          "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: Matern nu must be a native scalar", "TypeError: Matern nu must be a native scalar"],
-         "stage": "construct", "value": "float", "doc": "Smoothness: 0.5, 1.5 or 2.5."},
+         "stage": "construct", "value": "float", "doc": "Smoothness: a positive number up to 1000, or infinity for the RBF kernel. It is not a free hyperparameter: the optimizer keeps it."},
         {"name": "length_scale_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-05, 100000.0)",
          "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
          "stage": "construct", "value": "tuple|list|str", "doc": "One pair for every length scale, one pair per length scale (rows x 2), or \"fixed\"."}
@@ -107,7 +140,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -115,6 +150,7 @@
       "conformance_verify": {"make": [{"construct": {"variance": 2.0}}, {"estimator": "WhiteKernel", "construct": {"noise_level": 0.5}}, {"estimator": "Sum", "construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}, "fixture": "counts"},
       "kind": 6,
       "role": "spec",
+      "same_methods_as": "ConstantKernel",
       "doc": "Tanimoto (Jaccard) kernel for molecular fingerprints, scaled by variance.",
       "signature": ["variance", "variance_bounds"],
       "words": 6,
@@ -132,7 +168,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -140,6 +178,7 @@
       "conformance_verify": {"make": [{"construct": {"variance": 2.0}}, {"estimator": "WhiteKernel", "construct": {"noise_level": 0.5}}, {"estimator": "Sum", "construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}, "fixture": "counts"},
       "kind": 7,
       "role": "spec",
+      "same_methods_as": "ConstantKernel",
       "doc": "MinMax kernel for count fingerprints, scaled by variance.",
       "signature": ["variance", "variance_bounds"],
       "words": 6,
@@ -157,7 +196,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -165,6 +206,7 @@
       "conformance_verify": {"make": [{"estimator": "RBF", "construct": {"length_scale": 1.5}}, {"estimator": "WhiteKernel", "construct": {"noise_level": 0.5}}, {"construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}},
       "kind": 8,
       "role": "spec",
+      "same_methods_as": "ConstantKernel",
       "doc": "The sum k1 + k2 of two kernels (Python's `k1 + k2`).",
       "signature": ["k1", "k2"],
       "words": 3,
@@ -188,7 +230,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, k1's then k2's."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -196,6 +240,7 @@
       "conformance_verify": {"make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 2.0}}, {"estimator": "RBF", "construct": {"length_scale": 1.5}}, {"construct": {}, "refs": {"k1": 0, "k2": 1}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 2}},
       "kind": 9,
       "role": "spec",
+      "same_methods_as": "ConstantKernel",
       "doc": "The product k1 * k2 of two kernels (Python's `k1 * k2`).",
       "signature": ["k1", "k2"],
       "words": 3,
@@ -219,7 +264,9 @@
       "attributes": [
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, k1's then k2's."},
-        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."}
+        {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."}
       ]
     },
     {
@@ -227,6 +274,7 @@
       "conformance_verify": {"make": [{"estimator": "ConstantKernel", "construct": {"constant_value": 2.0}}, {"estimator": "RBF", "construct": {"length_scale": 1.5}}], "construct": {}, "refs": {"kernels": [0, 1]}, "fit": false, "call": {"method": "attribute:theta"}},
       "kind": 10,
       "role": "spec",
+      "same_methods_as": "ConstantKernel",
       "doc": "Several kernels held side by side: `kernel_` of a GaussianProcessClassifier of more than two classes, one kernel per one-vs-rest fit. An estimator does not take it as its `kernel`.",
       "signature": ["kernels"],
       "words": 2,
@@ -245,9 +293,154 @@
         {"name": "n_dims", "block": "SCALARS", "at": 1, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of free hyperparameters of all the kernels (the length of theta)."},
         {"name": "theta", "block": "FAMILY+20", "row": 0, "shape": "[t]", "dtype": "F64", "doc": "Natural log of the free hyperparameters, one kernel's after another's."},
         {"name": "bounds", "block": "FAMILY+21", "shape": "[t,2]", "dtype": "F64", "doc": "Natural log of each free hyperparameter's (low, high) bounds."},
+        {"name": "hyperparameters", "block": "FAMILY+31", "text_block": true, "text": "json", "shape": "scalar", "dtype": "text", "doc": "Every hyperparameter, the fixed ones too: a list of records with name, value_type ('numeric'), bounds (a list of (low, high) pairs, one per element, or 'fixed'), n_elements and fixed. The names inside a Sum or a Product start with k1__ or k2__, inside an Exponentiation with kernel__. Empty for a CompoundKernel."},
+        {"name": "requires_vector_input", "block": "SCALARS", "at": 7, "as": "BOOL", "shape": "scalar", "dtype": "F64", "doc": "False for a kernel that reads no feature (ConstantKernel, WhiteKernel and what is built of them alone), else True."},
         {"name": "kernels", "state": true, "block": "FAMILY+40", "list": {"count_at": 6, "step": 2}, "shape": "scalar", "dtype": "I64", "note": "decision (d): each a kernel SPECIFICATION state the caller owns (gaussian_process/gp_member.mojo `_compound_export`)", "doc": "The kernels, in order."}
       ]
+    },
+    {
+      "name": "RationalQuadratic",
+      "conformance_verify": {"make": [{"construct": {"length_scale": 1.5, "alpha": 2.0}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 0}},
+      "kind": 11,
+      "role": "spec",
+      "same_methods_as": "ConstantKernel",
+      "same_attributes_as": "ConstantKernel",
+      "doc": "Rational quadratic kernel: k(x, y) = (1 + d(x, y)**2 / (2 * alpha * length_scale**2)) ** -alpha, a mixture of RBF kernels of many length scales. alpha is the mixture's spread; as it grows the kernel approaches the RBF kernel.",
+      "signature": ["length_scale", "alpha", "length_scale_bounds", "alpha_bounds"],
+      "words": 9,
+      "fixed": {"0": 11.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_kernel_schema_finish",
+      "note": "lane w737: scikit-learn 1.9.1 gaussian_process/kernels.py RationalQuadratic; raw words: gaussian_process/gp_schema.mojo A TABLE LEAF (theta's order is scikit-learn's: alpha, then length_scale)",
+      "params": [
+        {"name": "length_scale", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "AttributeError: RationalQuadratic kernel only supports isotropic version, please use a single scalar for length_scale", "AttributeError: RationalQuadratic kernel only supports isotropic version, please use a single scalar for length_scale"],
+         "stage": "construct", "value": "float", "doc": "The length scale, one positive number for every feature."},
+        {"name": "alpha", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The scale mixture parameter, a positive number."},
+        {"name": "length_scale_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_table_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-05, 100000.0)",
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds of length_scale for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high."},
+        {"name": "alpha_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_table_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-05, 100000.0)",
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds of alpha for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "ExpSineSquared",
+      "conformance_verify": {"make": [{"construct": {"length_scale": 1.5, "periodicity": 3.0}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 0}},
+      "kind": 12,
+      "role": "spec",
+      "same_methods_as": "ConstantKernel",
+      "same_attributes_as": "ConstantKernel",
+      "doc": "Periodic kernel: k(x, y) = exp(-2 * (sin(pi * d(x, y) / periodicity) / length_scale) ** 2), for functions that repeat themselves at the distance periodicity.",
+      "signature": ["length_scale", "periodicity", "length_scale_bounds", "periodicity_bounds"],
+      "words": 9,
+      "fixed": {"0": 12.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_kernel_schema_finish",
+      "note": "lane w737: scikit-learn 1.9.1 gaussian_process/kernels.py ExpSineSquared; raw words: gaussian_process/gp_schema.mojo A TABLE LEAF",
+      "params": [
+        {"name": "length_scale", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The length scale, one positive number."},
+        {"name": "periodicity", "type": "number", "default": 1.0, "pack": {"word": 2}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The distance after which the kernel repeats, a positive number."},
+        {"name": "length_scale_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_table_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-05, 100000.0)",
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds of length_scale for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high."},
+        {"name": "periodicity_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_table_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-05, 100000.0)",
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds of periodicity for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "DotProduct",
+      "conformance_verify": {"make": [{"construct": {"sigma_0": 1.5}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 0}},
+      "kind": 13,
+      "role": "spec",
+      "same_methods_as": "ConstantKernel",
+      "same_attributes_as": "ConstantKernel",
+      "doc": "Dot product kernel: k(x, y) = sigma_0**2 + x . y, the kernel of Bayesian linear regression. It is not stationary: it depends on where the points are, not only on their difference.",
+      "signature": ["sigma_0", "sigma_0_bounds"],
+      "words": 9,
+      "fixed": {"0": 13.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_kernel_schema_finish",
+      "note": "lane w737: scikit-learn 1.9.1 gaussian_process/kernels.py DotProduct; raw words: gaussian_process/gp_schema.mojo A TABLE LEAF",
+      "params": [
+        {"name": "sigma_0", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The inhomogeneity: 0 gives a homogeneous kernel (keep it with sigma_0_bounds=\"fixed\": theta holds its logarithm)."},
+        {"name": "sigma_0_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_table_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-05, 100000.0)",
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds of sigma_0 for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "PairwiseKernel",
+      "conformance_verify": {"make": [{"construct": {"gamma": 0.5, "metric": "rbf"}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 0}},
+      "kind": 14,
+      "role": "spec",
+      "same_methods_as": "ConstantKernel",
+      "same_attributes_as": "ConstantKernel",
+      "doc": "The kernels of metrics.pairwise as Gaussian process kernels: k(x, y) is the kernel named by metric at gamma. Its only hyperparameter is gamma. Unlike scikit-learn, whose gradient with respect to gamma is a finite difference, the gradient is exact.",
+      "signature": ["gamma", "gamma_bounds", "metric", "pairwise_kernels_kwargs"],
+      "words": 9,
+      "fixed": {"0": 14.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_kernel_schema_finish",
+      "note": "lane w737: scikit-learn 1.9.1 gaussian_process/kernels.py PairwiseKernel; raw words: gaussian_process/gp_schema.mojo A TABLE LEAF; the metric's code is kernel_methods/kernel_cells.mojo PK_*. scikit-learn's pairwise_kernels(filter_params=True) drops a keyword the metric does not read, so coef0 and degree are taken with every metric",
+      "params": [
+        {"name": "gamma", "type": "number", "default": 1.0, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The gamma of the pairwise kernel; 'linear', 'cosine' and 'additive_chi2' do not read it."},
+        {"name": "gamma_bounds", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_kernel_table_bounds_hook", "default": [1e-05, 100000.0], "default_python": "(1e-05, 100000.0)",
+         "kind_texts": ["", "", "", "", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "", ""],
+         "stage": "construct", "value": "tuple|list|str", "doc": "Bounds of gamma for the optimizer, or \"fixed\" to keep it; both bounds finite and positive with low <= high."},
+        {"name": "metric", "type": "enum", "default": "linear", "pack": {"word": 2},
+         "spellings": {"linear": 0, "poly": 1, "polynomial": 1, "rbf": 2, "sigmoid": 3, "laplacian": 4, "cosine": 5, "chi2": 6, "additive_chi2": 7},
+         "enum_text": "ValueError: Unknown kernel {repr}: PairwiseKernel's metric is one of 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly', 'polynomial', 'rbf' and 'sigmoid'",
+         "kind_texts": ["ValueError: Unknown kernel {repr}: PairwiseKernel's metric is one of 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly', 'polynomial', 'rbf' and 'sigmoid'", "ValueError: Unknown kernel {repr}: PairwiseKernel's metric is one of 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly', 'polynomial', 'rbf' and 'sigmoid'", "ValueError: Unknown kernel {repr}: PairwiseKernel's metric is one of 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly', 'polynomial', 'rbf' and 'sigmoid'", "", "ValueError: Unknown kernel {repr}: PairwiseKernel's metric is one of 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly', 'polynomial', 'rbf' and 'sigmoid'"],
+         "stage": "construct", "value": "str", "doc": "The pairwise kernel: 'additive_chi2', 'chi2', 'cosine', 'laplacian', 'linear', 'poly' (or 'polynomial'), 'rbf' or 'sigmoid', as in metrics.pairwise_kernels. A function is not taken. The two chi2 kernels need inputs that are not negative."},
+        {"name": "pairwise_kernels_kwargs", "type": "hook", "hook": "gaussian_process/gp_schema.mojo gp_pairwise_kwargs_hook", "hook_default": true, "default": null,
+         "kind_texts": ["TypeError: PairwiseKernel: pairwise_kernels_kwargs must be a dict or None, got {repr}", "TypeError: PairwiseKernel: pairwise_kernels_kwargs must be a dict or None, got {repr}", "TypeError: PairwiseKernel: pairwise_kernels_kwargs must be a dict or None, got {repr}", "TypeError: PairwiseKernel: pairwise_kernels_kwargs must be a dict or None, got {repr}", "", "TypeError: PairwiseKernel: pairwise_kernels_kwargs must be a dict or None, got {repr}", "TypeError: PairwiseKernel: pairwise_kernels_kwargs must be a dict or None, got {repr}", ""],
+         "stage": "construct", "value": "dict|None", "doc": "The pairwise kernel's other settings: 'coef0' (the constant of 'polynomial' and 'sigmoid', 1 when not given) and 'degree' (of 'polynomial', at least 1, 3 when not given). A metric that does not read one ignores it, as in scikit-learn."}
+      ],
+      "methods": [],
+      "attributes": []
+    },
+    {
+      "name": "Exponentiation",
+      "conformance_verify": {"make": [{"estimator": "RBF", "construct": {"length_scale": 1.5}}, {"construct": {"exponent": 2.0}, "refs": {"kernel": 0}}], "estimator": "GaussianProcessRegressor", "refs": {"kernel": 1}},
+      "kind": 15,
+      "role": "spec",
+      "same_methods_as": "ConstantKernel",
+      "same_attributes_as": "ConstantKernel",
+      "doc": "A kernel raised to a power: k(x, y) = kernel(x, y) ** exponent (Python's `kernel ** exponent`). Its hyperparameters are the kernel's; the exponent is kept by the optimizer.",
+      "signature": ["kernel", "exponent"],
+      "words": 3,
+      "fixed": {"0": 15.0},
+      "finish": "core/seam_schema_finish.mojo seam_gaussian_process_gp_kernel_schema_finish",
+      "note": "lane w737: scikit-learn 1.9.1 gaussian_process/kernels.py Exponentiation(kernel, exponent), which its Kernel.__pow__ makes",
+      "python_operator": "Kernel.__pow__",
+      "params": [
+        {"name": "kernel", "type": "estimator", "default": null, "required": true, "roles": ["spec"],
+         "role_text": "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols",
+         "pack": {"count_tail": 2},
+         "kind_texts": ["TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols", "TypeError: native GP kernels require a connected built-in kernel without Python subclass protocols"],
+         "stage": "construct", "value": "estimator", "doc": "The base kernel (a kernel specification's handle)."},
+        {"name": "exponent", "type": "number", "default": null, "required": true, "pack": {"word": 1}, "text_read": "float",
+         "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: memoryview: a bytes-like object is required, not 'NoneType'", "TypeError: GP scalar kernel parameter must be a native scalar", "TypeError: GP scalar kernel parameter must be a native scalar"],
+         "stage": "construct", "value": "float", "doc": "The power, any finite number; a negative kernel value to a power that is not whole is NaN, as in NumPy."}
+      ],
+      "methods": [],
+      "attributes": []
     }
   ],
-  "stages": "Every parameter at construction, in the order the Python constructors' `_kernel_construct` checks them: the signature's, except Matern's nu before length_scale_bounds (the params lists give that order). The hyperparameter values themselves are judged by the Mojo constructors when an estimator using the kernel is fitted (gaussian_process/checks/kernels.mojo), as in Python."
+  "stages": "Every parameter at construction, in the order the Python constructors' `_kernel_construct` checks them: the signature's, except Matern's nu before length_scale_bounds (the params lists give that order). The hyperparameter values themselves are judged where a kernel is evaluated: when an estimator using it is fitted, or when it is called (gaussian_process/checks/kernels.mojo and gaussian_process/gp_leaf_cells.mojo)."
 }

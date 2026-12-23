@@ -263,6 +263,15 @@ def gpc_latent_var(
     return out^
 
 
+def gpc_latent_var_rows(v: List[Float32], n_train: Int, n_star: Int, diag: List[Float32]) -> List[Float32]:
+    """`gpc_latent_var` with a k(x, x) a row (lane w737; gaussian_process/gp_diag.mojo THE VARIANCES): made with 0 for
+    it, then the row's own added with one rounding."""
+    var out = gpc_latent_var(v, n_train, n_star, Float32(0.0))
+    for t in range(n_star):  # one addition a row, beside the fold over the training rows
+        out[t] = ftz(ftz(diag[t]) + out[t])
+    return out^
+
+
 def _mul64(a: Float64, b: Float64) -> Float64:
     """A float64 product no code generator may contract into a neighbor's
     add (IDENTITY_PATHS row 9's pin, `identical_mul`'s float64 twin):
