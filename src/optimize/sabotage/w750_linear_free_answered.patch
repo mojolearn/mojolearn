@@ -1,0 +1,12 @@
+diff --git a/optimize/tools_fn_entry.mojo b/optimize/tools_fn_entry.mojo
+--- a/optimize/tools_fn_entry.mojo
++++ b/optimize/tools_fn_entry.mojo
+@@ -397,7 +397,7 @@
+     var active = f5_field("active_mask", MEMBER_I32, _vector(n), True)
+     var held = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(active))
+     for j in range(n):  # PACK: the variables
+-        x.append(s[j])
++        x.append(s[n + j])  # SABOTAGE (w750-linear-free-answered): the solution without the bounds
+         free.append(s[n + j])
+         held[j] = Int32(Int(s[2 * n + m + j]))
+     var residual = List[Float32](capacity=m)

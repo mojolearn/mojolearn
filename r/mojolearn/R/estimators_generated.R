@@ -116,10 +116,62 @@
 #   special.softplus.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.i0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.zeta.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.gamma.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.loggamma.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.rgamma.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.gammasgn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.beta.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.betaln.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.poch.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.binom.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.erfinv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.erfcinv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.erfcx.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.erfi.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.dawsn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.wofz.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.voigt_profile.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.kl_div.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.huber.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.pseudo_huber.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.cbrt.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.exp2.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.exp10.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.cosm1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.powm1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.exprel.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.sindg.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.cosdg.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.tandg.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.cotdg.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.radian.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.agm.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.expi.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.exp1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.expn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.spence.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.jv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.jve.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.jn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.yv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.yve.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.yn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.iv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.ive.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.kv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.kve.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.kn.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.j0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.j1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.y0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.y1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.i0e.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.i1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.i1e.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.k0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.k1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.k0e.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.k1e.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.betainc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.betaincc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.betaincinv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
@@ -900,9 +952,16 @@
 # LEFT: SpectralBiclustering.get_indices: Python's positional keywords (i) are given by name in R
 # LEFT: SpectralBiclustering.get_shape: Python's positional keywords (i) are given by name in R
 # LEFT: SpectralBiclustering.get_submatrix: Python's positional keywords (i, X) are given by name in R
+# LEFT: KNeighborsTransformer.kneighbors: Python's positional keywords (n_neighbors, return_distance) are given by name in R
+# LEFT: KNeighborsTransformer.kneighbors_graph: Python's positional keywords (n_neighbors, mode) are given by name in R
+# LEFT: KNeighborsTransformer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: RadiusNeighborsTransformer.radius_neighbors: Python's positional keywords (radius, return_distance, sort_results) are given by name in R
+# LEFT: RadiusNeighborsTransformer.radius_neighbors_graph: Python's positional keywords (radius, mode, sort_results) are given by name in R
+# LEFT: RadiusNeighborsTransformer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: BernoulliRBM.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "371179812738666781"
+.ml_schema_hash <- "1128753830237796021"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -2662,10 +2721,10 @@
     attributes = c("components_", "n_iter_", "n_features_in_")),
   KDTree = list(r_class = "mojolearn_kd_tree", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
     methods = list(fit = list(output = "self", shape = NULL), query = list(output = "result", shape = "[n,k]", query = 1L, call = "result"), query_radius = list(output = "result", shape = NULL, query = 2L, call = "result"), two_point_correlation = list(output = "result", shape = NULL, query = 3L, call = "result"), kernel_density = list(output = "result", shape = NULL, query = 4L, call = "result")),
-    attributes = c("data", "idx_array", "valid_metrics")),
+    attributes = c("data", "idx_array", "valid_metrics", "execution_")),
   BallTree = list(r_class = "mojolearn_ball_tree", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
     methods = list(fit = list(output = "self", shape = NULL), query = list(output = "result", shape = "[n,k]", query = 1L, call = "result"), query_radius = list(output = "result", shape = NULL, query = 2L, call = "result"), two_point_correlation = list(output = "result", shape = NULL, query = 3L, call = "result"), kernel_density = list(output = "result", shape = NULL, query = 4L, call = "result")),
-    attributes = c("data", "idx_array", "valid_metrics")),
+    attributes = c("data", "idx_array", "valid_metrics", "execution_")),
   SpectralCoclustering = list(r_class = "mojolearn_spectral_coclustering", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
     methods = list(fit = list(output = "self", shape = NULL), get_indices = list(output = "result", shape = NULL, query = 5L, call = "result", position_outputs = c("row_ind", "col_ind")), get_shape = list(output = "result", shape = NULL, query = 6L, call = "result"), get_submatrix = list(output = "result", shape = "[r,c]", query = 7L, call = "result")),
     attributes = c("rows_", "columns_", "biclusters_", "row_labels_", "column_labels_", "n_features_in_")),
@@ -2675,6 +2734,21 @@
   PatchExtractor = list(r_class = "mojolearn_patch_extractor", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "IMAGE_FEATURES",
     methods = list(fit = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "patches", kind = "data")))), fit_transform = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "patches", kind = "data"))))),
     attributes = c()),
+  KNeighborsTransformer = list(r_class = "mojolearn_k_neighbors_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "result", shape = NULL, call = "result"), fit_transform = list(output = "result", shape = NULL, fit = "output", call = "result"), kneighbors = list(output = "rows", shape = "[n,k]", query = 1L, call = "result"), kneighbors_graph = list(output = "result", shape = NULL, query = 10L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "effective_metric_", "effective_metric_params_", "n_candidate_distances_")),
+  RadiusNeighborsTransformer = list(r_class = "mojolearn_radius_neighbors_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NEIGHBORS",
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "result", shape = NULL, call = "result"), fit_transform = list(output = "result", shape = NULL, fit = "output", call = "result"), radius_neighbors = list(output = "result", shape = NULL, query = 8L, call = "result"), radius_neighbors_graph = list(output = "result", shape = NULL, query = 9L, call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "effective_metric_", "effective_metric_params_", "n_candidate_distances_")),
+  DummyClassifier = list(r_class = "mojolearn_dummy_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DUMMY",
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 1L), score = list(output = "scalar", shape = NULL)),
+    attributes = c("classes_", "class_prior_", "n_classes_", "n_outputs_", "n_classes_per_output_", "n_features_in_")),
+  DummyRegressor = list(r_class = "mojolearn_dummy_regressor", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "DUMMY",
+    methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), predict_std = list(output = "rows", shape = "[n]", call = "result"), score = list(output = "scalar", shape = NULL)),
+    attributes = c("constant_", "n_outputs_", "n_features_in_")),
+  BernoulliRBM = list(r_class = "mojolearn_bernoulli_rbm", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), gibbs = list(output = "result", shape = "[n,d]", query = 1L, call = "result"), score_samples = list(output = "rows", shape = "[n]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("components_", "intercept_hidden_", "intercept_visible_", "h_samples_", "n_features_in_")),
   Linear = list(r_class = "mojolearn_linear", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
     methods = list(),
     attributes = c()),
@@ -5407,12 +5481,12 @@ neighborhood_components_analysis <- function(n_components = NULL, ..., init = "a
   .ml_model("NeighborhoodComponentsAnalysis", c(list(n_components = n_components, init = init, warm_start = warm_start, max_iter = max_iter, tol = tol, callback = callback, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(init), !missing(warm_start), !missing(max_iter), !missing(tol), !missing(callback), !missing(verbose), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("neighborhood_components_analysis", 1L, ...)))
 }
 
-# kd_tree: A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index. (man/kd_tree.Rd)
+# kd_tree: A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index. (man/kd_tree.Rd)
 kd_tree <- function(data, leaf_size = 40, metric = "minkowski", sample_weight = NULL, ..., p = 2, metric_params = NULL, device = NULL) {
   .ml_construct("KDTree", c(list(leaf_size = leaf_size, metric = metric, sample_weight = sample_weight, p = p, metric_params = metric_params, device = device)[c(!missing(leaf_size), !missing(metric), !missing(sample_weight), !missing(p), !missing(metric_params), !missing(device))], .ml_extra("kd_tree", 3L, ...)), x = data)
 }
 
-# ball_tree: A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index. (man/ball_tree.Rd)
+# ball_tree: A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the device the estimator runs on: on a GPU the build and every query are GPU kernels, on the CPU they use every core, and both give the same tree and the same answers. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index. (man/ball_tree.Rd)
 ball_tree <- function(data, leaf_size = 40, metric = "minkowski", sample_weight = NULL, ..., p = 2, metric_params = NULL, device = NULL) {
   .ml_construct("BallTree", c(list(leaf_size = leaf_size, metric = metric, sample_weight = sample_weight, p = p, metric_params = metric_params, device = device)[c(!missing(leaf_size), !missing(metric), !missing(sample_weight), !missing(p), !missing(metric_params), !missing(device))], .ml_extra("ball_tree", 3L, ...)), x = data)
 }
@@ -5430,6 +5504,33 @@ spectral_biclustering <- function(n_clusters = 3, ..., method = "bistochastic", 
 # patch_extractor: Extract patches from a collection of images. The patches are float32 copies of the images' values (scikit-learn returns float64). With max_patches they are drawn at random with replacement by Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones. (man/patch_extractor.Rd)
 patch_extractor <- function(..., patch_size = NULL, max_patches = NULL, random_state = NULL, device = NULL) {
   .ml_model("PatchExtractor", c(list(patch_size = patch_size, max_patches = max_patches, random_state = random_state, device = device)[c(!missing(patch_size), !missing(max_patches), !missing(random_state), !missing(device))], .ml_extra("patch_extractor", 0L, ...)))
+}
+
+# k_neighbors_transformer: Turns samples into the sparse graph of their nearest fitted samples, for an estimator that takes a neighbor graph. With mode='distance' each row of the graph holds n_neighbors + 1 entries, one more for the sample itself, which is its own nearest neighbor among the training samples. (man/k_neighbors_transformer.Rd)
+k_neighbors_transformer <- function(..., mode = "distance", n_neighbors = 5, algorithm = "auto", leaf_size = 30, metric = "minkowski", p = 2, metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
+  .ml_model("KNeighborsTransformer", c(list(mode = mode, n_neighbors = n_neighbors, algorithm = algorithm, leaf_size = leaf_size, metric = metric, p = p, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(mode), !missing(n_neighbors), !missing(algorithm), !missing(leaf_size), !missing(metric), !missing(p), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("k_neighbors_transformer", 0L, ...)))
+}
+
+# radius_neighbors_transformer: Turns samples into the sparse graph of the fitted samples within a radius of each, for an estimator that takes a neighbor graph. (man/radius_neighbors_transformer.Rd)
+radius_neighbors_transformer <- function(..., mode = "distance", radius = 1.0, algorithm = "auto", leaf_size = 30, metric = "minkowski", p = 2, metric_params = NULL, n_jobs = NULL, query_tile = 0, device = NULL) {
+  .ml_model("RadiusNeighborsTransformer", c(list(mode = mode, radius = radius, algorithm = algorithm, leaf_size = leaf_size, metric = metric, p = p, metric_params = metric_params, n_jobs = n_jobs, query_tile = query_tile, device = device)[c(!missing(mode), !missing(radius), !missing(algorithm), !missing(leaf_size), !missing(metric), !missing(p), !missing(metric_params), !missing(n_jobs), !missing(query_tile), !missing(device))], .ml_extra("radius_neighbors_transformer", 0L, ...)))
+}
+
+# dummy_classifier: A classifier that ignores the features and predicts from the labels alone: a baseline that any real classifier must beat. (man/dummy_classifier.Rd)
+#' @details predict_proba(): When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
+#' @details predict_log_proba(): When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array.
+dummy_classifier <- function(..., strategy = "prior", random_state = NULL, constant = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("DummyClassifier", c(list(strategy = strategy, random_state = random_state, constant = constant, numeric_mode = numeric_mode, device = device)[c(!missing(strategy), !missing(random_state), !missing(constant), !missing(numeric_mode), !missing(device))], .ml_extra("dummy_classifier", 0L, ...)))
+}
+
+# dummy_regressor: A regressor that ignores the features and always predicts one value learned from the targets: a baseline that any real regressor must beat. (man/dummy_regressor.Rd)
+dummy_regressor <- function(..., strategy = "mean", constant = NULL, quantile = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("DummyRegressor", c(list(strategy = strategy, constant = constant, quantile = quantile, numeric_mode = numeric_mode, device = device)[c(!missing(strategy), !missing(constant), !missing(quantile), !missing(numeric_mode), !missing(device))], .ml_extra("dummy_regressor", 0L, ...)))
+}
+
+# bernoulli_rbm: Bernoulli restricted Boltzmann machine: binary hidden units learned from binary data, or data between 0 and 1, by persistent contrastive divergence. `transform` gives each row's hidden unit probabilities, features for another model. (man/bernoulli_rbm.Rd)
+bernoulli_rbm <- function(n_components = 256, ..., learning_rate = 0.1, batch_size = 10, n_iter = 10, verbose = 0, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("BernoulliRBM", c(list(n_components = n_components, learning_rate = learning_rate, batch_size = batch_size, n_iter = n_iter, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(learning_rate), !missing(batch_size), !missing(n_iter), !missing(verbose), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("bernoulli_rbm", 1L, ...)))
 }
 
 # linear: A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives. (man/linear.Rd)
@@ -8819,6 +8920,11 @@ get_submatrix <- function(.model, ...) UseMethod("get_submatrix")
 
 get_submatrix.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_submatrix", ...)
 
+#' gibbs of a model (the Python method `gibbs`)
+gibbs <- function(.model, ...) UseMethod("gibbs")
+
+gibbs.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "gibbs", ...)
+
 # ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes only
 
 `$.mojolearn_batch_feed` <- function(x, name) .ml_dollar(x, name, "call")
@@ -9020,6 +9126,26 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "sparse.csgraph.shortest_path" = list(arrays = c("csgraph"), outputs = c(dist_matrix = "data", predecessors = "data")),
   "sparse.csgraph.dijkstra" = list(arrays = c("csgraph"), outputs = c(dist_matrix = "data", predecessors = "data", sources = "data")),
   "sparse.csgraph.minimum_spanning_tree" = list(arrays = c("csgraph"), outputs = c(span_tree = "data")),
+  "datasets.make_blobs" = list(arrays = c(), outputs = c(X = "data", y = "data", centers = "data")),
+  "datasets.make_circles" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_moons" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_classification" = list(arrays = c(), outputs = c(X = "data", y = "data", feature_info = "data"), result_class = list(r_class = "mojolearn_bunch", parts = list(), when = "feature_info")),
+  "datasets.make_regression" = list(arrays = c(), outputs = c(X = "data", y = "data", coef = "data")),
+  "datasets.make_gaussian_quantiles" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_hastie_10_2" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_friedman1" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_friedman2" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_friedman3" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_s_curve" = list(arrays = c(), outputs = c(X = "data", t = "data")),
+  "datasets.make_swiss_roll" = list(arrays = c(), outputs = c(X = "data", t = "data")),
+  "datasets.make_low_rank_matrix" = list(arrays = c(), outputs = c(X = "data")),
+  "datasets.make_sparse_coded_signal" = list(arrays = c(), outputs = c(data = "data", dictionary = "data", code = "data")),
+  "datasets.make_sparse_uncorrelated" = list(arrays = c(), outputs = c(X = "data", y = "data")),
+  "datasets.make_spd_matrix" = list(arrays = c(), outputs = c(X = "data")),
+  "datasets.make_sparse_spd_matrix" = list(arrays = c(), outputs = c(precision = "data")),
+  "datasets.make_multilabel_classification" = list(arrays = c(), outputs = c(X = "data", Y = "data", p_c = "data", p_w_c = "data")),
+  "datasets.make_biclusters" = list(arrays = c(), outputs = c(X = "data", rows = "data", cols = "data"), texts = list("rows" = "bool", "cols" = "bool")),
+  "datasets.make_checkerboard" = list(arrays = c(), outputs = c(X = "data", rows = "data", cols = "data"), texts = list("rows" = "bool", "cols" = "bool")),
   "decomposition.randomized_svd" = list(arrays = c("M"), outputs = c(u = "data", s = "data", vt = "data")),
   "decomposition.sparse_encode" = list(arrays = c("init", "X", "dictionary"), outputs = c(code = "array")),
   "decomposition.dict_learning" = list(arrays = c("X", "dict_init", "code_init"), outputs = c(code = "data", dictionary = "data", errors = "data", n_iter = "data")),
@@ -9135,6 +9261,69 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "linalg.lu" = list(arrays = c("a"), outputs = c(p = "data", l = "data", u = "data")),
   "linalg.null_space" = list(arrays = c("A"), outputs = c(Q = "data")),
   "linalg.orth" = list(arrays = c("A"), outputs = c(Q = "data")),
+  "linalg.sqrtm" = list(arrays = c("A"), outputs = c(sqrtm = "data")),
+  "linalg.logm" = list(arrays = c("A"), outputs = c(logm = "data")),
+  "linalg.signm" = list(arrays = c("A"), outputs = c(signm = "data")),
+  "linalg.fractional_matrix_power" = list(arrays = c("A"), outputs = c(fractional_matrix_power = "data")),
+  "linalg.cosm" = list(arrays = c("A"), outputs = c(cosm = "data")),
+  "linalg.sinm" = list(arrays = c("A"), outputs = c(sinm = "data")),
+  "linalg.tanm" = list(arrays = c("A"), outputs = c(tanm = "data")),
+  "linalg.coshm" = list(arrays = c("A"), outputs = c(coshm = "data")),
+  "linalg.sinhm" = list(arrays = c("A"), outputs = c(sinhm = "data")),
+  "linalg.tanhm" = list(arrays = c("A"), outputs = c(tanhm = "data")),
+  "linalg.funm" = list(arrays = c("A"), outputs = c(funm = "data", errest = "data")),
+  "linalg.expm_frechet" = list(arrays = c("A", "E"), outputs = c(expm_A = "data", expm_frechet_AE = "data")),
+  "linalg.expm_cond" = list(arrays = c("A"), outputs = c(kappa = "data")),
+  "linalg.solve_sylvester" = list(arrays = c("a", "b", "q"), outputs = c(x = "data")),
+  "linalg.solve_continuous_lyapunov" = list(arrays = c("a", "q"), outputs = c(x = "data")),
+  "linalg.solve_discrete_lyapunov" = list(arrays = c("a", "q"), outputs = c(x = "data")),
+  "linalg.solve_continuous_are" = list(arrays = c("a", "b", "q", "r", "e", "s"), outputs = c(x = "data")),
+  "linalg.solve_discrete_are" = list(arrays = c("a", "b", "q", "r", "e", "s"), outputs = c(x = "data")),
+  "linalg.qz" = list(arrays = c("A", "B"), outputs = c(AA = "data", BB = "data", Q = "data", Z = "data")),
+  "linalg.ordqz" = list(arrays = c("A", "B"), outputs = c(AA = "data", BB = "data", alpha = "data", beta = "data", Q = "data", Z = "data")),
+  "linalg.rsf2csf" = list(arrays = c("T", "Z"), outputs = c(T = "data", Z = "data")),
+  "linalg.qr_multiply" = list(arrays = c("a", "c"), outputs = c(CQ = "data", R = "data")),
+  "linalg.rq" = list(arrays = c("a"), outputs = c(R = "data", Q = "data")),
+  "linalg.pinvh" = list(arrays = c("a"), outputs = c(B = "data", rank = "data")),
+  "linalg.subspace_angles" = list(arrays = c("A", "B"), outputs = c(theta = "data")),
+  "linalg.cossin" = list(arrays = c("X", "X12", "X21", "X22"), outputs = c(u = "data", cs = "data", vh = "data"), nested = c("u", "vh")),
+  "linalg.ldl" = list(arrays = c("A"), outputs = c(lu = "data", d = "data", perm = "data")),
+  "linalg.clarkson_woodruff_transform" = list(arrays = c("input_matrix"), outputs = c(sketch = "data")),
+  "linalg.eig_banded" = list(arrays = c("a_band"), outputs = c(w = "data", v = "data")),
+  "linalg.eigvals_banded" = list(arrays = c("a_band"), outputs = c(w = "data")),
+  "linalg.matmul_toeplitz" = list(arrays = c("c", "r", "x"), outputs = c(y = "data")),
+  "linalg.solve_circulant" = list(arrays = c("c", "b"), outputs = c(x = "data")),
+  "linalg.solve_banded" = list(arrays = c("ab", "b"), outputs = c(x = "data")),
+  "linalg.solveh_banded" = list(arrays = c("ab", "b"), outputs = c(x = "data")),
+  "linalg.cholesky_banded" = list(arrays = c("ab"), outputs = c(c = "data")),
+  "linalg.cho_solve_banded" = list(arrays = c("cb", "b"), outputs = c(x = "data")),
+  "linalg.solve_toeplitz" = list(arrays = c("c", "r", "b"), outputs = c(x = "data")),
+  "linalg.qr_update" = list(arrays = c("Q", "R", "u", "v"), outputs = c(Q1 = "data", R1 = "data")),
+  "linalg.qr_insert" = list(arrays = c("Q", "R", "u"), outputs = c(Q1 = "data", R1 = "data")),
+  "linalg.qr_delete" = list(arrays = c("Q", "R"), outputs = c(Q1 = "data", R1 = "data")),
+  "linalg.cdf2rdf" = list(arrays = c("w", "v"), outputs = c(wr = "data", vr = "data")),
+  "linalg.diagsvd" = list(arrays = c("s"), outputs = c(S = "data")),
+  "linalg.block_diag" = list(arrays = c("arrs"), outputs = c(D = "data"), lists = c("arrs")),
+  "linalg.circulant" = list(arrays = c("c"), outputs = c(A = "data")),
+  "linalg.companion" = list(arrays = c("a"), outputs = c(c = "data")),
+  "linalg.convolution_matrix" = list(arrays = c("a"), outputs = c(A = "data")),
+  "linalg.dft" = list(arrays = c(), outputs = c(m = "data")),
+  "linalg.fiedler" = list(arrays = c("a"), outputs = c(F = "data")),
+  "linalg.fiedler_companion" = list(arrays = c("a"), outputs = c(c = "data")),
+  "linalg.hadamard" = list(arrays = c(), outputs = c(H = "data")),
+  "linalg.hankel" = list(arrays = c("c", "r"), outputs = c(A = "data")),
+  "linalg.helmert" = list(arrays = c(), outputs = c(M = "data")),
+  "linalg.hilbert" = list(arrays = c(), outputs = c(h = "data")),
+  "linalg.invhilbert" = list(arrays = c(), outputs = c(invh = "data")),
+  "linalg.leslie" = list(arrays = c("f", "s"), outputs = c(L = "data")),
+  "linalg.pascal" = list(arrays = c(), outputs = c(p = "data")),
+  "linalg.invpascal" = list(arrays = c(), outputs = c(p = "data")),
+  "linalg.toeplitz" = list(arrays = c("c", "r"), outputs = c(A = "data")),
+  "linalg.tri" = list(arrays = c(), outputs = c(tri = "data")),
+  "linalg.bandwidth" = list(arrays = c("a"), outputs = c(lower = "data", upper = "data")),
+  "linalg.issymmetric" = list(arrays = c("a"), outputs = c(symmetric = "data"), texts = list("symmetric" = "bool")),
+  "linalg.ishermitian" = list(arrays = c("a"), outputs = c(hermitian = "data"), texts = list("hermitian" = "bool")),
+  "linalg.khatri_rao" = list(arrays = c("a", "b"), outputs = c(c = "data")),
   "linear_model.ridge_regression" = list(arrays = c("X", "y", "sample_weight"), outputs = c(coef = "data", n_iter = "data", intercept = "data")),
   "linear_model.lars_path" = list(arrays = c("X", "y"), outputs = c(alphas = "data", active = "data", coefs = "data", n_iter = "data")),
   "linear_model.lars_path_gram" = list(arrays = c("Xy", "Gram"), outputs = c(alphas = "data", active = "data", coefs = "data", n_iter = "data")),
@@ -9555,10 +9744,72 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.i0" = list(arrays = c("x"), outputs = c(result = "data")),
   "special.zeta" = list(arrays = c("x", "q"), outputs = c(result = "data")),
   "special.polygamma" = list(arrays = c("n", "x"), outputs = c(result = "data")),
+  "special.gamma" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.loggamma" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.rgamma" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.gammasgn" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.beta" = list(arrays = c("a", "b"), outputs = c(result = "data")),
+  "special.betaln" = list(arrays = c("a", "b"), outputs = c(result = "data")),
+  "special.poch" = list(arrays = c("z", "m"), outputs = c(result = "data")),
+  "special.multigammaln" = list(arrays = c("a", "d"), outputs = c(result = "data")),
+  "special.binom" = list(arrays = c("x", "y"), outputs = c(result = "data")),
+  "special.comb" = list(arrays = c("N", "k"), outputs = c(result = "data")),
+  "special.perm" = list(arrays = c("N", "k"), outputs = c(result = "data")),
+  "special.factorial" = list(arrays = c("n"), outputs = c(result = "data")),
+  "special.factorial2" = list(arrays = c("n"), outputs = c(result = "data")),
+  "special.factorialk" = list(arrays = c("n", "k"), outputs = c(result = "data")),
+  "special.erfinv" = list(arrays = c("y"), outputs = c(result = "data")),
+  "special.erfcinv" = list(arrays = c("y"), outputs = c(result = "data")),
+  "special.erfcx" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.erfi" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.dawsn" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.wofz" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.voigt_profile" = list(arrays = c("x", "sigma", "gamma"), outputs = c(result = "data")),
+  "special.fresnel" = list(arrays = c("z"), outputs = c(S = "data", C = "data")),
+  "special.kl_div" = list(arrays = c("x", "y"), outputs = c(result = "data")),
+  "special.huber" = list(arrays = c("delta", "r"), outputs = c(result = "data")),
+  "special.pseudo_huber" = list(arrays = c("delta", "r"), outputs = c(result = "data")),
+  "special.cbrt" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.exp2" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.exp10" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.cosm1" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.powm1" = list(arrays = c("x", "y"), outputs = c(result = "data")),
+  "special.sinc" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.exprel" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.sindg" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.cosdg" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.tandg" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.cotdg" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.radian" = list(arrays = c("d", "m", "s"), outputs = c(result = "data")),
+  "special.agm" = list(arrays = c("a", "b"), outputs = c(result = "data")),
+  "special.expi" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.exp1" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.expn" = list(arrays = c("n", "x"), outputs = c(result = "data")),
+  "special.shichi" = list(arrays = c("x"), outputs = c(si = "data", ci = "data")),
+  "special.sici" = list(arrays = c("x"), outputs = c(si = "data", ci = "data")),
+  "special.spence" = list(arrays = c("z"), outputs = c(result = "data")),
+  "special.jv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.jve" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.jn" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.yv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.yve" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.yn" = list(arrays = c("n", "x"), outputs = c(result = "data")),
+  "special.iv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.ive" = list(arrays = c("v", "z"), outputs = c(result = "data")),
   "special.kv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
   "special.kve" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.kn" = list(arrays = c("n", "x"), outputs = c(result = "data")),
+  "special.j0" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.j1" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.y0" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.y1" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.i0e" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.i1" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.i1e" = list(arrays = c("x"), outputs = c(result = "data")),
   "special.k0" = list(arrays = c("x"), outputs = c(result = "data")),
   "special.k1" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.k0e" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.k1e" = list(arrays = c("x"), outputs = c(result = "data")),
   "special.logsumexp" = list(arrays = c("a", "b"), outputs = c(res = "data", sgn = "data")),
   "special.softmax" = list(arrays = c("x"), outputs = c(s = "data")),
   "special.log_softmax" = list(arrays = c("x"), outputs = c(s = "data")),
@@ -9619,6 +9870,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.beta.isf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.pdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.logpdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.beta.fit" = list(arrays = c("data"), outputs = c(a = "data", b = "data", loc = "data", scale = "data")),
+  "stats.beta.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.beta.mean" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.var" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.std" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
@@ -9639,6 +9892,46 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.binom.var" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
   "stats.binom.std" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
   "stats.binom.stats" = list(arrays = c("n", "p", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.cauchy.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.cauchy.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.cauchy.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.cauchy.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.cauchy.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.cauchy.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.cauchy.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.chi.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.logcdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.logsf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.ppf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.mean" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.var" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.std" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.median" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.support" = list(arrays = c("df", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.chi.interval" = list(arrays = c("confidence", "df", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.chi.stats" = list(arrays = c("df", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.chi.moment" = list(arrays = c("order", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.entropy" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.expect" = list(arrays = c("df", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.chi.rvs" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.logcdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
@@ -9647,6 +9940,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.chi2.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi2.fit" = list(arrays = c("data"), outputs = c(df = "data", loc = "data", scale = "data")),
+  "stats.chi2.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.chi2.mean" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.var" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.std" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
@@ -9658,6 +9953,71 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.chi2.entropy" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.expect" = list(arrays = c("df", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.chi2.rvs" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.chi.fit" = list(arrays = c("data"), outputs = c(df = "data", loc = "data", scale = "data")),
+  "stats.chi.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.expon.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.expon.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.expon.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.expon.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.expon.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.expon.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.expon.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.exponpow.pdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.logpdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.cdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.logcdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.sf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.logsf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.ppf" = list(arrays = c("q", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.isf" = list(arrays = c("q", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.mean" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.var" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.std" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.median" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.support" = list(arrays = c("b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.exponpow.interval" = list(arrays = c("confidence", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.exponpow.stats" = list(arrays = c("b", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.exponpow.moment" = list(arrays = c("order", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.entropy" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.expect" = list(arrays = c("b", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.exponpow.rvs" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponpow.fit" = list(arrays = c("data"), outputs = c(b = "data", loc = "data", scale = "data")),
+  "stats.exponpow.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.exponweib.pdf" = list(arrays = c("x", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.logpdf" = list(arrays = c("x", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.cdf" = list(arrays = c("x", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.logcdf" = list(arrays = c("x", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.sf" = list(arrays = c("x", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.logsf" = list(arrays = c("x", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.ppf" = list(arrays = c("q", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.isf" = list(arrays = c("q", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.mean" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.var" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.std" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.median" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.support" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.exponweib.interval" = list(arrays = c("confidence", "a", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.exponweib.stats" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.exponweib.moment" = list(arrays = c("order", "a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.entropy" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.expect" = list(arrays = c("a", "c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.exponweib.rvs" = list(arrays = c("a", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.exponweib.fit" = list(arrays = c("data"), outputs = c(a = "data", c = "data", loc = "data", scale = "data")),
+  "stats.exponweib.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.f.cdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.sf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.logcdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
@@ -9666,6 +10026,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.f.isf" = list(arrays = c("q", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.pdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.logpdf" = list(arrays = c("x", "dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.f.fit" = list(arrays = c("data"), outputs = c(dfn = "data", dfd = "data", loc = "data", scale = "data")),
+  "stats.f.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.f.mean" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.var" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.std" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
@@ -9677,6 +10039,27 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.f.entropy" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
   "stats.f.expect" = list(arrays = c("dfn", "dfd", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.f.rvs" = list(arrays = c("dfn", "dfd", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.fisk.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.fisk.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.fisk.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.fisk.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.fisk.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.fisk.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.gamma.cdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.sf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.logcdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
@@ -9685,6 +10068,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.gamma.isf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.pdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.logpdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gamma.fit" = list(arrays = c("data"), outputs = c(a = "data", loc = "data", scale = "data")),
+  "stats.gamma.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.gamma.mean" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.var" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.std" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
@@ -9696,6 +10081,48 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.gamma.entropy" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.expect" = list(arrays = c("a", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.gamma.rvs" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.genextreme.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.genextreme.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.genextreme.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.genextreme.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genextreme.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.genextreme.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.genpareto.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.genpareto.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.genpareto.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.genpareto.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.genpareto.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.genpareto.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.genpareto.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.geom.pmf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
   "stats.geom.logpmf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
   "stats.geom.cdf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
@@ -9705,6 +10132,111 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.geom.var" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
   "stats.geom.std" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
   "stats.geom.stats" = list(arrays = c("p", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.gompertz.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gompertz.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gompertz.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.gompertz.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.gompertz.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gompertz.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.gompertz.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.gumbel_l.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gumbel_l.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gumbel_l.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.gumbel_l.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.gumbel_l.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_l.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.gumbel_l.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.gumbel_r.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gumbel_r.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.gumbel_r.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.gumbel_r.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.gumbel_r.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.gumbel_r.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.gumbel_r.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.halfcauchy.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.halfcauchy.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.halfcauchy.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.halfcauchy.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.halfcauchy.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfcauchy.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.halfcauchy.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.halfnorm.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.halfnorm.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.halfnorm.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.halfnorm.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.halfnorm.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.halfnorm.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.halfnorm.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.hypergeom.pmf" = list(arrays = c("k", "M", "n", "N", "loc"), outputs = c(result = "data")),
   "stats.hypergeom.logpmf" = list(arrays = c("k", "M", "n", "N", "loc"), outputs = c(result = "data")),
   "stats.hypergeom.cdf" = list(arrays = c("k", "M", "n", "N", "loc"), outputs = c(result = "data")),
@@ -9714,6 +10246,216 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.hypergeom.var" = list(arrays = c("M", "n", "N", "loc"), outputs = c(result = "data")),
   "stats.hypergeom.std" = list(arrays = c("M", "n", "N", "loc"), outputs = c(result = "data")),
   "stats.hypergeom.stats" = list(arrays = c("M", "n", "N", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.invgamma.pdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.logpdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.cdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.logcdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.sf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.logsf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.ppf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.isf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.mean" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.var" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.std" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.median" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.support" = list(arrays = c("a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.invgamma.interval" = list(arrays = c("confidence", "a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.invgamma.stats" = list(arrays = c("a", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.invgamma.moment" = list(arrays = c("order", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.entropy" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.expect" = list(arrays = c("a", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.invgamma.rvs" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgamma.fit" = list(arrays = c("data"), outputs = c(a = "data", loc = "data", scale = "data")),
+  "stats.invgamma.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.invgauss.pdf" = list(arrays = c("x", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.logpdf" = list(arrays = c("x", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.cdf" = list(arrays = c("x", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.logcdf" = list(arrays = c("x", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.sf" = list(arrays = c("x", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.logsf" = list(arrays = c("x", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.ppf" = list(arrays = c("q", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.isf" = list(arrays = c("q", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.mean" = list(arrays = c("mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.var" = list(arrays = c("mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.std" = list(arrays = c("mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.median" = list(arrays = c("mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.support" = list(arrays = c("mu", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.invgauss.interval" = list(arrays = c("confidence", "mu", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.invgauss.stats" = list(arrays = c("mu", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.invgauss.moment" = list(arrays = c("order", "mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.entropy" = list(arrays = c("mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.expect" = list(arrays = c("mu", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.invgauss.rvs" = list(arrays = c("mu", "loc", "scale"), outputs = c(result = "data")),
+  "stats.invgauss.fit" = list(arrays = c("data"), outputs = c(mu = "data", loc = "data", scale = "data")),
+  "stats.invgauss.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.johnsonsb.pdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.logpdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.cdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.logcdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.sf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.logsf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.ppf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.isf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.mean" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.var" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.std" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.median" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.support" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.johnsonsb.interval" = list(arrays = c("confidence", "a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.johnsonsb.stats" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.johnsonsb.moment" = list(arrays = c("order", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.entropy" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.expect" = list(arrays = c("a", "b", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.johnsonsb.rvs" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsb.fit" = list(arrays = c("data"), outputs = c(a = "data", b = "data", loc = "data", scale = "data")),
+  "stats.johnsonsb.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.johnsonsu.pdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.logpdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.cdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.logcdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.sf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.logsf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.ppf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.isf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.mean" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.var" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.std" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.median" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.support" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.johnsonsu.interval" = list(arrays = c("confidence", "a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.johnsonsu.stats" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.johnsonsu.moment" = list(arrays = c("order", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.entropy" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.expect" = list(arrays = c("a", "b", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.johnsonsu.rvs" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.johnsonsu.fit" = list(arrays = c("data"), outputs = c(a = "data", b = "data", loc = "data", scale = "data")),
+  "stats.johnsonsu.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.laplace.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.laplace.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.laplace.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.laplace.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.laplace.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.laplace.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.laplace.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.loggamma.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.loggamma.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.loggamma.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.loggamma.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.loggamma.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loggamma.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.loggamma.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.logistic.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.logistic.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.logistic.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.logistic.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.logistic.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.logistic.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.logistic.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.loglaplace.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.loglaplace.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.loglaplace.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.loglaplace.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.loglaplace.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.loglaplace.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.loglaplace.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.lognorm.pdf" = list(arrays = c("x", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.logpdf" = list(arrays = c("x", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.cdf" = list(arrays = c("x", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.logcdf" = list(arrays = c("x", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.sf" = list(arrays = c("x", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.logsf" = list(arrays = c("x", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.ppf" = list(arrays = c("q", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.isf" = list(arrays = c("q", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.mean" = list(arrays = c("s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.var" = list(arrays = c("s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.std" = list(arrays = c("s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.median" = list(arrays = c("s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.support" = list(arrays = c("s", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.lognorm.interval" = list(arrays = c("confidence", "s", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.lognorm.stats" = list(arrays = c("s", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.lognorm.moment" = list(arrays = c("order", "s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.entropy" = list(arrays = c("s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.expect" = list(arrays = c("s", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.lognorm.rvs" = list(arrays = c("s", "loc", "scale"), outputs = c(result = "data")),
+  "stats.lognorm.fit" = list(arrays = c("data"), outputs = c(s = "data", loc = "data", scale = "data")),
+  "stats.lognorm.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.maxwell.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.maxwell.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.maxwell.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.maxwell.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.maxwell.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.maxwell.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.maxwell.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.nbinom.pmf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
   "stats.nbinom.logpmf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
   "stats.nbinom.cdf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
@@ -9723,6 +10465,69 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.nbinom.var" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
   "stats.nbinom.std" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
   "stats.nbinom.stats" = list(arrays = c("n", "p", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.ncf.pdf" = list(arrays = c("x", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.logpdf" = list(arrays = c("x", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.cdf" = list(arrays = c("x", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.logcdf" = list(arrays = c("x", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.sf" = list(arrays = c("x", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.logsf" = list(arrays = c("x", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.ppf" = list(arrays = c("q", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.isf" = list(arrays = c("q", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.mean" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.var" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.std" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.median" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.support" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.ncf.interval" = list(arrays = c("confidence", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.ncf.stats" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.ncf.moment" = list(arrays = c("order", "dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.entropy" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.expect" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.ncf.rvs" = list(arrays = c("dfn", "dfd", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncf.fit" = list(arrays = c("data"), outputs = c(dfn = "data", dfd = "data", nc = "data", loc = "data", scale = "data")),
+  "stats.ncf.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.nct.pdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.logpdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.cdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.logcdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.sf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.logsf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.ppf" = list(arrays = c("q", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.isf" = list(arrays = c("q", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.mean" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.var" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.std" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.median" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.support" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.nct.interval" = list(arrays = c("confidence", "df", "nc", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.nct.stats" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.nct.moment" = list(arrays = c("order", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.entropy" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.expect" = list(arrays = c("df", "nc", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.nct.rvs" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.nct.fit" = list(arrays = c("data"), outputs = c(df = "data", nc = "data", loc = "data", scale = "data")),
+  "stats.nct.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.ncx2.pdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.logpdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.cdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.logcdf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.sf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.logsf" = list(arrays = c("x", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.ppf" = list(arrays = c("q", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.isf" = list(arrays = c("q", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.mean" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.var" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.std" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.median" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.support" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.ncx2.interval" = list(arrays = c("confidence", "df", "nc", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.ncx2.stats" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.ncx2.moment" = list(arrays = c("order", "df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.entropy" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.expect" = list(arrays = c("df", "nc", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.ncx2.rvs" = list(arrays = c("df", "nc", "loc", "scale"), outputs = c(result = "data")),
+  "stats.ncx2.fit" = list(arrays = c("data"), outputs = c(df = "data", nc = "data", loc = "data", scale = "data")),
+  "stats.ncx2.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.norm.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
@@ -9731,6 +10536,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.norm.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.norm.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.norm.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.norm.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
   "stats.norm.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
   "stats.norm.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
@@ -9742,6 +10549,27 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.norm.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
   "stats.norm.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.norm.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.pdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.logpdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.cdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.logcdf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.sf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.logsf" = list(arrays = c("x", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.ppf" = list(arrays = c("q", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.isf" = list(arrays = c("q", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.mean" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.var" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.std" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.median" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.support" = list(arrays = c("b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.pareto.interval" = list(arrays = c("confidence", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.pareto.stats" = list(arrays = c("b", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.pareto.moment" = list(arrays = c("order", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.entropy" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.expect" = list(arrays = c("b", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.pareto.rvs" = list(arrays = c("b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.pareto.fit" = list(arrays = c("data"), outputs = c(b = "data", loc = "data", scale = "data")),
+  "stats.pareto.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.poisson.pmf" = list(arrays = c("k", "mu", "loc"), outputs = c(result = "data")),
   "stats.poisson.logpmf" = list(arrays = c("k", "mu", "loc"), outputs = c(result = "data")),
   "stats.poisson.cdf" = list(arrays = c("k", "mu", "loc"), outputs = c(result = "data")),
@@ -9751,6 +10579,27 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.poisson.var" = list(arrays = c("mu", "loc"), outputs = c(result = "data")),
   "stats.poisson.std" = list(arrays = c("mu", "loc"), outputs = c(result = "data")),
   "stats.poisson.stats" = list(arrays = c("mu", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.powerlaw.pdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.logpdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.cdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.logcdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.sf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.logsf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.ppf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.isf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.mean" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.var" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.std" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.median" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.support" = list(arrays = c("a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.powerlaw.interval" = list(arrays = c("confidence", "a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.powerlaw.stats" = list(arrays = c("a", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.powerlaw.moment" = list(arrays = c("order", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.entropy" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.expect" = list(arrays = c("a", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.powerlaw.rvs" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.powerlaw.fit" = list(arrays = c("data"), outputs = c(a = "data", loc = "data", scale = "data")),
+  "stats.powerlaw.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.randint.pmf" = list(arrays = c("k", "low", "high", "loc"), outputs = c(result = "data")),
   "stats.randint.logpmf" = list(arrays = c("k", "low", "high", "loc"), outputs = c(result = "data")),
   "stats.randint.cdf" = list(arrays = c("k", "low", "high", "loc"), outputs = c(result = "data")),
@@ -9760,8 +10609,50 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.randint.var" = list(arrays = c("low", "high", "loc"), outputs = c(result = "data")),
   "stats.randint.std" = list(arrays = c("low", "high", "loc"), outputs = c(result = "data")),
   "stats.randint.stats" = list(arrays = c("low", "high", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.rayleigh.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.rayleigh.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.rayleigh.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.rayleigh.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.rayleigh.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.rayleigh.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.rayleigh.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.bootstrap" = list(arrays = c("data", "bootstrap_result"), outputs = c(confidence_interval = "array", bootstrap_distribution = "data", standard_error = "scalar", point_estimate = "scalar", sorted_distribution = "data", order_low = "scalar", order_high = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_bootstrap_result", parts = list())),
   "stats.permutation_test" = list(arrays = c("data"), outputs = c(statistic = "scalar", pvalue = "scalar", null_distribution = "data", count_less = "scalar", count_greater = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
+  "stats.skewnorm.pdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.logpdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.cdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.logcdf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.sf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.logsf" = list(arrays = c("x", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.ppf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.isf" = list(arrays = c("q", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.mean" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.var" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.std" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.median" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.support" = list(arrays = c("a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.skewnorm.interval" = list(arrays = c("confidence", "a", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.skewnorm.stats" = list(arrays = c("a", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.skewnorm.moment" = list(arrays = c("order", "a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.entropy" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.expect" = list(arrays = c("a", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.skewnorm.rvs" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.skewnorm.fit" = list(arrays = c("data"), outputs = c(a = "data", loc = "data", scale = "data")),
+  "stats.skewnorm.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.t.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.logcdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
@@ -9770,6 +10661,8 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.t.isf" = list(arrays = c("q", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.pdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.logpdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.t.fit" = list(arrays = c("data"), outputs = c(df = "data", loc = "data", scale = "data")),
+  "stats.t.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "stats.t.mean" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.var" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.std" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
@@ -9798,6 +10691,132 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.boschloo_exact" = list(arrays = c("table"), outputs = c(statistic = "data", pvalue = "data")),
   "stats.binomtest" = list(arrays = c("k", "n", "p"), outputs = c(statistic = "data", pvalue = "data", k = "data", n = "data")),
   "stats.binomtest_proportion_ci" = list(arrays = c("k", "n"), outputs = c(low = "data", high = "data")),
+  "stats.triang.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.triang.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.triang.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.triang.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.triang.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.triang.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.triang.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.truncnorm.pdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.logpdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.cdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.logcdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.sf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.logsf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.ppf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.isf" = list(arrays = c("q", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.mean" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.var" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.std" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.median" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.support" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.truncnorm.interval" = list(arrays = c("confidence", "a", "b", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.truncnorm.stats" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.truncnorm.moment" = list(arrays = c("order", "a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.entropy" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.expect" = list(arrays = c("a", "b", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.truncnorm.rvs" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.truncnorm.fit" = list(arrays = c("data"), outputs = c(a = "data", b = "data", loc = "data", scale = "data")),
+  "stats.truncnorm.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.uniform.pdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.logpdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.logsf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.ppf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.isf" = list(arrays = c("q", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.mean" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.var" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.std" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.median" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.support" = list(arrays = c("loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.uniform.interval" = list(arrays = c("confidence", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.uniform.stats" = list(arrays = c("loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.uniform.moment" = list(arrays = c("order", "loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.uniform.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.uniform.fit" = list(arrays = c("data"), outputs = c(loc = "data", scale = "data")),
+  "stats.uniform.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.vonmises.pdf" = list(arrays = c("x", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.logpdf" = list(arrays = c("x", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.cdf" = list(arrays = c("x", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.logcdf" = list(arrays = c("x", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.sf" = list(arrays = c("x", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.logsf" = list(arrays = c("x", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.ppf" = list(arrays = c("q", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.isf" = list(arrays = c("q", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.mean" = list(arrays = c("kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.var" = list(arrays = c("kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.std" = list(arrays = c("kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.median" = list(arrays = c("kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.support" = list(arrays = c("kappa", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.vonmises.interval" = list(arrays = c("confidence", "kappa", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.vonmises.stats" = list(arrays = c("kappa", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.vonmises.moment" = list(arrays = c("order", "kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.entropy" = list(arrays = c("kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.expect" = list(arrays = c("kappa", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.vonmises.rvs" = list(arrays = c("kappa", "loc", "scale"), outputs = c(result = "data")),
+  "stats.vonmises.fit" = list(arrays = c("data"), outputs = c(kappa = "data", loc = "data", scale = "data")),
+  "stats.vonmises.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.weibull_max.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.weibull_max.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.weibull_max.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.weibull_max.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.weibull_max.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_max.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.weibull_max.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
+  "stats.weibull_min.pdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.logpdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.cdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.logcdf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.sf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.logsf" = list(arrays = c("x", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.ppf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.isf" = list(arrays = c("q", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.mean" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.var" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.std" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.median" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.support" = list(arrays = c("c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.weibull_min.interval" = list(arrays = c("confidence", "c", "loc", "scale"), outputs = c(low = "data", high = "data")),
+  "stats.weibull_min.stats" = list(arrays = c("c", "loc", "scale"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.weibull_min.moment" = list(arrays = c("order", "c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.entropy" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.expect" = list(arrays = c("c", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
+  "stats.weibull_min.rvs" = list(arrays = c("c", "loc", "scale"), outputs = c(result = "data")),
+  "stats.weibull_min.fit" = list(arrays = c("data"), outputs = c(c = "data", loc = "data", scale = "data")),
+  "stats.weibull_min.nnlf" = list(arrays = c("theta", "x"), outputs = c(result = "data")),
   "logrank_test" = list(arrays = c("durations_A", "durations_B", "event_observed_A", "event_observed_B", "weights_A", "weights_B"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "multivariate_logrank_test" = list(arrays = c("event_durations", "groups", "event_observed", "weights"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "concordance_index" = list(arrays = c("event_times", "predicted_scores", "event_observed"), outputs = c(cindex = "scalar")),
@@ -9843,6 +10862,7 @@ conformal <- new.env(parent = emptyenv())
 covariance <- new.env(parent = emptyenv())
 cross_vendor <- new.env(parent = emptyenv())
 sparse_csgraph <- new.env(parent = emptyenv())
+datasets <- new.env(parent = emptyenv())
 decomposition <- new.env(parent = emptyenv())
 diagnostics <- new.env(parent = emptyenv())
 ensemble <- new.env(parent = emptyenv())
@@ -9898,16 +10918,52 @@ stats <- new.env(parent = emptyenv())
 stats_bernoulli <- new.env(parent = emptyenv())
 stats_beta <- new.env(parent = emptyenv())
 stats_binom <- new.env(parent = emptyenv())
+stats_cauchy <- new.env(parent = emptyenv())
+stats_chi <- new.env(parent = emptyenv())
 stats_chi2 <- new.env(parent = emptyenv())
+stats_expon <- new.env(parent = emptyenv())
+stats_exponpow <- new.env(parent = emptyenv())
+stats_exponweib <- new.env(parent = emptyenv())
 stats_f <- new.env(parent = emptyenv())
+stats_fisk <- new.env(parent = emptyenv())
 stats_gamma <- new.env(parent = emptyenv())
+stats_genextreme <- new.env(parent = emptyenv())
+stats_genpareto <- new.env(parent = emptyenv())
 stats_geom <- new.env(parent = emptyenv())
+stats_gompertz <- new.env(parent = emptyenv())
+stats_gumbel_l <- new.env(parent = emptyenv())
+stats_gumbel_r <- new.env(parent = emptyenv())
+stats_halfcauchy <- new.env(parent = emptyenv())
+stats_halfnorm <- new.env(parent = emptyenv())
 stats_hypergeom <- new.env(parent = emptyenv())
+stats_invgamma <- new.env(parent = emptyenv())
+stats_invgauss <- new.env(parent = emptyenv())
+stats_johnsonsb <- new.env(parent = emptyenv())
+stats_johnsonsu <- new.env(parent = emptyenv())
+stats_laplace <- new.env(parent = emptyenv())
+stats_loggamma <- new.env(parent = emptyenv())
+stats_logistic <- new.env(parent = emptyenv())
+stats_loglaplace <- new.env(parent = emptyenv())
+stats_lognorm <- new.env(parent = emptyenv())
+stats_maxwell <- new.env(parent = emptyenv())
 stats_nbinom <- new.env(parent = emptyenv())
+stats_ncf <- new.env(parent = emptyenv())
+stats_nct <- new.env(parent = emptyenv())
+stats_ncx2 <- new.env(parent = emptyenv())
 stats_norm <- new.env(parent = emptyenv())
+stats_pareto <- new.env(parent = emptyenv())
 stats_poisson <- new.env(parent = emptyenv())
+stats_powerlaw <- new.env(parent = emptyenv())
 stats_randint <- new.env(parent = emptyenv())
+stats_rayleigh <- new.env(parent = emptyenv())
+stats_skewnorm <- new.env(parent = emptyenv())
 stats_t <- new.env(parent = emptyenv())
+stats_triang <- new.env(parent = emptyenv())
+stats_truncnorm <- new.env(parent = emptyenv())
+stats_uniform <- new.env(parent = emptyenv())
+stats_vonmises <- new.env(parent = emptyenv())
+stats_weibull_max <- new.env(parent = emptyenv())
+stats_weibull_min <- new.env(parent = emptyenv())
 svm <- new.env(parent = emptyenv())
 utils_graph <- new.env(parent = emptyenv())
 utils <- new.env(parent = emptyenv())
@@ -10261,6 +11317,66 @@ sparse_csgraph$dijkstra <- function(csgraph, directed = TRUE, indices = NULL, re
 # The minimum spanning tree (a forest for a disconnected graph) of an undirected graph, as scipy.sparse.csgraph.minimum_spanning_tree: an edge weighs the smaller nonzero of csgraph[i, j] and csgraph[j, i]; a zero, infinite or NaN entry is no edge. Each tree edge is stored once at (lower node, higher node) of a CSR matrix; ties go by (weight, lower node, higher node), so every device returns the same tree.
 sparse_csgraph$minimum_spanning_tree <- function(csgraph, overwrite = FALSE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("sparse.csgraph.minimum_spanning_tree", list(csgraph = csgraph), list(overwrite = overwrite, numeric_mode = numeric_mode, device = device)[c(!missing(overwrite), !missing(numeric_mode), !missing(device))], list(...))
 
+# Isotropic normal blobs for clustering, as sklearn.datasets.make_blobs. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 number of each sample's blob, and with return_centers=True also the centers (n_centers, n_features). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_blobs(n_samples=300, centers=4, random_state=0). Raises ValueError, in scikit-learn's words, when n_samples, centers and cluster_std disagree on the number of blobs.
+datasets$make_blobs <- function(n_samples = 100, n_features = 2, ..., centers = NULL, cluster_std = 1.0, center_box = c(-10.0, 10.0), shuffle = TRUE, random_state = NULL, return_centers = FALSE, device = NULL) .ml_function_call("datasets.make_blobs", list(), list(n_samples = n_samples, n_features = n_features, centers = centers, cluster_std = cluster_std, center_box = center_box, shuffle = shuffle, random_state = random_state, return_centers = return_centers, device = device)[c(!missing(n_samples), !missing(n_features), !missing(centers), !missing(cluster_std), !missing(center_box), !missing(shuffle), !missing(random_state), !missing(return_centers), !missing(device))], list(...))
+
+# A large circle holding a smaller one, in two dimensions, as sklearn.datasets.make_circles. Returns (X, y): X float32 of shape (n_samples, 2) with the outer circle of radius 1 and the inner one of radius factor, their points evenly spaced, and y int64, 0 outside and 1 inside. The shuffle and the noise are drawn from Mojolearn's own random stream, not NumPy's. Example: X, y = make_circles(n_samples=100, factor=0.5, noise=0.05).
+datasets$make_circles <- function(n_samples = 100, ..., shuffle = TRUE, noise = NULL, random_state = NULL, factor = 0.8, device = NULL) .ml_function_call("datasets.make_circles", list(), list(n_samples = n_samples, shuffle = shuffle, noise = noise, random_state = random_state, factor = factor, device = device)[c(!missing(n_samples), !missing(shuffle), !missing(noise), !missing(random_state), !missing(factor), !missing(device))], list(...))
+
+# Two interleaving half circles, as sklearn.datasets.make_moons. Returns (X, y): X float32 of shape (n_samples, 2), y int64, 0 for the upper half circle and 1 for the lower one. The shuffle and the noise are drawn from Mojolearn's own random stream, not NumPy's. Example: X, y = make_moons(n_samples=200, noise=0.1).
+datasets$make_moons <- function(n_samples = 100, ..., shuffle = TRUE, noise = NULL, random_state = NULL, device = NULL) .ml_function_call("datasets.make_moons", list(), list(n_samples = n_samples, shuffle = shuffle, noise = noise, random_state = random_state, device = device)[c(!missing(n_samples), !missing(shuffle), !missing(noise), !missing(random_state), !missing(device))], list(...))
+
+# A random classification problem, as sklearn.datasets.make_classification: clusters of normal points around the vertices of a cube of side 2 class_sep, each stretched by its own random matrix, with redundant features (random combinations of the informative ones), repeated features and useless ones. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 class of each sample. return_X_y=False returns a Bunch with X, y and feature_info, what each column of X is ('informative', 'redundant', 'repeated' or 'random'). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_classification(n_samples=1000, n_informative=5, random_state=0). Raises ValueError when the feature counts exceed n_features, or when 2 ** n_informative is below the number of clusters.
+datasets$make_classification <- function(n_samples = 100, n_features = 20, ..., n_informative = 2, n_redundant = 2, n_repeated = 0, n_classes = 2, n_clusters_per_class = 2, weights = NULL, flip_y = 0.01, class_sep = 1.0, hypercube = TRUE, shift = 0.0, scale = 1.0, shuffle = TRUE, random_state = NULL, return_X_y = TRUE, device = NULL) .ml_function_call("datasets.make_classification", list(), list(n_samples = n_samples, n_features = n_features, n_informative = n_informative, n_redundant = n_redundant, n_repeated = n_repeated, n_classes = n_classes, n_clusters_per_class = n_clusters_per_class, weights = weights, flip_y = flip_y, class_sep = class_sep, hypercube = hypercube, shift = shift, scale = scale, shuffle = shuffle, random_state = random_state, return_X_y = return_X_y, device = device)[c(!missing(n_samples), !missing(n_features), !missing(n_informative), !missing(n_redundant), !missing(n_repeated), !missing(n_classes), !missing(n_clusters_per_class), !missing(weights), !missing(flip_y), !missing(class_sep), !missing(hypercube), !missing(shift), !missing(scale), !missing(shuffle), !missing(random_state), !missing(return_X_y), !missing(device))], list(...))
+
+# A random linear regression problem, as sklearn.datasets.make_regression: X standard normal (or of low rank with effective_rank), y = X w + bias + noise with w nonzero, uniform on [0, 100), for n_informative features. Returns (X, y), float32, y of shape (n_samples,) or (n_samples, n_targets), and with coef=True also w, (n_features,) or (n_features, n_targets). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y, w = make_regression(n_samples=200, n_features=20, noise=1.0, coef=True).
+datasets$make_regression <- function(n_samples = 100, n_features = 100, ..., n_informative = 10, n_targets = 1, bias = 0.0, effective_rank = NULL, tail_strength = 0.5, noise = 0.0, shuffle = TRUE, coef = FALSE, random_state = NULL, device = NULL) .ml_function_call("datasets.make_regression", list(), list(n_samples = n_samples, n_features = n_features, n_informative = n_informative, n_targets = n_targets, bias = bias, effective_rank = effective_rank, tail_strength = tail_strength, noise = noise, shuffle = shuffle, coef = coef, random_state = random_state, device = device)[c(!missing(n_samples), !missing(n_features), !missing(n_informative), !missing(n_targets), !missing(bias), !missing(effective_rank), !missing(tail_strength), !missing(noise), !missing(shuffle), !missing(coef), !missing(random_state), !missing(device))], list(...))
+
+# A normal sample labelled by its distance from the mean, as sklearn.datasets.make_gaussian_quantiles: the classes are nested spherical shells of equal size, class 0 the innermost, the last one taking what is left over. Returns (X, y): X float32 of shape (n_samples, n_features), y the int64 class of each sample. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_gaussian_quantiles(n_samples=300, n_classes=3). Raises ValueError when n_samples is below n_classes.
+datasets$make_gaussian_quantiles <- function(..., mean = NULL, cov = 1.0, n_samples = 100, n_features = 2, n_classes = 3, shuffle = TRUE, random_state = NULL, device = NULL) .ml_function_call("datasets.make_gaussian_quantiles", list(), list(mean = mean, cov = cov, n_samples = n_samples, n_features = n_features, n_classes = n_classes, shuffle = shuffle, random_state = random_state, device = device)[c(!missing(mean), !missing(cov), !missing(n_samples), !missing(n_features), !missing(n_classes), !missing(shuffle), !missing(random_state), !missing(device))], list(...))
+
+# The binary problem of example 10.2 of Hastie, Tibshirani and Friedman, as sklearn.datasets.make_hastie_10_2: ten standard normal features and y = 1 where the sum of their squares exceeds 9.34, else -1. Returns (X, y), float32, X of shape (n_samples, 10). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_hastie_10_2(n_samples=2000, random_state=0).
+datasets$make_hastie_10_2 <- function(n_samples = 12000, ..., random_state = NULL, device = NULL) .ml_function_call("datasets.make_hastie_10_2", list(), list(n_samples = n_samples, random_state = random_state, device = device)[c(!missing(n_samples), !missing(random_state), !missing(device))], list(...))
+
+# Friedman's first regression problem, as sklearn.datasets.make_friedman1: X uniform on [0, 1) and y = 10 sin(pi x0 x1) + 20 (x2 - 0.5)^2 + 10 x3 + 5 x4 + noise; the features past the fifth are not used. Returns (X, y), float32. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_friedman1(n_samples=200, noise=0.5).
+datasets$make_friedman1 <- function(n_samples = 100, n_features = 10, ..., noise = 0.0, random_state = NULL, device = NULL) .ml_function_call("datasets.make_friedman1", list(), list(n_samples = n_samples, n_features = n_features, noise = noise, random_state = random_state, device = device)[c(!missing(n_samples), !missing(n_features), !missing(noise), !missing(random_state), !missing(device))], list(...))
+
+# Friedman's second regression problem, as sklearn.datasets.make_friedman2: x0 uniform on [0, 100), x1 on [40 pi, 560 pi), x2 on [0, 1), x3 on [1, 11), and y = sqrt(x0^2 + (x1 x2 - 1 / (x1 x3))^2) + noise. Returns (X, y), float32, X of shape (n_samples, 4). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_friedman2(n_samples=200).
+datasets$make_friedman2 <- function(n_samples = 100, ..., noise = 0.0, random_state = NULL, device = NULL) .ml_function_call("datasets.make_friedman2", list(), list(n_samples = n_samples, noise = noise, random_state = random_state, device = device)[c(!missing(n_samples), !missing(noise), !missing(random_state), !missing(device))], list(...))
+
+# Friedman's third regression problem, as sklearn.datasets.make_friedman3: the features of make_friedman2 and y = arctan((x1 x2 - 1 / (x1 x3)) / x0) + noise. Returns (X, y), float32, X of shape (n_samples, 4). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_friedman3(n_samples=200).
+datasets$make_friedman3 <- function(n_samples = 100, ..., noise = 0.0, random_state = NULL, device = NULL) .ml_function_call("datasets.make_friedman3", list(), list(n_samples = n_samples, noise = noise, random_state = random_state, device = device)[c(!missing(n_samples), !missing(noise), !missing(random_state), !missing(device))], list(...))
+
+# Points on an S-shaped surface in three dimensions, as sklearn.datasets.make_s_curve: t uniform on [-1.5 pi, 1.5 pi) and X = (sin t, 2 u, sign(t) (cos t - 1)) + noise. Returns (X, t), float32: X of shape (n_samples, 3) and t, each point's position along the curve. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, t = make_s_curve(n_samples=500).
+datasets$make_s_curve <- function(n_samples = 100, ..., noise = 0.0, random_state = NULL, device = NULL) .ml_function_call("datasets.make_s_curve", list(), list(n_samples = n_samples, noise = noise, random_state = random_state, device = device)[c(!missing(n_samples), !missing(noise), !missing(random_state), !missing(device))], list(...))
+
+# Points on a rolled sheet in three dimensions, as sklearn.datasets.make_swiss_roll: t uniform on [1.5 pi, 4.5 pi), a height uniform on [0, 21) and X = (t cos t, height, t sin t) + noise; hole=True leaves out the middle ninth of the sheet. Returns (X, t), float32: X of shape (n_samples, 3) and t, each point's position along the roll. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, t = make_swiss_roll(n_samples=1500, noise=0.05).
+datasets$make_swiss_roll <- function(n_samples = 100, ..., noise = 0.0, random_state = NULL, hole = FALSE, device = NULL) .ml_function_call("datasets.make_swiss_roll", list(), list(n_samples = n_samples, noise = noise, random_state = random_state, hole = hole, device = device)[c(!missing(n_samples), !missing(noise), !missing(random_state), !missing(hole), !missing(device))], list(...))
+
+# A mostly low-rank matrix, as sklearn.datasets.make_low_rank_matrix: U diag(s) V' with random orthonormal U and V and s_k = (1 - tail_strength) exp(-(k / effective_rank)^2) + tail_strength exp(-0.1 k / effective_rank). Returns X, float32 of shape (n_samples, n_features). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X = make_low_rank_matrix(n_samples=50, n_features=25, effective_rank=5).
+datasets$make_low_rank_matrix <- function(n_samples = 100, n_features = 100, ..., effective_rank = 10, tail_strength = 0.5, random_state = NULL, device = NULL) .ml_function_call("datasets.make_low_rank_matrix", list(), list(n_samples = n_samples, n_features = n_features, effective_rank = effective_rank, tail_strength = tail_strength, random_state = random_state, device = device)[c(!missing(n_samples), !missing(n_features), !missing(effective_rank), !missing(tail_strength), !missing(random_state), !missing(device))], list(...))
+
+# Signals that are sparse combinations of dictionary atoms, as sklearn.datasets.make_sparse_coded_signal: a dictionary of normal atoms scaled to unit length, a code with exactly n_nonzero_coefs normal entries per sample, and data = code @ dictionary. Returns (data, dictionary, code), float32 of shapes (n_samples, n_features), (n_components, n_features) and (n_samples, n_components), extents of 1 removed as numpy's squeeze removes them. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: Y, D, X = make_sparse_coded_signal(n_samples=50, n_components=100, n_features=10, n_nonzero_coefs=4). Raises ValueError when n_nonzero_coefs exceeds n_components.
+datasets$make_sparse_coded_signal <- function(n_samples, ..., n_components, n_features, n_nonzero_coefs, random_state = NULL, device = NULL) .ml_function_call("datasets.make_sparse_coded_signal", list(), list(n_samples = n_samples, n_components = n_components, n_features = n_features, n_nonzero_coefs = n_nonzero_coefs, random_state = random_state, device = device)[c(!missing(n_samples), !missing(n_components), !missing(n_features), !missing(n_nonzero_coefs), !missing(random_state), !missing(device))], list(...))
+
+# A regression problem in which four of the features matter, as sklearn.datasets.make_sparse_uncorrelated: X standard normal and y normal around x0 + 2 x1 - 2 x2 - 1.5 x3 with standard deviation 1. Returns (X, y), float32. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, y = make_sparse_uncorrelated(n_samples=100, random_state=0). Raises ValueError for fewer than four features.
+datasets$make_sparse_uncorrelated <- function(n_samples = 100, n_features = 10, ..., random_state = NULL, device = NULL) .ml_function_call("datasets.make_sparse_uncorrelated", list(), list(n_samples = n_samples, n_features = n_features, random_state = random_state, device = device)[c(!missing(n_samples), !missing(n_features), !missing(random_state), !missing(device))], list(...))
+
+# A random symmetric positive definite matrix, as sklearn.datasets.make_spd_matrix: U (1 + diag(u)) U' with U the singular vectors of A'A for a uniform A, 1 the matrix of ones and u uniform on [0, 1). Returns X, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X = make_spd_matrix(5, random_state=0).
+datasets$make_spd_matrix <- function(n_dim, ..., random_state = NULL, device = NULL) .ml_function_call("datasets.make_spd_matrix", list(), list(n_dim = n_dim, random_state = random_state, device = device)[c(!missing(n_dim), !missing(random_state), !missing(device))], list(...))
+
+# A symmetric positive definite matrix with many zeros, as sklearn.datasets.make_sparse_spd_matrix: L'L with L = -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with probability alpha. Returns the matrix, float32 of shape (n_dim, n_dim), exactly symmetric. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse_format='csr' returns it as a CSR matrix. Example: P = make_sparse_spd_matrix(20, alpha=0.9, random_state=0).
+datasets$make_sparse_spd_matrix <- function(n_dim = 1, ..., alpha = 0.95, norm_diag = FALSE, smallest_coef = 0.1, largest_coef = 0.9, sparse_format = NULL, random_state = NULL, device = NULL) .ml_function_call("datasets.make_sparse_spd_matrix", list(), list(n_dim = n_dim, alpha = alpha, norm_diag = norm_diag, smallest_coef = smallest_coef, largest_coef = largest_coef, sparse_format = sparse_format, random_state = random_state, device = device)[c(!missing(n_dim), !missing(alpha), !missing(norm_diag), !missing(smallest_coef), !missing(largest_coef), !missing(sparse_format), !missing(random_state), !missing(device))], list(...))
+
+# A random multilabel problem of word counts, as sklearn.datasets.make_multilabel_classification: a sample's number of labels is Poisson with mean n_labels (kept to n_classes at most), its labels are drawn by the class probabilities, its length is Poisson with mean length, and its words are drawn from the word laws of its labels. Returns (X, Y): X float32 counts of shape (n_samples, n_features), Y int64 indicators of shape (n_samples, n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix. Example: X, Y = make_multilabel_classification(n_samples=200, n_classes=4, random_state=0).
+datasets$make_multilabel_classification <- function(n_samples = 100, n_features = 20, ..., n_classes = 5, n_labels = 2, length = 50, allow_unlabeled = TRUE, sparse = FALSE, return_indicator = "dense", return_distributions = FALSE, random_state = NULL, device = NULL) .ml_function_call("datasets.make_multilabel_classification", list(), list(n_samples = n_samples, n_features = n_features, n_classes = n_classes, n_labels = n_labels, length = length, allow_unlabeled = allow_unlabeled, sparse = sparse, return_indicator = return_indicator, return_distributions = return_distributions, random_state = random_state, device = device)[c(!missing(n_samples), !missing(n_features), !missing(n_classes), !missing(n_labels), !missing(length), !missing(allow_unlabeled), !missing(sparse), !missing(return_indicator), !missing(return_distributions), !missing(random_state), !missing(device))], list(...))
+
+# A matrix with constant blocks on its diagonal, rows and columns permuted, as sklearn.datasets.make_biclusters: each bicluster has a value uniform on [minval, maxval), every other entry is 0, plus noise. Returns (X, rows, cols): X float32 of the given shape, rows a bool array (n_clusters, n_rows) and cols (n_clusters, n_cols), true where the row or column is in the bicluster. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, rows, cols = make_biclusters((300, 200), 5, noise=5).
+datasets$make_biclusters <- function(shape, n_clusters, ..., noise = 0.0, minval = 10, maxval = 100, shuffle = TRUE, random_state = NULL, device = NULL) .ml_function_call("datasets.make_biclusters", list(), list(shape = shape, n_clusters = n_clusters, noise = noise, minval = minval, maxval = maxval, shuffle = shuffle, random_state = random_state, device = device)[c(!missing(shape), !missing(n_clusters), !missing(noise), !missing(minval), !missing(maxval), !missing(shuffle), !missing(random_state), !missing(device))], list(...))
+
+# A matrix of constant blocks in a checkerboard, rows and columns permuted, as sklearn.datasets.make_checkerboard: each pair of a row cluster and a column cluster has a value uniform on [minval, maxval), plus noise. Returns (X, rows, cols): X float32 of the given shape and, for each of the n_row_clusters x n_column_clusters biclusters in row order, the rows and the columns in it as bool arrays. The numbers are drawn from Mojolearn's own random stream, so they are not the ones scikit-learn draws for the same seed. Example: X, rows, cols = make_checkerboard((300, 200), (4, 3), noise=5).
+datasets$make_checkerboard <- function(shape, n_clusters, ..., noise = 0.0, minval = 10, maxval = 100, shuffle = TRUE, random_state = NULL, device = NULL) .ml_function_call("datasets.make_checkerboard", list(), list(shape = shape, n_clusters = n_clusters, noise = noise, minval = minval, maxval = maxval, shuffle = shuffle, random_state = random_state, device = device)[c(!missing(shape), !missing(n_clusters), !missing(noise), !missing(minval), !missing(maxval), !missing(shuffle), !missing(random_state), !missing(device))], list(...))
+
 # Truncated SVD by randomized range finding (scikit-learn's utils.extmath.randomized_svd, Halko et al.): every power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are refused); the random test matrix is Mojolearn's own counter-based stream. Returns u, s, vt.
 decomposition$randomized_svd <- function(M, n_components, ..., n_oversamples = 10, n_iter = "auto", power_iteration_normalizer = "auto", transpose = "auto", flip_sign = TRUE, random_state = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("decomposition.randomized_svd", list(M = M), list(n_components = n_components, n_oversamples = n_oversamples, n_iter = n_iter, power_iteration_normalizer = power_iteration_normalizer, transpose = transpose, flip_sign = flip_sign, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(n_oversamples), !missing(n_iter), !missing(power_iteration_normalizer), !missing(transpose), !missing(flip_sign), !missing(random_state), !missing(numeric_mode), !missing(device))], list(...))
 
@@ -10605,6 +11721,195 @@ linalg$null_space <- function(A, rcond = NULL, ..., overwrite_a = FALSE, check_f
 
 # Compute an orthonormal basis of the range of a matrix (scipy.linalg.orth): the columns of Q, (M, K), are the left singular vectors of A whose singular values are above rcond * max(s) (linalg.svd's), in the order of the singular values, K the effective rank. A is (M, N), or a stack (..., M, N) whose matrices must have one rank. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is max(M, N) times float32's epsilon for every input dtype. Raises ValueError for an A of fewer than two dimensions, for a stack with no matrix or whose ranks differ, or for an infinity or NaN. Example: orth([[2, 0, 0], [0, 5, 0]]) is [[0, 1], [1, 0]].
 linalg$orth <- function(A, rcond = NULL, ..., device = NULL) .ml_function_call("linalg.orth", list(A = A), list(rcond = rcond, device = device)[c(!missing(rcond), !missing(device))], list(...))
+
+# Matrix square root (scipy.linalg.sqrtm): the principal square root X, X @ X = A, whose eigenvalues have a non-negative real part. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The square root is taken on A's complex Schur form by the recurrence of the triangular matrix, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A may have no square root: the call then warns (RuntimeWarning) that the result may be inaccurate, as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and a one-element A of fewer than two dimensions gives [[sqrt(a)]]. Raises LinAlgError when A is not square, ValueError for an infinity or NaN. Example: sqrtm([[1, 3], [1, 4]]) is [[0.7559, 1.1339], [0.3780, 1.8898]].
+linalg$sqrtm <- function(A, ..., device = NULL) .ml_function_call("linalg.sqrtm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Matrix logarithm (scipy.linalg.logm): the principal logarithm L, expm(L) = A, whose eigenvalues have an imaginary part in (-pi, pi]. A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 when no eigenvalue of any A is negative, complex64 for the whole call otherwise. The logarithm is taken on A's complex Schur form by inverse scaling and squaring, one order on every device, so the same bits come out on the CPU and on every GPU. A singular A has no logarithm: the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once). Raises ValueError when A is not square or holds an infinity or NaN. Example: logm([[1, 3], [1, 4]]) is [[-1.0257, 2.0514], [0.6838, 1.0257]].
+linalg$logm <- function(A, ..., device = NULL) .ml_function_call("linalg.logm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Matrix sign function (scipy.linalg.signm): the matrix with A's eigenvectors and the signs of the real parts of its eigenvalues, +1 or -1, so signm(A) @ signm(A) is the identity when no eigenvalue has a zero real part (an eigenvalue of zero real part gives 0). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The sign of a real matrix is real: the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: the sign is taken on A's complex Schur form directly, and float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: signm([[1, 3], [1, -1]]) is [[0.5, 1.5], [0.5, -0.5]].
+linalg$signm <- function(A, ..., device = NULL) .ml_function_call("linalg.signm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# The fractional power of a matrix (scipy.linalg.fractional_matrix_power): A to the real power t, exp(t log A) with the principal logarithm; a whole t is a product of A's (and of its inverse's for a negative t). A is (N, N), or a stack (..., N, N) taken matrix by matrix. The result is float32 for a whole t and when no eigenvalue of any A is negative, complex64 for the whole call otherwise. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 or complex64 (float64 input is converted once), and LinAlgError is raised for a negative power of a singular matrix and for a power between 0 and 1 of a matrix whose zero eigenvalue has too few eigenvectors, which has none. Raises ValueError when A is not square or holds an infinity or NaN, or when t is not finite. Example: fractional_matrix_power([[1, 3], [1, 4]], 0.5) is [[0.7559, 1.1339], [0.3780, 1.8898]].
+linalg$fractional_matrix_power <- function(A, t, ..., device = NULL) .ml_function_call("linalg.fractional_matrix_power", list(A = A), list(t = t, device = device)[c(!missing(t), !missing(device))], list(...))
+
+# Matrix cosine (scipy.linalg.cosm): the real part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1) times the identity, [[1.5431, 0], [0, 1.5431]].
+linalg$cosm <- function(A, ..., device = NULL) .ml_function_call("linalg.cosm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Matrix sine (scipy.linalg.sinm): the imaginary part of expm(1j A), from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinm([[0, 1], [-1, 0]]) is sinh(1) times A, [[0, 1.1752], [-1.1752, 0]].
+linalg$sinm <- function(A, ..., device = NULL) .ml_function_call("linalg.sinm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Matrix tangent (scipy.linalg.tanm): the solution X of cosm(A) @ X = sinm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when cosm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanm([[0, 1], [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].
+linalg$tanm <- function(A, ..., device = NULL) .ml_function_call("linalg.tanm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Hyperbolic matrix cosine (scipy.linalg.coshm): (expm(A) + expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: coshm([[0, 1], [-1, 0]]) is cos(1) times the identity, [[0.5403, 0], [0, 0.5403]].
+linalg$coshm <- function(A, ..., device = NULL) .ml_function_call("linalg.coshm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Hyperbolic matrix sine (scipy.linalg.sinhm): (expm(A) - expm(-A)) / 2, from linalg.expm's own computation. A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises ValueError when A is not square or holds an infinity or NaN. Example: sinhm([[0, 1], [-1, 0]]) is sin(1) times A, [[0, 0.8415], [-0.8415, 0]].
+linalg$sinhm <- function(A, ..., device = NULL) .ml_function_call("linalg.sinhm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Hyperbolic matrix tangent (scipy.linalg.tanhm): the solution X of coshm(A) @ X = sinhm(A). A is (N, N), or a stack (..., N, N) taken matrix by matrix; the result is float32, the same bits on the CPU and on every GPU. Differences from SciPy: float64 input is converted once to float32. Raises LinAlgError when coshm(A) is singular, ValueError when A is not square or holds an infinity or NaN. Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].
+linalg$tanhm <- function(A, ..., device = NULL) .ml_function_call("linalg.tanhm", list(A = A), list(device = device)[c(!missing(device))], list(...))
+
+# Evaluate a matrix function (scipy.linalg.funm) named by a word: func is 'exp', 'log', 'sqrt', 'sin', 'cos', 'sinh', 'cosh' or 'tanh', and the result is that of linalg.expm, logm, sqrtm, sinm, cosm, sinhm, coshm or tanhm. A is (N, N), or a stack (..., N, N) taken matrix by matrix. disp=False returns (result, errest): errest is SciPy's estimate, the rounding unit times the size of the part of A's triangular form above the diagonal over the smallest distance of two eigenvalues, between the rounding unit and 1; it is large for a matrix with near eigenvalues that is far from normal. Differences from SciPy: SciPy calls a Python function on the eigenvalues; a function cannot be called inside an operation that runs on every device, so the function is named; nothing is printed; the result is float32, or complex64 where logm's and sqrtm's are. Raises ValueError for an unknown name, for an A that is not square, or for an infinity or NaN. Example: funm([[1, 3], [1, 4]], 'sqrt') is [[0.7559, 1.1339], [0.3780, 1.8898]].
+linalg$funm <- function(A, func, disp = TRUE, ..., device = NULL) .ml_function_call("linalg.funm", list(A = A), list(func = func, disp = disp, device = device)[c(!missing(func), !missing(disp), !missing(device))], list(...))
+
+# Frechet derivative of the matrix exponential of A in the direction E (scipy.linalg.expm_frechet): returns (expm(A), L), or L alone with compute_expm=False, where expm(A + h E) = expm(A) + h L + O(h^2). method 'SPS' (None, the default, is that) differentiates the scaling, the Pade approximant and the squarings of the exponential; 'blockEnlarge' reads both from linalg.expm of the block matrix [[A, E], [0, A]], which takes about twice the work. The same bits come out on the CPU and on every GPU. A and E are (N, N), or stacks that broadcast. Differences from SciPy: the results are float32 (float64 input is converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite) for an infinity or NaN. Example: expm_frechet([[0, 1], [0, 0]], [[0, 0], [1, 0]]) is ([[1, 1], [0, 1]], [[1/2, 1/6], [1, 1/2]]).
+linalg$expm_frechet <- function(A, E, method = NULL, compute_expm = TRUE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.expm_frechet", list(A = A, E = E), list(method = method, compute_expm = compute_expm, check_finite = check_finite, device = device)[c(!missing(method), !missing(compute_expm), !missing(check_finite), !missing(device))], list(...))
+
+# Relative condition number of the matrix exponential in the Frobenius norm (scipy.linalg.expm_cond): the 2-norm of the matrix of the Frechet derivative, times the norm of A, over the norm of expm(A). A is (N, N), or a stack (..., N, N), which gives one number per matrix. The derivative is an (N^2, N^2) matrix, whose singular values are linalg.svdvals'; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when A is not square, holds no element, or (with check_finite) holds an infinity or NaN. Example: expm_cond([[1, 0], [0, 0]]) is e / sqrt(e^2 + 1) = 0.9385.
+linalg$expm_cond <- function(A, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.expm_cond", list(A = A), list(check_finite = check_finite, device = device)[c(!missing(check_finite), !missing(device))], list(...))
+
+# Solve the Sylvester equation a x + x b = q for x (scipy.linalg.solve_sylvester), by the Bartels-Stewart method: a and b are brought to their complex Schur forms, the triangular equation is solved, and the answer is taken back. a is (M, M), b (N, N), q (M, N) and x (M, N); stacks broadcast over their leading extents. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When a and -b have a common eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns (RuntimeWarning). Differences from SciPy: x is float32 (float64 input is converted once), and SciPy gives no such warning here. Raises ValueError when a or b is not square, when q's shape does not match, or for an infinity or NaN. Example: solve_sylvester([[-3, -2, 0], [-1, -1, 3], [3, -5, -1]], [[1]], [[1], [2], [3]]) is [[0.0625], [-0.5625], [0.6875]].
+linalg$solve_sylvester <- function(a, b, q, ..., device = NULL) .ml_function_call("linalg.solve_sylvester", list(a = a, b = b, q = q), list(device = device)[c(!missing(device))], list(...))
+
+# Solve the continuous Lyapunov equation a x + x a^T = q for x (scipy.linalg.solve_continuous_lyapunov), by the Bartels-Stewart method on a's complex Schur form. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. When two eigenvalues of a sum to zero, or nearly so, the coefficients are perturbed and the call warns (RuntimeWarning), as SciPy does. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, or for an infinity or NaN. Example: solve_continuous_lyapunov([[1, 1], [0, 2]], [[6, 9], [9, 12]]) is [[1, 2], [2, 3]].
+linalg$solve_continuous_lyapunov <- function(a, q, ..., device = NULL) .ml_function_call("linalg.solve_continuous_lyapunov", list(a = a, q = q), list(device = device)[c(!missing(device))], list(...))
+
+# Solve the discrete Lyapunov equation a x a^T - x + q = 0 for x (scipy.linalg.solve_discrete_lyapunov). method 'direct' solves the (M^2, M^2) linear system of the entries of x; 'bilinear' turns the equation into a continuous one and solves that by the Bartels-Stewart method; None takes 'direct' for M below 10 and 'bilinear' from there, as SciPy does. a and q are (M, M), or stacks that broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once). Raises ValueError when a or q is not square, when their shapes differ, for an unknown method, or for an infinity or NaN, LinAlgError when the system is singular. Example: solve_discrete_lyapunov([[0.5, 1], [0, 0.25]], [[-13, -4], [-4, 15]]) is [[4, 0], [0, 16]].
+linalg$solve_discrete_lyapunov <- function(a, q, method = NULL, ..., device = NULL) .ml_function_call("linalg.solve_discrete_lyapunov", list(a = a, q = q), list(method = method, device = device)[c(!missing(method), !missing(device))], list(...))
+
+# Solve the continuous-time algebraic Riccati equation a^T x + x a - x b r^-1 b^T x + q = 0 for the stabilizing x (scipy.linalg.solve_continuous_are); with e and s, a^T x e + e^T x a - (e^T x b + s) r^-1 (b^T x e + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so r is never inverted. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular r or e, or an infinity or NaN. Example: solve_continuous_are([[4, 3], [-4.5, -3.5]], [[1], [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].
+linalg$solve_continuous_are <- function(a, b, q, r, e = NULL, s = NULL, balanced = TRUE, ..., device = NULL) .ml_function_call("linalg.solve_continuous_are", list(a = a, b = b, q = q, r = r, e = e, s = s), list(balanced = balanced, device = device)[c(!missing(balanced), !missing(device))], list(...))
+
+# Solve the discrete-time algebraic Riccati equation a^T x a - x - (a^T x b) (r + b^T x b)^-1 (b^T x a) + q = 0 for the stabilizing x (scipy.linalg.solve_discrete_are); with e and s, a^T x a - e^T x e - (a^T x b + s) (r + b^T x b)^-1 (b^T x a + s^T) + q = 0. The solution is read from the stable half of the ordered QZ form of SciPy's extended pencil, so neither a nor r is inverted and either may be singular. a, q and e are (M, M), b and s (M, N), r (N, N); stacks broadcast. Every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and a problem whose stable and unstable eigenvalues lie closer than float32 can tell apart is refused as SciPy refuses one in float64. Raises LinAlgError when no finite solution is found, ValueError for shapes that do not match, a q or r that is not symmetric, a singular e, or an infinity or NaN. Example: solve_discrete_are([[0, 1], [1, 0]], I, I, I), I the 2 by 2 identity, is 1.6180 I (the golden ratio).
+linalg$solve_discrete_are <- function(a, b, q, r, e = NULL, s = NULL, balanced = TRUE, ..., device = NULL) .ml_function_call("linalg.solve_discrete_are", list(a = a, b = b, q = q, r = r, e = e, s = s), list(balanced = balanced, device = device)[c(!missing(balanced), !missing(device))], list(...))
+
+# QZ decomposition of a pair of square matrices (scipy.linalg.qz): (AA, BB, Q, Z) with A = Q @ AA @ Z^T and B = Q @ BB @ Z^T, Q and Z orthogonal, BB upper triangular with a non-negative diagonal and AA quasi-triangular (a 2 by 2 block on its diagonal for each complex pair of eigenvalues, BB's block diagonal there). output='complex' gives the triangular form, with unitary Q and Z and A = Q @ AA @ Z^H. A and B are (N, N), or stacks that broadcast. The QZ iteration is linalg.eig's, one order on every device, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 or complex64 (float64 input is converted once), and check_finite=False still refuses an infinity or NaN, for which the iteration has no answer. sort is reserved, as in SciPy: use ordqz. Raises ValueError when A and B are not square and of one shape, for an unknown output, or for an infinity or NaN, LinAlgError when the iteration does not converge. Example: qz([[1, 2], [0, 3]], [[1, 1], [0, 1]]) returns the two matrices themselves (they already have the form) with Q and Z the identity.
+linalg$qz <- function(A, B, output = "real", lwork = NULL, sort = NULL, overwrite_a = FALSE, overwrite_b = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.qz", list(A = A, B = B), list(output = output, lwork = lwork, sort = sort, overwrite_a = overwrite_a, overwrite_b = overwrite_b, check_finite = check_finite, device = device)[c(!missing(output), !missing(lwork), !missing(sort), !missing(overwrite_a), !missing(overwrite_b), !missing(check_finite), !missing(device))], list(...))
+
+# QZ decomposition of a pair of square matrices in a chosen order of the eigenvalues (scipy.linalg.ordqz): (AA, BB, alpha, beta, Q, Z), qz's form with the eigenvalues alpha / beta that sort names first on the diagonal: 'lhp' the open left half-plane, 'rhp' the open right one, 'iuc' inside the unit circle, 'ouc' outside it (an eigenvalue at infinity, beta 0, is outside). A and B are (N, N), or stacks that broadcast. Blocks are exchanged one pair at a time in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 and complex64 (float64 input is converted once); a function of the caller's is not taken for sort; check_finite=False still refuses an infinity or NaN. Raises ValueError when A and B are not square and of one shape, for an unknown sort or output, or when two eigenvalues are too close to exchange. Example: ordqz([[1, 0], [0, -2]], [[1, 0], [0, 1]]) has AA = [[-2, 0], [0, 1]] and alpha / beta = [-2, 1].
+linalg$ordqz <- function(A, B, sort = "lhp", output = "real", overwrite_a = FALSE, overwrite_b = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.ordqz", list(A = A, B = B), list(sort = sort, output = output, overwrite_a = overwrite_a, overwrite_b = overwrite_b, check_finite = check_finite, device = device)[c(!missing(sort), !missing(output), !missing(overwrite_a), !missing(overwrite_b), !missing(check_finite), !missing(device))], list(...))
+
+# Convert a real Schur form to a complex Schur form (scipy.linalg.rsf2csf): from T quasi-triangular and Z orthogonal, as linalg.schur returns them, an upper triangular T and a unitary Z of the same matrix, Z @ T @ Z^H. T and Z are (M, M), or stacks that broadcast. Each 2 by 2 block is made triangular by one unitary step, in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are always complex64 (SciPy keeps a T without a 2 by 2 block real), and the phases of the vectors are this library's. Raises ValueError when Z or T is not square, when their shapes differ, or for an infinity or NaN. Example: rsf2csf([[1, 2], [0, 3]], [[1, 0], [0, 1]]) returns the same two matrices as complex64.
+linalg$rsf2csf <- function(T, Z, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.rsf2csf", list(T = T, Z = Z), list(check_finite = check_finite, device = device)[c(!missing(check_finite), !missing(device))], list(...))
+
+# Factor a = Q R and multiply Q with a matrix (scipy.linalg.qr_multiply): returns (c @ Q, R) for mode 'right' (the default) and (Q @ c, R) for 'left', Q the (M, K) factor and R the (K, N) one, K = min(M, N). Q and R are linalg.qr's own economic factors (R's diagonal not negative), so the same bits come out on the CPU and on every GPU. a is (M, N); c is (P, M) for 'right' and (K, P) for 'left'; a 1-D c is a row or a column and its product is 1-D; stacks broadcast. With overwrite_c a 'left' c of a tall a has M rows, SciPy's rule for its in-place product; c is never written. Differences from SciPy: the results are float32 (float64 input is converted once), and pivoting is refused. Raises ValueError when the shapes do not match, for an unknown mode, or for an infinity or NaN. Example: qr_multiply([[3, 1], [4, 2]], [[1, 2], [0, 5]]) is ([[2.2, 0.4], [4, 3]], [[5, 2.2], [0, 0.4]]).
+linalg$qr_multiply <- function(a, c, mode = "right", pivoting = FALSE, conjugate = FALSE, overwrite_a = FALSE, overwrite_c = FALSE, ..., device = NULL) .ml_function_call("linalg.qr_multiply", list(a = a, c = c), list(mode = mode, pivoting = pivoting, conjugate = conjugate, overwrite_a = overwrite_a, overwrite_c = overwrite_c, device = device)[c(!missing(mode), !missing(pivoting), !missing(conjugate), !missing(overwrite_a), !missing(overwrite_c), !missing(device))], list(...))
+
+# RQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal. a is (M, N), or a stack (..., M, N). mode 'full' gives R (M, N) and Q (N, N), 'economic' R (M, K) and Q (K, N) with K = min(M, N), 'r' only R, (M, N). It is linalg.qr of the matrix with its rows and columns reversed, so the same bits come out on the CPU and on every GPU, and R's diagonal is not negative. Differences from SciPy: the results are float32 (float64 input is converted once), and the signs follow that rule (SciPy's follow LAPACK's reflectors). Raises ValueError for an a of fewer than two dimensions, an unknown mode, or (with check_finite) an infinity or NaN. Example: rq([[2, 1], [3, 4]]) is ([[1, 2], [0, 5]], [[0.8, -0.6], [0.6, 0.8]]).
+linalg$rq <- function(a, overwrite_a = FALSE, lwork = NULL, mode = "full", check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.rq", list(a = a), list(overwrite_a = overwrite_a, lwork = lwork, mode = mode, check_finite = check_finite, device = device)[c(!missing(overwrite_a), !missing(lwork), !missing(mode), !missing(check_finite), !missing(device))], list(...))
+
+# Compute the (Moore-Penrose) pseudo-inverse of a symmetric matrix (scipy.linalg.pinvh): B = V diag(w) V^T from the eigen-decomposition of the symmetric matrix that a's lower (the default) or upper triangle defines, w = 1/s for every eigenvalue whose magnitude is above atol + rtol * max(|s|) and 0 for the rest. a is (N, N), or a stack (..., N, N). The eigen-decomposition is linalg.eigh's, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and the default rtol is N times float32's epsilon for every input dtype. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a negative atol or rtol, for an a that is not square, or for an infinity or NaN. Example: pinvh([[1, 1], [1, 1]], return_rank=True) is ([[0.25, 0.25], [0.25, 0.25]], 1).
+linalg$pinvh <- function(a, atol = NULL, rtol = NULL, lower = TRUE, return_rank = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.pinvh", list(a = a), list(atol = atol, rtol = rtol, lower = lower, return_rank = return_rank, check_finite = check_finite, device = device)[c(!missing(atol), !missing(rtol), !missing(lower), !missing(return_rank), !missing(check_finite), !missing(device))], list(...))
+
+# The angles between the column spaces of two matrices (scipy.linalg.subspace_angles), in radians, largest first: min(rank A, rank B) of them. A is (M, N) and B (M, K), or stacks that broadcast. Orthonormal bases are linalg.orth's; an angle is read from the cosines, or from the sines where it is small, which keeps small angles accurate; the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError for an A or B of fewer than two dimensions, when their rows differ, or for an infinity or NaN. Example: subspace_angles([[1, 0], [0, 1], [0, 0]], [[1, 0], [0, 1], [0, 1]]) is [pi/4, 0].
+linalg$subspace_angles <- function(A, B, ..., device = NULL) .ml_function_call("linalg.subspace_angles", list(A = A, B = B), list(device = device)[c(!missing(device))], list(...))
+
+# Cosine-sine decomposition of an orthogonal matrix (scipy.linalg.cossin): X = u @ cs @ vh, where p rows and q columns divide X into four blocks, u = diag(U1, U2) with U1 (p, p), vh = diag(V1, V2) with V1 (q, q), all orthogonal, and cs holds the cosines and sines of the angles theta, in ascending order, between identity and zero blocks. X is (M, M), or a stack (..., M, M), with p or q; or, without them, the tuple (X11, X12, X21, X22) of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta, (V1, V2)) instead of the matrices. The factors come from linalg.svd's and linalg.qr's computations, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once); and the signs, which the decomposition leaves free in pairs, follow one rule: the largest entry of each row of V1, and of each row of V2 beside an identity block, is positive. X is taken to be orthogonal, as SciPy takes it. Raises ValueError when X is not square, when p or q is not between 0 and M, when the blocks do not fit, or for an infinity or NaN. Example: the cs of cossin([[0.8, -0.6], [0.6, 0.8]], p=1, q=1) is [[0.8, -0.6], [0.6, 0.8]].
+linalg$cossin <- function(X, X12 = NULL, X21 = NULL, X22 = NULL, p = NULL, q = NULL, separate = FALSE, swap_sign = FALSE, compute_u = TRUE, compute_vh = TRUE, ..., device = NULL) .ml_function_call("linalg.cossin", list(X = X, X12 = X12, X21 = X21, X22 = X22), list(p = p, q = q, separate = separate, swap_sign = swap_sign, compute_u = compute_u, compute_vh = compute_vh, device = device)[c(!missing(p), !missing(q), !missing(separate), !missing(swap_sign), !missing(compute_u), !missing(compute_vh), !missing(device))], list(...))
+
+# The LDL^T (Bunch-Kaufman) factorization of a symmetric matrix (scipy.linalg.ldl): returns (lu, d, perm) with A = lu @ d @ lu^T, d block diagonal with blocks of 1 by 1 and 2 by 2, and lu[perm] unit lower triangular (upper triangular with lower=False). Only the triangle `lower` names is read. A is (N, N), or a stack (..., N, N). The pivots are chosen by Bunch and Kaufman's rule and every operation is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Of entries of equal size the first is the pivot. A singular matrix is factored with a zero block in d, as in SciPy. Differences from SciPy: the factors are float32 (float64 input is converted once), and the upper form is the lower one of the matrix with its rows and columns reversed. Raises ValueError when A is not square or for an infinity or NaN. Example: ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).
+linalg$ldl <- function(A, lower = TRUE, hermitian = TRUE, overwrite_a = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.ldl", list(A = A), list(lower = lower, hermitian = hermitian, overwrite_a = overwrite_a, check_finite = check_finite, device = device)[c(!missing(lower), !missing(hermitian), !missing(overwrite_a), !missing(check_finite), !missing(device))], list(...))
+
+# Apply a Clarkson-Woodruff sketch to a matrix (scipy.linalg.clarkson_woodruff_transform): each of the n rows of input_matrix is added, with a random sign, to one random row of the (sketch_size, d) result, which keeps the lengths of the matrix's column combinations with high probability; use it to make a least-squares problem with many rows small. input_matrix is (n, d), or a stack (..., n, d) sketched with one table. The draws are a function of the seed and the row, so a seed gives the same sketch on the CPU and on every GPU. Differences from SciPy: rng is None or a non-negative int, None being the fixed seed 0, so two calls agree (SciPy draws a new sketch each call); the draws are this library's, not NumPy's; the result is float32 (float64 input is converted once); a sparse matrix is not taken. Raises ValueError for a sketch_size below 1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).
+linalg$clarkson_woodruff_transform <- function(input_matrix, sketch_size, rng = NULL, ..., device = NULL) .ml_function_call("linalg.clarkson_woodruff_transform", list(input_matrix = input_matrix), list(sketch_size = sketch_size, rng = rng, device = device)[c(!missing(sketch_size), !missing(rng), !missing(device))], list(...))
+
+# Solve the eigenvalue problem of a real symmetric band matrix (scipy.linalg.eig_banded): the eigenvalues w in ascending order and, unless eigvals_only, the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix whose bands a_band holds. select and select_range keep a part of them. a_band may be a stack (..., u + 1, M). The bands are laid out as a full matrix and solved by linalg.eigh's computation, so the memory and time are a full matrix's and the same bits come out on the CPU and on every GPU. Differences from SciPy: the results are float32 (float64 input is converted once), and each eigenvector's entry of largest magnitude is positive. With check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eig_banded([[0, 2], [1, -2]]) solves [[1, 2], [2, -2]]: w is [-3, 2], v is [[-1, 2], [2, 1]] / sqrt(5).
+linalg$eig_banded <- function(a_band, lower = FALSE, eigvals_only = FALSE, overwrite_a_band = FALSE, select = "a", select_range = NULL, max_ev = 0, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.eig_banded", list(a_band = a_band), list(lower = lower, eigvals_only = eigvals_only, overwrite_a_band = overwrite_a_band, select = select, select_range = select_range, max_ev = max_ev, check_finite = check_finite, device = device)[c(!missing(lower), !missing(eigvals_only), !missing(overwrite_a_band), !missing(select), !missing(select_range), !missing(max_ev), !missing(check_finite), !missing(device))], list(...))
+
+# The eigenvalues of a real symmetric band matrix (scipy.linalg.eigvals_banded), in ascending order: eig_banded with eigvals_only=True, the same computation. a_band holds the bands, (u + 1, M), or is a stack (..., u + 1, M); select and select_range keep a part of the eigenvalues. The same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once), and with check_finite=False an infinity or NaN is still refused. Raises ValueError for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or NaN. Example: eigvals_banded([[1, -2], [2, 0]], lower=True) solves [[1, 2], [2, -2]] and is [-3, 2].
+linalg$eigvals_banded <- function(a_band, lower = FALSE, overwrite_a_band = FALSE, select = "a", select_range = NULL, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.eigvals_banded", list(a_band = a_band), list(lower = lower, overwrite_a_band = overwrite_a_band, select = select, select_range = select_range, check_finite = check_finite, device = device)[c(!missing(lower), !missing(overwrite_a_band), !missing(select), !missing(select_range), !missing(check_finite), !missing(device))], list(...))
+
+# Product of a Toeplitz matrix and a matrix by the FFT, without forming the Toeplitz matrix (scipy.linalg.matmul_toeplitz): T @ x, where T has the first column c and the first row r. c_or_cr is c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. x is (K,) or (K, N), K the length of r; stacks of c, r and x broadcast. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the result is float32 (float64 input is converted once). Raises ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example: matmul_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [-20, -7, 9, 33].
+linalg$matmul_toeplitz <- function(c, x, check_finite = FALSE, workers = NULL, ..., r = NULL, device = NULL) .ml_function_call("linalg.matmul_toeplitz", list(c = c, r = r, x = x), list(check_finite = check_finite, workers = workers, device = device)[c(!missing(check_finite), !missing(workers), !missing(device))], list(...))
+
+# Solve C x = b for x, where C is the circulant matrix of the column c (scipy.linalg.solve_circulant), by division in Fourier space. caxis and baxis name the axes that hold the systems; the other axes of c and b broadcast, and outaxis is where the solutions go. A system with a transformed c of magnitude at most tol is singular: singular='raise' raises LinAlgError, 'lstsq' gives the least-squares solution. The transforms are mojolearn.fft's, taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: x is float32 (float64 input is converted once), and the default tol uses float32's epsilon. Raises ValueError for an axis out of bounds, for shapes that do not match, or for an infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].
+linalg$solve_circulant <- function(c, b, singular = "raise", tol = NULL, caxis = -1, baxis = 0, outaxis = 0, ..., device = NULL) .ml_function_call("linalg.solve_circulant", list(c = c, b = b), list(singular = singular, tol = tol, caxis = caxis, baxis = baxis, outaxis = outaxis, device = device)[c(!missing(singular), !missing(tol), !missing(caxis), !missing(baxis), !missing(outaxis), !missing(device))], list(...))
+
+# Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting inside the band. l_and_u is the pair (l, u) of the numbers of lower and upper diagonals (other languages give l and u as two arguments); ab holds the diagonals, (l + u + 1, M): ab[u + i - j, j] is a[i, j]. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with check_finite) for an infinity or NaN, LinAlgError for a singular matrix. Example: solve_banded((1, 1), [[0, 1, 1], [4, 4, 4], [1, 1, 1]], [5, 6, 5]) is [1, 1, 1].
+linalg$solve_banded <- function(l, u, ab, b, overwrite_ab = FALSE, overwrite_b = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.solve_banded", list(ab = ab, b = b), list(l = l, u = u, overwrite_ab = overwrite_ab, overwrite_b = overwrite_b, check_finite = check_finite, device = device)[c(!missing(l), !missing(u), !missing(overwrite_ab), !missing(overwrite_b), !missing(check_finite), !missing(device))], list(...))
+
+# Solve a x = b where a is a symmetric positive-definite banded matrix (scipy.linalg.solveh_banded), by its Cholesky factorization inside the band. ab is (u + 1, M): in the upper form (the default) ab[u + i - j, j] is a[i, j] for i <= j, in the lower form ab[i - j, j] is a[i, j] for i >= j. b is (M,) or (M, K); stacks of ab and b broadcast. The computation is float64 on every device, and x is float32 when ab and b both are, float64 otherwise, so the same bits come out everywhere. Raises LinAlgError when a is not positive definite, ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: solveh_banded([[0, 2, 2], [4, 5, 5]], [6, 9, 7]) is [1, 1, 1].
+linalg$solveh_banded <- function(ab, b, overwrite_ab = FALSE, overwrite_b = FALSE, lower = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.solveh_banded", list(ab = ab, b = b), list(overwrite_ab = overwrite_ab, overwrite_b = overwrite_b, lower = lower, check_finite = check_finite, device = device)[c(!missing(overwrite_ab), !missing(overwrite_b), !missing(lower), !missing(check_finite), !missing(device))], list(...))
+
+# Cholesky factor of a symmetric positive-definite banded matrix (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^T U (the upper form, the default) or L with a = L L^T (lower true). ab is (u + 1, M), as for solveh_banded, or a stack (..., u + 1, M); the places outside the matrix come back as they were given. The computation is float64 on every device, and c has ab's float type, so the same bits come out everywhere. Pass (c, lower) to cho_solve_banded. Raises LinAlgError when a is not positive definite, ValueError (with check_finite) for an infinity or NaN. Example: cholesky_banded([[0, 2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].
+linalg$cholesky_banded <- function(ab, overwrite_ab = FALSE, lower = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.cholesky_banded", list(ab = ab), list(overwrite_ab = overwrite_ab, lower = lower, check_finite = check_finite, device = device)[c(!missing(overwrite_ab), !missing(lower), !missing(check_finite), !missing(device))], list(...))
+
+# Solve a x = b given the banded Cholesky factor of a (scipy.linalg.cho_solve_banded): cb_and_lower is the pair of cholesky_banded's answer and its lower flag (other languages give cb and lower as two arguments). b is (M,) or (M, K); stacks of factors and right-hand sides broadcast. The computation is float64 on every device, and x is float32 when cb and b both are, float64 otherwise, so the same bits come out everywhere. Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: cho_solve_banded(([[0, 1, 1], [2, 2, 2]], False), [6, 9, 7]) is [1, 1, 1].
+linalg$cho_solve_banded <- function(cb, b, lower = FALSE, overwrite_b = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.cho_solve_banded", list(cb = cb, b = b), list(lower = lower, overwrite_b = overwrite_b, check_finite = check_finite, device = device)[c(!missing(lower), !missing(overwrite_b), !missing(check_finite), !missing(device))], list(...))
+
+# Solve T x = b where T is the Toeplitz matrix of a first column and a first row (scipy.linalg.solve_toeplitz), by the Levinson recursion, which takes a number of steps proportional to M^2 and is accurate for well-conditioned leading minors. c_or_cr is the column c, or the pair (c, r) (other languages give c and r as two arguments); without r, r is c; r[0] is not used. b is (M,) or (M, K); stacks broadcast. The computation and the result are float64 on every device, as SciPy's, so the same bits come out everywhere. Raises LinAlgError for a singular leading minor, ValueError when the lengths differ or (with check_finite) for an infinity or NaN. Example: solve_toeplitz(([1, 3, 6, 10], [1, -1, -2, -3]), [1, 2, 2, 5]) is [5/3, -1, -8/3, 7/3].
+linalg$solve_toeplitz <- function(c, b, check_finite = TRUE, ..., r = NULL, device = NULL) .ml_function_call("linalg.solve_toeplitz", list(c = c, r = r, b = b), list(check_finite = check_finite, device = device)[c(!missing(check_finite), !missing(device))], list(...))
+
+# Update a QR factorization after a rank-k change (scipy.linalg.qr_update): from A = Q @ R, the factors (Q1, R1) of A + u @ v^T. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; u is (M,) or (M, k), v (N,) or (N, k). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule; SciPy's signs follow its rotations). Raises ValueError when the shapes do not match or (with check_finite) for an infinity or NaN. Example: qr_update(I, I, [2, 4], [1, 0.5]), I the 2 by 2 identity, is ([[0.6, -0.8], [0.8, 0.6]], [[5, 3], [0, 1]]).
+linalg$qr_update <- function(Q, R, u, v, overwrite_qruv = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.qr_update", list(Q = Q, R = R, u = u, v = v), list(overwrite_qruv = overwrite_qruv, check_finite = check_finite, device = device)[c(!missing(overwrite_qruv), !missing(check_finite), !missing(device))], list(...))
+
+# Update a QR factorization after rows or columns are inserted (scipy.linalg.qr_insert): from A = Q @ R, the factors (Q1, R1) of A with u put before its row (which='row') or column (which='col') k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N; for rows u is (N,) or (p, N), for columns (M,) or (M, p). Plane rotations make the change, float64 on every device, and the results are float32 when Q, R and u all are, float64 otherwise, so the same bits come out everywhere. rcond bounds how nearly a new column may lie in the span of an economic Q; None is float64's epsilon. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule), and an economic factorization that would get more columns than rows is refused. Raises LinAlgError for a new column in the span of Q, ValueError when the shapes do not match, for an unknown which, or (with check_finite) for an infinity or NaN. Example: with Q = [[0.6, -0.8], [0.8, 0.6]] and R = [[5], [0]] (the column [3, 4]), qr_insert(Q, R, [1, 2], 1, which='col') is (Q, [[5, 2.2], [0, 0.4]]).
+linalg$qr_insert <- function(Q, R, u, k, which = "row", rcond = NULL, overwrite_qru = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.qr_insert", list(Q = Q, R = R, u = u), list(k = k, which = which, rcond = rcond, overwrite_qru = overwrite_qru, check_finite = check_finite, device = device)[c(!missing(k), !missing(which), !missing(rcond), !missing(overwrite_qru), !missing(check_finite), !missing(device))], list(...))
+
+# Update a QR factorization after rows or columns are removed (scipy.linalg.qr_delete): from A = Q @ R, the factors (Q1, R1) of A without the p rows (which='row') or columns (which='col') from index k. Q and R are the full (M, M) and (M, N) or the economic (M, N) and (N, N) with M > N. Plane rotations make the change, float64 on every device, and the results are float32 when Q and R both are, float64 otherwise, so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative (linalg.qr's rule). Raises ValueError when the shapes do not match, when k and p name rows or columns the matrix has not, for an unknown which, or (with check_finite) for an infinity or NaN. Example: qr_delete([[1, 0], [0, 1]], [[1, 3, 1], [0, 4, 2]], 0, which='col') is ([[0.6, -0.8], [0.8, 0.6]], [[5, 2.2], [0, 0.4]]).
+linalg$qr_delete <- function(Q, R, k, p = 1, which = "row", overwrite_qr = FALSE, check_finite = TRUE, ..., device = NULL) .ml_function_call("linalg.qr_delete", list(Q = Q, R = R), list(k = k, p = p, which = which, overwrite_qr = overwrite_qr, check_finite = check_finite, device = device)[c(!missing(k), !missing(p), !missing(which), !missing(overwrite_qr), !missing(check_finite), !missing(device))], list(...))
+
+# Convert complex eigenvalues and eigenvectors of a real matrix to a real block diagonal form (scipy.linalg.cdf2rdf): from w (..., M) and v (..., M, M), as linalg.eig returns them, the real wr and vr with a @ vr = vr @ wr. A real eigenvalue stays on wr's diagonal, and a complex pair x + yi, x - yi becomes the block [[x, y], [-y, x]]. The results are float32, the same bits on every device. Raises ValueError when the shapes do not match, when a complex eigenvalue has no conjugate partner, or for an infinity or NaN. Example: cdf2rdf([1 + 2j, 1 - 2j], [[2, 2], [-1j, 1j]]) is ([[1, 2], [-2, 1]], [[0, 2], [1, 0]]).
+linalg$cdf2rdf <- function(w, v, ..., device = NULL) .ml_function_call("linalg.cdf2rdf", list(w = w, v = v), list(device = device)[c(!missing(device))], list(...))
+
+# The (M, N) matrix S with the singular values s on its diagonal (scipy.linalg.diagsvd), so that U @ S @ Vh is the matrix linalg.svd factored. s has length M or N, or is a stack (..., K) of such rows; S has s's dtype. Raises ValueError when s's length is neither M nor N, or is longer than one of them. Example: diagsvd([3, 2], 2, 3) is [[3, 0, 0], [0, 2, 0]].
+linalg$diagsvd <- function(s, M, N, ..., device = NULL) .ml_function_call("linalg.diagsvd", list(s = s), list(M = M, N = N, device = device)[c(!missing(M), !missing(N), !missing(device))], list(...))
+
+# Create a block diagonal matrix from the given arrays (scipy.linalg.block_diag): each array is put below and right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two dimensions are stacks that broadcast. The arrays are given one by one in Python, as a list in other languages; none gives a (1, 0) matrix. The result has the arrays' dtype when they share one, float64 otherwise. Example: block_diag([[1, 0], [0, 1]], [[3, 4, 5], [6, 7, 8]], 7) is a (5, 6) matrix with the three blocks on its diagonal.
+linalg$block_diag <- function(arrs = NULL, ..., device = NULL) .ml_function_call("linalg.block_diag", list(arrs = arrs), list(device = device)[c(!missing(device))], list(...))
+
+# Construct a circulant matrix (scipy.linalg.circulant): A[i, j] = c[(i - j) mod N], each column the one before it moved down by one place. c is (N,), or a stack (..., N) which gives one matrix per row. The result has c's dtype. Example: circulant([1, 2, 3]) is [[1, 3, 2], [2, 1, 3], [3, 2, 1]].
+linalg$circulant <- function(c, ..., device = NULL) .ml_function_call("linalg.circulant", list(c = c), list(device = device)[c(!missing(device))], list(...))
+
+# Create a companion matrix (scipy.linalg.companion): the (N - 1, N - 1) matrix whose first row is -a[1:] / a[0] and whose subdiagonal is ones; its eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. Raises ValueError when a has fewer than two coefficients or a leading one is zero. Example: companion([1, -10, 31, -30]) is [[10, -31, 30], [1, 0, 0], [0, 1, 0]].
+linalg$companion <- function(a, ..., device = NULL) .ml_function_call("linalg.companion", list(a = a), list(device = device)[c(!missing(device))], list(...))
+
+# Construct the matrix of a convolution (scipy.linalg.convolution_matrix): the Toeplitz matrix A with n columns for which A @ v is the convolution of a and v, a v of length n. mode is that of the convolution: 'full' (M + n - 1 rows), 'valid' (the places where the two overlap completely) or 'same' (max(M, n) rows). a is (M,), or a stack (..., M). The result has a's dtype. Raises ValueError when n is not positive, a is empty or mode is unknown. Example: convolution_matrix([-1, 4, -2], 3, mode='same') is [[4, -1, 0], [-2, 4, -1], [0, -2, 4]].
+linalg$convolution_matrix <- function(a, n, mode = "full", ..., device = NULL) .ml_function_call("linalg.convolution_matrix", list(a = a), list(n = n, mode = mode, device = device)[c(!missing(n), !missing(mode), !missing(device))], list(...))
+
+# The matrix of the discrete Fourier transform (scipy.linalg.dft): m[j, k] = exp(-2 pi i j k / n), so m @ x is the transform of x. scale None leaves it, 'sqrtn' divides by sqrt(n) (the matrix is then unitary), 'n' divides by n. The result is complex128, each entry from the angle reduced to its place in the circle, so the same bits come out on every device. Raises ValueError for an unknown scale. Example: dft(4) is [[1, 1, 1, 1], [1, -1j, -1, 1j], [1, -1, 1, -1], [1, 1j, -1, -1j]].
+linalg$dft <- function(n, scale = NULL, ..., device = NULL) .ml_function_call("linalg.dft", list(), list(n = n, scale = scale, device = device)[c(!missing(n), !missing(scale), !missing(device))], list(...))
+
+# A symmetric Fiedler matrix (scipy.linalg.fiedler): F[i, j] = |a[i] - a[j]|. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise (SciPy keeps an integer dtype). Example: fiedler([1, 4, 12]) is [[0, 3, 11], [3, 0, 8], [11, 8, 0]].
+linalg$fiedler <- function(a, ..., device = NULL) .ml_function_call("linalg.fiedler", list(a = a), list(device = device)[c(!missing(device))], list(...))
+
+# A Fiedler companion matrix (scipy.linalg.fiedler_companion): a pentadiagonal (N - 1, N - 1) matrix whose eigenvalues are the roots of the polynomial with the coefficients a, highest degree first. a is (N,), or a stack (..., N). The result is float32 for a float32 a, float64 otherwise. A single coefficient gives an empty matrix. Raises ValueError when a leading coefficient is zero. Example: fiedler_companion([1, -16, 86, -176, 105]) is [[16, -86, 1, 0], [1, 0, 0, 0], [0, 176, 0, -105], [0, 1, 0, 0]].
+linalg$fiedler_companion <- function(a, ..., device = NULL) .ml_function_call("linalg.fiedler_companion", list(a = a), list(device = device)[c(!missing(device))], list(...))
+
+# Construct a Hadamard matrix (scipy.linalg.hadamard) of order n, a power of two, by Sylvester's construction: entries 1 and -1, its rows orthogonal. dtype is int64 by default (int), or float32, float64 or int32. Raises ValueError when n is not a power of two. Example: hadamard(4) is [[1, 1, 1, 1], [1, -1, 1, -1], [1, 1, -1, -1], [1, -1, -1, 1]].
+linalg$hadamard <- function(n, dtype = "int64", ..., device = NULL) .ml_function_call("linalg.hadamard", list(), list(n = n, dtype = dtype, device = device)[c(!missing(n), !missing(dtype), !missing(device))], list(...))
+
+# Construct a Hankel matrix (scipy.linalg.hankel): constant anti-diagonals, c its first column and r its last row; without r the entries past c are zero. r[0] is not used (it is c's last element). c and r are 1-D; the result has their dtype when they share one, float64 otherwise. Raises ValueError for a c or r of more than one dimension (SciPy flattens them today and will read them as stacks later). Example: hankel([1, 2, 3, 4], [4, 7, 7, 8, 9]) is [[1, 2, 3, 4, 7], [2, 3, 4, 7, 7], [3, 4, 7, 7, 8], [4, 7, 7, 8, 9]].
+linalg$hankel <- function(c, r = NULL, ..., device = NULL) .ml_function_call("linalg.hankel", list(c = c, r = r), list(device = device)[c(!missing(device))], list(...))
+
+# Create a Helmert matrix of order n (scipy.linalg.helmert): n - 1 orthonormal rows, each a contrast of the values before it with the next one; full=True puts the row of ones over sqrt(n) first, which makes the matrix orthogonal. The result is float64, the same bits on every device. Raises ValueError when n is below 1. Example: helmert(3) is [[0.7071, -0.7071, 0], [0.4082, 0.4082, -0.8165]].
+linalg$helmert <- function(n, full = FALSE, ..., device = NULL) .ml_function_call("linalg.helmert", list(), list(n = n, full = full, device = device)[c(!missing(n), !missing(full), !missing(device))], list(...))
+
+# Create a Hilbert matrix of order n (scipy.linalg.hilbert): h[i, j] = 1 / (i + j + 1), float64. Example: hilbert(3) is [[1, 1/2, 1/3], [1/2, 1/3, 1/4], [1/3, 1/4, 1/5]].
+linalg$hilbert <- function(n, ..., device = NULL) .ml_function_call("linalg.hilbert", list(), list(n = n, device = device)[c(!missing(n), !missing(device))], list(...))
+
+# Compute the inverse of the Hilbert matrix of order n (scipy.linalg.invhilbert), whose entries are integers. The default gives them as float64, exact=True as int64 up to n = 14 (SciPy answers Python's own integers beyond that, which no array dtype holds; it is refused here). Example: invhilbert(4) is [[16, -120, 240, -140], [-120, 1200, -2700, 1680], [240, -2700, 6480, -4200], [-140, 1680, -4200, 2800]].
+linalg$invhilbert <- function(n, exact = FALSE, ..., device = NULL) .ml_function_call("linalg.invhilbert", list(), list(n = n, exact = exact, device = device)[c(!missing(n), !missing(exact), !missing(device))], list(...))
+
+# Create a Leslie matrix (scipy.linalg.leslie): the fecundity coefficients f in the first row and the survival coefficients s on the subdiagonal. f is (N,) and s (N - 1,), or stacks (..., N) and (..., N - 1) that broadcast. The result is float32 when f and s both are, float64 otherwise. Raises ValueError when the lengths do not match or s is empty. Example: leslie([0.1, 2.0, 1.0, 0.1], [0.2, 0.8, 0.7]) is [[0.1, 2, 1, 0.1], [0.2, 0, 0, 0], [0, 0.8, 0, 0], [0, 0, 0.7, 0]].
+linalg$leslie <- function(f, s, ..., device = NULL) .ml_function_call("linalg.leslie", list(f = f, s = s), list(device = device)[c(!missing(device))], list(...))
+
+# The n by n Pascal matrix (scipy.linalg.pascal), whose entries are binomial coefficients: kind 'symmetric' has p[i, j] = C(i + j, i), 'lower' C(i, j) and 'upper' its transpose. exact=True (the default) gives int64 entries up to n = 34, exact=False float64 ones. Beyond 34 SciPy's exact form answers Python's own integers, which no array dtype holds; it is refused here (SciPy gives uint64 where this gives int64). Raises ValueError for an unknown kind. Example: pascal(4) is [[1, 1, 1, 1], [1, 2, 3, 4], [1, 3, 6, 10], [1, 4, 10, 20]].
+linalg$pascal <- function(n, kind = "symmetric", exact = TRUE, ..., device = NULL) .ml_function_call("linalg.pascal", list(), list(n = n, kind = kind, exact = exact, device = device)[c(!missing(n), !missing(kind), !missing(exact), !missing(device))], list(...))
+
+# The inverse of the n by n Pascal matrix (scipy.linalg.invpascal), whose entries are integers; kind 'symmetric', 'lower' or 'upper' as for pascal. exact=True (the default) gives int64 entries up to n = 34, past which an entry may leave int64 and the call is refused; exact=False gives float64 ones. Raises ValueError for an unknown kind. Example: invpascal(3) is [[3, -3, 1], [-3, 5, -2], [1, -2, 1]].
+linalg$invpascal <- function(n, kind = "symmetric", exact = TRUE, ..., device = NULL) .ml_function_call("linalg.invpascal", list(), list(n = n, kind = kind, exact = exact, device = device)[c(!missing(n), !missing(kind), !missing(exact), !missing(device))], list(...))
+
+# Construct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row; without r, r is c. r[0] is not used. c is (M,) and r (N,), or stacks that broadcast. The result has their dtype when they share one, float64 otherwise. Example: toeplitz([1, 2, 3], [1, 4, 5, 6]) is [[1, 4, 5, 6], [2, 1, 4, 5], [3, 2, 1, 4]].
+linalg$toeplitz <- function(c, r = NULL, ..., device = NULL) .ml_function_call("linalg.toeplitz", list(c = c, r = r), list(device = device)[c(!missing(device))], list(...))
+
+# The (N, M) matrix of ones at and below the k-th diagonal and zeros above it (numpy.tri): t[i, j] is 1 for j <= i + k. M is N when it is not given. dtype is float64 (float) or float32. Raises ValueError for a negative N or M. Example: tri(3, 4, 1) is [[1, 1, 0, 0], [1, 1, 1, 0], [1, 1, 1, 1]].
+linalg$tri <- function(N, M = NULL, k = 0, dtype = "float64", ..., device = NULL) .ml_function_call("linalg.tri", list(), list(N = N, M = M, k = k, dtype = dtype, device = device)[c(!missing(N), !missing(M), !missing(k), !missing(dtype), !missing(device))], list(...))
+
+# The lower and upper bandwidths of a matrix (scipy.linalg.bandwidth), as two integers: the largest i - j and the largest j - i at which a[i, j] is not zero, 0 when there is none. a is a 2-D real or complex array. Raises ValueError for another number of dimensions. Example: bandwidth([[3, 0, 0, 0, 0], [0, 4, 0, 0, 0], [0, 0, 5, 1, 0], [8, 0, 0, 6, 2], [0, 9, 0, 0, 7]]) is (3, 1).
+linalg$bandwidth <- function(a, ..., device = NULL) .ml_function_call("linalg.bandwidth", list(a = a), list(device = device)[c(!missing(device))], list(...))
+
+# Whether a square 2-D array is symmetric (scipy.linalg.issymmetric): True when a[i, j] equals a[j, i] everywhere, exactly, or, with atol or rtol, to within atol + rtol times the magnitude. An empty array is symmetric, and one with a NaN off its diagonal is not. Raises ValueError for an array that is not 2-D and square. Example: issymmetric([[1, 2], [2, 3]]) is True.
+linalg$issymmetric <- function(a, atol = NULL, rtol = NULL, ..., device = NULL) .ml_function_call("linalg.issymmetric", list(a = a), list(atol = atol, rtol = rtol, device = device)[c(!missing(atol), !missing(rtol), !missing(device))], list(...))
+
+# Whether a square 2-D array is Hermitian (scipy.linalg.ishermitian): True when a[i, j] equals the conjugate of a[j, i] everywhere (so a complex diagonal is real), exactly, or, with atol or rtol, to within atol + rtol times the magnitude. For a real array it is issymmetric. An empty array is Hermitian. Raises ValueError for an array that is not 2-D and square. Example: ishermitian([[2, 1 + 1j], [1 - 1j, 3]]) is True.
+linalg$ishermitian <- function(a, atol = NULL, rtol = NULL, ..., device = NULL) .ml_function_call("linalg.ishermitian", list(a = a), list(atol = atol, rtol = rtol, device = device)[c(!missing(atol), !missing(rtol), !missing(device))], list(...))
+
+# The Khatri-Rao product of two matrices (scipy.linalg.khatri_rao): column k of the result is the Kronecker product of the columns k of a and b. a is (N, K) and b (M, K), or stacks that broadcast; the result is (N M, K). It is float32 when a and b both are, float64 otherwise (SciPy keeps an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two dimensions. Example: khatri_rao([[1, 2], [3, 4]], [[1, 0], [2, 5]]) is [[1, 0], [2, 10], [3, 0], [6, 20]].
+linalg$khatri_rao <- function(a, b, ..., device = NULL) .ml_function_call("linalg.khatri_rao", list(a = a, b = b), list(device = device)[c(!missing(device))], list(...))
 
 # Solve the ridge equation by the normal equations (scikit-learn's ridge_regression), float32: the body of Ridge(alpha, fit_intercept=return_intercept).fit(X, y, sample_weight). Returns coef, then n_iter with return_n_iter (None: the closed-form solve runs no iterations), then intercept with return_intercept.
 linear_model$ridge_regression <- function(X, y, alpha, ..., sample_weight = NULL, solver = "auto", max_iter = NULL, tol = 0.0001, verbose = 0, positive = FALSE, random_state = NULL, return_n_iter = FALSE, return_intercept = FALSE, check_input = TRUE, device = NULL) .ml_function_call("linear_model.ridge_regression", list(X = X, y = y, sample_weight = sample_weight), list(alpha = alpha, solver = solver, max_iter = max_iter, tol = tol, verbose = verbose, positive = positive, random_state = random_state, return_n_iter = return_n_iter, return_intercept = return_intercept, check_input = check_input, device = device)[c(!missing(alpha), !missing(solver), !missing(max_iter), !missing(tol), !missing(verbose), !missing(positive), !missing(random_state), !missing(return_n_iter), !missing(return_intercept), !missing(check_input), !missing(device))], list(...))
@@ -11823,10 +13128,10 @@ special$ndtr <- function(x, ..., where = TRUE, casting = "same_kind", device = N
 # The inverse of ndtr: the standard normal quantile x with ndtr(x) = y, element by element (scipy.special.ndtri). -inf at 0, +inf at 1, NaN outside [0, 1] and for NaN. A float32 array gives float32 results from the library's float32 quantile (Wichura's AS 241 PPND7, about seven significant digits); float64 or integer input gives float64 (AS 241 PPND16, about sixteen). Example: ndtri([0.5, 0.975]) is [0.0, 1.959963984540054].
 special$ndtri <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ndtri", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
-# The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
+# The logarithm of the absolute value of the gamma function, log|Gamma(x)|, element by element (scipy.special.gammaln). +inf at 0, at the negative integers and at +-inf; NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 log-gamma the library's float32 algorithms use (a shift to 6 and Stirling's series; about 2e-6 absolute below 6, a few ulps relative above); float64 or integer input gives float64 (a shift to 15 and Stirling's series to x^-13; between 1/2 and 5/2 the power series of 1/gamma, so the small values beside 1 and 2 keep their digits). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0, 0.5723649429247001].
 special$gammaln <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammaln", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
-# The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14). Example: digamma(1.0) is -0.5772156649015329.
+# The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.digamma, the same function as psi). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use (a shift to 6 and the asymptotic series; about 1e-6 absolute below 6); float64 or integer input gives float64 (a shift to 10 and the asymptotic series to z^-14; the Taylor series beside its zeros 1.4616 and -0.5041, where the small values keep their digits). Example: digamma(1.0) is -0.5772156649015329.
 special$digamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.digamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
 # The digamma function psi(z), the logarithmic derivative of the gamma function, element by element (scipy.special.psi, the same function as digamma). -inf at +0 and +inf at -0, NaN at the negative integers and at -inf, +inf at +inf, NaN for NaN; below 0 the reflection formula. A float32 array gives float32 results from the float32 digamma the library's float32 algorithms use; float64 or integer input gives float64. Example: psi(1.0) is -0.5772156649015329.
@@ -11871,17 +13176,203 @@ special$zeta <- function(x, q = NULL, ..., device = NULL) .ml_function_call("spe
 # The polygamma function psi^(n)(x), the n-th derivative of the digamma function, element by element over the broadcast arguments (scipy.special.polygamma). n = 0 is digamma(x); a whole number n >= 1 gives (-1)^(n+1) n! zeta(n + 1, x). n must be a whole number >= 0: a negative or fractional n gives NaN, as in SciPy. +inf at x = 0 and the negative integers, values between them, 0 at +inf for n >= 1; n! overflows above n = 170 (34 for float32), giving +-inf as in SciPy. NaN gives NaN. Accuracy is zeta's (a few units in the last place for x > 0); a float32 array gives float32 results from the float32 zeta and digamma. Example: polygamma(1, [2.0, 3.0]) is [0.6449340668482264, 0.39493406684822646] (pi^2 / 6 - 1 and pi^2 / 6 - 5/4), and polygamma(0, x) equals digamma(x).
 special$polygamma <- function(n, x, ..., device = NULL) .ml_function_call("special.polygamma", list(n = n, x = x), list(device = device)[c(!missing(device))], list(...))
 
-# The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z and for NaN. Computed in float32 (float64 input is converted once) by Temme's series below z = 1 and his continued fraction above it, then upward in the order: a few float32 units in the last place near the orders below 2, growing slowly with the order. The same bits come out on the CPU and on every GPU. Differences from SciPy: z is real, the result is float32, and an order above 10000 in magnitude is refused. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.46106850.
+# The gamma function, element by element (scipy.special.gamma). gamma(n + 1) is n!, exact up to 22!. inf at 0 and -inf at -0.0, NaN at the negative integers and at -inf, inf above 171.62. Computed as a product of at most 190 factors from the power series of 1/gamma, so the relative error grows by about 2e-16 a factor: below 1e-14 for |x| up to 50 and 4e-14 everywhere. A float32 array gives the float64 result rounded once. Example: gamma([0.5, 5.0]) is [1.7724538509055159, 24.0].
+special$gamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The logarithm of the gamma function on the real axis, element by element (scipy.special.loggamma): gammaln for x > 0, inf at 0, NaN below 0, where the principal branch is complex. About 1e-15 relative, beside its zeros at 1 and 2 too. Example: loggamma(0.5) is 0.5723649429247001.
+special$loggamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.loggamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The reciprocal of the gamma function, 1 / gamma(x), element by element (scipy.special.rgamma): 0 at 0, -1, -2, ..., where gamma has its poles. The relative error is gamma's. Example: rgamma([-1.0, 5.0]) is [0.0, 0.041666666666666664].
+special$rgamma <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.rgamma", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The sign of the gamma function, element by element (scipy.special.gammasgn): 1 for x > 0, the sign of the zero at 0.0 and -0.0, 1 or -1 between the poles, NaN at the negative integers and at -inf. Exact. gamma(x) is gammasgn(x) * exp(gammaln(x)). Example: gammasgn([1.5, -0.5, -1.5]) is [1.0, -1.0, 1.0].
+special$gammasgn <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.gammasgn", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The beta function gamma(a) gamma(b) / gamma(a + b), element by element over the broadcast arguments (scipy.special.beta). inf where a or b is 0 or a negative integer, except its finite limit for a positive whole other argument with a + b <= 0. Below 1e-13 relative where every gamma is finite; beyond, the logarithm's error grows by its size. Example: beta(2.0, 3.0) is 1/12 = 0.08333333333333333.
+special$beta <- function(a, b, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.beta", list(a = a, b = b), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The logarithm of the absolute value of the beta function, element by element over the broadcast arguments (scipy.special.betaln), without overflow or underflow: at large arguments the two large log-gammas are never subtracted from each other. About 1e-13 absolute or 1e-15 relative, whichever is larger. Example: betaln(2.0, 3.0) is log(1/12) = -2.484906649788.
+special$betaln <- function(a, b, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.betaln", list(a = a, b = b), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Pochhammer symbol, or rising factorial, (z)_m = gamma(z + m) / gamma(z), element by element over the broadcast arguments (scipy.special.poch); z (z + 1) ... (z + m - 1) for a whole m > 0, exact while it is a whole number below 2^53. inf where only z + m is a pole of gamma, 0 where only z is. Below 1e-13 relative. Example: poch(3.0, 2.0) is 12.0.
+special$poch <- function(z, m, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.poch", list(z = z, m = m), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. Example: multigammaln(23.5, 10) is 454.1488605074416.
+special$multigammaln <- function(a, d, ..., device = NULL) .ml_function_call("special.multigammaln", list(a = a, d = d), list(device = device)[c(!missing(device))], list(...))
+
+# The binomial coefficient of two real numbers, gamma(x + 1) / (gamma(y + 1) gamma(x - y + 1)), element by element over the broadcast arguments (scipy.special.binom). NaN where x is a negative integer. For a whole y the product of its factors: exact while it is a whole number below 2^53 (SciPy uses the product for y below 20). Below 1e-13 relative otherwise. Example: binom(10.0, 3.0) is 120.0 and binom(2.5, 2.0) is 1.875.
+special$binom <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.binom", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The number of combinations of N things taken k at a time, element by element over the broadcast arguments (scipy.special.comb). 0 where N < 0, k < 0 or k > N; with repetition=True the number of multisets, binom(N + k - 1, k), 1 at k = 0. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: comb(10, 3) is 120.0 and comb(10, 3, repetition=True) is 220.0.
+special$comb <- function(N, k, ..., exact = FALSE, repetition = FALSE, device = NULL) .ml_function_call("special.comb", list(N = N, k = k), list(exact = exact, repetition = repetition, device = device)[c(!missing(exact), !missing(repetition), !missing(device))], list(...))
+
+# The number of k-permutations of N things, N! / (N - k)!, element by element over the broadcast arguments (scipy.special.perm). 0 where N < 0, k < 0 or k > N. A floating-point number, exact while it is below 2^53, or with exact=True an int64. NaN gives NaN. Example: perm(10, 3) is 720.0.
+special$perm <- function(N, k, exact = FALSE, ..., device = NULL) .ml_function_call("special.perm", list(N = N, k = k), list(exact = exact, device = device)[c(!missing(exact), !missing(device))], list(...))
+
+# The factorial n! = gamma(n + 1), element by element (scipy.special.factorial): 0 for n < 0, inf above 170; exact up to 22!, or with exact=True an int64, up to 20!. With extend='complex' a negative n gives gamma(n + 1) too, NaN at the negative integers. A fractional n is taken in both. Example: factorial([3, 4, 5]) is [6.0, 24.0, 120.0].
+special$factorial <- function(n, exact = FALSE, extend = "zero", ..., device = NULL) .ml_function_call("special.factorial", list(n = n), list(exact = exact, extend = extend, device = device)[c(!missing(exact), !missing(extend), !missing(device))], list(...))
+
+# The double factorial n!! = n (n - 2) (n - 4) ..., element by element (scipy.special.factorial2): 0 for n < 0, 1 for 0; the product itself, exact while it is below 2^53, or with exact=True an int64. A fractional n gives NaN unless extend='complex', which answers the continuation 2^((n - 1) / 2) gamma(n / 2 + 1) / gamma(3 / 2) for every real n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example: factorial2(7) is 105.0.
+special$factorial2 <- function(n, exact = FALSE, extend = "zero", ..., device = NULL) .ml_function_call("special.factorial2", list(n = n), list(exact = exact, extend = extend, device = device)[c(!missing(exact), !missing(extend), !missing(device))], list(...))
+
+# The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real n and any k > 0: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+special$factorialk <- function(n, k, exact = FALSE, extend = "zero", ..., device = NULL) .ml_function_call("special.factorialk", list(n = n, k = k), list(exact = exact, extend = extend, device = device)[c(!missing(exact), !missing(extend), !missing(device))], list(...))
+
+# The inverse of the error function, element by element (scipy.special.erfinv): the x with erf(x) = y, -inf at -1, inf at 1, NaN outside [-1, 1]. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfinv(0.5) is 0.4769362762044699.
+special$erfinv <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfinv", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The inverse of the complementary error function, element by element (scipy.special.erfcinv): the x with erfc(x) = y, inf at 0, -inf at 2, NaN outside [0, 2]. A tiny y keeps its digits, where erfinv(1 - y) would lose them. Wichura's algorithm AS 241, about 1e-16 relative of the exact inverse. Example: erfcinv(0.5) is 0.4769362762044699.
+special$erfcinv <- function(y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfcinv", list(y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an ordinary number, about 1 / (sqrt(pi) x), where erfc underflows. 0 at inf, inf below -26.7. Below 2e-15 relative. A complex argument gives wofz(1j * x). Example: erfcx([0.0, 1.0]) is [1.0, 0.427583576155807].
+special$erfcx <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfcx", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The imaginary error function -i erf(i x) = 2 / sqrt(pi) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.erfi); odd, infinite above 26.7. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: erfi(1.0) is 1.6504257587975428.
+special$erfi <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.erfi", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Dawson's integral exp(-x^2) times the integral of exp(t^2) from 0 to x, element by element (scipy.special.dawsn); odd, about 1 / (2 x) for a large x. Below 1e-14 relative. A complex argument gives a complex value, accurate relative to its magnitude. Example: dawsn(1.0) is 0.5380795069127684.
+special$dawsn <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.dawsn", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Faddeeva function w(z) = exp(-z^2) erfc(-i z), element by element (scipy.special.wofz). The argument is complex or real; the result is complex64 for a complex64 or float32 array, else complex128, computed in float64. About 1e-15 relative in the upper half plane; below the real axis it grows as exp(Im(z)^2 - Re(z)^2) does, its error with the size of that exponent, and overflows to an infinity. Example: wofz(1j) is 0.427583576155807 (erfcx(1)), and wofz(1.0) is 0.36787944117144233 + 0.6071577058413937j.
+special$wofz <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.wofz", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Voigt's profile, element by element over the broadcast arguments (scipy.special.voigt_profile): the convolution of a normal density of standard deviation sigma with a Cauchy density of half width gamma. The normal density at gamma = 0, the Cauchy density at sigma = 0, the unit mass at 0 (inf there, 0 elsewhere) at both. About 1e-14 relative. Example: voigt_profile(0.0, 1.0, 1.0) is 0.2087092.
+special$voigt_profile <- function(x, sigma, gamma, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.voigt_profile", list(x = x, sigma = sigma, gamma = gamma), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Fresnel integrals, element by element (scipy.special.fresnel): S and C, the integrals of sin(pi t^2 / 2) and cos(pi t^2 / 2) from 0 to x, in that order. Both odd, 1/2 at inf. About 1e-15 absolute. Example: fresnel(1.0) is (0.4382591473903548, 0.7798934003768228).
+special$fresnel <- function(z, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.fresnel", list(z = z), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+
+# The elementwise function of the Kullback-Leibler divergence, x log(x / y) - x + y for x > 0 and y > 0, over the broadcast arguments (scipy.special.kl_div): y for x = 0 and y >= 0, inf otherwise; it is never negative. Computed without cancellation where x is near y. Example: kl_div(1.0, 2.0) is 1 - log(2) = 0.3068528194400547.
+special$kl_div <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kl_div", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# Huber's loss, element by element over the broadcast arguments (scipy.special.huber): r^2 / 2 for |r| <= delta, delta (|r| - delta / 2) beyond, inf for a negative delta. Example: huber(1.0, [0.5, 3.0]) is [0.125, 2.5].
+special$huber <- function(delta, r, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.huber", list(delta = delta, r = r), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element over the broadcast arguments (scipy.special.pseudo_huber): 0 where delta or r is 0, inf for a negative delta. A few units in the last place for every r, a small one included. Example: pseudo_huber(4.0, 3.0) is 4.0.
+special$pseudo_huber <- function(delta, r, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.pseudo_huber", list(delta = delta, r = r), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The cube root, element by element (scipy.special.cbrt); real for a negative x. Within one unit in the last place, and exact for a perfect cube. Example: cbrt([-8.0, 27.0]) is [-2.0, 3.0].
+special$cbrt <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cbrt", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# 2 to the power x, element by element (scipy.special.exp2): exact for a whole x, about 2e-16 relative otherwise; inf from 1024 on. Example: exp2([0.5, 3.0]) is [1.4142135623730951, 8.0].
+special$exp2 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exp2", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# 10 to the power x, element by element (scipy.special.exp10): exact for x = 0, 1, ..., 22, below 2e-15 relative otherwise; inf above 308.25. Example: exp10([0.5, 3.0]) is [3.1622776601683795, 1000.0].
+special$exp10 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exp10", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# cos(x) - 1 without the cancellation near x = 0, element by element (scipy.special.cosm1): a few units in the last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1 is 0.
+special$cosm1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cosm1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# x^y - 1 without the cancellation where x^y is near 1, element by element over the broadcast arguments (scipy.special.powm1). A negative x needs a whole y (NaN otherwise); x = 0 gives -1 for y > 0 and inf for y < 0. About 1e-15 relative while x^y is below e; beyond, the error of a power grows with y log(x). Example: powm1(1.2, 3.0) is 0.728.
+special$powm1 <- function(x, y, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.powm1", list(x = x, y = y), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The normalized sinc function sin(pi x) / (pi x), element by element (scipy.special.sinc, which is numpy.sinc): 1 at 0, and exactly 0 at every other whole number, where NumPy answers about 1e-17. NaN at +-inf. A few units in the last place. Example: sinc(0.5) is 2 / pi = 0.6366197723675814.
+special$sinc <- function(x, ..., device = NULL) .ml_function_call("special.sinc", list(x = x), list(device = device)[c(!missing(device))], list(...))
+
+# The relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf, inf above 716.3. A few units in the last place. Example: exprel([0.0, 1.0]) is [1.0, 1.718281828459045].
+special$exprel <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exprel", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The sine of an angle in degrees, element by element (scipy.special.sindg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose sine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0, 180.0]) is [1.0, 0.0].
+special$sindg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.sindg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The cosine of an angle in degrees, element by element (scipy.special.cosdg): the angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14), and the value is exact at the multiples of 30 and 45 whose cosine is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: cosdg([90.0, 180.0]) is [0.0, -1.0].
+special$cosdg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cosdg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The tangent of an angle in degrees, element by element (scipy.special.tandg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 90 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: tandg([45.0, 135.0]) is [1.0, -1.0].
+special$tandg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.tandg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The cotangent of an angle in degrees, element by element (scipy.special.cotdg): exactly 0, 1 and -1 at the multiples of 45 where it is, inf at 0 and the other poles. The angle is reduced exactly, whatever its size (SciPy answers 0 above 1e14). A few units in the last place. NaN at +-inf. Example: cotdg([45.0, 90.0]) is [1.0, 0.0].
+special$cotdg <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.cotdg", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# An angle of d degrees, m minutes and s seconds in radians, element by element over the broadcast arguments (scipy.special.radian). A unit or two in the last place. Example: radian(180.0, 0.0, 0.0) is 3.141592653589793.
+special$radian <- function(d, m, s, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.radian", list(d = d, m = m, s = s), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The arithmetic-geometric mean, element by element over the broadcast arguments (scipy.special.agm): 0 where one argument is 0, NaN for arguments of opposite signs, minus the mean of the magnitudes for two negative ones. A few units in the last place. Example: agm(24.0, 6.0) is 13.458171481725614.
+special$agm <- function(a, b, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.agm", list(a = a, b = b), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponential integral Ei(x), the principal value of the integral of exp(t) / t from -inf to x, element by element (scipy.special.expi): -inf at 0, 0 at -inf. Below 1e-14 relative, except next to its zero at 0.3725, where the absolute error is about 1e-16. Example: expi(1.0) is 1.8951178163559368.
+special$expi <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expi", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponential integral E1(x), the integral of exp(-t) / t from x to inf, element by element (scipy.special.exp1): inf at 0, 0 at inf, NaN for a negative x, where its principal branch is complex. It is expn(1, x). Below 1e-14 relative. Example: exp1(1.0) is 0.21938393439552026.
+special$exp1 <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.exp1", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The generalized exponential integral E_n(x), the integral of exp(-x t) / t^n from 1 to inf, element by element over the broadcast arguments (scipy.special.expn): n is a whole number >= 0 and x >= 0; NaN outside, a fractional n included (SciPy truncates it with a warning). At x = 0 inf for n below 2, else 1 / (n - 1). Below 1e-14 relative. Example: expn(2, 1.0) is 0.14849550677592205.
+special$expn <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.expn", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The hyperbolic sine and cosine integrals, element by element (scipy.special.shichi): the integral of sinh(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cosh(t) - 1) / t. The first is odd; the second is even here, the real part of its value for a negative x, and -inf at 0. Below 1e-14 relative, except next to the second's zero at 0.5238, where the absolute error is about 1e-16. Example: shichi(0.5) is (0.5069967498196671, -0.0527768449564936).
+special$shichi <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.shichi", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+
+# The sine and cosine integrals, element by element (scipy.special.sici): the integral of sin(t) / t from 0 to x, and Euler's constant + log|x| + the integral of (cos(t) - 1) / t. The first is odd, pi / 2 at inf; the second is even here, the real part of its value for a negative x, -inf at 0 and 0 at +-inf. About 1e-15 absolute. Example: sici(1.0) is (0.946083070367183, 0.33740392290096813).
+special$sici <- function(x, out = NULL, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.sici", list(x = x), list(out = out, where = where, casting = casting, device = device)[c(!missing(out), !missing(where), !missing(casting), !missing(device))], list(...))
+
+# Spence's function, the integral of log(t) / (1 - t) from 1 to z, element by element for a real z (scipy.special.spence): the dilogarithm Li2(1 - z). pi^2 / 6 at 0, 0 at 1, -inf at inf, NaN for a negative z. Below 1e-15 absolute up to z = 3, a few units in the last place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.
+special$spence <- function(z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.spence", list(z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the first kind at a real order, J_v(z), element by element over the broadcast arguments (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and argument, large ones included. The error is about 1e-14 times the larger of |J_v| and |Y_v| there for orders and arguments up to some thousands, growing slowly with the order (about 1e-16 times v^2 / |z| past that): relative where the function does not oscillate, absolute near its zeros. NaN only for an order above 2^31 within about 70 v^(1/3) of the argument. Example: jv(0.5, 1.0) is sqrt(2 / pi) sin(1) = 0.6713967071418031.
+special$jv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.jv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled Bessel function of the first kind, J_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.jve). The argument is real here, so the scale is 1 and the value is jv's. Example: jve(0.5, 1.0) is 0.6713967071418031.
+special$jve <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.jve", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the first kind, J_v(z), element by element over the broadcast arguments (scipy.special.jn): SciPy's older name of jv, the same function at any real order. Example: jn(1, 2.0) is 0.5767248077568734.
+special$jn <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.jn", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the second kind at a real order, Y_v(z), element by element over the broadcast arguments (scipy.special.yv): -inf at 0 for v >= 0, 0 at inf, NaN for a negative z. Accuracy and the arguments without an answer are jv's. Example: yv(0.5, 1.0) is -sqrt(2 / pi) cos(1) = -0.4310988680183761.
+special$yv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.yv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled Bessel function of the second kind, Y_v(z) exp(-|Im z|), element by element over the broadcast arguments (scipy.special.yve). The argument is real here, so the scale is 1 and the value is yv's. Example: yve(0.5, 1.0) is -0.4310988680183761.
+special$yve <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.yve", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the second kind of a whole order, Y_n(x), element by element over the broadcast arguments (scipy.special.yn). An order that is not whole is taken as it is, as yv takes it, where SciPy truncates it with a warning. Example: yn(1, 1.0) is -0.7812128213002887.
+special$yn <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.yn", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The modified Bessel function of the first kind at a real order, I_v(z), element by element over the broadcast arguments (scipy.special.iv). For a negative z the order must be whole (NaN otherwise). I_0 overflows to inf above about 713, a larger order later. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: iv(0.5, 1.0) is sqrt(2 / pi) sinh(1) = 0.937674888245488.
+special$iv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.iv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.
+special$ive <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.ive", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z. Any order and argument. About 1e-14 relative, growing with the size of the logarithm of the result and of the order. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.4610685044478946.
 special$kv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
-# The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z and for NaN. Float32, as kv. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.88622693.
+# The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.8862269254527579.
 special$kve <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kve", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
-# The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): kv(0, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k0(1.0) is 0.42102444.
+# The modified Bessel function of the second kind of a whole order, K_n(x), element by element over the broadcast arguments (scipy.special.kn): inf at 0, 0 at inf, NaN for a negative x. About 1e-14 relative, growing slowly with the order. An order that is not whole is taken as it is, where SciPy truncates it with a warning. Example: kn(1, 1.0) is 0.6019072301972346.
+special$kn <- function(n, x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kn", list(n = n, x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the first kind of order 0, J_0(x), element by element (scipy.special.j0); even. It is jv(0, x). Example: j0(1.0) is 0.7651976865579666.
+special$j0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.j0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the first kind of order 1, J_1(x), element by element (scipy.special.j1); odd. It is jv(1, x). Example: j1(1.0) is 0.4400505857449335.
+special$j1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.j1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the second kind of order 0, Y_0(x), element by element (scipy.special.y0): -inf at 0, NaN for a negative x. It is yv(0, x). Example: y0(1.0) is 0.08825696421567697.
+special$y0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.y0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The Bessel function of the second kind of order 1, Y_1(x), element by element (scipy.special.y1): -inf at 0, NaN for a negative x. It is yv(1, x). Example: y1(1.0) is -0.7812128213002887.
+special$y1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.y1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by element (scipy.special.i0e); even, 0 at +-inf. It is ive(0, x). Example: i0e(1.0) is 0.46575960759364043.
+special$i0e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i0e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The modified Bessel function of the first kind of order 1, I_1(x), element by element (scipy.special.i1); odd. It is iv(1, x). Example: i1(1.0) is 0.565159103992485.
+special$i1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by element (scipy.special.i1e); odd, 0 at +-inf. It is ive(1, x). Example: i1e(1.0) is 0.2079104153497085.
+special$i1e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.i1e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): inf at 0, 0 at inf, NaN for a negative x. It is kv(0, x). Example: k0(1.0) is 0.42102443824070834.
 special$k0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
-# The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): kv(1, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k1(1.0) is 0.60190723.
+# The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): inf at 0, 0 at inf, NaN for a negative x. It is kv(1, x). Example: k1(1.0) is 0.6019072301972346.
 special$k1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled modified Bessel function of the second kind of order 0, K_0(x) exp(x), element by element (scipy.special.k0e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k0e(1.0) is 1.1444630798068947.
+special$k0e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k0e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled modified Bessel function of the second kind of order 1, K_1(x) exp(x), element by element (scipy.special.k1e): inf at 0, 0 at inf, NaN for a negative x. About 1e-15 relative. Example: k1e(1.0) is 1.636153486263258.
+special$k1e <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k1e", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
 # Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
 special$logsumexp <- function(a, axis = NULL, b = NULL, keepdims = FALSE, return_sign = FALSE, ..., device = NULL) .ml_function_call("special.logsumexp", list(a = a, b = b), list(axis = axis, keepdims = keepdims, return_sign = return_sign, device = device)[c(!missing(axis), !missing(keepdims), !missing(return_sign), !missing(device))], list(...))
@@ -12063,6 +13554,12 @@ stats_beta$pdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL
 # Log of the probability density function of the beta distribution, as scipy.stats.beta.logpdf(x, a, b, loc=0, scale=1), on the prefix around the mode for large shapes. Example: stats.beta.logpdf(0.5, 2.0, 2.0) is log 1.5 = 0.4054651081081644.
 stats_beta$logpdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.logpdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
+# Estimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=, method='MLE'): a and b the roots of digamma(a) - digamma(a + b) = mean(log z) and digamma(b) - digamma(a + b) = mean(log(1 - z)), z = (data - floc) / fscale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.beta.fit([0.25, 0.75], f0=1.0, floc=0, fscale=1) is (1.0, 1.1948, 0.0, 1.0) to four places.
+stats_beta$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.beta.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the beta distribution, as scipy.stats.beta.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_beta$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.beta.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
 # Mean of the beta distribution, as scipy.stats.beta.mean(a, b, loc=0, scale=1): loc + scale a / (a + b), elementwise over the broadcast of a, b, loc and scale, float64. The same bits on every device. Example: stats.beta.mean(1.0, 3.0) is 0.25.
 stats_beta$mean <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.mean", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -12090,7 +13587,7 @@ stats_beta$moment <- function(order, a, b, loc = NULL, scale = NULL, ..., device
 # Differential entropy of the beta distribution, as scipy.stats.beta.entropy(a, b, loc=0, scale=1). Example: stats.beta.entropy(2.0, 2.0) is 5 / 3 - log(6) = -0.12509280256138833.
 stats_beta$entropy <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.entropy", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
-# Expected value of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.
+# Expected value of a function of x over [lb, ub] under the beta distribution, as scipy.stats.beta.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.
 stats_beta$expect <- function(a, b, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.beta.expect", list(a = a, b = b, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
 
 # Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.
@@ -12123,6 +13620,126 @@ stats_binom$std <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_c
 # Moments of the binomial distribution by letter, as scipy.stats.binom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.binom.stats(16, 0.5) is (8.0, 4.0).
 stats_binom$stats <- function(n, p, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.binom.stats", list(n = n, p = p, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
+# Probability density function of the Cauchy distribution, as scipy.stats.cauchy.pdf(x, loc=0, scale=1): 1 / (pi (1 + z^2) scale); 0 outside the support.
+stats_cauchy$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Cauchy distribution, as scipy.stats.cauchy.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_cauchy$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Cauchy distribution, as scipy.stats.cauchy.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1/2 + arctan(z) / pi, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.cauchy.cdf(1.0) is 0.75.
+stats_cauchy$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Cauchy distribution, as scipy.stats.cauchy.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_cauchy$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Cauchy distribution, as scipy.stats.cauchy.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_cauchy$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Cauchy distribution, as scipy.stats.cauchy.logsf(x, loc=0, scale=1); -inf above the support.
+stats_cauchy$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Cauchy distribution, as scipy.stats.cauchy.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_cauchy$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Cauchy distribution, as scipy.stats.cauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_cauchy$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Cauchy distribution, as scipy.stats.cauchy.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_cauchy$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Cauchy distribution, as scipy.stats.cauchy.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_cauchy$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Cauchy distribution, as scipy.stats.cauchy.std(loc=0, scale=1): the square root of var.
+stats_cauchy$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Cauchy distribution, as scipy.stats.cauchy.median(loc=0, scale=1): ppf(0.5).
+stats_cauchy$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Cauchy distribution, as scipy.stats.cauchy.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_cauchy$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Cauchy distribution, as scipy.stats.cauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_cauchy$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Cauchy distribution by letter, as scipy.stats.cauchy.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_cauchy$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.cauchy.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_cauchy$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Cauchy distribution, as scipy.stats.cauchy.entropy(loc=0, scale=1).
+stats_cauchy$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Cauchy distribution, as scipy.stats.cauchy.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_cauchy$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.cauchy.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Cauchy distribution, float64, with the arguments of scipy.stats.cauchy.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_cauchy$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.cauchy.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Cauchy distribution from data, as scipy.stats.cauchy.fit(data, floc=, fscale=, method='MLE'): the maximum of the likelihood over loc and scale, reached by reweighted means and variances from the median; with fscale given the maximum the median leads to. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.cauchy.fit([-1.0, 1.0], floc=0) is (0.0, 1.0).
+stats_cauchy$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.cauchy.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Cauchy distribution, as scipy.stats.cauchy.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_cauchy$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.cauchy.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the chi distribution, as scipy.stats.chi.pdf(x, df, loc=0, scale=1): z^(df - 1) exp(-z^2 / 2) / (2^(df / 2 - 1) Gamma(df / 2) scale); 0 outside the support.
+stats_chi$pdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.pdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the chi distribution, as scipy.stats.chi.logpdf(x, df, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_chi$logpdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.logpdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the chi distribution, as scipy.stats.chi.cdf(x, df, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(df / 2, z^2 / 2), z = (x - loc) / scale >= 0. NaN where scale or df is not positive. The same bits on every device. Example: stats.chi.cdf(2.0, 2.0) is 1 - exp(-2) = 0.8646647167633873.
+stats_chi$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.cdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the chi distribution, as scipy.stats.chi.logcdf(x, df, loc=0, scale=1); -inf below the support.
+stats_chi$logcdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.logcdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the chi distribution, as scipy.stats.chi.sf(x, df, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_chi$sf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.sf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the chi distribution, as scipy.stats.chi.logsf(x, df, loc=0, scale=1); -inf above the support.
+stats_chi$logsf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.logsf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the chi distribution, as scipy.stats.chi.ppf(q, df, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_chi$ppf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.ppf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the chi distribution, as scipy.stats.chi.isf(q, df, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_chi$isf <- function(q, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.isf", list(q = q, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the chi distribution, as scipy.stats.chi.mean(df, loc=0, scale=1), elementwise over the broadcast of df, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_chi$mean <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.mean", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the chi distribution, as scipy.stats.chi.var(df, loc=0, scale=1): +inf where the second moment diverges.
+stats_chi$var <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.var", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the chi distribution, as scipy.stats.chi.std(df, loc=0, scale=1): the square root of var.
+stats_chi$std <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.std", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the chi distribution, as scipy.stats.chi.median(df, loc=0, scale=1): ppf(0.5).
+stats_chi$median <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.median", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the chi distribution, as scipy.stats.chi.support(df, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_chi$support <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.support", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the chi distribution, as scipy.stats.chi.interval(confidence, df, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_chi$interval <- function(confidence, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.interval", list(confidence = confidence, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the chi distribution by letter, as scipy.stats.chi.stats(df, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_chi$stats <- function(df, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.chi.stats", list(df = df, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the chi distribution, as scipy.stats.chi.moment(order, df, loc=0, scale=1): the mean of x to the power order.
+stats_chi$moment <- function(order, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.moment", list(order = order, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the chi distribution, as scipy.stats.chi.entropy(df, loc=0, scale=1).
+stats_chi$entropy <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi.entropy", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the chi distribution, as scipy.stats.chi.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_chi$expect <- function(df, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.chi.expect", list(df = df, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the chi distribution, float64, with the arguments of scipy.stats.chi.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_chi$rvs <- function(df, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.chi.rvs", list(df = df, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
 # Cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.cdf(x, df, loc=0, scale=1): gammainc(df / 2, z / 2), z = (x - loc) / scale, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.cdf(2.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
 stats_chi2$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.cdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -12146,6 +13763,12 @@ stats_chi2$pdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) 
 
 # Log of the probability density function of the chi-squared distribution, as scipy.stats.chi2.logpdf(x, df, loc=0, scale=1), the gamma prefix in its Stirling form for large df. Example: stats.chi2.logpdf(2.0, 2.0) is -1 - log 2 = -1.6931471805599454.
 stats_chi2$logpdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.logpdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Estimate of the parameters of the chi-squared distribution from data, as scipy.stats.chi2.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over data - floc, df twice its shape and scale half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).
+stats_chi2$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.chi2.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the chi-squared distribution, as scipy.stats.chi2.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_chi2$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.chi2.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Mean of the chi-squared distribution, as scipy.stats.chi2.mean(df, loc=0, scale=1): loc + scale df, elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.chi2.mean(2.0) is 2.0.
 stats_chi2$mean <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.mean", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12174,11 +13797,206 @@ stats_chi2$moment <- function(order, df, loc = NULL, scale = NULL, ..., device =
 # Differential entropy of the chi-squared distribution, as scipy.stats.chi2.entropy(df, loc=0, scale=1). Example: stats.chi2.entropy(2.0) is 1 + log(2) = 1.6931471805599454.
 stats_chi2$entropy <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.entropy", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
-# Expected value of x over [lb, ub] under the chi-squared distribution, as scipy.stats.chi2.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.chi2.expect(df=2.0, ub=2.0) is 2 - 4 / e = 0.5284822353142307.
+# Expected value of a function of x over [lb, ub] under the chi-squared distribution, as scipy.stats.chi2.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.chi2.expect(df=2.0, ub=2.0) is 2 - 4 / e = 0.5284822353142307.
 stats_chi2$expect <- function(df, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.chi2.expect", list(df = df, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
 
 # Random draws from the chi-squared distribution, float64, with the arguments of scipy.stats.chi2.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.chi2.rvs(2.0, size=3, random_state=0) gives three draws.
 stats_chi2$rvs <- function(df, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.chi2.rvs", list(df = df, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the chi distribution from data, as scipy.stats.chi.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over (data - floc)^2, df twice its shape and scale the root of half its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.chi.fit([1.0, 7.0], f0=1.0, floc=0) is (1.0, 0.0, 5.0).
+stats_chi$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.chi.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the chi distribution, as scipy.stats.chi.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_chi$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.chi.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the exponential distribution, as scipy.stats.expon.pdf(x, loc=0, scale=1): exp(-z) / scale; 0 outside the support.
+stats_expon$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the exponential distribution, as scipy.stats.expon.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_expon$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the exponential distribution, as scipy.stats.expon.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - exp(-z), z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.expon.cdf(1.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_expon$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the exponential distribution, as scipy.stats.expon.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_expon$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the exponential distribution, as scipy.stats.expon.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_expon$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the exponential distribution, as scipy.stats.expon.logsf(x, loc=0, scale=1); -inf above the support.
+stats_expon$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the exponential distribution, as scipy.stats.expon.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_expon$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the exponential distribution, as scipy.stats.expon.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_expon$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the exponential distribution, as scipy.stats.expon.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_expon$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the exponential distribution, as scipy.stats.expon.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_expon$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of var.
+stats_expon$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the exponential distribution, as scipy.stats.expon.median(loc=0, scale=1): ppf(0.5).
+stats_expon$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the exponential distribution, as scipy.stats.expon.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_expon$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the exponential distribution, as scipy.stats.expon.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_expon$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the exponential distribution by letter, as scipy.stats.expon.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_expon$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.expon.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the exponential distribution, as scipy.stats.expon.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_expon$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the exponential distribution, as scipy.stats.expon.entropy(loc=0, scale=1).
+stats_expon$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.expon.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the exponential distribution, as scipy.stats.expon.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_expon$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.expon.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the exponential distribution, float64, with the arguments of scipy.stats.expon.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_expon$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.expon.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the exponential distribution from data, as scipy.stats.expon.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the mean less loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.expon.fit([1.0, 2.0, 3.0, 6.0]) is (1.0, 2.0).
+stats_expon$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.expon.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the exponential distribution, as scipy.stats.expon.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_expon$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.expon.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the exponential power distribution, as scipy.stats.exponpow.pdf(x, b, loc=0, scale=1): b z^(b - 1) exp(1 + z^b - exp(z^b)) / scale; 0 outside the support.
+stats_exponpow$pdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.pdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the exponential power distribution, as scipy.stats.exponpow.logpdf(x, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_exponpow$logpdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.logpdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the exponential power distribution, as scipy.stats.exponpow.cdf(x, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - exp(1 - exp(z^b)), z = (x - loc) / scale >= 0. NaN where scale or b is not positive. The same bits on every device. Example: stats.exponpow.cdf(1.0, 2.0) is 1 - exp(1 - e) = 0.820625921265982.
+stats_exponpow$cdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.cdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the exponential power distribution, as scipy.stats.exponpow.logcdf(x, b, loc=0, scale=1); -inf below the support.
+stats_exponpow$logcdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.logcdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the exponential power distribution, as scipy.stats.exponpow.sf(x, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_exponpow$sf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.sf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the exponential power distribution, as scipy.stats.exponpow.logsf(x, b, loc=0, scale=1); -inf above the support.
+stats_exponpow$logsf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.logsf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the exponential power distribution, as scipy.stats.exponpow.ppf(q, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_exponpow$ppf <- function(q, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.ppf", list(q = q, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the exponential power distribution, as scipy.stats.exponpow.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_exponpow$isf <- function(q, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.isf", list(q = q, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the exponential power distribution, as scipy.stats.exponpow.mean(b, loc=0, scale=1), elementwise over the broadcast of b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_exponpow$mean <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.mean", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the exponential power distribution, as scipy.stats.exponpow.var(b, loc=0, scale=1): +inf where the second moment diverges.
+stats_exponpow$var <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.var", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the exponential power distribution, as scipy.stats.exponpow.std(b, loc=0, scale=1): the square root of var.
+stats_exponpow$std <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.std", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the exponential power distribution, as scipy.stats.exponpow.median(b, loc=0, scale=1): ppf(0.5).
+stats_exponpow$median <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.median", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the exponential power distribution, as scipy.stats.exponpow.support(b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_exponpow$support <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.support", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the exponential power distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_exponpow$interval <- function(confidence, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.interval", list(confidence = confidence, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the exponential power distribution by letter, as scipy.stats.exponpow.stats(b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_exponpow$stats <- function(b, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.exponpow.stats", list(b = b, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the exponential power distribution, as scipy.stats.exponpow.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+stats_exponpow$moment <- function(order, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.moment", list(order = order, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the exponential power distribution, as scipy.stats.exponpow.entropy(b, loc=0, scale=1).
+stats_exponpow$entropy <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.entropy", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the exponential power distribution, as scipy.stats.exponpow.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_exponpow$expect <- function(b, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.exponpow.expect", list(b = b, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the exponential power distribution, float64, with the arguments of scipy.stats.exponpow.rvs(b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_exponpow$rvs <- function(b, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.exponpow.rvs", list(b = b, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.exponpow.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_exponpow$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.exponpow.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the exponential power distribution, as scipy.stats.exponpow.nnlf(theta, x): minus the sum of logpdf(x, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_exponpow$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.exponpow.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the exponentiated Weibull distribution, as scipy.stats.exponweib.pdf(x, a, c, loc=0, scale=1): a c (1 - exp(-z^c))^(a - 1) exp(-z^c) z^(c - 1) / scale; 0 outside the support.
+stats_exponweib$pdf <- function(x, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.pdf", list(x = x, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the exponentiated Weibull distribution, as scipy.stats.exponweib.logpdf(x, a, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_exponweib$logpdf <- function(x, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.logpdf", list(x = x, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the exponentiated Weibull distribution, as scipy.stats.exponweib.cdf(x, a, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 - exp(-z^c))^a, z = (x - loc) / scale >= 0. NaN where scale, a or c is not positive. The same bits on every device. Example: stats.exponweib.cdf(1.0, 1.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_exponweib$cdf <- function(x, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.cdf", list(x = x, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the exponentiated Weibull distribution, as scipy.stats.exponweib.logcdf(x, a, c, loc=0, scale=1); -inf below the support.
+stats_exponweib$logcdf <- function(x, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.logcdf", list(x = x, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the exponentiated Weibull distribution, as scipy.stats.exponweib.sf(x, a, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_exponweib$sf <- function(x, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.sf", list(x = x, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.logsf(x, a, c, loc=0, scale=1); -inf above the support.
+stats_exponweib$logsf <- function(x, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.logsf", list(x = x, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the exponentiated Weibull distribution, as scipy.stats.exponweib.ppf(q, a, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_exponweib$ppf <- function(q, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.ppf", list(q = q, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the exponentiated Weibull distribution, as scipy.stats.exponweib.isf(q, a, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_exponweib$isf <- function(q, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.isf", list(q = q, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the exponentiated Weibull distribution, as scipy.stats.exponweib.mean(a, c, loc=0, scale=1), elementwise over the broadcast of a, c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_exponweib$mean <- function(a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.mean", list(a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the exponentiated Weibull distribution, as scipy.stats.exponweib.var(a, c, loc=0, scale=1): +inf where the second moment diverges.
+stats_exponweib$var <- function(a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.var", list(a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the exponentiated Weibull distribution, as scipy.stats.exponweib.std(a, c, loc=0, scale=1): the square root of var.
+stats_exponweib$std <- function(a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.std", list(a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the exponentiated Weibull distribution, as scipy.stats.exponweib.median(a, c, loc=0, scale=1): ppf(0.5).
+stats_exponweib$median <- function(a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.median", list(a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the exponentiated Weibull distribution, as scipy.stats.exponweib.support(a, c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_exponweib$support <- function(a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.support", list(a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the exponentiated Weibull distribution, as scipy.stats.exponweib.interval(confidence, a, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_exponweib$interval <- function(confidence, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.interval", list(confidence = confidence, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the exponentiated Weibull distribution by letter, as scipy.stats.exponweib.stats(a, c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_exponweib$stats <- function(a, c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.exponweib.stats", list(a = a, c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the exponentiated Weibull distribution, as scipy.stats.exponweib.moment(order, a, c, loc=0, scale=1): the mean of x to the power order.
+stats_exponweib$moment <- function(order, a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.moment", list(order = order, a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the exponentiated Weibull distribution, as scipy.stats.exponweib.entropy(a, c, loc=0, scale=1).
+stats_exponweib$entropy <- function(a, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.entropy", list(a = a, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the exponentiated Weibull distribution, as scipy.stats.exponweib.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_exponweib$expect <- function(a, c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.exponweib.expect", list(a = a, c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the exponentiated Weibull distribution, float64, with the arguments of scipy.stats.exponweib.rvs(a, c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_exponweib$rvs <- function(a, c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.exponweib.rvs", list(a = a, c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.exponweib.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_exponweib$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.exponweib.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the exponentiated Weibull distribution, as scipy.stats.exponweib.nnlf(theta, x): minus the sum of logpdf(x, a, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_exponweib$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.exponweib.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Cumulative distribution function of the F distribution, as scipy.stats.f.cdf(x, dfn, dfd, loc=0, scale=1): fdtr(dfn, dfd, (x - loc) / scale), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.cdf(1.0, 1.0, 2.0) is 0.5773502691896258.
 stats_f$cdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.cdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12203,6 +14021,12 @@ stats_f$pdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NUL
 
 # Log of the probability density function of the F distribution, as scipy.stats.f.logpdf(x, dfn, dfd, loc=0, scale=1), on the beta prefix around its mode (no cancellation for large degrees of freedom). Example: stats.f.logpdf(1.0, 1.0, 2.0) is -1.5 log 3 = -1.6479184330021646.
 stats_f$logpdf <- function(x, dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.logpdf", list(x = x, dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# scipy.stats.f.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_f$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.f.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the F distribution, as scipy.stats.f.nnlf(theta, x): minus the sum of logpdf(x, dfn, dfd, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_f$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.f.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Mean of the F distribution, as scipy.stats.f.mean(dfn, dfd, loc=0, scale=1): loc + scale dfd / (dfd - 2), inf for dfd <= 2, elementwise over the broadcast of dfn, dfd, loc and scale, float64. The same bits on every device. Example: stats.f.mean(2.0, 10.0) is 1.25.
 stats_f$mean <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.mean", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12231,11 +14055,74 @@ stats_f$moment <- function(order, dfn, dfd, loc = NULL, scale = NULL, ..., devic
 # Differential entropy of the F distribution, as scipy.stats.f.entropy(dfn, dfd, loc=0, scale=1). Example: stats.f.entropy(2.0, 2.0) is 2.0.
 stats_f$entropy <- function(dfn, dfd, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.f.entropy", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
-# Expected value of x over [lb, ub] under the F distribution, as scipy.stats.f.expect with its default function (x itself): the integral of x pdf(x); with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is log(2) - 1/2 = 0.1931471805599453.
+# Expected value of a function of x over [lb, ub] under the F distribution, as scipy.stats.f.expect: of x itself (func=None), of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameters are passed by name, not in SciPy's args tuple. Example: stats.f.expect(dfn=2.0, dfd=2.0, ub=1.0) is log(2) - 1/2 = 0.1931471805599453.
 stats_f$expect <- function(dfn, dfd, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.f.expect", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
 
 # Random draws from the F distribution, float64, with the arguments of scipy.stats.f.rvs(dfn, dfd, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.f.rvs(2.0, 10.0, size=3, random_state=0) gives three draws.
 stats_f$rvs <- function(dfn, dfd, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.f.rvs", list(dfn = dfn, dfd = dfd, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Probability density function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.pdf(x, c, loc=0, scale=1): c z^(-c - 1) / ((1 + z^(-c))^2 scale); 0 outside the support.
+stats_fisk$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Fisk (log-logistic) distribution, as scipy.stats.fisk.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_fisk$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 / (1 + z^(-c)), z = (x - loc) / scale >= 0. NaN where scale or c is not positive. The same bits on every device. Example: stats.fisk.cdf(2.0, 1.0) is 2 / 3 = 0.6666666666666666.
+stats_fisk$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_fisk$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Fisk (log-logistic) distribution, as scipy.stats.fisk.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_fisk$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_fisk$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Fisk (log-logistic) distribution, as scipy.stats.fisk.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_fisk$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_fisk$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Fisk (log-logistic) distribution, as scipy.stats.fisk.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_fisk$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Fisk (log-logistic) distribution, as scipy.stats.fisk.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_fisk$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Fisk (log-logistic) distribution, as scipy.stats.fisk.std(c, loc=0, scale=1): the square root of var.
+stats_fisk$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Fisk (log-logistic) distribution, as scipy.stats.fisk.median(c, loc=0, scale=1): ppf(0.5).
+stats_fisk$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Fisk (log-logistic) distribution, as scipy.stats.fisk.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_fisk$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Fisk (log-logistic) distribution, as scipy.stats.fisk.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_fisk$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Fisk (log-logistic) distribution by letter, as scipy.stats.fisk.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_fisk$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.fisk.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Fisk (log-logistic) distribution, as scipy.stats.fisk.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_fisk$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Fisk (log-logistic) distribution, as scipy.stats.fisk.entropy(c, loc=0, scale=1).
+stats_fisk$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.fisk.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Fisk (log-logistic) distribution, as scipy.stats.fisk.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_fisk$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.fisk.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Fisk (log-logistic) distribution, float64, with the arguments of scipy.stats.fisk.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_fisk$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.fisk.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Fisk (log-logistic) distribution from data, as scipy.stats.fisk.fit(data, floc=, fscale=, method='MLE'): the logistic distribution's estimate over log(data - floc), scale the exponential of its loc and c one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.fisk.fit([1.0, 4.0], floc=0) is (2.2267, 0.0, 2.0) to four places.
+stats_fisk$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.fisk.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Fisk (log-logistic) distribution, as scipy.stats.fisk.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_fisk$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.fisk.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Cumulative distribution function of the gamma distribution, as scipy.stats.gamma.cdf(x, a, loc=0, scale=1): gammainc(a, (x - loc) / scale), elementwise over the broadcast of x, a, loc and scale, float64. The same bits on every device. Example: stats.gamma.cdf(1.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
 stats_gamma$cdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.cdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12260,6 +14147,12 @@ stats_gamma$pdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) 
 
 # Log of the probability density function of the gamma distribution, as scipy.stats.gamma.logpdf(x, a, loc=0, scale=1), the prefix in its Stirling form for large a. Example: stats.gamma.logpdf(1.0, 1.0) is -1.0.
 stats_gamma$logpdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.logpdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Estimate of the parameters of the gamma distribution from data, as scipy.stats.gamma.fit(data, floc=, fscale=, method='MLE'): a the root of log(a) - digamma(a) = log(mean) - mean(log) over data - floc, and scale the mean over a. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gamma.fit([1.0, 2.0, 3.0], f0=2.0, floc=0) is (2.0, 0.0, 1.0).
+stats_gamma$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.gamma.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the gamma distribution, as scipy.stats.gamma.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_gamma$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.gamma.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Mean of the gamma distribution, as scipy.stats.gamma.mean(a, loc=0, scale=1): loc + scale a, elementwise over the broadcast of a, loc and scale, float64. The same bits on every device. Example: stats.gamma.mean(2.0, scale=2.0) is 4.0.
 stats_gamma$mean <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.mean", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12288,11 +14181,137 @@ stats_gamma$moment <- function(order, a, loc = NULL, scale = NULL, ..., device =
 # Differential entropy of the gamma distribution, as scipy.stats.gamma.entropy(a, loc=0, scale=1). Example: stats.gamma.entropy(1.0) is 1.0.
 stats_gamma$entropy <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gamma.entropy", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
-# Expected value of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.
+# Expected value of a function of x over [lb, ub] under the gamma distribution, as scipy.stats.gamma.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.gamma.expect(a=1.0, ub=1.0) is 1 - 2 / e = 0.26424111765711533.
 stats_gamma$expect <- function(a, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.gamma.expect", list(a = a, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
 
 # Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.
 stats_gamma$rvs <- function(a, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.gamma.rvs", list(a = a, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Probability density function of the generalized extreme value distribution, as scipy.stats.genextreme.pdf(x, c, loc=0, scale=1): E (1 - c z)^(-1) exp(-E) / scale, E = (1 - c z)^(1 / c); 0 outside the support.
+stats_genextreme$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the generalized extreme value distribution, as scipy.stats.genextreme.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_genextreme$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the generalized extreme value distribution, as scipy.stats.genextreme.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(-(1 - c z)^(1 / c)), exp(-exp(-z)) at c = 0, z = (x - loc) / scale. NaN where scale is not positive or c is not finite. The same bits on every device. Example: stats.genextreme.cdf(0.0, 0.5) is exp(-1) = 0.36787944117144233.
+stats_genextreme$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the generalized extreme value distribution, as scipy.stats.genextreme.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_genextreme$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the generalized extreme value distribution, as scipy.stats.genextreme.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_genextreme$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the generalized extreme value distribution, as scipy.stats.genextreme.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_genextreme$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the generalized extreme value distribution, as scipy.stats.genextreme.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_genextreme$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the generalized extreme value distribution, as scipy.stats.genextreme.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_genextreme$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the generalized extreme value distribution, as scipy.stats.genextreme.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_genextreme$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the generalized extreme value distribution, as scipy.stats.genextreme.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_genextreme$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the generalized extreme value distribution, as scipy.stats.genextreme.std(c, loc=0, scale=1): the square root of var.
+stats_genextreme$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the generalized extreme value distribution, as scipy.stats.genextreme.median(c, loc=0, scale=1): ppf(0.5).
+stats_genextreme$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the generalized extreme value distribution, as scipy.stats.genextreme.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_genextreme$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the generalized extreme value distribution, as scipy.stats.genextreme.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_genextreme$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the generalized extreme value distribution by letter, as scipy.stats.genextreme.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_genextreme$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.genextreme.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the generalized extreme value distribution, as scipy.stats.genextreme.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_genextreme$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the generalized extreme value distribution, as scipy.stats.genextreme.entropy(c, loc=0, scale=1).
+stats_genextreme$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the generalized extreme value distribution, as scipy.stats.genextreme.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_genextreme$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.genextreme.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the generalized extreme value distribution, float64, with the arguments of scipy.stats.genextreme.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_genextreme$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.genextreme.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.genextreme.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c above 1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_genextreme$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.genextreme.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the generalized extreme value distribution, as scipy.stats.genextreme.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_genextreme$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.genextreme.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the generalized Pareto distribution, as scipy.stats.genpareto.pdf(x, c, loc=0, scale=1): (1 + c z)^(-1 - 1 / c) / scale; 0 outside the support.
+stats_genpareto$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the generalized Pareto distribution, as scipy.stats.genpareto.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_genpareto$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the generalized Pareto distribution, as scipy.stats.genpareto.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - (1 + c z)^(-1 / c), 1 - exp(-z) at c = 0, z = (x - loc) / scale >= 0. NaN where scale is not positive or c is not finite. The same bits on every device. Example: stats.genpareto.cdf(1.0, 1.0) is 0.5.
+stats_genpareto$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the generalized Pareto distribution, as scipy.stats.genpareto.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_genpareto$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the generalized Pareto distribution, as scipy.stats.genpareto.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_genpareto$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the generalized Pareto distribution, as scipy.stats.genpareto.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_genpareto$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the generalized Pareto distribution, as scipy.stats.genpareto.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_genpareto$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the generalized Pareto distribution, as scipy.stats.genpareto.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_genpareto$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the generalized Pareto distribution, as scipy.stats.genpareto.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_genpareto$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the generalized Pareto distribution, as scipy.stats.genpareto.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_genpareto$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the generalized Pareto distribution, as scipy.stats.genpareto.std(c, loc=0, scale=1): the square root of var.
+stats_genpareto$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the generalized Pareto distribution, as scipy.stats.genpareto.median(c, loc=0, scale=1): ppf(0.5).
+stats_genpareto$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the generalized Pareto distribution, as scipy.stats.genpareto.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_genpareto$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the generalized Pareto distribution, as scipy.stats.genpareto.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_genpareto$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the generalized Pareto distribution by letter, as scipy.stats.genpareto.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_genpareto$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.genpareto.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the generalized Pareto distribution, as scipy.stats.genpareto.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_genpareto$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the generalized Pareto distribution, as scipy.stats.genpareto.entropy(c, loc=0, scale=1).
+stats_genpareto$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the generalized Pareto distribution, as scipy.stats.genpareto.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_genpareto$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.genpareto.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the generalized Pareto distribution, float64, with the arguments of scipy.stats.genpareto.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_genpareto$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.genpareto.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.genpareto.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood has no maximum (for c below -1 it grows without bound as the end of the support nears the largest value) and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_genpareto$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.genpareto.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the generalized Pareto distribution, as scipy.stats.genpareto.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_genpareto$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.genpareto.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Probability mass function of the geometric distribution, as scipy.stats.geom.pmf(k, p, loc=0): (1 - p)^(k - 1) p, the probability that the first success is trial k = 1, 2, ..., elementwise over the broadcast of the arguments, float64; 0 elsewhere. The same bits on every device. Example: stats.geom.pmf(1, 0.25) is 0.25.
 stats_geom$pmf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.pmf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
@@ -12321,6 +14340,321 @@ stats_geom$std <- function(p, loc = NULL, ..., device = NULL) .ml_function_call(
 # Moments of the geometric distribution by letter, as scipy.stats.geom.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.geom.stats(0.25) is (4.0, 12.0).
 stats_geom$stats <- function(p, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.geom.stats", list(p = p, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
+# Probability density function of the Gompertz distribution, as scipy.stats.gompertz.pdf(x, c, loc=0, scale=1): c exp(z) exp(-c (exp(z) - 1)) / scale; 0 outside the support.
+stats_gompertz$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Gompertz distribution, as scipy.stats.gompertz.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_gompertz$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Gompertz distribution, as scipy.stats.gompertz.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - exp(-c (exp(z) - 1)), z = (x - loc) / scale >= 0. NaN where scale or c is not positive. The same bits on every device. Example: stats.gompertz.cdf(1.0, 1.0) is 1 - exp(1 - e) = 0.820625921265982.
+stats_gompertz$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Gompertz distribution, as scipy.stats.gompertz.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_gompertz$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Gompertz distribution, as scipy.stats.gompertz.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_gompertz$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Gompertz distribution, as scipy.stats.gompertz.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_gompertz$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Gompertz distribution, as scipy.stats.gompertz.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_gompertz$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Gompertz distribution, as scipy.stats.gompertz.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_gompertz$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Gompertz distribution, as scipy.stats.gompertz.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_gompertz$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Gompertz distribution, as scipy.stats.gompertz.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_gompertz$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Gompertz distribution, as scipy.stats.gompertz.std(c, loc=0, scale=1): the square root of var.
+stats_gompertz$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Gompertz distribution, as scipy.stats.gompertz.median(c, loc=0, scale=1): ppf(0.5).
+stats_gompertz$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Gompertz distribution, as scipy.stats.gompertz.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_gompertz$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Gompertz distribution, as scipy.stats.gompertz.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_gompertz$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Gompertz distribution by letter, as scipy.stats.gompertz.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_gompertz$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.gompertz.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Gompertz distribution, as scipy.stats.gompertz.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_gompertz$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Gompertz distribution, as scipy.stats.gompertz.entropy(c, loc=0, scale=1).
+stats_gompertz$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Gompertz distribution, as scipy.stats.gompertz.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_gompertz$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.gompertz.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Gompertz distribution, float64, with the arguments of scipy.stats.gompertz.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_gompertz$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.gompertz.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.gompertz.fit by name: it is refused in words that name the distributions with a fit here, since for many samples its likelihood has no maximum at a finite scale and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_gompertz$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.gompertz.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Gompertz distribution, as scipy.stats.gompertz.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_gompertz$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.gompertz.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.pdf(x, loc=0, scale=1): exp(z - exp(z)) / scale; 0 outside the support.
+stats_gumbel_l$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_gumbel_l$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - exp(-exp(z)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.gumbel_l.cdf(0.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_gumbel_l$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_gumbel_l$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_gumbel_l$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.logsf(x, loc=0, scale=1); -inf above the support.
+stats_gumbel_l$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_gumbel_l$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_gumbel_l$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_gumbel_l$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_gumbel_l$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.std(loc=0, scale=1): the square root of var.
+stats_gumbel_l$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.median(loc=0, scale=1): ppf(0.5).
+stats_gumbel_l$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_gumbel_l$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_gumbel_l$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the left-skewed Gumbel distribution by letter, as scipy.stats.gumbel_l.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_gumbel_l$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.gumbel_l.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_gumbel_l$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.entropy(loc=0, scale=1).
+stats_gumbel_l$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_gumbel_l$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.gumbel_l.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the left-skewed Gumbel distribution, float64, with the arguments of scipy.stats.gumbel_l.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_gumbel_l$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_l.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the left-skewed Gumbel distribution from data, as scipy.stats.gumbel_l.fit(data, floc=, fscale=, method='MLE'): the fit of the right-skewed Gumbel distribution to -data, with loc of the other sign. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_l.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+stats_gumbel_l$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.gumbel_l.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_gumbel_l$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.gumbel_l.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.pdf(x, loc=0, scale=1): exp(-(z + exp(-z))) / scale; 0 outside the support.
+stats_gumbel_r$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_gumbel_r$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(-exp(-z)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.gumbel_r.cdf(0.0) is exp(-1) = 0.36787944117144233.
+stats_gumbel_r$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_gumbel_r$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_gumbel_r$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.logsf(x, loc=0, scale=1); -inf above the support.
+stats_gumbel_r$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_gumbel_r$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_gumbel_r$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_gumbel_r$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_gumbel_r$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.std(loc=0, scale=1): the square root of var.
+stats_gumbel_r$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.median(loc=0, scale=1): ppf(0.5).
+stats_gumbel_r$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_gumbel_r$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_gumbel_r$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the right-skewed Gumbel distribution by letter, as scipy.stats.gumbel_r.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_gumbel_r$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.gumbel_r.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_gumbel_r$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.entropy(loc=0, scale=1).
+stats_gumbel_r$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_gumbel_r$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.gumbel_r.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the right-skewed Gumbel distribution, float64, with the arguments of scipy.stats.gumbel_r.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_gumbel_r$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.gumbel_r.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the right-skewed Gumbel distribution from data, as scipy.stats.gumbel_r.fit(data, floc=, fscale=, method='MLE'): scale the root of scale = mean(data) - (the mean of data weighted by exp(-data / scale)), and loc = -scale log(mean(exp(-data / scale))). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.gumbel_r.fit([0.0, 0.0], fscale=2.0) is (0.0, 2.0).
+stats_gumbel_r$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.gumbel_r.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_gumbel_r$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.gumbel_r.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the half-Cauchy distribution, as scipy.stats.halfcauchy.pdf(x, loc=0, scale=1): 2 / (pi (1 + z^2) scale); 0 outside the support.
+stats_halfcauchy$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the half-Cauchy distribution, as scipy.stats.halfcauchy.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_halfcauchy$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the half-Cauchy distribution, as scipy.stats.halfcauchy.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 2 arctan(z) / pi, z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.halfcauchy.cdf(1.0) is 0.5.
+stats_halfcauchy$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the half-Cauchy distribution, as scipy.stats.halfcauchy.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_halfcauchy$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the half-Cauchy distribution, as scipy.stats.halfcauchy.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_halfcauchy$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.logsf(x, loc=0, scale=1); -inf above the support.
+stats_halfcauchy$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the half-Cauchy distribution, as scipy.stats.halfcauchy.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_halfcauchy$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the half-Cauchy distribution, as scipy.stats.halfcauchy.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_halfcauchy$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the half-Cauchy distribution, as scipy.stats.halfcauchy.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_halfcauchy$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the half-Cauchy distribution, as scipy.stats.halfcauchy.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_halfcauchy$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square root of var.
+stats_halfcauchy$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the half-Cauchy distribution, as scipy.stats.halfcauchy.median(loc=0, scale=1): ppf(0.5).
+stats_halfcauchy$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the half-Cauchy distribution, as scipy.stats.halfcauchy.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_halfcauchy$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the half-Cauchy distribution, as scipy.stats.halfcauchy.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_halfcauchy$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the half-Cauchy distribution by letter, as scipy.stats.halfcauchy.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_halfcauchy$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.halfcauchy.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the half-Cauchy distribution, as scipy.stats.halfcauchy.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_halfcauchy$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the half-Cauchy distribution, as scipy.stats.halfcauchy.entropy(loc=0, scale=1).
+stats_halfcauchy$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the half-Cauchy distribution, as scipy.stats.halfcauchy.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_halfcauchy$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.halfcauchy.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the half-Cauchy distribution, float64, with the arguments of scipy.stats.halfcauchy.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_halfcauchy$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.halfcauchy.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the half-Cauchy distribution from data, as scipy.stats.halfcauchy.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of mean(scale^2 / (scale^2 + (data - loc)^2)) = 1 / 2. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfcauchy.fit([1.0, 4.0], floc=0) is (0.0, 2.0).
+stats_halfcauchy$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.halfcauchy.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the half-Cauchy distribution, as scipy.stats.halfcauchy.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_halfcauchy$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.halfcauchy.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the half-normal distribution, as scipy.stats.halfnorm.pdf(x, loc=0, scale=1): sqrt(2 / pi) exp(-z^2 / 2) / scale; 0 outside the support.
+stats_halfnorm$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the half-normal distribution, as scipy.stats.halfnorm.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_halfnorm$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the half-normal distribution, as scipy.stats.halfnorm.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: erf(z / sqrt(2)), z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.halfnorm.cdf(1.0) is erf(1 / sqrt(2)) = 0.6826894921370859.
+stats_halfnorm$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the half-normal distribution, as scipy.stats.halfnorm.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_halfnorm$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the half-normal distribution, as scipy.stats.halfnorm.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_halfnorm$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the half-normal distribution, as scipy.stats.halfnorm.logsf(x, loc=0, scale=1); -inf above the support.
+stats_halfnorm$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the half-normal distribution, as scipy.stats.halfnorm.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_halfnorm$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the half-normal distribution, as scipy.stats.halfnorm.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_halfnorm$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the half-normal distribution, as scipy.stats.halfnorm.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_halfnorm$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the half-normal distribution, as scipy.stats.halfnorm.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_halfnorm$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root of var.
+stats_halfnorm$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the half-normal distribution, as scipy.stats.halfnorm.median(loc=0, scale=1): ppf(0.5).
+stats_halfnorm$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the half-normal distribution, as scipy.stats.halfnorm.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_halfnorm$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the half-normal distribution, as scipy.stats.halfnorm.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_halfnorm$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the half-normal distribution by letter, as scipy.stats.halfnorm.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_halfnorm$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.halfnorm.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the half-normal distribution, as scipy.stats.halfnorm.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_halfnorm$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the half-normal distribution, as scipy.stats.halfnorm.entropy(loc=0, scale=1).
+stats_halfnorm$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the half-normal distribution, as scipy.stats.halfnorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_halfnorm$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.halfnorm.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the half-normal distribution, float64, with the arguments of scipy.stats.halfnorm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_halfnorm$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.halfnorm.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the half-normal distribution from data, as scipy.stats.halfnorm.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.halfnorm.fit([1.0, 2.0, 3.0]) is (1.0, sqrt(5 / 3)).
+stats_halfnorm$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.halfnorm.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the half-normal distribution, as scipy.stats.halfnorm.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_halfnorm$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.halfnorm.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
 # Probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.pmf(k, M, n, N, loc=0): C(n, k) C(M - n, N - k) / C(M, N), the probability of k Type I objects among N drawn without replacement from M of which n are Type I, elementwise over the broadcast of the arguments, float64; 0 off the support. The same bits on every device. Example: stats.hypergeom.pmf(1, 4, 2, 2) is 4 / 6 = 0.6666666666666666.
 stats_hypergeom$pmf <- function(k, M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.pmf", list(k = k, M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
 
@@ -12347,6 +14681,636 @@ stats_hypergeom$std <- function(M, n, N, loc = NULL, ..., device = NULL) .ml_fun
 
 # Moments of the hypergeometric distribution by letter, as scipy.stats.hypergeom.stats(M, n, N, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.hypergeom.stats(10, 4, 5) is (2.0, 0.6666666666666666).
 stats_hypergeom$stats <- function(M, n, N, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.hypergeom.stats", list(M = M, n = n, N = N, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Probability density function of the inverted gamma distribution, as scipy.stats.invgamma.pdf(x, a, loc=0, scale=1): z^(-a - 1) exp(-1 / z) / (Gamma(a) scale); 0 outside the support.
+stats_invgamma$pdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.pdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the inverted gamma distribution, as scipy.stats.invgamma.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_invgamma$logpdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.logpdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the inverted gamma distribution, as scipy.stats.invgamma.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammaincc(a, 1 / z), z = (x - loc) / scale > 0. NaN where scale or a is not positive. The same bits on every device. Example: stats.invgamma.cdf(1.0, 1.0) is exp(-1) = 0.36787944117144233.
+stats_invgamma$cdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.cdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the inverted gamma distribution, as scipy.stats.invgamma.logcdf(x, a, loc=0, scale=1); -inf below the support.
+stats_invgamma$logcdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.logcdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the inverted gamma distribution, as scipy.stats.invgamma.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_invgamma$sf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.sf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the inverted gamma distribution, as scipy.stats.invgamma.logsf(x, a, loc=0, scale=1); -inf above the support.
+stats_invgamma$logsf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.logsf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the inverted gamma distribution, as scipy.stats.invgamma.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_invgamma$ppf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.ppf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the inverted gamma distribution, as scipy.stats.invgamma.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_invgamma$isf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.isf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the inverted gamma distribution, as scipy.stats.invgamma.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_invgamma$mean <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.mean", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the inverted gamma distribution, as scipy.stats.invgamma.var(a, loc=0, scale=1): +inf where the second moment diverges.
+stats_invgamma$var <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.var", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the inverted gamma distribution, as scipy.stats.invgamma.std(a, loc=0, scale=1): the square root of var.
+stats_invgamma$std <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.std", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the inverted gamma distribution, as scipy.stats.invgamma.median(a, loc=0, scale=1): ppf(0.5).
+stats_invgamma$median <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.median", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the inverted gamma distribution, as scipy.stats.invgamma.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_invgamma$support <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.support", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the inverted gamma distribution, as scipy.stats.invgamma.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_invgamma$interval <- function(confidence, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.interval", list(confidence = confidence, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the inverted gamma distribution by letter, as scipy.stats.invgamma.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_invgamma$stats <- function(a, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.invgamma.stats", list(a = a, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the inverted gamma distribution, as scipy.stats.invgamma.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+stats_invgamma$moment <- function(order, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.moment", list(order = order, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the inverted gamma distribution, as scipy.stats.invgamma.entropy(a, loc=0, scale=1).
+stats_invgamma$entropy <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.entropy", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the inverted gamma distribution, as scipy.stats.invgamma.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_invgamma$expect <- function(a, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.invgamma.expect", list(a = a, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the inverted gamma distribution, float64, with the arguments of scipy.stats.invgamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_invgamma$rvs <- function(a, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.invgamma.rvs", list(a = a, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the inverted gamma distribution from data, as scipy.stats.invgamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over 1 / (data - floc), scale one over its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgamma.fit([1.0, 0.25], f0=5.0, floc=0) is (5.0, 0.0, 2.0).
+stats_invgamma$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.invgamma.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the inverted gamma distribution, as scipy.stats.invgamma.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_invgamma$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.invgamma.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the inverse Gaussian distribution, as scipy.stats.invgauss.pdf(x, mu, loc=0, scale=1): exp(-(z - mu)^2 / (2 z mu^2)) / (sqrt(2 pi z^3) scale); 0 outside the support.
+stats_invgauss$pdf <- function(x, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.pdf", list(x = x, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the inverse Gaussian distribution, as scipy.stats.invgauss.logpdf(x, mu, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_invgauss$logpdf <- function(x, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.logpdf", list(x = x, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the inverse Gaussian distribution, as scipy.stats.invgauss.cdf(x, mu, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr((z / mu - 1) / sqrt(z)) + exp(2 / mu) ndtr(-(z / mu + 1) / sqrt(z)), z = (x - loc) / scale > 0. NaN where scale or mu is not positive. The same bits on every device. Example: stats.invgauss.cdf(1.0, 1.0) is 1/2 + exp(2) ndtr(-2) = 0.6681020012231706.
+stats_invgauss$cdf <- function(x, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.cdf", list(x = x, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the inverse Gaussian distribution, as scipy.stats.invgauss.logcdf(x, mu, loc=0, scale=1); -inf below the support.
+stats_invgauss$logcdf <- function(x, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.logcdf", list(x = x, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the inverse Gaussian distribution, as scipy.stats.invgauss.sf(x, mu, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_invgauss$sf <- function(x, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.sf", list(x = x, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.logsf(x, mu, loc=0, scale=1); -inf above the support.
+stats_invgauss$logsf <- function(x, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.logsf", list(x = x, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the inverse Gaussian distribution, as scipy.stats.invgauss.ppf(q, mu, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_invgauss$ppf <- function(q, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.ppf", list(q = q, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the inverse Gaussian distribution, as scipy.stats.invgauss.isf(q, mu, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_invgauss$isf <- function(q, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.isf", list(q = q, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the inverse Gaussian distribution, as scipy.stats.invgauss.mean(mu, loc=0, scale=1), elementwise over the broadcast of mu, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_invgauss$mean <- function(mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.mean", list(mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the inverse Gaussian distribution, as scipy.stats.invgauss.var(mu, loc=0, scale=1): +inf where the second moment diverges.
+stats_invgauss$var <- function(mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.var", list(mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the inverse Gaussian distribution, as scipy.stats.invgauss.std(mu, loc=0, scale=1): the square root of var.
+stats_invgauss$std <- function(mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.std", list(mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the inverse Gaussian distribution, as scipy.stats.invgauss.median(mu, loc=0, scale=1): ppf(0.5).
+stats_invgauss$median <- function(mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.median", list(mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the inverse Gaussian distribution, as scipy.stats.invgauss.support(mu, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_invgauss$support <- function(mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.support", list(mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the inverse Gaussian distribution, as scipy.stats.invgauss.interval(confidence, mu, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_invgauss$interval <- function(confidence, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.interval", list(confidence = confidence, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the inverse Gaussian distribution by letter, as scipy.stats.invgauss.stats(mu, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_invgauss$stats <- function(mu, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.invgauss.stats", list(mu = mu, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the inverse Gaussian distribution, as scipy.stats.invgauss.moment(order, mu, loc=0, scale=1): the mean of x to the power order.
+stats_invgauss$moment <- function(order, mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.moment", list(order = order, mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the inverse Gaussian distribution, as scipy.stats.invgauss.entropy(mu, loc=0, scale=1).
+stats_invgauss$entropy <- function(mu, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.entropy", list(mu = mu, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the inverse Gaussian distribution, as scipy.stats.invgauss.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_invgauss$expect <- function(mu, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.invgauss.expect", list(mu = mu, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the inverse Gaussian distribution, float64, with the arguments of scipy.stats.invgauss.rvs(mu, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_invgauss$rvs <- function(mu, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.invgauss.rvs", list(mu = mu, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the inverse Gaussian distribution from data, as scipy.stats.invgauss.fit(data, floc=, fscale=, method='MLE'): scale one over the mean of 1 / y - 1 / mean(y), y = data - floc, and mu = mean(y) / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).
+stats_invgauss$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.invgauss.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the inverse Gaussian distribution, as scipy.stats.invgauss.nnlf(theta, x): minus the sum of logpdf(x, mu, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_invgauss$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.invgauss.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the Johnson SB distribution, as scipy.stats.johnsonsb.pdf(x, a, b, loc=0, scale=1): b phi(a + b log(z / (1 - z))) / (z (1 - z) scale); 0 outside the support.
+stats_johnsonsb$pdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.pdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Johnson SB distribution, as scipy.stats.johnsonsb.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_johnsonsb$logpdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.logpdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Johnson SB distribution, as scipy.stats.johnsonsb.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(a + b log(z / (1 - z))), z = (x - loc) / scale in (0, 1). NaN where scale or b is not positive or a is not finite. The same bits on every device. Example: stats.johnsonsb.cdf(0.5, 1.0, 2.0) is ndtr(1) = 0.8413447460685429.
+stats_johnsonsb$cdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.cdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Johnson SB distribution, as scipy.stats.johnsonsb.logcdf(x, a, b, loc=0, scale=1); -inf below the support.
+stats_johnsonsb$logcdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.logcdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Johnson SB distribution, as scipy.stats.johnsonsb.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_johnsonsb$sf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.sf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.logsf(x, a, b, loc=0, scale=1); -inf above the support.
+stats_johnsonsb$logsf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.logsf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Johnson SB distribution, as scipy.stats.johnsonsb.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_johnsonsb$ppf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.ppf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Johnson SB distribution, as scipy.stats.johnsonsb.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_johnsonsb$isf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.isf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Johnson SB distribution, as scipy.stats.johnsonsb.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_johnsonsb$mean <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.mean", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Johnson SB distribution, as scipy.stats.johnsonsb.var(a, b, loc=0, scale=1): +inf where the second moment diverges.
+stats_johnsonsb$var <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.var", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Johnson SB distribution, as scipy.stats.johnsonsb.std(a, b, loc=0, scale=1): the square root of var.
+stats_johnsonsb$std <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.std", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Johnson SB distribution, as scipy.stats.johnsonsb.median(a, b, loc=0, scale=1): ppf(0.5).
+stats_johnsonsb$median <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.median", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Johnson SB distribution, as scipy.stats.johnsonsb.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_johnsonsb$support <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.support", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Johnson SB distribution, as scipy.stats.johnsonsb.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_johnsonsb$interval <- function(confidence, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.interval", list(confidence = confidence, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Johnson SB distribution by letter, as scipy.stats.johnsonsb.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_johnsonsb$stats <- function(a, b, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.johnsonsb.stats", list(a = a, b = b, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Johnson SB distribution, as scipy.stats.johnsonsb.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+stats_johnsonsb$moment <- function(order, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.moment", list(order = order, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Johnson SB distribution, as scipy.stats.johnsonsb.entropy(a, b, loc=0, scale=1).
+stats_johnsonsb$entropy <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.entropy", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Johnson SB distribution, as scipy.stats.johnsonsb.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_johnsonsb$expect <- function(a, b, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.johnsonsb.expect", list(a = a, b = b, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Johnson SB distribution, float64, with the arguments of scipy.stats.johnsonsb.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_johnsonsb$rvs <- function(a, b, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsb.rvs", list(a = a, b = b, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Johnson SB distribution from data, as scipy.stats.johnsonsb.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = logit((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsb.fit([0.5, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(3), 0.0, 1.0).
+stats_johnsonsb$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.johnsonsb.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Johnson SB distribution, as scipy.stats.johnsonsb.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_johnsonsb$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.johnsonsb.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the Johnson SU distribution, as scipy.stats.johnsonsu.pdf(x, a, b, loc=0, scale=1): b phi(a + b arcsinh(z)) / (sqrt(z^2 + 1) scale); 0 outside the support.
+stats_johnsonsu$pdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.pdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Johnson SU distribution, as scipy.stats.johnsonsu.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_johnsonsu$logpdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.logpdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Johnson SU distribution, as scipy.stats.johnsonsu.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(a + b arcsinh(z)), z = (x - loc) / scale. NaN where scale or b is not positive or a is not finite. The same bits on every device. Example: stats.johnsonsu.cdf(0.0, 1.0, 2.0) is ndtr(1) = 0.8413447460685429.
+stats_johnsonsu$cdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.cdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Johnson SU distribution, as scipy.stats.johnsonsu.logcdf(x, a, b, loc=0, scale=1); -inf below the support.
+stats_johnsonsu$logcdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.logcdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Johnson SU distribution, as scipy.stats.johnsonsu.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_johnsonsu$sf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.sf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.logsf(x, a, b, loc=0, scale=1); -inf above the support.
+stats_johnsonsu$logsf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.logsf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Johnson SU distribution, as scipy.stats.johnsonsu.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_johnsonsu$ppf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.ppf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Johnson SU distribution, as scipy.stats.johnsonsu.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_johnsonsu$isf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.isf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Johnson SU distribution, as scipy.stats.johnsonsu.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_johnsonsu$mean <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.mean", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Johnson SU distribution, as scipy.stats.johnsonsu.var(a, b, loc=0, scale=1): +inf where the second moment diverges.
+stats_johnsonsu$var <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.var", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Johnson SU distribution, as scipy.stats.johnsonsu.std(a, b, loc=0, scale=1): the square root of var.
+stats_johnsonsu$std <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.std", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Johnson SU distribution, as scipy.stats.johnsonsu.median(a, b, loc=0, scale=1): ppf(0.5).
+stats_johnsonsu$median <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.median", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Johnson SU distribution, as scipy.stats.johnsonsu.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_johnsonsu$support <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.support", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Johnson SU distribution, as scipy.stats.johnsonsu.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_johnsonsu$interval <- function(confidence, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.interval", list(confidence = confidence, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Johnson SU distribution by letter, as scipy.stats.johnsonsu.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_johnsonsu$stats <- function(a, b, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.johnsonsu.stats", list(a = a, b = b, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Johnson SU distribution, as scipy.stats.johnsonsu.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+stats_johnsonsu$moment <- function(order, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.moment", list(order = order, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Johnson SU distribution, as scipy.stats.johnsonsu.entropy(a, b, loc=0, scale=1).
+stats_johnsonsu$entropy <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.entropy", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Johnson SU distribution, as scipy.stats.johnsonsu.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_johnsonsu$expect <- function(a, b, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.johnsonsu.expect", list(a = a, b = b, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Johnson SU distribution, float64, with the arguments of scipy.stats.johnsonsu.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_johnsonsu$rvs <- function(a, b, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.johnsonsu.rvs", list(a = a, b = b, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Johnson SU distribution from data, as scipy.stats.johnsonsu.fit(data, floc=, fscale=, method='MLE'): b one over the deviation of w = asinh((data - floc) / fscale) and a = -b mean(w). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.johnsonsu.fit([0.0, 0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).
+stats_johnsonsu$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.johnsonsu.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Johnson SU distribution, as scipy.stats.johnsonsu.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_johnsonsu$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.johnsonsu.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the Laplace distribution, as scipy.stats.laplace.pdf(x, loc=0, scale=1): exp(-|z|) / (2 scale); 0 outside the support.
+stats_laplace$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Laplace distribution, as scipy.stats.laplace.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_laplace$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Laplace distribution, as scipy.stats.laplace.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(z) / 2 for z = (x - loc) / scale < 0, else 1 - exp(-z) / 2. NaN where scale is not positive. The same bits on every device. Example: stats.laplace.cdf(-1.0) is exp(-1) / 2 = 0.18393972058572117.
+stats_laplace$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Laplace distribution, as scipy.stats.laplace.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_laplace$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Laplace distribution, as scipy.stats.laplace.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_laplace$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Laplace distribution, as scipy.stats.laplace.logsf(x, loc=0, scale=1); -inf above the support.
+stats_laplace$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Laplace distribution, as scipy.stats.laplace.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_laplace$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Laplace distribution, as scipy.stats.laplace.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_laplace$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Laplace distribution, as scipy.stats.laplace.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_laplace$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Laplace distribution, as scipy.stats.laplace.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_laplace$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Laplace distribution, as scipy.stats.laplace.std(loc=0, scale=1): the square root of var.
+stats_laplace$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Laplace distribution, as scipy.stats.laplace.median(loc=0, scale=1): ppf(0.5).
+stats_laplace$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Laplace distribution, as scipy.stats.laplace.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_laplace$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Laplace distribution, as scipy.stats.laplace.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_laplace$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Laplace distribution by letter, as scipy.stats.laplace.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_laplace$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.laplace.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_laplace$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Laplace distribution, as scipy.stats.laplace.entropy(loc=0, scale=1).
+stats_laplace$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.laplace.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Laplace distribution, as scipy.stats.laplace.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_laplace$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.laplace.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Laplace distribution, float64, with the arguments of scipy.stats.laplace.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_laplace$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.laplace.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Laplace distribution from data, as scipy.stats.laplace.fit(data, floc=, fscale=, method='MLE'): loc the median and scale the mean distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.laplace.fit([1.0, 2.0, 6.0]) is (2.0, 5 / 3).
+stats_laplace$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.laplace.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Laplace distribution, as scipy.stats.laplace.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_laplace$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.laplace.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the log-gamma distribution, as scipy.stats.loggamma.pdf(x, c, loc=0, scale=1): exp(c z - exp(z)) / (Gamma(c) scale); 0 outside the support.
+stats_loggamma$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the log-gamma distribution, as scipy.stats.loggamma.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_loggamma$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the log-gamma distribution, as scipy.stats.loggamma.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(c, exp(z)), z = (x - loc) / scale. NaN where scale or c is not positive. The same bits on every device. Example: stats.loggamma.cdf(0.0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_loggamma$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the log-gamma distribution, as scipy.stats.loggamma.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_loggamma$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the log-gamma distribution, as scipy.stats.loggamma.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_loggamma$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the log-gamma distribution, as scipy.stats.loggamma.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_loggamma$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the log-gamma distribution, as scipy.stats.loggamma.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_loggamma$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the log-gamma distribution, as scipy.stats.loggamma.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_loggamma$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the log-gamma distribution, as scipy.stats.loggamma.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_loggamma$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the log-gamma distribution, as scipy.stats.loggamma.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_loggamma$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the log-gamma distribution, as scipy.stats.loggamma.std(c, loc=0, scale=1): the square root of var.
+stats_loggamma$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the log-gamma distribution, as scipy.stats.loggamma.median(c, loc=0, scale=1): ppf(0.5).
+stats_loggamma$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the log-gamma distribution, as scipy.stats.loggamma.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_loggamma$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the log-gamma distribution, as scipy.stats.loggamma.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_loggamma$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the log-gamma distribution by letter, as scipy.stats.loggamma.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_loggamma$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.loggamma.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_loggamma$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the log-gamma distribution, as scipy.stats.loggamma.entropy(c, loc=0, scale=1).
+stats_loggamma$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the log-gamma distribution, as scipy.stats.loggamma.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_loggamma$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.loggamma.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the log-gamma distribution, float64, with the arguments of scipy.stats.loggamma.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_loggamma$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.loggamma.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the log-gamma distribution from data, as scipy.stats.loggamma.fit(data, floc=, fscale=, method='MLE'): the gamma distribution's estimate over exp(data / fscale), c its shape and loc fscale times the logarithm of its scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loggamma.fit([0.0, 0.0], f0=2.0, fscale=1.0) is (2.0, -log(2), 1.0).
+stats_loggamma$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.loggamma.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the log-gamma distribution, as scipy.stats.loggamma.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_loggamma$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.loggamma.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the logistic distribution, as scipy.stats.logistic.pdf(x, loc=0, scale=1): exp(-z) / ((1 + exp(-z))^2 scale); 0 outside the support.
+stats_logistic$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the logistic distribution, as scipy.stats.logistic.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_logistic$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the logistic distribution, as scipy.stats.logistic.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 / (1 + exp(-z)), z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example: stats.logistic.cdf(0.0) is 0.5.
+stats_logistic$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the logistic distribution, as scipy.stats.logistic.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_logistic$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the logistic distribution, as scipy.stats.logistic.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_logistic$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the logistic distribution, as scipy.stats.logistic.logsf(x, loc=0, scale=1); -inf above the support.
+stats_logistic$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the logistic distribution, as scipy.stats.logistic.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_logistic$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the logistic distribution, as scipy.stats.logistic.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_logistic$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the logistic distribution, as scipy.stats.logistic.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_logistic$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the logistic distribution, as scipy.stats.logistic.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_logistic$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the logistic distribution, as scipy.stats.logistic.std(loc=0, scale=1): the square root of var.
+stats_logistic$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the logistic distribution, as scipy.stats.logistic.median(loc=0, scale=1): ppf(0.5).
+stats_logistic$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the logistic distribution, as scipy.stats.logistic.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_logistic$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the logistic distribution, as scipy.stats.logistic.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_logistic$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the logistic distribution by letter, as scipy.stats.logistic.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_logistic$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.logistic.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the logistic distribution, as scipy.stats.logistic.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_logistic$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the logistic distribution, as scipy.stats.logistic.entropy(loc=0, scale=1).
+stats_logistic$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.logistic.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the logistic distribution, as scipy.stats.logistic.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_logistic$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.logistic.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the logistic distribution, float64, with the arguments of scipy.stats.logistic.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_logistic$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.logistic.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the logistic distribution from data, as scipy.stats.logistic.fit(data, floc=, fscale=, method='MLE'): the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places.
+stats_logistic$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.logistic.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the logistic distribution, as scipy.stats.logistic.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_logistic$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.logistic.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the log-Laplace distribution, as scipy.stats.loglaplace.pdf(x, c, loc=0, scale=1): c z^(c - 1) / (2 scale) up to z = 1 and c z^(-c - 1) / (2 scale) above; 0 outside the support.
+stats_loglaplace$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the log-Laplace distribution, as scipy.stats.loglaplace.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_loglaplace$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the log-Laplace distribution, as scipy.stats.loglaplace.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z^c / 2 up to z = 1 and 1 - z^(-c) / 2 above, z = (x - loc) / scale >= 0. NaN where scale or c is not positive. The same bits on every device. Example: stats.loglaplace.cdf(2.0, 1.0) is 0.75.
+stats_loglaplace$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the log-Laplace distribution, as scipy.stats.loglaplace.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_loglaplace$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the log-Laplace distribution, as scipy.stats.loglaplace.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_loglaplace$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the log-Laplace distribution, as scipy.stats.loglaplace.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_loglaplace$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the log-Laplace distribution, as scipy.stats.loglaplace.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_loglaplace$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the log-Laplace distribution, as scipy.stats.loglaplace.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_loglaplace$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the log-Laplace distribution, as scipy.stats.loglaplace.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_loglaplace$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the log-Laplace distribution, as scipy.stats.loglaplace.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_loglaplace$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the log-Laplace distribution, as scipy.stats.loglaplace.std(c, loc=0, scale=1): the square root of var.
+stats_loglaplace$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the log-Laplace distribution, as scipy.stats.loglaplace.median(c, loc=0, scale=1): ppf(0.5).
+stats_loglaplace$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the log-Laplace distribution, as scipy.stats.loglaplace.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_loglaplace$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution, as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_loglaplace$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the log-Laplace distribution by letter, as scipy.stats.loglaplace.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_loglaplace$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.loglaplace.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the log-Laplace distribution, as scipy.stats.loglaplace.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_loglaplace$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the log-Laplace distribution, as scipy.stats.loglaplace.entropy(c, loc=0, scale=1).
+stats_loglaplace$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the log-Laplace distribution, as scipy.stats.loglaplace.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_loglaplace$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.loglaplace.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the log-Laplace distribution, float64, with the arguments of scipy.stats.loglaplace.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_loglaplace$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.loglaplace.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the log-Laplace distribution from data, as scipy.stats.loglaplace.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the median of log(data - floc) and c one over the mean distance of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.loglaplace.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 2.0).
+stats_loglaplace$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.loglaplace.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the log-Laplace distribution, as scipy.stats.loglaplace.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_loglaplace$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.loglaplace.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the log-normal distribution, as scipy.stats.lognorm.pdf(x, s, loc=0, scale=1): exp(-log(z)^2 / (2 s^2)) / (s z sqrt(2 pi) scale); 0 outside the support.
+stats_lognorm$pdf <- function(x, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.pdf", list(x = x, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the log-normal distribution, as scipy.stats.lognorm.logpdf(x, s, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_lognorm$logpdf <- function(x, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.logpdf", list(x = x, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the log-normal distribution, as scipy.stats.lognorm.cdf(x, s, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(log(z) / s), z = (x - loc) / scale. NaN where scale or s is not positive. The same bits on every device. Example: stats.lognorm.cdf(1.0, 0.5) is 0.5.
+stats_lognorm$cdf <- function(x, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.cdf", list(x = x, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the log-normal distribution, as scipy.stats.lognorm.logcdf(x, s, loc=0, scale=1); -inf below the support.
+stats_lognorm$logcdf <- function(x, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.logcdf", list(x = x, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the log-normal distribution, as scipy.stats.lognorm.sf(x, s, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_lognorm$sf <- function(x, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.sf", list(x = x, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the log-normal distribution, as scipy.stats.lognorm.logsf(x, s, loc=0, scale=1); -inf above the support.
+stats_lognorm$logsf <- function(x, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.logsf", list(x = x, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the log-normal distribution, as scipy.stats.lognorm.ppf(q, s, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_lognorm$ppf <- function(q, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.ppf", list(q = q, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the log-normal distribution, as scipy.stats.lognorm.isf(q, s, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_lognorm$isf <- function(q, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.isf", list(q = q, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the log-normal distribution, as scipy.stats.lognorm.mean(s, loc=0, scale=1), elementwise over the broadcast of s, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_lognorm$mean <- function(s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.mean", list(s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the log-normal distribution, as scipy.stats.lognorm.var(s, loc=0, scale=1): +inf where the second moment diverges.
+stats_lognorm$var <- function(s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.var", list(s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the log-normal distribution, as scipy.stats.lognorm.std(s, loc=0, scale=1): the square root of var.
+stats_lognorm$std <- function(s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.std", list(s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the log-normal distribution, as scipy.stats.lognorm.median(s, loc=0, scale=1): ppf(0.5).
+stats_lognorm$median <- function(s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.median", list(s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the log-normal distribution, as scipy.stats.lognorm.support(s, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_lognorm$support <- function(s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.support", list(s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the log-normal distribution, as scipy.stats.lognorm.interval(confidence, s, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_lognorm$interval <- function(confidence, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.interval", list(confidence = confidence, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the log-normal distribution by letter, as scipy.stats.lognorm.stats(s, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_lognorm$stats <- function(s, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.lognorm.stats", list(s = s, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the log-normal distribution, as scipy.stats.lognorm.moment(order, s, loc=0, scale=1): the mean of x to the power order.
+stats_lognorm$moment <- function(order, s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.moment", list(order = order, s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the log-normal distribution, as scipy.stats.lognorm.entropy(s, loc=0, scale=1).
+stats_lognorm$entropy <- function(s, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.entropy", list(s = s, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the log-normal distribution, as scipy.stats.lognorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_lognorm$expect <- function(s, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.lognorm.expect", list(s = s, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the log-normal distribution, float64, with the arguments of scipy.stats.lognorm.rvs(s, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_lognorm$rvs <- function(s, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.lognorm.rvs", list(s = s, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=, fscale=, method='MLE'): scale the exponential of the mean of log(data - floc) and s the deviation of those logarithms from log(scale). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.lognorm.fit([1.0, 4.0], floc=0) is (log(2), 0.0, 2.0).
+stats_lognorm$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.lognorm.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the log-normal distribution, as scipy.stats.lognorm.nnlf(theta, x): minus the sum of logpdf(x, s, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_lognorm$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.lognorm.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the Maxwell distribution, as scipy.stats.maxwell.pdf(x, loc=0, scale=1): sqrt(2 / pi) z^2 exp(-z^2 / 2) / scale; 0 outside the support.
+stats_maxwell$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Maxwell distribution, as scipy.stats.maxwell.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_maxwell$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Maxwell distribution, as scipy.stats.maxwell.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: gammainc(3/2, z^2 / 2), z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.maxwell.cdf(1.0) is erf(1 / sqrt(2)) - sqrt(2 / pi) exp(-1/2) = 0.19874804309879915.
+stats_maxwell$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Maxwell distribution, as scipy.stats.maxwell.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_maxwell$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Maxwell distribution, as scipy.stats.maxwell.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_maxwell$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Maxwell distribution, as scipy.stats.maxwell.logsf(x, loc=0, scale=1); -inf above the support.
+stats_maxwell$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Maxwell distribution, as scipy.stats.maxwell.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_maxwell$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Maxwell distribution, as scipy.stats.maxwell.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_maxwell$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Maxwell distribution, as scipy.stats.maxwell.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_maxwell$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Maxwell distribution, as scipy.stats.maxwell.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_maxwell$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Maxwell distribution, as scipy.stats.maxwell.std(loc=0, scale=1): the square root of var.
+stats_maxwell$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Maxwell distribution, as scipy.stats.maxwell.median(loc=0, scale=1): ppf(0.5).
+stats_maxwell$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Maxwell distribution, as scipy.stats.maxwell.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_maxwell$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Maxwell distribution, as scipy.stats.maxwell.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_maxwell$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Maxwell distribution by letter, as scipy.stats.maxwell.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_maxwell$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.maxwell.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Maxwell distribution, as scipy.stats.maxwell.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_maxwell$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Maxwell distribution, as scipy.stats.maxwell.entropy(loc=0, scale=1).
+stats_maxwell$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Maxwell distribution, as scipy.stats.maxwell.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_maxwell$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.maxwell.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Maxwell distribution, float64, with the arguments of scipy.stats.maxwell.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_maxwell$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.maxwell.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Maxwell distribution from data, as scipy.stats.maxwell.fit(data, floc=, fscale=, method='MLE'): scale the root of a third of the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.maxwell.fit([1.0, 7.0], floc=0) is (0.0, sqrt(25 / 3)).
+stats_maxwell$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.maxwell.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Maxwell distribution, as scipy.stats.maxwell.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_maxwell$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.maxwell.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Probability mass function of the negative binomial distribution, as scipy.stats.nbinom.pmf(k, n, p, loc=0): C(k + n - 1, n - 1) p^n (1 - p)^k, the probability of k failures before the n-th success, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.nbinom.pmf(1, 2, 0.5) is 2 / 8 = 0.25.
 stats_nbinom$pmf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.pmf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
@@ -12375,6 +15339,195 @@ stats_nbinom$std <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_
 # Moments of the negative binomial distribution by letter, as scipy.stats.nbinom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.nbinom.stats(2, 0.5) is (2.0, 4.0).
 stats_nbinom$stats <- function(n, p, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.nbinom.stats", list(n = n, p = p, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
+# Probability density function of the noncentral F distribution, as scipy.stats.ncf.pdf(x, dfn, dfd, nc, loc=0, scale=1): the density of that law; 0 outside the support.
+stats_ncf$pdf <- function(x, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.pdf", list(x = x, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the noncentral F distribution, as scipy.stats.ncf.logpdf(x, dfn, dfd, nc, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_ncf$logpdf <- function(x, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.logpdf", list(x = x, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the noncentral F distribution, as scipy.stats.ncf.cdf(x, dfn, dfd, nc, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the distribution of the ratio of a noncentral chi-square (dfn, nc) over dfn to a chi-square (dfd) over dfd, at z = (x - loc) / scale. NaN where scale, dfn or dfd is not positive or nc is negative. The same bits on every device. Example: stats.ncf.cdf(1.0, 2.0, 2.0, 0.0) is 0.5.
+stats_ncf$cdf <- function(x, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.cdf", list(x = x, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the noncentral F distribution, as scipy.stats.ncf.logcdf(x, dfn, dfd, nc, loc=0, scale=1); -inf below the support.
+stats_ncf$logcdf <- function(x, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.logcdf", list(x = x, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the noncentral F distribution, as scipy.stats.ncf.sf(x, dfn, dfd, nc, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_ncf$sf <- function(x, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.sf", list(x = x, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the noncentral F distribution, as scipy.stats.ncf.logsf(x, dfn, dfd, nc, loc=0, scale=1); -inf above the support.
+stats_ncf$logsf <- function(x, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.logsf", list(x = x, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the noncentral F distribution, as scipy.stats.ncf.ppf(q, dfn, dfd, nc, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_ncf$ppf <- function(q, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.ppf", list(q = q, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the noncentral F distribution, as scipy.stats.ncf.isf(q, dfn, dfd, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_ncf$isf <- function(q, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.isf", list(q = q, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the noncentral F distribution, as scipy.stats.ncf.mean(dfn, dfd, nc, loc=0, scale=1), elementwise over the broadcast of dfn, dfd, nc, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_ncf$mean <- function(dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.mean", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the noncentral F distribution, as scipy.stats.ncf.var(dfn, dfd, nc, loc=0, scale=1): +inf where the second moment diverges.
+stats_ncf$var <- function(dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.var", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the noncentral F distribution, as scipy.stats.ncf.std(dfn, dfd, nc, loc=0, scale=1): the square root of var.
+stats_ncf$std <- function(dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.std", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the noncentral F distribution, as scipy.stats.ncf.median(dfn, dfd, nc, loc=0, scale=1): ppf(0.5).
+stats_ncf$median <- function(dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.median", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the noncentral F distribution, as scipy.stats.ncf.support(dfn, dfd, nc, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_ncf$support <- function(dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.support", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the noncentral F distribution, as scipy.stats.ncf.interval(confidence, dfn, dfd, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_ncf$interval <- function(confidence, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.interval", list(confidence = confidence, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the noncentral F distribution by letter, as scipy.stats.ncf.stats(dfn, dfd, nc, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_ncf$stats <- function(dfn, dfd, nc, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.ncf.stats", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the noncentral F distribution, as scipy.stats.ncf.moment(order, dfn, dfd, nc, loc=0, scale=1): the mean of x to the power order.
+stats_ncf$moment <- function(order, dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.moment", list(order = order, dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the noncentral F distribution, as scipy.stats.ncf.entropy(dfn, dfd, nc, loc=0, scale=1).
+stats_ncf$entropy <- function(dfn, dfd, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncf.entropy", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the noncentral F distribution, as scipy.stats.ncf.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_ncf$expect <- function(dfn, dfd, nc, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.ncf.expect", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the noncentral F distribution, float64, with the arguments of scipy.stats.ncf.rvs(dfn, dfd, nc, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_ncf$rvs <- function(dfn, dfd, nc, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.ncf.rvs", list(dfn = dfn, dfd = dfd, nc = nc, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.ncf.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_ncf$fit <- function(data, ..., f0 = NULL, f1 = NULL, f2 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.ncf.fit", list(data = data), list(f0 = f0, f1 = f1, f2 = f2, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(f2), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the noncentral F distribution, as scipy.stats.ncf.nnlf(theta, x): minus the sum of logpdf(x, dfn, dfd, nc, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_ncf$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.ncf.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the noncentral Student's t distribution, as scipy.stats.nct.pdf(x, df, nc, loc=0, scale=1): the density of that law; 0 outside the support.
+stats_nct$pdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.pdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the noncentral Student's t distribution, as scipy.stats.nct.logpdf(x, df, nc, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_nct$logpdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.logpdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the noncentral Student's t distribution, as scipy.stats.nct.cdf(x, df, nc, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the distribution of (Y + nc) / sqrt(V / df) at z = (x - loc) / scale, Y standard normal and V chi-square with df degrees of freedom. NaN where scale or df is not positive or nc is not finite. The same bits on every device. Example: stats.nct.cdf(0.0, 5.0, 1.0) is ndtr(-1) = 0.15865525393145707.
+stats_nct$cdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.cdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the noncentral Student's t distribution, as scipy.stats.nct.logcdf(x, df, nc, loc=0, scale=1); -inf below the support.
+stats_nct$logcdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.logcdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the noncentral Student's t distribution, as scipy.stats.nct.sf(x, df, nc, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_nct$sf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.sf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the noncentral Student's t distribution, as scipy.stats.nct.logsf(x, df, nc, loc=0, scale=1); -inf above the support.
+stats_nct$logsf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.logsf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the noncentral Student's t distribution, as scipy.stats.nct.ppf(q, df, nc, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_nct$ppf <- function(q, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.ppf", list(q = q, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the noncentral Student's t distribution, as scipy.stats.nct.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_nct$isf <- function(q, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.isf", list(q = q, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the noncentral Student's t distribution, as scipy.stats.nct.mean(df, nc, loc=0, scale=1), elementwise over the broadcast of df, nc, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_nct$mean <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.mean", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the noncentral Student's t distribution, as scipy.stats.nct.var(df, nc, loc=0, scale=1): +inf where the second moment diverges.
+stats_nct$var <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.var", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the noncentral Student's t distribution, as scipy.stats.nct.std(df, nc, loc=0, scale=1): the square root of var.
+stats_nct$std <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.std", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the noncentral Student's t distribution, as scipy.stats.nct.median(df, nc, loc=0, scale=1): ppf(0.5).
+stats_nct$median <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.median", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the noncentral Student's t distribution, as scipy.stats.nct.support(df, nc, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_nct$support <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.support", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the noncentral Student's t distribution, as scipy.stats.nct.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_nct$interval <- function(confidence, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.interval", list(confidence = confidence, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the noncentral Student's t distribution by letter, as scipy.stats.nct.stats(df, nc, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_nct$stats <- function(df, nc, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.nct.stats", list(df = df, nc = nc, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the noncentral Student's t distribution, as scipy.stats.nct.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+stats_nct$moment <- function(order, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.moment", list(order = order, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the noncentral Student's t distribution, as scipy.stats.nct.entropy(df, nc, loc=0, scale=1).
+stats_nct$entropy <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.nct.entropy", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the noncentral Student's t distribution, as scipy.stats.nct.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_nct$expect <- function(df, nc, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.nct.expect", list(df = df, nc = nc, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the noncentral Student's t distribution, float64, with the arguments of scipy.stats.nct.rvs(df, nc, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_nct$rvs <- function(df, nc, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.nct.rvs", list(df = df, nc = nc, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.nct.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_nct$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.nct.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the noncentral Student's t distribution, as scipy.stats.nct.nnlf(theta, x): minus the sum of logpdf(x, df, nc, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_nct$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.nct.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the noncentral chi-square distribution, as scipy.stats.ncx2.pdf(x, df, nc, loc=0, scale=1): the same mixture of chi-square densities over scale; 0 outside the support.
+stats_ncx2$pdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.pdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the noncentral chi-square distribution, as scipy.stats.ncx2.logpdf(x, df, nc, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_ncx2$logpdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.logpdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the noncentral chi-square distribution, as scipy.stats.ncx2.cdf(x, df, nc, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the mixture of the chi-square laws with df + 2 j degrees of freedom by the Poisson weights of nc / 2, at z = (x - loc) / scale. NaN where scale or df is not positive or nc is negative. The same bits on every device. Example: stats.ncx2.cdf(2.0, 2.0, 0.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_ncx2$cdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.cdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the noncentral chi-square distribution, as scipy.stats.ncx2.logcdf(x, df, nc, loc=0, scale=1); -inf below the support.
+stats_ncx2$logcdf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.logcdf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the noncentral chi-square distribution, as scipy.stats.ncx2.sf(x, df, nc, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_ncx2$sf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.sf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.logsf(x, df, nc, loc=0, scale=1); -inf above the support.
+stats_ncx2$logsf <- function(x, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.logsf", list(x = x, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the noncentral chi-square distribution, as scipy.stats.ncx2.ppf(q, df, nc, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_ncx2$ppf <- function(q, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.ppf", list(q = q, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the noncentral chi-square distribution, as scipy.stats.ncx2.isf(q, df, nc, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_ncx2$isf <- function(q, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.isf", list(q = q, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the noncentral chi-square distribution, as scipy.stats.ncx2.mean(df, nc, loc=0, scale=1), elementwise over the broadcast of df, nc, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_ncx2$mean <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.mean", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the noncentral chi-square distribution, as scipy.stats.ncx2.var(df, nc, loc=0, scale=1): +inf where the second moment diverges.
+stats_ncx2$var <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.var", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the noncentral chi-square distribution, as scipy.stats.ncx2.std(df, nc, loc=0, scale=1): the square root of var.
+stats_ncx2$std <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.std", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the noncentral chi-square distribution, as scipy.stats.ncx2.median(df, nc, loc=0, scale=1): ppf(0.5).
+stats_ncx2$median <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.median", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the noncentral chi-square distribution, as scipy.stats.ncx2.support(df, nc, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_ncx2$support <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.support", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the noncentral chi-square distribution, as scipy.stats.ncx2.interval(confidence, df, nc, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_ncx2$interval <- function(confidence, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.interval", list(confidence = confidence, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the noncentral chi-square distribution by letter, as scipy.stats.ncx2.stats(df, nc, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_ncx2$stats <- function(df, nc, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.ncx2.stats", list(df = df, nc = nc, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the noncentral chi-square distribution, as scipy.stats.ncx2.moment(order, df, nc, loc=0, scale=1): the mean of x to the power order.
+stats_ncx2$moment <- function(order, df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.moment", list(order = order, df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the noncentral chi-square distribution, as scipy.stats.ncx2.entropy(df, nc, loc=0, scale=1).
+stats_ncx2$entropy <- function(df, nc, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.entropy", list(df = df, nc = nc, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the noncentral chi-square distribution, as scipy.stats.ncx2.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_ncx2$expect <- function(df, nc, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.ncx2.expect", list(df = df, nc = nc, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the noncentral chi-square distribution, float64, with the arguments of scipy.stats.ncx2.rvs(df, nc, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_ncx2$rvs <- function(df, nc, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.ncx2.rvs", list(df = df, nc = nc, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.ncx2.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_ncx2$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.ncx2.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the noncentral chi-squared distribution, as scipy.stats.ncx2.nnlf(theta, x): minus the sum of logpdf(x, df, nc, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_ncx2$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.ncx2.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
 # Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.
 stats_norm$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -12398,6 +15551,12 @@ stats_norm$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_
 
 # Log of the probability density function of the normal distribution, as scipy.stats.norm.logpdf(x, loc=0, scale=1): -z^2/2 - log(2 pi)/2 - log(scale). Example: stats.norm.logpdf(0.0) is -0.9189385332046727.
 stats_norm$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Estimate of the parameters of the normal distribution from data, as scipy.stats.norm.fit(data, floc=, fscale=, method='MLE'): loc the mean and scale the root of the mean squared distance from loc. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.norm.fit([1.0, 2.0, 3.0, 6.0]) is (3.0, sqrt(3.5)).
+stats_norm$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.norm.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the normal distribution, as scipy.stats.norm.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain. Example: stats.norm.nnlf([0.0, 1.0], [0.0]) is log(2 pi) / 2 = 0.9189385332046727.
+stats_norm$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.norm.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Mean of the normal distribution, as scipy.stats.norm.mean(loc=0, scale=1): loc, elementwise over the broadcast of loc and scale, float64. The same bits on every device. Example: stats.norm.mean(1.0, 2.0) is 1.0.
 stats_norm$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12426,11 +15585,74 @@ stats_norm$moment <- function(order, loc = NULL, scale = NULL, ..., device = NUL
 # Differential entropy of the normal distribution, as scipy.stats.norm.entropy(loc=0, scale=1): (log(2 pi) + 1) / 2 + log(scale). Example: stats.norm.entropy() is 1.4189385332046727.
 stats_norm$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
-# Expected value of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
+# Expected value of a function of x over [lb, ub] under the normal distribution, as scipy.stats.norm.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. Example: stats.norm.expect(lb=0.0) is 0.3989422804014327.
 stats_norm$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.norm.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
 
 # Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.norm.rvs(size=3, random_state=0) gives three draws.
 stats_norm$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.norm.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Probability density function of the Pareto distribution, as scipy.stats.pareto.pdf(x, b, loc=0, scale=1): b z^(-b - 1) / scale; 0 outside the support.
+stats_pareto$pdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.pdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Pareto distribution, as scipy.stats.pareto.logpdf(x, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_pareto$logpdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.logpdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Pareto distribution, as scipy.stats.pareto.cdf(x, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - z^(-b), z = (x - loc) / scale >= 1. NaN where scale or b is not positive. The same bits on every device. Example: stats.pareto.cdf(2.0, 1.0) is 0.5.
+stats_pareto$cdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.cdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Pareto distribution, as scipy.stats.pareto.logcdf(x, b, loc=0, scale=1); -inf below the support.
+stats_pareto$logcdf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.logcdf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Pareto distribution, as scipy.stats.pareto.sf(x, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_pareto$sf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.sf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Pareto distribution, as scipy.stats.pareto.logsf(x, b, loc=0, scale=1); -inf above the support.
+stats_pareto$logsf <- function(x, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.logsf", list(x = x, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Pareto distribution, as scipy.stats.pareto.ppf(q, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_pareto$ppf <- function(q, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.ppf", list(q = q, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Pareto distribution, as scipy.stats.pareto.isf(q, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_pareto$isf <- function(q, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.isf", list(q = q, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Pareto distribution, as scipy.stats.pareto.mean(b, loc=0, scale=1), elementwise over the broadcast of b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_pareto$mean <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.mean", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Pareto distribution, as scipy.stats.pareto.var(b, loc=0, scale=1): +inf where the second moment diverges.
+stats_pareto$var <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.var", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Pareto distribution, as scipy.stats.pareto.std(b, loc=0, scale=1): the square root of var.
+stats_pareto$std <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.std", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Pareto distribution, as scipy.stats.pareto.median(b, loc=0, scale=1): ppf(0.5).
+stats_pareto$median <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.median", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Pareto distribution, as scipy.stats.pareto.support(b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_pareto$support <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.support", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Pareto distribution, as scipy.stats.pareto.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_pareto$interval <- function(confidence, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.interval", list(confidence = confidence, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Pareto distribution by letter, as scipy.stats.pareto.stats(b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_pareto$stats <- function(b, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.pareto.stats", list(b = b, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean of x to the power order.
+stats_pareto$moment <- function(order, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.moment", list(order = order, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Pareto distribution, as scipy.stats.pareto.entropy(b, loc=0, scale=1).
+stats_pareto$entropy <- function(b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.pareto.entropy", list(b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Pareto distribution, as scipy.stats.pareto.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_pareto$expect <- function(b, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.pareto.expect", list(b = b, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Pareto distribution, float64, with the arguments of scipy.stats.pareto.rvs(b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_pareto$rvs <- function(b, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.pareto.rvs", list(b = b, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=, method='MLE'): scale the smallest value of data - floc and b = 1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.pareto.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 1.0).
+stats_pareto$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.pareto.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Pareto distribution, as scipy.stats.pareto.nnlf(theta, x): minus the sum of logpdf(x, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_pareto$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.pareto.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Probability mass function of the Poisson distribution, as scipy.stats.poisson.pmf(k, mu, loc=0): exp(-mu) mu^k / k!, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.poisson.pmf(0, 1.0) is exp(-1) = 0.36787944117144233.
 stats_poisson$pmf <- function(k, mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.pmf", list(k = k, mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
@@ -12459,6 +15681,69 @@ stats_poisson$std <- function(mu, loc = NULL, ..., device = NULL) .ml_function_c
 # Moments of the Poisson distribution by letter, as scipy.stats.poisson.stats(mu, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.poisson.stats(4.0) is (4.0, 4.0).
 stats_poisson$stats <- function(mu, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.poisson.stats", list(mu = mu, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
+# Probability density function of the power-function distribution, as scipy.stats.powerlaw.pdf(x, a, loc=0, scale=1): a z^(a - 1) / scale; 0 outside the support.
+stats_powerlaw$pdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.pdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the power-function distribution, as scipy.stats.powerlaw.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_powerlaw$logpdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.logpdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the power-function distribution, as scipy.stats.powerlaw.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z^a, z = (x - loc) / scale in [0, 1]. NaN where scale or a is not positive. The same bits on every device. Example: stats.powerlaw.cdf(0.5, 2.0) is 0.25.
+stats_powerlaw$cdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.cdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the power-function distribution, as scipy.stats.powerlaw.logcdf(x, a, loc=0, scale=1); -inf below the support.
+stats_powerlaw$logcdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.logcdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the power-function distribution, as scipy.stats.powerlaw.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_powerlaw$sf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.sf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the power-function distribution, as scipy.stats.powerlaw.logsf(x, a, loc=0, scale=1); -inf above the support.
+stats_powerlaw$logsf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.logsf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the power-function distribution, as scipy.stats.powerlaw.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_powerlaw$ppf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.ppf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the power-function distribution, as scipy.stats.powerlaw.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_powerlaw$isf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.isf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the power-function distribution, as scipy.stats.powerlaw.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_powerlaw$mean <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.mean", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the power-function distribution, as scipy.stats.powerlaw.var(a, loc=0, scale=1): +inf where the second moment diverges.
+stats_powerlaw$var <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.var", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the power-function distribution, as scipy.stats.powerlaw.std(a, loc=0, scale=1): the square root of var.
+stats_powerlaw$std <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.std", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the power-function distribution, as scipy.stats.powerlaw.median(a, loc=0, scale=1): ppf(0.5).
+stats_powerlaw$median <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.median", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the power-function distribution, as scipy.stats.powerlaw.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_powerlaw$support <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.support", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the power-function distribution, as scipy.stats.powerlaw.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_powerlaw$interval <- function(confidence, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.interval", list(confidence = confidence, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the power-function distribution by letter, as scipy.stats.powerlaw.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_powerlaw$stats <- function(a, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.powerlaw.stats", list(a = a, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the power-function distribution, as scipy.stats.powerlaw.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+stats_powerlaw$moment <- function(order, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.moment", list(order = order, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the power-function distribution, as scipy.stats.powerlaw.entropy(a, loc=0, scale=1).
+stats_powerlaw$entropy <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.entropy", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the power-function distribution, as scipy.stats.powerlaw.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_powerlaw$expect <- function(a, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.powerlaw.expect", list(a = a, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the power-function distribution, float64, with the arguments of scipy.stats.powerlaw.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_powerlaw$rvs <- function(a, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.powerlaw.rvs", list(a = a, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the power-function distribution from data, as scipy.stats.powerlaw.fit(data, floc=, fscale=, method='MLE'): scale the largest value of data - floc and a = -1 / mean(log((data - floc) / scale)). The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.powerlaw.fit([1.0, 4.0], floc=0) is (1 / log(2), 0.0, 4.0).
+stats_powerlaw$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.powerlaw.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the power-function distribution, as scipy.stats.powerlaw.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_powerlaw$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.powerlaw.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
 # Probability mass function of the discrete uniform distribution, as scipy.stats.randint.pmf(k, low, high, loc=0): 1 / (high - low) at the integers low .. high - 1, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.pmf(3, 0, 4) is 0.25.
 stats_randint$pmf <- function(k, low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.pmf", list(k = k, low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
 
@@ -12486,11 +15771,137 @@ stats_randint$std <- function(low, high, loc = NULL, ..., device = NULL) .ml_fun
 # Moments of the discrete uniform distribution by letter, as scipy.stats.randint.stats(low, high, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.randint.stats(0, 5) is (2.0, 2.0).
 stats_randint$stats <- function(low, high, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.randint.stats", list(low = low, high = high, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
+# Probability density function of the Rayleigh distribution, as scipy.stats.rayleigh.pdf(x, loc=0, scale=1): z exp(-z^2 / 2) / scale; 0 outside the support.
+stats_rayleigh$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Rayleigh distribution, as scipy.stats.rayleigh.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_rayleigh$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Rayleigh distribution, as scipy.stats.rayleigh.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - exp(-z^2 / 2), z = (x - loc) / scale >= 0. NaN where scale is not positive. The same bits on every device. Example: stats.rayleigh.cdf(2.0) is 1 - exp(-2) = 0.8646647167633873.
+stats_rayleigh$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Rayleigh distribution, as scipy.stats.rayleigh.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_rayleigh$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Rayleigh distribution, as scipy.stats.rayleigh.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_rayleigh$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Rayleigh distribution, as scipy.stats.rayleigh.logsf(x, loc=0, scale=1); -inf above the support.
+stats_rayleigh$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Rayleigh distribution, as scipy.stats.rayleigh.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_rayleigh$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Rayleigh distribution, as scipy.stats.rayleigh.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_rayleigh$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Rayleigh distribution, as scipy.stats.rayleigh.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_rayleigh$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Rayleigh distribution, as scipy.stats.rayleigh.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_rayleigh$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Rayleigh distribution, as scipy.stats.rayleigh.std(loc=0, scale=1): the square root of var.
+stats_rayleigh$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Rayleigh distribution, as scipy.stats.rayleigh.median(loc=0, scale=1): ppf(0.5).
+stats_rayleigh$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Rayleigh distribution, as scipy.stats.rayleigh.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_rayleigh$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Rayleigh distribution, as scipy.stats.rayleigh.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_rayleigh$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Rayleigh distribution by letter, as scipy.stats.rayleigh.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_rayleigh$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.rayleigh.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_rayleigh$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Rayleigh distribution, as scipy.stats.rayleigh.entropy(loc=0, scale=1).
+stats_rayleigh$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Rayleigh distribution, as scipy.stats.rayleigh.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_rayleigh$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.rayleigh.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Rayleigh distribution, float64, with the arguments of scipy.stats.rayleigh.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_rayleigh$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.rayleigh.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Rayleigh distribution from data, as scipy.stats.rayleigh.fit(data, floc=, fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free, the root of the likelihood equation below the smallest value. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.rayleigh.fit([1.0, 7.0], floc=0) is (0.0, sqrt(12.5)).
+stats_rayleigh$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.rayleigh.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Rayleigh distribution, as scipy.stats.rayleigh.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_rayleigh$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.rayleigh.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
 # Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
 stats$bootstrap <- function(data, statistic, ..., n_resamples = 9999, batch = NULL, vectorized = NULL, paired = FALSE, axis = 0, confidence_level = 0.95, alternative = "two-sided", method = "BCa", bootstrap_result = NULL, rng = NULL, random_state = NULL, q_or_prop = 0.5, r_first = 0, numeric_mode = NULL, device = NULL, devices = NULL) .ml_function_call("stats.bootstrap", list(data = data, bootstrap_result = bootstrap_result), list(statistic = statistic, n_resamples = n_resamples, batch = batch, vectorized = vectorized, paired = paired, axis = axis, confidence_level = confidence_level, alternative = alternative, method = method, rng = rng, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(statistic), !missing(n_resamples), !missing(batch), !missing(vectorized), !missing(paired), !missing(axis), !missing(confidence_level), !missing(alternative), !missing(method), !missing(rng), !missing(random_state), !missing(q_or_prop), !missing(r_first), !missing(numeric_mode), !missing(device), !missing(devices))], list(...))
 
 # Perform a permutation test of a statistic on the samples in `data` (scipy.stats.permutation_test). The null distribution is the statistic over rearrangements of the data: 'independent' reassigns the pooled observations to the two samples, 'samples' swaps the observations of each pair (one sample: flips the sign of each observation). When the distinct rearrangements number at most `n_resamples`, every one is enumerated and the p-value is exact, as SciPy's; otherwise `n_resamples` are drawn at random and the p-value is (count + 1) / (n_resamples + 1). Differences from SciPy: `statistic` is the name of one of this library's statistics ('diff_means', 'mean' and 'std' of the first sample), never a Python callable; the samples are float32 and the statistic is computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the random rearrangements come from this library's counter-based generator, not NumPy's; each sample is 1-D; a NaN or an infinity in `data` is refused (SciPy propagates it); permutation_type='pairings' is refused by name. Example: `stats.permutation_test((x, y), 'diff_means', rng=0).pvalue`.
 stats$permutation_test <- function(data, statistic, ..., permutation_type = "independent", vectorized = NULL, n_resamples = 9999, batch = NULL, alternative = "two-sided", axis = 0, rng = NULL, random_state = NULL, r_first = 0, numeric_mode = NULL, device = NULL, devices = NULL) .ml_function_call("stats.permutation_test", list(data = data), list(statistic = statistic, permutation_type = permutation_type, vectorized = vectorized, n_resamples = n_resamples, batch = batch, alternative = alternative, axis = axis, rng = rng, random_state = random_state, r_first = r_first, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(statistic), !missing(permutation_type), !missing(vectorized), !missing(n_resamples), !missing(batch), !missing(alternative), !missing(axis), !missing(rng), !missing(random_state), !missing(r_first), !missing(numeric_mode), !missing(device), !missing(devices))], list(...))
+
+# Probability density function of the skew-normal distribution, as scipy.stats.skewnorm.pdf(x, a, loc=0, scale=1): 2 phi(z) ndtr(a z) / scale; 0 outside the support.
+stats_skewnorm$pdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.pdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the skew-normal distribution, as scipy.stats.skewnorm.logpdf(x, a, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_skewnorm$logpdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.logpdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the skew-normal distribution, as scipy.stats.skewnorm.cdf(x, a, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: ndtr(z) - 2 T(z, a), T Owen's function, z = (x - loc) / scale. NaN where scale is not positive or a is not finite. The same bits on every device. Example: stats.skewnorm.cdf(0.0, 1.0) is 0.25.
+stats_skewnorm$cdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.cdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the skew-normal distribution, as scipy.stats.skewnorm.logcdf(x, a, loc=0, scale=1); -inf below the support.
+stats_skewnorm$logcdf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.logcdf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the skew-normal distribution, as scipy.stats.skewnorm.sf(x, a, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_skewnorm$sf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.sf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the skew-normal distribution, as scipy.stats.skewnorm.logsf(x, a, loc=0, scale=1); -inf above the support.
+stats_skewnorm$logsf <- function(x, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.logsf", list(x = x, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the skew-normal distribution, as scipy.stats.skewnorm.ppf(q, a, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_skewnorm$ppf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.ppf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the skew-normal distribution, as scipy.stats.skewnorm.isf(q, a, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_skewnorm$isf <- function(q, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.isf", list(q = q, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the skew-normal distribution, as scipy.stats.skewnorm.mean(a, loc=0, scale=1), elementwise over the broadcast of a, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_skewnorm$mean <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.mean", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the skew-normal distribution, as scipy.stats.skewnorm.var(a, loc=0, scale=1): +inf where the second moment diverges.
+stats_skewnorm$var <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.var", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the skew-normal distribution, as scipy.stats.skewnorm.std(a, loc=0, scale=1): the square root of var.
+stats_skewnorm$std <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.std", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the skew-normal distribution, as scipy.stats.skewnorm.median(a, loc=0, scale=1): ppf(0.5).
+stats_skewnorm$median <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.median", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the skew-normal distribution, as scipy.stats.skewnorm.support(a, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_skewnorm$support <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.support", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the skew-normal distribution, as scipy.stats.skewnorm.interval(confidence, a, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_skewnorm$interval <- function(confidence, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.interval", list(confidence = confidence, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the skew-normal distribution by letter, as scipy.stats.skewnorm.stats(a, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_skewnorm$stats <- function(a, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.skewnorm.stats", list(a = a, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the skew-normal distribution, as scipy.stats.skewnorm.moment(order, a, loc=0, scale=1): the mean of x to the power order.
+stats_skewnorm$moment <- function(order, a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.moment", list(order = order, a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the skew-normal distribution, as scipy.stats.skewnorm.entropy(a, loc=0, scale=1).
+stats_skewnorm$entropy <- function(a, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.entropy", list(a = a, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the skew-normal distribution, as scipy.stats.skewnorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_skewnorm$expect <- function(a, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.skewnorm.expect", list(a = a, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the skew-normal distribution, float64, with the arguments of scipy.stats.skewnorm.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_skewnorm$rvs <- function(a, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.skewnorm.rvs", list(a = a, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.skewnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_skewnorm$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.skewnorm.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the skew-normal distribution, as scipy.stats.skewnorm.nnlf(theta, x): minus the sum of logpdf(x, a, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_skewnorm$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.skewnorm.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Cumulative distribution function of Student's t distribution, as scipy.stats.t.cdf(x, df, loc=0, scale=1), elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.t.cdf(1.0, 1.0) is 0.75.
 stats_t$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.cdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12515,6 +15926,12 @@ stats_t$pdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml
 
 # Log of the probability density function of Student's t distribution, as scipy.stats.t.logpdf(x, df, loc=0, scale=1), with log Gamma((df+1)/2) - log Gamma(df/2) in the Stirling form for large df (no cancellation of two large logs). Example: stats.t.logpdf(0.0, 1.0) is -log(pi) = -1.1447298858494002.
 stats_t$logpdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.logpdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# scipy.stats.t.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_t$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.t.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Student's t distribution, as scipy.stats.t.nnlf(theta, x): minus the sum of logpdf(x, df, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_t$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.t.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Mean of Student's t distribution, as scipy.stats.t.mean(df, loc=0, scale=1): loc for df > 1, inf at and below 1 (as SciPy answers), elementwise over the broadcast of df, loc and scale, float64. The same bits on every device. Example: stats.t.mean(5.0, 1.0) is 1.0.
 stats_t$mean <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.mean", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -12543,7 +15960,7 @@ stats_t$moment <- function(order, df, loc = NULL, scale = NULL, ..., device = NU
 # Differential entropy of Student's t distribution, as scipy.stats.t.entropy(df, loc=0, scale=1). Example: stats.t.entropy(1.0) is log(4 pi) = 2.5310242469692907.
 stats_t$entropy <- function(df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.t.entropy", list(df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
-# Expected value of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect with its default function (x itself): the integral of x pdf(x), in closed form; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
+# Expected value of a function of x over [lb, ub] under Student's t distribution, as scipy.stats.t.expect: of x itself (func=None), in closed form, of its square or of its logarithm; with conditional=True divided by the probability of the interval. The shape parameter is passed by name, not in SciPy's args tuple. Example: stats.t.expect(df=1.0, lb=0.0, ub=1.0) is log(2) / (2 pi) = 0.1103178000763258.
 stats_t$expect <- function(df, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.t.expect", list(df = df, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
 
 # Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.t.rvs(5.0, size=3, random_state=0) gives three draws.
@@ -12567,10 +15984,10 @@ stats$bartlett <- function(samples, ..., axis = 0, nan_policy = "propagate", kee
 # Fligner-Killeen test for equal variances (scipy.stats.fligner), distribution free when the populations are identical: the distances of the values from their sample's centre are ranked together, turned into half-normal scores, and the samples' mean scores compared; the p-value is the chi-square tail with (samples - 1) degrees of freedom. The distances are float32, the ranks exact, the scores float64, each in one fixed order, so the same bits come out on the CPU and on every GPU. Example: fligner([-1, 0, 1], [-2, 0, 2]) has statistic 1.1296 and pvalue 0.2879.
 stats$fligner <- function(samples, ..., center = "median", proportiontocut = 0.05, axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.fligner", list(samples = samples), list(center = center, proportiontocut = proportiontocut, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(center), !missing(proportiontocut), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
-# One-sample Kolmogorov-Smirnov test (scipy.stats.ks_1samp): whether a sample comes from a given continuous distribution. The statistic is the largest distance between the sample's empirical distribution function and cdf: D+ for alternative='greater', D- for 'less', the larger for 'two-sided'. cdf is the name of a distribution of this module ('norm', 't', 'chi2', 'f', 'beta', 'gamma') where SciPy takes a callable: the library computes the distribution function itself and calls no function of yours; args are its parameters. The p-value is exact unless method says otherwise. The sample is taken as float32 (SciPy keeps its dtype), the distances are float64. Example: ks_1samp([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+# One-sample Kolmogorov-Smirnov test (scipy.stats.ks_1samp): whether a sample comes from a given continuous distribution. The statistic is the largest distance between the sample's empirical distribution function and cdf: D+ for alternative='greater', D- for 'less', the larger for 'two-sided'. cdf is the name of a continuous distribution of this module ('norm', 'expon', 'weibull_min', ...) where SciPy takes a callable: the library computes the distribution function itself and calls no function of yours; args are its parameters. The p-value is exact unless method says otherwise. The sample is taken as float32 (SciPy keeps its dtype), the distances are float64. Example: ks_1samp([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
 stats$ks_1samp <- function(x, cdf, args = c(), alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.ks_1samp", list(x = x), list(cdf = cdf, args = args, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(cdf), !missing(args), !missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
-# Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the name of a distribution ('norm', 't', 'chi2', 'f', 'beta', 'gamma') the one-sample test, the same answer as ks_1samp; with cdf a second sample the two-sample test, the same answer as ks_2samp. rvs is a sample: a distribution name or a callable that SciPy would draw one from is refused (draw it with stats.<distribution>.rvs or a RandomStream). Example: kstest([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+# Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the name of a continuous distribution of this module ('norm', 'expon', 'weibull_min', ...) the one-sample test, the same answer as ks_1samp; with cdf a second sample the two-sample test, the same answer as ks_2samp. rvs is a sample: a distribution name or a callable that SciPy would draw one from is refused (draw it with stats.<distribution>.rvs or a RandomStream). Example: kstest([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
 stats$kstest <- function(rvs, cdf, args = c(), N = 20, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.kstest", list(rvs = rvs), list(cdf = cdf, args = args, N = N, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(cdf), !missing(args), !missing(N), !missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
 # Shapiro-Wilk test for normality (scipy.stats.shapiro): W compares the sorted sample with the expected normal order statistics (Royston's weights, Algorithm AS R94, as SciPy); a small W speaks against normality. The p-value is Royston's approximation, exact for three values, and may be inaccurate above 5000 values (a warning says so). The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Fewer than three values or a constant sample give NaN. Example: shapiro([0, 1, 5]) has statistic 0.8928571428571429 and pvalue 0.3631.
@@ -12599,6 +16016,384 @@ stats$binomtest <- function(k, n, p = NULL, alternative = "two-sided", ..., devi
 
 # Confidence interval of the success probability after k successes in n trials (BinomTestResult.proportion_ci): 'exact' (Clopper-Pearson), 'wilson', or 'wilsoncc' (Wilson's with continuity correction); one-sided for alternative 'less' (from 0) or 'greater' (to 1). Example: binomtest_proportion_ci(0, 10, method='exact', alternative='less') is (0.0, 1 - 0.05^(1/10)) = (0.0, 0.2589).
 stats$binomtest_proportion_ci <- function(k, n, confidence_level = 0.95, method = "exact", ..., alternative = "two-sided", device = NULL) .ml_function_call("stats.binomtest_proportion_ci", list(k = k, n = n), list(confidence_level = confidence_level, method = method, alternative = alternative, device = device)[c(!missing(confidence_level), !missing(method), !missing(alternative), !missing(device))], list(...))
+
+# Probability density function of the triangular distribution, as scipy.stats.triang.pdf(x, c, loc=0, scale=1): 2 z / (c scale) up to z = c and 2 (1 - z) / ((1 - c) scale) above; 0 outside the support.
+stats_triang$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the triangular distribution, as scipy.stats.triang.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_triang$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the triangular distribution, as scipy.stats.triang.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z^2 / c up to z = c and 1 - (1 - z)^2 / (1 - c) above, z = (x - loc) / scale in [0, 1]. NaN where scale is not positive or c is outside [0, 1]. The same bits on every device. Example: stats.triang.cdf(0.5, 0.5) is 0.5.
+stats_triang$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the triangular distribution, as scipy.stats.triang.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_triang$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the triangular distribution, as scipy.stats.triang.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_triang$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the triangular distribution, as scipy.stats.triang.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_triang$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the triangular distribution, as scipy.stats.triang.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_triang$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the triangular distribution, as scipy.stats.triang.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_triang$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the triangular distribution, as scipy.stats.triang.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_triang$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the triangular distribution, as scipy.stats.triang.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_triang$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the triangular distribution, as scipy.stats.triang.std(c, loc=0, scale=1): the square root of var.
+stats_triang$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the triangular distribution, as scipy.stats.triang.median(c, loc=0, scale=1): ppf(0.5).
+stats_triang$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the triangular distribution, as scipy.stats.triang.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_triang$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the triangular distribution, as scipy.stats.triang.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_triang$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the triangular distribution by letter, as scipy.stats.triang.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_triang$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.triang.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the triangular distribution, as scipy.stats.triang.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_triang$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the triangular distribution, as scipy.stats.triang.entropy(c, loc=0, scale=1).
+stats_triang$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.triang.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the triangular distribution, as scipy.stats.triang.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_triang$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.triang.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the triangular distribution, float64, with the arguments of scipy.stats.triang.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_triang$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.triang.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.triang.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_triang$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.triang.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the triangular distribution, as scipy.stats.triang.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_triang$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.triang.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the truncated normal distribution, as scipy.stats.truncnorm.pdf(x, a, b, loc=0, scale=1): exp(-z^2 / 2) / (sqrt(2 pi) (ndtr(b) - ndtr(a)) scale); 0 outside the support.
+stats_truncnorm$pdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.pdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the truncated normal distribution, as scipy.stats.truncnorm.logpdf(x, a, b, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_truncnorm$logpdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.logpdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the truncated normal distribution, as scipy.stats.truncnorm.cdf(x, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (ndtr(z) - ndtr(a)) / (ndtr(b) - ndtr(a)), z = (x - loc) / scale in [a, b]. NaN where scale is not positive or a is not below b. The same bits on every device. Example: stats.truncnorm.cdf(0.0, -1.0, 1.0) is 0.5.
+stats_truncnorm$cdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.cdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the truncated normal distribution, as scipy.stats.truncnorm.logcdf(x, a, b, loc=0, scale=1); -inf below the support.
+stats_truncnorm$logcdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.logcdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the truncated normal distribution, as scipy.stats.truncnorm.sf(x, a, b, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_truncnorm$sf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.sf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the truncated normal distribution, as scipy.stats.truncnorm.logsf(x, a, b, loc=0, scale=1); -inf above the support.
+stats_truncnorm$logsf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.logsf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the truncated normal distribution, as scipy.stats.truncnorm.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_truncnorm$ppf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.ppf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the truncated normal distribution, as scipy.stats.truncnorm.isf(q, a, b, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_truncnorm$isf <- function(q, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.isf", list(q = q, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the truncated normal distribution, as scipy.stats.truncnorm.mean(a, b, loc=0, scale=1), elementwise over the broadcast of a, b, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_truncnorm$mean <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.mean", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the truncated normal distribution, as scipy.stats.truncnorm.var(a, b, loc=0, scale=1): +inf where the second moment diverges.
+stats_truncnorm$var <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.var", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the truncated normal distribution, as scipy.stats.truncnorm.std(a, b, loc=0, scale=1): the square root of var.
+stats_truncnorm$std <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.std", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the truncated normal distribution, as scipy.stats.truncnorm.median(a, b, loc=0, scale=1): ppf(0.5).
+stats_truncnorm$median <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.median", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the truncated normal distribution, as scipy.stats.truncnorm.support(a, b, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_truncnorm$support <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.support", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the truncated normal distribution, as scipy.stats.truncnorm.interval(confidence, a, b, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_truncnorm$interval <- function(confidence, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.interval", list(confidence = confidence, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the truncated normal distribution by letter, as scipy.stats.truncnorm.stats(a, b, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_truncnorm$stats <- function(a, b, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.truncnorm.stats", list(a = a, b = b, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the truncated normal distribution, as scipy.stats.truncnorm.moment(order, a, b, loc=0, scale=1): the mean of x to the power order.
+stats_truncnorm$moment <- function(order, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.moment", list(order = order, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the truncated normal distribution, as scipy.stats.truncnorm.entropy(a, b, loc=0, scale=1).
+stats_truncnorm$entropy <- function(a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.entropy", list(a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the truncated normal distribution, as scipy.stats.truncnorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_truncnorm$expect <- function(a, b, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.truncnorm.expect", list(a = a, b = b, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the truncated normal distribution, float64, with the arguments of scipy.stats.truncnorm.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_truncnorm$rvs <- function(a, b, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.truncnorm.rvs", list(a = a, b = b, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# scipy.stats.truncnorm.fit by name: it is refused in words that name the distributions with a fit here, since its likelihood equations have no closed or one-dimensional form and a search's answer depends on where it starts. nnlf is the function to minimise from a start of your own.
+stats_truncnorm$fit <- function(data, ..., f0 = NULL, f1 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.truncnorm.fit", list(data = data), list(f0 = f0, f1 = f1, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(f1), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the truncated normal distribution, as scipy.stats.truncnorm.nnlf(theta, x): minus the sum of logpdf(x, a, b, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_truncnorm$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.truncnorm.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the uniform distribution, as scipy.stats.uniform.pdf(x, loc=0, scale=1): 1 / scale on [loc, loc + scale]; 0 outside the support.
+stats_uniform$pdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.pdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the uniform distribution, as scipy.stats.uniform.logpdf(x, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_uniform$logpdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.logpdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the uniform distribution, as scipy.stats.uniform.cdf(x, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z = (x - loc) / scale between 0 and 1. NaN where scale is not positive. The same bits on every device. Example: stats.uniform.cdf(3.0, loc=2.0, scale=4.0) is 0.25.
+stats_uniform$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the uniform distribution, as scipy.stats.uniform.logcdf(x, loc=0, scale=1); -inf below the support.
+stats_uniform$logcdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.logcdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the uniform distribution, as scipy.stats.uniform.sf(x, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_uniform$sf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.sf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the uniform distribution, as scipy.stats.uniform.logsf(x, loc=0, scale=1); -inf above the support.
+stats_uniform$logsf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.logsf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the uniform distribution, as scipy.stats.uniform.ppf(q, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_uniform$ppf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.ppf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the uniform distribution, as scipy.stats.uniform.isf(q, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_uniform$isf <- function(q, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.isf", list(q = q, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the uniform distribution, as scipy.stats.uniform.mean(loc=0, scale=1), elementwise over the broadcast of loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_uniform$mean <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.mean", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the uniform distribution, as scipy.stats.uniform.var(loc=0, scale=1): +inf where the second moment diverges.
+stats_uniform$var <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.var", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the uniform distribution, as scipy.stats.uniform.std(loc=0, scale=1): the square root of var.
+stats_uniform$std <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.std", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the uniform distribution, as scipy.stats.uniform.median(loc=0, scale=1): ppf(0.5).
+stats_uniform$median <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.median", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the uniform distribution, as scipy.stats.uniform.support(loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_uniform$support <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.support", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the uniform distribution, as scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_uniform$interval <- function(confidence, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.interval", list(confidence = confidence, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the uniform distribution by letter, as scipy.stats.uniform.stats(loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_uniform$stats <- function(loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.uniform.stats", list(loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the uniform distribution, as scipy.stats.uniform.moment(order, loc=0, scale=1): the mean of x to the power order.
+stats_uniform$moment <- function(order, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.moment", list(order = order, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the uniform distribution, as scipy.stats.uniform.entropy(loc=0, scale=1).
+stats_uniform$entropy <- function(loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.uniform.entropy", list(loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the uniform distribution, as scipy.stats.uniform.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_uniform$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.uniform.expect", list(loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the uniform distribution, float64, with the arguments of scipy.stats.uniform.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_uniform$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.uniform.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the uniform distribution from data, as scipy.stats.uniform.fit(data, floc=, fscale=, method='MLE'): loc the smallest value and scale the range; with fscale above the range the support is centred over the data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.uniform.fit([2.0, 2.5, 3.0, 9.5, 13.0], fscale=12.0) is (1.5, 12.0).
+stats_uniform$fit <- function(data, ..., floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.uniform.fit", list(data = data), list(floc = floc, fscale = fscale, method = method, device = device)[c(!missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the uniform distribution, as scipy.stats.uniform.nnlf(theta, x): minus the sum of logpdf(x, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_uniform$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.uniform.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the von Mises distribution, as scipy.stats.vonmises.pdf(x, kappa, loc=0, scale=1): exp(kappa cos(z)) / (2 pi I0(kappa) scale); 0 outside the support.
+stats_vonmises$pdf <- function(x, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.pdf", list(x = x, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the von Mises distribution, as scipy.stats.vonmises.logpdf(x, kappa, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_vonmises$logpdf <- function(x, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.logpdf", list(x = x, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the von Mises distribution, as scipy.stats.vonmises.cdf(x, kappa, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density from -pi to z = (x - loc) / scale, and cdf(x + 2 pi) = cdf(x) + 1, as SciPy extends it to the line. NaN where scale is not positive or kappa is negative. The same bits on every device. Example: stats.vonmises.cdf(0.0, 2.0) is 0.5.
+stats_vonmises$cdf <- function(x, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.cdf", list(x = x, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the von Mises distribution, as scipy.stats.vonmises.logcdf(x, kappa, loc=0, scale=1); -inf below the support.
+stats_vonmises$logcdf <- function(x, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.logcdf", list(x = x, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the von Mises distribution, as scipy.stats.vonmises.sf(x, kappa, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_vonmises$sf <- function(x, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.sf", list(x = x, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the von Mises distribution, as scipy.stats.vonmises.logsf(x, kappa, loc=0, scale=1); -inf above the support.
+stats_vonmises$logsf <- function(x, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.logsf", list(x = x, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the von Mises distribution, as scipy.stats.vonmises.ppf(q, kappa, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_vonmises$ppf <- function(q, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.ppf", list(q = q, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the von Mises distribution, as scipy.stats.vonmises.isf(q, kappa, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_vonmises$isf <- function(q, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.isf", list(q = q, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the von Mises distribution, as scipy.stats.vonmises.mean(kappa, loc=0, scale=1), elementwise over the broadcast of kappa, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_vonmises$mean <- function(kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.mean", list(kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the von Mises distribution, as scipy.stats.vonmises.var(kappa, loc=0, scale=1): +inf where the second moment diverges.
+stats_vonmises$var <- function(kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.var", list(kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the von Mises distribution, as scipy.stats.vonmises.std(kappa, loc=0, scale=1): the square root of var.
+stats_vonmises$std <- function(kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.std", list(kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the von Mises distribution, as scipy.stats.vonmises.median(kappa, loc=0, scale=1): ppf(0.5).
+stats_vonmises$median <- function(kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.median", list(kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the von Mises distribution, as scipy.stats.vonmises.support(kappa, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_vonmises$support <- function(kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.support", list(kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the von Mises distribution, as scipy.stats.vonmises.interval(confidence, kappa, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_vonmises$interval <- function(confidence, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.interval", list(confidence = confidence, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the von Mises distribution by letter, as scipy.stats.vonmises.stats(kappa, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_vonmises$stats <- function(kappa, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.vonmises.stats", list(kappa = kappa, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the von Mises distribution, as scipy.stats.vonmises.moment(order, kappa, loc=0, scale=1): the mean of x to the power order.
+stats_vonmises$moment <- function(order, kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.moment", list(order = order, kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the von Mises distribution, as scipy.stats.vonmises.entropy(kappa, loc=0, scale=1).
+stats_vonmises$entropy <- function(kappa, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.entropy", list(kappa = kappa, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the von Mises distribution, as scipy.stats.vonmises.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_vonmises$expect <- function(kappa, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.vonmises.expect", list(kappa = kappa, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the von Mises distribution, float64, with the arguments of scipy.stats.vonmises.rvs(kappa, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_vonmises$rvs <- function(kappa, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.vonmises.rvs", list(kappa = kappa, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the von Mises distribution from data, as scipy.stats.vonmises.fit(data, floc=, fscale=, method='MLE'): loc the direction of the mean of (cos(data), sin(data)), in [-pi, pi), and kappa the root of I1(kappa) / I0(kappa) = mean(cos(data - loc)), 0 where that mean is not positive. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.vonmises.fit([-0.5, 0.5], f0=2.0) is (2.0, 0.0, 1.0).
+stats_vonmises$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.vonmises.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the von Mises distribution, as scipy.stats.vonmises.nnlf(theta, x): minus the sum of logpdf(x, kappa, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_vonmises$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.vonmises.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the Weibull maximum distribution, as scipy.stats.weibull_max.pdf(x, c, loc=0, scale=1): c (-z)^(c - 1) exp(-(-z)^c) / scale; 0 outside the support.
+stats_weibull_max$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Weibull maximum distribution, as scipy.stats.weibull_max.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_weibull_max$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Weibull maximum distribution, as scipy.stats.weibull_max.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: exp(-(-z)^c), z = (x - loc) / scale <= 0. NaN where scale or c is not positive. The same bits on every device. Example: stats.weibull_max.cdf(-1.0, 2.0) is exp(-1) = 0.36787944117144233.
+stats_weibull_max$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Weibull maximum distribution, as scipy.stats.weibull_max.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_weibull_max$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Weibull maximum distribution, as scipy.stats.weibull_max.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_weibull_max$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_weibull_max$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Weibull maximum distribution, as scipy.stats.weibull_max.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_weibull_max$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_weibull_max$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Weibull maximum distribution, as scipy.stats.weibull_max.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_weibull_max$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Weibull maximum distribution, as scipy.stats.weibull_max.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_weibull_max$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Weibull maximum distribution, as scipy.stats.weibull_max.std(c, loc=0, scale=1): the square root of var.
+stats_weibull_max$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Weibull maximum distribution, as scipy.stats.weibull_max.median(c, loc=0, scale=1): ppf(0.5).
+stats_weibull_max$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Weibull maximum distribution, as scipy.stats.weibull_max.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_weibull_max$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Weibull maximum distribution, as scipy.stats.weibull_max.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_weibull_max$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Weibull maximum distribution by letter, as scipy.stats.weibull_max.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_weibull_max$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.weibull_max.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Weibull maximum distribution, as scipy.stats.weibull_max.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_weibull_max$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Weibull maximum distribution, as scipy.stats.weibull_max.entropy(c, loc=0, scale=1).
+stats_weibull_max$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Weibull maximum distribution, as scipy.stats.weibull_max.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_weibull_max$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.weibull_max.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Weibull maximum distribution, float64, with the arguments of scipy.stats.weibull_max.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_weibull_max$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.weibull_max.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Weibull maximum distribution from data, as scipy.stats.weibull_max.fit(data, floc=, fscale=, method='MLE'): the Weibull minimum distribution's estimate over floc - data. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_max.fit([-1.0, -7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+stats_weibull_max$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.weibull_max.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Weibull maximum distribution, as scipy.stats.weibull_max.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_weibull_max$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.weibull_max.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# Probability density function of the Weibull minimum distribution, as scipy.stats.weibull_min.pdf(x, c, loc=0, scale=1): c z^(c - 1) exp(-z^c) / scale; 0 outside the support.
+stats_weibull_min$pdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.pdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the density of the Weibull minimum distribution, as scipy.stats.weibull_min.logpdf(x, c, loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.
+stats_weibull_min$logpdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.logpdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Weibull minimum distribution, as scipy.stats.weibull_min.cdf(x, c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: 1 - exp(-z^c), z = (x - loc) / scale >= 0. NaN where scale or c is not positive. The same bits on every device. Example: stats.weibull_min.cdf(1.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_weibull_min$cdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.cdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the cumulative distribution function of the Weibull minimum distribution, as scipy.stats.weibull_min.logcdf(x, c, loc=0, scale=1); -inf below the support.
+stats_weibull_min$logcdf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.logcdf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Weibull minimum distribution, as scipy.stats.weibull_min.sf(x, c, loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.
+stats_weibull_min$sf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.sf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.logsf(x, c, loc=0, scale=1); -inf above the support.
+stats_weibull_min$logsf <- function(x, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.logsf", list(x = x, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (the inverse of cdf) of the Weibull minimum distribution, as scipy.stats.weibull_min.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].
+stats_weibull_min$ppf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.ppf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Inverse survival function of the Weibull minimum distribution, as scipy.stats.weibull_min.isf(q, c, loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits.
+stats_weibull_min$isf <- function(q, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.isf", list(q = q, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Weibull minimum distribution, as scipy.stats.weibull_min.mean(c, loc=0, scale=1), elementwise over the broadcast of c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.
+stats_weibull_min$mean <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.mean", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Weibull minimum distribution, as scipy.stats.weibull_min.var(c, loc=0, scale=1): +inf where the second moment diverges.
+stats_weibull_min$var <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.var", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Weibull minimum distribution, as scipy.stats.weibull_min.std(c, loc=0, scale=1): the square root of var.
+stats_weibull_min$std <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.std", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Median of the Weibull minimum distribution, as scipy.stats.weibull_min.median(c, loc=0, scale=1): ppf(0.5).
+stats_weibull_min$median <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.median", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Ends of the support of the Weibull minimum distribution, as scipy.stats.weibull_min.support(c, loc=0, scale=1) (NaN where a parameter is outside its domain).
+stats_weibull_min$support <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.support", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Interval with equal areas around the median that holds the fraction confidence of the Weibull minimum distribution, as scipy.stats.weibull_min.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2).
+stats_weibull_min$interval <- function(confidence, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.interval", list(confidence = confidence, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Weibull minimum distribution by letter, as scipy.stats.weibull_min.stats(c, loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).
+stats_weibull_min$stats <- function(c, loc = NULL, scale = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.weibull_min.stats", list(c = c, loc = loc, scale = scale), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Non-central moment of the Weibull minimum distribution, as scipy.stats.weibull_min.moment(order, c, loc=0, scale=1): the mean of x to the power order.
+stats_weibull_min$moment <- function(order, c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.moment", list(order = order, c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Differential entropy of the Weibull minimum distribution, as scipy.stats.weibull_min.entropy(c, loc=0, scale=1).
+stats_weibull_min$entropy <- function(c, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.entropy", list(c = c, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
+
+# Expected value of a function of x over [lb, ub] under the Weibull minimum distribution, as scipy.stats.weibull_min.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.
+stats_weibull_min$expect <- function(c, loc = NULL, scale = NULL, func = NULL, lb = NULL, ub = NULL, conditional = FALSE, ..., device = NULL) .ml_function_call("stats.weibull_min.expect", list(c = c, loc = loc, scale = scale, lb = lb, ub = ub), list(func = func, conditional = conditional, device = device)[c(!missing(func), !missing(conditional), !missing(device))], list(...))
+
+# Random draws from the Weibull minimum distribution, float64, with the arguments of scipy.stats.weibull_min.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).
+stats_weibull_min$rvs <- function(c, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.weibull_min.rvs", list(c = c, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Estimate of the parameters of the Weibull minimum distribution from data, as scipy.stats.weibull_min.fit(data, floc=, fscale=, method='MLE'): c the root of the likelihood equation over data - floc, and scale the mean of (data - floc)^c to the power 1 / c. The parameters come in SciPy's order; there is no starting guess to give, since every root is bracketed or reached from one fixed start. The data are taken as float32 (SciPy keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Data that are not finite are refused. Example: stats.weibull_min.fit([1.0, 7.0], f0=2.0, floc=0) is (2.0, 0.0, 5.0).
+stats_weibull_min$fit <- function(data, ..., f0 = NULL, floc = NULL, fscale = NULL, method = "MLE", device = NULL) .ml_function_call("stats.weibull_min.fit", list(data = data), list(f0 = f0, floc = floc, fscale = fscale, method = method, device = device)[c(!missing(f0), !missing(floc), !missing(fscale), !missing(method), !missing(device))], list(...))
+
+# Negative log likelihood of a sample under the Weibull minimum distribution, as scipy.stats.weibull_min.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside the support or a parameter outside its domain.
+stats_weibull_min$nnlf <- function(theta, x, ..., device = NULL) .ml_function_call("stats.weibull_min.nnlf", list(theta = theta, x = x), list(device = device)[c(!missing(device))], list(...))
 
 # Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
 logrank_test <- function(durations_A, durations_B, event_observed_A = NULL, event_observed_B = NULL, t_0 = -1, weights_A = NULL, weights_B = NULL, weightings = NULL, p = NULL, q = NULL, ..., device = NULL) .ml_function_call("logrank_test", list(durations_A = durations_A, durations_B = durations_B, event_observed_A = event_observed_A, event_observed_B = event_observed_B, weights_A = weights_A, weights_B = weights_B), list(t_0 = t_0, weightings = weightings, p = p, q = q, device = device)[c(!missing(t_0), !missing(weightings), !missing(p), !missing(q), !missing(device))], list(...))
@@ -12771,6 +16566,84 @@ stats_binom$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.cauchy (scipy.stats' frozen distribution): stats_cauchy$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_cauchy$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_cauchy$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_cauchy$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_cauchy$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_cauchy$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_cauchy$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_cauchy$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_cauchy$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_cauchy$isf, c(list(q), held_)),
+    mean = function() do.call(stats_cauchy$mean, held_),
+    var = function() do.call(stats_cauchy$var, held_),
+    std = function() do.call(stats_cauchy$std, held_),
+    median = function() do.call(stats_cauchy$median, held_),
+    support = function() do.call(stats_cauchy$support, held_),
+    interval = function(confidence) do.call(stats_cauchy$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_cauchy$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_cauchy$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_cauchy$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_cauchy$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_cauchy$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.chi (scipy.stats' frozen distribution): stats_chi$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_chi$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(df, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_chi$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_chi$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_chi$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_chi$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_chi$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_chi$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_chi$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_chi$isf, c(list(q), held_)),
+    mean = function() do.call(stats_chi$mean, held_),
+    var = function() do.call(stats_chi$var, held_),
+    std = function() do.call(stats_chi$std, held_),
+    median = function() do.call(stats_chi$median, held_),
+    support = function() do.call(stats_chi$support, held_),
+    interval = function(confidence) do.call(stats_chi$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_chi$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_chi$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_chi$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_chi$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_chi$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.chi2 (scipy.stats' frozen distribution): stats_chi2$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_chi2$frozen <- function(...) {
   held_ <- list(...)
@@ -12806,6 +16679,123 @@ stats_chi2$frozen <- function(...) {
       at_ <- parent.frame()
       own_ <- lapply(as.list(match.call())[-1L], eval, at_)
       do.call(stats_chi2$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.expon (scipy.stats' frozen distribution): stats_expon$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_expon$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_expon$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_expon$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_expon$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_expon$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_expon$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_expon$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_expon$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_expon$isf, c(list(q), held_)),
+    mean = function() do.call(stats_expon$mean, held_),
+    var = function() do.call(stats_expon$var, held_),
+    std = function() do.call(stats_expon$std, held_),
+    median = function() do.call(stats_expon$median, held_),
+    support = function() do.call(stats_expon$support, held_),
+    interval = function(confidence) do.call(stats_expon$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_expon$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_expon$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_expon$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_expon$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_expon$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.exponpow (scipy.stats' frozen distribution): stats_exponpow$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_exponpow$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(b, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_exponpow$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_exponpow$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_exponpow$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_exponpow$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_exponpow$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_exponpow$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_exponpow$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_exponpow$isf, c(list(q), held_)),
+    mean = function() do.call(stats_exponpow$mean, held_),
+    var = function() do.call(stats_exponpow$var, held_),
+    std = function() do.call(stats_exponpow$std, held_),
+    median = function() do.call(stats_exponpow$median, held_),
+    support = function() do.call(stats_exponpow$support, held_),
+    interval = function(confidence) do.call(stats_exponpow$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_exponpow$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_exponpow$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_exponpow$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_exponpow$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_exponpow$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.exponweib (scipy.stats' frozen distribution): stats_exponweib$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_exponweib$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_exponweib$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_exponweib$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_exponweib$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_exponweib$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_exponweib$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_exponweib$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_exponweib$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_exponweib$isf, c(list(q), held_)),
+    mean = function() do.call(stats_exponweib$mean, held_),
+    var = function() do.call(stats_exponweib$var, held_),
+    std = function() do.call(stats_exponweib$std, held_),
+    median = function() do.call(stats_exponweib$median, held_),
+    support = function() do.call(stats_exponweib$support, held_),
+    interval = function(confidence) do.call(stats_exponweib$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_exponweib$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_exponweib$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_exponweib$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_exponweib$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_exponweib$rvs, c(held_, own_))
     },
     args = held_), class = "mojolearn_frozen")
 }
@@ -12849,6 +16839,45 @@ stats_f$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.fisk (scipy.stats' frozen distribution): stats_fisk$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_fisk$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_fisk$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_fisk$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_fisk$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_fisk$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_fisk$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_fisk$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_fisk$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_fisk$isf, c(list(q), held_)),
+    mean = function() do.call(stats_fisk$mean, held_),
+    var = function() do.call(stats_fisk$var, held_),
+    std = function() do.call(stats_fisk$std, held_),
+    median = function() do.call(stats_fisk$median, held_),
+    support = function() do.call(stats_fisk$support, held_),
+    interval = function(confidence) do.call(stats_fisk$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_fisk$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_fisk$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_fisk$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_fisk$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_fisk$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.gamma (scipy.stats' frozen distribution): stats_gamma$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_gamma$frozen <- function(...) {
   held_ <- list(...)
@@ -12888,6 +16917,84 @@ stats_gamma$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.genextreme (scipy.stats' frozen distribution): stats_genextreme$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_genextreme$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_genextreme$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_genextreme$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_genextreme$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_genextreme$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_genextreme$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_genextreme$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_genextreme$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_genextreme$isf, c(list(q), held_)),
+    mean = function() do.call(stats_genextreme$mean, held_),
+    var = function() do.call(stats_genextreme$var, held_),
+    std = function() do.call(stats_genextreme$std, held_),
+    median = function() do.call(stats_genextreme$median, held_),
+    support = function() do.call(stats_genextreme$support, held_),
+    interval = function(confidence) do.call(stats_genextreme$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_genextreme$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_genextreme$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_genextreme$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_genextreme$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_genextreme$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.genpareto (scipy.stats' frozen distribution): stats_genpareto$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_genpareto$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_genpareto$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_genpareto$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_genpareto$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_genpareto$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_genpareto$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_genpareto$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_genpareto$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_genpareto$isf, c(list(q), held_)),
+    mean = function() do.call(stats_genpareto$mean, held_),
+    var = function() do.call(stats_genpareto$var, held_),
+    std = function() do.call(stats_genpareto$std, held_),
+    median = function() do.call(stats_genpareto$median, held_),
+    support = function() do.call(stats_genpareto$support, held_),
+    interval = function(confidence) do.call(stats_genpareto$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_genpareto$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_genpareto$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_genpareto$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_genpareto$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_genpareto$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.geom (scipy.stats' frozen distribution): stats_geom$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_geom$frozen <- function(...) {
   held_ <- list(...)
@@ -12905,6 +17012,201 @@ stats_geom$frozen <- function(...) {
       at_ <- parent.frame()
       own_ <- lapply(as.list(match.call())[-1L], eval, at_)
       do.call(stats_geom$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.gompertz (scipy.stats' frozen distribution): stats_gompertz$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_gompertz$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_gompertz$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_gompertz$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_gompertz$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_gompertz$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_gompertz$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_gompertz$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_gompertz$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_gompertz$isf, c(list(q), held_)),
+    mean = function() do.call(stats_gompertz$mean, held_),
+    var = function() do.call(stats_gompertz$var, held_),
+    std = function() do.call(stats_gompertz$std, held_),
+    median = function() do.call(stats_gompertz$median, held_),
+    support = function() do.call(stats_gompertz$support, held_),
+    interval = function(confidence) do.call(stats_gompertz$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gompertz$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_gompertz$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_gompertz$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gompertz$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gompertz$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.gumbel_l (scipy.stats' frozen distribution): stats_gumbel_l$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_gumbel_l$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_gumbel_l$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_gumbel_l$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_gumbel_l$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_gumbel_l$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_gumbel_l$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_gumbel_l$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_gumbel_l$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_gumbel_l$isf, c(list(q), held_)),
+    mean = function() do.call(stats_gumbel_l$mean, held_),
+    var = function() do.call(stats_gumbel_l$var, held_),
+    std = function() do.call(stats_gumbel_l$std, held_),
+    median = function() do.call(stats_gumbel_l$median, held_),
+    support = function() do.call(stats_gumbel_l$support, held_),
+    interval = function(confidence) do.call(stats_gumbel_l$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gumbel_l$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_gumbel_l$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_gumbel_l$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gumbel_l$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gumbel_l$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.gumbel_r (scipy.stats' frozen distribution): stats_gumbel_r$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_gumbel_r$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_gumbel_r$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_gumbel_r$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_gumbel_r$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_gumbel_r$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_gumbel_r$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_gumbel_r$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_gumbel_r$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_gumbel_r$isf, c(list(q), held_)),
+    mean = function() do.call(stats_gumbel_r$mean, held_),
+    var = function() do.call(stats_gumbel_r$var, held_),
+    std = function() do.call(stats_gumbel_r$std, held_),
+    median = function() do.call(stats_gumbel_r$median, held_),
+    support = function() do.call(stats_gumbel_r$support, held_),
+    interval = function(confidence) do.call(stats_gumbel_r$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gumbel_r$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_gumbel_r$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_gumbel_r$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gumbel_r$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_gumbel_r$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.halfcauchy (scipy.stats' frozen distribution): stats_halfcauchy$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_halfcauchy$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_halfcauchy$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_halfcauchy$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_halfcauchy$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_halfcauchy$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_halfcauchy$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_halfcauchy$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_halfcauchy$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_halfcauchy$isf, c(list(q), held_)),
+    mean = function() do.call(stats_halfcauchy$mean, held_),
+    var = function() do.call(stats_halfcauchy$var, held_),
+    std = function() do.call(stats_halfcauchy$std, held_),
+    median = function() do.call(stats_halfcauchy$median, held_),
+    support = function() do.call(stats_halfcauchy$support, held_),
+    interval = function(confidence) do.call(stats_halfcauchy$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_halfcauchy$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_halfcauchy$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_halfcauchy$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_halfcauchy$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_halfcauchy$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.halfnorm (scipy.stats' frozen distribution): stats_halfnorm$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_halfnorm$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_halfnorm$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_halfnorm$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_halfnorm$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_halfnorm$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_halfnorm$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_halfnorm$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_halfnorm$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_halfnorm$isf, c(list(q), held_)),
+    mean = function() do.call(stats_halfnorm$mean, held_),
+    var = function() do.call(stats_halfnorm$var, held_),
+    std = function() do.call(stats_halfnorm$std, held_),
+    median = function() do.call(stats_halfnorm$median, held_),
+    support = function() do.call(stats_halfnorm$support, held_),
+    interval = function(confidence) do.call(stats_halfnorm$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_halfnorm$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_halfnorm$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_halfnorm$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_halfnorm$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_halfnorm$rvs, c(held_, own_))
     },
     args = held_), class = "mojolearn_frozen")
 }
@@ -12930,6 +17232,396 @@ stats_hypergeom$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.invgamma (scipy.stats' frozen distribution): stats_invgamma$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_invgamma$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_invgamma$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_invgamma$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_invgamma$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_invgamma$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_invgamma$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_invgamma$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_invgamma$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_invgamma$isf, c(list(q), held_)),
+    mean = function() do.call(stats_invgamma$mean, held_),
+    var = function() do.call(stats_invgamma$var, held_),
+    std = function() do.call(stats_invgamma$std, held_),
+    median = function() do.call(stats_invgamma$median, held_),
+    support = function() do.call(stats_invgamma$support, held_),
+    interval = function(confidence) do.call(stats_invgamma$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_invgamma$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_invgamma$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_invgamma$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_invgamma$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_invgamma$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.invgauss (scipy.stats' frozen distribution): stats_invgauss$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_invgauss$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(mu, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_invgauss$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_invgauss$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_invgauss$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_invgauss$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_invgauss$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_invgauss$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_invgauss$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_invgauss$isf, c(list(q), held_)),
+    mean = function() do.call(stats_invgauss$mean, held_),
+    var = function() do.call(stats_invgauss$var, held_),
+    std = function() do.call(stats_invgauss$std, held_),
+    median = function() do.call(stats_invgauss$median, held_),
+    support = function() do.call(stats_invgauss$support, held_),
+    interval = function(confidence) do.call(stats_invgauss$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_invgauss$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_invgauss$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_invgauss$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_invgauss$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_invgauss$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.johnsonsb (scipy.stats' frozen distribution): stats_johnsonsb$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_johnsonsb$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, b, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_johnsonsb$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_johnsonsb$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_johnsonsb$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_johnsonsb$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_johnsonsb$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_johnsonsb$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_johnsonsb$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_johnsonsb$isf, c(list(q), held_)),
+    mean = function() do.call(stats_johnsonsb$mean, held_),
+    var = function() do.call(stats_johnsonsb$var, held_),
+    std = function() do.call(stats_johnsonsb$std, held_),
+    median = function() do.call(stats_johnsonsb$median, held_),
+    support = function() do.call(stats_johnsonsb$support, held_),
+    interval = function(confidence) do.call(stats_johnsonsb$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_johnsonsb$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_johnsonsb$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_johnsonsb$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_johnsonsb$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_johnsonsb$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.johnsonsu (scipy.stats' frozen distribution): stats_johnsonsu$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_johnsonsu$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, b, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_johnsonsu$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_johnsonsu$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_johnsonsu$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_johnsonsu$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_johnsonsu$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_johnsonsu$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_johnsonsu$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_johnsonsu$isf, c(list(q), held_)),
+    mean = function() do.call(stats_johnsonsu$mean, held_),
+    var = function() do.call(stats_johnsonsu$var, held_),
+    std = function() do.call(stats_johnsonsu$std, held_),
+    median = function() do.call(stats_johnsonsu$median, held_),
+    support = function() do.call(stats_johnsonsu$support, held_),
+    interval = function(confidence) do.call(stats_johnsonsu$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_johnsonsu$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_johnsonsu$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_johnsonsu$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_johnsonsu$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_johnsonsu$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.laplace (scipy.stats' frozen distribution): stats_laplace$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_laplace$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_laplace$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_laplace$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_laplace$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_laplace$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_laplace$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_laplace$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_laplace$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_laplace$isf, c(list(q), held_)),
+    mean = function() do.call(stats_laplace$mean, held_),
+    var = function() do.call(stats_laplace$var, held_),
+    std = function() do.call(stats_laplace$std, held_),
+    median = function() do.call(stats_laplace$median, held_),
+    support = function() do.call(stats_laplace$support, held_),
+    interval = function(confidence) do.call(stats_laplace$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_laplace$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_laplace$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_laplace$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_laplace$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_laplace$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.loggamma (scipy.stats' frozen distribution): stats_loggamma$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_loggamma$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_loggamma$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_loggamma$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_loggamma$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_loggamma$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_loggamma$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_loggamma$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_loggamma$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_loggamma$isf, c(list(q), held_)),
+    mean = function() do.call(stats_loggamma$mean, held_),
+    var = function() do.call(stats_loggamma$var, held_),
+    std = function() do.call(stats_loggamma$std, held_),
+    median = function() do.call(stats_loggamma$median, held_),
+    support = function() do.call(stats_loggamma$support, held_),
+    interval = function(confidence) do.call(stats_loggamma$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_loggamma$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_loggamma$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_loggamma$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_loggamma$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_loggamma$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.logistic (scipy.stats' frozen distribution): stats_logistic$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_logistic$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_logistic$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_logistic$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_logistic$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_logistic$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_logistic$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_logistic$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_logistic$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_logistic$isf, c(list(q), held_)),
+    mean = function() do.call(stats_logistic$mean, held_),
+    var = function() do.call(stats_logistic$var, held_),
+    std = function() do.call(stats_logistic$std, held_),
+    median = function() do.call(stats_logistic$median, held_),
+    support = function() do.call(stats_logistic$support, held_),
+    interval = function(confidence) do.call(stats_logistic$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_logistic$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_logistic$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_logistic$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_logistic$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_logistic$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.loglaplace (scipy.stats' frozen distribution): stats_loglaplace$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_loglaplace$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_loglaplace$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_loglaplace$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_loglaplace$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_loglaplace$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_loglaplace$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_loglaplace$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_loglaplace$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_loglaplace$isf, c(list(q), held_)),
+    mean = function() do.call(stats_loglaplace$mean, held_),
+    var = function() do.call(stats_loglaplace$var, held_),
+    std = function() do.call(stats_loglaplace$std, held_),
+    median = function() do.call(stats_loglaplace$median, held_),
+    support = function() do.call(stats_loglaplace$support, held_),
+    interval = function(confidence) do.call(stats_loglaplace$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_loglaplace$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_loglaplace$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_loglaplace$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_loglaplace$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_loglaplace$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.lognorm (scipy.stats' frozen distribution): stats_lognorm$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_lognorm$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(s, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_lognorm$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_lognorm$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_lognorm$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_lognorm$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_lognorm$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_lognorm$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_lognorm$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_lognorm$isf, c(list(q), held_)),
+    mean = function() do.call(stats_lognorm$mean, held_),
+    var = function() do.call(stats_lognorm$var, held_),
+    std = function() do.call(stats_lognorm$std, held_),
+    median = function() do.call(stats_lognorm$median, held_),
+    support = function() do.call(stats_lognorm$support, held_),
+    interval = function(confidence) do.call(stats_lognorm$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_lognorm$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_lognorm$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_lognorm$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_lognorm$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_lognorm$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.maxwell (scipy.stats' frozen distribution): stats_maxwell$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_maxwell$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_maxwell$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_maxwell$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_maxwell$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_maxwell$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_maxwell$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_maxwell$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_maxwell$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_maxwell$isf, c(list(q), held_)),
+    mean = function() do.call(stats_maxwell$mean, held_),
+    var = function() do.call(stats_maxwell$var, held_),
+    std = function() do.call(stats_maxwell$std, held_),
+    median = function() do.call(stats_maxwell$median, held_),
+    support = function() do.call(stats_maxwell$support, held_),
+    interval = function(confidence) do.call(stats_maxwell$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_maxwell$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_maxwell$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_maxwell$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_maxwell$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_maxwell$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.nbinom (scipy.stats' frozen distribution): stats_nbinom$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_nbinom$frozen <- function(...) {
   held_ <- list(...)
@@ -12947,6 +17639,123 @@ stats_nbinom$frozen <- function(...) {
       at_ <- parent.frame()
       own_ <- lapply(as.list(match.call())[-1L], eval, at_)
       do.call(stats_nbinom$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.ncf (scipy.stats' frozen distribution): stats_ncf$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_ncf$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(dfn, dfd, nc, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_ncf$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_ncf$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_ncf$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_ncf$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_ncf$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_ncf$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_ncf$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_ncf$isf, c(list(q), held_)),
+    mean = function() do.call(stats_ncf$mean, held_),
+    var = function() do.call(stats_ncf$var, held_),
+    std = function() do.call(stats_ncf$std, held_),
+    median = function() do.call(stats_ncf$median, held_),
+    support = function() do.call(stats_ncf$support, held_),
+    interval = function(confidence) do.call(stats_ncf$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_ncf$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_ncf$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_ncf$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_ncf$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_ncf$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.nct (scipy.stats' frozen distribution): stats_nct$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_nct$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(df, nc, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_nct$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_nct$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_nct$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_nct$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_nct$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_nct$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_nct$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_nct$isf, c(list(q), held_)),
+    mean = function() do.call(stats_nct$mean, held_),
+    var = function() do.call(stats_nct$var, held_),
+    std = function() do.call(stats_nct$std, held_),
+    median = function() do.call(stats_nct$median, held_),
+    support = function() do.call(stats_nct$support, held_),
+    interval = function(confidence) do.call(stats_nct$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_nct$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_nct$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_nct$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_nct$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_nct$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.ncx2 (scipy.stats' frozen distribution): stats_ncx2$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_ncx2$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(df, nc, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_ncx2$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_ncx2$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_ncx2$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_ncx2$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_ncx2$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_ncx2$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_ncx2$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_ncx2$isf, c(list(q), held_)),
+    mean = function() do.call(stats_ncx2$mean, held_),
+    var = function() do.call(stats_ncx2$var, held_),
+    std = function() do.call(stats_ncx2$std, held_),
+    median = function() do.call(stats_ncx2$median, held_),
+    support = function() do.call(stats_ncx2$support, held_),
+    interval = function(confidence) do.call(stats_ncx2$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_ncx2$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_ncx2$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_ncx2$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_ncx2$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_ncx2$rvs, c(held_, own_))
     },
     args = held_), class = "mojolearn_frozen")
 }
@@ -12990,6 +17799,45 @@ stats_norm$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.pareto (scipy.stats' frozen distribution): stats_pareto$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_pareto$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(b, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_pareto$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_pareto$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_pareto$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_pareto$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_pareto$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_pareto$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_pareto$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_pareto$isf, c(list(q), held_)),
+    mean = function() do.call(stats_pareto$mean, held_),
+    var = function() do.call(stats_pareto$var, held_),
+    std = function() do.call(stats_pareto$std, held_),
+    median = function() do.call(stats_pareto$median, held_),
+    support = function() do.call(stats_pareto$support, held_),
+    interval = function(confidence) do.call(stats_pareto$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_pareto$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_pareto$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_pareto$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_pareto$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_pareto$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.poisson (scipy.stats' frozen distribution): stats_poisson$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_poisson$frozen <- function(...) {
   held_ <- list(...)
@@ -13011,6 +17859,45 @@ stats_poisson$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.powerlaw (scipy.stats' frozen distribution): stats_powerlaw$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_powerlaw$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_powerlaw$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_powerlaw$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_powerlaw$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_powerlaw$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_powerlaw$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_powerlaw$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_powerlaw$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_powerlaw$isf, c(list(q), held_)),
+    mean = function() do.call(stats_powerlaw$mean, held_),
+    var = function() do.call(stats_powerlaw$var, held_),
+    std = function() do.call(stats_powerlaw$std, held_),
+    median = function() do.call(stats_powerlaw$median, held_),
+    support = function() do.call(stats_powerlaw$support, held_),
+    interval = function(confidence) do.call(stats_powerlaw$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_powerlaw$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_powerlaw$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_powerlaw$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_powerlaw$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_powerlaw$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.randint (scipy.stats' frozen distribution): stats_randint$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_randint$frozen <- function(...) {
   held_ <- list(...)
@@ -13028,6 +17915,84 @@ stats_randint$frozen <- function(...) {
       at_ <- parent.frame()
       own_ <- lapply(as.list(match.call())[-1L], eval, at_)
       do.call(stats_randint$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.rayleigh (scipy.stats' frozen distribution): stats_rayleigh$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_rayleigh$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_rayleigh$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_rayleigh$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_rayleigh$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_rayleigh$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_rayleigh$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_rayleigh$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_rayleigh$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_rayleigh$isf, c(list(q), held_)),
+    mean = function() do.call(stats_rayleigh$mean, held_),
+    var = function() do.call(stats_rayleigh$var, held_),
+    std = function() do.call(stats_rayleigh$std, held_),
+    median = function() do.call(stats_rayleigh$median, held_),
+    support = function() do.call(stats_rayleigh$support, held_),
+    interval = function(confidence) do.call(stats_rayleigh$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_rayleigh$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_rayleigh$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_rayleigh$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_rayleigh$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_rayleigh$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.skewnorm (scipy.stats' frozen distribution): stats_skewnorm$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_skewnorm$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_skewnorm$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_skewnorm$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_skewnorm$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_skewnorm$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_skewnorm$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_skewnorm$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_skewnorm$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_skewnorm$isf, c(list(q), held_)),
+    mean = function() do.call(stats_skewnorm$mean, held_),
+    var = function() do.call(stats_skewnorm$var, held_),
+    std = function() do.call(stats_skewnorm$std, held_),
+    median = function() do.call(stats_skewnorm$median, held_),
+    support = function() do.call(stats_skewnorm$support, held_),
+    interval = function(confidence) do.call(stats_skewnorm$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_skewnorm$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_skewnorm$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_skewnorm$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_skewnorm$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_skewnorm$rvs, c(held_, own_))
     },
     args = held_), class = "mojolearn_frozen")
 }
@@ -13071,6 +18036,240 @@ stats_t$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.triang (scipy.stats' frozen distribution): stats_triang$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_triang$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_triang$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_triang$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_triang$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_triang$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_triang$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_triang$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_triang$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_triang$isf, c(list(q), held_)),
+    mean = function() do.call(stats_triang$mean, held_),
+    var = function() do.call(stats_triang$var, held_),
+    std = function() do.call(stats_triang$std, held_),
+    median = function() do.call(stats_triang$median, held_),
+    support = function() do.call(stats_triang$support, held_),
+    interval = function(confidence) do.call(stats_triang$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_triang$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_triang$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_triang$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_triang$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_triang$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.truncnorm (scipy.stats' frozen distribution): stats_truncnorm$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_truncnorm$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(a, b, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_truncnorm$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_truncnorm$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_truncnorm$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_truncnorm$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_truncnorm$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_truncnorm$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_truncnorm$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_truncnorm$isf, c(list(q), held_)),
+    mean = function() do.call(stats_truncnorm$mean, held_),
+    var = function() do.call(stats_truncnorm$var, held_),
+    std = function() do.call(stats_truncnorm$std, held_),
+    median = function() do.call(stats_truncnorm$median, held_),
+    support = function() do.call(stats_truncnorm$support, held_),
+    interval = function(confidence) do.call(stats_truncnorm$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_truncnorm$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_truncnorm$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_truncnorm$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_truncnorm$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_truncnorm$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.uniform (scipy.stats' frozen distribution): stats_uniform$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_uniform$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_uniform$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_uniform$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_uniform$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_uniform$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_uniform$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_uniform$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_uniform$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_uniform$isf, c(list(q), held_)),
+    mean = function() do.call(stats_uniform$mean, held_),
+    var = function() do.call(stats_uniform$var, held_),
+    std = function() do.call(stats_uniform$std, held_),
+    median = function() do.call(stats_uniform$median, held_),
+    support = function() do.call(stats_uniform$support, held_),
+    interval = function(confidence) do.call(stats_uniform$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_uniform$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_uniform$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_uniform$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_uniform$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_uniform$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.vonmises (scipy.stats' frozen distribution): stats_vonmises$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_vonmises$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(kappa, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_vonmises$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_vonmises$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_vonmises$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_vonmises$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_vonmises$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_vonmises$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_vonmises$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_vonmises$isf, c(list(q), held_)),
+    mean = function() do.call(stats_vonmises$mean, held_),
+    var = function() do.call(stats_vonmises$var, held_),
+    std = function() do.call(stats_vonmises$std, held_),
+    median = function() do.call(stats_vonmises$median, held_),
+    support = function() do.call(stats_vonmises$support, held_),
+    interval = function(confidence) do.call(stats_vonmises$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_vonmises$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_vonmises$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_vonmises$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_vonmises$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_vonmises$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.weibull_max (scipy.stats' frozen distribution): stats_weibull_max$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_weibull_max$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_weibull_max$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_weibull_max$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_weibull_max$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_weibull_max$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_weibull_max$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_weibull_max$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_weibull_max$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_weibull_max$isf, c(list(q), held_)),
+    mean = function() do.call(stats_weibull_max$mean, held_),
+    var = function() do.call(stats_weibull_max$var, held_),
+    std = function() do.call(stats_weibull_max$std, held_),
+    median = function() do.call(stats_weibull_max$median, held_),
+    support = function() do.call(stats_weibull_max$support, held_),
+    interval = function(confidence) do.call(stats_weibull_max$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_weibull_max$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_weibull_max$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_weibull_max$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_weibull_max$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_weibull_max$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.weibull_min (scipy.stats' frozen distribution): stats_weibull_min$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pdf, logpdf, cdf, logcdf, sf, logsf, ppf, isf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_weibull_min$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(c, loc = NULL, scale = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pdf = function(x) do.call(stats_weibull_min$pdf, c(list(x), held_)),
+    logpdf = function(x) do.call(stats_weibull_min$logpdf, c(list(x), held_)),
+    cdf = function(x) do.call(stats_weibull_min$cdf, c(list(x), held_)),
+    logcdf = function(x) do.call(stats_weibull_min$logcdf, c(list(x), held_)),
+    sf = function(x) do.call(stats_weibull_min$sf, c(list(x), held_)),
+    logsf = function(x) do.call(stats_weibull_min$logsf, c(list(x), held_)),
+    ppf = function(q) do.call(stats_weibull_min$ppf, c(list(q), held_)),
+    isf = function(q) do.call(stats_weibull_min$isf, c(list(q), held_)),
+    mean = function() do.call(stats_weibull_min$mean, held_),
+    var = function() do.call(stats_weibull_min$var, held_),
+    std = function() do.call(stats_weibull_min$std, held_),
+    median = function() do.call(stats_weibull_min$median, held_),
+    support = function() do.call(stats_weibull_min$support, held_),
+    interval = function(confidence) do.call(stats_weibull_min$interval, c(list(confidence), held_)),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_weibull_min$stats, c(held_, own_))
+    },
+    moment = function(order) do.call(stats_weibull_min$moment, c(list(order), held_)),
+    entropy = function() do.call(stats_weibull_min$entropy, held_),
+    expect = function(func, lb, ub, conditional) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_weibull_min$expect, c(held_, own_))
+    },
+    rvs = function(size, random_state) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_weibull_min$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 chem$DESCRIPTOR_NAMES <- c("MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons")  # The columns of molecular_descriptors, in order (RDKit's descriptor names).
 astro$GM_EARTH <- 398600441800000.0  # The Earth's gravitational parameter (m^3 / s^2, EGM96 / WGS-84).
 astro$J2_EARTH <- 0.00108262668  # The Earth's second zonal harmonic (EGM96, unnormalised).
@@ -13109,6 +18308,8 @@ ensemble$SCORE_FUNCTIONS <- c("Cosine", "L2", "NewtonCosine", "NewtonL2")  # The
 ensemble$GROW_POLICIES <- c("SymmetricTree", "Depthwise", "Lossguide")  # The tree growing policies.
 ensemble$NAN_MODES <- c("Min", "Max", "Forbidden")  # How a missing value is split.
 ensemble$OD_TYPES <- c("None", "IncToDec", "Iter")  # The overfitting detector types.
+metrics_pairwise$PAIRWISE_DISTANCE_FUNCTIONS <- list("cityblock" = "manhattan_distances", "cosine" = "cosine_distances", "euclidean" = "euclidean_distances", "haversine" = "haversine_distances", "l2" = "euclidean_distances", "l1" = "manhattan_distances", "manhattan" = "manhattan_distances", "precomputed" = NULL, "nan_euclidean" = "nan_euclidean_distances")  # The metrics scikit-learn's distance_metrics() lists for pairwise_distances: metric name -> the name of the metrics or metrics.pairwise function that computes it (None for 'precomputed'). pairwise_distances takes further names, which its metric parameter lists.
+metrics_pairwise$PAIRWISE_KERNEL_FUNCTIONS <- list("additive_chi2" = "additive_chi2_kernel", "chi2" = "chi2_kernel", "linear" = "linear_kernel", "polynomial" = "polynomial_kernel", "poly" = "polynomial_kernel", "rbf" = "rbf_kernel", "laplacian" = "laplacian_kernel", "sigmoid" = "sigmoid_kernel", "cosine" = "cosine_similarity")  # The metrics scikit-learn's kernel_metrics() lists for pairwise_kernels: metric name -> the name of the metrics.pairwise function that computes it.
 models$FAMILIES <- list("llama" = list(NULL, "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"), "smollm" = list(NULL, "bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"), "mistral" = list(NULL, "sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "sliding_window -> window"), "qwen2" = list(NULL, "bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"), "qwen3" = list(NULL, "bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"), "gemma" = list(NULL, "sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"), "gemma2" = list(NULL, "sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"), "phi3" = list(NULL, "sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"), "mamba" = list(NULL, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"), "mamba2" = list(NULL, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"))  # model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).
 models$PATTERNS <- list("gpt2" = c("'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"), "llama3" = c("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"), "qwen2" = c("(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"))  # Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical).
 models_config$POSITION_CEILING <- 8192L  # The absolute-position ceiling; a longer request is refused.
@@ -13133,6 +18334,7 @@ lockEnvironment(conformal, bindings = TRUE)
 lockEnvironment(covariance, bindings = TRUE)
 lockEnvironment(cross_vendor, bindings = TRUE)
 lockEnvironment(sparse_csgraph, bindings = TRUE)
+lockEnvironment(datasets, bindings = TRUE)
 lockEnvironment(decomposition, bindings = TRUE)
 lockEnvironment(diagnostics, bindings = TRUE)
 lockEnvironment(ensemble, bindings = TRUE)
@@ -13188,16 +18390,52 @@ lockEnvironment(stats, bindings = TRUE)
 lockEnvironment(stats_bernoulli, bindings = TRUE)
 lockEnvironment(stats_beta, bindings = TRUE)
 lockEnvironment(stats_binom, bindings = TRUE)
+lockEnvironment(stats_cauchy, bindings = TRUE)
+lockEnvironment(stats_chi, bindings = TRUE)
 lockEnvironment(stats_chi2, bindings = TRUE)
+lockEnvironment(stats_expon, bindings = TRUE)
+lockEnvironment(stats_exponpow, bindings = TRUE)
+lockEnvironment(stats_exponweib, bindings = TRUE)
 lockEnvironment(stats_f, bindings = TRUE)
+lockEnvironment(stats_fisk, bindings = TRUE)
 lockEnvironment(stats_gamma, bindings = TRUE)
+lockEnvironment(stats_genextreme, bindings = TRUE)
+lockEnvironment(stats_genpareto, bindings = TRUE)
 lockEnvironment(stats_geom, bindings = TRUE)
+lockEnvironment(stats_gompertz, bindings = TRUE)
+lockEnvironment(stats_gumbel_l, bindings = TRUE)
+lockEnvironment(stats_gumbel_r, bindings = TRUE)
+lockEnvironment(stats_halfcauchy, bindings = TRUE)
+lockEnvironment(stats_halfnorm, bindings = TRUE)
 lockEnvironment(stats_hypergeom, bindings = TRUE)
+lockEnvironment(stats_invgamma, bindings = TRUE)
+lockEnvironment(stats_invgauss, bindings = TRUE)
+lockEnvironment(stats_johnsonsb, bindings = TRUE)
+lockEnvironment(stats_johnsonsu, bindings = TRUE)
+lockEnvironment(stats_laplace, bindings = TRUE)
+lockEnvironment(stats_loggamma, bindings = TRUE)
+lockEnvironment(stats_logistic, bindings = TRUE)
+lockEnvironment(stats_loglaplace, bindings = TRUE)
+lockEnvironment(stats_lognorm, bindings = TRUE)
+lockEnvironment(stats_maxwell, bindings = TRUE)
 lockEnvironment(stats_nbinom, bindings = TRUE)
+lockEnvironment(stats_ncf, bindings = TRUE)
+lockEnvironment(stats_nct, bindings = TRUE)
+lockEnvironment(stats_ncx2, bindings = TRUE)
 lockEnvironment(stats_norm, bindings = TRUE)
+lockEnvironment(stats_pareto, bindings = TRUE)
 lockEnvironment(stats_poisson, bindings = TRUE)
+lockEnvironment(stats_powerlaw, bindings = TRUE)
 lockEnvironment(stats_randint, bindings = TRUE)
+lockEnvironment(stats_rayleigh, bindings = TRUE)
+lockEnvironment(stats_skewnorm, bindings = TRUE)
 lockEnvironment(stats_t, bindings = TRUE)
+lockEnvironment(stats_triang, bindings = TRUE)
+lockEnvironment(stats_truncnorm, bindings = TRUE)
+lockEnvironment(stats_uniform, bindings = TRUE)
+lockEnvironment(stats_vonmises, bindings = TRUE)
+lockEnvironment(stats_weibull_max, bindings = TRUE)
+lockEnvironment(stats_weibull_min, bindings = TRUE)
 lockEnvironment(svm, bindings = TRUE)
 lockEnvironment(utils_graph, bindings = TRUE)
 lockEnvironment(utils, bindings = TRUE)

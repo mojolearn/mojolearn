@@ -29,6 +29,28 @@ The running record of each session is outside the repo (`~/mojolearn-evidence/HA
 5. Box tooling doubts to check on the first runs: `stop_fast_units` needs `ps` on the box image; `summary` / `wait`
    end on the job's own end; busy cores of the box against the plan.
 
+### A2. Compile rounds: one integration compile, reuse by key (Andrew, 2026-12-23)
+
+A reviewer's finding Andrew passed on: every local round builds all 30 libraries, one compiler at a time (round 25:
+2 h 13 min of compiling, then 11 minutes of tests), and all 29 family libraries had different code digests between
+rounds 24 and 25. Andrew: "only you compile ... maybe we do that in an integration lane once everything is merged
+... to save on time"; "investigate untangling to help improve compile time and compile separation"; audit-and-fix
+lanes after anything refactored, and second audits of what was done today; prune merged worktrees.
+- No full round per merge batch. The wave is merged first; then ONE integration compile by the orchestrator.
+- Lane w755: why all 29 rebuilt (the shared files, and whether the build is reproducible), `capi_split.py build
+  --reuse-from` (a library is reused only on an equal dependency key: source closure bytes, compiler, flags, target,
+  mode, embedded tables, tool version; any doubt compiles), `tools/ops/local_round.sh` (the committed round script:
+  all 81 test groups always run; built / reused counts and per-stage seconds in every summary), and the untangling
+  moves that cut how many libraries a typical change rebuilds, each with its proof and no added call on a hot path.
+  Its audit-and-fix lane follows.
+- Second audits of 2026-12-23's merged lanes (Opus, after their first audits): unsafe memory lines added by the
+  new modules (several lanes reported a net rise), calls inside loops, and data-sized host work, by module group:
+  linalg / decomposition (w729, w746), optimize / integrate (w730, w741, w747, w750, w751), stats / special (w731,
+  w744, w745), cluster / neighbors / covariance (w734, w735, w738, w748, w749), signal / ndimage / image (w742,
+  w752, w753).
+- Rounds so far: r24 79 of 81 groups clean; r25 79 of 81 (1 verify line, 17 member lines, fixed by lane w754); r26
+  building (bf04d1c0f6).
+
 ## B. Alignment defects, in the order Andrew set (in progress: lanes w600, w601, w602)
 
 Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`, decisions in
@@ -410,6 +432,13 @@ nbinom, hypergeom, randint: pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) an
 and exact tests (`functions/stats_tests.json`); audited and completed by lane w731a (weibull_min, every r x c table,
 binomtest over arrays, two-sample KS along an axis with NaNs left out). Refused there in words: a MonteCarloMethod of
 `anderson` (its null refits the family to every simulated sample) and a callable cdf (nothing calls back).
+Written by lane w745 (2026-12-23), NOT compiled or run: 36 further continuous distributions as rows of the two
+distribution tables (`core/contin_d64.mojo`, `core/contin_moments.mojo`; schema rows of
+`function_templates/stats_continuous.json`), all by name in ks_1samp and kstest. Completed by its audit lane w745a (written, not
+compiled or run): one kernel a method family, `expect` of all 42 (x, its square, its logarithm), `fit` of 29 and by the
+method of moments of 18, `nnlf` of 42 (`x_prep/stats_fit.mojo`). Refused there in words: `fit` of t, f, genextreme,
+genpareto, truncnorm, triang, exponweib, exponpow, gompertz, nct, ncx2, ncf and skewnorm (no closed or one-dimensional
+likelihood equation, or no maximum), and a program as `expect`'s func (the core holds no expression evaluator).
 
 Andrew, 2026-12-23 (a priority table he passed on, "should we add this too": yes, all of it, in 0.9.2):
 GraphicalLasso / GraphicalLassoCV, Birch, FeatureAgglomeration, MiniBatchNMF, NuSVC / NuSVR and the Gaussian
@@ -431,7 +460,32 @@ release-wide CPU and GPU identity verification. Implementation alone cannot esta
 State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is named): linalg w729 (in run r25) and
 w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
 special w744 (running); integrate: solve_ivp w741, the quadrature family and solve_bvp w751; signal, fft additions and
-ndimage not started.
+ndimage not started. The rest of `scipy.optimize` w750 (root, fsolve, fixed_point, lsq_linear, the global searches, the
+older names, line_search, approx_fprime, check_grad, rosen and its derivatives, quadratic_assignment, constraints that
+are programs for SLSQP).
+
+Left after lane w750 and its audit w750a, each with its reason:
+(1) `root(method='lm')` and `leastsq` run where `least_squares` runs, by its own entry (`optimize/inner_call.mojo`
+`least_squares_lm`): the host today, with a notice in a GPU library. When lane w749's branch lands, its entry reports by
+itself, so the two `notes.on_host[DEVICE](... LSQ_HOST_WHY)` lines (`optimize/root_fn_entry.mojo` `_root_lm`,
+`optimize/legacy_fn_entry.mojo` `leastsq_run`) and `LSQ_HOST_WHY` are DELETED in that merge: left in place, a GPU library
+says it twice, and says it wrongly once the solve is on the device.
+(2) `factor` other than 100 for `root(method='lm')` and `leastsq`: MINPACK's first region is `factor |D x0|`, and the
+number is written into `optimize/lsq_body.mojo` `lsq_lm` (`delta = 100 xnorm`), lane w749's file. It needs a field
+`factor` in `LsqSettings`, read there (100 for least_squares), one more float of the least_squares request (5 is free),
+and the two refusals in root_fn_entry.mojo and legacy_fn_entry.mojo replaced by that word in `InnerCall`.
+(3) quadratic_assignment's 'faq' takes each step's linear assignment on the host, with a notice: no device
+linear_sum_assignment exists (`optimize/lsa_body.mojo` augments one row after another, and an assignment is not unique,
+so another algorithm gives another answer). Task: an auction or a parallel Jonker-Volgenant form with a stated tie rule,
+run by BOTH columns, under `linear_sum_assignment` itself; 'faq' then calls it and its notice goes.
+(4) constraints that are programs with `trust-constr` and with `shgo`; shgo's 'simplicial' sampling: SciPy's points
+are the order in which its incremental triangulation splits edges (`_shgo_lib/_complex.py` and `_vertex.py`, 1,685
+lines), so a short form would sample other points under that name; refused, 'sobol' and 'halton' are genuine.
+(5) `fmin_cobyla`, with COBYLA itself.
+(6) fminbound, brent, golden and bracket evaluate a function of one number on the CPU, one point after another; in a GPU
+library a program that holds an array of data is reported (`optimize/search_request.mojo` `scalar_on_host`).
+minimize_scalar, root_scalar, brentq, bisect and newton (lane w730) say so in their docs only; an evaluator over data
+points in one launch (lane w749b, item 3) is what both need.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
@@ -479,6 +533,39 @@ Measured at lane/w506 (reach-25, `tools/ops/core_reach.py`). Done by lane w622 (
 - The schema decoder holds no estimator: its bytes move only with a struct field of `core/member_schema_types.mojo`,
   which every library compiles anyway, so it adds no rebuild of its own (not split).
 
+Done by lane w755 (2026-12-23; written, not compiled, not run; the causes per round and per unit are in
+`~/mojolearn-evidence/w755/why_all_rebuilt.md`, by reading):
+
+- Libraries taken from the last round by key (`capi_split.py build --reuse-from`, `tools/ops/unit_reuse.py`,
+  `tools/ops/local_round.sh`). Every round leaves `out/unit_files.tsv` (each library's closure, file by file) and
+  `out/logs/rebuild-causes.txt` (`CAUSE <file> -> N libraries`): read the next hub to cut from those, not by hand.
+- A function's rows are numbered within its own unit's module (`gen_function_schema.py` ROW_NUMBER_WIDTH): the "shared
+  stamp" of the item that stood here was the table index in every constant's name. A function added: up to 15 units and
+  the front before, its unit, evidence and the front after.
+- `core/member_notice_category.mojo` out of the renderer: a notice rebuilds 7 units, 10 before (trees, stats and
+  decomposition wanted a category number or a fixed text only).
+- `MEMBER_TEXT_OBJECTS` in `core/member_labels_types.mojo`: `core/archive_member_common.mojo` compiled the attribute
+  readers and the presented forms into every library that saves a model for this one word; `core/member_schema_run.mojo`
+  is in 11 units, 19 before, `core/member_present.mojo` in 10, 19 before.
+
+Done by the audit w755a (2026-12-23; written, not compiled, not run; counts from the reach-25 tables and the import
+lines, `tools/tests/test_untangle_demo.py` holds the cuts):
+
+- The reuse key (`tools/ops/unit_reuse.py`, version word v2) also holds the linker's version and environment, the
+  LIEF that rewrites a library, the installed toolchain packages and the one unkeyed audit; the round script
+  regenerates the sources a build writes, unsets MACOSX_DEPLOYMENT_TARGET as `capi_build.sh` does, and takes from the
+  newest round of its own checkout.
+- `core/meta_fitted_copy_late.mojo` (with `meta_holds_states`): the trees library left the model file archive, 28 core
+  files (`core/member_meta_archive.mojo` and `core/archive_member_entry.mojo` in 7 units with formats, 8 before;
+  `core/onnx_ml_import.mojo` likewise). No proof about the order of a copy and a mint was needed: the member already
+  copied through the late-bound entry, only its import named the file of the direct walk.
+- `core/member_schema_state.mojo` (22 units) is the record's layout and its readers only: the class names behind its
+  forget point are `core/member_forget_point.mojo` (a forest class added: `core/forest_class_names.mojo` was in 22 units
+  through the record, now in the ones that hold the host door or a forest's file), and what a set_params keeps is in its
+  one caller's module, `core/member_host_params.mojo` (22 units per such edit before, 8 after). Its two edits since
+  2026-12-21 were one of each kind. Left at 22: a field added, which changes the layout every holder compiles, so no
+  split of the file helps; batch field additions, as for `core/member_schema_types.mojo`.
+
 Open, by lines x libraries and how often a routine change edits them (`git log 619595f21f..`):
 
 - `core/split_unit_map_families.mojo` (generated by the stage; 20 libraries): a family given to a unit, or moved,
@@ -493,20 +580,46 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
 - `core/core_verify.mojo` compiles `SCHEMA_HASH` into the evidence unit (`verify_ready`): every adapter-visible
   schema edit rebuilds evidence. Move `verify_ready` and its two callers into a front-only module, or compare the
   run-time word only. Cost: 1 library per schema edit.
-- `core/member_host_door.mojo` (5,599 lines x 9 libraries, 13 edits since the last green tree): the largest routine
-  hub; split by door (attributes, refusals, state reads) so a door edit rebuilds the libraries that call that door.
-  Cost: about 9 libraries per edit, 13 edits.
-- `core/member_schema.mojo` (3,176 x 9, 7 edits) and `core/member_schema_run.mojo` (1,236 x 18): the reader; split
-  the per-family readings out of the shared reader. Cost: 9 to 18 libraries per edit.
+- `core/member_host_door.mojo` (5,748 lines x 10 libraries, 33 commits since 2026-12-21): the largest routine hub.
+  Design (lane w755, from its importers): the CONSTRUCTION half (`MemberNamed`, `member_host_new_named`,
+  `_new_admitted`, `_new_words`, `_adopt`, `_nested`, `_clone`, `_names`, `_labels_restore`, `_named_refusal`,
+  `_set_params_refusal`, `_record_settings` and their private helpers from `_new_made` to `_sparse_output_asked`) in
+  `core/member_host_make.mojo`, imported by the fit / call half and never importing it. lmtok (`member_host_adopt`),
+  trees (`MemberNamed` and the load tail) and stats (`core/member_host_params.mojo`) then leave the fit / call half:
+  7 libraries per fit or call edit instead of 10. NOT DONE by w755: about 1,200 lines move (the private helpers shared
+  by both halves have to be listed by a compile, not by reading), out of the file other lanes edit most. Bodies move
+  unchanged, so no call is added.
+- `core/member_state_ops.mojo` in nnrt and formats for `member_state_output_mint` alone, and in lmcausal for
+  `member_state_outputs` and `member_state_free`: with it come the notice renderer, `core/member_meta_archive.mojo`
+  (2,971 lines, 15 commits), the archive entry and the ONNX import (nnrt is the longest compile but one). NOT DONE:
+  `member_state_mint_made` publishes a composite's walk (`core/meta_fitted_copy.mojo`) and adopts a loaded state's
+  children (`meta_children_*`), which are member_meta_archive's own code, so moving the mint alone drags the archive
+  with it. Design (w755a: `meta_holds_states` and the entry's key are a leaf already): `meta_children_orphaned`,
+  `_adopt`, `_free`, `_free_handles` and `_holds_callers` move together to a leaf over `core/member_state_table.mojo`,
+  `core/member_schema_cache.mojo` and the caller-handle reader `member_host_caller_handles`, which has to leave
+  `core/member_host_params.mojo` first (that module imports the host door). Then only the address of `meta_walk_copy_v1`
+  ties the mint to the archive: published by the front, evidence, meta, metricsfn, recipe and lmcausal at load instead
+  of per composite mint (the slot is one per process and a second publication is a no-op); the proof owed is that every
+  process that mints a composite has loaded one of them, which holds when the front publishes it. The mint, the free and
+  the outputs then in `core/member_state_mint.mojo`. Gain: nnrt and formats leave 28 core files each.
+- The layer declaration and loss classes take the table indexes AFTER the appended estimators
+  (`gen_member_schema.py` `declaration_estimators`, `loss_estimators`), so every estimator added renumbers them and
+  rebuilds nnlayer (`tools/ops/untangle_demo.py`'s "estimator" ceiling of 4 does not list it). Number an estimator's
+  row within its unit's module as the functions' are; the directory (index unit) then holds the number beside the
+  owner's byte, read in the same ask. Cost: 1 library per estimator.
+- A comment or docstring edit of a `.mojo` file moves the key of every library that holds it
+  (`core/native_archive_write.mojo` between rounds 24 and 25: a docstring, 18 libraries). The key reads raw bytes on
+  purpose (`capi_split.py`, above `_pin_bytes`: a wrong comment stripper would drop data); a Mojo tokenizer with tests
+  is owed before that changes. Until then: comment edits of hub files go with a code edit of the same file.
+- `core/member_schema.mojo` (3,176 x 9, 11 commits) and `core/member_schema_run.mojo` (1,236 x 11 since lane w755): the
+  reader; split the per-family readings out of the shared reader. Cost: 9 to 11 libraries per edit.
 - `core/member_schema_types.mojo` (2,318 x 28, 6 edits: new value fields for array params, the default rank rule,
   the retired records container, coefs_paths_): each edit adds a struct field, which also changes the decoder and the
   stamp of every rows module, so splitting the file would move the same 28. Not split; batch field additions.
 - `core/member_abi.mojo` (1,715 x 28, 3 edits: the fit history, the rank-4 step span, the state-space keywords):
   each was a word every family's call reads. Not split.
-- `core/member_notice_text.mojo` (8 libraries): the renderer names every notice; a notice's text could travel with
-  its code (per-leaf words) so the renderer stops naming them. Cost: 8 libraries per notice.
-- `core/function_schema_rows_<unit>.mojo`: the git history shows them all regenerated together in most schema
-  merges (a shared stamp or pool); find why and keep them per function. Cost: up to every function unit per merge.
+- `core/member_notice_text.mojo` (7 libraries since lane w755): the renderer names every notice; a notice's text could
+  travel with its code (per-leaf words) so the renderer stops naming them. Cost: 7 libraries per notice.
 - `core/native_archive_reader.mojo` (2,423 x 16, 3 edits) and `core/soft_f64.mojo` (962 x 24, 2 edits): stable;
   not routine.
 

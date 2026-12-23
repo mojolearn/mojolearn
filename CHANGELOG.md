@@ -1048,6 +1048,14 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `stats.binomtest_proportion_ci`).
 - **Discrete distributions.** `pmf`, `logpmf`, `cdf`, `sf`, `ppf`, `mean`, `var`, `std` and `stats` of `stats.binom`,
   `bernoulli`, `poisson`, `geom`, `nbinom`, `hypergeom` and `randint`, as functions and on frozen objects.
+- **Continuous distributions.** 36 more under SciPy's names: `expon`, `lognorm`, `uniform`, `weibull_min`,
+  `weibull_max`, `cauchy`, `logistic`, `laplace`, `gumbel_r`, `gumbel_l`, `genextreme`, `pareto`, `genpareto`,
+  `rayleigh`, `invgamma`, `invgauss`, `halfnorm`, `halfcauchy`, `truncnorm`, `triang`, `powerlaw`, `loggamma`, `fisk`,
+  `maxwell`, `chi`, `exponweib`, `exponpow`, `gompertz`, `loglaplace`, `vonmises`, `nct`, `ncx2`, `ncf`, `skewnorm`,
+  `johnsonsu` and `johnsonsb`, each with its densities, tails, quantiles, moments, entropy and draws, and by name in
+  `stats.ks_1samp` and `stats.kstest`. `fit` of 29 continuous distributions estimates by maximum likelihood, with
+  `floc`, `fscale`, `f0` and `f1`, and 18 of them by the method of moments (`method='MM'`). `nnlf` and `expect` (of x,
+  its square or its logarithm, over an interval, with `conditional`) are there for all 42.
 - **Describing data.** `stats.describe`, `stats.sem`, `stats.iqr` and `stats.zscore` along any axis (`sem`, `iqr`,
   `f_oneway` and `kendalltau` along a tuple of axes too), with SciPy's `ddof`, `bias`, `rng`, `scale`,
   `interpolation`, `keepdims` and NaN policies.
@@ -1240,6 +1248,22 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   errors or as a covariance matrix, `nan_policy='omit'`, and any number of parameter tensors, and returns `popt` and
   `pcov`.
 - **`optimize.nnls`**, SciPy's nonnegative least squares.
+- **`optimize.root`, `fsolve` and `fixed_point`**, SciPy's roots of several functions, over an `ops` program that answers
+  as many values as it takes: `hybr`, `lm`, `broyden1`, `broyden2`, `anderson`, `krylov`, `linearmixing`, `diagbroyden`,
+  `excitingmixing` and `df-sane`. The Jacobian is the program's own, exact; many starts are solved at once. `krylov`
+  takes SciPy's six inner solvers (`inner_method`, `lgmres` by default); the Jacobian approximations take SciPy's line
+  searches, `wolfe` included, and `broyden1` and `broyden2` its three rank reductions.
+- **SciPy's global searches: `optimize.differential_evolution`, `dual_annealing`, `basinhopping`, `shgo`, `direct` and
+  `brute`.** `differential_evolution` evaluates a whole generation at once (`updating='deferred'`, the
+  default; `'immediate'` is there too), with integral variables and a constraint program; `shgo` samples by Sobol or
+  Halton points. Without `rng` the seed is fixed, so every call and every device gives the same answer.
+- **SciPy's older names**: `fmin`, `fmin_powell`, `fmin_bfgs`, `fmin_cg`, `fmin_ncg`, `fmin_l_bfgs_b`, `fmin_tnc`,
+  `fmin_slsqp`, `fminbound`, `brent`, `golden`, `bracket`, `leastsq` and `line_search`, with SciPy's tuples.
+- **`optimize.lsq_linear`** (`trf`, with `lsq_solver` `exact` or `lsmr`, and `bvls`), **`quadratic_assignment`** (`faq`
+  and `2opt`), `approx_fprime`, `check_grad`, `rosen`, `rosen_der`, `rosen_hess` and `rosen_hess_prod`.
+- **`minimize(method='SLSQP')` takes constraints that are programs**: `eq_constraint` (0 at the solution) and
+  `ineq_constraint` (at least 0). `optimize.Bounds` and `optimize.LinearConstraint` return the arrays `bounds` and
+  `constraints` take.
 - `minimize` refuses a program whose output is a vector (it minimized the first value). A `UserObjective`'s program
   takes any number of inputs (it took four at most).
 - **`integrate.solve_ivp`**, SciPy's initial value problems, over an `ops` program of the time, the state and `args`:

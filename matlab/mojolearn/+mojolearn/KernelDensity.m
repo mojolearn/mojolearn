@@ -58,7 +58,7 @@ classdef KernelDensity < mojolearn.Model
         end
 
         function varargout = score_samples(obj, varargin)
-            %SCORE_SAMPLES  The Python method score_samples. The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. Raises NotFittedError before fit.
+            %SCORE_SAMPLES  The Python method score_samples. The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. The sum takes every training row: no tolerance leaves any out. `KDTree.kernel_density` and `BallTree.kernel_density` give this same sum with atol=0 and rtol=0, and an approximation within their stated tolerance otherwise. Raises NotFittedError before fit.
             [varargout{1:max(nargout, 1)}] = obj.apply_method('score_samples', varargin{:});
         end
 

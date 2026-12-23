@@ -54,7 +54,8 @@ the state, so no call looks it up:
   aux_eval_x         the aux words are lent in `call.eval_x` (UMAP's init array)
   shape_imported     (lane SFIX-CORE) fitted_shape came in by the C import of MEMBER_BLOCK_FITTED_SHAPE: the RESTORE's
                      member blocks keep it
-  `carry_given`      set_params keeps the grid and folds (they are not named values)
+  (what a set_params keeps of the old record, the grid and folds among it: core/member_host_params.mojo
+  `_record_carry_given`, its one caller's module)
 
 THE CHANGE (lane CAPI-STATE): until now the record, the named values and the labels each lived in a process-wide
 named slot under a lock word, and EVERY public call took the lock and scanned all live states' records to find
@@ -64,7 +65,6 @@ compare, no copy. A fit returns what it changed (`MemberFitKept`) and the owner 
 function writes another's record. Serial by nature (one state per call).
 """
 from std.memory import ArcPointer
-from core.forest_class_names import forest_file_class
 from core.member_labels_types import MemberLabels
 from core.member_schema_types import SchemaValue
 from core.msel_split_words import MselSplitSpec  # lane untangle-front: the spec's words moved to core/ unchanged
@@ -79,17 +79,7 @@ comptime MEMBER_FORGET_NEVER = 0
 comptime MEMBER_FORGET_AT_START = 1
 comptime MEMBER_FORGET_AFTER_PARAMS = 2
 comptime MEMBER_FORGET_AFTER_X_SHAPE = 3
-
-
-def member_forget_point(name: String) -> Int:
-    """The MEMBER_FORGET_* point of Python class `name` (module constants above). Once per construction."""
-    if name == "MinMaxScaler":
-        return MEMBER_FORGET_AT_START
-    if name == "StandardScaler":
-        return MEMBER_FORGET_AFTER_PARAMS
-    if (forest_file_class(name) or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
-        return MEMBER_FORGET_AFTER_X_SHAPE
-    return MEMBER_FORGET_NEVER
+# (which class has which point: core/member_forget_point.mojo, read by the host door only; lane w755a)
 
 
 struct MemberSchemaRecord(Copyable, Movable, Defaultable):
@@ -206,8 +196,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # (MEMBER_IMPORT_DONE) or a fit
     var shape_imported: Bool
     # lane p1b2 (W8; applied by lane wire-core2): the state's FIT EPOCH, bumped by every fit (`keep_fit`), every import
-    # (`forget_fit`) and a set_params (`carry_given`: the new record continues the old one's count), so a device copy
-    # of the fitted state keyed by (handle, epoch) is never reused across fits (core/parallel_drive.mojo `par_epoch`)
+    # (`forget_fit`) and a set_params (core/member_host_params.mojo `_record_carry_given`: the new record continues the
+    # old one's count), so a device copy of the fitted state keyed by (handle, epoch) is never reused across fits
+    # (core/parallel_drive.mojo `par_epoch`)
     var fit_epoch: Int
     # lane wire-core3 (wire-core2's left item; contract A10.4): a param marked "keep": false given as a COPIED array
     # (the C entry's own copy, not a LENT view) is kept as ONE owned copy shared by reference: `values` holds a view
@@ -543,31 +534,6 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.labels = labels^
         self.y_matrix = True
         self.save_bytes = List[UInt8]()
-
-    def carry_given(mut self, mut old: MemberSchemaRecord):
-        """After set_params swapped a new record in (`old` is the state's previous record): the param_grid entries
-        and the explicit folds given AFTER construction (mojolearn_estimator_grid / _folds) are the state's, not its
-        named values', so they stay (audit-p3-e1c A5: a search lost its grid here and searched ParameterGrid({}) at
-        its next fit). Swaps, no copy. Once per set_params."""
-        swap(self.grid_dicts, old.grid_dicts)
-        swap(self.grid_keys, old.grid_keys)
-        swap(self.grid_counts, old.grid_counts)
-        swap(self.grid_values, old.grid_values)
-        swap(self.fold_train, old.fold_train)
-        swap(self.fold_train_ends, old.fold_train_ends)
-        swap(self.fold_test, old.fold_test)
-        swap(self.fold_test_ends, old.fold_test_ends)
-        self.grid_listed = old.grid_listed  # lane wire6 (audit-move-a W3): moves with the grid
-        self.fit_epoch = old.fit_epoch + 1  # lane p1b2 W8: a cached device copy of the old record's fit is never reused
-        # lane wire5-core (interface version 14): the carried fit's y rank / dtype (core-labels-out) and its kept feature
-        # names (core-admission row 32) stay with it, as the fitted blocks do (two words and a swap)
-        self.y_matrix = old.y_matrix
-        self.y_dtype = old.y_dtype
-        self.copied = old.copied  # and whether the fit's input was copied (input_copied_ answered False after)
-        swap(self.feature_names, old.feature_names)
-        self.feature_names_mode = old.feature_names_mode  # lane wire6 (audit-move-a W1): the names' convention
-        if len(old.kept_arrays) > 0:
-            self.keep_arrays_of(old)  # lane wire-core3: the kept copied arrays the new values still view
 
     def takes_keywords(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` has keyword params (audit-p3-m-gp S1: their defaults are packed on

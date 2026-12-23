@@ -64,9 +64,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.fn_entry_kit import FnResult, FnArray, fn_array, fn_numbers, FN_F32, FN_F64, FN_I64, FnIntPtr, FnF64Ptr
 from core.fn_words import fn_word_int
-# audit w656a: pearsonr's ConstantInputWarning category (the module is in this unit already: x_prep/prep_fn_entry.mojo
-# imports it, and both entries are metricsfn/function_rows_f2a.mojo's)
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT
+# audit w656a: pearsonr's ConstantInputWarning category
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CONSTANT_INPUT
 from core.env_switches import xprep_r3
 from core.d64_words import D64, D64_ZERO, D64_ONE, disnan, dlt, dgt
 from core.soft_f64 import sf64_div
@@ -321,6 +320,21 @@ def _d64_words(mut prog: EncProgram, v: Float64) -> Int:
     var u = bitcast[DType.uint64](v)
     var words: List[Int] = [_int32_word(u & UInt64(0xFFFFFFFF)), _int32_word(u >> UInt64(32))]
     return prog.put_ints(words)
+
+
+def _words(mut prog: EncProgram, values: List[D64]) -> Int:
+    """float64 parameters as int words, (low, high) each."""
+    var words = List[Int](capacity=2 * len(values))
+    for i in range(len(values)):  # small-loop(a program's parameter words)
+        words.append(_int32_word(values[i] & UInt64(0xFFFFFFFF)))
+        words.append(_int32_word(values[i] >> UInt64(32)))
+    return prog.put_ints(words)
+
+
+def _read_d(arena: Int, off: Int) -> D64:
+    """A float64 answer word of the run's arena (two 32-bit words, low first)."""
+    var w = _U32P(unsafe_from_address=arena)
+    return (UInt64(w[off + 1]) << 32) | UInt64(w[off])
 
 
 @always_inline

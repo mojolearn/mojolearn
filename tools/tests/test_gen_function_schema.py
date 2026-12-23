@@ -319,6 +319,84 @@ def test_a_files_shared_words_are_written_into_its_functions():
             fsf.expand(bad)
 
 
+def test_a_row_of_a_template_is_written_out_whole():
+    """lane w745 (tools/ops/function_schema_file.py): a file with "template" and "row" has the template's functions with
+    the row's words, its operation (base + stride * code + operation) and its shapes' request words; a word the row does
+    not state and a function the template does not have are refused."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    shapes = [{"name": "dfn", "doc": "n"}, {"name": "dfd", "doc": "d"}, {"name": "nc", "doc": "c"}]
+    row = {"name": "ncf", "title": "noncentral F", "code": 32, "shapes": shapes, "law": "L", "density": "D",
+           "domain": "bad"}
+    doc = {"module": "stats.ncf", "template": "stats_continuous", "row": row,
+           "functions": [{"name": "cdf", "example": "E."}, {"name": "rvs"}]}
+    out = fsf.expand(doc)
+    assert "template" not in out and "row" not in out and "row" in doc
+    cdf, rvs = out["functions"]
+    assert cdf["entry"]["operation"] == 136 + 8 * 32 and rvs["entry"]["operation"] == 208 + 16 * 32 + 10
+    assert cdf["signature"] == ["x", "dfn", "dfd", "nc", "loc", "scale", "*", "device"]
+    assert [a["name"] for a in cdf["arrays"]] == ["x", "dfn", "dfd", "nc", "loc", "scale"]
+    assert [a["pack"]["address"] for a in cdf["arrays"]] == [0, 1, 2, 5, 3, 4]
+    assert cdf["doc"].endswith(" Example: E.") and "<<" not in json.dumps(out)
+    assert out["frozen"]["holds"] == ["dfn", "dfd", "nc", "loc", "scale", "device"]
+    held = fsf.expand({"module": "stats.gamma", "template": "stats_fit", "functions": [{"name": "fit"}],
+                       "row": {"name": "gamma", "title": "gamma", "code": 5, "shapes": shapes[:1], "estimate": "e",
+                               "without_loc": "w", "without_scale": "v", "moments": "m"}})["functions"][0]
+    assert held["signature"] == ["data", "*", "f0", "floc", "fscale", "method", "device"]
+    assert held["entry"]["operation"] == 5 and [o["name"] for o in held["outputs"]] == ["dfn", "loc", "scale"]
+    # every row of the fits in the repo: the two functions at its distribution's code, no word left open, and a refused
+    # fit states why it has no verify lane
+    rows = sorted((OPS.parents[1] / "src/core/schema/functions").glob("stats_*_fit.json"))
+    assert len(rows) == 42
+    codes, refused = set(), 0
+    for path in rows:
+        whole = fsf.expand(json.loads(path.read_text(encoding="utf-8")))
+        fit, nnlf = whole["functions"]
+        assert (fit["name"], nnlf["name"]) == ("fit", "nnlf") and "<<" not in json.dumps(whole), path.name
+        assert nnlf["entry"]["operation"] == fit["entry"]["operation"] + 64, path.name
+        codes.add(fit["entry"]["operation"])
+        refused += "verify_none" in fit["conformance"]
+        assert "verify_none" not in nnlf["conformance"], path.name
+    assert codes == set(range(6)) | set(range(13, 49)) and refused == 13
+    for bad, want in ((dict(doc, functions=[{"name": "fit"}]), "not one of the template"),
+                      (dict(doc, row={k: v for k, v in row.items() if k != "law"}), "<<law>>"),
+                      (dict(doc, template="none_such"), "template names a file")):
+        with pytest.raises(ValueError, match=want):
+            fsf.expand(bad)
+
+
+def test_the_distributions_of_a_case_file_are_written_out_into_cases():
+    """lane w745: each row of a method is one case at the entry's parameters, with its own derivation where it states
+    one; a row of the wrong length and an unknown method are refused; the file's own cases follow."""
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    own = {"function": "stats.expon.rvs"}
+    entry = {"name": "expon", "at": {"loc": 1.0}, "why": "w", "cdf": [[[1.0, 2.0], [0.0, 0.5], 1e-3, "own"]],
+             "stats": [["mk", [2.0, 6.0], 0]], "support": [[1.0, "inf"]], "rvs": [[0, 1.5, 0]],
+             "expect": [[{"func": "log", "ub": 3.0, "conditional": True}, 0.5, 0]], "nnlf": [[[0.0, 1.0], [2.0], 2.0, 0]],
+             "fit": [[[1.0, 3.0], {"floc": 0.0}, {"loc": 0.0, "scale": 2.0}, 0], [[1.0], {}, "ValueError: no", 0]]}
+    out = fsf.expand_cases({"source": "s", "distributions": [entry], "cases": [own]})
+    assert "distributions" not in out and out["cases"][-1] is own
+    cdf, stats, support, rvs = out["cases"][:4]
+    assert cdf["function"] == "stats.expon.cdf" and cdf["fixture"] == "own" and stats["fixture"] == "w"
+    assert [(a["key"], a["shape"], a["data"]) for a in cdf["arrays"]] == [("x", [2], [1.0, 2.0]), ("loc", [], [1.0])]
+    assert cdf["expect"] == [{"name": "result", "shape": [2], "values": [0.0, 0.5], "tolerance": 1e-3}]
+    assert [e["name"] for e in stats["expect"]] == ["mean", "kurtosis"]
+    assert [e["values"] for e in support["expect"]] == [[1.0], ["inf"]]
+    assert rvs["values"] == [{"key": "random_state", "kind": "int", "integer": 0}]
+    expect, nnlf, fit, no = out["cases"][4:8]
+    assert expect["values"] == [{"key": "func", "kind": "str", "text": "log"},
+                                {"key": "conditional", "kind": "bool", "integer": 1}]
+    assert [(a["key"], a["data"]) for a in expect["arrays"]] == [("loc", [1.0]), ("ub", [3.0])]
+    assert [(a["key"], a["data"]) for a in nnlf["arrays"]] == [("theta", [0.0, 1.0]), ("x", [2.0])]
+    assert [a["key"] for a in fit["arrays"]] == ["data"] and [e["name"] for e in fit["expect"]] == ["loc", "scale"]
+    assert fit["values"] == [{"key": "floc", "kind": "float", "number": 0.0}] and fit["refusal"] is None
+    assert no["refusal"] == "ValueError: no" and no["expect"] == []
+    for bad in ({"cdf": [[1.0, 2.0]]}, {"levy": [[1.0, 2.0]]}):
+        with pytest.raises(ValueError):
+            fsf.expand_cases({"distributions": [dict({"name": "expon"}, **bad)]})
+
+
 def test_a_frozen_form_holds_every_function_s_arguments():
     """lane w656 (T9), lane w705b: a file's "frozen" (FILE_KEYS' note) holds names every function takes, in one order,
     a function's own arguments (none, one or several) among them; a function without them or in another order, an own
@@ -388,7 +466,9 @@ def test_table_emission(repo):
                  "def function_schema_params(index: Int) raises -> SchemaEstimator:",
                  "    return schema_decode_estimator(function_schema_row(index, True))",
                  "def function_schema_layout(index: Int) raises -> FunctionLayout:",
-                 "    return function_layout_decode(function_schema_row(index, False))",
+                 "    var layout = function_layout_decode(function_schema_row(index, False))",
+                 # lane w755: a row of another build's module is refused by the path it carries
+                 "    if layout.path != function_schema_path(index):", "    return layout^",
                  # the reach line tools/ops/capi_split.py FUNCTION_LAYOUT_RE reads (path -> route table)
                  '# FunctionLayout(String("beta"), String("metrics.beta"), String("mojolearn.xfam.v1")'):
         assert want in text, want
@@ -423,15 +503,17 @@ def test_table_emission(repo):
     owners = fn.function_owners(gen, [f], units=[])
     assert owners == [(fn.FRONT_OWNER, [0])]
     single = fn.rows_single_text(gen, packing.pr, owners, 1)
-    assert 'comptime _OWNERS: StaticString = "0"' in single and "function_schema_rows_front(index, params)" in single
+    assert 'comptime _OWNERS: StaticString = "0"' in single and "function_schema_rows_front(row, params)" in single
     split = fn.rows_split_text(gen, packing.pr, owners, 1)
     assert "SEAM_FUNCTION_SCHEMA_ROWS" in split and "def function_schema_row(index: Int, params: Bool)" in split
+    for text in (single, split):
+        assert 'comptime _ROWS_AT: StaticString = "0000"' in text and "    var row = _row_at(_ROWS_AT, index)" in text
     groups = packing.ps.packed_groups([0], lambda i, group_pool: [packing.params_row(bodies[0], named, group_pool),
                                                                  packing.layout_row(bodies[1], named, group_pool)],
                                       lambda i: "metrics.beta")
     rows = fn.rows_text(packing.pr, fn.FRONT_OWNER, groups, [f], [0])
     for want in ("comptime _P0: StaticString = ", "comptime _E0: StaticString = ", "comptime _L0: StaticString = ",
-                 "def function_schema_rows_front(index: Int, params: Bool) raises -> PackedText:",
+                 "def function_schema_rows_front(row: Int, params: Bool) raises -> PackedText:",
                  "            return packed_text(_E0, _P0)", "        return packed_text(_L0, _P0)"):
         assert want in rows, want
     decoder = packing.decoder_text()
@@ -440,6 +522,27 @@ def test_table_emission(repo):
     assert "def _array_spec(mut r: PackedReader, owner: String) raises -> FunctionArraySpec:" in decoder
     header = fn.c_text(gen, [f], 7)
     assert '#define MOJOLEARN_FN_METRICS_BETA "metrics.beta"' in header and " *   output curve " in header
+
+
+def test_a_function_added_to_one_unit_changes_no_other_units_rows_module(repo):
+    # lane w755: a rows module numbers its functions among themselves; only the index modules hold the table index. The
+    # table [a0, b0, a1] and the same with one function of unit a put in the middle: unit b's module is the same bytes
+    pr = fn.packed_statements().packed_rows
+
+    def module(owner, paths, indexes):
+        functions = [{"_path": p} for p in paths]
+        groups = [("pool", [("E " + paths[i], "L " + paths[i]) for i in indexes])]
+        return fn.rows_text(pr, owner, groups, functions, indexes)
+    before, after = ["a0", "b0", "a1"], ["a0", "anew", "b0", "a1"]
+    assert module("b", before, [1]) == module("b", after, [2])
+    assert module("a", before, [0, 2]) != module("a", after, [0, 1, 3])
+    text = module("a", after, [0, 1, 3])
+    assert "    if row == 2:" in text and "_E3" not in text and "index ==" not in text
+    owners = [("front", []), ("a", [0, 1, 3]), ("b", [2])]
+    assert fn._owner_letters(gen, owners, 4) == "1121" and fn._row_numbers(gen, owners, 4) == "000001000002"
+    # a number the directory's digits cannot hold is refused, never cut
+    with pytest.raises(gen.SchemaError):
+        fn._row_numbers(gen, [("a", list(range(1001)))], 1001)
 
 
 def test_fixed_int_bits_and_mode_word(repo):

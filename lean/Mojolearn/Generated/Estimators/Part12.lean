@@ -7,6 +7,112 @@ import Mojolearn.Runtime
 
 namespace Mojolearn
 
+/-- A fully connected layer as PyTorch's nn.LazyLinear(out_features, bias=True), for Sequential: the input width is taken from the previous layer.
+
+Make it with `LazyLinear.new`. -/
+mojolearn_model LazyLinear
+
+namespace LazyLinear
+
+/-- The parameters of `LazyLinear` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- The number of outputs. Required. -/
+  outFeatures : Arg := .unset
+  /-- Add a learned bias. Default: `true`. -/
+  bias : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("out_features", p.outFeatures), ("bias", p.bias)]
+
+mojolearn_new LazyLinear "LazyLinear"
+
+mojolearn_common LazyLinear "LazyLinear"
+
+end LazyLinear
+
+/-- A ReLU activation, max(x, 0), as PyTorch's nn.ReLU, for Sequential.
+
+Make it with `ReLU.new`. -/
+mojolearn_model ReLU
+
+namespace ReLU
+
+/-- The parameters of `ReLU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params where
+  /-- Accepted as PyTorch's; the answer is the same either way (the model computes out of place). Default: `false`. -/
+  inplace : Arg := .unset
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (p : Params) : Array (String × Arg) :=
+  #[("inplace", p.inplace)]
+
+mojolearn_new ReLU "ReLU"
+
+mojolearn_common ReLU "ReLU"
+
+end ReLU
+
+/-- A sigmoid activation, 1 / (1 + exp(-x)), as PyTorch's nn.Sigmoid, for Sequential.
+
+Make it with `Sigmoid.new`. -/
+mojolearn_model Sigmoid
+
+namespace Sigmoid
+
+/-- The parameters of `Sigmoid` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Sigmoid "Sigmoid"
+
+mojolearn_common Sigmoid "Sigmoid"
+
+end Sigmoid
+
+/-- A tanh activation, as PyTorch's nn.Tanh, for Sequential.
+
+Make it with `Tanh.new`. -/
+mojolearn_model Tanh
+
+namespace Tanh
+
+/-- The parameters of `Tanh` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Tanh "Tanh"
+
+mojolearn_common Tanh "Tanh"
+
+end Tanh
+
+/-- A softmax over the last axis, as PyTorch's nn.Softmax(dim=-1), for Sequential (the axis is the last; PyTorch's dim argument is not taken).
+
+Make it with `Softmax.new`. -/
+mojolearn_model Softmax
+
+namespace Softmax
+
+/-- The parameters of `Softmax` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+structure Params
+
+/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
+def Params.toArgs (_ : Params) : Array (String × Arg) :=
+  #[]
+
+mojolearn_new Softmax "Softmax"
+
+mojolearn_common Softmax "Softmax"
+
+end Softmax
+
 /-- A log-softmax over axis `dim`, as PyTorch's nn.LogSoftmax, for Sequential.
 
 Make it with `LogSoftmax.new`. -/
@@ -872,169 +978,5 @@ mojolearn_new GLU "GLU"
 mojolearn_common GLU "GLU"
 
 end GLU
-
-/-- An RMS normalization over the last axis, as PyTorch's nn.RMSNorm(normalized_shape, eps), for Sequential: normalized_shape is one integer, checked against the input's last axis; eps defaults to 1e-6 (PyTorch's None means the float32 machine epsilon).
-
-Make it with `RMSNorm.new`. -/
-mojolearn_model RMSNorm
-
-namespace RMSNorm
-
-/-- The parameters of `RMSNorm` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Required. -/
-  normalizedShape : Arg := .unset
-  /-- Added to the mean square; positive. Default: `1e-06`. -/
-  eps : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("normalized_shape", p.normalizedShape), ("eps", p.eps)]
-
-mojolearn_new RMSNorm "RMSNorm"
-
-mojolearn_common RMSNorm "RMSNorm"
-
-end RMSNorm
-
-/-- A long short-term memory layer as PyTorch's nn.LSTM(input_size, hidden_size, num_layers=1, bias=True, batch_first=False, dropout=0.0, bidirectional=False, proj_size=0), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or, with output='final', the last step), not torch's (output, (h_n, c_n)) pair.
-
-Make it with `LSTM.new`. -/
-mojolearn_model LSTM
-
-namespace LSTM
-
-/-- The parameters of `LSTM` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Required. -/
-  inputSize : Arg := .unset
-  /-- The size of the hidden state. Required. -/
-  hiddenSize : Arg := .unset
-  /-- Stacked recurrent layers. Default: `1`. -/
-  numLayers : Arg := .unset
-  /-- Learned biases; must be True (bias=False is refused). Default: `true`. -/
-  bias : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: `false`. -/
-  batchFirst : Arg := .unset
-  /-- Dropout after every layer but the last, in [0, 1). Default: `0.0`. -/
-  dropout : Arg := .unset
-  /-- Also run each layer backwards and join the two. Default: `false`. -/
-  bidirectional : Arg := .unset
-  /-- A projected LSTM's output size (0: none). Default: `0`. -/
-  projSize : Arg := .unset
-  /-- 'sequence' (every step's state) or 'final'. Default: `"sequence"`. -/
-  output : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("input_size", p.inputSize), ("hidden_size", p.hiddenSize), ("num_layers", p.numLayers), ("bias", p.bias), ("batch_first", p.batchFirst), ("dropout", p.dropout), ("bidirectional", p.bidirectional), ("proj_size", p.projSize), ("output", p.output)]
-
-mojolearn_new LSTM "LSTM"
-
-mojolearn_common LSTM "LSTM"
-
-end LSTM
-
-/-- A gated recurrent unit layer as PyTorch's nn.GRU(input_size, hidden_size, num_layers=1, bias=True, batch_first=False, dropout=0.0, bidirectional=False), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or the last step), not torch's (output, h_n) pair.
-
-Make it with `GRU.new`. -/
-mojolearn_model GRU
-
-namespace GRU
-
-/-- The parameters of `GRU` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Required. -/
-  inputSize : Arg := .unset
-  /-- The size of the hidden state. Required. -/
-  hiddenSize : Arg := .unset
-  /-- Stacked recurrent layers. Default: `1`. -/
-  numLayers : Arg := .unset
-  /-- Learned biases; must be True (bias=False is refused). Default: `true`. -/
-  bias : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: `false`. -/
-  batchFirst : Arg := .unset
-  /-- Dropout after every layer but the last, in [0, 1). Default: `0.0`. -/
-  dropout : Arg := .unset
-  /-- Also run each layer backwards and join the two. Default: `false`. -/
-  bidirectional : Arg := .unset
-  /-- 'sequence' (every step's state) or 'final'. Default: `"sequence"`. -/
-  output : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("input_size", p.inputSize), ("hidden_size", p.hiddenSize), ("num_layers", p.numLayers), ("bias", p.bias), ("batch_first", p.batchFirst), ("dropout", p.dropout), ("bidirectional", p.bidirectional), ("output", p.output)]
-
-mojolearn_new GRU "GRU"
-
-mojolearn_common GRU "GRU"
-
-end GRU
-
-/-- An Elman recurrent layer as PyTorch's nn.RNN(input_size, hidden_size, num_layers=1, nonlinearity='tanh', bias=True, batch_first=False, dropout=0.0, bidirectional=False), for Sequential: `input_size` is checked against the features the previous layer gives. As a layer of a Sequential it returns its output sequence (or the last step), not torch's (output, h_n) pair.
-
-Make it with `RNN.new`. -/
-mojolearn_model RNN
-
-namespace RNN
-
-/-- The parameters of `RNN` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The input size, checked against what the previous layer gives (the layer method and the Lazy class take it from the input). Required. -/
-  inputSize : Arg := .unset
-  /-- The size of the hidden state. Required. -/
-  hiddenSize : Arg := .unset
-  /-- Stacked recurrent layers. Default: `1`. -/
-  numLayers : Arg := .unset
-  /-- Must be 'tanh' ('relu' is refused). Default: `"tanh"`. -/
-  nonlinearity : Arg := .unset
-  /-- Learned biases; must be True (bias=False is refused). Default: `true`. -/
-  bias : Arg := .unset
-  /-- PyTorch's default False: the X of forward, train_step, loss_and_grads and evaluate is (length, batch, features); True: (batch, length, features). fit, predict and predict_proba take one row per sample, (n_samples, length, features), either way. Every sequence layer of one model takes the same value. Default: `false`. -/
-  batchFirst : Arg := .unset
-  /-- Dropout after every layer but the last, in [0, 1). Default: `0.0`. -/
-  dropout : Arg := .unset
-  /-- Also run each layer backwards and join the two. Default: `false`. -/
-  bidirectional : Arg := .unset
-  /-- 'sequence' (every step's state) or 'final'. Default: `"sequence"`. -/
-  output : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("input_size", p.inputSize), ("hidden_size", p.hiddenSize), ("num_layers", p.numLayers), ("nonlinearity", p.nonlinearity), ("bias", p.bias), ("batch_first", p.batchFirst), ("dropout", p.dropout), ("bidirectional", p.bidirectional), ("output", p.output)]
-
-mojolearn_new RNN "RNN"
-
-mojolearn_common RNN "RNN"
-
-end RNN
-
-/-- A group normalization, as PyTorch's nn.GroupNorm(num_groups, num_channels, eps=1e-05, affine=True), for Sequential.
-
-Make it with `GroupNorm.new`. -/
-mojolearn_model GroupNorm
-
-namespace GroupNorm
-
-/-- The parameters of `GroupNorm` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
-structure Params where
-  /-- The channel groups. Required. -/
-  numGroups : Arg := .unset
-  /-- Channels of the input, divisible by num_groups. Required. -/
-  numChannels : Arg := .unset
-  /-- Added to the variance; positive. Default: `1e-05`. -/
-  eps : Arg := .unset
-  /-- Learn a scale and shift per channel. Default: `true`. -/
-  affine : Arg := .unset
-
-/-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
-def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("num_groups", p.numGroups), ("num_channels", p.numChannels), ("eps", p.eps), ("affine", p.affine)]
-
-mojolearn_new GroupNorm "GroupNorm"
-
-mojolearn_common GroupNorm "GroupNorm"
-
-end GroupNorm
 
 end Mojolearn

@@ -48,7 +48,9 @@ def test_the_ceilings_are_pinned():
     }
     assert len(DEMO.CEILINGS["param"]) == 3 and len(DEMO.CEILINGS["estimator"]) == 4
     assert len(DEMO.CEILINGS["family"]) == 2 and len(DEMO.CEILINGS["family_unit"]) == 22
-    assert len(DEMO.CEILINGS["notice"]) == 9
+    # (lane w755: the renderer left decomposition, trees and stats, which wanted a category or one text of it only:
+    # core/member_notice_category.mojo; formats joined with read_h5ad's state output)
+    assert len(DEMO.CEILINGS["notice"]) == 8 and not {"decomposition", "trees", "stats"} & DEMO.CEILINGS["notice"]
     assert set(DEMO.SCENARIOS) == set(DEMO.EDITS) == set(DEMO.CEILINGS)
 
 
@@ -177,6 +179,37 @@ def test_the_notice_edit_is_a_leaf_the_renderer_names(tmp_path):
     assert "= %d\n" % DEMO.NOTICE_CODE not in record  # the code is free in the record
 
 
+def test_only_a_module_that_renders_notices_imports_the_renderer():
+    # lane w755: a category number or a fixed text comes from core/member_notice_category.mojo; an importer of
+    # core/member_notice_text.mojo that names none of its functions puts a library behind every new notice code
+    renders = re.compile(r"member_notice_texts|member_notices_render(?:_named)?|MemberNoticeTexts")
+    taken = re.compile(r"^from core\.member_notice_text import (?:\(([^)]*)\)|([^\n#(]+))", re.M)
+    for rel, text in _sources().items():
+        for several, one in taken.findall(text):
+            for name in filter(None, (n.strip() for n in (several or one).split(","))):
+                assert renders.fullmatch(name), "%s imports %s from the renderer" % (rel, name)
+    leaf = (ROOT / "src/core/member_notice_category.mojo").read_text()
+    assert not re.search(r"^\s*(?:from|import) ", leaf.split('"""')[2], re.M)  # it imports nothing
+
+
+def test_the_modules_cut_out_of_a_hub_reach_no_hub():
+    # lane w755a: each module below was taken out of a hub so that a library can hold it alone; it reaches (function
+    # imports and package initializers included: the build key's own walk) none of what it was cut from
+    cut = {"core/meta_fitted_copy_late.mojo": ("core/member_meta_archive.mojo", "core/archive_member_entry.mojo",
+                                               "core/member_host_door.mojo", "core/meta_fitted_copy.mojo"),
+           "core/member_schema_state.mojo": ("core/forest_class_names.mojo", "core/member_forget_point.mojo"),
+           "core/member_labels_types.mojo": ("core/member_present.mojo", "core/member_schema_run.mojo"),
+           "core/member_forget_point.mojo": ("core/member_host_door.mojo",)}
+    for rel, never in cut.items():
+        order, _missing = SPLIT.closure(ROOT / "src", rel)
+        reached = {p.relative_to(ROOT / "src").as_posix() for p in order}
+        assert len(reached) > 1 and not reached & set(never), (rel, sorted(reached & set(never)))
+    # the trees library copies a fitted state through the leaf only (the direct walk is the archive's)
+    ensemble = (ROOT / "src/ensemble/ensemble_member.mojo").read_text()
+    assert "from core.meta_fitted_copy_late import meta_fitted_copy_late" in ensemble
+    assert not re.search(r"^\s*from core\.(?:meta_fitted_copy|member_meta_archive|member_state_ops) import", ensemble, re.M)
+
+
 def test_the_one_leaves_reader_finds_every_leaf_and_refuses_a_reused_number(tmp_path):
     # audit w622a: tools/ops/member_leaves.py, the one reader the five tools share
     leaves = _load("member_leaves")
@@ -210,11 +243,11 @@ def test_a_notice_leaf_is_in_the_header_and_a_reused_number_is_refused(tmp_path,
     core = tmp_path / "core"
     core.mkdir()
     (core / "member_notices.mojo").write_text("comptime MEMBER_NOTICE_WORDS = 3\ncomptime MEMBER_NOTICE_FOREST = 1\n")
-    (core / "member_notice_text.mojo").write_text("comptime MEMBER_NOTICE_CATEGORY_USER = 0\n")
+    (core / "member_notice_category.mojo").write_text("comptime MEMBER_NOTICE_CATEGORY_USER = 0\n")
     (core / "member_notice_code_demo.mojo").write_text("comptime MEMBER_NOTICE_DEMO = 2\n")
     monkeypatch.setattr(GEN, "SRC", tmp_path)
     monkeypatch.setattr(GEN, "NOTICES", core / "member_notices.mojo")
-    monkeypatch.setattr(GEN, "NOTICE_TEXT", core / "member_notice_text.mojo")
+    monkeypatch.setattr(GEN, "NOTICE_CATEGORY", core / "member_notice_category.mojo")
     lines = GEN.notice_lines()
     assert "#define MOJOLEARN_NOTICE_DEMO 2" in lines and "#define MOJOLEARN_NOTICE_FOREST 1" in lines
     (core / "member_notice_code_again.mojo").write_text("comptime MEMBER_NOTICE_AGAIN = 1\n")

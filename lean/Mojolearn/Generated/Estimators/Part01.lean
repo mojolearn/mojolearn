@@ -1046,7 +1046,7 @@ mojolearn_new KernelDensity "KernelDensity"
 def fit (m : KernelDensity) (X : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Unit := do
   let _ ← Runtime.call m.model 164 "fit" (Option.some X) Option.none sampleWeight kwargs
 
-/-- The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. Raises NotFittedError before fit. -/
+/-- The log of the estimated density at each row of X: the log of the kernel sum over the training rows (weighted by their sample weights), normalized to a probability density. X has the fit's n_features columns. Returns a float32 vector of n_samples values; -inf where the density is 0. The sum takes every training row: no tolerance leaves any out. `KDTree.kernel_density` and `BallTree.kernel_density` give this same sum with atol=0 and rtol=0, and an approximation within their stated tolerance otherwise. Raises NotFittedError before fit. -/
 def scoreSamples (m : KernelDensity) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 165 "score_samples" (Option.some X) Option.none Option.none kwargs
 

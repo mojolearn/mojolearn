@@ -1,0 +1,6 @@
+{
+  "module": "stats.rayleigh", "template": "stats_continuous",
+  "row": {"name": "rayleigh", "title": "Rayleigh", "code": 13, "shapes": [],
+    "law": "1 - exp(-z^2 / 2), z = (x - loc) / scale >= 0", "density": "z exp(-z^2 / 2) / scale", "domain": "scale is not positive"},
+  "functions": [{"name": "pdf"}, {"name": "logpdf"}, {"name": "cdf", "example": "stats.rayleigh.cdf(2.0) is 1 - exp(-2) = 0.8646647167633873."}, {"name": "logcdf"}, {"name": "sf"}, {"name": "logsf"}, {"name": "ppf"}, {"name": "isf"}, {"name": "mean"}, {"name": "var"}, {"name": "std"}, {"name": "median"}, {"name": "support"}, {"name": "interval"}, {"name": "stats"}, {"name": "moment"}, {"name": "entropy"}, {"name": "expect"}, {"name": "rvs"}]
+}

@@ -1,9 +1,9 @@
 function varargout = kve(varargin)
-%KVE  The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z and for NaN. Float32, as kv. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.88622693.
+%KVE  The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.8862269254527579.
 %   [result] = mojolearn.special.kve(v, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     v: an array (F32).
-%     z: an array (F32).
+%     v: an array (F32/F64).
+%     z: an array (F32/F64).
 %     where: NumPy's ufunc mask: only True (every element) is supported (bool|array, default true).
 %     casting: NumPy's ufunc casting rule: only 'same_kind' is supported (str, default "same_kind").
 %     device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it (str|None, default null).

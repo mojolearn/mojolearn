@@ -523,6 +523,17 @@ def um_jacobian_column(plan: UF32P, scr: UF32P, tan: UF32P, k: Int, dst: UF32P):
         dst[e] = tan[o + e] if o >= 0 else Float32(0.0)
 
 
+@always_inline
+def um_jacobian_product(plan: UF32P, scr: UF32P, tan: UF32P, v: UF32P, dst: UF32P):
+    """dst = (d output / d x) v at the point `scr` was evaluated at (`um_outputs`): UH_OUTN words, by one forward sweep
+    along v (UH_D words). `tan` holds S words of the caller's own; scr is only read (lane w750: Newton-Krylov)."""
+    um_load_inputs(plan, tan, v)  # the direction's words in the inputs' places
+    um_tangent(plan, scr, tan)
+    var o = um_header(plan, UH_OUT)
+    for e in range(um_header(plan, UH_OUTN)):  # the output's words
+        dst[e] = tan[o + e] if o >= 0 else Float32(0.0)
+
+
 # ---------------------------------------------------------------- the Hessian's products (lane w730a)
 
 

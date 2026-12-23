@@ -12,7 +12,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 371179812738666781
+SCHEMA_HASH = 1128753830237796021
 ABI_VERSION = 17
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18, 'text_column': 19}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -127,6 +127,12 @@ CONSTANTS = {
         'NAN_MODES': ('Min', 'Max', 'Forbidden'),
         # The overfitting detector types.
         'OD_TYPES': ('None', 'IncToDec', 'Iter'),
+    },
+    'metrics.pairwise': {
+        # The metrics scikit-learn's distance_metrics() lists for pairwise_distances: metric name -> the name of the metrics or metrics.pairwise function that computes it (None for 'precomputed'). pairwise_distances takes further names, which its metric parameter lists.
+        'PAIRWISE_DISTANCE_FUNCTIONS': {'cityblock': 'manhattan_distances', 'cosine': 'cosine_distances', 'euclidean': 'euclidean_distances', 'haversine': 'haversine_distances', 'l2': 'euclidean_distances', 'l1': 'manhattan_distances', 'manhattan': 'manhattan_distances', 'precomputed': None, 'nan_euclidean': 'nan_euclidean_distances'},
+        # The metrics scikit-learn's kernel_metrics() lists for pairwise_kernels: metric name -> the name of the metrics.pairwise function that computes it.
+        'PAIRWISE_KERNEL_FUNCTIONS': {'additive_chi2': 'additive_chi2_kernel', 'chi2': 'chi2_kernel', 'linear': 'linear_kernel', 'polynomial': 'polynomial_kernel', 'poly': 'polynomial_kernel', 'rbf': 'rbf_kernel', 'laplacian': 'laplacian_kernel', 'sigmoid': 'sigmoid_kernel', 'cosine': 'cosine_similarity'},
     },
     'models': {
         # model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).

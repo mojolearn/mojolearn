@@ -1,0 +1,12 @@
+diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
+--- a/optimize/roots_body.mojo
++++ b/optimize/roots_body.mojo
+@@ -691,7 +691,7 @@
+         elif opt_abs(sigma) < eps:
+             sigma = eps
+         for j in range(n):  # small-loop(over the variables)
+-            d[j] = -_nd_mul(sigma, f[j])
++            d[j] = -_nd_mul(_nd_mul(Float32(0.5), sigma), f[j])  # SABOTAGE (w750-spectral-step-halved)
+         var step = Float32(k + 1)
+         var eta = _nd_div(_nd_div(f_start, step), step)
+         var bar = C

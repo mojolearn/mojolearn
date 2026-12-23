@@ -49,7 +49,7 @@ from core.discrete_d64 import (
     d_hypergeom_logpmf,
 )
 from core.special_d64 import sd_log1p, sd_ndtri
-from core.stats_dist_eval import _uniform_midpoint
+from core.special_tails_eval import _uniform_midpoint
 from core.tails_d64 import _q, d_betaincinv, d_betainccinv, D_TAIL_LESS, D_TAIL_GREATER
 
 #: golden-section steps of one refined maximum: the bracket of two grid cells shrinks by 0.618^48 < 1e-10, below which

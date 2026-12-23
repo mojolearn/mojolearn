@@ -19,7 +19,8 @@ crosses, and a row written for another decoder is refused by its stamp.
 
 No state."""
 
-#: ints [seam, the function's table index, 1 its params row / 0 its layout row]; addresses [an Int[4] the unit fills:
-#: row address, row bytes, pool address, pool bytes]. A unit's root answers it with
+#: ints [seam, the function's number among the unit's own functions (lane w755: never its table index, so a function
+#: added to another unit rewrites nothing in this one), 1 its params row / 0 its layout row]; addresses [an Int[4] the
+#: unit fills: row address, row bytes, pool address, pool bytes]. A unit's root answers it with
 #:     schema_rows_put(function_schema_rows_<unit>(split_int(pp, np, 1), split_int(pp, np, 2) != 0), aa, na)
 comptime SEAM_FUNCTION_SCHEMA_ROWS = 710

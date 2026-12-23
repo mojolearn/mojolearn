@@ -186,11 +186,12 @@ def _interpolate(a: Float32, fa: Float32, da: Float32, b: Float32, fb: Float32, 
 
 def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, p: PF, f0: Float32,
                         gd0: Float32, first: Float32, amax: Float32, c1: Float32, c2: Float32, g: PF, gg: Float32,
-                        gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF, st: PF) -> Bool:
+                        gtol: Float32, ord: Float32, xt: PF, gt: PF, tmp: PF, st: PF,
+                        brackets: Int = WOLFE_BRACKETS) -> Bool:
     """A step t along p with f(x + t p) <= f0 + c1 t gd0 (N2) and |g'p| <= c2 |gd0|, or with the first alone at t = amax
-    (a bound was reached) or after WOLFE_BRACKETS doublings. True: st[ST_STEP], st[ST_F], and xt, gt the point and its
-    gradient. st[ST_EVALS] counts the evaluations. CG: also Gilbert and Nocedal's condition on the next Polak-Ribiere
-    direction, or convergence."""
+    (a bound was reached) or after `brackets` doublings (line_search's maxiter; every method's is WOLFE_BRACKETS).
+    True: st[ST_STEP], st[ST_F], and xt, gt the point and its gradient. st[ST_EVALS] counts the evaluations. CG: also
+    Gilbert and Nocedal's condition on the next Polak-Ribiere direction, or convergence."""
     var noise = _nd_mul(WOLFE_NOISE, opt_abs(f0))
     var curv = _nd_mul(-c2, gd0)
     var a_lo = Float32(0)
@@ -258,7 +259,7 @@ def opt_wolfe[CG: Bool](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: F
                 zooming = True
             else:
                 steps += 1
-                if steps >= WOLFE_BRACKETS:
+                if steps >= brackets:
                     # f still falls after every doubling: the longest step is taken, as scipy's bracketing does
                     st[ST_STEP] = a
                     st[ST_F] = fa

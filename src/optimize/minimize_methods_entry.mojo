@@ -13,7 +13,7 @@ from optimize.linalg_body import opt_sqrt, opt_cholesky
 from optimize.lsq_body import lsq_at, lsq_square_full_rank
 from core.fn_f5_shared import f5_field, f5_text_field, f5_addr, f5_mint
 from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_OPTIMIZE
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import result_notices_append

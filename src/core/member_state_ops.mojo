@@ -53,12 +53,12 @@ from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_CAN_CLASSIFIER
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
 from core.member_notice_text import member_notice_texts
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_COMPLEX, MEMBER_NOTICE_COMPLEX_TEXT
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_COMPLEX, MEMBER_NOTICE_COMPLEX_TEXT
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_families import MEMBER_FAMILY_FORECAST_X
 # lane old-python-core r2 F9: a size-1 array read as a float at fit (`_size1_notices`)
 from core.member_families import MEMBER_FAMILY_DENSITY
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_DEPRECATION, MEMBER_NOTICE_SIZE1_SCALAR_TEXT
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DEPRECATION, MEMBER_NOTICE_SIZE1_SCALAR_TEXT
 from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY
 from core.member_lent import lent_len
 from core.result_store import ResultArray
@@ -83,8 +83,8 @@ from core.member_late_entry import member_late_publish
 from core.member_devices import member_devices_fit, member_devices_fit_result  # lane w520-d2a: every fit form
 from core.member_devices import member_devices_resolve  # audit w735a: a nested estimator's devices
 # lane w49-compile-fix: the late-bound walk entry (core/meta_fitted_copy.mojo module note), published at the mint
-from core.member_meta_archive import meta_holds_states
-from core.meta_fitted_copy import META_WALK_COPY_LATE_KEY, meta_walk_copy_v1
+from core.meta_fitted_copy import meta_walk_copy_v1
+from core.meta_fitted_copy_late import META_WALK_COPY_LATE_KEY, meta_holds_states
 # lane w550-a7: FrozenEstimator's and (audit w550-a7a) TunedThresholdClassifierCV(cv='prefit')'s adoption of their
 # fitted estimator, THE ADOPTION's one body (core/member_host_params.mojo `member_host_adopt_fitted`, through the member ABI)
 from core.meta_words import META_FROZEN, META_TUNED_THRESHOLD
@@ -134,9 +134,8 @@ from core.member_schema_types import SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS
 # lane old-python-core r2 F1: the column-vector y's DataConversionWarning
 from core.member_schema_types import SCHEMA_INPUT_Y_VECTOR, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_SERIES
 from core.member_abi import MEMBER_CAN_NOTICES
-from core.member_notice_text import (
-    member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
-)
+from core.member_notice_text import member_notices_render
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_families import MEMBER_FAMILY_LINEAR_EXT  # audit w550-a4a: the multi-task kinds' 1-D y refusal
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews

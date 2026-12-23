@@ -428,40 +428,32 @@ int main() {
         p.connection = Value(std::string("strong"));
         (void)mojolearn::sparse::csgraph::connected_components(array_of(2, 0), p);
     }, {{"function sparse.csgraph.connected_components", {}}, {"array csgraph", {"rank=2", "shape=2x2", "sum=10"}}, {"value connection", {"kind=TEXT", "text=strong"}}});
-    run("decomposition.randomized_svd", [&]() {
-        mojolearn::decomposition::randomized_svd_params p;
-        p.n_components = Value(std::int64_t{2});
-        p.n_oversamples = Value(std::int64_t{2});
-        p.power_iteration_normalizer = Value(std::string("QR"));
-        p.flip_sign = Value(false);
-        (void)mojolearn::decomposition::randomized_svd(array_of(2, 0), p);
-    }, {{"function decomposition.randomized_svd", {}}, {"array M", {"rank=2", "shape=2x2", "sum=10"}}, {"value n_components", {"kind=INT", "integer=2"}}, {"value n_oversamples", {"kind=INT", "integer=2"}}, {"value power_iteration_normalizer", {"kind=TEXT", "text=QR"}}, {"value flip_sign", {"kind=BOOL", "number=0"}}});
-    run("decomposition.sparse_encode", [&]() {
-        mojolearn::decomposition::sparse_encode_params p;
-        p.algorithm = Value(std::string("lasso_cd"));
-        p.n_nonzero_coefs = Value(std::int64_t{2});
-        p.alpha = Value(0.5);
-        p.copy_cov = Value(false);
-        (void)mojolearn::decomposition::sparse_encode(array_of(2, 0), array_of(2, 1), array_of(2, 2), p);
-    }, {{"function decomposition.sparse_encode", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dictionary", {"rank=2", "shape=2x2", "sum=50"}}, {"array init", {"rank=2", "shape=2x2", "sum=90"}}, {"value algorithm", {"kind=TEXT", "text=lasso_cd"}}, {"value n_nonzero_coefs", {"kind=INT", "integer=2"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value copy_cov", {"kind=BOOL", "number=0"}}});
-    run("decomposition.dict_learning", [&]() {
-        mojolearn::decomposition::dict_learning_params p;
-        p.n_components = Value(std::int64_t{2});
-        p.alpha = Value(0.5);
-        p.max_iter = Value(std::int64_t{2});
-        p.tol = Value(0.5);
-        p.method = Value(std::string("cd"));
-        p.verbose = Value(true);
-        (void)mojolearn::decomposition::dict_learning(array_of(2, 0), array_of(2, 1), Input(), p);
-    }, {{"function decomposition.dict_learning", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", {"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", {"kind=INT", "integer=2"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value max_iter", {"kind=INT", "integer=2"}}, {"value tol", {"kind=FLOAT", "number=0.5"}}, {"value method", {"kind=TEXT", "text=cd"}}, {"value verbose", {"kind=BOOL", "number=1"}}});
-    run("decomposition.dict_learning_online", [&]() {
-        mojolearn::decomposition::dict_learning_online_params p;
-        p.n_components = Value(std::int64_t{3});
-        p.alpha = Value(0.5);
-        p.return_code = Value(false);
-        p.method = Value(std::string("cd"));
-        (void)mojolearn::decomposition::dict_learning_online(array_of(2, 0), array_of(2, 1), p);
-    }, {{"function decomposition.dict_learning_online", {}}, {"array X", {"rank=2", "shape=2x2", "sum=10"}}, {"array dict_init", {"rank=2", "shape=2x2", "sum=50"}}, {"value n_components", {"kind=INT", "integer=3"}}, {"value alpha", {"kind=FLOAT", "number=0.5"}}, {"value return_code", {"kind=BOOL", "number=0"}}, {"value method", {"kind=TEXT", "text=cd"}}});
+    run("datasets.make_blobs", [&]() {
+        mojolearn::datasets::make_blobs_params p;
+        p.n_features = Value(std::int64_t{3});
+        p.shuffle = Value(false);
+        (void)mojolearn::datasets::make_blobs(p);
+    }, {{"function datasets.make_blobs", {}}, {"value n_features", {"kind=INT", "integer=3"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
+    run("datasets.make_circles", [&]() {
+        mojolearn::datasets::make_circles_params p;
+        p.shuffle = Value(false);
+        p.noise = Value(0.5);
+        (void)mojolearn::datasets::make_circles(p);
+    }, {{"function datasets.make_circles", {}}, {"value shuffle", {"kind=BOOL", "number=0"}}, {"value noise", {"kind=FLOAT", "number=0.5"}}});
+    run("datasets.make_regression", [&]() {
+        mojolearn::datasets::make_regression_params p;
+        p.n_samples = Value(std::int64_t{2});
+        p.bias = Value(0.5);
+        p.shuffle = Value(false);
+        (void)mojolearn::datasets::make_regression(p);
+    }, {{"function datasets.make_regression", {}}, {"value n_samples", {"kind=INT", "integer=2"}}, {"value bias", {"kind=FLOAT", "number=0.5"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
+    run("datasets.make_gaussian_quantiles", [&]() {
+        mojolearn::datasets::make_gaussian_quantiles_params p;
+        p.cov = Value(0.5);
+        p.n_samples = Value(std::int64_t{2});
+        p.shuffle = Value(false);
+        (void)mojolearn::datasets::make_gaussian_quantiles(p);
+    }, {{"function datasets.make_gaussian_quantiles", {}}, {"value cov", {"kind=FLOAT", "number=0.5"}}, {"value n_samples", {"kind=INT", "integer=2"}}, {"value shuffle", {"kind=BOOL", "number=0"}}});
     run("IVFPQIndex", [&]() {
         mojolearn::IVFPQIndex::Params p;
         p.n_lists = Value(std::int64_t{2});

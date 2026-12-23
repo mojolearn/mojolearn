@@ -4,395 +4,331 @@
 -- The functions 400 .. 479 of the offered ones, each in its module's namespace.
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 import Mojolearn.Runtime
-import Mojolearn.Generated.Estimators.Part00
-import Mojolearn.Generated.Estimators.Part01
-import Mojolearn.Generated.Estimators.Part02
-import Mojolearn.Generated.Estimators.Part03
-import Mojolearn.Generated.Estimators.Part04
-import Mojolearn.Generated.Estimators.Part05
-import Mojolearn.Generated.Estimators.Part06
-import Mojolearn.Generated.Estimators.Part07
-import Mojolearn.Generated.Estimators.Part08
-import Mojolearn.Generated.Estimators.Part09
-import Mojolearn.Generated.Estimators.Part10
-import Mojolearn.Generated.Estimators.Part11
-import Mojolearn.Generated.Estimators.Part12
-import Mojolearn.Generated.Estimators.Part13
+
+namespace Mojolearn.Metrics
+
+/-- Mean pinball (quantile) loss at alpha (scikit-learn's mean_pinball_loss; alpha rounded to float32). Arrays: `yTrue` (F32), `yPred` (F32), `sampleWeight` (F32, optional). Python's `metrics.mean_pinball_loss`; returns its output (several: `Value.fields` by name: loss, losses). -/
+def meanPinballLoss (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (alpha : Arg := .unset) (multioutput : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 400 "metrics.mean_pinball_loss" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("alpha", alpha), ("multioutput", multioutput), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Mean Tweedie deviance at a power (scikit-learn's mean_tweedie_deviance; one output; power rounded to float32). Arrays: `yTrue` (F32), `yPred` (F32), `sampleWeight` (F32, optional). Python's `metrics.mean_tweedie_deviance`; returns its output. -/
+def meanTweedieDeviance (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (power : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 401 "metrics.mean_tweedie_deviance" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("power", power), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- D^2 of the Tweedie deviance, 1 - dev(y, p) / dev(y, mean y) (scikit-learn's d2_tweedie_score; one output). Arrays: `yTrue` (F32), `yPred` (F32), `sampleWeight` (F32, optional). Python's `metrics.d2_tweedie_score`; returns its output (several: `Value.fields` by name: score, warning). -/
+def d2TweedieScore (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (power : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 402 "metrics.d2_tweedie_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("power", power), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- D^2 of the pinball loss against y_true's alpha-quantile (scikit-learn's d2_pinball_score). Arrays: `yTrue` (F32), `yPred` (F32), `sampleWeight` (F32, optional). Python's `metrics.d2_pinball_score`; returns its output (several: `Value.fields` by name: score, scores, warning). -/
+def d2PinballScore (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (alpha : Arg := .unset) (multioutput : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 403 "metrics.d2_pinball_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("alpha", alpha), ("multioutput", multioutput), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Discounted cumulative gain (scikit-learn's dcg_score). Arrays: `yTrue` (F32), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.dcg_score`; returns its output. -/
+def dcgScore (yTrue : NDArray) (yScore : NDArray) (k : Arg := .unset) (logBase : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (ignoreTies : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 404 "metrics.dcg_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("k", k), ("log_base", logBase), ("ignore_ties", ignoreTies), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Normalized discounted cumulative gain (scikit-learn's ndcg_score). Arrays: `yTrue` (F32), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.ndcg_score`; returns its output. -/
+def ndcgScore (yTrue : NDArray) (yScore : NDArray) (k : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (ignoreTies : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 405 "metrics.ndcg_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("k", k), ("ignore_ties", ignoreTies), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Coverage error of a ranking of labels (scikit-learn's coverage_error). Arrays: `yTrue` (F32), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.coverage_error`; returns its output. -/
+def coverageError (yTrue : NDArray) (yScore : NDArray) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 406 "metrics.coverage_error" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Label ranking average precision (scikit-learn's label_ranking_average_precision_score). Arrays: `yTrue` (F32), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.label_ranking_average_precision_score`; returns its output. -/
+def labelRankingAveragePrecisionScore (yTrue : NDArray) (yScore : NDArray) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 407 "metrics.label_ranking_average_precision_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Label ranking loss (scikit-learn's label_ranking_loss). Arrays: `yTrue` (F32), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.label_ranking_loss`; returns its output. -/
+def labelRankingLoss (yTrue : NDArray) (yScore : NDArray) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 408 "metrics.label_ranking_loss" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Area under a curve by the trapezoid rule (scikit-learn's auc); x must be monotonic. Arrays: `x` (F64), `y` (F64). Python's `metrics.auc`; returns its output. -/
+def auc (x : NDArray) (y : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 409 "metrics.auc" (#[("x", (Option.some x)), ("y", (Option.some y))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Receiver operating characteristic curve of a binary target (scikit-learn's roc_curve): fpr, tpr, thresholds (the first +inf). Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.roc_curve`; returns its output (several: `Value.fields` by name: fpr, tpr, thresholds). -/
+def rocCurve (yTrue : NDArray) (yScore : NDArray) (posLabel : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (dropIntermediate : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 410 "metrics.roc_curve" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("drop_intermediate", dropIntermediate), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Detection error tradeoff curve of a binary target (scikit-learn's det_curve): fpr, fnr, thresholds. Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.det_curve`; returns its output (several: `Value.fields` by name: fpr, fnr, thresholds). -/
+def detCurve (yTrue : NDArray) (yScore : NDArray) (posLabel : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (dropIntermediate : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 411 "metrics.det_curve" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("drop_intermediate", dropIntermediate), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Binary ROC AUC and average precision of one score vector together, optionally with the ROC and precision-recall curves. Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.ranking_report`; returns its output (several: `Value.fields` by name: roc_auc, average_precision, roc_fpr, roc_tpr, roc_thresholds, pr_precision, pr_recall, pr_thresholds). -/
+def rankingReport (yTrue : NDArray) (yScore : NDArray) (posLabel : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (includeCurves : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 412 "metrics.ranking_report" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("include_curves", includeCurves), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Log loss (cross-entropy) of predicted probabilities (scikit-learn's log_loss for single-label targets). Arrays: `yTrue` (labels), `yProba` (F32), `sampleWeight` (F32, optional), `labels` (labels, optional). Python's `metrics.log_loss`; returns its output. -/
+def logLoss (yTrue : NDArray) (yProba : NDArray) (normalize : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 413 "metrics.log_loss" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_proba", (Option.some yProba))]) "sample_weight" sampleWeight) "labels" labels) (Runtime.given #[("normalize", normalize), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Fraction (or count) of correct labels (scikit-learn's accuracy_score). Arrays: `yTrue` (labels), `yPred` (labels), `sampleWeight` (F32, optional). Python's `metrics.accuracy_score`; returns its output. -/
+def accuracyScore (yTrue : NDArray) (yPred : NDArray) (normalize : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 414 "metrics.accuracy_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("normalize", normalize), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Confusion matrix of the true and predicted labels (scikit-learn's confusion_matrix). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.confusion_matrix`; returns its output. -/
+def confusionMatrix (yTrue : NDArray) (yPred : NDArray) (labels : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (normalize : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 415 "metrics.confusion_matrix" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("normalize", normalize), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Precision (scikit-learn's precision_score). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.precision_score`; returns its output. -/
+def precisionScore (yTrue : NDArray) (yPred : NDArray) (labels : Option NDArray := Option.none) (posLabel : Arg := .unset) (average : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (zeroDivision : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 416 "metrics.precision_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("average", average), ("zero_division", zeroDivision), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Recall (scikit-learn's recall_score). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.recall_score`; returns its output. -/
+def recallScore (yTrue : NDArray) (yPred : NDArray) (labels : Option NDArray := Option.none) (posLabel : Arg := .unset) (average : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (zeroDivision : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 417 "metrics.recall_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("average", average), ("zero_division", zeroDivision), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- F1 score (scikit-learn's f1_score). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.f1_score`; returns its output. -/
+def f1Score (yTrue : NDArray) (yPred : NDArray) (labels : Option NDArray := Option.none) (posLabel : Arg := .unset) (average : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (zeroDivision : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 418 "metrics.f1_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("average", average), ("zero_division", zeroDivision), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Area under the ROC curve (scikit-learn's roc_auc_score). Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional), `labels` (labels, optional). Python's `metrics.roc_auc_score`; returns its output. -/
+def rocAucScore (yTrue : NDArray) (yScore : NDArray) (average : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (maxFpr : Arg := .unset) (multiClass : Arg := .unset) (labels : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 419 "metrics.roc_auc_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) "labels" labels) (Runtime.given #[("average", average), ("max_fpr", maxFpr), ("multi_class", multiClass), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Precision-recall pairs over thresholds (scikit-learn's precision_recall_curve). Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.precision_recall_curve`; returns its output (several: `Value.fields` by name: precision, recall, thresholds). -/
+def precisionRecallCurve (yTrue : NDArray) (yScore : NDArray) (posLabel : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (dropIntermediate : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 420 "metrics.precision_recall_curve" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("drop_intermediate", dropIntermediate), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Rand index adjusted for chance (scikit-learn's adjusted_rand_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.adjusted_rand_score`; returns its output. -/
+def adjustedRandScore (labelsTrue : NDArray) (labelsPred : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 421 "metrics.adjusted_rand_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Completeness of a clustering (scikit-learn's completeness_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.completeness_score`; returns its output. -/
+def completenessScore (labelsTrue : NDArray) (labelsPred : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 422 "metrics.completeness_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Entropy of a labeling (cuML's cluster entropy), in nats unless base is given. Arrays: `clustering` (labels). Python's `metrics.entropy`; returns its output. -/
+def entropy (clustering : NDArray) (base : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 423 "metrics.entropy" (#[("clustering", (Option.some clustering))]) (Runtime.given #[("base", base), ("device", device)] kwargs)
+
+/-- Fowlkes-Mallows index (scikit-learn's fowlkes_mallows_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.fowlkes_mallows_score`; returns its output. -/
+def fowlkesMallowsScore (labelsTrue : NDArray) (labelsPred : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 424 "metrics.fowlkes_mallows_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Homogeneity, completeness and V-measure in one pass (scikit-learn's homogeneity_completeness_v_measure). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.homogeneity_completeness_v_measure`; returns its output (several: `Value.fields` by name: homogeneity, completeness, v_measure). -/
+def homogeneityCompletenessVMeasure (labelsTrue : NDArray) (labelsPred : NDArray) (beta : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 425 "metrics.homogeneity_completeness_v_measure" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("beta", beta), ("device", device)] kwargs)
+
+/-- Homogeneity of a clustering (scikit-learn's homogeneity_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.homogeneity_score`; returns its output. -/
+def homogeneityScore (labelsTrue : NDArray) (labelsPred : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 426 "metrics.homogeneity_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Kullback-Leibler divergence sum p (log p - log q), in float32 (cuML's kl_divergence). Arrays: `P` (F32), `Q` (F32). Python's `metrics.kl_divergence`; returns its output. -/
+def klDivergence (P : NDArray) (Q : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 427 "metrics.kl_divergence" (#[("P", (Option.some P)), ("Q", (Option.some Q))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.mutual_info_score`; returns its output. -/
+def mutualInfoScore (labelsTrue : NDArray) (labelsPred : NDArray) (contingency : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 428 "metrics.mutual_info_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("contingency", contingency), ("device", device)] kwargs)
+
+/-- Rand index (scikit-learn's rand_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.rand_score`; returns its output. -/
+def randScore (labelsTrue : NDArray) (labelsPred : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 429 "metrics.rand_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("device", device)] kwargs)
+
+/-- Silhouette coefficient of each sample (scikit-learn's silhouette_samples). Arrays: `X` (F32), `labels` (labels). Python's `metrics.silhouette_samples`; returns its output. -/
+def silhouetteSamples (X : NDArray) (labels : NDArray) (metric : Arg := .unset) (chunksize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 430 "metrics.silhouette_samples" (#[("X", (Option.some X)), ("labels", (Option.some labels))]) (Runtime.given #[("metric", metric), ("chunksize", chunksize), ("device", device)] kwargs)
+
+/-- Mean silhouette coefficient (scikit-learn's silhouette_score). Arrays: `X` (F32), `labels` (labels). Python's `metrics.silhouette_score`; returns its output. -/
+def silhouetteScore (X : NDArray) (labels : NDArray) (metric : Arg := .unset) (sampleSize : Arg := .unset) (randomState : Arg := .unset) (chunksize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 431 "metrics.silhouette_score" (#[("X", (Option.some X)), ("labels", (Option.some labels))]) (Runtime.given #[("metric", metric), ("sample_size", sampleSize), ("random_state", randomState), ("chunksize", chunksize), ("device", device)] kwargs)
+
+/-- V-measure of a clustering (scikit-learn's v_measure_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.v_measure_score`; returns its output. -/
+def vMeasureScore (labelsTrue : NDArray) (labelsPred : NDArray) (beta : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 432 "metrics.v_measure_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("beta", beta), ("device", device)] kwargs)
+
+/-- Balanced accuracy (scikit-learn's balanced_accuracy_score). Arrays: `yTrue` (labels), `yPred` (labels), `sampleWeight` (F32, optional). Python's `metrics.balanced_accuracy_score`; returns its output. -/
+def balancedAccuracyScore (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (adjusted : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 433 "metrics.balanced_accuracy_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("adjusted", adjusted), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Positive and negative likelihood ratios of a binary target (scikit-learn's class_likelihood_ratios). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.class_likelihood_ratios`; returns its output (several: `Value.fields` by name: positive_likelihood_ratio, negative_likelihood_ratio). -/
+def classLikelihoodRatios (yTrue : NDArray) (yPred : NDArray) (labels : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (replaceUndefinedBy : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 434 "metrics.class_likelihood_ratios" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("replace_undefined_by", replaceUndefinedBy), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `targetNames` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.classification_report`; returns its output. -/
+def classificationReport (yTrue : NDArray) (yPred : NDArray) (labels : Option NDArray := Option.none) (targetNames : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (digits : Arg := .unset) (outputDict : Arg := .unset) (zeroDivision : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 435 "metrics.classification_report" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "target_names" targetNames) "sample_weight" sampleWeight) (Runtime.given #[("digits", digits), ("output_dict", outputDict), ("zero_division", zeroDivision), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Cohen's kappa of two annotators (scikit-learn's cohen_kappa_score). Arrays: `y1` (labels), `y2` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.cohen_kappa_score`; returns its output. -/
+def cohenKappaScore (y1 : NDArray) (y2 : NDArray) (labels : Option NDArray := Option.none) (weights : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (replaceUndefinedBy : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 436 "metrics.cohen_kappa_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y1", (Option.some y1)), ("y2", (Option.some y2))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("weights", weights), ("replace_undefined_by", replaceUndefinedBy), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- F-beta score (scikit-learn's fbeta_score). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.fbeta_score`; returns its output. -/
+def fbetaScore (yTrue : NDArray) (yPred : NDArray) (beta : Arg) (labels : Option NDArray := Option.none) (posLabel : Arg := .unset) (average : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (zeroDivision : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 437 "metrics.fbeta_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("beta", beta), ("pos_label", posLabel), ("average", average), ("zero_division", zeroDivision), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Fraction of wrong labels (scikit-learn's hamming_loss). Arrays: `yTrue` (labels), `yPred` (labels), `sampleWeight` (F32, optional). Python's `metrics.hamming_loss`; returns its output. -/
+def hammingLoss (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 438 "metrics.hamming_loss" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Jaccard similarity coefficient (scikit-learn's jaccard_score). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.jaccard_score`; returns its output. -/
+def jaccardScore (yTrue : NDArray) (yPred : NDArray) (labels : Option NDArray := Option.none) (posLabel : Arg := .unset) (average : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (zeroDivision : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 439 "metrics.jaccard_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("average", average), ("zero_division", zeroDivision), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Matthews correlation coefficient (scikit-learn's matthews_corrcoef). Arrays: `yTrue` (labels), `yPred` (labels), `sampleWeight` (F32, optional). Python's `metrics.matthews_corrcoef`; returns its output. -/
+def matthewsCorrcoef (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 440 "metrics.matthews_corrcoef" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Per-label one-vs-rest 2 x 2 confusion matrices (scikit-learn's multilabel_confusion_matrix, 1-D targets). Arrays: `yTrue` (labels), `yPred` (labels), `sampleWeight` (F32, optional), `labels` (labels, optional). Python's `metrics.multilabel_confusion_matrix`; returns its output. -/
+def multilabelConfusionMatrix (yTrue : NDArray) (yPred : NDArray) (sampleWeight : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (samplewise : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 441 "metrics.multilabel_confusion_matrix" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) "labels" labels) (Runtime.given #[("samplewise", samplewise), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support). Arrays: `yTrue` (labels), `yPred` (labels), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.precision_recall_fscore_support`; returns its output (several: `Value.fields` by name: precision, recall, fbeta_score, support). -/
+def precisionRecallFscoreSupport (yTrue : NDArray) (yPred : NDArray) (beta : Arg := .unset) (labels : Option NDArray := Option.none) (posLabel : Arg := .unset) (average : Arg := .unset) (warnFor : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (zeroDivision : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 442 "metrics.precision_recall_fscore_support" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("beta", beta), ("pos_label", posLabel), ("average", average), ("warn_for", warnFor), ("zero_division", zeroDivision), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Fraction (or count) of misclassifications (scikit-learn's zero_one_loss). Arrays: `yTrue` (labels), `yPred` (labels), `sampleWeight` (F32, optional). Python's `metrics.zero_one_loss`; returns its output. -/
+def zeroOneLoss (yTrue : NDArray) (yPred : NDArray) (normalize : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 443 "metrics.zero_one_loss" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_pred", (Option.some yPred))]) "sample_weight" sampleWeight) (Runtime.given #[("normalize", normalize), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Average precision from prediction scores (scikit-learn's average_precision_score). Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.average_precision_score`; returns its output. -/
+def averagePrecisionScore (yTrue : NDArray) (yScore : NDArray) (average : Arg := .unset) (posLabel : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 444 "metrics.average_precision_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("average", average), ("pos_label", posLabel), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Fraction of samples whose true label is among the k best scores (scikit-learn's top_k_accuracy_score). Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional), `labels` (labels, optional). Python's `metrics.top_k_accuracy_score`; returns its output. -/
+def topKAccuracyScore (yTrue : NDArray) (yScore : NDArray) (k : Arg := .unset) (normalize : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 445 "metrics.top_k_accuracy_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) "labels" labels) (Runtime.given #[("k", k), ("normalize", normalize), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Brier score of probabilistic predictions (scikit-learn's brier_score_loss). Arrays: `yTrue` (labels), `yProba` (F32), `sampleWeight` (F32, optional), `labels` (labels, optional). Python's `metrics.brier_score_loss`; returns its output. -/
+def brierScoreLoss (yTrue : NDArray) (yProba : NDArray) (sampleWeight : Option NDArray := Option.none) (posLabel : Arg := .unset) (labels : Option NDArray := Option.none) (scaleByHalf : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 446 "metrics.brier_score_loss" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_proba", (Option.some yProba))]) "sample_weight" sampleWeight) "labels" labels) (Runtime.given #[("pos_label", posLabel), ("scale_by_half", scaleByHalf), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- D^2 of the Brier score (scikit-learn's d2_brier_score). Arrays: `yTrue` (labels), `yProba` (F32), `sampleWeight` (F32, optional), `labels` (labels, optional). Python's `metrics.d2_brier_score`; returns its output. -/
+def d2BrierScore (yTrue : NDArray) (yProba : NDArray) (sampleWeight : Option NDArray := Option.none) (posLabel : Arg := .unset) (labels : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 447 "metrics.d2_brier_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_proba", (Option.some yProba))]) "sample_weight" sampleWeight) "labels" labels) (Runtime.given #[("pos_label", posLabel), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- D^2 of the log loss (scikit-learn's d2_log_loss_score). Arrays: `yTrue` (labels), `yProba` (F32, optional), `sampleWeight` (F32, optional), `labels` (labels, optional). Python's `metrics.d2_log_loss_score`; returns its output. -/
+def d2LogLossScore (yTrue : NDArray) (yProba : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (labels : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 448 "metrics.d2_log_loss_score" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue))]) "y_proba" yProba) "sample_weight" sampleWeight) "labels" labels) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Average hinge loss of decision values (scikit-learn's hinge_loss). Arrays: `yTrue` (labels), `predDecision` (F32), `labels` (labels, optional), `sampleWeight` (F32, optional). Python's `metrics.hinge_loss`; returns its output. -/
+def hingeLoss (yTrue : NDArray) (predDecision : NDArray) (labels : Option NDArray := Option.none) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 449 "metrics.hinge_loss" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("pred_decision", (Option.some predDecision))]) "labels" labels) "sample_weight" sampleWeight) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Mutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.adjusted_mutual_info_score`; returns its output. -/
+def adjustedMutualInfoScore (labelsTrue : NDArray) (labelsPred : NDArray) (averageMethod : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 450 "metrics.adjusted_mutual_info_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("average_method", averageMethod), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Calinski-Harabasz index of a clustering (scikit-learn's calinski_harabasz_score). Arrays: `X` (F32), `labels` (labels). Python's `metrics.calinski_harabasz_score`; returns its output. -/
+def calinskiHarabaszScore (X : NDArray) (labels : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 451 "metrics.calinski_harabasz_score" (#[("X", (Option.some X)), ("labels", (Option.some labels))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Contingency matrix of two labelings (scikit-learn's contingency_matrix, dense). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.contingency_matrix`; returns its output. -/
+def contingencyMatrix (labelsTrue : NDArray) (labelsPred : NDArray) (eps : Arg := .unset) (sparse : Arg := .unset) (dtype : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 452 "metrics.contingency_matrix" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("eps", eps), ("sparse", sparse), ("dtype", dtype), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Davies-Bouldin index of a clustering (scikit-learn's davies_bouldin_score). Arrays: `X` (F32), `labels` (labels). Python's `metrics.davies_bouldin_score`; returns its output. -/
+def daviesBouldinScore (X : NDArray) (labels : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 453 "metrics.davies_bouldin_score" (#[("X", (Option.some X)), ("labels", (Option.some labels))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Normalized mutual information (scikit-learn's normalized_mutual_info_score). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.normalized_mutual_info_score`; returns its output. -/
+def normalizedMutualInfoScore (labelsTrue : NDArray) (labelsPred : NDArray) (averageMethod : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 454 "metrics.normalized_mutual_info_score" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("average_method", averageMethod), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Pair confusion matrix of two clusterings (scikit-learn's pair_confusion_matrix). Arrays: `labelsTrue` (labels), `labelsPred` (labels). Python's `metrics.pair_confusion_matrix`; returns its output. -/
+def pairConfusionMatrix (labelsTrue : NDArray) (labelsPred : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 455 "metrics.pair_confusion_matrix" (#[("labels_true", (Option.some labelsTrue)), ("labels_pred", (Option.some labelsPred))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- The sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics). Python's `metrics.get_scorer_names`; returns its output. -/
+def getScorerNames (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 456 "metrics.get_scorer_names" (#[]) kwargs
+
+/-- The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None. Python's `metrics.get_scorer`; returns its output. -/
+def getScorer (scoring : Arg) (kwargs : Kwargs := #[]) : IO Value :=
+  (Runtime.functionStates (#[] : Array String) (#[("scorer", 57, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 457 "metrics.get_scorer" (#[]) (Runtime.given #[("scoring", scoring)] kwargs))
+
+/-- The scorer for an estimator and a scoring argument (scikit-learn's check_scoring): a scorer name (one of get_scorer_names()) or a make_scorer specification gives get_scorer's scorer; None gives the estimator's own score (None, as get_scorer answers it) when the estimator's class has a score method, None again with allow_none=True, and a TypeError otherwise. Several scorers (a list of names) are given to cross_validate or a search's scoring directly. A Python callable is never called. Python's `metrics.check_scoring`; returns its output. -/
+def checkScoring (estimator : Arg := .unset) (scoring : Arg := .unset) (allowNone : Arg := .unset) (raiseExc : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  (Runtime.functionStates (#[] : Array String) (#[("scorer", 57, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 458 "metrics.check_scoring" (#[]) (Runtime.given #[("estimator", estimator), ("scoring", scoring), ("allow_none", allowNone), ("raise_exc", raiseExc)] kwargs))
+
+/-- Binary confusion matrix terms at every classification threshold (scikit-learn's confusion_matrix_at_thresholds): tns, fps, fns and tps, the counts (weighted with sample_weight) of the samples whose score is below (tns, fns) or at or above (fps, tps) each threshold, and the thresholds, the distinct scores in decreasing order. The counts are the ones roc_curve folds. Example: confusion_matrix_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8]) gives tns [2, 1, 1, 0], fps [0, 1, 1, 2], fns [1, 1, 0, 0], tps [1, 1, 2, 2]. Scores are read as float32 and the thresholds are those float32 values widened to float64; weighted counts are float32 sums. Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.confusion_matrix_at_thresholds`; returns its output (several: `Value.fields` by name: tns, fps, fns, tps, thresholds). -/
+def confusionMatrixAtThresholds (yTrue : NDArray) (yScore : NDArray) (posLabel : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 459 "metrics.confusion_matrix_at_thresholds" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("pos_label", posLabel), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- A binary metric at every classification threshold (scikit-learn's metric_at_thresholds): for each distinct score, in decreasing order, the metric of y_true against the predictions y_score >= threshold (1, else 0). metric_func is the NAME of one of this library's metrics: 'accuracy_score', 'balanced_accuracy_score', 'cohen_kappa_score', 'f1_score', 'fbeta_score', 'hamming_loss', 'jaccard_score', 'matthews_corrcoef', 'precision_score', 'recall_score' or 'zero_one_loss', or that function of this library itself (taken by its name); any other callable is refused, never called. metric_params holds the metric's numeric keyword arguments: 'normalize' (accuracy_score, zero_one_loss), 'adjusted' (balanced_accuracy_score), 'beta' (fbeta_score, required), 'zero_division' (0.0, 1.0 or nan) and 'pos_label' (0 or 1, the class scored; default 1) for precision_score, recall_score, f1_score, fbeta_score and jaccard_score. y_true takes values in {0, 1}, the classes of the thresholded predictions: a str y_true is refused in scikit-learn's words ('Mix of label input types'), as are other labels for the binary-average metrics ('Target is multiclass'); the other metrics, which scikit-learn computes as multiclass metrics for other labels, refuse them here too. Example: metric_at_thresholds([0, 0, 1, 1], [0.1, 0.4, 0.35, 0.8], 'accuracy_score') gives metric_values [0.75, 0.5, 0.75, 0.5] and thresholds [0.8, 0.4, 0.35, 0.1]. Scores are read as float32; every value is computed from the confusion counts at its threshold in float64. Arrays: `yTrue` (labels), `yScore` (F32), `sampleWeight` (F32, optional). Python's `metrics.metric_at_thresholds`; returns its output (several: `Value.fields` by name: metric_values, thresholds). -/
+def metricAtThresholds (yTrue : NDArray) (yScore : NDArray) (metricFunc : Arg) (sampleWeight : Option NDArray := Option.none) (metricParams : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 460 "metrics.metric_at_thresholds" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue)), ("y_score", (Option.some yScore))]) "sample_weight" sampleWeight) (Runtime.given #[("metric_func", metricFunc), ("metric_params", metricParams), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- The similarity of two sets of biclusters (scikit-learn's consensus_score): the Jaccard coefficient of every pair of biclusters, the best one-to-one matching of the two sets (SciPy's linear_sum_assignment of 1 - similarity), then the sum of the matched similarities divided by the size of the larger set. a and b are each a tuple (rows, columns) of indicator arrays, of shapes (n_biclusters, n_rows) and (n_biclusters, n_columns). Example: consensus_score(([[True, False], [False, True]], [[False, True], [True, False]]), ([[False, True], [True, False]], [[True, False], [False, True]])) is 1.0. Indicators are read as float32 (a bool as 0 or 1); a similarity is computed in float64. Arrays: `a` (a list of arrays, F32/BOOL), `b` (a list of arrays, F32/BOOL). Python's `metrics.consensus_score`; returns its output. -/
+def consensusScore (a : Array NDArray) (b : Array NDArray) (similarity : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 461 "metrics.consensus_score" (#[] ++ a.map (fun a => ("a", Option.some a)) ++ b.map (fun a => ("b", Option.some a))) (Runtime.given #[("similarity", similarity), ("numeric_mode", numericMode), ("device", device)] kwargs)
+
+/-- Compute the distance matrix from a vector array X and optional Y (scikit-learn's pairwise_distances): the (n_samples_X, n_samples_Y) float32 matrix of the distance between each row of X and each row of Y, or of X with itself when Y is None (then symmetric with a zero diagonal, as scikit-learn computes squareform(pdist(X)) for SciPy's metrics). metric: scikit-learn's own 'cityblock', 'cosine', 'euclidean', 'haversine', 'l1', 'l2', 'manhattan', 'nan_euclidean', the SciPy metrics 'braycurtis', 'canberra', 'chebyshev', 'correlation', 'dice', 'hamming', 'jaccard', 'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao', 'seuclidean', 'sokalsneath', 'sqeuclidean', 'yule', or 'precomputed' (X is a distance matrix, returned after checking it is non-negative). Keyword arguments are the metric's: p (minkowski), w (weights), V (seuclidean; by default the variance of X's columns, ddof 1, and required when Y is given) and VI (mahalanobis; by default the inverse covariance of X, required when Y is given). cosine gives a zero row distance 1 (scikit-learn's), the SciPy metrics their own undefined values (NaN). Example: pairwise_distances([[2, 3], [3, 5], [5, 8]], [[1, 0], [2, 1]], metric='manhattan') is [[4, 2], [7, 5], [12, 10]]. Arrays: `X` (F32/BOOL), `Y` (F32/BOOL, optional), `w` (F32, optional), `V` (F32, optional), `VI` (F32, optional). Python's `metrics.pairwise_distances`; returns its output. -/
+def pairwiseDistances (X : NDArray) (Y : Option NDArray := Option.none) (metric : Arg := .unset) (nJobs : Arg := .unset) (ensureAllFinite : Arg := .unset) (p : Arg := .unset) (w : Option NDArray := Option.none) (V : Option NDArray := Option.none) (VI : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 462 "metrics.pairwise_distances" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) "w" w) "V" V) "VI" VI) (Runtime.given #[("metric", metric), ("n_jobs", nJobs), ("ensure_all_finite", ensureAllFinite), ("p", p), ("device", device)] kwargs)
+
+/-- Compute the distance matrix between each pair from a feature array X and Y (scikit-learn's euclidean_distances): the euclidean distance of every row of X to every row of Y (X with itself when Y is None, the diagonal exactly 0), or its square with squared=True. The distances are computed by difference over the features, so X_norm_squared and Y_norm_squared (the precomputed squared norms scikit-learn's expanded form may reuse) are accepted and do not change the result. Example: euclidean_distances([[0, 1], [1, 1]], [[0, 0]]) is [[1.0], [1.4142135]]. Arrays: `X` (F32), `Y` (F32, optional), `YNormSquared` (F32, optional), `XNormSquared` (F32, optional). Python's `metrics.euclidean_distances`; returns its output. -/
+def euclideanDistances (X : NDArray) (Y : Option NDArray := Option.none) (YNormSquared : Option NDArray := Option.none) (squared : Arg := .unset) (XNormSquared : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 463 "metrics.euclidean_distances" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) "Y_norm_squared" YNormSquared) "X_norm_squared" XNormSquared) (Runtime.given #[("squared", squared), ("device", device)] kwargs)
+
+/-- Calculate the euclidean distances in the presence of missing values (scikit-learn's nan_euclidean_distances): for each pair of rows the squared differences over the coordinates present in both, divided by the number present and multiplied by the number of features, then the root (unless squared=True); NaN where the rows share no present coordinate, and X with itself (Y None) has an exactly zero diagonal. missing_values is the value that marks a missing entry (NaN by default). copy is accepted; X is never changed. Example: nan_euclidean_distances([[0, 1], [1, nan]], [[0, 0]]) is [[1.0], [1.4142135]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.nan_euclidean_distances`; returns its output. -/
+def nanEuclideanDistances (X : NDArray) (Y : Option NDArray := Option.none) (squared : Arg := .unset) (missingValues : Arg := .unset) (copy : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 464 "metrics.nan_euclidean_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("squared", squared), ("missing_values", missingValues), ("copy", copy), ("device", device)] kwargs)
+
+/-- Compute minimum distances between one point and a set of points (scikit-learn's pairwise_distances_argmin): for each row of X (axis=1) the index of the row of Y nearest to it under metric (with axis=0, for each row of Y the nearest row of X), int64, the lowest index on a tie (numpy's argmin). metric is any of pairwise_distances' names but 'precomputed'; metric_kwargs is a dict of the metric's numbers (Minkowski's {'p': 3}); the metric's arrays w, V and VI are passed as keyword arguments (pairwise_distances_argmin(X, Y, metric='seuclidean', V=v)). The distances are pairwise_distances', a block of rows at a time (the blocks scikit-learn's working memory sizes). Example: pairwise_distances_argmin([[0, 0], [5, 5]], [[4, 4], [1, 0]]) is [1, 0]. Arrays: `X` (F32/BOOL), `Y` (F32/BOOL), `w` (F32, optional), `V` (F32, optional), `VI` (F32, optional). Python's `metrics.pairwise_distances_argmin`; returns its output. -/
+def pairwiseDistancesArgmin (X : NDArray) (Y : NDArray) (axis : Arg := .unset) (metric : Arg := .unset) (metricKwargs : Arg := .unset) (w : Option NDArray := Option.none) (V : Option NDArray := Option.none) (VI : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 465 "metrics.pairwise_distances_argmin" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("Y", (Option.some Y))]) "w" w) "V" V) "VI" VI) (Runtime.given #[("axis", axis), ("metric", metric), ("metric_kwargs", metricKwargs), ("device", device)] kwargs)
+
+/-- Compute minimum distances between one point and a set of points (scikit-learn's pairwise_distances_argmin_min): pairwise_distances_argmin's indices and the distance to each nearest row, (argmin int64, distances float32). Example: pairwise_distances_argmin_min([[0, 0], [5, 5]], [[4, 4], [1, 0]]) is ([1, 0], [1.0, 1.4142135]). Arrays: `X` (F32/BOOL), `Y` (F32/BOOL), `w` (F32, optional), `V` (F32, optional), `VI` (F32, optional). Python's `metrics.pairwise_distances_argmin_min`; returns its output (several: `Value.fields` by name: argmin, distances). -/
+def pairwiseDistancesArgminMin (X : NDArray) (Y : NDArray) (axis : Arg := .unset) (metric : Arg := .unset) (metricKwargs : Arg := .unset) (w : Option NDArray := Option.none) (V : Option NDArray := Option.none) (VI : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 466 "metrics.pairwise_distances_argmin_min" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("Y", (Option.some Y))]) "w" w) "V" V) "VI" VI) (Runtime.given #[("axis", axis), ("metric", metric), ("metric_kwargs", metricKwargs), ("device", device)] kwargs)
+
+/-- Generate a distance matrix chunk by chunk (scikit-learn's pairwise_distances_chunked): the rows of pairwise_distances(X, Y, metric, **kwds) in consecutive blocks D_chunk, each at most working_memory MiB (scikit-learn's default 1024) of float64-sized rows and at least one row, in row order, all returned at once, so the whole matrix must fit in working_memory (a larger one is refused: pass a larger working_memory, or call pairwise_distances on row slices of X). Y None is X itself (each block X rows against all of X). reduce_func, a Python callable in scikit-learn, is not taken: reduce each block yourself (pairwise_distances_argmin gives the nearest rows directly). Keyword arguments are pairwise_distances' (p, w, V, VI). Arrays: `X` (F32/BOOL), `Y` (F32/BOOL, optional), `w` (F32, optional), `V` (F32, optional), `VI` (F32, optional). Python's `metrics.pairwise_distances_chunked`; returns its output. -/
+def pairwiseDistancesChunked (X : NDArray) (Y : Option NDArray := Option.none) (reduceFunc : Arg := .unset) (metric : Arg := .unset) (nJobs : Arg := .unset) (workingMemory : Arg := .unset) (p : Arg := .unset) (w : Option NDArray := Option.none) (V : Option NDArray := Option.none) (VI : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 467 "metrics.pairwise_distances_chunked" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) "w" w) "V" V) "VI" VI) (Runtime.given #[("reduce_func", reduceFunc), ("metric", metric), ("n_jobs", nJobs), ("working_memory", workingMemory), ("p", p), ("device", device)] kwargs)
+
+/-- Compute the kernel between arrays X and optional array Y (scikit-learn's pairwise_kernels): the (n_samples_X, n_samples_Y) float32 kernel matrix of every row of X with every row of Y, or of X with itself when Y is None (then symmetric). metric: 'linear', 'polynomial' (or 'poly'), 'sigmoid', 'rbf', 'laplacian', 'cosine', 'chi2', 'additive_chi2' (the kernels of linear_kernel, polynomial_kernel, sigmoid_kernel, rbf_kernel, laplacian_kernel, cosine_similarity, chi2_kernel and additive_chi2_kernel, the same values), or 'precomputed' (X is a kernel matrix, returned as it is after checking that its columns are the rows of Y, or that it is square when Y is None). Keyword arguments are the kernel's: gamma (None: 1 / n_features; 1 for chi2), degree (3), coef0 (1); one the kernel does not take is refused unless filter_params=True drops it. Example: pairwise_kernels([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], metric='linear') is [[0, 0], [1, 2]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise_kernels`; returns its output. -/
+def pairwiseKernels (X : NDArray) (Y : Option NDArray := Option.none) (metric : Arg := .unset) (filterParams : Arg := .unset) (nJobs : Arg := .unset) (gamma : Arg := .unset) (degree : Arg := .unset) (coef0 : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 468 "metrics.pairwise_kernels" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("metric", metric), ("filter_params", filterParams), ("n_jobs", nJobs), ("gamma", gamma), ("degree", degree), ("coef0", coef0), ("device", device)] kwargs)
+
+end Mojolearn.Metrics
 
 namespace Mojolearn.Metrics.Pairwise
 
-/-- Compute the paired cosine distances between X and Y (scikit-learn's paired_cosine_distances): 0.5 ||X[i] / ||X[i]|| - Y[i] / ||Y[i]|| ||^2 for every row i (equal to 1 minus their cosine similarity when neither row is zero; a zero row is left as it is, as scikit-learn's normalize leaves it). Example: paired_cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [0.5, 0.18350342]. Arrays: `X` (F32), `Y` (F32). Python's `metrics.pairwise.paired_cosine_distances`; returns its output. -/
-def pairedCosineDistances (X : NDArray) (Y : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 400 "metrics.pairwise.paired_cosine_distances" (#[("X", (Option.some X)), ("Y", (Option.some Y))]) (Runtime.given #[("device", device)] kwargs)
+/-- Compute the L1 distances between the vectors in X and Y (scikit-learn's manhattan_distances): the sum of absolute differences of every row of X and every row of Y (X with itself when Y is None). Example: manhattan_distances([[1, 2], [3, 4]], [[1, 2], [0, 3]]) is [[0, 2], [4, 4]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.manhattan_distances`; returns its output. -/
+def manhattanDistances (X : NDArray) (Y : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 469 "metrics.pairwise.manhattan_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("device", device)] kwargs)
+
+/-- Compute cosine distance between samples in X and Y (scikit-learn's cosine_distances): 1 minus the cosine similarity of every row of X and every row of Y, clipped to [0, 2]; a zero row has similarity 0 (distance 1), and X with itself (Y None) has an exactly zero diagonal. Example: cosine_distances([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[1, 1], [0.42264974, 0.18350339]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.cosine_distances`; returns its output. -/
+def cosineDistances (X : NDArray) (Y : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 470 "metrics.pairwise.cosine_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("device", device)] kwargs)
+
+/-- Compute the Haversine distance between samples in X and Y (scikit-learn's haversine_distances): the great-circle distance on the unit sphere, 2 arcsin(sqrt(sin^2((lat2 - lat1) / 2) + cos(lat1) cos(lat2) sin^2((lon2 - lon1) / 2))), the first feature the latitude and the second the longitude, both in radians; multiply by the radius (6371 km for the Earth) for a length. X and Y have exactly two columns. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.haversine_distances`; returns its output. -/
+def haversineDistances (X : NDArray) (Y : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 471 "metrics.pairwise.haversine_distances" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("device", device)] kwargs)
+
+/-- Compute the linear kernel between X and Y (scikit-learn's linear_kernel): the Gram matrix X @ Y.T, each inner product one chain over the features in ascending order (X with itself when Y is None). dense_output is accepted (it matters only for sparse input). Example: linear_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0, 0], [1, 2]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.linear_kernel`; returns its output. -/
+def linearKernel (X : NDArray) (Y : Option NDArray := Option.none) (denseOutput : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 472 "metrics.pairwise.linear_kernel" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("dense_output", denseOutput), ("device", device)] kwargs)
+
+/-- Compute the polynomial kernel between X and Y (scikit-learn's polynomial_kernel): K(x, y) = (gamma <x, y> + coef0) ^ degree for every row of X and every row of Y (X with itself when Y is None). gamma None is 1 / n_features. degree is any real >= 1: a whole degree up to 32 is a repeated product, any other the power function (a negative base then gives NaN unless the degree is whole, as NumPy's power). Example: polynomial_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]], degree=2) is [[1, 1], [1.7777778, 2.7777777]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.polynomial_kernel`; returns its output. -/
+def polynomialKernel (X : NDArray) (Y : Option NDArray := Option.none) (degree : Arg := .unset) (gamma : Arg := .unset) (coef0 : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 473 "metrics.pairwise.polynomial_kernel" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("degree", degree), ("gamma", gamma), ("coef0", coef0), ("device", device)] kwargs)
+
+/-- Compute the sigmoid kernel between X and Y (scikit-learn's sigmoid_kernel): K(x, y) = tanh(gamma <x, y> + coef0) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. Example: sigmoid_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7615942, 0.7615942], [0.8700617, 0.9311096]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.sigmoid_kernel`; returns its output. -/
+def sigmoidKernel (X : NDArray) (Y : Option NDArray := Option.none) (gamma : Arg := .unset) (coef0 : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 474 "metrics.pairwise.sigmoid_kernel" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("gamma", gamma), ("coef0", coef0), ("device", device)] kwargs)
+
+/-- Compute the rbf (gaussian) kernel between X and Y (scikit-learn's rbf_kernel): K(x, y) = exp(-gamma ||x - y||^2) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features. The squared distance is computed by difference (no cancellation), so K(x, x) is exactly 1. Example: rbf_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7165313, 0.5134171], [0.5134171, 0.7165313]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.rbf_kernel`; returns its output. -/
+def rbfKernel (X : NDArray) (Y : Option NDArray := Option.none) (gamma : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 475 "metrics.pairwise.rbf_kernel" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("gamma", gamma), ("device", device)] kwargs)
+
+/-- Compute the laplacian kernel between X and Y (scikit-learn's laplacian_kernel): K(x, y) = exp(-gamma ||x - y||_1) for every row of X and every row of Y (X with itself when Y is None); gamma None is 1 / n_features, otherwise strictly positive. Example: laplacian_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.7165313, 0.5134171], [0.5134171, 0.7165313]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.laplacian_kernel`; returns its output. -/
+def laplacianKernel (X : NDArray) (Y : Option NDArray := Option.none) (gamma : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 476 "metrics.pairwise.laplacian_kernel" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("gamma", gamma), ("device", device)] kwargs)
+
+/-- Compute cosine similarity between samples in X and Y (scikit-learn's cosine_similarity): <x, y> / (||x|| ||y||) for every row of X and every row of Y (X with itself when Y is None); a zero row has similarity 0 (scikit-learn's normalize leaves it zero). The inner product and both squared norms are folded over the features in ascending order and divided once, the same arithmetic as cosine_distances. dense_output is accepted (it matters only for sparse input). Example: cosine_similarity([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0, 0], [0.57735026, 0.81649655]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.cosine_similarity`; returns its output. -/
+def cosineSimilarity (X : NDArray) (Y : Option NDArray := Option.none) (denseOutput : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 477 "metrics.pairwise.cosine_similarity" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("dense_output", denseOutput), ("device", device)] kwargs)
+
+/-- Compute the additive chi-squared kernel between observations in X and Y (scikit-learn's additive_chi2_kernel): k(x, y) = -sum (x - y)^2 / (x + y) over the features where x + y is not zero, for every row of X and every row of Y (X with itself when Y is None). X and Y must be non-negative (histograms, most often). Example: additive_chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[-1, -2], [-2, -1]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.additive_chi2_kernel`; returns its output. -/
+def additiveChi2Kernel (X : NDArray) (Y : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 478 "metrics.pairwise.additive_chi2_kernel" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("device", device)] kwargs)
+
+/-- Compute the exponential chi-squared kernel between X and Y (scikit-learn's chi2_kernel): k(x, y) = exp(-gamma sum (x - y)^2 / (x + y)) over the features where x + y is not zero, for every row of X and every row of Y (X with itself when Y is None). X and Y must be non-negative; gamma is strictly positive (1 by default). Example: chi2_kernel([[0, 0, 0], [1, 1, 1]], [[1, 0, 0], [1, 1, 0]]) is [[0.36787945, 0.13533528], [0.13533528, 0.36787945]]. Arrays: `X` (F32), `Y` (F32, optional). Python's `metrics.pairwise.chi2_kernel`; returns its output. -/
+def chi2Kernel (X : NDArray) (Y : Option NDArray := Option.none) (gamma : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.function 479 "metrics.pairwise.chi2_kernel" (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "Y" Y) (Runtime.given #[("gamma", gamma), ("device", device)] kwargs)
 
 end Mojolearn.Metrics.Pairwise
-
-namespace Mojolearn.ModelSelection
-
-/-- Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor. Arrays: `X` (F32/F64/I32/I64), `y` (F32/F64/I32/I64), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.split_descriptor`; returns its output (several: `Value.fields` by name: schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256). -/
-def splitDescriptor (X : NDArray) (y : NDArray) (estimator : Arg := .unset) (cv : Arg := .unset) (groups : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 401 "model_selection.split_descriptor" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("cv", cv), ("device", device)] kwargs)
-
-/-- The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise. Arrays: `y` (labels). Python's `model_selection.default_folds`; returns its output (several: `Value.fields` by name: train, test). -/
-def defaultFolds (y : NDArray) (nSplits : Arg := .unset) (classifier : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 402 "model_selection.default_folds" (#[("y", (Option.some y))]) (Runtime.given #[("n_splits", nSplits), ("classifier", classifier), ("device", device)] kwargs)
-
-/-- Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is. Arrays: `y` (F32/F64/I32/I64/labels, optional). Python's `model_selection.check_cv`; returns its output. -/
-def checkCv (cv : Arg := .unset) (y : Option NDArray := Option.none) (classifier : Arg := .unset) (shuffle : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#[] : Array String) (#[("cv", 57, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 403 "model_selection.check_cv" (Runtime.pushOptionalArray (#[]) "y" y) (Runtime.given #[("cv", cv), ("classifier", classifier), ("shuffle", shuffle), ("random_state", randomState), ("device", device)] kwargs))
-
-/-- Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train. Arrays: `arrays` (a list of arrays, F32/F64/I32/I64), `stratify` (F32/F64/I32/I64/labels, optional). Python's `model_selection.train_test_split`; returns its output (several: `Value.fields` by name: train, test). -/
-def trainTestSplit (arrays : Array NDArray) (testSize : Arg := .unset) (trainSize : Arg := .unset) (randomState : Arg := .unset) (shuffle : Arg := .unset) (stratify : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 404 "model_selection.train_test_split" (Runtime.pushOptionalArray (#[]) "stratify" stratify ++ arrays.map (fun a => ("arrays", Option.some a))) (Runtime.given #[("test_size", testSize), ("train_size", trainSize), ("random_state", randomState), ("shuffle", shuffle), ("device", device)] kwargs)
-
-/-- Score a fitted estimator with a scorer, as calling a scikit-learn scorer does (scorer(estimator, X, y, sample_weight=None)): the scorer's response method on X, its metric against y, negated for a loss. Arrays: `X` (F32), `y` (F32), `sampleWeight` (F32, optional). Python's `model_selection.scorer_call`; returns its output. -/
-def scorerCall (scoring : Arg) (estimator : Arg) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 405 "model_selection.scorer_call" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "sample_weight" sampleWeight) (Runtime.given #[("scoring", scoring), ("estimator", estimator), ("device", device)] kwargs)
-
-/-- Evaluate an estimator by cross-validation and return one score per fold. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.cross_val_score`; returns its output. -/
-def crossValScore (estimator : Arg) (X : NDArray) (y : NDArray) (groups : Option NDArray := Option.none) (scoring : Arg := .unset) (cv : Arg := .unset) (nJobs : Arg := .unset) (verbose : Arg := .unset) (params : Arg := .unset) (preDispatch : Arg := .unset) (errorScore : Arg := .unset) (device : Arg := .unset) (devices : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 406 "model_selection.cross_val_score" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("scoring", scoring), ("cv", cv), ("n_jobs", nJobs), ("verbose", verbose), ("params", params), ("pre_dispatch", preDispatch), ("error_score", errorScore), ("device", device), ("devices", devices)] kwargs)
-
-/-- Evaluate one or more scores by cross-validation, with fit and score times. Arrays: `X` (F32), `y` (labels, optional), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.cross_validate`; returns its output (several: `Value.fields` by name: fit_time, score_time, test_score, train_score, estimator, indices_train, indices_test). -/
-def crossValidate (estimator : Arg) (X : NDArray) (y : Option NDArray := Option.none) (groups : Option NDArray := Option.none) (scoring : Arg := .unset) (cv : Arg := .unset) (nJobs : Arg := .unset) (verbose : Arg := .unset) (params : Arg := .unset) (preDispatch : Arg := .unset) (returnTrainScore : Arg := .unset) (returnEstimator : Arg := .unset) (returnIndices : Arg := .unset) (errorScore : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#["estimator"] : Array String) (#[] : Array (String × Int64 × String)) #[] =<< Runtime.function 407 "model_selection.cross_validate" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "y" y) "groups" groups) (Runtime.given #[("estimator", estimator), ("scoring", scoring), ("cv", cv), ("n_jobs", nJobs), ("verbose", verbose), ("params", params), ("pre_dispatch", preDispatch), ("return_train_score", returnTrainScore), ("return_estimator", returnEstimator), ("return_indices", returnIndices), ("error_score", errorScore), ("device", device)] kwargs))
-
-/-- Return each row's prediction from the fold that held it out. Arrays: `X` (F32), `y` (labels, optional), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.cross_val_predict`; returns its output. -/
-def crossValPredict (estimator : Arg) (X : NDArray) (y : Option NDArray := Option.none) (groups : Option NDArray := Option.none) (cv : Arg := .unset) (nJobs : Arg := .unset) (verbose : Arg := .unset) (params : Arg := .unset) (preDispatch : Arg := .unset) (method : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 408 "model_selection.cross_val_predict" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("X", (Option.some X))]) "y" y) "groups" groups) (Runtime.given #[("estimator", estimator), ("cv", cv), ("n_jobs", nJobs), ("verbose", verbose), ("params", params), ("pre_dispatch", preDispatch), ("method", method), ("device", device)] kwargs)
-
-/-- Training and test scores for each value of one parameter. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.validation_curve`; returns its output (several: `Value.fields` by name: train_scores, test_scores). -/
-def validationCurve (estimator : Arg) (X : NDArray) (y : NDArray) (paramName : Arg) (paramRange : Arg) (groups : Option NDArray := Option.none) (cv : Arg := .unset) (scoring : Arg := .unset) (nJobs : Arg := .unset) (preDispatch : Arg := .unset) (verbose : Arg := .unset) (errorScore : Arg := .unset) (params : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 409 "model_selection.validation_curve" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("param_name", paramName), ("param_range", paramRange), ("cv", cv), ("scoring", scoring), ("n_jobs", nJobs), ("pre_dispatch", preDispatch), ("verbose", verbose), ("error_score", errorScore), ("params", params), ("device", device)] kwargs)
-
-/-- Training and test scores for growing training-set sizes. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.learning_curve`; returns its output (several: `Value.fields` by name: train_sizes_abs, train_scores, test_scores, fit_times, score_times). -/
-def learningCurve (estimator : Arg) (X : NDArray) (y : NDArray) (groups : Option NDArray := Option.none) (trainSizes : Arg := .unset) (cv : Arg := .unset) (scoring : Arg := .unset) (exploitIncrementalLearning : Arg := .unset) (nJobs : Arg := .unset) (preDispatch : Arg := .unset) (verbose : Arg := .unset) (shuffle : Arg := .unset) (randomState : Arg := .unset) (errorScore : Arg := .unset) (returnTimes : Arg := .unset) (params : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 410 "model_selection.learning_curve" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("train_sizes", trainSizes), ("cv", cv), ("scoring", scoring), ("exploit_incremental_learning", exploitIncrementalLearning), ("n_jobs", nJobs), ("pre_dispatch", preDispatch), ("verbose", verbose), ("shuffle", shuffle), ("random_state", randomState), ("error_score", errorScore), ("return_times", returnTimes), ("params", params), ("device", device)] kwargs)
-
-/-- Test the significance of a cross-validated score by permuting y. Arrays: `X` (F32), `y` (labels), `groups` (F32/F64/I32/I64, optional). Python's `model_selection.permutation_test_score`; returns its output (several: `Value.fields` by name: score, permutation_scores, pvalue). -/
-def permutationTestScore (estimator : Arg) (X : NDArray) (y : NDArray) (groups : Option NDArray := Option.none) (cv : Arg := .unset) (nPermutations : Arg := .unset) (nJobs : Arg := .unset) (randomState : Arg := .unset) (verbose : Arg := .unset) (scoring : Arg := .unset) (params : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 411 "model_selection.permutation_test_score" (Runtime.pushOptionalArray (#[("X", (Option.some X)), ("y", (Option.some y))]) "groups" groups) (Runtime.given #[("estimator", estimator), ("cv", cv), ("n_permutations", nPermutations), ("n_jobs", nJobs), ("random_state", randomState), ("verbose", verbose), ("scoring", scoring), ("params", params), ("device", device)] kwargs)
-
-end Mojolearn.ModelSelection
-
-namespace Mojolearn.Verification
-
-/-- Run a saved model (a Program file, a Sequential checkpoint or a Sequential export) once on this library's device and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash, and the shape, dtype and digest of every input and output. The inputs are the expected report's seeded inputs, or the arrays of an .npz file. With an expected report (expect, or the <model>.verify.json written beside the model when it was saved), every output is judged MATCH or DIFFER: save a model on one GPU, verify it on another. Returns the report as JSON text, with the comparison when there is an expected report. Python's `verification.model`; returns its output. -/
-def model (path : Arg) (inputs : Arg := .unset) (expect : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (noSidecar : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 412 "verification.model" (#[]) (Runtime.given #[("path", path), ("inputs", inputs), ("expect", expect), ("numeric_mode", numericMode), ("device", device), ("no_sidecar", noSidecar)] kwargs)
-
-end Mojolearn.Verification
-
-namespace Mojolearn.Ndimage
-
-/-- Zoom an array with spline interpolation (scipy.ndimage.zoom). The result is in the input's float dtype: float64 for a float64 input, else float32 (scipy keeps an integer input's dtype). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32). Python's `ndimage.zoom`; returns its output. -/
-def zoom (input : NDArray) (zoom : Arg) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (gridMode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 413 "ndimage.zoom" (#[("input", (Option.some input))]) (Runtime.given #[("zoom", zoom), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("grid_mode", gridMode), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32), `coordinates` (labels). Python's `ndimage.map_coordinates`; returns its output. -/
-def mapCoordinates (input : NDArray) (coordinates : NDArray) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 414 "ndimage.map_coordinates" (#[("input", (Option.some input)), ("coordinates", (Option.some coordinates))]) (Runtime.given #[("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32). Python's `ndimage.spline_filter`; returns its output. -/
-def splineFilter (input : NDArray) (order : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 415 "ndimage.spline_filter" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). The coefficients are in the input's float dtype: float64 for a float64 input, else float32 (scipy's default output is float64 for every input). The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (labels/U8/U32). Python's `ndimage.spline_filter1d`; returns its output. -/
-def splineFilter1d (input : NDArray) (order : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 416 "ndimage.spline_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("axis", axis), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. The result is in the input's float dtype: float64 for a float64 input, else float32. The arithmetic is float32 on every device (the same bits on each), so a float64 answer holds float32 values widened exactly; scipy computes in float64. Arrays: `input` (F32), `matrix` (F32). Python's `ndimage.affine_transform`; returns its output. -/
-def affineTransform (input : NDArray) (matrix : NDArray) (offset : Arg := .unset) (outputShape : Arg := .unset) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 417 "ndimage.affine_transform" (#[("input", (Option.some input)), ("matrix", (Option.some matrix))]) (Runtime.given #[("offset", offset), ("output_shape", outputShape), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Fill the holes of a binary image (scipy.ndimage.binary_fill_holes); the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.binary_fill_holes`; returns its output. -/
-def binaryFillHoles (input : NDArray) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (origin : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 418 "ndimage.binary_fill_holes" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("output", output), ("origin", origin), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Binary erosion (scipy.ndimage.binary_erosion); the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.binary_erosion`; returns its output. -/
-def binaryErosion (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Arg := .unset) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 419 "ndimage.binary_erosion" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Binary dilation (scipy.ndimage.binary_dilation); the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.binary_dilation`; returns its output. -/
-def binaryDilation (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Arg := .unset) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 420 "ndimage.binary_dilation" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations; the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.binary_opening`; returns its output. -/
-def binaryOpening (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Arg := .unset) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 421 "ndimage.binary_opening" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions; the result is a bool array. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.binary_closing`; returns its output. -/
-def binaryClosing (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Arg := .unset) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (axes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 422 "ndimage.binary_closing" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("axes", axes), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Label the connected features of an array (scipy.ndimage.label): every connected group of non-zero elements gets one label 1, 2, ...; zero is background. Returns (labeled, num_features), labeled int32 of the input's shape. Arrays: `input` (F32), `structure` (F32, optional). Python's `ndimage.label`; returns its output (several: `Value.fields` by name: labeled, num_features). -/
-def label (input : NDArray) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 423 "ndimage.label" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("output", output), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-end Mojolearn.Ndimage
-
-namespace Mojolearn.Neighbors
-
-/-- The k-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.kneighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds the n_neighbors nearest rows of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(n_neighbors=n_neighbors, metric=metric, p=p).fit(X).kneighbors_graph gives. Arrays: `X` (F32). Python's `neighbors.kneighbors_graph`; returns its output. -/
-def kneighborsGraph (X : NDArray) (nNeighbors : Arg) (mode : Arg := .unset) (metric : Arg := .unset) (p : Arg := .unset) (metricParams : Arg := .unset) (includeSelf : Arg := .unset) (nJobs : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 424 "neighbors.kneighbors_graph" (#[("X", (Option.some X))]) (Runtime.given #[("n_neighbors", nNeighbors), ("mode", mode), ("metric", metric), ("p", p), ("metric_params", metricParams), ("include_self", includeSelf), ("n_jobs", nJobs), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- The radius-neighbors graph of the rows of X (scikit-learn's sklearn.neighbors.radius_neighbors_graph): a sparse matrix of shape (n_samples, n_samples) whose row i holds every row within `radius` of row i, 1.0 for each with mode='connectivity' or its distance with mode='distance'. With include_self=False (the default) a row is not its own neighbour. The graph is the one NearestNeighbors(radius=radius, metric=metric, p=p).fit(X).radius_neighbors_graph gives (the exact random ball cover: a metric that satisfies the triangle inequality). Arrays: `X` (F32). Python's `neighbors.radius_neighbors_graph`; returns its output. -/
-def radiusNeighborsGraph (X : NDArray) (radius : Arg) (mode : Arg := .unset) (metric : Arg := .unset) (p : Arg := .unset) (metricParams : Arg := .unset) (includeSelf : Arg := .unset) (nJobs : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 425 "neighbors.radius_neighbors_graph" (#[("X", (Option.some X))]) (Runtime.given #[("radius", radius), ("mode", mode), ("metric", metric), ("p", p), ("metric_params", metricParams), ("include_self", includeSelf), ("n_jobs", nJobs), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Sort a sparse graph so that each row is stored with increasing values (scikit-learn's sklearn.neighbors.sort_graph_by_row_values): each row's stored entries are reordered by value, ties kept in their stored order, with their column indices; the offsets do not change. The graph must be a sparse matrix: a dense array is refused, as scikit-learn refuses it. A CSC or COO graph is converted to CSR (repeated entries summed) when copy is True and refused otherwise, as in scikit-learn. Differences from scikit-learn: the answer is always a new CSR matrix (scikit-learn sorts a CSR graph in place when copy is False; here the input is never changed), and no EfficiencyWarning is issued for an unsorted graph (warn_when_not_sorted is accepted and has no effect). Values are float32. Arrays: `graph` (F32). Python's `neighbors.sort_graph_by_row_values`; returns its output. -/
-def sortGraphByRowValues (graph : NDArray) (copy : Arg := .unset) (warnWhenNotSorted : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 426 "neighbors.sort_graph_by_row_values" (#[("graph", (Option.some graph))]) (Runtime.given #[("copy", copy), ("warn_when_not_sorted", warnWhenNotSorted), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-end Mojolearn.Neighbors
-
-namespace Mojolearn.Neuralops
-
-/-- Graph convolution (PyTorch Geometric's GCNConv) as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `weight` (F32), `bias` (F32, optional), `edgeWeight` (F32, optional). Python's `neuralops.gcn_conv`; returns its output. -/
-def gcnConv (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (bias : Option NDArray := Option.none) (edgeWeight : Option NDArray := Option.none) (improved : Arg := .unset) (addSelfLoops : Arg := .unset) (normalize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 427 "neuralops.gcn_conv" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight))]) "bias" bias) "edge_weight" edgeWeight) (Runtime.given #[("improved", improved), ("add_self_loops", addSelfLoops), ("normalize", normalize), ("device", device)] kwargs)
-
-/-- The gradients of gcn_conv: grad_x, grad_weight, grad_bias (no field with bias=False: Python's None). Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight` (F32), `edgeWeight` (F32, optional). Python's `neuralops.gcn_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight, grad_bias). -/
-def gcnConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (bias : Arg := .unset) (edgeWeight : Option NDArray := Option.none) (improved : Arg := .unset) (addSelfLoops : Arg := .unset) (normalize : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 428 "neuralops.gcn_conv_backward" (Runtime.pushOptionalArray (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight))]) "edge_weight" edgeWeight) (Runtime.given #[("bias", bias), ("improved", improved), ("add_self_loops", addSelfLoops), ("normalize", normalize), ("device", device)] kwargs)
-
-/-- GraphSAGE with mean aggregation (PyTorch Geometric's SAGEConv) as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `linLWeight` (F32), `linLBias` (F32), `linRWeight` (F32). Python's `neuralops.sage_conv`; returns its output. -/
-def sageConv (x : NDArray) (edgeIndex : NDArray) (linLWeight : NDArray) (linLBias : NDArray) (linRWeight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 429 "neuralops.sage_conv" (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("lin_l_weight", (Option.some linLWeight)), ("lin_l_bias", (Option.some linLBias)), ("lin_r_weight", (Option.some linRWeight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The gradients of sage_conv: grad_x, grad_lin_l_weight, grad_lin_l_bias (no field with bias=False), grad_lin_r_weight. Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `linLWeight` (F32), `linRWeight` (F32). Python's `neuralops.sage_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_lin_l_weight, grad_lin_l_bias, grad_lin_r_weight). -/
-def sageConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (linLWeight : NDArray) (linRWeight : NDArray) (bias : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 430 "neuralops.sage_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("lin_l_weight", (Option.some linLWeight)), ("lin_r_weight", (Option.some linRWeight))]) (Runtime.given #[("bias", bias), ("device", device)] kwargs)
-
-/-- Graph attention (PyTorch Geometric's GATConv), one or several heads, as a function of its parameters. Arrays: `x` (F32), `edgeIndex` (I32), `weight` (F32), `attSrc` (F32), `attDst` (F32), `bias` (F32, optional). Python's `neuralops.gat_conv`; returns its output. -/
-def gatConv (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (attSrc : NDArray) (attDst : NDArray) (bias : Option NDArray := Option.none) (heads : Arg := .unset) (concat : Arg := .unset) (negativeSlope : Arg := .unset) (addSelfLoops : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 431 "neuralops.gat_conv" (Runtime.pushOptionalArray (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight)), ("att_src", (Option.some attSrc)), ("att_dst", (Option.some attDst))]) "bias" bias) (Runtime.given #[("heads", heads), ("concat", concat), ("negative_slope", negativeSlope), ("add_self_loops", addSelfLoops), ("device", device)] kwargs)
-
-/-- The gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)), grad_bias (no field with bias=False). Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight` (F32), `attSrc` (F32), `attDst` (F32). Python's `neuralops.gat_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight, grad_att_src, grad_att_dst, grad_bias). -/
-def gatConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight : NDArray) (attSrc : NDArray) (attDst : NDArray) (bias : Arg := .unset) (heads : Arg := .unset) (concat : Arg := .unset) (negativeSlope : Arg := .unset) (addSelfLoops : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 432 "neuralops.gat_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight", (Option.some weight)), ("att_src", (Option.some attSrc)), ("att_dst", (Option.some attDst))]) (Runtime.given #[("bias", bias), ("heads", heads), ("concat", concat), ("negative_slope", negativeSlope), ("add_self_loops", addSelfLoops), ("device", device)] kwargs)
-
-/-- The graph isomorphism network layer (PyTorch Geometric's GINConv with a two-layer perceptron). Arrays: `x` (F32), `edgeIndex` (I32), `weight1` (F32), `bias1` (F32), `weight2` (F32), `bias2` (F32). Python's `neuralops.gin_conv`; returns its output. -/
-def ginConv (x : NDArray) (edgeIndex : NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (bias2 : NDArray) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 433 "neuralops.gin_conv" (#[("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2)), ("bias2", (Option.some bias2))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
-
-/-- The gradients of gin_conv: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2. Arrays: `gradOut` (F32), `x` (F32), `edgeIndex` (I32), `weight1` (F32), `bias1` (F32), `weight2` (F32). Python's `neuralops.gin_conv_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2). -/
-def ginConvBackward (gradOut : NDArray) (x : NDArray) (edgeIndex : NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (eps : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 434 "neuralops.gin_conv_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("edge_index", (Option.some edgeIndex)), ("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2))]) (Runtime.given #[("eps", eps), ("device", device)] kwargs)
-
-/-- The message-passing neural network of Gilmer et al. over molecular graphs (PyTorch Geometric's QM9 example: edge network, GRU update, Set2Set readout). Arrays: `graph` (named arrays, I32/I64), `params` (named arrays, F32/F64/I32/I64). Python's `neuralops.mpnn`; returns its output. -/
-def mpnn (graph : Array (String × NDArray)) (params : Array (String × NDArray)) (steps : Arg := .unset) (processingSteps : Arg := .unset) (aggr : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 435 "neuralops.mpnn" (#[] ++ Runtime.listNamed "graph" graph ++ Runtime.listNamed "params" params) (Runtime.given #[("steps", steps), ("processing_steps", processingSteps), ("aggr", aggr), ("device", device)] kwargs)
-
-/-- The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict). Arrays: `gradOut` (F32), `graph` (named arrays, I32/I64), `params` (named arrays, F32/F64/I32/I64). Python's `neuralops.mpnn_backward`; returns its output. -/
-def mpnnBackward (gradOut : NDArray) (graph : Array (String × NDArray)) (params : Array (String × NDArray)) (steps : Arg := .unset) (processingSteps : Arg := .unset) (aggr : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 436 "neuralops.mpnn_backward" (#[("grad_out", (Option.some gradOut))] ++ Runtime.listNamed "graph" graph ++ Runtime.listNamed "params" params) (Runtime.given #[("steps", steps), ("processing_steps", processingSteps), ("aggr", aggr), ("device", device)] kwargs)
-
-/-- The Fourier neural operator's spectral convolution in one dimension (neuraloperator's SpectralConv). Arrays: `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv1d`; returns its output. -/
-def spectralConv1d (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 437 "neuralops.spectral_conv1d" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The gradients of spectral_conv1d: grad_x, grad_weight. Arrays: `gradOut` (F32), `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv1d_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight). -/
-def spectralConv1dBackward (gradOut : NDArray) (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 438 "neuralops.spectral_conv1d_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The Fourier neural operator's spectral convolution in two dimensions (neuraloperator's SpectralConv). Arrays: `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv2d`; returns its output. -/
-def spectralConv2d (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 439 "neuralops.spectral_conv2d" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- The gradients of spectral_conv2d: grad_x, grad_weight. Arrays: `gradOut` (F32), `x` (F32), `weight` (F32). Python's `neuralops.spectral_conv2d_backward`; returns its output (several: `Value.fields` by name: grad_x, grad_weight). -/
-def spectralConv2dBackward (gradOut : NDArray) (x : NDArray) (weight : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 440 "neuralops.spectral_conv2d_backward" (#[("grad_out", (Option.some gradOut)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- DeepONet (DeepXDE's unstacked DeepONet): the branch net on u, the trunk net on the query points y, their dot product plus a bias. Arrays: `u` (F32), `y` (F32), `branchWeights` (a list of arrays, F32/F64/I32/I64), `branchBiases` (a list of arrays, F32/F64/I32/I64), `trunkWeights` (a list of arrays, F32/F64/I32/I64), `trunkBiases` (a list of arrays, F32/F64/I32/I64). Python's `neuralops.deeponet`; returns its output. -/
-def deeponet (u : NDArray) (y : NDArray) (branchWeights : Array NDArray) (branchBiases : Array NDArray) (trunkWeights : Array NDArray) (trunkBiases : Array NDArray) (bias : Arg := .unset) (activation : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 441 "neuralops.deeponet" (#[("u", (Option.some u)), ("y", (Option.some y))] ++ branchWeights.map (fun a => ("branch_weights", Option.some a)) ++ branchBiases.map (fun a => ("branch_biases", Option.some a)) ++ trunkWeights.map (fun a => ("trunk_weights", Option.some a)) ++ trunkBiases.map (fun a => ("trunk_biases", Option.some a))) (Runtime.given #[("bias", bias), ("activation", activation), ("device", device)] kwargs)
-
-/-- The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient. Arrays: `gradOut` (F32), `u` (F32), `y` (F32), `branchWeights` (a list of arrays, F32/F64/I32/I64), `branchBiases` (a list of arrays, F32/F64/I32/I64), `trunkWeights` (a list of arrays, F32/F64/I32/I64), `trunkBiases` (a list of arrays, F32/F64/I32/I64). Python's `neuralops.deeponet_backward`; returns its output (several: `Value.fields` by name: branch_weights, branch_biases, trunk_weights, trunk_biases, grad_bias). -/
-def deeponetBackward (gradOut : NDArray) (u : NDArray) (y : NDArray) (branchWeights : Array NDArray) (branchBiases : Array NDArray) (trunkWeights : Array NDArray) (trunkBiases : Array NDArray) (bias : Arg := .unset) (activation : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 442 "neuralops.deeponet_backward" (#[("grad_out", (Option.some gradOut)), ("u", (Option.some u)), ("y", (Option.some y))] ++ branchWeights.map (fun a => ("branch_weights", Option.some a)) ++ branchBiases.map (fun a => ("branch_biases", Option.some a)) ++ trunkWeights.map (fun a => ("trunk_weights", Option.some a)) ++ trunkBiases.map (fun a => ("trunk_biases", Option.some a))) (Runtime.given #[("bias", bias), ("activation", activation), ("device", device)] kwargs)
-
-end Mojolearn.Neuralops
-
-namespace Mojolearn.Exporters.Onnx
-
-/-- Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier and ExtraTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic. Python's `exporters.onnx.write`; returns its output. -/
-def write (estimator : Arg) (path : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 443 "exporters.onnx.write" (#[]) (Runtime.given #[("estimator", estimator), ("path", path)] kwargs)
-
-end Mojolearn.Exporters.Onnx
-
-namespace Mojolearn
-
-/-- Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods. Python's `import_model`; returns its output. Returns its new `program` as a `ImportedProgram`. -/
-def importModel (source : Arg) (shapes : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Mojolearn.ImportedProgram := do
-  return ⟨← Runtime.oneState "import_model" (← Runtime.function 444 "import_model" (#[]) (Runtime.given #[("source", source), ("shapes", shapes), ("numeric_mode", numericMode), ("device", device)] kwargs))⟩
-
-end Mojolearn
-
-namespace Mojolearn.Importers
-
-/-- The operations a model import supports: (op, supported_subset) pairs, the ONNX operation name and the attribute values and input shapes it accepts. Python's `importers.supported_ops`; returns its output (several: `Value.fields` by name: op, subset, count). -/
-def supportedOps (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 445 "importers.supported_ops" (#[]) kwargs
-
-end Mojolearn.Importers
-
-namespace Mojolearn.Importers.Onnx
-
-/-- Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers. Python's `importers.onnx.read`; returns its output. Returns its new `graph` as a `GraphIR`. -/
-def read (path : Arg) (binding : Arg := .unset) (kwargs : Kwargs := #[]) : IO Mojolearn.GraphIR := do
-  return ⟨← Runtime.oneState "importers.onnx.read" (← Runtime.function 446 "importers.onnx.read" (#[]) (Runtime.given #[("path", path), ("binding", binding)] kwargs))⟩
-
-end Mojolearn.Importers.Onnx
-
-namespace Mojolearn.Nn.Init
-
-/-- Fill `tensor` with values drawn from the uniform distribution U(a, b), as torch.nn.init.uniform_. The values come from `generator`'s stream (each call takes its next stream; None is one default Generator(0) for the program, which moves on at each call as PyTorch's does), so one Generator gives the same values on every device; they are not PyTorch's random numbers. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Example: uniform_(w, -0.1, 0.1, generator=Generator(0)). Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.uniform_`; returns its output. -/
-def uniform_ (tensor : NDArray) (a : Arg := .unset) (b : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 447 "nn.init.uniform_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("a", a), ("b", b), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with values drawn from the normal distribution N(mean, std^2), as torch.nn.init.normal_. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.normal_`; returns its output. -/
-def normal_ (tensor : NDArray) (mean : Arg := .unset) (std : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 448 "nn.init.normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("mean", mean), ("std", std), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with values drawn from the normal distribution N(mean, std^2) truncated to [a, b], as torch.nn.init.trunc_normal_ (its inverse-CDF method: a uniform draw between the normal CDF of the two ends, the normal quantile of it, times std plus mean, clamped to [a, b]). The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. A std of 0 raises ZeroDivisionError, as PyTorch's does; a mean more than two std outside [a, b] gives PyTorch's UserWarning ('mean is more than 2 std from [a, b] in nn.init.trunc_normal_. The distribution of values may be incorrect.'). Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.trunc_normal_`; returns its output. -/
-def truncNormal_ (tensor : NDArray) (mean : Arg := .unset) (std : Arg := .unset) (a : Arg := .unset) (b : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 449 "nn.init.trunc_normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("mean", mean), ("std", std), ("a", a), ("b", b), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with the value `val`, as torch.nn.init.constant_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.constant_`; returns its output. -/
-def constant_ (tensor : NDArray) (val : Arg) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 450 "nn.init.constant_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("val", val), ("device", device)] kwargs)
-
-/-- Fill `tensor` with ones, as torch.nn.init.ones_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.ones_`; returns its output. -/
-def ones_ (tensor : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 451 "nn.init.ones_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Fill `tensor` with zeros, as torch.nn.init.zeros_. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.zeros_`; returns its output. -/
-def zeros_ (tensor : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 452 "nn.init.zeros_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Fill the 2-D `tensor` with the identity matrix (ones where the row equals the column, zeros elsewhere), as torch.nn.init.eye_. Another number of dimensions raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.eye_`; returns its output. -/
-def eye_ (tensor : NDArray) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 453 "nn.init.eye_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("device", device)] kwargs)
-
-/-- Fill the 3-, 4- or 5-D `tensor` with the Dirac delta, as torch.nn.init.dirac_: zeros, and a one at the centre of the window of every output channel g * (size(0) // groups) + d and input channel d, for d below min(size(0) // groups, size(1)), so a convolution with these weights keeps its input's channels. Another number of dimensions, or a size(0) that `groups` does not divide, raises ValueError. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.dirac_`; returns its output. -/
-def dirac_ (tensor : NDArray) (groups : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 454 "nn.init.dirac_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("groups", groups), ("device", device)] kwargs)
-
-/-- Fill `tensor` with Glorot (Xavier) uniform values, as torch.nn.init.xavier_uniform_: U(-a, a) with a = gain * sqrt(6 / (fan_in + fan_out)), where fan_in = size(1) and fan_out = size(0), each times the product of the sizes past the second. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.xavier_uniform_`; returns its output. -/
-def xavierUniform_ (tensor : NDArray) (gain : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 455 "nn.init.xavier_uniform_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("gain", gain), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with Glorot (Xavier) normal values, as torch.nn.init.xavier_normal_: N(0, std^2) with std = gain * sqrt(2 / (fan_in + fan_out)) (the fans as xavier_uniform_'s). Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.xavier_normal_`; returns its output. -/
-def xavierNormal_ (tensor : NDArray) (gain : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 456 "nn.init.xavier_normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("gain", gain), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with He (Kaiming) uniform values, as torch.nn.init.kaiming_uniform_: U(-bound, bound) with bound = gain * sqrt(3 / fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says (the fans as xavier_uniform_'s). The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (bound sqrt(6 / fan_in)); PyTorch's Linear and convolution layers call it with a=sqrt(5). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.kaiming_uniform_`; returns its output. -/
-def kaimingUniform_ (tensor : NDArray) (a : Arg := .unset) (mode : Arg := .unset) (nonlinearity : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 457 "nn.init.kaiming_uniform_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("a", a), ("mode", mode), ("nonlinearity", nonlinearity), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with He (Kaiming) normal values, as torch.nn.init.kaiming_normal_: N(0, std^2) with std = gain / sqrt(fan), gain = calculate_gain(nonlinearity, a) and fan the tensor's fan_in or fan_out as `mode` says. The defaults are PyTorch's: a=0, mode='fan_in', nonlinearity='leaky_relu' (std sqrt(2 / fan_in)). A tensor with a zero-sized dimension is left as it is, with PyTorch's UserWarning 'Initializing zero-element tensors is a no-op'; fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.kaiming_normal_`; returns its output. -/
-def kaimingNormal_ (tensor : NDArray) (a : Arg := .unset) (mode : Arg := .unset) (nonlinearity : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 458 "nn.init.kaiming_normal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("a", a), ("mode", mode), ("nonlinearity", nonlinearity), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill `tensor` with a (semi-)orthogonal matrix, as torch.nn.init.orthogonal_: the QR decomposition of a matrix of N(0, 1) values of shape (size(0), numel // size(0)) (of its transpose when that is wide), Q made unique by the signs of R's diagonal, times `gain`; the trailing dimensions are flattened. Fewer than two dimensions raise ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.orthogonal_`; returns its output. -/
-def orthogonal_ (tensor : NDArray) (gain : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 459 "nn.init.orthogonal_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("gain", gain), ("generator", generator), ("device", device)] kwargs)
-
-/-- Fill the 2-D `tensor` as a sparse matrix, as torch.nn.init.sparse_: N(0, std^2) values with ceil(sparsity * rows) of the rows of every column set to zero, the rows chosen at random from the next stream of `generator` after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator given, so here one Generator fixes both the values and the zero rows). Another number of dimensions raises ValueError. The values come from `generator`'s stream (None: one default Generator(0) for the program, which moves on at each call as PyTorch's does); one Generator gives the same values on every device. The tensor is written in place and its values are returned (float32); in R, MATLAB and Lean, whose arrays are values, the given array is left unchanged and the returned values are the answer. Arrays: `tensor` (F32; written as a fresh copy, its values returned). Python's `nn.init.sparse_`; returns its output. -/
-def sparse_ (tensor : NDArray) (sparsity : Arg) (std : Arg := .unset) (generator : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 460 "nn.init.sparse_" (#[("tensor", (Option.some (NDArray.fresh tensor)))]) (Runtime.given #[("sparsity", sparsity), ("std", std), ("generator", generator), ("device", device)] kwargs)
-
-/-- The recommended gain for a nonlinearity, as torch.nn.init.calculate_gain: 1 for 'linear', the convolutions ('conv1d', 'conv2d', 'conv3d', 'conv_transpose1d', 'conv_transpose2d', 'conv_transpose3d') and 'sigmoid'; 5/3 for 'tanh'; sqrt(2) for 'relu'; sqrt(2 / (1 + negative_slope^2)) for 'leaky_relu' (negative_slope = param, 0.01 when None); 3/4 for 'selu'. `param` is read by 'leaky_relu' only, as PyTorch reads it. Example: calculate_gain('leaky_relu', 0.2) is 1.3867504905630728. Python's `nn.init.calculate_gain`; returns its output. -/
-def calculateGain (nonlinearity : Arg) (param : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 461 "nn.init.calculate_gain" (#[]) (Runtime.given #[("nonlinearity", nonlinearity), ("param", param)] kwargs)
-
-end Mojolearn.Nn.Init
-
-namespace Mojolearn.Ops
-
-/-- Check a backward rule for Session.custom_op against its forward: the rule's vector-Jacobian product along random directions compared with the central finite difference of the forward (or elementwise with an expected rule). Returns whether every input agrees; with raise_exception, a disagreement raises GradcheckError naming each input that disagrees. Arrays: `inputs` (a list of arrays, F32/F64/F16/I32/I64/U8). Python's `ops.gradcheck`; returns its output (several: `Value.fields` by name: passed, report). -/
-def gradcheck (forward : Arg) (backward : Arg) (inputs : Array NDArray) (saved : Arg := .unset) (outputs : Arg := .unset) (expected : Arg := .unset) (eps : Arg := .unset) (atol : Arg := .unset) (rtol : Arg := .unset) (seed : Arg := .unset) (raiseException : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 462 "ops.gradcheck" (#[] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("forward", forward), ("backward", backward), ("saved", saved), ("outputs", outputs), ("expected", expected), ("eps", eps), ("atol", atol), ("rtol", rtol), ("seed", seed), ("raise_exception", raiseException), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict). Python's `ops.BatchSource.seal`; returns its output. Its core name is `ops.BatchSource.seal`. -/
-def BatchSourceSeal (path : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 463 "ops.BatchSource.seal" (#[]) (Runtime.given #[("path", path)] kwargs)
-
-end Mojolearn.Ops
-
-namespace Mojolearn.Training
-
-/-- Linear layer without bias: a @ weight.T, as torch.nn.Linear with bias=False. Arrays: `a` (F32), `weight` (F32). Python's `training.linear_forward`; returns its output. -/
-def linearForward (a : NDArray) (weight : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 464 "training.linear_forward" (#[("a", (Option.some a)), ("weight", (Option.some weight))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Gradients (da, dweight) of linear_forward. Arrays: `dc` (F32), `a` (F32), `weight` (F32). Python's `training.linear_backward`; returns its output (several: `Value.fields` by name: da, dweight). -/
-def linearBackward (dc : NDArray) (a : NDArray) (weight : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 465 "training.linear_backward" (#[("dc", (Option.some dc)), ("a", (Option.some a)), ("weight", (Option.some weight))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- RMS normalization of each row: weight * x / sqrt(mean(x**2) + eps). Arrays: `x` (F32), `weight` (F32). Python's `training.rms_norm_forward`; returns its output. -/
-def rmsNormForward (x : NDArray) (weight : NDArray) (eps : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 466 "training.rms_norm_forward" (#[("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Gradients (dx, dweight) of rms_norm_forward. Arrays: `dy` (F32), `x` (F32), `weight` (F32). Python's `training.rms_norm_backward`; returns its output (several: `Value.fields` by name: dx, dweight). -/
-def rmsNormBackward (dy : NDArray) (x : NDArray) (weight : NDArray) (eps : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 467 "training.rms_norm_backward" (#[("dy", (Option.some dy)), ("x", (Option.some x)), ("weight", (Option.some weight))]) (Runtime.given #[("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Embedding lookup: weight[input], as torch.nn.functional.embedding(input, weight). Arrays: `input` (I32), `weight` (F32). Python's `training.embedding_forward`; returns its output. -/
-def embeddingForward (input : NDArray) (weight : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 468 "training.embedding_forward" (#[("input", (Option.some input)), ("weight", (Option.some weight))]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Gradient of embedding_forward with respect to the table: rows with equal ids summed in a fixed ascending order. Arrays: `dy` (F32), `ids` (I32). Python's `training.embedding_backward`; returns its output. -/
-def embeddingBackward (dy : NDArray) (ids : NDArray) (vocab : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 469 "training.embedding_backward" (#[("dy", (Option.some dy)), ("ids", (Option.some ids))]) (Runtime.given #[("vocab", vocab), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Whether accumulation_steps microbatches over tokens tokens, combined by accumulate_grads, give the same weight-gradient bits as one unsplit batch. Python's `training.accumulation_is_aligned`; returns its output. -/
-def accumulationIsAligned (tokens : Arg) (accumulationSteps : Arg) (numericMode : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 470 "training.accumulation_is_aligned" (#[]) (Runtime.given #[("tokens", tokens), ("accumulation_steps", accumulationSteps), ("numeric_mode", numericMode)] kwargs)
-
-/-- Combine microbatch gradients into one by a balanced tree in ascending microbatch order. Arrays: `microbatchGrads` (named arrays, F32/I32/I64). Python's `training.accumulate_grads`; returns its output. -/
-def accumulateGrads (microbatchGrads : Array (String × NDArray)) (tokens : Arg) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 471 "training.accumulate_grads" (#[] ++ Runtime.listNamed "microbatch_grads" microbatchGrads) (Runtime.given #[("tokens", tokens), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients. Arrays: `hidden` (F32), `weight` (F32), `targets` (I32). Python's `training.chunked_lm_head_loss`; returns its output (several: `Value.fields` by name: loss, d_hidden, d_weight). -/
-def chunkedLmHeadLoss (hidden : NDArray) (weight : NDArray) (targets : NDArray) (returnGrad : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 472 "training.chunked_lm_head_loss" (#[("hidden", (Option.some hidden)), ("weight", (Option.some weight)), ("targets", (Option.some targets))]) (Runtime.given #[("return_grad", returnGrad), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order. Arrays: `inputs` (a list of arrays, F32/I32/I64), `weight1` (F32), `bias1` (F32), `weight2` (F32), `bias2` (F32). Python's `training.mlp_inference_sessions`; returns its output. -/
-def mlpInferenceSessions (inputs : Array NDArray) (weight1 : NDArray) (bias1 : NDArray) (weight2 : NDArray) (bias2 : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 473 "training.mlp_inference_sessions" (#[("weight1", (Option.some weight1)), ("bias1", (Option.some bias1)), ("weight2", (Option.some weight2)), ("bias2", (Option.some bias2))] ++ inputs.map (fun a => ("inputs", Option.some a))) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- residual + dropout(values) as one explicit layer. Arrays: `values` (F32), `residual` (F32). Python's `training.residual_dropout`; returns its output. -/
-def residualDropout (values : NDArray) (residual : NDArray) (p : Arg := .unset) (seed : Arg := .unset) (stream : Arg := .unset) (offset : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 474 "training.residual_dropout" (#[("values", (Option.some values)), ("residual", (Option.some residual))]) (Runtime.given #[("p", p), ("seed", seed), ("stream", stream), ("offset", offset), ("device", device)] kwargs)
-
-/-- (d_values, d_residual) for the explicit residual layer: pass the forward's p, seed, stream and offset. Arrays: `gradient` (F32). Python's `training.residual_dropout_backward`; returns its output (several: `Value.fields` by name: d_values, d_residual). -/
-def residualDropoutBackward (gradient : NDArray) (p : Arg := .unset) (seed : Arg := .unset) (stream : Arg := .unset) (offset : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 475 "training.residual_dropout_backward" (#[("gradient", (Option.some gradient))]) (Runtime.given #[("p", p), ("seed", seed), ("stream", stream), ("offset", offset), ("device", device)] kwargs)
-
-end Mojolearn.Training
-
-namespace Mojolearn
-
-/-- Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_(parameters, max_norm, norm_type, error_if_nonfinite, foreach), given the gradient arrays themselves: the gradients are scaled in place by min(1, max_norm / (total_norm + 1e-6)); the pre-clip total norm is returned. A non-finite total norm raises with error_if_nonfinite=True; with False (the default, as torch) the gradients are scaled all the same (an infinite norm scales by 0, a NaN norm by NaN) and the norm is returned. In R, MATLAB and Lean, whose arrays are values, the given arrays are left unchanged and the clipped copies are returned as `grads` after the norm. Arrays: `grads` (a list of arrays, F32/I32/I64; a copy written, returned by name). Python's `clip_grad_norm_`; returns its output. The arrays written in place are copied first (a Lean array is a value) and returned after the outputs: `grads`. -/
-def clipGradNorm_ (grads : Array NDArray) (maxNorm : Arg) (normType : Arg := .unset) (errorIfNonfinite : Arg := .unset) (foreach : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  let grads' := grads.map NDArray.fresh
-  let v ← Runtime.function 476 "clip_grad_norm_" (#[] ++ grads'.map (fun a => ("grads", Option.some a))) (Runtime.given #[("max_norm", maxNorm), ("norm_type", normType), ("error_if_nonfinite", errorIfNonfinite), ("foreach", foreach), ("numeric_mode", numericMode), ("device", device)] kwargs)
-  pure (Runtime.withWritten v "total_norm" #[("grads", Value.list (grads'.map Value.array))])
-
-/-- Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits. Arrays: `input` (F32), `target` (I32), `weight` (F32, optional). Python's `cross_entropy`; returns its output (several: `Value.fields` by name: loss, dlogits). -/
-def crossEntropy (input : NDArray) (target : NDArray) (weight : Option NDArray := Option.none) (sizeAverage : Arg := .unset) (ignoreIndex : Arg := .unset) (reduce : Arg := .unset) (reduction : Arg := .unset) (labelSmoothing : Arg := .unset) (numItems : Arg := .unset) (returnGrad : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 477 "cross_entropy" (Runtime.pushOptionalArray (#[("input", (Option.some input)), ("target", (Option.some target))]) "weight" weight) (Runtime.given #[("size_average", sizeAverage), ("ignore_index", ignoreIndex), ("reduce", reduce), ("reduction", reduction), ("label_smoothing", labelSmoothing), ("num_items", numItems), ("return_grad", returnGrad), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Layer normalization over the trailing dimensions, as torch.nn.functional.layer_norm. Arrays: `x` (F32), `weight` (F32, optional), `bias` (F32, optional). Python's `layer_norm_forward`; returns its output. -/
-def layerNormForward (x : NDArray) (normalizedShape : Arg := .unset) (weight : Option NDArray := Option.none) (bias : Option NDArray := Option.none) (eps : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 478 "layer_norm_forward" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("x", (Option.some x))]) "weight" weight) "bias" bias) (Runtime.given #[("normalized_shape", normalizedShape), ("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-/-- Gradients (dx, dweight, dbias) of layer_norm_forward; dweight / dbias are absent (Python's None) without a weight / bias. Arrays: `dy` (F32), `x` (F32), `weight` (F32, optional), `bias` (F32, optional). Python's `layer_norm_backward`; returns its output (several: `Value.fields` by name: dx, dweight, dbias). -/
-def layerNormBackward (dy : NDArray) (x : NDArray) (normalizedShape : Arg := .unset) (weight : Option NDArray := Option.none) (bias : Option NDArray := Option.none) (eps : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 479 "layer_norm_backward" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("dy", (Option.some dy)), ("x", (Option.some x))]) "weight" weight) "bias" bias) (Runtime.given #[("normalized_shape", normalizedShape), ("eps", eps), ("numeric_mode", numericMode), ("device", device)] kwargs)
-
-end Mojolearn

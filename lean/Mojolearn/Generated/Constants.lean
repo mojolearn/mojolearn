@@ -9,7 +9,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 371179812738666781
+def schemaHash : UInt64 := 1128753830237796021
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 17
@@ -153,6 +153,16 @@ namespace Mojolearn.Lowbit
 def FORMATS : Array String := #["float32", "bfloat16", "int8"]
 
 end Mojolearn.Lowbit
+
+namespace Mojolearn.Metrics.Pairwise
+
+/-- The metrics scikit-learn's distance_metrics() lists for pairwise_distances: metric name -> the name of the metrics or metrics.pairwise function that computes it (None for 'precomputed'). pairwise_distances takes further names, which its metric parameter lists. -/
+def PAIRWISE_DISTANCE_FUNCTIONS : Value := Value.map #[(Value.text "cityblock", Value.text "manhattan_distances"), (Value.text "cosine", Value.text "cosine_distances"), (Value.text "euclidean", Value.text "euclidean_distances"), (Value.text "haversine", Value.text "haversine_distances"), (Value.text "l2", Value.text "euclidean_distances"), (Value.text "l1", Value.text "manhattan_distances"), (Value.text "manhattan", Value.text "manhattan_distances"), (Value.text "precomputed", Value.none), (Value.text "nan_euclidean", Value.text "nan_euclidean_distances")]
+
+/-- The metrics scikit-learn's kernel_metrics() lists for pairwise_kernels: metric name -> the name of the metrics.pairwise function that computes it. -/
+def PAIRWISE_KERNEL_FUNCTIONS : Array (String × String) := #[("additive_chi2", "additive_chi2_kernel"), ("chi2", "chi2_kernel"), ("linear", "linear_kernel"), ("polynomial", "polynomial_kernel"), ("poly", "polynomial_kernel"), ("rbf", "rbf_kernel"), ("laplacian", "laplacian_kernel"), ("sigmoid", "sigmoid_kernel"), ("cosine", "cosine_similarity")]
+
+end Mojolearn.Metrics.Pairwise
 
 namespace Mojolearn.Models
 

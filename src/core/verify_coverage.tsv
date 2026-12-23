@@ -496,11 +496,16 @@ Birch	estimator	1	11	Birch[fit,roundtrip,answer]; identity.birch.tree[fit,answer
 MiniBatchNMF	estimator	1	9	MiniBatchNMF[fit,roundtrip,answer]; identity.minibatch-nmf.passes[call:fit,call:inverse_transform,tamper,oracle,answer]; identity.minibatch-nmf.partial[call:partial_fit,call:transform,tamper,oracle,answer]; identity.minibatch-nmf.kullback-leibler[call:fit,call:inverse_transform,tamper,oracle,answer]; identity.minibatch-nmf.itakura-saito[call:fit,call:inverse_transform,tamper,oracle,answer]; identity.minibatch-nmf.fresh-restarts[call:fit_transform,tamper,oracle,answer]; identity.minibatch-nmf.small-change[fit,roundtrip,answer]; identity.minibatch-nmf.beta-three-halves[call:fit,call:inverse_transform,tamper,oracle,answer]; identity.minibatch-nmf.beta-four[call:fit,call:inverse_transform,tamper,oracle,answer]		-
 PLSSVD	estimator	1	4	PLSSVD[fit,roundtrip,answer]; identity.plssvd[fit,roundtrip,answer]; identity.plssvd.scaled[call:fit,call:transform,oracle,answer]; identity.plssvd.more-targets[fit,answer]		-
 NeighborhoodComponentsAnalysis	estimator	1	6	NeighborhoodComponentsAnalysis[fit,roundtrip,answer]; identity.nca-one-dimension-optimum[fit,answer]; identity.nca-gradient[fit,answer]; identity.nca-objective-stop[fit,answer]; identity.nca-transform[call:fit,call:transform,roundtrip,oracle,answer]; identity.nca-pca-start[call:fit,call:transform,oracle,answer]		-
-KDTree	estimator	1	5	KDTree[fit,roundtrip,answer]; identity.kd-tree-query[call:fit,call:query,roundtrip,answer]; identity.kd-tree-query-radius[call:fit,call:query_radius,answer]; identity.kd-tree-two-point[call:fit,call:two_point_correlation,answer]; identity.kd-tree-kernel-density[call:fit,call:kernel_density,answer]		-
-BallTree	estimator	1	3	BallTree[fit,roundtrip,answer]; identity.ball-tree-jaccard[call:fit,call:query,answer]; identity.ball-tree-seuclidean[call:fit,call:query,roundtrip,answer]		-
+KDTree	estimator	1	11	KDTree[fit,roundtrip,answer]; identity.kd-tree-query[call:fit,call:query,roundtrip,answer]; identity.kd-tree-query-radius[call:fit,call:query_radius,answer]; identity.kd-tree-two-point[call:fit,call:two_point_correlation,answer]; identity.kd-tree-kernel-density[call:fit,call:kernel_density,answer]; identity.kd-tree-walk-query[call:fit,call:query,roundtrip,answer]; identity.kd-tree-walk-radius[call:fit,call:query_radius,answer]; identity.kd-tree-walk-face-tie[call:fit,call:query,answer]; identity.kd-tree-walk-two-point[call:fit,call:two_point_correlation,answer]; identity.kd-tree-walk-kernel-density[call:fit,call:kernel_density,answer]; identity.kd-tree-execution[fit,answer]		-
+BallTree	estimator	1	4	BallTree[fit,roundtrip,answer]; identity.ball-tree-jaccard[call:fit,call:query,answer]; identity.ball-tree-seuclidean[call:fit,call:query,roundtrip,answer]; identity.ball-tree-walk-query[call:fit,call:query,answer]		-
 SpectralCoclustering	estimator	1	3	SpectralCoclustering[fit,roundtrip,answer]; identity.spectral-coclustering[call:fit,call:get_submatrix,roundtrip,answer]; identity.spectral-coclustering-arpack[call:fit,call:get_submatrix,answer]		-
 SpectralBiclustering	estimator	1	4	SpectralBiclustering[fit,roundtrip,answer]; identity.spectral-biclustering[call:fit,call:get_submatrix,roundtrip,answer]; identity.spectral-biclustering-scale[call:fit,call:get_submatrix,answer]; identity.spectral-biclustering-log[call:fit,call:get_submatrix,answer]		-
 PatchExtractor	estimator	0	2	identity.patch-extractor[call:transform,tamper,oracle,answer]; identity.patch-extractor.drawn[call:fit_transform,tamper,oracle,answer]		no generic fixture fit (no fit method, or a required value the conformance case cannot give)
+KNeighborsTransformer	estimator	1	3	KNeighborsTransformer[fit,roundtrip,answer]; identity.knn-transformer-distance[call:fit,call:transform,roundtrip,answer]; identity.knn-transformer-connectivity[call:fit_transform,answer]		-
+RadiusNeighborsTransformer	estimator	1	3	RadiusNeighborsTransformer[fit,roundtrip,answer]; identity.radius-transformer-distance[call:fit,call:transform,roundtrip,answer]; identity.radius-transformer-connectivity[call:fit_transform,answer]		-
+DummyClassifier	estimator	1	11	DummyClassifier[fit,roundtrip,answer]; identity.dummy-prior-weighted[call:fit,call:predict_proba,roundtrip,oracle,answer]; identity.dummy-most-frequent-weighted[call:fit,call:predict,oracle,answer]; identity.dummy-stratified-shares[call:fit,call:score,oracle,answer]; identity.dummy-stratified-certain[call:fit,call:predict_proba,oracle,answer]; identity.dummy-uniform-shares[call:fit,call:score,oracle,answer]; identity.dummy-uniform-log-proba[call:fit,call:predict_log_proba,oracle,answer]; identity.dummy-constant-label[call:fit,call:predict,roundtrip,oracle,answer]; default.dummy-stratified[call:fit,call:predict,tamper,answer]; default.dummy-stratified.again[call:fit,call:predict,tamper,same_as,answer]; default.dummy-stratified.later[call:fit,call:predict,tamper,same_as,answer]		-
+DummyRegressor	estimator	1	6	DummyRegressor[fit,roundtrip,answer]; identity.dummy-mean-std[call:fit,call:predict_std,roundtrip,answer]; identity.dummy-mean-score[call:fit,call:score,oracle,answer]; identity.dummy-median-weighted[call:fit,call:predict,oracle,answer]; identity.dummy-quantile-linear[call:fit,call:predict,oracle,answer]; identity.dummy-constant-values[call:fit,call:predict,oracle,answer]		-
+BernoulliRBM	estimator	1	12	BernoulliRBM[fit,roundtrip,answer]; identity.rbm-one-step[fit,answer]; identity.rbm-two-blocks[fit,answer]; identity.rbm-transform[call:fit,call:transform,roundtrip,oracle,answer]; identity.rbm-batches[call:fit,call:transform,tamper,oracle,answer]; identity.rbm-batches-partial[call:partial_fit,call:transform,tamper,same_as,answer]; identity.rbm-gibbs[call:partial_fit,call:gibbs,oracle,answer]; identity.rbm-score-likely[call:partial_fit,call:score_samples,oracle,answer]; identity.rbm-score-even[call:fit,call:score_samples,oracle,answer]; default.bernoulli-rbm[call:fit,call:transform,tamper,answer]; default.bernoulli-rbm.again[call:fit,call:transform,tamper,same_as,answer]; default.bernoulli-rbm.later[call:fit,call:transform,tamper,same_as,answer]		-
 Linear	estimator	0	57	identity.judged.nn-sigmoid[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-tanh[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-log-softmax[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-silu[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-softplus[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-identity[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-leaky-relu[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-elu[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-mish[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-hardswish[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-hardsigmoid[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-relu6[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-hardtanh[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-selu[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-celu[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-softsign[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-tanhshrink[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-log-sigmoid[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-hardshrink[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-softshrink[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-threshold[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-softmin[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-softmax[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-gelu[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-glu[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-dropout[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-adaptive-avg-pool1d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-adaptive-avg-pool1d-5-to-3[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-adaptive-max-pool1d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-max-pool3d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-avg-pool3d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-adaptive-avg-pool3d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-zero-pad1d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-zero-pad2d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-constant-pad1d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-constant-pad2d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-reflection-pad1d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-reflection-pad2d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-replication-pad1d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-replication-pad2d[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-pixel-shuffle[call:load_state_dict,call:forward,tamper,answer]; identity.judged.nn-pixel-unshuffle[call:load_state_dict,call:forward,tamper,answer]; identity.judged.loss-cross-entropy[call:load_state_dict,make:CrossEntropyLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-bce-with-logits[call:load_state_dict,make:BCEWithLogitsLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-nll[call:load_state_dict,make:NLLLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-kl-div[call:load_state_dict,make:KLDivLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-ctc[call:load_state_dict,make:CTCLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-bce[call:load_state_dict,make:BCELoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-poisson-nll[call:load_state_dict,make:PoissonNLLLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-soft-margin[call:load_state_dict,make:SoftMarginLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-multilabel-soft-margin[call:load_state_dict,make:MultiLabelSoftMarginLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-hinge-embedding[call:load_state_dict,make:HingeEmbeddingLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.loss-multi-margin[call:load_state_dict,make:MultiMarginLoss,make:SGD,call:configure,call:evaluate,tamper,oracle,answer]; identity.judged.sequential[call:load_state_dict,call:forward,oracle,answer]; identity.sequential-batch-first.declared[make:MSELoss,make:SGD,call:configure,call:train_step,call:forward,same_as,answer]; identity.sequential-forms.linear-in-features[call:load_state_dict,call:predict,tamper,oracle,answer]; identity.sequential-refusals.other-input-size[call:load_state_dict,make:MSELoss,make:SGD,call:configure,call:fit,call:predict,tamper,oracle,answer]	identity.sequential-forms.linear-in-features-refused; identity.sequential-forms.branch-in-features-refused	A layer declaration is read only by Sequential (Sequential(*layers) and append); the verify tests identity.judged.nn-* judge each class's answer in a model made from it.
 LazyLinear	estimator	0	4	identity.judged.nn-lazy-linear[call:load_state_dict,call:forward,tamper,answer]; identity.sequential-forms.declarations[fit,make:MSELoss,make:SGD,call:configure,same_as,answer]; identity.sequential-forms.append[fit,call:append,make:MSELoss,make:SGD,call:configure,same_as,answer]; identity.sequential-forms.conv-declarations[call:layers,same_as]		A layer declaration is read only by Sequential (Sequential(*layers) and append); the verify tests identity.judged.nn-* judge each class's answer in a model made from it.
 ReLU	estimator	0	3	identity.judged.sequential[call:load_state_dict,call:forward,oracle,answer]; identity.sequential-forms.declarations[fit,make:MSELoss,make:SGD,call:configure,same_as,answer]; identity.sequential-forms.append[fit,call:append,make:MSELoss,make:SGD,call:configure,same_as,answer]		A layer declaration is read only by Sequential (Sequential(*layers) and append); the verify tests identity.judged.nn-* judge each class's answer in a model made from it.
@@ -700,6 +705,26 @@ sparse.csgraph.laplacian	function	1	2	sparse.csgraph.laplacian[answer]; identity
 sparse.csgraph.shortest_path	function	1	1	sparse.csgraph.shortest_path[answer]		-
 sparse.csgraph.dijkstra	function	1	1	sparse.csgraph.dijkstra[answer]		-
 sparse.csgraph.minimum_spanning_tree	function	1	1	sparse.csgraph.minimum_spanning_tree[answer]		-
+datasets.make_blobs	function	1	6	datasets.make_blobs[answer]; identity.fn-datasets-blobs-sizes[answer]; identity.fn-datasets-blobs-drawn[answer]; default.fn.datasets-make-blobs[answer]; default.fn.datasets-make-blobs.again[same_as,answer]; default.fn.datasets-make-blobs.later[same_as,answer]		-
+datasets.make_circles	function	1	3	datasets.make_circles[answer]; identity.fn-datasets-circles-noise[answer]; identity.fn-datasets-circles-quarters[answer]		-
+datasets.make_moons	function	1	1	datasets.make_moons[answer]		-
+datasets.make_classification	function	1	3	datasets.make_classification[answer]; identity.fn-datasets-classification-clusters[answer]; identity.fn-datasets-classification-drawn[answer]		-
+datasets.make_regression	function	1	3	datasets.make_regression[answer]; identity.fn-datasets-regression-targets[answer]; identity.fn-datasets-regression-drawn[answer]		-
+datasets.make_gaussian_quantiles	function	1	2	datasets.make_gaussian_quantiles[answer]; identity.fn-datasets-quantiles-drawn[answer]		-
+datasets.make_hastie_10_2	function	1	1	datasets.make_hastie_10_2[answer]		-
+datasets.make_friedman1	function	1	1	datasets.make_friedman1[answer]		-
+datasets.make_friedman2	function	1	1	datasets.make_friedman2[answer]		-
+datasets.make_friedman3	function	1	1	datasets.make_friedman3[answer]		-
+datasets.make_s_curve	function	1	1	datasets.make_s_curve[answer]		-
+datasets.make_swiss_roll	function	1	2	datasets.make_swiss_roll[answer]; identity.fn-datasets-swiss-hole[answer]		-
+datasets.make_low_rank_matrix	function	1	1	datasets.make_low_rank_matrix[answer]		-
+datasets.make_sparse_coded_signal	function	1	1	datasets.make_sparse_coded_signal[answer]		-
+datasets.make_sparse_uncorrelated	function	1	1	datasets.make_sparse_uncorrelated[answer]		-
+datasets.make_spd_matrix	function	1	1	datasets.make_spd_matrix[answer]		-
+datasets.make_sparse_spd_matrix	function	1	3	datasets.make_sparse_spd_matrix[answer]; identity.fn-datasets-sparse-spd-identity[answer]; identity.fn-datasets-sparse-spd-csr[answer]		-
+datasets.make_multilabel_classification	function	1	4	datasets.make_multilabel_classification[answer]; identity.fn-datasets-multilabel-csr[answer]; identity.fn-datasets-multilabel-unlabeled[answer]; identity.fn-datasets-multilabel-drawn[answer]		-
+datasets.make_biclusters	function	1	2	datasets.make_biclusters[answer]; identity.fn-datasets-biclusters-drawn[answer]		-
+datasets.make_checkerboard	function	1	1	datasets.make_checkerboard[answer]		-
 decomposition.randomized_svd	function	1	4	decomposition.randomized_svd[answer]; identity.x-decomp-rsvd-rank-deficient.function[answer]; identity.fn-randomized-svd[answer]; identity.x-decomp-lstsq-rsvd[answer]		-
 decomposition.sparse_encode	function	1	4	decomposition.sparse_encode[answer]; identity.public-sparse-encode.lasso_cd[answer]; identity.public-sparse-encode.omp[answer]; identity.fn-sparse-encode[answer]		-
 decomposition.dict_learning	function	1	1	decomposition.dict_learning[answer]		-
@@ -815,6 +840,69 @@ linalg.hessenberg	function	1	2	linalg.hessenberg[answer]; identity.fn-linalg-hes
 linalg.lu	function	1	3	linalg.lu[answer]; identity.fn-linalg-lu-wide-zero-pivot[answer]; identity.fn-linalg-lu-tall-stack[answer]		-
 linalg.null_space	function	1	3	linalg.null_space[answer]; identity.fn-linalg-null-space-wide-stack[answer]; identity.fn-linalg-null-space-empty[answer]		-
 linalg.orth	function	1	2	linalg.orth[answer]; identity.fn-linalg-orth-rank-one[answer]		-
+linalg.sqrtm	function	1	3	linalg.sqrtm[answer]; identity.fn-linalg-sqrtm-complex[answer]; identity.fn-linalg-sqrtm-pair-stack[answer]		-
+linalg.logm	function	1	2	linalg.logm[answer]; identity.fn-linalg-logm-complex[answer]		-
+linalg.signm	function	1	2	linalg.signm[answer]; identity.fn-linalg-signm-pair[answer]		-
+linalg.fractional_matrix_power	function	1	4	linalg.fractional_matrix_power[answer]; identity.fn-linalg-power-negative-whole[answer]; identity.fn-linalg-power-complex[answer]; identity.fn-linalg-power-singular[answer]		-
+linalg.cosm	function	1	2	linalg.cosm[answer]; identity.fn-linalg-cosm-stack[answer]		-
+linalg.sinm	function	1	1	linalg.sinm[answer]		-
+linalg.tanm	function	1	2	linalg.tanm[answer]; identity.fn-linalg-tanm-shear[answer]		-
+linalg.coshm	function	1	1	linalg.coshm[answer]		-
+linalg.sinhm	function	1	2	linalg.sinhm[answer]; identity.fn-linalg-sinhm-shear[answer]		-
+linalg.tanhm	function	1	2	linalg.tanhm[answer]; identity.fn-linalg-tanhm-shear[answer]		-
+linalg.funm	function	1	2	linalg.funm[answer]; identity.fn-linalg-funm-errest[answer]		-
+linalg.expm_frechet	function	1	5	linalg.expm_frechet[answer]; identity.fn-linalg-expm-frechet-alone[answer]; identity.fn-linalg-expm-frechet-degrees[answer]; identity.fn-linalg-expm-frechet-squared[answer]; identity.fn-linalg-expm-frechet-block[answer]		-
+linalg.expm_cond	function	1	1	linalg.expm_cond[answer]		-
+linalg.solve_sylvester	function	1	2	linalg.solve_sylvester[answer]; identity.fn-linalg-sylvester-pair[answer]		-
+linalg.solve_continuous_lyapunov	function	1	2	linalg.solve_continuous_lyapunov[answer]; identity.fn-linalg-lyapunov-pair[answer]		-
+linalg.solve_discrete_lyapunov	function	1	2	linalg.solve_discrete_lyapunov[answer]; identity.fn-linalg-discrete-lyapunov-bilinear[answer]		-
+linalg.solve_continuous_are	function	1	2	linalg.solve_continuous_are[answer]; identity.fn-linalg-care-generalized[answer]		-
+linalg.solve_discrete_are	function	1	2	linalg.solve_discrete_are[answer]; identity.fn-linalg-dare-generalized[answer]		-
+linalg.qz	function	1	3	linalg.qz[answer]; identity.fn-linalg-qz-pair[answer]; identity.fn-linalg-qz-complex[answer]		-
+linalg.ordqz	function	1	3	linalg.ordqz[answer]; identity.fn-linalg-ordqz-pair[answer]; identity.fn-linalg-ordqz-split[answer]		-
+linalg.rsf2csf	function	1	1	linalg.rsf2csf[answer]		-
+linalg.qr_multiply	function	1	2	linalg.qr_multiply[answer]; identity.fn-linalg-qr-multiply-left[answer]		-
+linalg.rq	function	1	2	linalg.rq[answer]; identity.fn-linalg-rq-economic[answer]		-
+linalg.pinvh	function	1	2	linalg.pinvh[answer]; identity.fn-linalg-pinvh-upper[answer]		-
+linalg.subspace_angles	function	1	2	linalg.subspace_angles[answer]; identity.fn-linalg-subspace-angles-small[answer]		-
+linalg.cossin	function	1	5	linalg.cossin[answer]; identity.fn-linalg-cossin-separate[answer]; identity.fn-linalg-cossin-swap-sign[answer]; identity.fn-linalg-cossin-blocks[answer]; identity.fn-linalg-cossin-signs[answer]		-
+linalg.ldl	function	1	5	linalg.ldl[answer]; identity.fn-linalg-ldl-tie[answer]; identity.fn-linalg-ldl-block[answer]; identity.fn-linalg-ldl-exchange[answer]; identity.fn-linalg-ldl-upper[answer]		-
+linalg.clarkson_woodruff_transform	function	1	2	linalg.clarkson_woodruff_transform[answer]; identity.fn-linalg-sketch-property[answer]		-
+linalg.eig_banded	function	1	2	linalg.eig_banded[answer]; identity.fn-linalg-eig-banded-index[answer]		-
+linalg.eigvals_banded	function	1	2	linalg.eigvals_banded[answer]; identity.fn-linalg-eigvals-banded-value[answer]		-
+linalg.matmul_toeplitz	function	1	2	linalg.matmul_toeplitz[answer]; identity.fn-linalg-matmul-toeplitz-symmetric[answer]		-
+linalg.solve_circulant	function	1	3	linalg.solve_circulant[answer]; identity.fn-linalg-solve-circulant-lstsq[answer]; identity.fn-linalg-solve-circulant-stack[answer]		-
+linalg.solve_banded	function	1	2	linalg.solve_banded[answer]; identity.fn-linalg-solve-banded-pivot[answer]		-
+linalg.solveh_banded	function	1	2	linalg.solveh_banded[answer]; identity.fn-linalg-solveh-banded-lower[answer]		-
+linalg.cholesky_banded	function	1	2	linalg.cholesky_banded[answer]; identity.fn-linalg-cholesky-banded-lower[answer]		-
+linalg.cho_solve_banded	function	1	2	linalg.cho_solve_banded[answer]; identity.fn-linalg-cho-solve-banded-lower[answer]		-
+linalg.solve_toeplitz	function	1	3	linalg.solve_toeplitz[answer]; identity.fn-linalg-solve-toeplitz-symmetric[answer]; identity.fn-linalg-solve-toeplitz-long[answer]		-
+linalg.qr_update	function	1	2	linalg.qr_update[answer]; identity.fn-linalg-qr-update-economic[answer]		-
+linalg.qr_insert	function	1	2	linalg.qr_insert[answer]; identity.fn-linalg-qr-insert-row[answer]		-
+linalg.qr_delete	function	1	2	linalg.qr_delete[answer]; identity.fn-linalg-qr-delete-row[answer]		-
+linalg.cdf2rdf	function	1	1	linalg.cdf2rdf[answer]		-
+linalg.diagsvd	function	1	1	linalg.diagsvd[answer]		-
+linalg.block_diag	function	1	1	linalg.block_diag[answer]		-
+linalg.circulant	function	1	1	linalg.circulant[answer]		-
+linalg.companion	function	1	1	linalg.companion[answer]		-
+linalg.convolution_matrix	function	1	2	linalg.convolution_matrix[answer]; identity.fn-linalg-convolution-matrix-valid[answer]		-
+linalg.dft	function	1	2	linalg.dft[answer]; identity.fn-linalg-dft-unitary[answer]		-
+linalg.fiedler	function	1	1	linalg.fiedler[answer]		-
+linalg.fiedler_companion	function	1	1	linalg.fiedler_companion[answer]		-
+linalg.hadamard	function	1	1	linalg.hadamard[answer]		-
+linalg.hankel	function	1	2	linalg.hankel[answer]; identity.fn-linalg-hankel-column[answer]		-
+linalg.helmert	function	1	2	linalg.helmert[answer]; identity.fn-linalg-helmert-full[answer]		-
+linalg.hilbert	function	1	1	linalg.hilbert[answer]		-
+linalg.invhilbert	function	1	2	linalg.invhilbert[answer]; identity.fn-linalg-invhilbert-exact[answer]		-
+linalg.leslie	function	1	1	linalg.leslie[answer]		-
+linalg.pascal	function	1	2	linalg.pascal[answer]; identity.fn-linalg-pascal-lower[answer]		-
+linalg.invpascal	function	1	2	linalg.invpascal[answer]; identity.fn-linalg-invpascal-upper[answer]		-
+linalg.toeplitz	function	1	2	linalg.toeplitz[answer]; identity.fn-linalg-toeplitz-column[answer]		-
+linalg.tri	function	1	1	linalg.tri[answer]		-
+linalg.bandwidth	function	1	1	linalg.bandwidth[answer]		-
+linalg.issymmetric	function	1	2	linalg.issymmetric[answer]; identity.fn-linalg-issymmetric-tolerance[answer]		-
+linalg.ishermitian	function	1	2	linalg.ishermitian[answer]; identity.fn-linalg-ishermitian-not[answer]		-
+linalg.khatri_rao	function	1	1	linalg.khatri_rao[answer]		-
 linear_model.ridge_regression	function	1	1	linear_model.ridge_regression[answer]		-
 linear_model.lars_path	function	1	1	linear_model.lars_path[answer]		-
 linear_model.lars_path_gram	function	1	1	linear_model.lars_path_gram[answer]		-
@@ -1220,7 +1308,7 @@ special.erfc	function	1	3	special.erfc[answer]; identity.special.f32-erfc[answer
 special.ndtr	function	1	2	special.ndtr[answer]; identity.special.f32-ndtr[answer]		-
 special.ndtri	function	1	3	special.ndtri[answer]; identity.special.f32-ndtri[answer]; identity.special.edges-ndtri[answer]		-
 special.gammaln	function	1	3	special.gammaln[answer]; identity.special.f32-gammaln[answer]; identity.special.edges-gammaln[answer]		-
-special.digamma	function	1	2	special.digamma[answer]; identity.special.edges-digamma[answer]		-
+special.digamma	function	1	3	special.digamma[answer]; identity.special.edges-digamma[answer]; identity.special.digamma.near-zeros[answer]		-
 special.psi	function	1	2	special.psi[answer]; identity.special.f32-psi[answer]		-
 special.expit	function	1	3	special.expit[answer]; identity.special.expit.out[answer]; identity.special.f32-expit[answer]		-
 special.logit	function	1	1	special.logit[answer]		-
@@ -1235,10 +1323,72 @@ special.softplus	function	1	2	special.softplus[answer]; identity.special.f32-sof
 special.i0	function	1	1	special.i0[answer]		-
 special.zeta	function	1	4	special.zeta[answer]; identity.special.edges-zeta[answer]; identity.special.edges-zeta-hurwitz[answer]; identity.special.f32-zeta[answer]		-
 special.polygamma	function	1	3	special.polygamma[answer]; identity.special.edges-polygamma[answer]; identity.special.f32-polygamma[answer]		-
+special.gamma	function	1	2	special.gamma[answer]; identity.special.f32-gamma[answer]		-
+special.loggamma	function	1	2	special.loggamma[answer]; identity.special.loggamma.near-zeros[answer]		-
+special.rgamma	function	1	1	special.rgamma[answer]		-
+special.gammasgn	function	1	1	special.gammasgn[answer]		-
+special.beta	function	1	2	special.beta[answer]; identity.special.beta.mixed-signs[answer]		-
+special.betaln	function	1	1	special.betaln[answer]		-
+special.poch	function	1	2	special.poch[answer]; identity.special.poch.long[answer]		-
+special.multigammaln	function	1	1	special.multigammaln[answer]		-
+special.binom	function	1	2	special.binom[answer]; identity.special.binom.tiny[answer]		-
+special.comb	function	1	3	special.comb[answer]; identity.special.comb.repetition[answer]; identity.special.comb.exact[answer]		-
+special.perm	function	1	2	special.perm[answer]; identity.special.perm.exact[answer]		-
+special.factorial	function	1	1	special.factorial[answer]		-
+special.factorial2	function	1	2	special.factorial2[answer]; identity.special.factorial2.complex[answer]		-
+special.factorialk	function	1	2	special.factorialk[answer]; identity.special.factorialk.exact[answer]		-
+special.erfinv	function	1	1	special.erfinv[answer]		-
+special.erfcinv	function	1	1	special.erfcinv[answer]		-
+special.erfcx	function	1	3	special.erfcx[answer]; identity.special.erfcx.out[answer]; identity.special.erfcx.complex[answer]		-
+special.erfi	function	1	2	special.erfi[answer]; identity.special.erfi.complex[answer]		-
+special.dawsn	function	1	2	special.dawsn[answer]; identity.special.dawsn.complex[answer]		-
+special.wofz	function	1	2	special.wofz[answer]; identity.special.wofz.real[answer]		-
+special.voigt_profile	function	1	1	special.voigt_profile[answer]		-
+special.fresnel	function	1	2	special.fresnel[answer]; identity.special.f32-fresnel[answer]		-
+special.kl_div	function	1	2	special.kl_div[answer]; identity.special.kl-div.near[answer]		-
+special.huber	function	1	1	special.huber[answer]		-
+special.pseudo_huber	function	1	1	special.pseudo_huber[answer]		-
+special.cbrt	function	1	1	special.cbrt[answer]		-
+special.exp2	function	1	1	special.exp2[answer]		-
+special.exp10	function	1	1	special.exp10[answer]		-
+special.cosm1	function	1	1	special.cosm1[answer]		-
+special.powm1	function	1	1	special.powm1[answer]		-
+special.sinc	function	1	1	special.sinc[answer]		-
+special.exprel	function	1	1	special.exprel[answer]		-
+special.sindg	function	1	2	special.sindg[answer]; identity.special.sindg.exact[answer]		-
+special.cosdg	function	1	1	special.cosdg[answer]		-
+special.tandg	function	1	1	special.tandg[answer]		-
+special.cotdg	function	1	2	special.cotdg[answer]; identity.special.cotdg.small[answer]		-
+special.radian	function	1	2	special.radian[answer]; identity.special.radian.broadcast[answer]		-
+special.agm	function	1	1	special.agm[answer]		-
+special.expi	function	1	2	special.expi[answer]; identity.special.expi.far[answer]		-
+special.exp1	function	1	1	special.exp1[answer]		-
+special.expn	function	1	1	special.expn[answer]		-
+special.shichi	function	1	1	special.shichi[answer]		-
+special.sici	function	1	1	special.sici[answer]		-
+special.spence	function	1	1	special.spence[answer]		-
+special.jv	function	1	3	special.jv[answer]; identity.special.jv.regions[answer]; identity.special.jv.large-order[answer]		-
+special.jve	function	1	1	special.jve[answer]		-
+special.jn	function	1	1	special.jn[answer]		-
+special.yv	function	1	3	special.yv[answer]; identity.special.yv.regions[answer]; identity.special.yv.large-order[answer]		-
+special.yve	function	1	1	special.yve[answer]		-
+special.yn	function	1	1	special.yn[answer]		-
+special.iv	function	1	2	special.iv[answer]; identity.special.iv.large-order[answer]		-
+special.ive	function	1	1	special.ive[answer]		-
 special.kv	function	1	3	special.kv[answer]; identity.special.kv.edges[answer]; identity.special.kv.large-order[answer]		-
 special.kve	function	1	2	special.kve[answer]; identity.special.kve.broadcast[answer]		-
+special.kn	function	1	3	special.kn[answer]; identity.special.kn.fraction[answer]; identity.special.kn.large-order[answer]		-
+special.j0	function	1	2	special.j0[answer]; identity.special.j0.huge[answer]		-
+special.j1	function	1	1	special.j1[answer]		-
+special.y0	function	1	1	special.y0[answer]		-
+special.y1	function	1	1	special.y1[answer]		-
+special.i0e	function	1	1	special.i0e[answer]		-
+special.i1	function	1	1	special.i1[answer]		-
+special.i1e	function	1	1	special.i1e[answer]		-
 special.k0	function	1	2	special.k0[answer]; identity.special.k0.out[answer]		-
 special.k1	function	1	1	special.k1[answer]		-
+special.k0e	function	1	1	special.k0e[answer]		-
+special.k1e	function	1	1	special.k1e[answer]		-
 special.logsumexp	function	1	1	special.logsumexp[answer]		-
 special.softmax	function	1	1	special.softmax[answer]		-
 special.log_softmax	function	1	1	special.log_softmax[answer]		-
@@ -1247,7 +1397,7 @@ special.betaincc	function	1	1	special.betaincc[answer]		-
 special.betaincinv	function	1	1	special.betaincinv[answer]		-
 special.betainccinv	function	1	1	special.betainccinv[answer]		-
 special.gammainc	function	1	1	special.gammainc[answer]		-
-special.gammaincc	function	1	2	special.gammaincc[answer]; identity.special.gammaincc.out-float32[answer]		-
+special.gammaincc	function	1	3	special.gammaincc[answer]; identity.special.gammaincc.out-float32[answer]; identity.special.gammaincc.small-shape[answer]		-
 special.gammaincinv	function	1	1	special.gammaincinv[answer]		-
 special.gammainccinv	function	1	1	special.gammainccinv[answer]		-
 special.stdtr	function	1	1	special.stdtr[answer]		-
@@ -1299,6 +1449,8 @@ stats.beta.ppf	function	1	1	stats.beta.ppf[answer]		-
 stats.beta.isf	function	1	1	stats.beta.isf[answer]		-
 stats.beta.pdf	function	1	1	stats.beta.pdf[answer]		-
 stats.beta.logpdf	function	1	1	stats.beta.logpdf[answer]		-
+stats.beta.fit	function	1	1	stats.beta.fit[answer]		-
+stats.beta.nnlf	function	1	1	stats.beta.nnlf[answer]		-
 stats.beta.mean	function	1	1	stats.beta.mean[answer]		-
 stats.beta.var	function	1	1	stats.beta.var[answer]		-
 stats.beta.std	function	1	1	stats.beta.std[answer]		-
@@ -1319,6 +1471,46 @@ stats.binom.mean	function	1	1	stats.binom.mean[answer]		-
 stats.binom.var	function	1	1	stats.binom.var[answer]		-
 stats.binom.std	function	1	1	stats.binom.std[answer]		-
 stats.binom.stats	function	1	1	stats.binom.stats[answer]		-
+stats.cauchy.pdf	function	1	1	stats.cauchy.pdf[answer]		-
+stats.cauchy.logpdf	function	1	1	stats.cauchy.logpdf[answer]		-
+stats.cauchy.cdf	function	1	1	stats.cauchy.cdf[answer]		-
+stats.cauchy.logcdf	function	1	1	stats.cauchy.logcdf[answer]		-
+stats.cauchy.sf	function	1	1	stats.cauchy.sf[answer]		-
+stats.cauchy.logsf	function	1	1	stats.cauchy.logsf[answer]		-
+stats.cauchy.ppf	function	1	1	stats.cauchy.ppf[answer]		-
+stats.cauchy.isf	function	1	1	stats.cauchy.isf[answer]		-
+stats.cauchy.mean	function	1	1	stats.cauchy.mean[answer]		-
+stats.cauchy.var	function	1	1	stats.cauchy.var[answer]		-
+stats.cauchy.std	function	1	1	stats.cauchy.std[answer]		-
+stats.cauchy.median	function	1	1	stats.cauchy.median[answer]		-
+stats.cauchy.support	function	1	1	stats.cauchy.support[answer]		-
+stats.cauchy.interval	function	1	1	stats.cauchy.interval[answer]		-
+stats.cauchy.stats	function	1	1	stats.cauchy.stats[answer]		-
+stats.cauchy.moment	function	1	1	stats.cauchy.moment[answer]		-
+stats.cauchy.entropy	function	1	1	stats.cauchy.entropy[answer]		-
+stats.cauchy.expect	function	1	1	stats.cauchy.expect[answer]		-
+stats.cauchy.rvs	function	1	1	stats.cauchy.rvs[answer]		-
+stats.cauchy.fit	function	1	1	stats.cauchy.fit[answer]		-
+stats.cauchy.nnlf	function	1	1	stats.cauchy.nnlf[answer]		-
+stats.chi.pdf	function	1	1	stats.chi.pdf[answer]		-
+stats.chi.logpdf	function	1	1	stats.chi.logpdf[answer]		-
+stats.chi.cdf	function	1	1	stats.chi.cdf[answer]		-
+stats.chi.logcdf	function	1	1	stats.chi.logcdf[answer]		-
+stats.chi.sf	function	1	1	stats.chi.sf[answer]		-
+stats.chi.logsf	function	1	1	stats.chi.logsf[answer]		-
+stats.chi.ppf	function	1	1	stats.chi.ppf[answer]		-
+stats.chi.isf	function	1	1	stats.chi.isf[answer]		-
+stats.chi.mean	function	1	1	stats.chi.mean[answer]		-
+stats.chi.var	function	1	1	stats.chi.var[answer]		-
+stats.chi.std	function	1	1	stats.chi.std[answer]		-
+stats.chi.median	function	1	1	stats.chi.median[answer]		-
+stats.chi.support	function	1	1	stats.chi.support[answer]		-
+stats.chi.interval	function	1	1	stats.chi.interval[answer]		-
+stats.chi.stats	function	1	1	stats.chi.stats[answer]		-
+stats.chi.moment	function	1	1	stats.chi.moment[answer]		-
+stats.chi.entropy	function	1	1	stats.chi.entropy[answer]		-
+stats.chi.expect	function	1	1	stats.chi.expect[answer]		-
+stats.chi.rvs	function	1	1	stats.chi.rvs[answer]		-
 stats.chi2.cdf	function	1	1	stats.chi2.cdf[answer]		-
 stats.chi2.sf	function	1	1	stats.chi2.sf[answer]		-
 stats.chi2.logcdf	function	1	1	stats.chi2.logcdf[answer]		-
@@ -1327,6 +1519,8 @@ stats.chi2.ppf	function	1	1	stats.chi2.ppf[answer]		-
 stats.chi2.isf	function	1	1	stats.chi2.isf[answer]		-
 stats.chi2.pdf	function	1	1	stats.chi2.pdf[answer]		-
 stats.chi2.logpdf	function	1	1	stats.chi2.logpdf[answer]		-
+stats.chi2.fit	function	1	1	stats.chi2.fit[answer]		-
+stats.chi2.nnlf	function	1	1	stats.chi2.nnlf[answer]		-
 stats.chi2.mean	function	1	1	stats.chi2.mean[answer]		-
 stats.chi2.var	function	1	1	stats.chi2.var[answer]		-
 stats.chi2.std	function	1	1	stats.chi2.std[answer]		-
@@ -1338,6 +1532,71 @@ stats.chi2.moment	function	1	1	stats.chi2.moment[answer]		-
 stats.chi2.entropy	function	1	1	stats.chi2.entropy[answer]		-
 stats.chi2.expect	function	1	1	stats.chi2.expect[answer]		-
 stats.chi2.rvs	function	1	1	stats.chi2.rvs[answer]		-
+stats.chi.fit	function	1	1	stats.chi.fit[answer]		-
+stats.chi.nnlf	function	1	1	stats.chi.nnlf[answer]		-
+stats.expon.pdf	function	1	1	stats.expon.pdf[answer]		-
+stats.expon.logpdf	function	1	1	stats.expon.logpdf[answer]		-
+stats.expon.cdf	function	1	1	stats.expon.cdf[answer]		-
+stats.expon.logcdf	function	1	1	stats.expon.logcdf[answer]		-
+stats.expon.sf	function	1	1	stats.expon.sf[answer]		-
+stats.expon.logsf	function	1	1	stats.expon.logsf[answer]		-
+stats.expon.ppf	function	1	1	stats.expon.ppf[answer]		-
+stats.expon.isf	function	1	1	stats.expon.isf[answer]		-
+stats.expon.mean	function	1	1	stats.expon.mean[answer]		-
+stats.expon.var	function	1	1	stats.expon.var[answer]		-
+stats.expon.std	function	1	1	stats.expon.std[answer]		-
+stats.expon.median	function	1	1	stats.expon.median[answer]		-
+stats.expon.support	function	1	1	stats.expon.support[answer]		-
+stats.expon.interval	function	1	1	stats.expon.interval[answer]		-
+stats.expon.stats	function	1	1	stats.expon.stats[answer]		-
+stats.expon.moment	function	1	1	stats.expon.moment[answer]		-
+stats.expon.entropy	function	1	1	stats.expon.entropy[answer]		-
+stats.expon.expect	function	1	1	stats.expon.expect[answer]		-
+stats.expon.rvs	function	1	1	stats.expon.rvs[answer]		-
+stats.expon.fit	function	1	1	stats.expon.fit[answer]		-
+stats.expon.nnlf	function	1	1	stats.expon.nnlf[answer]		-
+stats.exponpow.pdf	function	1	1	stats.exponpow.pdf[answer]		-
+stats.exponpow.logpdf	function	1	1	stats.exponpow.logpdf[answer]		-
+stats.exponpow.cdf	function	1	1	stats.exponpow.cdf[answer]		-
+stats.exponpow.logcdf	function	1	1	stats.exponpow.logcdf[answer]		-
+stats.exponpow.sf	function	1	1	stats.exponpow.sf[answer]		-
+stats.exponpow.logsf	function	1	1	stats.exponpow.logsf[answer]		-
+stats.exponpow.ppf	function	1	1	stats.exponpow.ppf[answer]		-
+stats.exponpow.isf	function	1	1	stats.exponpow.isf[answer]		-
+stats.exponpow.mean	function	1	1	stats.exponpow.mean[answer]		-
+stats.exponpow.var	function	1	1	stats.exponpow.var[answer]		-
+stats.exponpow.std	function	1	1	stats.exponpow.std[answer]		-
+stats.exponpow.median	function	1	1	stats.exponpow.median[answer]		-
+stats.exponpow.support	function	1	1	stats.exponpow.support[answer]		-
+stats.exponpow.interval	function	1	1	stats.exponpow.interval[answer]		-
+stats.exponpow.stats	function	1	1	stats.exponpow.stats[answer]		-
+stats.exponpow.moment	function	1	1	stats.exponpow.moment[answer]		-
+stats.exponpow.entropy	function	1	1	stats.exponpow.entropy[answer]		-
+stats.exponpow.expect	function	1	1	stats.exponpow.expect[answer]		-
+stats.exponpow.rvs	function	1	1	stats.exponpow.rvs[answer]		-
+stats.exponpow.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.exponpow.nnlf	function	1	1	stats.exponpow.nnlf[answer]		-
+stats.exponweib.pdf	function	1	1	stats.exponweib.pdf[answer]		-
+stats.exponweib.logpdf	function	1	1	stats.exponweib.logpdf[answer]		-
+stats.exponweib.cdf	function	1	1	stats.exponweib.cdf[answer]		-
+stats.exponweib.logcdf	function	1	1	stats.exponweib.logcdf[answer]		-
+stats.exponweib.sf	function	1	1	stats.exponweib.sf[answer]		-
+stats.exponweib.logsf	function	1	1	stats.exponweib.logsf[answer]		-
+stats.exponweib.ppf	function	1	1	stats.exponweib.ppf[answer]		-
+stats.exponweib.isf	function	1	1	stats.exponweib.isf[answer]		-
+stats.exponweib.mean	function	1	1	stats.exponweib.mean[answer]		-
+stats.exponweib.var	function	1	1	stats.exponweib.var[answer]		-
+stats.exponweib.std	function	1	1	stats.exponweib.std[answer]		-
+stats.exponweib.median	function	1	1	stats.exponweib.median[answer]		-
+stats.exponweib.support	function	1	1	stats.exponweib.support[answer]		-
+stats.exponweib.interval	function	1	1	stats.exponweib.interval[answer]		-
+stats.exponweib.stats	function	1	1	stats.exponweib.stats[answer]		-
+stats.exponweib.moment	function	1	1	stats.exponweib.moment[answer]		-
+stats.exponweib.entropy	function	1	1	stats.exponweib.entropy[answer]		-
+stats.exponweib.expect	function	1	1	stats.exponweib.expect[answer]		-
+stats.exponweib.rvs	function	1	1	stats.exponweib.rvs[answer]		-
+stats.exponweib.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.exponweib.nnlf	function	1	1	stats.exponweib.nnlf[answer]		-
 stats.f.cdf	function	1	1	stats.f.cdf[answer]		-
 stats.f.sf	function	1	1	stats.f.sf[answer]		-
 stats.f.logcdf	function	1	1	stats.f.logcdf[answer]		-
@@ -1346,6 +1605,8 @@ stats.f.ppf	function	1	1	stats.f.ppf[answer]		-
 stats.f.isf	function	1	1	stats.f.isf[answer]		-
 stats.f.pdf	function	1	1	stats.f.pdf[answer]		-
 stats.f.logpdf	function	1	1	stats.f.logpdf[answer]		-
+stats.f.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.f.nnlf	function	1	1	stats.f.nnlf[answer]		-
 stats.f.mean	function	1	1	stats.f.mean[answer]		-
 stats.f.var	function	1	1	stats.f.var[answer]		-
 stats.f.std	function	1	1	stats.f.std[answer]		-
@@ -1357,6 +1618,27 @@ stats.f.moment	function	1	1	stats.f.moment[answer]		-
 stats.f.entropy	function	1	1	stats.f.entropy[answer]		-
 stats.f.expect	function	1	1	stats.f.expect[answer]		-
 stats.f.rvs	function	1	1	stats.f.rvs[answer]		-
+stats.fisk.pdf	function	1	1	stats.fisk.pdf[answer]		-
+stats.fisk.logpdf	function	1	1	stats.fisk.logpdf[answer]		-
+stats.fisk.cdf	function	1	1	stats.fisk.cdf[answer]		-
+stats.fisk.logcdf	function	1	1	stats.fisk.logcdf[answer]		-
+stats.fisk.sf	function	1	1	stats.fisk.sf[answer]		-
+stats.fisk.logsf	function	1	1	stats.fisk.logsf[answer]		-
+stats.fisk.ppf	function	1	1	stats.fisk.ppf[answer]		-
+stats.fisk.isf	function	1	1	stats.fisk.isf[answer]		-
+stats.fisk.mean	function	1	1	stats.fisk.mean[answer]		-
+stats.fisk.var	function	1	1	stats.fisk.var[answer]		-
+stats.fisk.std	function	1	1	stats.fisk.std[answer]		-
+stats.fisk.median	function	1	1	stats.fisk.median[answer]		-
+stats.fisk.support	function	1	1	stats.fisk.support[answer]		-
+stats.fisk.interval	function	1	1	stats.fisk.interval[answer]		-
+stats.fisk.stats	function	1	1	stats.fisk.stats[answer]		-
+stats.fisk.moment	function	1	1	stats.fisk.moment[answer]		-
+stats.fisk.entropy	function	1	1	stats.fisk.entropy[answer]		-
+stats.fisk.expect	function	1	1	stats.fisk.expect[answer]		-
+stats.fisk.rvs	function	1	1	stats.fisk.rvs[answer]		-
+stats.fisk.fit	function	1	1	stats.fisk.fit[answer]		-
+stats.fisk.nnlf	function	1	1	stats.fisk.nnlf[answer]		-
 stats.gamma.cdf	function	1	1	stats.gamma.cdf[answer]		-
 stats.gamma.sf	function	1	1	stats.gamma.sf[answer]		-
 stats.gamma.logcdf	function	1	1	stats.gamma.logcdf[answer]		-
@@ -1365,6 +1647,8 @@ stats.gamma.ppf	function	1	1	stats.gamma.ppf[answer]		-
 stats.gamma.isf	function	1	1	stats.gamma.isf[answer]		-
 stats.gamma.pdf	function	1	1	stats.gamma.pdf[answer]		-
 stats.gamma.logpdf	function	1	1	stats.gamma.logpdf[answer]		-
+stats.gamma.fit	function	1	1	stats.gamma.fit[answer]		-
+stats.gamma.nnlf	function	1	1	stats.gamma.nnlf[answer]		-
 stats.gamma.mean	function	1	1	stats.gamma.mean[answer]		-
 stats.gamma.var	function	1	1	stats.gamma.var[answer]		-
 stats.gamma.std	function	1	1	stats.gamma.std[answer]		-
@@ -1376,6 +1660,48 @@ stats.gamma.moment	function	1	1	stats.gamma.moment[answer]		-
 stats.gamma.entropy	function	1	1	stats.gamma.entropy[answer]		-
 stats.gamma.expect	function	1	1	stats.gamma.expect[answer]		-
 stats.gamma.rvs	function	1	1	stats.gamma.rvs[answer]		-
+stats.genextreme.pdf	function	1	1	stats.genextreme.pdf[answer]		-
+stats.genextreme.logpdf	function	1	1	stats.genextreme.logpdf[answer]		-
+stats.genextreme.cdf	function	1	1	stats.genextreme.cdf[answer]		-
+stats.genextreme.logcdf	function	1	1	stats.genextreme.logcdf[answer]		-
+stats.genextreme.sf	function	1	1	stats.genextreme.sf[answer]		-
+stats.genextreme.logsf	function	1	1	stats.genextreme.logsf[answer]		-
+stats.genextreme.ppf	function	1	1	stats.genextreme.ppf[answer]		-
+stats.genextreme.isf	function	1	1	stats.genextreme.isf[answer]		-
+stats.genextreme.mean	function	1	1	stats.genextreme.mean[answer]		-
+stats.genextreme.var	function	1	1	stats.genextreme.var[answer]		-
+stats.genextreme.std	function	1	1	stats.genextreme.std[answer]		-
+stats.genextreme.median	function	1	1	stats.genextreme.median[answer]		-
+stats.genextreme.support	function	1	1	stats.genextreme.support[answer]		-
+stats.genextreme.interval	function	1	1	stats.genextreme.interval[answer]		-
+stats.genextreme.stats	function	1	1	stats.genextreme.stats[answer]		-
+stats.genextreme.moment	function	1	1	stats.genextreme.moment[answer]		-
+stats.genextreme.entropy	function	1	1	stats.genextreme.entropy[answer]		-
+stats.genextreme.expect	function	1	1	stats.genextreme.expect[answer]		-
+stats.genextreme.rvs	function	1	1	stats.genextreme.rvs[answer]		-
+stats.genextreme.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.genextreme.nnlf	function	1	1	stats.genextreme.nnlf[answer]		-
+stats.genpareto.pdf	function	1	1	stats.genpareto.pdf[answer]		-
+stats.genpareto.logpdf	function	1	1	stats.genpareto.logpdf[answer]		-
+stats.genpareto.cdf	function	1	1	stats.genpareto.cdf[answer]		-
+stats.genpareto.logcdf	function	1	1	stats.genpareto.logcdf[answer]		-
+stats.genpareto.sf	function	1	1	stats.genpareto.sf[answer]		-
+stats.genpareto.logsf	function	1	1	stats.genpareto.logsf[answer]		-
+stats.genpareto.ppf	function	1	1	stats.genpareto.ppf[answer]		-
+stats.genpareto.isf	function	1	1	stats.genpareto.isf[answer]		-
+stats.genpareto.mean	function	1	1	stats.genpareto.mean[answer]		-
+stats.genpareto.var	function	1	1	stats.genpareto.var[answer]		-
+stats.genpareto.std	function	1	1	stats.genpareto.std[answer]		-
+stats.genpareto.median	function	1	1	stats.genpareto.median[answer]		-
+stats.genpareto.support	function	1	1	stats.genpareto.support[answer]		-
+stats.genpareto.interval	function	1	1	stats.genpareto.interval[answer]		-
+stats.genpareto.stats	function	1	1	stats.genpareto.stats[answer]		-
+stats.genpareto.moment	function	1	1	stats.genpareto.moment[answer]		-
+stats.genpareto.entropy	function	1	1	stats.genpareto.entropy[answer]		-
+stats.genpareto.expect	function	1	1	stats.genpareto.expect[answer]		-
+stats.genpareto.rvs	function	1	1	stats.genpareto.rvs[answer]		-
+stats.genpareto.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.genpareto.nnlf	function	1	1	stats.genpareto.nnlf[answer]		-
 stats.geom.pmf	function	1	1	stats.geom.pmf[answer]		-
 stats.geom.logpmf	function	1	1	stats.geom.logpmf[answer]		-
 stats.geom.cdf	function	1	1	stats.geom.cdf[answer]		-
@@ -1385,6 +1711,111 @@ stats.geom.mean	function	1	1	stats.geom.mean[answer]		-
 stats.geom.var	function	1	1	stats.geom.var[answer]		-
 stats.geom.std	function	1	1	stats.geom.std[answer]		-
 stats.geom.stats	function	1	1	stats.geom.stats[answer]		-
+stats.gompertz.pdf	function	1	1	stats.gompertz.pdf[answer]		-
+stats.gompertz.logpdf	function	1	1	stats.gompertz.logpdf[answer]		-
+stats.gompertz.cdf	function	1	1	stats.gompertz.cdf[answer]		-
+stats.gompertz.logcdf	function	1	1	stats.gompertz.logcdf[answer]		-
+stats.gompertz.sf	function	1	1	stats.gompertz.sf[answer]		-
+stats.gompertz.logsf	function	1	1	stats.gompertz.logsf[answer]		-
+stats.gompertz.ppf	function	1	1	stats.gompertz.ppf[answer]		-
+stats.gompertz.isf	function	1	1	stats.gompertz.isf[answer]		-
+stats.gompertz.mean	function	1	1	stats.gompertz.mean[answer]		-
+stats.gompertz.var	function	1	1	stats.gompertz.var[answer]		-
+stats.gompertz.std	function	1	1	stats.gompertz.std[answer]		-
+stats.gompertz.median	function	1	1	stats.gompertz.median[answer]		-
+stats.gompertz.support	function	1	1	stats.gompertz.support[answer]		-
+stats.gompertz.interval	function	1	1	stats.gompertz.interval[answer]		-
+stats.gompertz.stats	function	1	1	stats.gompertz.stats[answer]		-
+stats.gompertz.moment	function	1	1	stats.gompertz.moment[answer]		-
+stats.gompertz.entropy	function	1	1	stats.gompertz.entropy[answer]		-
+stats.gompertz.expect	function	1	1	stats.gompertz.expect[answer]		-
+stats.gompertz.rvs	function	1	1	stats.gompertz.rvs[answer]		-
+stats.gompertz.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.gompertz.nnlf	function	1	1	stats.gompertz.nnlf[answer]		-
+stats.gumbel_l.pdf	function	1	1	stats.gumbel_l.pdf[answer]		-
+stats.gumbel_l.logpdf	function	1	1	stats.gumbel_l.logpdf[answer]		-
+stats.gumbel_l.cdf	function	1	1	stats.gumbel_l.cdf[answer]		-
+stats.gumbel_l.logcdf	function	1	1	stats.gumbel_l.logcdf[answer]		-
+stats.gumbel_l.sf	function	1	1	stats.gumbel_l.sf[answer]		-
+stats.gumbel_l.logsf	function	1	1	stats.gumbel_l.logsf[answer]		-
+stats.gumbel_l.ppf	function	1	1	stats.gumbel_l.ppf[answer]		-
+stats.gumbel_l.isf	function	1	1	stats.gumbel_l.isf[answer]		-
+stats.gumbel_l.mean	function	1	1	stats.gumbel_l.mean[answer]		-
+stats.gumbel_l.var	function	1	1	stats.gumbel_l.var[answer]		-
+stats.gumbel_l.std	function	1	1	stats.gumbel_l.std[answer]		-
+stats.gumbel_l.median	function	1	1	stats.gumbel_l.median[answer]		-
+stats.gumbel_l.support	function	1	1	stats.gumbel_l.support[answer]		-
+stats.gumbel_l.interval	function	1	1	stats.gumbel_l.interval[answer]		-
+stats.gumbel_l.stats	function	1	1	stats.gumbel_l.stats[answer]		-
+stats.gumbel_l.moment	function	1	1	stats.gumbel_l.moment[answer]		-
+stats.gumbel_l.entropy	function	1	1	stats.gumbel_l.entropy[answer]		-
+stats.gumbel_l.expect	function	1	1	stats.gumbel_l.expect[answer]		-
+stats.gumbel_l.rvs	function	1	1	stats.gumbel_l.rvs[answer]		-
+stats.gumbel_l.fit	function	1	1	stats.gumbel_l.fit[answer]		-
+stats.gumbel_l.nnlf	function	1	1	stats.gumbel_l.nnlf[answer]		-
+stats.gumbel_r.pdf	function	1	1	stats.gumbel_r.pdf[answer]		-
+stats.gumbel_r.logpdf	function	1	1	stats.gumbel_r.logpdf[answer]		-
+stats.gumbel_r.cdf	function	1	1	stats.gumbel_r.cdf[answer]		-
+stats.gumbel_r.logcdf	function	1	1	stats.gumbel_r.logcdf[answer]		-
+stats.gumbel_r.sf	function	1	1	stats.gumbel_r.sf[answer]		-
+stats.gumbel_r.logsf	function	1	1	stats.gumbel_r.logsf[answer]		-
+stats.gumbel_r.ppf	function	1	1	stats.gumbel_r.ppf[answer]		-
+stats.gumbel_r.isf	function	1	1	stats.gumbel_r.isf[answer]		-
+stats.gumbel_r.mean	function	1	1	stats.gumbel_r.mean[answer]		-
+stats.gumbel_r.var	function	1	1	stats.gumbel_r.var[answer]		-
+stats.gumbel_r.std	function	1	1	stats.gumbel_r.std[answer]		-
+stats.gumbel_r.median	function	1	1	stats.gumbel_r.median[answer]		-
+stats.gumbel_r.support	function	1	1	stats.gumbel_r.support[answer]		-
+stats.gumbel_r.interval	function	1	1	stats.gumbel_r.interval[answer]		-
+stats.gumbel_r.stats	function	1	1	stats.gumbel_r.stats[answer]		-
+stats.gumbel_r.moment	function	1	1	stats.gumbel_r.moment[answer]		-
+stats.gumbel_r.entropy	function	1	1	stats.gumbel_r.entropy[answer]		-
+stats.gumbel_r.expect	function	1	1	stats.gumbel_r.expect[answer]		-
+stats.gumbel_r.rvs	function	1	1	stats.gumbel_r.rvs[answer]		-
+stats.gumbel_r.fit	function	1	1	stats.gumbel_r.fit[answer]		-
+stats.gumbel_r.nnlf	function	1	1	stats.gumbel_r.nnlf[answer]		-
+stats.halfcauchy.pdf	function	1	1	stats.halfcauchy.pdf[answer]		-
+stats.halfcauchy.logpdf	function	1	1	stats.halfcauchy.logpdf[answer]		-
+stats.halfcauchy.cdf	function	1	1	stats.halfcauchy.cdf[answer]		-
+stats.halfcauchy.logcdf	function	1	1	stats.halfcauchy.logcdf[answer]		-
+stats.halfcauchy.sf	function	1	1	stats.halfcauchy.sf[answer]		-
+stats.halfcauchy.logsf	function	1	1	stats.halfcauchy.logsf[answer]		-
+stats.halfcauchy.ppf	function	1	1	stats.halfcauchy.ppf[answer]		-
+stats.halfcauchy.isf	function	1	1	stats.halfcauchy.isf[answer]		-
+stats.halfcauchy.mean	function	1	1	stats.halfcauchy.mean[answer]		-
+stats.halfcauchy.var	function	1	1	stats.halfcauchy.var[answer]		-
+stats.halfcauchy.std	function	1	1	stats.halfcauchy.std[answer]		-
+stats.halfcauchy.median	function	1	1	stats.halfcauchy.median[answer]		-
+stats.halfcauchy.support	function	1	1	stats.halfcauchy.support[answer]		-
+stats.halfcauchy.interval	function	1	1	stats.halfcauchy.interval[answer]		-
+stats.halfcauchy.stats	function	1	1	stats.halfcauchy.stats[answer]		-
+stats.halfcauchy.moment	function	1	1	stats.halfcauchy.moment[answer]		-
+stats.halfcauchy.entropy	function	1	1	stats.halfcauchy.entropy[answer]		-
+stats.halfcauchy.expect	function	1	1	stats.halfcauchy.expect[answer]		-
+stats.halfcauchy.rvs	function	1	1	stats.halfcauchy.rvs[answer]		-
+stats.halfcauchy.fit	function	1	1	stats.halfcauchy.fit[answer]		-
+stats.halfcauchy.nnlf	function	1	1	stats.halfcauchy.nnlf[answer]		-
+stats.halfnorm.pdf	function	1	1	stats.halfnorm.pdf[answer]		-
+stats.halfnorm.logpdf	function	1	1	stats.halfnorm.logpdf[answer]		-
+stats.halfnorm.cdf	function	1	1	stats.halfnorm.cdf[answer]		-
+stats.halfnorm.logcdf	function	1	1	stats.halfnorm.logcdf[answer]		-
+stats.halfnorm.sf	function	1	1	stats.halfnorm.sf[answer]		-
+stats.halfnorm.logsf	function	1	1	stats.halfnorm.logsf[answer]		-
+stats.halfnorm.ppf	function	1	1	stats.halfnorm.ppf[answer]		-
+stats.halfnorm.isf	function	1	1	stats.halfnorm.isf[answer]		-
+stats.halfnorm.mean	function	1	1	stats.halfnorm.mean[answer]		-
+stats.halfnorm.var	function	1	1	stats.halfnorm.var[answer]		-
+stats.halfnorm.std	function	1	1	stats.halfnorm.std[answer]		-
+stats.halfnorm.median	function	1	1	stats.halfnorm.median[answer]		-
+stats.halfnorm.support	function	1	1	stats.halfnorm.support[answer]		-
+stats.halfnorm.interval	function	1	1	stats.halfnorm.interval[answer]		-
+stats.halfnorm.stats	function	1	1	stats.halfnorm.stats[answer]		-
+stats.halfnorm.moment	function	1	1	stats.halfnorm.moment[answer]		-
+stats.halfnorm.entropy	function	1	1	stats.halfnorm.entropy[answer]		-
+stats.halfnorm.expect	function	1	1	stats.halfnorm.expect[answer]		-
+stats.halfnorm.rvs	function	1	1	stats.halfnorm.rvs[answer]		-
+stats.halfnorm.fit	function	1	1	stats.halfnorm.fit[answer]		-
+stats.halfnorm.nnlf	function	1	1	stats.halfnorm.nnlf[answer]		-
 stats.hypergeom.pmf	function	1	1	stats.hypergeom.pmf[answer]		-
 stats.hypergeom.logpmf	function	1	1	stats.hypergeom.logpmf[answer]		-
 stats.hypergeom.cdf	function	1	1	stats.hypergeom.cdf[answer]		-
@@ -1394,6 +1825,216 @@ stats.hypergeom.mean	function	1	1	stats.hypergeom.mean[answer]		-
 stats.hypergeom.var	function	1	1	stats.hypergeom.var[answer]		-
 stats.hypergeom.std	function	1	1	stats.hypergeom.std[answer]		-
 stats.hypergeom.stats	function	1	1	stats.hypergeom.stats[answer]		-
+stats.invgamma.pdf	function	1	1	stats.invgamma.pdf[answer]		-
+stats.invgamma.logpdf	function	1	1	stats.invgamma.logpdf[answer]		-
+stats.invgamma.cdf	function	1	1	stats.invgamma.cdf[answer]		-
+stats.invgamma.logcdf	function	1	1	stats.invgamma.logcdf[answer]		-
+stats.invgamma.sf	function	1	1	stats.invgamma.sf[answer]		-
+stats.invgamma.logsf	function	1	1	stats.invgamma.logsf[answer]		-
+stats.invgamma.ppf	function	1	1	stats.invgamma.ppf[answer]		-
+stats.invgamma.isf	function	1	1	stats.invgamma.isf[answer]		-
+stats.invgamma.mean	function	1	1	stats.invgamma.mean[answer]		-
+stats.invgamma.var	function	1	1	stats.invgamma.var[answer]		-
+stats.invgamma.std	function	1	1	stats.invgamma.std[answer]		-
+stats.invgamma.median	function	1	1	stats.invgamma.median[answer]		-
+stats.invgamma.support	function	1	1	stats.invgamma.support[answer]		-
+stats.invgamma.interval	function	1	1	stats.invgamma.interval[answer]		-
+stats.invgamma.stats	function	1	1	stats.invgamma.stats[answer]		-
+stats.invgamma.moment	function	1	1	stats.invgamma.moment[answer]		-
+stats.invgamma.entropy	function	1	1	stats.invgamma.entropy[answer]		-
+stats.invgamma.expect	function	1	1	stats.invgamma.expect[answer]		-
+stats.invgamma.rvs	function	1	1	stats.invgamma.rvs[answer]		-
+stats.invgamma.fit	function	1	1	stats.invgamma.fit[answer]		-
+stats.invgamma.nnlf	function	1	1	stats.invgamma.nnlf[answer]		-
+stats.invgauss.pdf	function	1	1	stats.invgauss.pdf[answer]		-
+stats.invgauss.logpdf	function	1	1	stats.invgauss.logpdf[answer]		-
+stats.invgauss.cdf	function	1	1	stats.invgauss.cdf[answer]		-
+stats.invgauss.logcdf	function	1	1	stats.invgauss.logcdf[answer]		-
+stats.invgauss.sf	function	1	1	stats.invgauss.sf[answer]		-
+stats.invgauss.logsf	function	1	1	stats.invgauss.logsf[answer]		-
+stats.invgauss.ppf	function	1	1	stats.invgauss.ppf[answer]		-
+stats.invgauss.isf	function	1	1	stats.invgauss.isf[answer]		-
+stats.invgauss.mean	function	1	1	stats.invgauss.mean[answer]		-
+stats.invgauss.var	function	1	1	stats.invgauss.var[answer]		-
+stats.invgauss.std	function	1	1	stats.invgauss.std[answer]		-
+stats.invgauss.median	function	1	1	stats.invgauss.median[answer]		-
+stats.invgauss.support	function	1	1	stats.invgauss.support[answer]		-
+stats.invgauss.interval	function	1	1	stats.invgauss.interval[answer]		-
+stats.invgauss.stats	function	1	1	stats.invgauss.stats[answer]		-
+stats.invgauss.moment	function	1	1	stats.invgauss.moment[answer]		-
+stats.invgauss.entropy	function	1	1	stats.invgauss.entropy[answer]		-
+stats.invgauss.expect	function	1	1	stats.invgauss.expect[answer]		-
+stats.invgauss.rvs	function	1	1	stats.invgauss.rvs[answer]		-
+stats.invgauss.fit	function	1	1	stats.invgauss.fit[answer]		-
+stats.invgauss.nnlf	function	1	1	stats.invgauss.nnlf[answer]		-
+stats.johnsonsb.pdf	function	1	1	stats.johnsonsb.pdf[answer]		-
+stats.johnsonsb.logpdf	function	1	1	stats.johnsonsb.logpdf[answer]		-
+stats.johnsonsb.cdf	function	1	1	stats.johnsonsb.cdf[answer]		-
+stats.johnsonsb.logcdf	function	1	1	stats.johnsonsb.logcdf[answer]		-
+stats.johnsonsb.sf	function	1	1	stats.johnsonsb.sf[answer]		-
+stats.johnsonsb.logsf	function	1	1	stats.johnsonsb.logsf[answer]		-
+stats.johnsonsb.ppf	function	1	1	stats.johnsonsb.ppf[answer]		-
+stats.johnsonsb.isf	function	1	1	stats.johnsonsb.isf[answer]		-
+stats.johnsonsb.mean	function	1	1	stats.johnsonsb.mean[answer]		-
+stats.johnsonsb.var	function	1	1	stats.johnsonsb.var[answer]		-
+stats.johnsonsb.std	function	1	1	stats.johnsonsb.std[answer]		-
+stats.johnsonsb.median	function	1	1	stats.johnsonsb.median[answer]		-
+stats.johnsonsb.support	function	1	1	stats.johnsonsb.support[answer]		-
+stats.johnsonsb.interval	function	1	1	stats.johnsonsb.interval[answer]		-
+stats.johnsonsb.stats	function	1	1	stats.johnsonsb.stats[answer]		-
+stats.johnsonsb.moment	function	1	1	stats.johnsonsb.moment[answer]		-
+stats.johnsonsb.entropy	function	1	1	stats.johnsonsb.entropy[answer]		-
+stats.johnsonsb.expect	function	1	1	stats.johnsonsb.expect[answer]		-
+stats.johnsonsb.rvs	function	1	1	stats.johnsonsb.rvs[answer]		-
+stats.johnsonsb.fit	function	1	1	stats.johnsonsb.fit[answer]		-
+stats.johnsonsb.nnlf	function	1	1	stats.johnsonsb.nnlf[answer]		-
+stats.johnsonsu.pdf	function	1	1	stats.johnsonsu.pdf[answer]		-
+stats.johnsonsu.logpdf	function	1	1	stats.johnsonsu.logpdf[answer]		-
+stats.johnsonsu.cdf	function	1	1	stats.johnsonsu.cdf[answer]		-
+stats.johnsonsu.logcdf	function	1	1	stats.johnsonsu.logcdf[answer]		-
+stats.johnsonsu.sf	function	1	1	stats.johnsonsu.sf[answer]		-
+stats.johnsonsu.logsf	function	1	1	stats.johnsonsu.logsf[answer]		-
+stats.johnsonsu.ppf	function	1	1	stats.johnsonsu.ppf[answer]		-
+stats.johnsonsu.isf	function	1	1	stats.johnsonsu.isf[answer]		-
+stats.johnsonsu.mean	function	1	1	stats.johnsonsu.mean[answer]		-
+stats.johnsonsu.var	function	1	1	stats.johnsonsu.var[answer]		-
+stats.johnsonsu.std	function	1	1	stats.johnsonsu.std[answer]		-
+stats.johnsonsu.median	function	1	1	stats.johnsonsu.median[answer]		-
+stats.johnsonsu.support	function	1	1	stats.johnsonsu.support[answer]		-
+stats.johnsonsu.interval	function	1	1	stats.johnsonsu.interval[answer]		-
+stats.johnsonsu.stats	function	1	1	stats.johnsonsu.stats[answer]		-
+stats.johnsonsu.moment	function	1	1	stats.johnsonsu.moment[answer]		-
+stats.johnsonsu.entropy	function	1	1	stats.johnsonsu.entropy[answer]		-
+stats.johnsonsu.expect	function	1	1	stats.johnsonsu.expect[answer]		-
+stats.johnsonsu.rvs	function	1	1	stats.johnsonsu.rvs[answer]		-
+stats.johnsonsu.fit	function	1	1	stats.johnsonsu.fit[answer]		-
+stats.johnsonsu.nnlf	function	1	1	stats.johnsonsu.nnlf[answer]		-
+stats.laplace.pdf	function	1	1	stats.laplace.pdf[answer]		-
+stats.laplace.logpdf	function	1	1	stats.laplace.logpdf[answer]		-
+stats.laplace.cdf	function	1	1	stats.laplace.cdf[answer]		-
+stats.laplace.logcdf	function	1	1	stats.laplace.logcdf[answer]		-
+stats.laplace.sf	function	1	1	stats.laplace.sf[answer]		-
+stats.laplace.logsf	function	1	1	stats.laplace.logsf[answer]		-
+stats.laplace.ppf	function	1	1	stats.laplace.ppf[answer]		-
+stats.laplace.isf	function	1	1	stats.laplace.isf[answer]		-
+stats.laplace.mean	function	1	1	stats.laplace.mean[answer]		-
+stats.laplace.var	function	1	1	stats.laplace.var[answer]		-
+stats.laplace.std	function	1	1	stats.laplace.std[answer]		-
+stats.laplace.median	function	1	1	stats.laplace.median[answer]		-
+stats.laplace.support	function	1	1	stats.laplace.support[answer]		-
+stats.laplace.interval	function	1	1	stats.laplace.interval[answer]		-
+stats.laplace.stats	function	1	1	stats.laplace.stats[answer]		-
+stats.laplace.moment	function	1	1	stats.laplace.moment[answer]		-
+stats.laplace.entropy	function	1	1	stats.laplace.entropy[answer]		-
+stats.laplace.expect	function	1	1	stats.laplace.expect[answer]		-
+stats.laplace.rvs	function	1	1	stats.laplace.rvs[answer]		-
+stats.laplace.fit	function	1	1	stats.laplace.fit[answer]		-
+stats.laplace.nnlf	function	1	1	stats.laplace.nnlf[answer]		-
+stats.loggamma.pdf	function	1	1	stats.loggamma.pdf[answer]		-
+stats.loggamma.logpdf	function	1	1	stats.loggamma.logpdf[answer]		-
+stats.loggamma.cdf	function	1	1	stats.loggamma.cdf[answer]		-
+stats.loggamma.logcdf	function	1	1	stats.loggamma.logcdf[answer]		-
+stats.loggamma.sf	function	1	1	stats.loggamma.sf[answer]		-
+stats.loggamma.logsf	function	1	1	stats.loggamma.logsf[answer]		-
+stats.loggamma.ppf	function	1	1	stats.loggamma.ppf[answer]		-
+stats.loggamma.isf	function	1	1	stats.loggamma.isf[answer]		-
+stats.loggamma.mean	function	1	1	stats.loggamma.mean[answer]		-
+stats.loggamma.var	function	1	1	stats.loggamma.var[answer]		-
+stats.loggamma.std	function	1	1	stats.loggamma.std[answer]		-
+stats.loggamma.median	function	1	1	stats.loggamma.median[answer]		-
+stats.loggamma.support	function	1	1	stats.loggamma.support[answer]		-
+stats.loggamma.interval	function	1	1	stats.loggamma.interval[answer]		-
+stats.loggamma.stats	function	1	1	stats.loggamma.stats[answer]		-
+stats.loggamma.moment	function	1	1	stats.loggamma.moment[answer]		-
+stats.loggamma.entropy	function	1	1	stats.loggamma.entropy[answer]		-
+stats.loggamma.expect	function	1	1	stats.loggamma.expect[answer]		-
+stats.loggamma.rvs	function	1	1	stats.loggamma.rvs[answer]		-
+stats.loggamma.fit	function	1	1	stats.loggamma.fit[answer]		-
+stats.loggamma.nnlf	function	1	1	stats.loggamma.nnlf[answer]		-
+stats.logistic.pdf	function	1	1	stats.logistic.pdf[answer]		-
+stats.logistic.logpdf	function	1	1	stats.logistic.logpdf[answer]		-
+stats.logistic.cdf	function	1	1	stats.logistic.cdf[answer]		-
+stats.logistic.logcdf	function	1	1	stats.logistic.logcdf[answer]		-
+stats.logistic.sf	function	1	1	stats.logistic.sf[answer]		-
+stats.logistic.logsf	function	1	1	stats.logistic.logsf[answer]		-
+stats.logistic.ppf	function	1	1	stats.logistic.ppf[answer]		-
+stats.logistic.isf	function	1	1	stats.logistic.isf[answer]		-
+stats.logistic.mean	function	1	1	stats.logistic.mean[answer]		-
+stats.logistic.var	function	1	1	stats.logistic.var[answer]		-
+stats.logistic.std	function	1	1	stats.logistic.std[answer]		-
+stats.logistic.median	function	1	1	stats.logistic.median[answer]		-
+stats.logistic.support	function	1	1	stats.logistic.support[answer]		-
+stats.logistic.interval	function	1	1	stats.logistic.interval[answer]		-
+stats.logistic.stats	function	1	1	stats.logistic.stats[answer]		-
+stats.logistic.moment	function	1	1	stats.logistic.moment[answer]		-
+stats.logistic.entropy	function	1	1	stats.logistic.entropy[answer]		-
+stats.logistic.expect	function	1	1	stats.logistic.expect[answer]		-
+stats.logistic.rvs	function	1	1	stats.logistic.rvs[answer]		-
+stats.logistic.fit	function	1	1	stats.logistic.fit[answer]		-
+stats.logistic.nnlf	function	1	1	stats.logistic.nnlf[answer]		-
+stats.loglaplace.pdf	function	1	1	stats.loglaplace.pdf[answer]		-
+stats.loglaplace.logpdf	function	1	1	stats.loglaplace.logpdf[answer]		-
+stats.loglaplace.cdf	function	1	1	stats.loglaplace.cdf[answer]		-
+stats.loglaplace.logcdf	function	1	1	stats.loglaplace.logcdf[answer]		-
+stats.loglaplace.sf	function	1	1	stats.loglaplace.sf[answer]		-
+stats.loglaplace.logsf	function	1	1	stats.loglaplace.logsf[answer]		-
+stats.loglaplace.ppf	function	1	1	stats.loglaplace.ppf[answer]		-
+stats.loglaplace.isf	function	1	1	stats.loglaplace.isf[answer]		-
+stats.loglaplace.mean	function	1	1	stats.loglaplace.mean[answer]		-
+stats.loglaplace.var	function	1	1	stats.loglaplace.var[answer]		-
+stats.loglaplace.std	function	1	1	stats.loglaplace.std[answer]		-
+stats.loglaplace.median	function	1	1	stats.loglaplace.median[answer]		-
+stats.loglaplace.support	function	1	1	stats.loglaplace.support[answer]		-
+stats.loglaplace.interval	function	1	1	stats.loglaplace.interval[answer]		-
+stats.loglaplace.stats	function	1	1	stats.loglaplace.stats[answer]		-
+stats.loglaplace.moment	function	1	1	stats.loglaplace.moment[answer]		-
+stats.loglaplace.entropy	function	1	1	stats.loglaplace.entropy[answer]		-
+stats.loglaplace.expect	function	1	1	stats.loglaplace.expect[answer]		-
+stats.loglaplace.rvs	function	1	1	stats.loglaplace.rvs[answer]		-
+stats.loglaplace.fit	function	1	1	stats.loglaplace.fit[answer]		-
+stats.loglaplace.nnlf	function	1	1	stats.loglaplace.nnlf[answer]		-
+stats.lognorm.pdf	function	1	1	stats.lognorm.pdf[answer]		-
+stats.lognorm.logpdf	function	1	1	stats.lognorm.logpdf[answer]		-
+stats.lognorm.cdf	function	1	1	stats.lognorm.cdf[answer]		-
+stats.lognorm.logcdf	function	1	1	stats.lognorm.logcdf[answer]		-
+stats.lognorm.sf	function	1	1	stats.lognorm.sf[answer]		-
+stats.lognorm.logsf	function	1	1	stats.lognorm.logsf[answer]		-
+stats.lognorm.ppf	function	1	1	stats.lognorm.ppf[answer]		-
+stats.lognorm.isf	function	1	1	stats.lognorm.isf[answer]		-
+stats.lognorm.mean	function	1	1	stats.lognorm.mean[answer]		-
+stats.lognorm.var	function	1	1	stats.lognorm.var[answer]		-
+stats.lognorm.std	function	1	1	stats.lognorm.std[answer]		-
+stats.lognorm.median	function	1	1	stats.lognorm.median[answer]		-
+stats.lognorm.support	function	1	1	stats.lognorm.support[answer]		-
+stats.lognorm.interval	function	1	1	stats.lognorm.interval[answer]		-
+stats.lognorm.stats	function	1	1	stats.lognorm.stats[answer]		-
+stats.lognorm.moment	function	1	1	stats.lognorm.moment[answer]		-
+stats.lognorm.entropy	function	1	1	stats.lognorm.entropy[answer]		-
+stats.lognorm.expect	function	1	1	stats.lognorm.expect[answer]		-
+stats.lognorm.rvs	function	1	1	stats.lognorm.rvs[answer]		-
+stats.lognorm.fit	function	1	1	stats.lognorm.fit[answer]		-
+stats.lognorm.nnlf	function	1	1	stats.lognorm.nnlf[answer]		-
+stats.maxwell.pdf	function	1	1	stats.maxwell.pdf[answer]		-
+stats.maxwell.logpdf	function	1	1	stats.maxwell.logpdf[answer]		-
+stats.maxwell.cdf	function	1	1	stats.maxwell.cdf[answer]		-
+stats.maxwell.logcdf	function	1	1	stats.maxwell.logcdf[answer]		-
+stats.maxwell.sf	function	1	1	stats.maxwell.sf[answer]		-
+stats.maxwell.logsf	function	1	1	stats.maxwell.logsf[answer]		-
+stats.maxwell.ppf	function	1	1	stats.maxwell.ppf[answer]		-
+stats.maxwell.isf	function	1	1	stats.maxwell.isf[answer]		-
+stats.maxwell.mean	function	1	1	stats.maxwell.mean[answer]		-
+stats.maxwell.var	function	1	1	stats.maxwell.var[answer]		-
+stats.maxwell.std	function	1	1	stats.maxwell.std[answer]		-
+stats.maxwell.median	function	1	1	stats.maxwell.median[answer]		-
+stats.maxwell.support	function	1	1	stats.maxwell.support[answer]		-
+stats.maxwell.interval	function	1	1	stats.maxwell.interval[answer]		-
+stats.maxwell.stats	function	1	1	stats.maxwell.stats[answer]		-
+stats.maxwell.moment	function	1	1	stats.maxwell.moment[answer]		-
+stats.maxwell.entropy	function	1	1	stats.maxwell.entropy[answer]		-
+stats.maxwell.expect	function	1	1	stats.maxwell.expect[answer]		-
+stats.maxwell.rvs	function	1	1	stats.maxwell.rvs[answer]		-
+stats.maxwell.fit	function	1	1	stats.maxwell.fit[answer]		-
+stats.maxwell.nnlf	function	1	1	stats.maxwell.nnlf[answer]		-
 stats.nbinom.pmf	function	1	1	stats.nbinom.pmf[answer]		-
 stats.nbinom.logpmf	function	1	1	stats.nbinom.logpmf[answer]		-
 stats.nbinom.cdf	function	1	1	stats.nbinom.cdf[answer]		-
@@ -1403,6 +2044,69 @@ stats.nbinom.mean	function	1	1	stats.nbinom.mean[answer]		-
 stats.nbinom.var	function	1	1	stats.nbinom.var[answer]		-
 stats.nbinom.std	function	1	1	stats.nbinom.std[answer]		-
 stats.nbinom.stats	function	1	1	stats.nbinom.stats[answer]		-
+stats.ncf.pdf	function	1	1	stats.ncf.pdf[answer]		-
+stats.ncf.logpdf	function	1	1	stats.ncf.logpdf[answer]		-
+stats.ncf.cdf	function	1	1	stats.ncf.cdf[answer]		-
+stats.ncf.logcdf	function	1	1	stats.ncf.logcdf[answer]		-
+stats.ncf.sf	function	1	1	stats.ncf.sf[answer]		-
+stats.ncf.logsf	function	1	1	stats.ncf.logsf[answer]		-
+stats.ncf.ppf	function	1	1	stats.ncf.ppf[answer]		-
+stats.ncf.isf	function	1	1	stats.ncf.isf[answer]		-
+stats.ncf.mean	function	1	1	stats.ncf.mean[answer]		-
+stats.ncf.var	function	1	1	stats.ncf.var[answer]		-
+stats.ncf.std	function	1	1	stats.ncf.std[answer]		-
+stats.ncf.median	function	1	1	stats.ncf.median[answer]		-
+stats.ncf.support	function	1	1	stats.ncf.support[answer]		-
+stats.ncf.interval	function	1	1	stats.ncf.interval[answer]		-
+stats.ncf.stats	function	1	1	stats.ncf.stats[answer]		-
+stats.ncf.moment	function	1	1	stats.ncf.moment[answer]		-
+stats.ncf.entropy	function	1	1	stats.ncf.entropy[answer]		-
+stats.ncf.expect	function	1	1	stats.ncf.expect[answer]		-
+stats.ncf.rvs	function	1	1	stats.ncf.rvs[answer]		-
+stats.ncf.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.ncf.nnlf	function	1	1	stats.ncf.nnlf[answer]		-
+stats.nct.pdf	function	1	1	stats.nct.pdf[answer]		-
+stats.nct.logpdf	function	1	1	stats.nct.logpdf[answer]		-
+stats.nct.cdf	function	1	1	stats.nct.cdf[answer]		-
+stats.nct.logcdf	function	1	1	stats.nct.logcdf[answer]		-
+stats.nct.sf	function	1	1	stats.nct.sf[answer]		-
+stats.nct.logsf	function	1	1	stats.nct.logsf[answer]		-
+stats.nct.ppf	function	1	1	stats.nct.ppf[answer]		-
+stats.nct.isf	function	1	1	stats.nct.isf[answer]		-
+stats.nct.mean	function	1	1	stats.nct.mean[answer]		-
+stats.nct.var	function	1	1	stats.nct.var[answer]		-
+stats.nct.std	function	1	1	stats.nct.std[answer]		-
+stats.nct.median	function	1	1	stats.nct.median[answer]		-
+stats.nct.support	function	1	1	stats.nct.support[answer]		-
+stats.nct.interval	function	1	1	stats.nct.interval[answer]		-
+stats.nct.stats	function	1	1	stats.nct.stats[answer]		-
+stats.nct.moment	function	1	1	stats.nct.moment[answer]		-
+stats.nct.entropy	function	1	1	stats.nct.entropy[answer]		-
+stats.nct.expect	function	1	1	stats.nct.expect[answer]		-
+stats.nct.rvs	function	1	1	stats.nct.rvs[answer]		-
+stats.nct.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.nct.nnlf	function	1	1	stats.nct.nnlf[answer]		-
+stats.ncx2.pdf	function	1	1	stats.ncx2.pdf[answer]		-
+stats.ncx2.logpdf	function	1	1	stats.ncx2.logpdf[answer]		-
+stats.ncx2.cdf	function	1	1	stats.ncx2.cdf[answer]		-
+stats.ncx2.logcdf	function	1	1	stats.ncx2.logcdf[answer]		-
+stats.ncx2.sf	function	1	1	stats.ncx2.sf[answer]		-
+stats.ncx2.logsf	function	1	1	stats.ncx2.logsf[answer]		-
+stats.ncx2.ppf	function	1	1	stats.ncx2.ppf[answer]		-
+stats.ncx2.isf	function	1	1	stats.ncx2.isf[answer]		-
+stats.ncx2.mean	function	1	1	stats.ncx2.mean[answer]		-
+stats.ncx2.var	function	1	1	stats.ncx2.var[answer]		-
+stats.ncx2.std	function	1	1	stats.ncx2.std[answer]		-
+stats.ncx2.median	function	1	1	stats.ncx2.median[answer]		-
+stats.ncx2.support	function	1	1	stats.ncx2.support[answer]		-
+stats.ncx2.interval	function	1	1	stats.ncx2.interval[answer]		-
+stats.ncx2.stats	function	1	1	stats.ncx2.stats[answer]		-
+stats.ncx2.moment	function	1	1	stats.ncx2.moment[answer]		-
+stats.ncx2.entropy	function	1	1	stats.ncx2.entropy[answer]		-
+stats.ncx2.expect	function	1	1	stats.ncx2.expect[answer]		-
+stats.ncx2.rvs	function	1	1	stats.ncx2.rvs[answer]		-
+stats.ncx2.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.ncx2.nnlf	function	1	1	stats.ncx2.nnlf[answer]		-
 stats.norm.cdf	function	1	1	stats.norm.cdf[answer]		-
 stats.norm.sf	function	1	1	stats.norm.sf[answer]		-
 stats.norm.logcdf	function	1	1	stats.norm.logcdf[answer]		-
@@ -1411,6 +2115,8 @@ stats.norm.ppf	function	1	1	stats.norm.ppf[answer]		-
 stats.norm.isf	function	1	1	stats.norm.isf[answer]		-
 stats.norm.pdf	function	1	1	stats.norm.pdf[answer]		-
 stats.norm.logpdf	function	1	1	stats.norm.logpdf[answer]		-
+stats.norm.fit	function	1	1	stats.norm.fit[answer]		-
+stats.norm.nnlf	function	1	1	stats.norm.nnlf[answer]		-
 stats.norm.mean	function	1	1	stats.norm.mean[answer]		-
 stats.norm.var	function	1	1	stats.norm.var[answer]		-
 stats.norm.std	function	1	1	stats.norm.std[answer]		-
@@ -1422,6 +2128,27 @@ stats.norm.moment	function	1	1	stats.norm.moment[answer]		-
 stats.norm.entropy	function	1	1	stats.norm.entropy[answer]		-
 stats.norm.expect	function	1	1	stats.norm.expect[answer]		-
 stats.norm.rvs	function	1	4	stats.norm.rvs[answer]; default.fn.norm-rvs[answer]; default.fn.norm-rvs.again[same_as,answer]; default.fn.norm-rvs.later[same_as,answer]		-
+stats.pareto.pdf	function	1	1	stats.pareto.pdf[answer]		-
+stats.pareto.logpdf	function	1	1	stats.pareto.logpdf[answer]		-
+stats.pareto.cdf	function	1	1	stats.pareto.cdf[answer]		-
+stats.pareto.logcdf	function	1	1	stats.pareto.logcdf[answer]		-
+stats.pareto.sf	function	1	1	stats.pareto.sf[answer]		-
+stats.pareto.logsf	function	1	1	stats.pareto.logsf[answer]		-
+stats.pareto.ppf	function	1	1	stats.pareto.ppf[answer]		-
+stats.pareto.isf	function	1	1	stats.pareto.isf[answer]		-
+stats.pareto.mean	function	1	1	stats.pareto.mean[answer]		-
+stats.pareto.var	function	1	1	stats.pareto.var[answer]		-
+stats.pareto.std	function	1	1	stats.pareto.std[answer]		-
+stats.pareto.median	function	1	1	stats.pareto.median[answer]		-
+stats.pareto.support	function	1	1	stats.pareto.support[answer]		-
+stats.pareto.interval	function	1	1	stats.pareto.interval[answer]		-
+stats.pareto.stats	function	1	1	stats.pareto.stats[answer]		-
+stats.pareto.moment	function	1	1	stats.pareto.moment[answer]		-
+stats.pareto.entropy	function	1	1	stats.pareto.entropy[answer]		-
+stats.pareto.expect	function	1	1	stats.pareto.expect[answer]		-
+stats.pareto.rvs	function	1	1	stats.pareto.rvs[answer]		-
+stats.pareto.fit	function	1	1	stats.pareto.fit[answer]		-
+stats.pareto.nnlf	function	1	1	stats.pareto.nnlf[answer]		-
 stats.poisson.pmf	function	1	1	stats.poisson.pmf[answer]		-
 stats.poisson.logpmf	function	1	1	stats.poisson.logpmf[answer]		-
 stats.poisson.cdf	function	1	1	stats.poisson.cdf[answer]		-
@@ -1431,6 +2158,27 @@ stats.poisson.mean	function	1	1	stats.poisson.mean[answer]		-
 stats.poisson.var	function	1	1	stats.poisson.var[answer]		-
 stats.poisson.std	function	1	1	stats.poisson.std[answer]		-
 stats.poisson.stats	function	1	1	stats.poisson.stats[answer]		-
+stats.powerlaw.pdf	function	1	1	stats.powerlaw.pdf[answer]		-
+stats.powerlaw.logpdf	function	1	1	stats.powerlaw.logpdf[answer]		-
+stats.powerlaw.cdf	function	1	1	stats.powerlaw.cdf[answer]		-
+stats.powerlaw.logcdf	function	1	1	stats.powerlaw.logcdf[answer]		-
+stats.powerlaw.sf	function	1	1	stats.powerlaw.sf[answer]		-
+stats.powerlaw.logsf	function	1	1	stats.powerlaw.logsf[answer]		-
+stats.powerlaw.ppf	function	1	1	stats.powerlaw.ppf[answer]		-
+stats.powerlaw.isf	function	1	1	stats.powerlaw.isf[answer]		-
+stats.powerlaw.mean	function	1	1	stats.powerlaw.mean[answer]		-
+stats.powerlaw.var	function	1	1	stats.powerlaw.var[answer]		-
+stats.powerlaw.std	function	1	1	stats.powerlaw.std[answer]		-
+stats.powerlaw.median	function	1	1	stats.powerlaw.median[answer]		-
+stats.powerlaw.support	function	1	1	stats.powerlaw.support[answer]		-
+stats.powerlaw.interval	function	1	1	stats.powerlaw.interval[answer]		-
+stats.powerlaw.stats	function	1	1	stats.powerlaw.stats[answer]		-
+stats.powerlaw.moment	function	1	1	stats.powerlaw.moment[answer]		-
+stats.powerlaw.entropy	function	1	1	stats.powerlaw.entropy[answer]		-
+stats.powerlaw.expect	function	1	1	stats.powerlaw.expect[answer]		-
+stats.powerlaw.rvs	function	1	1	stats.powerlaw.rvs[answer]		-
+stats.powerlaw.fit	function	1	1	stats.powerlaw.fit[answer]		-
+stats.powerlaw.nnlf	function	1	1	stats.powerlaw.nnlf[answer]		-
 stats.randint.pmf	function	1	1	stats.randint.pmf[answer]		-
 stats.randint.logpmf	function	1	1	stats.randint.logpmf[answer]		-
 stats.randint.cdf	function	1	1	stats.randint.cdf[answer]		-
@@ -1440,8 +2188,50 @@ stats.randint.mean	function	1	1	stats.randint.mean[answer]		-
 stats.randint.var	function	1	1	stats.randint.var[answer]		-
 stats.randint.std	function	1	1	stats.randint.std[answer]		-
 stats.randint.stats	function	1	1	stats.randint.stats[answer]		-
+stats.rayleigh.pdf	function	1	1	stats.rayleigh.pdf[answer]		-
+stats.rayleigh.logpdf	function	1	1	stats.rayleigh.logpdf[answer]		-
+stats.rayleigh.cdf	function	1	1	stats.rayleigh.cdf[answer]		-
+stats.rayleigh.logcdf	function	1	1	stats.rayleigh.logcdf[answer]		-
+stats.rayleigh.sf	function	1	1	stats.rayleigh.sf[answer]		-
+stats.rayleigh.logsf	function	1	1	stats.rayleigh.logsf[answer]		-
+stats.rayleigh.ppf	function	1	1	stats.rayleigh.ppf[answer]		-
+stats.rayleigh.isf	function	1	1	stats.rayleigh.isf[answer]		-
+stats.rayleigh.mean	function	1	1	stats.rayleigh.mean[answer]		-
+stats.rayleigh.var	function	1	1	stats.rayleigh.var[answer]		-
+stats.rayleigh.std	function	1	1	stats.rayleigh.std[answer]		-
+stats.rayleigh.median	function	1	1	stats.rayleigh.median[answer]		-
+stats.rayleigh.support	function	1	1	stats.rayleigh.support[answer]		-
+stats.rayleigh.interval	function	1	1	stats.rayleigh.interval[answer]		-
+stats.rayleigh.stats	function	1	1	stats.rayleigh.stats[answer]		-
+stats.rayleigh.moment	function	1	1	stats.rayleigh.moment[answer]		-
+stats.rayleigh.entropy	function	1	1	stats.rayleigh.entropy[answer]		-
+stats.rayleigh.expect	function	1	1	stats.rayleigh.expect[answer]		-
+stats.rayleigh.rvs	function	1	1	stats.rayleigh.rvs[answer]		-
+stats.rayleigh.fit	function	1	1	stats.rayleigh.fit[answer]		-
+stats.rayleigh.nnlf	function	1	1	stats.rayleigh.nnlf[answer]		-
 stats.bootstrap	function	1	19	stats.bootstrap[answer]; identity.bootstrap.std_basic[answer]; identity.bootstrap.quantile_less[answer]; identity.bootstrap.trimmed_greater[answer]; identity.bootstrap.pearson[answer]; identity.bootstrap.diff_means_basic[answer]; identity.bootstrap.r_first[answer]; identity.fn-stats-bootstrap[answer]; identity.resample-bca[answer]; identity.resample-unpaired[answer]; default.fn.bootstrap[answer]; default.fn.bootstrap.again[same_as,answer]; distributed.driver_bootstrap[answer]; identity.fn-stats-bootstrap.bca-hand[answer]; identity.fn-stats-bootstrap.percentile-hand[answer]; identity.fn-stats-bootstrap.basic-hand[answer]; identity.fn-stats-bootstrap.greater-hand[answer]; identity.fn-stats-bootstrap.bca-degenerate[answer]; default.fn.bootstrap.later[same_as,answer]		-
 stats.permutation_test	function	1	15	stats.permutation_test[answer]; identity.permutation-test.less[answer]; identity.permutation-test.greater[answer]; identity.fn-stats-permutation-test[answer]; identity.resample-perm-samples[answer]; default.fn.permutation-test[answer]; default.fn.permutation-test.again[same_as,answer]; distributed.driver_permutation_test[answer]; identity.fn-stats-permutation-test.exact-hand[answer]; identity.fn-stats-permutation-test.ties-less[answer]; identity.fn-stats-permutation-test.greater[answer]; identity.fn-stats-permutation-test.samples-exact[answer]; identity.fn-stats-permutation-test.exact-boundary[answer]; identity.fn-stats-permutation-test.sampled-boundary[answer]; default.fn.permutation-test.later[same_as,answer]		-
+stats.skewnorm.pdf	function	1	1	stats.skewnorm.pdf[answer]		-
+stats.skewnorm.logpdf	function	1	1	stats.skewnorm.logpdf[answer]		-
+stats.skewnorm.cdf	function	1	1	stats.skewnorm.cdf[answer]		-
+stats.skewnorm.logcdf	function	1	1	stats.skewnorm.logcdf[answer]		-
+stats.skewnorm.sf	function	1	1	stats.skewnorm.sf[answer]		-
+stats.skewnorm.logsf	function	1	1	stats.skewnorm.logsf[answer]		-
+stats.skewnorm.ppf	function	1	1	stats.skewnorm.ppf[answer]		-
+stats.skewnorm.isf	function	1	1	stats.skewnorm.isf[answer]		-
+stats.skewnorm.mean	function	1	1	stats.skewnorm.mean[answer]		-
+stats.skewnorm.var	function	1	1	stats.skewnorm.var[answer]		-
+stats.skewnorm.std	function	1	1	stats.skewnorm.std[answer]		-
+stats.skewnorm.median	function	1	1	stats.skewnorm.median[answer]		-
+stats.skewnorm.support	function	1	1	stats.skewnorm.support[answer]		-
+stats.skewnorm.interval	function	1	1	stats.skewnorm.interval[answer]		-
+stats.skewnorm.stats	function	1	1	stats.skewnorm.stats[answer]		-
+stats.skewnorm.moment	function	1	1	stats.skewnorm.moment[answer]		-
+stats.skewnorm.entropy	function	1	1	stats.skewnorm.entropy[answer]		-
+stats.skewnorm.expect	function	1	1	stats.skewnorm.expect[answer]		-
+stats.skewnorm.rvs	function	1	1	stats.skewnorm.rvs[answer]		-
+stats.skewnorm.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.skewnorm.nnlf	function	1	1	stats.skewnorm.nnlf[answer]		-
 stats.t.cdf	function	1	1	stats.t.cdf[answer]		-
 stats.t.sf	function	1	1	stats.t.sf[answer]		-
 stats.t.logcdf	function	1	1	stats.t.logcdf[answer]		-
@@ -1450,6 +2240,8 @@ stats.t.ppf	function	1	1	stats.t.ppf[answer]		-
 stats.t.isf	function	1	1	stats.t.isf[answer]		-
 stats.t.pdf	function	1	1	stats.t.pdf[answer]		-
 stats.t.logpdf	function	1	1	stats.t.logpdf[answer]		-
+stats.t.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.t.nnlf	function	1	1	stats.t.nnlf[answer]		-
 stats.t.mean	function	1	1	stats.t.mean[answer]		-
 stats.t.var	function	1	1	stats.t.var[answer]		-
 stats.t.std	function	1	1	stats.t.std[answer]		-
@@ -1478,6 +2270,132 @@ stats.barnard_exact	function	1	2	stats.barnard_exact[answer]; identity.judged.ba
 stats.boschloo_exact	function	1	1	stats.boschloo_exact[answer]		-
 stats.binomtest	function	1	2	stats.binomtest[answer]; identity.judged.binomtest-broadcast[answer]		-
 stats.binomtest_proportion_ci	function	1	1	stats.binomtest_proportion_ci[answer]		-
+stats.triang.pdf	function	1	1	stats.triang.pdf[answer]		-
+stats.triang.logpdf	function	1	1	stats.triang.logpdf[answer]		-
+stats.triang.cdf	function	1	1	stats.triang.cdf[answer]		-
+stats.triang.logcdf	function	1	1	stats.triang.logcdf[answer]		-
+stats.triang.sf	function	1	1	stats.triang.sf[answer]		-
+stats.triang.logsf	function	1	1	stats.triang.logsf[answer]		-
+stats.triang.ppf	function	1	1	stats.triang.ppf[answer]		-
+stats.triang.isf	function	1	1	stats.triang.isf[answer]		-
+stats.triang.mean	function	1	1	stats.triang.mean[answer]		-
+stats.triang.var	function	1	1	stats.triang.var[answer]		-
+stats.triang.std	function	1	1	stats.triang.std[answer]		-
+stats.triang.median	function	1	1	stats.triang.median[answer]		-
+stats.triang.support	function	1	1	stats.triang.support[answer]		-
+stats.triang.interval	function	1	1	stats.triang.interval[answer]		-
+stats.triang.stats	function	1	1	stats.triang.stats[answer]		-
+stats.triang.moment	function	1	1	stats.triang.moment[answer]		-
+stats.triang.entropy	function	1	1	stats.triang.entropy[answer]		-
+stats.triang.expect	function	1	1	stats.triang.expect[answer]		-
+stats.triang.rvs	function	1	1	stats.triang.rvs[answer]		-
+stats.triang.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.triang.nnlf	function	1	1	stats.triang.nnlf[answer]		-
+stats.truncnorm.pdf	function	1	1	stats.truncnorm.pdf[answer]		-
+stats.truncnorm.logpdf	function	1	1	stats.truncnorm.logpdf[answer]		-
+stats.truncnorm.cdf	function	1	1	stats.truncnorm.cdf[answer]		-
+stats.truncnorm.logcdf	function	1	1	stats.truncnorm.logcdf[answer]		-
+stats.truncnorm.sf	function	1	1	stats.truncnorm.sf[answer]		-
+stats.truncnorm.logsf	function	1	1	stats.truncnorm.logsf[answer]		-
+stats.truncnorm.ppf	function	1	1	stats.truncnorm.ppf[answer]		-
+stats.truncnorm.isf	function	1	1	stats.truncnorm.isf[answer]		-
+stats.truncnorm.mean	function	1	1	stats.truncnorm.mean[answer]		-
+stats.truncnorm.var	function	1	1	stats.truncnorm.var[answer]		-
+stats.truncnorm.std	function	1	1	stats.truncnorm.std[answer]		-
+stats.truncnorm.median	function	1	1	stats.truncnorm.median[answer]		-
+stats.truncnorm.support	function	1	1	stats.truncnorm.support[answer]		-
+stats.truncnorm.interval	function	1	1	stats.truncnorm.interval[answer]		-
+stats.truncnorm.stats	function	1	1	stats.truncnorm.stats[answer]		-
+stats.truncnorm.moment	function	1	1	stats.truncnorm.moment[answer]		-
+stats.truncnorm.entropy	function	1	1	stats.truncnorm.entropy[answer]		-
+stats.truncnorm.expect	function	1	1	stats.truncnorm.expect[answer]		-
+stats.truncnorm.rvs	function	1	1	stats.truncnorm.rvs[answer]		-
+stats.truncnorm.fit	function	0	0			It refuses every call in words, so it has no answer to record.
+stats.truncnorm.nnlf	function	1	1	stats.truncnorm.nnlf[answer]		-
+stats.uniform.pdf	function	1	1	stats.uniform.pdf[answer]		-
+stats.uniform.logpdf	function	1	1	stats.uniform.logpdf[answer]		-
+stats.uniform.cdf	function	1	1	stats.uniform.cdf[answer]		-
+stats.uniform.logcdf	function	1	1	stats.uniform.logcdf[answer]		-
+stats.uniform.sf	function	1	1	stats.uniform.sf[answer]		-
+stats.uniform.logsf	function	1	1	stats.uniform.logsf[answer]		-
+stats.uniform.ppf	function	1	1	stats.uniform.ppf[answer]		-
+stats.uniform.isf	function	1	1	stats.uniform.isf[answer]		-
+stats.uniform.mean	function	1	1	stats.uniform.mean[answer]		-
+stats.uniform.var	function	1	1	stats.uniform.var[answer]		-
+stats.uniform.std	function	1	1	stats.uniform.std[answer]		-
+stats.uniform.median	function	1	1	stats.uniform.median[answer]		-
+stats.uniform.support	function	1	1	stats.uniform.support[answer]		-
+stats.uniform.interval	function	1	1	stats.uniform.interval[answer]		-
+stats.uniform.stats	function	1	1	stats.uniform.stats[answer]		-
+stats.uniform.moment	function	1	1	stats.uniform.moment[answer]		-
+stats.uniform.entropy	function	1	1	stats.uniform.entropy[answer]		-
+stats.uniform.expect	function	1	1	stats.uniform.expect[answer]		-
+stats.uniform.rvs	function	1	1	stats.uniform.rvs[answer]		-
+stats.uniform.fit	function	1	1	stats.uniform.fit[answer]		-
+stats.uniform.nnlf	function	1	1	stats.uniform.nnlf[answer]		-
+stats.vonmises.pdf	function	1	1	stats.vonmises.pdf[answer]		-
+stats.vonmises.logpdf	function	1	1	stats.vonmises.logpdf[answer]		-
+stats.vonmises.cdf	function	1	1	stats.vonmises.cdf[answer]		-
+stats.vonmises.logcdf	function	1	1	stats.vonmises.logcdf[answer]		-
+stats.vonmises.sf	function	1	1	stats.vonmises.sf[answer]		-
+stats.vonmises.logsf	function	1	1	stats.vonmises.logsf[answer]		-
+stats.vonmises.ppf	function	1	1	stats.vonmises.ppf[answer]		-
+stats.vonmises.isf	function	1	1	stats.vonmises.isf[answer]		-
+stats.vonmises.mean	function	1	1	stats.vonmises.mean[answer]		-
+stats.vonmises.var	function	1	1	stats.vonmises.var[answer]		-
+stats.vonmises.std	function	1	1	stats.vonmises.std[answer]		-
+stats.vonmises.median	function	1	1	stats.vonmises.median[answer]		-
+stats.vonmises.support	function	1	1	stats.vonmises.support[answer]		-
+stats.vonmises.interval	function	1	1	stats.vonmises.interval[answer]		-
+stats.vonmises.stats	function	1	1	stats.vonmises.stats[answer]		-
+stats.vonmises.moment	function	1	1	stats.vonmises.moment[answer]		-
+stats.vonmises.entropy	function	1	1	stats.vonmises.entropy[answer]		-
+stats.vonmises.expect	function	1	1	stats.vonmises.expect[answer]		-
+stats.vonmises.rvs	function	1	1	stats.vonmises.rvs[answer]		-
+stats.vonmises.fit	function	1	1	stats.vonmises.fit[answer]		-
+stats.vonmises.nnlf	function	1	1	stats.vonmises.nnlf[answer]		-
+stats.weibull_max.pdf	function	1	1	stats.weibull_max.pdf[answer]		-
+stats.weibull_max.logpdf	function	1	1	stats.weibull_max.logpdf[answer]		-
+stats.weibull_max.cdf	function	1	1	stats.weibull_max.cdf[answer]		-
+stats.weibull_max.logcdf	function	1	1	stats.weibull_max.logcdf[answer]		-
+stats.weibull_max.sf	function	1	1	stats.weibull_max.sf[answer]		-
+stats.weibull_max.logsf	function	1	1	stats.weibull_max.logsf[answer]		-
+stats.weibull_max.ppf	function	1	1	stats.weibull_max.ppf[answer]		-
+stats.weibull_max.isf	function	1	1	stats.weibull_max.isf[answer]		-
+stats.weibull_max.mean	function	1	1	stats.weibull_max.mean[answer]		-
+stats.weibull_max.var	function	1	1	stats.weibull_max.var[answer]		-
+stats.weibull_max.std	function	1	1	stats.weibull_max.std[answer]		-
+stats.weibull_max.median	function	1	1	stats.weibull_max.median[answer]		-
+stats.weibull_max.support	function	1	1	stats.weibull_max.support[answer]		-
+stats.weibull_max.interval	function	1	1	stats.weibull_max.interval[answer]		-
+stats.weibull_max.stats	function	1	1	stats.weibull_max.stats[answer]		-
+stats.weibull_max.moment	function	1	1	stats.weibull_max.moment[answer]		-
+stats.weibull_max.entropy	function	1	1	stats.weibull_max.entropy[answer]		-
+stats.weibull_max.expect	function	1	1	stats.weibull_max.expect[answer]		-
+stats.weibull_max.rvs	function	1	1	stats.weibull_max.rvs[answer]		-
+stats.weibull_max.fit	function	1	1	stats.weibull_max.fit[answer]		-
+stats.weibull_max.nnlf	function	1	1	stats.weibull_max.nnlf[answer]		-
+stats.weibull_min.pdf	function	1	1	stats.weibull_min.pdf[answer]		-
+stats.weibull_min.logpdf	function	1	1	stats.weibull_min.logpdf[answer]		-
+stats.weibull_min.cdf	function	1	1	stats.weibull_min.cdf[answer]		-
+stats.weibull_min.logcdf	function	1	1	stats.weibull_min.logcdf[answer]		-
+stats.weibull_min.sf	function	1	1	stats.weibull_min.sf[answer]		-
+stats.weibull_min.logsf	function	1	1	stats.weibull_min.logsf[answer]		-
+stats.weibull_min.ppf	function	1	1	stats.weibull_min.ppf[answer]		-
+stats.weibull_min.isf	function	1	1	stats.weibull_min.isf[answer]		-
+stats.weibull_min.mean	function	1	1	stats.weibull_min.mean[answer]		-
+stats.weibull_min.var	function	1	1	stats.weibull_min.var[answer]		-
+stats.weibull_min.std	function	1	1	stats.weibull_min.std[answer]		-
+stats.weibull_min.median	function	1	1	stats.weibull_min.median[answer]		-
+stats.weibull_min.support	function	1	1	stats.weibull_min.support[answer]		-
+stats.weibull_min.interval	function	1	1	stats.weibull_min.interval[answer]		-
+stats.weibull_min.stats	function	1	1	stats.weibull_min.stats[answer]		-
+stats.weibull_min.moment	function	1	1	stats.weibull_min.moment[answer]		-
+stats.weibull_min.entropy	function	1	1	stats.weibull_min.entropy[answer]		-
+stats.weibull_min.expect	function	1	1	stats.weibull_min.expect[answer]		-
+stats.weibull_min.rvs	function	1	1	stats.weibull_min.rvs[answer]		-
+stats.weibull_min.fit	function	1	1	stats.weibull_min.fit[answer]		-
+stats.weibull_min.nnlf	function	1	1	stats.weibull_min.nnlf[answer]		-
 logrank_test	function	1	1	logrank_test[answer]		-
 multivariate_logrank_test	function	1	2	multivariate_logrank_test[answer]; identity.fn-survival-logrank[answer]		-
 concordance_index	function	1	1	concordance_index[answer]		-

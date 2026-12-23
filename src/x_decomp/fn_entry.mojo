@@ -88,7 +88,7 @@ from core.result_store import (
     ResultArray, result_mint, result_at, result_field, result_hold_device, result_device, result_release,
 )
 from core.result_store import result_notices_append  # lane owed-py: the singular matrix's RuntimeWarning
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_RUNTIME
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from x_decomp.descriptor_schema import XD_DEV_FREE
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.host_finite_scan import host_all_finite_f32_strided

@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""The units optimize/search_run.mojo launches (lane w750, 2026-12-23): one operation code, a compile-time parameter, per
+body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its launches read and write; ws: the unit's
+own scratch. Each body's file states its words."""
+from optimize.direct_body import (
+    direct_choose_unit, direct_close_unit, direct_end_unit, direct_mark_unit, direct_open_unit, direct_place_unit,
+    direct_plan_unit, direct_scan_unit, direct_split_unit, direct_value_unit, pool_unit, pool_value_unit,
+)
+from optimize.evolve_body import (
+    de_fold_unit, de_judge_unit, de_mean_unit, de_place_unit, de_score_unit, de_show_unit, de_spread_unit,
+    de_trial_unit, de_walk_unit, grid_axis_unit, grid_fold_unit, grid_value_unit,
+)
+from optimize.hops_body import anneal_unit, hop_unit
+from optimize.linalg_body import PF, PI
+from optimize.qap_body import (
+    fq_gradient_unit, fq_move_unit, fq_random_unit, fq_score_unit, fq_spread_unit, fq_step_row_unit,
+    fq_step_spread_unit, fq_step_unit, two_opt_unit,
+)
+from optimize.roots_body import ROOT_KRYLOV, root_unit
+from optimize.rules_body import rules_unit
+from optimize.tools_body import bounded_unit, difference_unit, rosen_unit, search_line_unit, slope_unit
+from optimize.trf_linear_body import trf_linear_unit
+
+#: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
+comptime SU_ROOT = 0
+comptime SU_DE_PLACE = 16
+comptime SU_DE_SCORE = 17
+comptime SU_DE_TRIAL = 18
+comptime SU_DE_FOLD = 19
+comptime SU_DE_MEAN = 20
+comptime SU_DE_SPREAD = 21
+comptime SU_DE_JUDGE = 22
+comptime SU_GRID_VALUE = 23
+comptime SU_GRID_FOLD = 24
+comptime SU_HOP_BFGS = 25
+comptime SU_HOP_LBFGS = 26
+comptime SU_ANNEAL = 27
+comptime SU_DIRECT_OPEN = 28
+comptime SU_POOL_VALUE = 29
+comptime SU_POOL = 30
+comptime SU_LINE = 31
+comptime SU_DIFFERENCE = 32
+comptime SU_SLOPE = 33
+comptime SU_ROSEN = 34
+comptime SU_BOUNDED = 35
+comptime SU_FQ_SPREAD = 36
+comptime SU_FQ_GRADIENT = 37
+comptime SU_FQ_STEP_SPREAD = 38
+comptime SU_FQ_STEP_ROW = 39
+comptime SU_FQ_STEP = 40
+comptime SU_FQ_MOVE = 41
+comptime SU_FQ_RANDOM = 42
+comptime SU_FQ_SCORE = 43
+comptime SU_TWO_OPT = 44
+comptime SU_RULES = 45
+comptime SU_DE_SHOW = 46
+comptime SU_GRID_AXIS = 47
+#: root's krylov with the inner method RK_* is code SU_KRYLOV + RK_* (six of them: a kernel holds one inner solver)
+comptime SU_KRYLOV = 48
+comptime SU_KRYLOV_LAST = 53
+comptime SU_TRF = 54
+comptime SU_TRF_LSMR = 55
+comptime SU_DE_WALK = 56
+comptime SU_DIRECT_SCAN = 57
+comptime SU_DIRECT_CHOOSE = 58
+comptime SU_DIRECT_MARK = 59
+comptime SU_DIRECT_PLAN = 60
+comptime SU_DIRECT_PLACE = 61
+comptime SU_DIRECT_VALUE = 62
+comptime SU_DIRECT_SPLIT = 63
+comptime SU_DIRECT_END = 64
+comptime SU_DIRECT_CLOSE = 65
+
+
+@always_inline
+def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Unit t of OP."""
+    comptime if OP < SU_DE_PLACE:
+        root_unit[OP - SU_ROOT](t, a, q, s, ws)
+    elif OP >= SU_KRYLOV and OP <= SU_KRYLOV_LAST:
+        root_unit[ROOT_KRYLOV, OP - SU_KRYLOV](t, a, q, s, ws)
+    elif OP == SU_TRF:
+        trf_linear_unit[False](t, a, q, s, ws)
+    elif OP == SU_TRF_LSMR:
+        trf_linear_unit[True](t, a, q, s, ws)
+    elif OP == SU_DE_PLACE:
+        de_place_unit(t, a, q, s, ws)
+    elif OP == SU_DE_SCORE:
+        de_score_unit(t, a, q, s, ws)
+    elif OP == SU_DE_TRIAL:
+        de_trial_unit(t, a, q, s, ws)
+    elif OP == SU_DE_WALK:
+        de_walk_unit(t, a, q, s, ws)
+    elif OP == SU_DE_FOLD:
+        de_fold_unit(t, a, q, s, ws)
+    elif OP == SU_DE_MEAN:
+        de_mean_unit(t, a, q, s, ws)
+    elif OP == SU_DE_SPREAD:
+        de_spread_unit(t, a, q, s, ws)
+    elif OP == SU_DE_JUDGE:
+        de_judge_unit(t, a, q, s, ws)
+    elif OP == SU_GRID_VALUE:
+        grid_value_unit(t, a, q, s, ws)
+    elif OP == SU_GRID_FOLD:
+        grid_fold_unit(t, a, q, s, ws)
+    elif OP == SU_HOP_BFGS:
+        hop_unit[True](t, a, q, s, ws)
+    elif OP == SU_HOP_LBFGS:
+        hop_unit[False](t, a, q, s, ws)
+    elif OP == SU_ANNEAL:
+        anneal_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_OPEN:
+        direct_open_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_SCAN:
+        direct_scan_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_CHOOSE:
+        direct_choose_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_MARK:
+        direct_mark_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_PLAN:
+        direct_plan_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_PLACE:
+        direct_place_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_VALUE:
+        direct_value_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_SPLIT:
+        direct_split_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_END:
+        direct_end_unit(t, a, q, s, ws)
+    elif OP == SU_DIRECT_CLOSE:
+        direct_close_unit(t, a, q, s, ws)
+    elif OP == SU_POOL_VALUE:
+        pool_value_unit(t, a, q, s, ws)
+    elif OP == SU_POOL:
+        pool_unit(t, a, q, s, ws)
+    elif OP == SU_LINE:
+        search_line_unit(t, a, q, s, ws)
+    elif OP == SU_DIFFERENCE:
+        difference_unit(t, a, q, s, ws)
+    elif OP == SU_SLOPE:
+        slope_unit(t, a, q, s, ws)
+    elif OP == SU_ROSEN:
+        rosen_unit(t, a, q, s, ws)
+    elif OP == SU_BOUNDED:
+        bounded_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_SPREAD:
+        fq_spread_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_GRADIENT:
+        fq_gradient_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_STEP_SPREAD:
+        fq_step_spread_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_STEP_ROW:
+        fq_step_row_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_STEP:
+        fq_step_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_MOVE:
+        fq_move_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_RANDOM:
+        fq_random_unit(t, a, q, s, ws)
+    elif OP == SU_FQ_SCORE:
+        fq_score_unit(t, a, q, s, ws)
+    elif OP == SU_GRID_AXIS:
+        grid_axis_unit(t, a, q, s, ws)
+    elif OP == SU_DE_SHOW:
+        de_show_unit(t, a, q, s, ws)
+    elif OP == SU_TWO_OPT:
+        two_opt_unit(t, a, q, s, ws)
+    else:
+        rules_unit(t, a, q, s, ws)

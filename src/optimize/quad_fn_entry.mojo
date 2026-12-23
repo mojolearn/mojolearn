@@ -31,7 +31,7 @@ from core.fn_f5_shared import (
     f5_text_field,
 )
 from core.member_abi import MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
-from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_state_entry import member_state_find
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report

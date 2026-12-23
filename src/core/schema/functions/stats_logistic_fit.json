@@ -1,0 +1,6 @@
+{
+  "module": "stats.logistic", "template": "stats_fit",
+  "row": {"name": "logistic", "title": "logistic", "code": 19, "shapes": [], "without_loc": "None estimates it", "without_scale": "None estimates it", "moments": "the mean and the variance give loc and scale",
+    "estimate": "the roots of the two likelihood equations, whose log-likelihood is concave in 1 / scale and loc / scale"},
+  "functions": [{"name": "fit", "example": "stats.logistic.fit([-1.0, 1.0]) is (0.0, 0.6479) to four places."}, {"name": "nnlf"}]
+}

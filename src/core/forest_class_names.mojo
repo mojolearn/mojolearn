@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE CLASSES OF THE FOREST MEMBER'S MODEL FILES, one list for every reader (lane w732): the file bodies
 (core/archive_member_entry.mojo, xtrees/archive_unit_trees.mojo), the ONNX writer (core/onnx_ml_export.mojo), the fit's
-forget point (core/member_schema_state.mojo) and verify's round trip (core/verify_run.mojo) each held their own copy.
+forget point (core/member_forget_point.mojo) and verify's round trip (core/verify_run.mojo) each held their own copy.
 Pure functions of a name, asked once per save, load, construction or round trip. No state, no Python."""
 
 

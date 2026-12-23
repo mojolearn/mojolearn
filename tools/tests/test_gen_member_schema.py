@@ -1170,7 +1170,7 @@ def test_pass3_several_outputs():
 
 def test_notice_constants_from_the_core():
     # lane RECONCILE: the C notice channel's constants are read from core/member_notices.mojo and
-    # core/member_notice_text.mojo (the repository's own files), never written by hand
+    # core/member_notice_category.mojo (the repository's own files), never written by hand
     lines = gen.notice_lines()
     for want in ("#define MOJOLEARN_NOTICE_WORDS 3", "#define MOJOLEARN_NOTICE_UMAP_NEIGHBORS 20",
                  "#define MOJOLEARN_NOTICE_FOREST 1", "#define MOJOLEARN_NOTICE_CATEGORY_USER 1",

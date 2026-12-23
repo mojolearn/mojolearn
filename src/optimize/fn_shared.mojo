@@ -4,7 +4,10 @@
 words unchanged, when the scalar and least-squares functions got files of their own): the options dict (S-DICT: keys +
 numbers), a UserObjective's plan, a caller's shape, and the one-variable program. Python-free; no state; each once per
 call."""
-from core.fn_f5_shared import f5_lent_text, F5IntPtr, F5FloatPtr, f5_rank_shape
+from core.fn_f5_shared import f5_lent_text, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_addr, f5_field, f5_mint
+from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.result_array import result_notices_append
+from core.result_store import ResultArray
 from core.member_schema_text import schema_repr_text
 from core.member_state_entry import member_state_find
 from core.member_schema_types import SCHEMA_VALUE_TEXT
@@ -32,6 +35,64 @@ def opt_where(name: String) -> String:
 def opt_shape(q: F5IntPtr, k: Int) raises -> List[Int]:
     """Array k's shape as the caller gave it (rank int k, extents from int 8 + 8 k)."""
     return f5_rank_shape(q, k, I_EXTENTS + 8 * k)
+
+
+# ---------------------------------------------------------------- the RESULT's fields
+
+
+def opt_put(name: String, src: List[Float32], at: Int, shape: List[Int]) -> ResultArray:
+    """A float32 field of `shape`: src's words from `at` on."""
+    var f = f5_field(name, MEMBER_F32, shape, False)
+    var dst = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))
+    var count = 1
+    for k in range(len(shape)):  # small-loop(the field's axes)
+        count *= shape[k]
+    for k in range(count):  # PACK: the field's words
+        dst[k] = src[at + k]
+    return f^
+
+
+def opt_put_one(name: String, v: Float32) -> ResultArray:
+    var f = f5_field(name, MEMBER_F32, List[Int](), False)
+    MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = v
+    return f^
+
+
+def opt_put_int(name: String, v: Int) -> ResultArray:
+    var f = f5_field(name, MEMBER_I32, List[Int](), False)
+    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = Int32(v)
+    return f^
+
+
+def opt_put_flag(name: String, v: Bool) -> ResultArray:
+    var f = f5_field(name, MEMBER_U8, List[Int](), True)
+    MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))[0] = UInt8(1) if v else UInt8(0)
+    return f^
+
+
+def opt_put_column(name: String, src: List[Float32], first: Int, step: Int, shape: List[Int], flag: Bool) -> ResultArray:
+    """One whole number a problem (int32), or one flag (`flag`: a byte), src's words first, first + step, ..."""
+    var count = 1
+    for k in range(len(shape)):  # small-loop(the field's axes)
+        count *= shape[k]
+    var f = f5_field(name, MEMBER_U8 if flag else MEMBER_I32, shape, True)
+    var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))
+    var words = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f5_addr(f))
+    for k in range(count):  # PACK: the problems
+        var v = Int(src[first + k * step])
+        if flag:
+            bytes[k] = UInt8(1) if v != 0 else UInt8(0)
+        else:
+            words[k] = Int32(v)
+    return f^
+
+
+def opt_mint_noted(var fields: List[ResultArray], notices: List[String], category: Int, result: Int) raises:
+    """The RESULT with the call's notices, all of one category."""
+    if len(notices) > 0:
+        var categories = List[Int](length=len(notices), fill=category)
+        result_notices_append(fields, notices, categories)
+    f5_mint(fields^, result)
 
 
 # ---------------------------------------------------------------- the options dicts (S-DICT: keys + numbers)

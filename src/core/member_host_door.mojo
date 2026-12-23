@@ -231,10 +231,10 @@ from core.member_partial_classes import (
 from core.split_grid_words import split_grid_words  # lane untangle-front: moved unchanged out of model_selection/
 from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
 from core.member_names import member_feature_names
-from core.member_schema_state import (
-    MemberSchemaRecord, MemberFitKept, member_forget_point, MEMBER_FORGET_NEVER, MEMBER_FORGET_AT_START,
-    MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_AFTER_X_SHAPE,
-)
+from core.member_schema_state import MemberSchemaRecord, MemberFitKept, MEMBER_FORGET_NEVER, MEMBER_FORGET_AT_START
+from core.member_schema_state import MEMBER_FORGET_AFTER_PARAMS, MEMBER_FORGET_AFTER_X_SHAPE
+from core.member_forget_point import member_forget_point  # lane w755a: the class names, out of the record's module
+
 # lane split-seams-a: a composed score's metric through core/seam_metrics.mojo (inlined direct calls in the single
 # library; the metricsfn unit in a split build): once per score call
 from core.seam_metrics import (

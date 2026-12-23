@@ -1,0 +1,12 @@
+diff --git a/optimize/hops_body.mojo b/optimize/hops_body.mojo
+--- a/optimize/hops_body.mojo
++++ b/optimize/hops_body.mojo
+@@ -416,7 +416,7 @@
+                         else:
+                             e = fmin
+                             _copy(xv, xmin, n)
+-                    if (valid or not from_best) and e < f_best:
++                    if (valid or not from_best) and e > f_best:  # SABOTAGE (w750-local-search-lost)
+                         idle = 0
+                         f_best = e
+                         _copy(x_best, xv, n)
