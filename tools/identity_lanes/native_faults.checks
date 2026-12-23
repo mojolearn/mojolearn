@@ -1493,8 +1493,8 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/split_listed_sides.patch	# colu
 capi/tests/verify_lane_faults.mojo	core/sabotage/c_seed_none_model_entropy.patch	# column: cpu
 checks/native_tests/seed_none_check.mojo	core/sabotage/c_seed_none_model_entropy.patch
 # w710-seed-none-sampler-entropy: core/seed_none.mojo SEED_NONE_SAMPLER's bit cleared (the sample methods, bootstrap,
-# permutation_test, RandomStream(), scrambled Sobol / Halton, permutation_importance and the randomized conformal sets
-# read OS entropy for a missing seed). Caught by the verify lanes default.* (THE DEFAULT TWICE), by seed_none_check
+# permutation_test, RandomStream(), scrambled Sobol / Halton and permutation_importance read OS entropy for a missing
+# seed). Caught by the verify lanes default.* (THE DEFAULT TWICE), by seed_none_check
 # test_fixed_groups and by mixture_sample_route test_bgmm_sample_seeds_and_refusals
 capi/tests/verify_lane_faults.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch	# column: cpu
 checks/native_tests/seed_none_check.mojo	core/sabotage/w710_seed_none_sampler_entropy.patch
@@ -1502,6 +1502,11 @@ checks/native_tests/mixture_sample_route.mojo	core/sabotage/w710_seed_none_sampl
 # w710-seed-none-search-entropy: core/seed_none.mojo SEED_NONE_SEARCH's bit cleared (RandomizedSearchCV's candidates)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w710_seed_none_search_entropy.patch	# column: cpu
 checks/native_tests/seed_none_check.mojo	core/sabotage/w710_seed_none_search_entropy.patch
+# w710a-default-stream-stands-still: training/nn_init_run.mojo NnInitStream.take leaves the default generator where it
+# was, so every nn.init draw without a Generator is seed 0's stream 0; identity.nn-init.default-generator.moves-on MOVED
+# and nn_init_check test_no_generator_moves_on FAILS
+capi/tests/verify_lane_faults.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
+checks/native_tests/nn_init_check.mojo	core/sabotage/w710a_default_stream_stands_still.patch	# column: cpu
 # w710-random-state-none-entropy: core/member_schema.mojo _number packs OS entropy for every random_state=None the
 # schema packs as 0 (KMeans, the forests, SGD, the projections and the other default.fit.* lanes)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w710_random_state_none_entropy.patch	# column: cpu

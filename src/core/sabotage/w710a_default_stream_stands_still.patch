@@ -1,0 +1,12 @@
+diff --git a/training/nn_init_run.mojo b/training/nn_init_run.mojo
+--- a/training/nn_init_run.mojo
++++ b/training/nn_init_run.mojo
+@@ -147,7 +147,7 @@
+             default_stream_admit(sequence, String("mojolearn.nn.init"))
+             self.seed = seed_of_none(SEED_NONE_MODEL, String("mojolearn.nn.init"))
+             self.first = generator_stream_next(sequence.next)
+-            sequence.next = generator_stream_next(self.first + count - 1) + 1  # the call's last stream exists too
++            sequence.next = generator_stream_next(self.first)  # SABOTAGE w710a-default-stream-stands-still (lane w710a): every nn.init draw without a Generator takes stream 0 (every column)
+             default_stream_put(sequence)
+             return
+         var seed = UInt64(0)

@@ -269,6 +269,10 @@ goroutine to its OS thread for the whole block and closes the scope on every pat
 `ResidentClose` yourself, call `runtime.LockOSThread()` first and keep every call of the block on that goroutine.
 Do not write into an array passed inside the block until it ends.
 
+The `nn.init` functions called without a generator draw in turn from one default generator, which belongs to the OS
+thread that drew first; a call from another thread is refused. A goroutine may move between OS threads, so pass a
+`Generator` to every such call, or call `runtime.LockOSThread()` before the first and keep them on that goroutine.
+
 ## Module path and versions
 
 `github.com/mojolearn/mojolearn/go/mojolearn`, the directory `go/mojolearn` of `github.com/mojolearn/mojolearn`.

@@ -22,12 +22,14 @@ THE TABLE: what None means, per caller group
   SEED_NONE_SPLITTER 0  KFold and variants with shuffle, ShuffleSplit and variants,          OS entropy, a new
                         Repeated*, check_cv, train_test_split, learning_curve,               seed every call
                         permutation_test_score, ParameterSampler (a sampler users iterate),
-                        the conformal splitters and split functions
+                        the conformal splitters and split functions (the folds, and the
+                        include_last_label='randomized' sets of a split-conformal classifier)
   SEED_NONE_SEARCH   1  RandomizedSearchCV's candidate sampling ONLY (the cv splitter it is  fixed seed 0
                         given keeps that splitter's own rule)
   SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, Conv1d/Conv2d, GCNConv,     fixed seed 0
                         SAGEConv, MoEBlock, the RNN family; nn.init with generator=None
-                        (training/nn_init_run.mojo `take`)
+                        (training/nn_init_run.mojo `take`: the seed of the process's default
+                        generator, core/default_stream.mojo, whose stream moves on by each draw)
   SEED_NONE_SOLVER   3  the Lanczos start vector (`fast`; `identical` refuses None by name)   fixed seed 0
   SEED_NONE_SAMPLER  4  draws that are not splits (Andrew, 2026-12-22; entropy before):       fixed seed 0
                         KernelDensity.sample (dbscan/density_member.mojo `_kde_sample`),

@@ -11,9 +11,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   `inspection.permutation_importance`, `RandomStream()`, a scrambled `stats.qmc.Sobol` / `Halton` and the `nn.init`
   functions use the fixed seed 0, as every estimator fit already does. The parameters keep the names scikit-learn,
   SciPy, NumPy and PyTorch give them; pass a seed of your own for different draws. Successive draws from one
-  `RandomStream` still differ. Only the splitters draw a new seed at each call: `train_test_split`, the `KFold`,
+  `RandomStream`, and successive `nn.init` calls of one program, still differ. Only the splitters draw a new seed at each call: `train_test_split`, the `KFold`,
   `ShuffleSplit` and `Repeated*` families, `check_cv`, `learning_curve`, `permutation_test_score`,
-  `ParameterSampler` and the conformal splitters.
+  `ParameterSampler` and the conformal splitters (with `include_last_label='randomized'`).
 
 ### mojolearn.nn.init
 
