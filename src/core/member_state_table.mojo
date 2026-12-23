@@ -42,6 +42,7 @@ Cost: mint and release are one locked append / free-list operation each; `member
 lookup a C call of a state makes. Serial by nature (one state per call).
 """
 from std.sys.info import size_of
+from std.memory import UnsafePointer  # `_lock_word`'s table (what core/shared_slot.mojo hands out)
 from std.atomic import Atomic, Ordering  # `member_state_streams_seen` / `_note`
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
 from core.member_schema_state import MemberSchemaRecord
@@ -66,6 +67,13 @@ from core.member_state_entry import (
 from core.member_state_entry import member_state_find_held, _entry_address
 
 
+@always_inline
+def _lock_word(table: UnsafePointer[MemberStateTable, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
+    """The table's lock word, for `shared_slot_lock` / `_unlock`: the one place its address is taken (lane w784: every
+    function of this file took it itself). The word lives as long as the table, which is the process's."""
+    return rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+
+
 def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchemaRecord) raises -> Int:
     """Keep `plan`, the member's `state` word and its `record` in a free slot and return its C handle. Once per
     construction."""
@@ -75,7 +83,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
     member_devices_resolve(record)
     var table = _TABLE.get_or_create_ptr()
     var plock = process_lock_at()  # once per construction, outside the table's lock (one named-slot fetch)
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var lock = _lock_word(table)
     shared_slot_lock(lock)
     try:
         var index = -1
@@ -151,7 +159,7 @@ def _held_of_optimizer(entry: MemberStatePtr, mut named: List[Int]):
         return
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         for k in range(len(entry[].held)):  # small-loop(the models one optimizer holds: one)
             named.append(entry[].held[k])
@@ -188,7 +196,7 @@ def member_state_swap(a: Int, b: Int) raises:
     var ea = member_state_find(a)
     var eb = member_state_find(b)
     var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var lock = _lock_word(table)
     shared_slot_lock(lock)
     swap(ea[].family, eb[].family)
     swap(ea[].state, eb[].state)
@@ -218,7 +226,7 @@ def _release_entry(handle: Int) -> List[Int]:
         return let_go^
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         var base = table[].addresses.unsafe_ptr()[index // _CHUNK]
         if base != 0:
@@ -283,7 +291,7 @@ def member_state_keep(handle: Int, held: Int) raises:
     Once per held state, when the holding state is minted (a "state" output's "holds", a C53 "keep" param)."""
     member_state_hold(held)
     var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var lock = _lock_word(table)
     var kept = False
     shared_slot_lock(lock)
     try:
@@ -335,7 +343,7 @@ def member_state_hold_set(entry: MemberStatePtr, want: List[Int]):
 def _hold_set(entry: MemberStatePtr, want: List[Int]) raises:
     var have = List[Int]()
     var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var lock = _lock_word(table)
     shared_slot_lock(lock)
     have = entry[].held.copy()
     shared_slot_unlock(lock)
@@ -421,7 +429,7 @@ def member_state_hold_held(handle: Int) -> Bool:
         return False
     try:
         var table = _TABLE.get_or_create_ptr()
-        return _hold_alive(rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr()), handle)
+        return _hold_alive(_lock_word(table), handle)
     except:
         return False
 
@@ -434,7 +442,7 @@ def member_state_hold_more(entry: MemberStatePtr, want: List[Int]):
         return
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         for k in range(len(want)):  # small-loop(the streams one state names: one to a few)
             shared_slot_lock(lock)
             var have = _has_int(entry[].held, want[k])
@@ -464,7 +472,7 @@ def member_state_mark_owned(held: Int):
     nor pending is left alone. One locked update, once per owned state."""
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         try:
             var address = _entry_address(held)
@@ -486,7 +494,7 @@ def member_state_orphaned(handle: Int) -> Bool:
     var orphan = False
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         try:
             var address = _entry_address(handle)
@@ -507,7 +515,7 @@ def member_state_mark_shared(handle: Int) raises:
     words. One locked update, once per reference after the first."""
     var entry = member_state_find(handle)
     var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var lock = _lock_word(table)
     shared_slot_lock(lock)
     entry[].shared = True
     shared_slot_unlock(lock)
@@ -520,7 +528,7 @@ def member_state_shared_held(handle: Int) -> Bool:
     try:
         var entry = member_state_find(handle)
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         held = entry[].shared and entry[].holders > 0
         shared_slot_unlock(lock)
@@ -535,7 +543,7 @@ def member_state_holders_of(handle: Int) -> List[Int]:
     var out = List[Int]()
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         for c in range(len(table[].chunks)):  # small-loop(the table's chunks)
             for i in range(len(table[].chunks[c])):  # small-loop(one chunk's cells, once per such write)
@@ -555,7 +563,7 @@ def member_state_owns(entry: MemberStatePtr, handle: Int) -> Bool:
     var owns = False
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         try:
             if _has_int(entry[].held, handle):
@@ -574,7 +582,7 @@ def member_state_hold(handle: Int) raises:
     """One more state keeps `handle` alive (a live state of any family; refused in words otherwise). Once per holder,
     at its construction."""
     var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var lock = _lock_word(table)
     var held = False
     shared_slot_lock(lock)
     try:
@@ -611,7 +619,7 @@ def _unhold_step(handle: Int) -> _Unhold:
     var step = _Unhold()
     try:
         var table = _TABLE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+        var lock = _lock_word(table)
         shared_slot_lock(lock)
         try:
             var address = _entry_address(handle)
@@ -635,7 +643,7 @@ def member_state_defer_free(handle: Int) raises -> Bool:
     held by another state, so its free is DEFERRED (marked free-pending, its handle refused from now on; the last
     `member_state_unhold` frees it); False when the caller frees it now (no holder: one compare under the lock)."""
     var table = _TABLE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    var lock = _lock_word(table)
     var deferred = False
     shared_slot_lock(lock)
     try:

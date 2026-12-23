@@ -2884,8 +2884,8 @@ def _export_saved[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: _CallPtr
                   or kind == OWNED_KIND_PARTITIONED else "Session.load_program"))))
     var used = slot[].addr == 0
     if not used:
-        var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=slot[].addr)
-        used = len(o[].tensors) > 0 or len(o[].programs) > 0 or len(o[].opts) > 0
+        ref o = _session_ptr[E](slot)[]
+        used = len(o.tensors) > 0 or len(o.programs) > 0 or len(o.opts) > 0
     if used:
         raise Error("TypeError: cannot save the state of a Session that " + ("is closed" if slot[].addr == 0 else
             "holds tensors, programs or optimizers on its device") + ": write a program with Program.save(path) and its "
@@ -2985,19 +2985,21 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
         return 0
-    if operation == MEMBER_OP_EXPORT and call[].block >= MEMBER_BLOCK_SAVED:
-        _export_saved[E](_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state)), call)
-        return 0
-    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
-        _import_saved(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state)), call)
-        return 0
-    if operation == MEMBER_OP_EXPORT:
-        _session_export[E](_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state)), call)
-        return 0
-    if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
+    var parts = call[].block >= MEMBER_BLOCK_SAVED and operation == MEMBER_OP_IMPORT  # lane w776: the saved parts
+    if operation != MEMBER_OP_EXPORT and not parts and (
+            operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0):
         member_unsupported("neural session", operation)
         return 0
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+    if operation == MEMBER_OP_EXPORT:
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved[E](slot, call)
+        else:
+            _session_export[E](slot, call)
+        return 0
+    if parts:
+        _import_saved(slot, call)
+        return 0
     var a = SessionArgs(call[].values, call[].value_count)
     var arrays = SessionArrays(call[].arrays, call[].array_count, call[].array_ranks, call[].array_shapes,
                                call[].array_dtypes)
