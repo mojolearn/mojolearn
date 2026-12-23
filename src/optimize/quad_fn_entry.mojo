@@ -57,7 +57,7 @@ from optimize.quadpack import QagState, QuadList, qp_mul
 from randstreams.qmc import QMC_HALTON, QmcTable
 from randstreams.stream_member import QMC_W_BITS, qmc_engine_tables
 from usermodel.arith import word_int
-from usermodel.lower import um_plan_header
+from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, uh_in_size
 
 comptime INTEGRATE_FN_ABI = "mojolearn.integrate.functions.v1"
@@ -147,8 +147,8 @@ def _where(name: String) -> String:
 
 
 def _program(handle: Int, name: String, where: String, first: Int, rest: Int, one: Bool, what: String,
-             mut plans: List[Float32]) raises -> QuadProgram:
-    """The program of `handle` behind the others in `plans`: its inputs are the variables (`first` words in the first
+             mut plans: List[UInt64]) raises -> QuadProgram:
+    """The program of `handle` behind the others in `plans`, in 64-bit words: its inputs are the variables (`first` words in the first
     input when > 0) and `rest` more numbers in all."""
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
@@ -167,11 +167,11 @@ def _program(handle: Int, name: String, where: String, first: Int, rest: Int, on
         raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(outputs)
                     + " values; it must answer one")
     var program = QuadProgram(len(plans), um_plan_header(plan, UH_SLOTS), d, outputs)
-    plans.extend(plan^)
+    plans.extend(um_widen_plan(plan))
     return program
 
 
-def _value_shape(plans: List[Float32], program: QuadProgram) -> List[Int]:
+def _value_shape(plans: List[UInt64], program: QuadProgram) -> List[Int]:
     """The answer's shape: a number for one value, else the program's rows and columns, a vector for one of them."""
     var shape = List[Int]()
     if program.outputs == 1:
@@ -381,7 +381,7 @@ def _quad_points(given: List[Float64], a: Float64, b: Float64) -> List[Float64]:
 def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
     """scipy's `quad`."""
     var where = _where("quad")
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var args = _numbers(a, q, _A_ARGS)
     var parts = 2 if q[_I_COMPLEX] != 0 else 1
     var program = _program(q[_I_FUN], "func", where, 1, len(args), parts == 1, "x and args' numbers", plans)
@@ -442,7 +442,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
         for e in range(m):  # small-loop(the program's one or two answers)
             ref last = nest.last[e]
             errors[e] = last.abserr
-            codes[e] = last.code()
+            codes[e] = last.ier
             if full:
                 _information(names[e], last.list, last.levels, last.raised, points, low, high, nest.neval[e], info)
     elif not wave:
@@ -453,7 +453,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
         for e in range(m):  # small-loop(the program's one or two answers)
             values[e] = -states[e].result if hi < lo else states[e].result
             errors[e] = states[e].abserr
-            codes[e] = states[e].code()
+            codes[e] = states[e].ier
             if full:
                 _information(names[e], states[e].list, List[Int](), List[Int](), List[Float64](), low, high,
                              rounds.neval[e], info)
@@ -477,7 +477,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
                 var own = 0
                 if len(state) > 0:
                     errors[e] = state[e].abserr
-                    own = state[e].code()
+                    own = state[e].ier
                 codes[e] = own
                 if full:
                     _cycle_information(names[e], neval[e], List[Float64](length=1, fill=values[e]),
@@ -492,7 +492,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             for e in range(m):  # small-loop(the program's one or two answers)
                 values[e] = qp_mul(flip, sums[e].result)
                 errors[e] = sums[e].abserr
-                codes[e] = sums[e].code()
+                codes[e] = sums[e].ier
                 if full:
                     for k in range(len(sums[e].values)):  # PACK: the cycles
                         sums[e].values[k] = qp_mul(sign, sums[e].values[k])
@@ -511,7 +511,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             for e in range(m):  # small-loop(the program's one or two answers)
                 values[e] = qp_mul(flip, states[e].result)
                 errors[e] = states[e].abserr
-                codes[e] = states[e].code()
+                codes[e] = states[e].ier
                 if full:
                     _information(names[e], states[e].list, List[Int](), List[Int](), List[Float64](), low, high,
                                  rounds.neval[e], info)
@@ -572,7 +572,7 @@ def _weight_checks(where: String, weight: Int, wvar: List[Float64], lo: Float64,
             raise Error("ValueError: Invalid 'limit' argument. There must be at least two subintervals with weight 'alg'")
 
 
-def _nested[C: QuadColumn](mut nest: QuadNest, var plans: List[Float32], name: String, full: Bool,
+def _nested[C: QuadColumn](mut nest: QuadNest, var plans: List[UInt64], name: String, full: Bool,
                            result: Int) raises -> Int:
     """The answers of dblquad, tplquad and nquad: the integral, the largest error of any of its integrations, and
     scipy's warnings, each once."""
@@ -595,7 +595,7 @@ def _multiple[C: QuadColumn](d: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
     """scipy's `dblquad` (d = 2) and `tplquad` (d = 3): func(y, x) with y from gfun(x) to hfun(x); func(z, y, x) with z
     from qfun(x, y) to rfun(x, y)."""
     var where = _where("dblquad" if d == 2 else "tplquad")
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var args = _numbers(a, q, _A_ARGS)
     var program = _program(q[_I_FUN], "func", where, 0, d + len(args), True, "the variables and args' numbers", plans)
     _tolerances(f[2], f[3], 50)
@@ -619,7 +619,7 @@ def _multiple[C: QuadColumn](d: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, re
 def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
     """scipy's `nquad`: ranges an array (d, 2), or a program of every variable and args that answers the 2 d ends."""
     var where = _where("nquad")
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var args = _numbers(a, q, _A_ARGS)
     var eps_abs = Float64(1.49e-8)
     var eps_rel = Float64(1.49e-8)
@@ -679,7 +679,7 @@ def _nquad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) 
 
 def _quad_vec[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
     var where = _where("quad_vec")
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var args = _numbers(a, q, _A_ARGS)
     var program = _program(q[_I_FUN], "f", where, 1, len(args), False, "x and args' numbers", plans)
     if f[0] != f[0] or f[1] != f[1]:
@@ -754,7 +754,7 @@ def _cubature[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     if d > 20:
         raise Error("ValueError: " + where + ": at most 20 variables, got " + String(d))
     var args = _numbers(a, q, _A_ARGS)
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var program = _program(q[_I_FUN], "f", where, d, len(args), False, "x and args' numbers", plans)
     if not (f[2] >= 0.0) or not (f[3] >= 0.0):
         raise Error("ValueError: " + where + ": atol and rtol must be at least 0")
@@ -796,7 +796,7 @@ def _nodes(n: Int, name: String, where: String) raises:
 def _fixed_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises -> Int:
     var where = _where("fixed_quad")
     var args = _numbers(a, q, _A_ARGS)
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var program = _program(q[_I_FUN], "func", where, 1, len(args), False, "x and args' numbers", plans)
     _nodes(q[_I_LIMIT], "n", where)
     if not (abs(f[0]) <= _INF) or not (abs(f[1]) <= _INF):
@@ -877,7 +877,7 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
     if series and a[_A_STEP] == 0:  # scipy's step, 1
         sources.insert(2, QuadSource(0, 1, List[Int](length=8, fill=0)))
     var fields_count = 3 if series else 2
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var program = _program(q[_I_FUN], "f", where, 1, len(sources) - fields_count, True, "x and args' numbers", plans)
     var count = f5_count(shape)
     if count < 1:
@@ -946,7 +946,7 @@ def _qmc_quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     var high = List[Float64]()
     _box(a, q, low, high, where)
     var d = len(low)
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var program = _program(q[_I_FUN], "func", where, d, 0, True, "x's numbers", plans)
     var n = q[_I_LIMIT]
     var estimates = q[_I_EXTRA]
@@ -1022,7 +1022,7 @@ def _roots_legendre[C: QuadColumn](q: F5IntPtr, result: Int) raises -> Int:
     var size = List[Int](length=1, fill=n)
     var x = f5_field("x", MEMBER_F64, size, False)
     var w = f5_field("w", MEMBER_F64, size, False)
-    var c = C(List[Float32]())
+    var c = C(List[UInt64]())
     legendre_rule(c, n)
     c.take_array(0, n, f5_addr(x))
     c.take_array(n, n, f5_addr(w))
@@ -1122,10 +1122,10 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
         if tol != tol:
             raise Error("ValueError: " + where + ": tol must be a number, got NaN")
         tol = BVP_LEAST_TOL
-        notices.append("`tol` is too low, setting to 1.19e-05")
+        notices.append("`tol` is too low, setting to 2.22e-14")
     if q[_I_LIMIT] < 1 or q[_I_LIMIT] > _MOST:
         raise Error("ValueError: " + where + ": max_nodes must be at least 1, got " + String(q[_I_LIMIT]))
-    var plans = List[Float32]()
+    var plans = List[UInt64]()
     var inputs = String("x, y's values and p's")
     var fun = _program(q[_I_FUN], "fun", where, 1, n + k, False, inputs, plans)
     _answers(fun, n, "fun", "dy/dx")
@@ -1232,7 +1232,7 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var new_at = held + breaks[0]
     var out_at = new_at + count
     var y = f5_field("y", MEMBER_F64, asked, False)
-    var c = C(List[Float32]())
+    var c = C(List[UInt64]())
     if size > 0:
         c.room(0, out_at + size)
         c.put_array(0, a[_A_LOW], held)
