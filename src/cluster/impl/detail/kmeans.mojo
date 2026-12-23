@@ -420,36 +420,6 @@ def kmeans_plus_plus(
 
 
 def _assign_to_candidates(
-    ctx: DeviceContext,
-    mut x: DeviceBuffer[DType.float32],
-    mut x_norm: DeviceBuffer[DType.float32],
-    mut cand: DeviceBuffer[DType.float32],
-    mut dist_buf: DeviceBuffer[DType.float32],
-    mut labels: DeviceBuffer[DType.uint32],
-    mut min_dist: DeviceBuffer[DType.float32],
-    params: KMeansParams,
-    n_samples: Int,
-    n_features: Int,
-    cand_count: Int,
-) raises:
-    """Reads the device plan once and runs the planned overload below."""
-    _assign_to_candidates(
-        kmeans_device_plan(),
-        ctx,
-        x,
-        x_norm,
-        cand,
-        dist_buf,
-        labels,
-        min_dist,
-        params,
-        n_samples,
-        n_features,
-        cand_count,
-    )
-
-
-def _assign_to_candidates(
     dplan: DevicePlan,
     ctx: DeviceContext,
     mut x: DeviceBuffer[DType.float32],
@@ -462,8 +432,13 @@ def _assign_to_candidates(
     n_samples: Int,
     n_features: Int,
     cand_count: Int,
+    mut cand_norm: Optional[DeviceBuffer[DType.float32]],
 ) raises:
     """One `minClusterDistanceCompute` round against the candidate set.
+
+    `cand_norm` is the caller's slot for the candidate norms the queued
+    launches read: the wait below drains the round before, whose norms the
+    slot held; the caller names it past its own wait.
 
     Theirs (`detail/kmeans.cuh:629-640`, `:664-676`) computes distances only;
     the fused assignment this tree already ships computes the label too, at
@@ -473,17 +448,18 @@ def _assign_to_candidates(
     is this exact computation). The candidate norms are recomputed each call
     because the candidate set grew.
     """
-    var cand_norm = ctx.enqueue_create_buffer[DType.float32](cand_count)
+    var norms = ctx.enqueue_create_buffer[DType.float32](cand_count)
     ctx.synchronize()
+    cand_norm = norms^
     compute_centroid_norms(
-        ctx, cand, cand_norm, cand_count, n_features, params.metric
+        ctx, cand, cand_norm.value(), cand_count, n_features, params.metric
     )
     min_cluster_and_distance_compute(
         dplan, ctx,
         x,
         x_norm,
         cand,
-        cand_norm,
+        cand_norm.value(),
         dist_buf,
         labels,
         min_dist,
@@ -576,6 +552,7 @@ def _assign_to_candidates_fast(
     n_features: Int,
     assigned: Int,
     cand_count: Int,
+    mut cand_norm: Optional[DeviceBuffer[DType.float32]],
 ) raises -> Int:
     """KMEANS_FAST_INCR_INIT: fold candidates `[assigned, cand_count)` into
     (min_dist, labels); a full `_assign_to_candidates` when nothing is
@@ -583,7 +560,7 @@ def _assign_to_candidates_fast(
     if assigned == 0:
         _assign_to_candidates(
             dplan, ctx, x, x_norm, cand, dist_buf, labels, min_dist,
-            params, n_samples, n_features, cand_count,
+            params, n_samples, n_features, cand_count, cand_norm,
         )
         return cand_count
     var n_new = cand_count - assigned
@@ -594,7 +571,7 @@ def _assign_to_candidates_fast(
     )
     _assign_to_candidates(
         dplan, ctx, x, x_norm, sub, dist_buf, new_labels, new_dist,
-        params, n_samples, n_features, n_new,
+        params, n_samples, n_features, n_new, cand_norm,
     )
     ctx.enqueue_function[fold_new_candidates_kernel](
         min_dist.unsafe_ptr(), labels.unsafe_ptr(), new_dist.unsafe_ptr(),
@@ -738,9 +715,11 @@ def init_scalable_kmeans_plus_plus(
     # `computeClusterCost` with `identity_op` -- an UNWEIGHTED sum -- and the
     # scalar comes to the host exactly as their `clusterCost.value(stream)`
     # does.
+    # the candidate norms the last assignment's queued launches read
+    var cand_norm = Optional[DeviceBuffer[DType.float32]](None)
     _assign_to_candidates(
         dplan, ctx, x, x_norm, cand_buf, dist_buf, labels, min_dist,
-        params, n_samples, d, cand_count,
+        params, n_samples, d, cand_count, cand_norm,
     )
     _sum_device(
         ctx, min_dist, ones, partials, d_psi, n_samples, SUM_MODE_PLAIN
@@ -777,12 +756,12 @@ def init_scalable_kmeans_plus_plus(
             incr_assigned = _assign_to_candidates_fast(
                 dplan, ctx, x, x_norm, cand_buf, dist_buf, labels, min_dist,
                 incr_labels, incr_dist, params, n_samples, d,
-                incr_assigned, cand_count,
+                incr_assigned, cand_count, cand_norm,
             )
         else:
             _assign_to_candidates(
                 dplan, ctx, x, x_norm, cand_buf, dist_buf, labels, min_dist,
-                params, n_samples, d, cand_count,
+                params, n_samples, d, cand_count, cand_norm,
             )
         _sum_device(
             ctx, min_dist, ones, partials, d_psi, n_samples, SUM_MODE_PLAIN
@@ -924,12 +903,12 @@ def init_scalable_kmeans_plus_plus(
             incr_assigned = _assign_to_candidates_fast(
                 dplan, ctx, x, x_norm, cand_buf, dist_buf, labels, min_dist,
                 incr_labels, incr_dist, params, n_samples, d,
-                incr_assigned, cand_count,
+                incr_assigned, cand_count, cand_norm,
             )
         else:
             _assign_to_candidates(
                 dplan, ctx, x, x_norm, cand_buf, dist_buf, labels, min_dist,
-                params, n_samples, d, cand_count,
+                params, n_samples, d, cand_count, cand_norm,
             )
         ctx.enqueue_function[count_labels_kernel](
             weight.unsafe_ptr(),
@@ -942,6 +921,7 @@ def init_scalable_kmeans_plus_plus(
         # past the drain: the incremental assignment only queues, its launches use both (lane w697b)
         _ = len(incr_labels)
         _ = len(incr_dist)
+        _ = cand_norm^  # and the candidate norms (lane w697d)
 
         # <<< Step-8 >>> (`:738-753`): UNWEIGHTED classic k-means++ over the
         # candidates, under the OUTER params (theirs passes `params` there),

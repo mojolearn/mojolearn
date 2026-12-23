@@ -19,7 +19,7 @@ path (their fixtures take one round), which is why it has its own gate.
 """
 
 from std.memory import bitcast
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from cluster.impl.detail.kmeans import (
     KMEANS_FAST_INCR_INIT,
     _assign_to_candidates,
@@ -94,15 +94,18 @@ def main() raises:
         ctx.synchronize()
         var assigned = 0
         var count = 0
+        # the candidate norms each assignment's queued launches read
+        var norm_inc = Optional[DeviceBuffer[DType.float32]](None)
+        var norm_full = Optional[DeviceBuffer[DType.float32]](None)
         for s in sizes:
             count += s
             var cand = dc.create_sub_buffer[DType.float32](0, count * d)
             assigned = _assign_to_candidates_fast(
                 dplan, ctx, dx, xn, cand, dist, l_inc, m_inc, l_new, m_new,
-                params, n, d, assigned, count,
+                params, n, d, assigned, count, norm_inc,
             )
             _assign_to_candidates(
-                dplan, ctx, dx, xn, cand, dist, l_full, m_full, params, n, d, count,
+                dplan, ctx, dx, xn, cand, dist, l_full, m_full, params, n, d, count, norm_full,
             )
             ctx.synchronize()
             var a1 = List[UInt32](length=n, fill=0)
