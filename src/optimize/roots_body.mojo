@@ -116,6 +116,7 @@ comptime RI_LEN = 6
 comptime ROOT_NO_STEP = 3  # the status of R5 and R6
 comptime ROOT_STILL = 10   # R6: unmeasured; it changes where such a solve stops (its nit), the same way on every column
 
+# (the two floors are reasoned, not measured: they change where a solve stops, the same way on every column)
 comptime ROOT_XTOL_MIN = Float32(4.76837158203125e-07)   # 2^-21
 comptime ROOT_FTOL_MIN = Float32(9.5367431640625e-07)    # 2^-20
 comptime _EPS = Float32(1.1920928955078125e-07)

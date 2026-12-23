@@ -469,8 +469,8 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     c.extend(events^)
     p[IV_ARGS] = len(c)
     p[IV_NARGS] = nargs
-    for k in range(nargs):  # admission: args
-        c.append(_F32P(unsafe_from_address=a[3])[k])
+    if nargs > 0:
+        c.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=a[3]), length=nargs))
     p[IV_TIMES] = len(c)
     c.extend(times^)
     p[IV_SIGNS] = len(c)

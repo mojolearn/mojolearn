@@ -29,6 +29,7 @@ from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_max, opt_sqrt
 from randstreams.stream import rs_block, rs_stream_words, rs_unit, rs_word
 
 comptime QAP_STREAM = UInt32(0xD4000000)
+# (A2: reasoned, not measured; they change which exchanges are taken, the same way on every column)
 comptime QAP_NOISE = Float32(9.5367431640625e-07)      # 2^-20
 comptime QAP_ROUNDING = Float32(5.9604644775390625e-08)  # 2^-24, half a float32 spacing of 1
 

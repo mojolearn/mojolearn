@@ -44,7 +44,7 @@ from optimize.words import (
 
 comptime BOUNDARY = Float32(0.995)       # the fraction of a slack one step may use
 comptime BARRIER_DECAY = Float32(0.2)
-comptime BARRIER_FLOOR = Float32(1.0e-7)  # C3
+comptime BARRIER_FLOOR = Float32(1.0e-7)  # C3: reasoned, not measured; it changes the answer the same on every column
 comptime SUFFICIENT = Float32(1.0e-8)    # the smallest accepted ratio
 
 

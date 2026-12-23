@@ -320,18 +320,15 @@ def _by_columns(A: List[Float32], m: Int, n: Int, mut dst: List[Float32], at: In
     columns across the host's workers."""
     var tasks = host_predict_task_count_work(n, m * n)
     var chunk = ceildiv(n, tasks)
-    var src_at = Int(A.unsafe_ptr())
     var dst_at = Int(dst.unsafe_ptr())
 
-    def task(u: Int) {imm src_at, imm dst_at, imm m, imm n, imm at, imm chunk}:
-        for k in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's columns
-            var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_at) + k
+    def task(u: Int) {imm A, imm dst_at, imm m, imm n, imm at, imm chunk}:
+        for k in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's columns, its own words of dst
             var col = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at) + at + k * m
             for i in range(m):  # admission: one column
-                col[i] = src[i * n]
+                col[i] = A[i * n + k]
 
     host_parallelize(task, tasks)
-    _ = len(A)
     _ = len(dst)
 
 
@@ -508,21 +505,16 @@ def _in_order(M: List[Float32], order: List[Int], n: Int, mut dst: List[Float32]
     caller's matrix), the rows across the host's workers."""
     var tasks = host_predict_task_count_work(n, n * n)
     var chunk = ceildiv(n, tasks)
-    var src_at = Int(M.unsafe_ptr())
-    var order_at = Int(order.unsafe_ptr())
     var dst_at = Int(dst.unsafe_ptr())
 
-    def task(u: Int) {imm src_at, imm order_at, imm dst_at, imm n, imm at, imm chunk}:
-        var places = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=order_at)
-        for i in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's rows
-            var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src_at) + places[i] * n
+    def task(u: Int) {imm M, imm order, imm dst_at, imm n, imm at, imm chunk}:
+        for i in range(u * chunk, min(n, (u + 1) * chunk)):  # admission: one host task's rows, its own words of dst
             var row = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst_at) + at + i * n
+            var src = order[i] * n
             for j in range(n):  # admission: one row
-                row[j] = src[places[j]]
+                row[j] = M[src + order[j]]
 
     host_parallelize(task, tasks)
-    _ = len(M)
-    _ = len(order)
     _ = len(dst)
 
 

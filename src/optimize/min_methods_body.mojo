@@ -69,6 +69,8 @@ from usermodel.arith import upow, usin, ucos
 
 comptime UPF = MutPointer[Float32, MutUntrackedOrigin]
 
+# (WOLFE_NOISE, GRAD_NOISE, CURV_EPS and STALLS are reasoned, not measured: they change where a solve near float32's
+# resolution stops, the same way on every column; docs/plans/OPEN_WORK_0.9.2.md section G names their A/B)
 comptime WOLFE_NOISE = Float32(2.384185791015625e-07)   # 2^-22 (N2)
 comptime GRAD_NOISE = Float32(9.5367431640625e-07)      # 2^-20 (N7)
 comptime WOLFE_BRACKETS = 20

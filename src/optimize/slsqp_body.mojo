@@ -47,6 +47,7 @@ from optimize.words import MIN_INFEASIBLE
 from usermodel.eval import um_jacobian_column, um_outputs  # lane w750: constraints that are programs
 
 comptime SQP_C1 = Float32(1.0e-4)
+# (SQP_PAIR_EPS and SQP_LAM_TOL are reasoned, not measured: they change the iterates, the same way on every column)
 comptime SQP_PAIR_EPS = Float32(1.0e-10)
 comptime SQP_NO_BOUND = Float32(1.0e30)
 comptime SQP_KII_MIN = Float32(1.0e-20)
