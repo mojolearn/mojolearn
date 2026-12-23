@@ -15,6 +15,7 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_BASES         a peak's left and right base; MC_PROMINENCE its prominence; MC_WIDTH where the width's line meets x
   MC_FORCED        a linear system's state after one block of steps from rest
   MC_SIMULATE      an output, or a state, of a linear system at one step, from its block's first state
+  MC_LEVEL         a response's size in decibels and its angle; MC_LINEAR a table read between its rows
   MC_COHERENCE     |Pxy|^2 / (Pxx Pyy) at one frequency of one line
   MC_REMAINDER     one term of a division's remainder
   MC_REGISTER_BIT  one bit of a shift register's sequence, by the powers of its step
@@ -25,8 +26,10 @@ block), and every step is then run from its own block's first state: the same or
 
 Nothing here allocates, launches or keeps state."""
 from std.bit import pop_count
-from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_int, dge, dgt, dle, dlt, dmul, dsub
-from signal.design_words import CW, DW, dcos_sin, win_value_unit
+from std.memory import bitcast
+from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfrom_int, dge, dgt, dle, dlog, dlt, dmul, dsub
+from signal.design_words import CW, DW, cw_abs, dcos_sin, win_value_unit
+from x_fft.r2r_body import datan2_words
 
 comptime MIntPtr = MutPointer[Int64, MutAnyOrigin]
 
@@ -48,6 +51,10 @@ comptime MC_SIMULATE = 76
 comptime MC_REGISTER_BIT = 77
 comptime MC_COHERENCE = 78
 comptime MC_REMAINDER = 79
+comptime MC_LEVEL = 80
+comptime MC_LINEAR = 81
+
+comptime _DECIBELS = bitcast[DType.uint64](Float64(8.685889638065035))  # 20 / log 10
 
 #: the places one count covers, and the points one noise sum covers
 comptime FLAG_RUN = 256
@@ -356,13 +363,39 @@ def _simulate(e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
 
 
 @always_inline
+def _linear(e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
+    """Column e % q[1] at the time (e // q[1]) c[0], on the line through the two given times around it (past the ends, the
+    first or the last two). a: q[0] times, ascending; b: their values, q[1] a time."""
+    var count = Int(q.unsafe_load(0))
+    var cols = Int(q.unsafe_load(1))
+    var row = e // cols
+    var col = e - row * cols
+    var t = dmul(dfrom_int(row), c.unsafe_load(0))
+    var lo = 0
+    var hi = count - 1
+    while hi - lo > 1:  # the last given time at or before t
+        var mid = (lo + hi) // 2
+        if dle(a.unsafe_load(mid), t):
+            lo = mid
+        else:
+            hi = mid
+    var t0 = a.unsafe_load(lo)
+    var v0 = b.unsafe_load(lo * cols + col)
+    var rise = dsub(b.unsafe_load((lo + 1) * cols + col), v0)
+    var share = ddiv(dsub(t, t0), dsub(a.unsafe_load(lo + 1), t0))
+    return CW(dadd(v0, dmul(rise, share)), D64_ZERO)
+
+
+@always_inline
 def _register_bit(e: Int, a: DW, q: MIntPtr) -> CW:
-    """The register's first bit after e steps. a: the start's bits as one word, then for each power 2^p of the step one
-    word a row (q[0] bits, q[1] powers): new bit i is the parity of the row and the old bits."""
+    """The register's first bit after its steps. a: the start's bits as one word, then for each power 2^p of the step one
+    word a row (q[0] bits, q[1] powers): new bit i is the parity of the row and the old bits; q[2] the steps before
+    element 0."""
     var bits = Int(q.unsafe_load(0))
+    var steps = e + Int(q.unsafe_load(2))
     var state = a.unsafe_load(0)
     for p in range(Int(q.unsafe_load(1))):  # the powers of the step
-        if (e >> p) & 1 == 1:
+        if (steps >> p) & 1 == 1:
             var made = UInt64(0)
             for i in range(bits):  # the rows
                 var parity = pop_count(state & a.unsafe_load(1 + p * bits + i)) & UInt64(1)
@@ -439,6 +472,12 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
         return _forced(e, a, b, q)
     elif OP == MC_SIMULATE:
         return _simulate(e, a, b, c, q)
+    elif OP == MC_LEVEL:
+        # a: a complex response; its size in decibels and its angle in radians
+        var h = CW(a.unsafe_load(2 * e), a.unsafe_load(2 * e + 1))
+        return CW(dmul(_DECIBELS, dlog(cw_abs(h))), datan2_words(h.im, h.re))
+    elif OP == MC_LINEAR:
+        return _linear(e, a, b, c, q)
     elif OP == MC_COHERENCE:
         return _coherence(e, a, b, q)
     elif OP == MC_REMAINDER:

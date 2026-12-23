@@ -197,7 +197,7 @@ def _even(x: Float64) -> Float64:
     return near
 
 
-def _natural(num: List[C64], den: List[C64], count: Int) -> List[Float64]:
+def analog_frequencies(num: List[C64], den: List[C64], count: Int) -> List[Float64]:
     """scipy.signal.findfreqs: `count` frequencies, equally spaced by their logarithms, around the filter's roots."""
     var most = Float64(0.0)
     var least = Float64(0.0)
@@ -245,9 +245,9 @@ def _analog(a: FnIntPtr, q: FnIntPtr, num: List[C64], den: List[C64], coefficien
         if n < 0:
             raise Error("ValueError: Number of samples, " + String(n) + ", must be non-negative.")
         if coefficients:
-            g.f = _natural(poly_roots(num), poly_roots(den), n)
+            g.f = analog_frequencies(poly_roots(num), poly_roots(den), n)
         else:
-            g.f = _natural(num, den, n)
+            g.f = analog_frequencies(num, den, n)
     g.w = g.f.copy()
     return g^
 

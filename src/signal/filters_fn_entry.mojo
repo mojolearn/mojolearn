@@ -39,7 +39,7 @@ from signal.design_words import (
 )
 from signal.filter_forms import (
     BAD_COEFFICIENTS, Normal, RootForm, StateForm, fractions_whole, initial_state, partial_fractions, sos_roots,
-    states_tf, tf_roots, tf_states, unique_groups,
+    states_given, states_tf, tf_roots, tf_states, unique_groups,
 )
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
 from signal.fn_entry import _roots_in, _window_text_spec
@@ -471,41 +471,6 @@ def _states_result(s: StateForm) raises -> FnResult:
     return r^
 
 
-def _matrix(x: FnArray, what: String, mut rows: Int, mut cols: Int) raises -> List[Float64]:
-    """np.atleast_2d."""
-    if x.rank() > 2:
-        raise Error("ValueError: mojolearn.signal: " + what + " must be 2-D, got shape " + fn_shape_text(x.dims))
-    rows = x.dims[0] if x.rank() == 2 else 1
-    cols = x.dims[x.rank() - 1] if x.rank() > 0 else 1
-    return fn_numbers(x.address, x.count())
-
-
-def _states_in(a: FnIntPtr, q: FnIntPtr) raises -> StateForm:
-    """scipy's abcd_normalize of four given matrices."""
-    var n = 0
-    var n2 = 0
-    var am = _matrix(_array(a, q, 0), String("A"), n, n2)
-    var br = 0
-    var inputs = 0
-    var bm = _matrix(_array(a, q, 1), String("B"), br, inputs)
-    var outputs = 0
-    var cc = 0
-    var cm = _matrix(_array(a, q, 2), String("C"), outputs, cc)
-    var dr = 0
-    var dc = 0
-    var dm = _matrix(_array(a, q, 3), String("D"), dr, dc)
-    if n != n2 or br != n or cc != n or dr != outputs or dc != inputs:
-        raise Error("ValueError: mojolearn.signal: A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got ("
-            + String(n) + ", " + String(n2) + "), (" + String(br) + ", " + String(inputs) + "), (" + String(outputs) + ", "
-            + String(cc) + ") and (" + String(dr) + ", " + String(dc) + ")")
-    var s = StateForm(n, inputs, outputs)
-    s.a = am^
-    s.b = bm^
-    s.c = cm^
-    s.d = dm^
-    return s^
-
-
 def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     if operation == FI_SOS2ZPK:
         var x = _array(a, q, 0)
@@ -514,7 +479,7 @@ def _forms(operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResul
                 + fn_shape_text(x.dims))
         return _roots_result(sos_roots(fn_numbers(x.address, x.count()), x.dims[0]))
     if operation == FI_SS2TF or operation == FI_SS2ZPK:
-        var s = _states_in(a, q)
+        var s = states_given(_array(a, q, 0), _array(a, q, 1), _array(a, q, 2), _array(a, q, 3))
         var den = List[Float64]()
         var num = states_tf(s, q[53], den)
         if operation == FI_SS2ZPK:
