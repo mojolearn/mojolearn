@@ -1,6 +1,16 @@
 {
  "source": "lane w742 (2026-12-23): PatchExtractor beside the verify tests of core/schema/verify_lanes.d/image_features.json (its shapes, its parameters' refusals and set_params), and grid_to_graph's sparse matrix as a connectivity constraint. Worked by hand from scikit-learn 1.9.1's rules (sklearn/feature_extraction/image.py); no reference run.",
  "cases": [
+  {"name": "w742_patch_extractor_default_methods",
+   "fixture": "PatchExtractor() on one 10 x 20 image: the default patch size is (10 // 10, 20 // 10) = (1, 2), so (10 - 1 + 1) x (20 - 2 + 1) = 190 patches, by fit, fit_transform and transform. First in this file: the generated default-settings cases take their inputs from it",
+   "estimator": "PatchExtractor", "construct": [],
+   "calls": [
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 10, 20], "fill": {"rule": "linspace", "start": 0.0, "stop": 1.0}}]},
+     {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 10, 20], "fill": {"rule": "linspace", "start": 0.0, "stop": 1.0}}],
+      "expect": [{"of": "patches", "shape": [190, 1, 2], "dtype": "F32"}]},
+     {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 10, 20], "fill": {"rule": "linspace", "start": 0.0, "stop": 1.0}}],
+      "expect": [{"of": "patches", "shape": [190, 1, 2], "dtype": "F32"}]}
+   ]},
   {"name": "w742_patch_extractor_forms",
    "fixture": "PatchExtractor(patch_size=(1, 2)) on one 2 x 3 image of two channels, 1 .. 12: transform without a fit gives four patches of shape (1, 2, 2), the pixels (i, j) and (i, j + 1); fit returns and changes nothing; the clone set to patch_size (2, 3) gives the image itself; an int64 image is read as float32",
    "estimator": "PatchExtractor", "construct": [{"param": "patch_size", "kind": "numbers", "value": [1, 2]}],

@@ -1946,7 +1946,13 @@ def _list(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         return False
     if value.kind != SCHEMA_VALUE_NUMBERS and value.kind != SCHEMA_VALUE_ARRAY:
         if value.kind == SCHEMA_VALUE_NONE:
-            _put(e, p, sink, p.none_number, _int64_of(p.none_number))
+            if p.pack == SCHEMA_PACK_WORDS:
+                # a tuple's None code goes to its first word (`_put` has no form for a tuple's words and wrote nothing:
+                # PatchExtractor's patch_size None read as (0, 0), SelfOrganizingMap's radius None as a radius of 0;
+                # run r26, lane w757)
+                _put_at(sink, p.index, p.none_number)
+            else:
+                _put(e, p, sink, p.none_number, _int64_of(p.none_number))
         elif value.kind == SCHEMA_VALUE_TEXT and p.pack == SCHEMA_PACK_COUNT_TAIL:
             # text labels (lane AUDIT-N-SPLIT R1-6: a splitter's groups): only a param whose kind_texts[TEXT] is ""
             # reaches here (split.json `groups`); every other count_tail param refuses a str first, unchanged
