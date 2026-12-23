@@ -203,7 +203,7 @@ def _matrix_normal(method: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 def _wishart(inverse: Bool, method: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.wishart and invwishart: pdf, logpdf, mode, rvs, entropy, mean, var."""
-    var who = "invwishart" if inverse else "wishart"
+    var who = String("invwishart") if inverse else String("wishart")
     var xa = _first_array(a, q)
     var sa = fn_array(a, q, 2, _Q_THIRD, -1)
     if len(sa.dims) > 2:
@@ -352,7 +352,11 @@ def _groups(which: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if samples * n == 0:
         _mint(result, fields)
         return
-    var who = "unitary_group.rvs" if which == 2 else ("special_ortho_group.rvs" if which == 1 else "ortho_group.rvs")
+    var who = String("ortho_group.rvs")
+    if which == 1:
+        who = String("special_ortho_group.rvs")
+    elif which == 2:
+        who = String("unitary_group.rvs")
     var prog = EncProgram(xprep_r3("work"))
     var z = _group_draws(prog, samples, n, parts, _seed(q, who))
     var size = n * n * parts
