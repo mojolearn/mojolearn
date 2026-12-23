@@ -14,7 +14,7 @@ stopping test reads. A solver uses its own names for the words below; solvers ne
 
 Every arithmetic step is a flushed, pinned float32 operation (x_decomp/eigh_tridiag_cells.mojo `tf_*`). No launch, no
 allocation and no state in this file."""
-from x_decomp.cells import F32Ptr
+from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_sub, tf_mul, tf_fma, tf_div, tf_sqrt
 
 #: float32's machine epsilon (SciPy's finfo(xtype).eps)
@@ -281,6 +281,16 @@ def kry_cell[CELL: Int, S: Int, T: Int](w: F32Ptr, d: F32Ptr, a: F32Ptr, b: F32P
         return Float32(1.0) if x == Float32(0.0) else Float32(0.0)
     else:
         return _ratio(Float32(1.0), x)
+
+
+@always_inline
+def kry_diagonal_cell(offsets: I32Ptr, columns: I32Ptr, values: F32Ptr, r: Int) -> Float32:
+    """The diagonal entry of row r of a CSR matrix, repeated entries summed in stored order (0 without one)."""
+    var d = Float32(0.0)
+    for e in range(Int(offsets.unsafe_load(r)), Int(offsets.unsafe_load(r + 1))):  # the row's entries
+        if Int(columns.unsafe_load(e)) == r:
+            d = tf_add(d, values.unsafe_load(e))
+    return d
 
 
 # ---------------------------------------------------------------- the scalar steps
