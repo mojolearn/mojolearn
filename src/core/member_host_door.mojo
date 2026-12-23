@@ -5476,13 +5476,26 @@ def member_host_adopt(index: Int, var plan: MemberPlan, state: Int) raises -> Me
     interface version 13, lane wire-core) as a state of schema estimator `index`: no NEW (the member's state exists),
     its record built exactly as a construction by name with no values builds it (the defaults' words, the mask, the
     method tables: `_made_record`). `plan` is the calling state's plan with the new state's kind. A refusal (the mask
-    read) frees the member's state. Once per state output."""
+    read) frees the member's state. Once per state output.
+    A GP KERNEL SPECIFICATION (clone_with_theta's answer) keeps the words of the kernel the member made, as `kernel_`'s
+    state does: a nested kernel's value is its record's words (`member_host_nested`), so with the defaults' words a
+    cloned kernel read as the default one inside a Sum or a regressor, and a Sum, which has no default operands, was
+    refused (lane w771)."""
     ref e = schema_estimator_ref(index)[]
     var keys = List[String]()
     var values = List[SchemaValue]()
-    var packed = schema_words_staged_on(e, keys, values)
+    var packed = SchemaPacked(List[Float64](), DEVICE_INSTALL)
     var words = List[Float64]()
-    swap(words, packed.words)
+    if plan.family == MEMBER_FAMILY_GP and e.role == SCHEMA_ESTIMATOR_SPEC:
+        var ask = MemberCall(plan.route, state)
+        ask.block = MEMBER_BLOCK_FAMILY + 32  # gaussian_process/gp_member.mojo _B_SPEC_WORDS
+        _ = member_call(plan.member, MEMBER_OP_EXPORT, ask)
+        var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ask.dst.data)
+        for i in range(ask.dst.rows * ask.dst.cols):  # small-loop(a kernel specification's words)
+            words.append(given[i])
+    else:
+        packed = schema_words_staged_on(e, keys, values)
+        swap(words, packed.words)
     plan.kind = e.kind
     var record = _made_record(index, e, keys, values, plan, state, words, packed)
     return MemberNamed(plan^, state, record^)
