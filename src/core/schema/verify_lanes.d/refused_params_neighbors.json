@@ -46,5 +46,17 @@
    "expect": {"values": [0, 0, 0, -1, 0, 0], "atol": 0},
    "estimator": "DBSCAN", "construct": {"eps": 2.6, "min_samples": 2, "metric": "minkowski", "metric_params": {"p": 3.0}, "prediction_data": true}, "fit": false,
    "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0.0, 0.0, 2.0, 2.0, 4.0, 4.0, 9.0, 0.0]}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 0.0, 2.0, 2.0, 4.0, 4.0, 9.0, 0.0, 6.0, 6.0, 2.0, 0.0]}]}]}
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [6, 2], "data": [0.0, 0.0, 2.0, 2.0, 4.0, 4.0, 9.0, 0.0, 6.0, 6.0, 2.0, 0.0]}]}]},
+  {"lane": "identity.outputs-real-labels-saved.knn", "old_case": "lane w727: KNeighborsClassifier fitted on two outputs of float labels, through the model file", "profile": "identity",
+   "note": "KNeighborsClassifier(n_neighbors=1) fitted on x = 0, 1, 2, 3 with two outputs of float64 labels, output 0 of the classes -1 and 2, output 1 of the classes 0, 4 and 9. Each row is its own nearest neighbour, so predict(X) is y, exact. roundtrip: the model file holds each output's float classes beside the class codes (its save was refused: integer labels only), so the loaded state's digest is the fitted one's. Fault arm: w727-outputs-labels-from-first.",
+   "expect": {"values": [-1.0, 4.0, 2.0, 0.0, -1.0, 9.0, 2.0, 4.0], "atol": 0},
+   "estimator": "KNeighborsClassifier", "construct": {"n_neighbors": 1}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "shape": [4, 2], "data": [-1.0, 4.0, 2.0, 0.0, -1.0, 9.0, 2.0, 4.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]},
+  {"lane": "identity.outputs-real-labels-saved.tree", "old_case": "lane w727: DecisionTreeClassifier fitted on two outputs of float labels, through the model file", "profile": "identity",
+   "note": "DecisionTreeClassifier() on identity.outputs-real-labels-saved.knn's rows and labels: the x are distinct and the depth is free, so the tree grows until every leaf is pure in both outputs and predict(X) is y, exact. roundtrip: the forest file holds each output's float classes (its save was refused: integer labels only). Fault arm: w727-outputs-labels-from-first.",
+   "expect": {"values": [-1.0, 4.0, 2.0, 0.0, -1.0, 9.0, 2.0, 4.0], "atol": 0},
+   "estimator": "DecisionTreeClassifier", "construct": {}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "y", "dtype": "F64", "shape": [4, 2], "data": [-1.0, 4.0, 2.0, 0.0, -1.0, 9.0, 2.0, 4.0]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}]}]}
  ]}

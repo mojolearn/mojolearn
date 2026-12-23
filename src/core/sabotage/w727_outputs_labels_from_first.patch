@@ -1,0 +1,12 @@
+diff --git a/core/archive_load_state.mojo b/core/archive_load_state.mojo
+--- a/core/archive_load_state.mojo
++++ b/core/archive_load_state.mojo
+@@ -110,7 +110,7 @@ def _outputs_labels(load: ArchiveLoad) raises -> List[MemberLabels]:
+         if left > 0 or stop > len(load.labels):
+             raise Error("ValueError: mojolearn: the model bytes hold " + String(load.labels_count)
+                 + " labels, fewer than their saved classes")
+-        tables.append(member_host_labels_table(load.estimator, load.labels_dtype, first + start, count))
++        tables.append(member_host_labels_table(load.estimator, load.labels_dtype, first, count))  # SABOTAGE w727-outputs-labels-from-first: every output's class table is read from the first label
+         start = stop
+         taken += count
+     if taken != load.labels_count:
