@@ -167,6 +167,10 @@ struct TAdditiveModel(Copyable, Movable):
     var weak_models: List[TObliviousTreeModel]
     #: their `SetBias` value; 0.0 on every fit without `boost_from_average`
     var bias: Float64
+    #: (lane w707b) the starting points of output columns 1, 2, ... of a
+    #: MultiClass model that starts at its classes' shares (`bias` is column
+    #: 0's); empty: every column starts at `bias`
+    var bias_rest: List[Float64]
     #: THE OTHER TREE SHAPE. Their `TAdditiveModel<TWeakModel>` is a
     #: TEMPLATE and the trainer returns one of two instantiations --
     #: `std::variant<THolder<TAdditiveModel<TObliviousTreeModel>>,
@@ -185,7 +189,15 @@ struct TAdditiveModel(Copyable, Movable):
     def __init__(out self):
         self.weak_models = List[TObliviousTreeModel]()
         self.bias = 0.0
+        self.bias_rest = List[Float64]()
         self.non_symmetric_models = List[TNonSymmetricTree]()
+
+    def set_starts(mut self, starts: List[Float64]):
+        """One starting point an output column (at least one)."""
+        self.bias = starts[0]
+        self.bias_rest = List[Float64]()
+        for d in range(1, len(starts)):  # small-loop(the output columns)
+            self.bias_rest.append(starts[d])
 
     def add_weak_model(mut self, var model: TObliviousTreeModel) raises:
         """Their `AddWeakModel`, the `TObliviousTreeModel` instantiation."""

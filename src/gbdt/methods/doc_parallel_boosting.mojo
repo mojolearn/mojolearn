@@ -19,6 +19,7 @@ from gbdt.methods.kernel_add_model_value import (
     add_model_value_kernel,
 )
 from gbdt.metrics.optimal_const_device import (
+    class_starts_device,
     device_weighted_l2,
     optimum_const_approx_device,
 )
@@ -814,6 +815,27 @@ struct WarmStart(Movable):
     var kept: TAdditiveModel
     var stages: Int
     var test_losses: List[Float64]
+
+
+def seed_cursor(
+    ctx: DeviceContext, mut cursor: DeviceBuffer[DType.float32],
+    bias: Float64, bias_rest: List[Float64], n_rows: Int, approx_dim: Int,
+) raises:
+    """A cursor of `approx_dim` planes of `n_rows` at a model's starting
+    point: `bias` in every plane, or (lane w707b) column d's own where the
+    columns start apart (`TAdditiveModel.bias_rest`). Enqueue only; once per
+    fit, held-out set or predict. A model of one output column fills once."""
+    if len(bias_rest) == 0:
+        enqueue_fill(ctx, cursor, Float32(bias))
+        return
+    if len(bias_rest) != approx_dim - 1 or len(cursor) < approx_dim * n_rows:
+        raise Error(
+            "the model has " + String(len(bias_rest) + 1) + " starting points"
+            + " for " + String(approx_dim) + " output columns"
+        )
+    for d in range(approx_dim):  # driver-loop: over the output columns
+        var plane = cursor.create_sub_buffer[DType.float32](d * n_rows, n_rows)
+        enqueue_fill(ctx, plane, Float32(bias if d == 0 else bias_rest[d - 1]))
 
 
 def warm_test_cursor(
@@ -4343,28 +4365,40 @@ def fit_with_test(
                 " its starting point is per dimension and this model's bias is"
                 " one value; pass boost_from_average=False"
             )
-        if approx_dim != 1:
-            raise Error(
-                "boost_from_average is one-dimensional here; their ENSURE"
-                " list has no MultiClass either"
+        if objective == OBJECTIVE_MULTICLASS:
+            # (lane w707b) the log of each class's share, one starting
+            # point an output column: scikit-learn's prior start. CatBoost's
+            # list has no MultiClass
+            model.set_starts(
+                class_starts_device(
+                    ctx, targets, weights, has_weights, n_rows, num_classes
+                )
             )
-        # on the device: the targets and weights stay put, every row sum
-        # is a fixed-order grid fold (gbdt/metrics/optimal_const_device.mojo,
-        # cpu-gpu-cleanup t-gbdt; was a download and a host loop)
-        starting_approx = optimum_const_approx_device(
-            ctx, objective, targets, weights, has_weights, n_rows,
-            Float64(estimator_alpha),
-        )
-        # their `modelToExport.SetBias` (`:434`), set here so an early
-        # stop or a raise mid-fit cannot produce a seeded-cursor model
-        # that forgot to say so.
-        model.bias = starting_approx
-    var start_value = Float32(starting_approx)
+            starting_approx = model.bias
+        elif approx_dim != 1:
+            raise Error(
+                "boost_from_average starts MultiClass and the losses of one"
+                " output here"
+            )
+        else:
+            # on the device: the targets and weights stay put, every row sum
+            # is a fixed-order grid fold (gbdt/metrics/optimal_const_device.
+            # mojo, cpu-gpu-cleanup t-gbdt; was a download and a host loop)
+            starting_approx = optimum_const_approx_device(
+                ctx, objective, targets, weights, has_weights, n_rows,
+                Float64(estimator_alpha),
+            )
+            # their `modelToExport.SetBias` (`:434`), set here so an early
+            # stop or a raise mid-fit cannot produce a seeded-cursor model
+            # that forgot to say so.
+            model.bias = starting_approx
+    # columns 1, 2, ... of a MultiClass start; empty for every other fit
+    var start_rest = model.bias_rest.copy()
     var cursor = ctx.enqueue_create_buffer[DType.float32](
         approx_dim * n_rows
     )
     # every plane, not only the first
-    enqueue_fill(ctx, cursor, start_value)
+    seed_cursor(ctx, cursor, starting_approx, start_rest, n_rows, approx_dim)
     if warm:
         # lane w707: the kept model's bias and trees, on the device
         if len(perm_cindexes) > 1 or len(tree_ctr) > 0 or random_strength != Float32(0.0):
@@ -4373,6 +4407,7 @@ def fit_with_test(
                 " permutation without random_strength"
             )
         model.bias = warm.value().kept.bias
+        model.bias_rest = warm.value().kept.bias_rest.copy()
         predict(
             warm.value().kept, ctx, n_rows, fold_counts, cindex, cursor,
             one_hot,
@@ -4412,7 +4447,7 @@ def fit_with_test(
             )
             # `cursors->Cursors[i]`, ALL written to the same starting
             # value (`doc_parallel_boosting.h:180-186`)
-            enqueue_fill(ctx, c, start_value)
+            seed_cursor(ctx, c, starting_approx, start_rest, n_rows, approx_dim)
             cursors.append(c^)
 
     # tree CTRs: every permutation's index as a handle, in permutation
@@ -4706,9 +4741,9 @@ def fit_with_test(
         ref t_arm = test.value()
         # Device allocations are uninitialized. Without average boosting the
         # starting point is zero, not the previous occupant of this buffer.
-        enqueue_fill(
-            ctx, t_arm.cursor,
-            start_value if boost_from_average else Float32(0.0),
+        seed_cursor(
+            ctx, t_arm.cursor, starting_approx, start_rest, t_arm.n_rows,
+            approx_dim,
         )
         if warm:
             warm_test_cursor(ctx, warm.value(), fold_counts, one_hot, test.value())
@@ -6399,7 +6434,7 @@ def _predict_body[capture: Int](
     # `doc_parallel_boosting.h:434`): a fit under `boost_from_average`
     # grew every tree against a cursor seeded there, so an apply that
     # started at zero would return the residual, not the target.
-    enqueue_fill(ctx, cursor, Float32(model.bias))
+    seed_cursor(ctx, cursor, model.bias, model.bias_rest, n_rows, approx_dim)
 
     if not model.is_oblivious():
         # THE NON-SYMMETRIC SHAPE (DEVIATION 259): their

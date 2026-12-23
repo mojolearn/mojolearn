@@ -471,8 +471,13 @@ def model_text(tm: TrainedModel) raises -> String:
     # the field existed. "Non-zero" is BY BITS (lane/catboost-parity,
     # 2026-09-19): their MAPE constant can be -0.0 (a median landing on a
     # -0.0 target), a bias CatBoost reports and `!= 0.0` would drop.
-    if bitcast[DType.uint64](tm.model.bias) != UInt64(0):
-        out += String("bias ") + f64_token(tm.model.bias) + "\n"
+    # (lane w707b) one token more for every output column past the first
+    # where the columns start apart (`bias_rest`).
+    if bitcast[DType.uint64](tm.model.bias) != UInt64(0) or len(tm.model.bias_rest) > 0:
+        out += String("bias ") + f64_token(tm.model.bias)
+        for d in range(len(tm.model.bias_rest)):  # small-loop(the output columns)
+            out += " " + f64_token(tm.model.bias_rest[d])
+        out += "\n"
     # CTR COLUMN COUNT. Written ONLY when non-zero, so a float-only model's
     # file is byte-identical to what this format wrote before the field
     # existed and the version stays 1 -- the rule THE CTR SEAM sets out.
@@ -881,9 +886,12 @@ def load_model_text(text: String) raises -> TrainedModel:
                 # `model_io_check` round-trips a biased model per cell.
                 if header_seen != 4:
                     raise Error("`bias` must follow `losses`")
-                if len(t) != 2:
-                    raise Error("`bias` takes one float token")
+                if len(t) < 2:
+                    raise Error("`bias` takes one float token, or one an output column")
                 model.bias = parse_f64(String(t[1]))
+                model.bias_rest = List[Float64]()
+                for d in range(2, len(t)):  # small-loop(the output columns)
+                    model.bias_rest.append(parse_f64(String(t[d])))
             elif kind == String("ctr_columns"):
                 if header_seen != 4:
                     raise Error("`ctr_columns` must follow `losses`")

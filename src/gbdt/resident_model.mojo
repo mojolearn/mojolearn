@@ -114,7 +114,7 @@ from gbdt.gpu_data.kernel.binarize import (
     BINARIZE_DOCS_PER_THREAD,
     binarize_float_feature_kernel,
 )
-from gbdt.methods.doc_parallel_boosting import model_approx_dim, predict
+from gbdt.methods.doc_parallel_boosting import model_approx_dim, predict, seed_cursor
 from gbdt.models.add_non_symmetric_tree_doc_parallel import (
     IDN_NS_RESIDENT_PACK,
     NsResidentPack,
@@ -578,7 +578,7 @@ struct ResidentGbdtModel(Movable):
                     self.ns_pack = NsResidentPack(
                         ctx, self.layout, self.tm.model.non_symmetric_models
                     )
-                enqueue_fill(ctx, self.d_cursor.value(), Float32(self.tm.model.bias))
+                seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
                 ns_resident_apply(
                     ctx, self.ns_pack.value(), self.d_cindex.value(), n_rows,
                     self.d_cursor.value(),
@@ -590,7 +590,7 @@ struct ResidentGbdtModel(Movable):
                 one_hot=self.tm.one_hot,
             )
             return
-        enqueue_fill(ctx, self.d_cursor.value(), Float32(self.tm.model.bias))
+        seed_cursor(ctx, self.d_cursor.value(), self.tm.model.bias, self.tm.model.bias_rest, n_rows, self.approx_dim)
         if self.tm.model.size() == 0:
             return
         var ho = self.h_off.unsafe_ptr()

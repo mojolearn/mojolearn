@@ -226,6 +226,9 @@ struct _HostModelArrays(Movable):
     var leaves: List[Float32]
     var dim: Int
     var bias: Float64
+    # output columns 1, 2, ...'s own starting points (`TAdditiveModel.
+    # bias_rest`; empty: every column starts at `bias`)
+    var bias_rest: List[Float64]
     # the NON-SYMMETRIC shape (`ntree` / `node`, `model_text.mojo:535-600`):
     # `split_*` then hold one record per pre-order node, these the node's
     # LEAF-COUNT subtrees, and `tree_offsets` the prefix scan of node counts
@@ -287,7 +290,7 @@ def _parse_model(text: String) raises -> _HostModelArrays:
         List[Int32](), List[Int32](), List[Int32](), List[Int32](),
         List[Float32](), List[Int32](), List[Int32](), List[Int32](),
         List[Int32](), List[Int32](), List[Float32](), -1, Float64(0.0),
-        List[Int32](), List[Int32](), False,
+        List[Float64](), List[Int32](), List[Int32](), False,
     )
     arrays.border_offsets.append(Int32(0))
     arrays.tree_offsets.append(Int32(0))
@@ -342,6 +345,9 @@ def _parse_model(text: String) raises -> _HostModelArrays:
         elif kind == String("bias"):
             _need(t, 2, "bias")
             arrays.bias = bitcast[DType.float64](_token_bits(t[1], 16))
+            arrays.bias_rest = List[Float64]()
+            for d in range(2, len(t)):  # small-loop(the output columns past the first)
+                arrays.bias_rest.append(bitcast[DType.float64](_token_bits(t[d], 16)))
         elif kind == String("feature"):
             _need(t, 12, "feature")
             if header_seen != 4 or Int(t[1]) != features_seen:
@@ -677,7 +683,7 @@ def gbdt_host_predict_into(
         rebind[MutPointer[Int32, MutUntrackedOrigin]](m.leaf_offsets.unsafe_ptr()),
         rebind[MutPointer[Float32, MutUntrackedOrigin]](leaves.unsafe_ptr()),
         n_trees, 1, non_symmetric, len(m.split_feature), len(m.leaves), m.bias,
-        out,
+        m.bias_rest, out,
     )
     # KEEP-ALIVE. Every pointer above is an untracked `unsafe_ptr()`, which
     # is not a use of its list, and Mojo frees a value at its LAST USE: the
@@ -800,7 +806,7 @@ def gbdt_host_predict_ctr_into(
         rebind[MutPointer[Int32, MutUntrackedOrigin]](leaf_offsets.unsafe_ptr()),
         rebind[MutPointer[Float32, MutUntrackedOrigin]](leaves.unsafe_ptr()),
         n_trees, dim, a.non_symmetric, n_splits, n_leaf_values, a.bias,
-        out,
+        a.bias_rest, out,
     )
     # KEEP-ALIVE past the walk: the pointers above are untracked
     _ = border_offsets^
@@ -886,7 +892,7 @@ def gbdt_host_predict_multi_into(
         rebind[MutPointer[Int32, MutUntrackedOrigin]](m.leaf_offsets.unsafe_ptr()),
         rebind[MutPointer[Float32, MutUntrackedOrigin]](leaves.unsafe_ptr()),
         n_trees, dim, m.non_symmetric, len(m.split_feature), len(m.leaves), m.bias,
-        out, row_major=False, capture=capture, n_stages=n_stages,
+        m.bias_rest, out, row_major=False, capture=capture, n_stages=n_stages,
     )
     # KEEP-ALIVE past the walk (see `gbdt_predict_binding`)
     _ = split_feature^
