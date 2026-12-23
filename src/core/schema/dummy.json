@@ -36,7 +36,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "construct", "value": "str|None", "doc": "The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The labels are counted on the CPU in each, with the same answers."}
+         "stage": "construct", "value": "str|None", "doc": "Where the labels are counted and the answers written: None this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. The answers are the same."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n]", "sample_weight:F32[n]?"], "output": "self",
@@ -53,7 +53,7 @@
       ],
       "attributes": [
         {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted labels of `y` (a list, one array an output, for a fit on several outputs)."},
-        {"name": "class_prior_", "block": "FAMILY+3", "shape": "[t,c]", "dtype": "F64", "vector_when_one_row": true, "doc": "The frequency of each class in `y`, weighted by sample_weight, shape (n_classes,). After a fit on several outputs one row an output, each filled with zeros past that output's own classes (scikit-learn returns a list)."},
+        {"name": "class_prior_", "block": "FAMILY+100", "list": {"count_at": 0}, "shape": "[c]", "dtype": "F64", "vector_when_one_row": true, "note": "item j the member's view of output j's shares (x_prep/dummy_member.mojo DUMMY_BLOCK_PRIOR + j)", "doc": "The frequency of each class in `y`, weighted by sample_weight, shape (n_classes,); a list of such arrays, one an output, after a fit on several outputs."},
         {"name": "n_classes_", "block": "FAMILY+1", "scalar_when_one": true, "shape": "[o]", "dtype": "I64", "doc": "The number of classes (one count an output for a fit on several outputs)."},
         {"name": "n_outputs_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "The number of outputs of `y`: 1 for a 1-D y."},
         {"name": "n_classes_per_output_", "block": "FAMILY+24", "shape": "[o]", "dtype": "I64", "note": "the count predict_proba's split_by_attribute cuts by, as KNeighborsClassifier's", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."},
@@ -94,7 +94,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "construct", "value": "str|None", "doc": "The library that answers: None this installation's, 'cpu' its CPU library, 'gpu' requires a GPU installation. The targets are summed or sorted on the CPU in each, with the same answers."}
+         "stage": "construct", "value": "str|None", "doc": "Where the targets are summed or sorted and the answers written: None this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. The answers are the same."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:F32[n,t]", "sample_weight:F32[n]?"], "output": "self",

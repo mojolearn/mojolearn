@@ -4141,9 +4141,12 @@ def check_attribute(e, a, where):
                    "\"[s]\" / \"[b,t]\")")
     if a.get("rank_by_y_last") and not str(a.get("shape", "")).endswith(",t]"):
         problem(w, "rank_by_y_last drops the target axis: the shape ends with t (\"[n,t]\")")
-    if a.get("vector_when_one_row") and not (str(a.get("shape", "")).startswith("[t,")
-                                             and str(a.get("shape", "")).count(",") == 1):
-        problem(w, "vector_when_one_row makes the one row of a \"[t,d]\" a vector: the shape is t and one more extent")
+    # (audit w743a: or a list of vectors, whose one item is that vector: DummyClassifier class_prior_)
+    if a.get("vector_when_one_row") and not ((str(a.get("shape", "")).startswith("[t,")
+                                              and str(a.get("shape", "")).count(",") == 1)
+                                             or ("list" in a and "," not in str(a.get("shape", ",")))):
+        problem(w, "vector_when_one_row makes the one row of a \"[t,d]\", or the one item of a list of vectors, a "
+                   "vector: the shape is t and one more extent, or a list item's one")
     if a.get("rank_by_y_middle") and (a.get("shape") != "[n,t,a]" or "shape_block" not in a):
         problem(w, "rank_by_y_middle drops the target axis of an \"[n,t,a]\" whose shape_block gives its extents")
     if "none_unless_word" in a:

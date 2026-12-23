@@ -4,9 +4,9 @@
 on the library's own column, with NO Python. Its dispatch lines are in core/member_route_resolve.mojo and
 capi/split/unit_prepsel.mojo (the unit tools/ops/capi_units.json gives this file).
 
-THE ROW, one for both kinds: the member entry, the device, mode and vendor words of the library, and no operation
-table: the statistics of y and the draws are host functions on every column (x_prep/dummy_member.mojo, HOST ON EVERY
-COLUMN).
+THE ROW, one for both kinds: the member entry's instance of this library's column (`dummy_member_v1[False]` the host's
+cores, `[True]` its GPU), the device, mode and vendor words of the library, and no operation table: the launches are
+the family's own (x_prep/dummy_member.mojo, WHERE IT RUNS).
 
 COST (AGENTS.md "Care"): resolution is a few word writes, once per member construction; serial by nature."""
 from core.device_route import DeviceRoute
@@ -15,7 +15,7 @@ from core.member_abi import MemberPlan, MemberRef
 from core.member_family_dummy import MEMBER_FAMILY_DUMMY
 from core.member_route_rows import member_route_row_device
 from core.member_route_rule import (
-    MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from x_prep.dummy_member import dummy_member_v1
@@ -58,6 +58,9 @@ def dummy_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     var route = DeviceRoute(member_route_row_device(MEMBER_ROUTE_VENDOR))
     route.mode = MEMBER_ROUTE_MODE
     route.vendor = MEMBER_ROUTE_VENDOR
-    plan.member = MemberRef(EntryRef(dummy_member_v1, 0), 0)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        plan.member = MemberRef(EntryRef(dummy_member_v1[False], 0), 0)
+    else:
+        plan.member = MemberRef(EntryRef(dummy_member_v1[True], 0), 0)
     plan.route = route
     return plan^
