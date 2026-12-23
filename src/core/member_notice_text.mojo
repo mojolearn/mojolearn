@@ -57,6 +57,8 @@ from core.member_notice_code_birch_subclusters import MEMBER_NOTICE_BIRCH_SUBCLU
 from core.member_notice_code_agglo_components import MEMBER_NOTICE_AGGLO_COMPONENTS  # lane w735: a leaf
 from core.member_notice_code_max_iter import MEMBER_NOTICE_MAX_ITER_REACHED  # audit w736a: a leaf
 from core.member_notice_code_nmf_nndsvd import MEMBER_NOTICE_NMF_NNDSVD_ZEROS  # audit w736a: a leaf
+from core.member_notice_code_host_ran import MEMBER_NOTICE_HOST_RAN  # lane w749: a leaf
+from core.host_ran import host_ran_text, host_ran_part_owner, host_ran_part_name, host_ran_part_why  # lane w749
 from core.member_schema_state import MemberSchemaRecord
 from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
@@ -396,6 +398,11 @@ def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> M
             found.add(MEMBER_NOTICE_CATEGORY_USER, "mojolearn: step " + String(Int(a)) + " runs its "
                 + _host_step_operation(Int(b)) + " on host views: its estimator has no device form of that "
                 + "operation, so its input and output cross the bus between the GPU steps")
+        elif code == MEMBER_NOTICE_HOST_RAN:
+            # lane w749 (AGENTS.md "a GPU request is never silently served on the CPU"): a data-sized part a GPU
+            # library computed on the CPU, in core/host_ran.mojo's one form of words (a: the part)
+            found.add(MEMBER_NOTICE_CATEGORY_USER, host_ran_text(host_ran_part_owner(Int(a)),
+                host_ran_part_name(Int(a)), host_ran_part_why(Int(a))))
         elif code == MEMBER_NOTICE_NUMERIC_SPEED:
             # lane old-python-core r2 F9: a CausalLM construction's NumericProfileSpeedWarning (core/numeric_profile_
             # table.mojo `np_speed_text`, the door's words)
