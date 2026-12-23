@@ -85,6 +85,10 @@ def main : IO UInt32 := do
     check "a list of texts described" (has (lineOf (← echo #[] #[("names", .array labels)]) "value names")
       ["kind=TEXTS", "count=2 bytes=6"])
   | .error e => check s!"text labels packed: {e}" false
+  -- lane w712: a list of models' names described with their byte count, so one may hold the unit separator
+  check "names of a list of models described"
+    (has (lineOf (← echo #[] #[("steps", .estimators #["a\x1fb", "c"] #[.drop, .drop])]) "value steps")
+      ["kind=ESTIMATOR_LIST", "count=2 bytes=6"])
   -- SENT: named values
   let rec_ ← echo #[] #[("alpha", .float 0.5), ("n", .int 3), ("name", .text "hi"), ("flag", .bool true),
                        ("nothing", .none)]

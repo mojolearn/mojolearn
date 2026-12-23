@@ -151,8 +151,8 @@ comptime _TREE_TUPLE = 21
 
 
 def _tree_tuple_texts(v: SchemaValue) -> List[String]:
-    """A TREE list of tuples (Session.load_weights' names: (handle, name[, 'transpose'])), the form the Julia, R, MATLAB
-    and Lean adapters send a list of tuples in, read as the TEXTS form Python, Go, C++, Rust and Mojo send (schema
+    """A TREE list of tuples (Session.load_weights' names: (handle, name[, 'transpose'])), the form every adapter
+    but Python's sends a list of tuples in, read as the TEXTS form Python sends (schema
     "tuple_items"): each tuple one text, its fields joined by "\\x1f", an INT field in decimal; a TEXT item is itself.
     Any other node gives no items, so the caller refuses a list it cannot read (it was read as no names in silence).
     Nodes in pre-order, two words each (kind | count << 8, an INT's value) and one text each (member_param_tree)."""

@@ -96,7 +96,7 @@ from mojo_api.capi_extern import (
     mojolearn_estimator_present_read, mojolearn_estimator_get_params_read,
 )
 from mojo_api.capi_pack import (
-    CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, capi_handshake, result_has, result_size,
+    CNamed, CArrays, c_named, c_text, text_of, capi_check, capi_handshake, result_has, result_size,
     result_rank, result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, TextBuffer,
     notices_into,
 )
@@ -484,17 +484,15 @@ def named_texts(values: List[String]) raises -> SchemaValue:
 
 
 def named_tuple_texts(tuples: List[List[String]]) raises -> SchemaValue:
-    """A keyword whose Python value is a list of tuples (nn1b W4): ONE TEXTS value, each tuple one text of its fields
-    joined by the unit separator "\\x1f" (an int field as its decimal text). The core splits them."""
-    var joined = List[String](capacity=len(tuples))
+    """A keyword whose Python value is a list of tuples (nn1b W4; an int field as its decimal text): ONE TREE, a list of
+    tuples of texts, which the core reads (lane w712, deleted: each tuple's fields joined by a separator here)."""
+    var tree = TreeValue()
+    tree.list(len(tuples))
     for k in range(len(tuples)):  # small-loop(the tuples of one parameter value, once per value)
-        var t = String("")
-        for j in range(len(tuples[k])):
-            if j > 0:
-                t += chr(31)
-            t += tuples[k][j]
-        joined.append(t^)
-    return named_texts(joined)
+        tree.tuple(len(tuples[k]))
+        for j in range(len(tuples[k])):  # small-loop(one tuple's two or three fields)
+            tree.text_value(tuples[k][j])
+    return tree.value()
 
 
 def named_tensors(ids: List[Int64]) -> SchemaValue:
@@ -2627,7 +2625,7 @@ struct Member(Movable):
         var integer = words[1]
         var text_length = Int(words[2])
         var text = String("")
-        if text_length > 0 and (kind == SCHEMA_VALUE_TEXT or kind == 12):  # TEXT / MOJOLEARN_VALUE_TEXTS
+        if text_length > 0 and kind == SCHEMA_VALUE_TEXT:
             var buf = List[UInt8](length=text_length + 1, fill=0)
             capi_check(mojolearn_estimator_get_param(self.handle, Int(k.unsafe_ptr()), 0, 0, 0, Int(buf.unsafe_ptr()),
                                                      text_length + 1, at + 16, 0))
@@ -2641,11 +2639,6 @@ struct Member(Movable):
         if kind == SCHEMA_VALUE_TEXT:
             _ = len(k)
             return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
-        if kind == 12:  # MOJOLEARN_VALUE_TEXTS: the items joined by "\x1f"
-            var listed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text.copy())
-            listed.texts = split_units(text, 31)
-            _ = len(k)
-            return listed^
         if kind == SCHEMA_VALUE_ESTIMATOR:
             var one: List[Int64] = [words[3]]
             _ = len(k)
@@ -2674,16 +2667,20 @@ struct Member(Movable):
         var names = List[UInt8](length=n_texts + 1, fill=0)
         capi_check(mojolearn_estimator_get_param_items(
             self.handle, Int(k.unsafe_ptr()), Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
-            Int(ints.unsafe_ptr()) if n_ints > 0 else 0, n_ints, Int(names.unsafe_ptr()), n_texts + 1, p, p + 8))
+            Int(ints.unsafe_ptr()) if n_ints > 0 else 0, n_ints,
+            Int(names.unsafe_ptr()), -(n_texts + 1),  # (a NEGATED cap: a list's texts and names each ended by its NUL)
+            p, p + 8))
         _ = len(k)
         var count = Int(parts[0])
-        var joined = text_of(names, n_texts)
+        if kind == 12:  # MOJOLEARN_VALUE_TEXTS
+            return named_texts(text_values(names) if count > 0 else List[String]())
         var cols = Int(number[0])
         if kind == SCHEMA_VALUE_ESTIMATOR_LIST:
             var handles = List[Int64](capacity=count)
             for i in range(min(count, n_ints)):  # small-loop(the list's handles)
                 handles.append(ints[i])
-            return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, split_units(joined, 31))
+            return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^,
+                               text_values(names) if n_texts > 0 else List[String]())
         var views = List[Float64](capacity=count)
         for i in range(min(count, n_numbers)):  # small-loop(the value's elements, once per read)
             views.append(numbers[i])

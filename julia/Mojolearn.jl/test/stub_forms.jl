@@ -89,6 +89,9 @@ end
         @test occursin("kind=BOOL", line(rec, "value flag"))
         @test occursin("kind=NONE", line(rec, "value nothing_"))
         @test occursin("sum=3", line(rec, "value pair"))
+        # lane w712: a list of models' names described with their byte count, so one may hold the unit separator
+        l = line(echo(values = (steps = ["a\x1fb" => ML.KMeans(), "c" => ML.KMeans()],)), "value steps")
+        @test occursin("kind=ESTIMATOR_LIST", l) && occursin("count=2 bytes=6", l)
     end
 
     @testset "every dtype read" begin

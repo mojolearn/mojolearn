@@ -442,9 +442,9 @@ def hidden(m):
 
 
 def tuple_texts(p):
-    """True for a keyword whose value is a list of tuples (nn1b W4, manifest "tuple_items": [item types]): each tuple
-    is sent as ONE text of a TEXTS value, its fields joined by the unit separator "\\x1f" (an int in decimal, a text as
-    it is); the core splits them. `tuple_text(fields)` is the one join every runtime writes."""
+    """True for a keyword whose value is a list of tuples (nn1b W4, manifest "tuple_items": [item types]): sent as ONE
+    nested value, a list of tuples (an int in decimal where the language's type takes texts only), which the core
+    reads."""
     return isinstance(p.get("tuple_items"), list)
 
 
@@ -495,17 +495,6 @@ def list_items(p):
         raise ListItemsMissing("plan: list param %s states no items (one of %s): regenerate capi/mojolearn_api.json "
                                "with tools/ops/gen_member_schema.py" % (p.get("name"), ", ".join(LIST_ITEMS)))
     return p["items"]
-
-
-#: the separator of a tuple's fields in one text of a TEXTS value (`tuple_texts`)
-TUPLE_TEXT_SEPARATOR = "\x1f"
-
-
-def tuple_text(fields):
-    """The text of one tuple of a `tuple_texts` keyword: its fields joined by "\\x1f", an int in decimal (Python's
-    str(int)), a text as it is. Documentation of the rule the runtimes write (and the conformance helper uses)."""
-    return TUPLE_TEXT_SEPARATOR.join(str(int(f)) if isinstance(f, int) and not isinstance(f, bool) else str(f)
-                                     for f in fields)
 
 
 def attribute_answer(a):

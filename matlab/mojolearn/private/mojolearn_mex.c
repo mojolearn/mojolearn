@@ -117,8 +117,6 @@
 #define ML_NAME_FIRST 128
 #define ML_PATH_CAP 4096
 #define ML_RANK_MAX MOJOLEARN_FUNCTION_RANK_MAX
-/* the unit separator joining a DICT's text keys, an ESTIMATOR_LIST's names, a TEXTS value's items (the header) */
-#define ML_SEP "\x1f"
 
 /* ---- 1. the C entries: one typed pointer each, resolved ONCE at load (dlsym); __typeof__ of the header's own
  * prototype, so every call below is type-checked against capi/mojolearn_core.h. The list, ML_ENTRIES, is GENERATED
@@ -1620,29 +1618,6 @@ static int ml_is_cellstr(const mxArray *c) {
     return 1;
 }
 
-/* Texts joined by the unit separator (a DICT's keys, an ESTIMATOR_LIST's names), mxMalloc'd. A text holding the
- * separator is refused (the core splits at it: one name would become two), the one check the core cannot make. */
-static char *ml_join(char **parts, size_t n, const char *what) {
-    size_t bytes = 1;
-    for (size_t i = 0; i < n; i++) {
-        if (strchr(parts[i], ML_SEP[0]) != NULL) {
-            ml_fail("%s holds a name with the unit separator (\\x1f), which the core reads as two names", what);
-        }
-        bytes += strlen(parts[i]) + 1;
-    }
-    char *s = (char *)mxMalloc(bytes);
-    s[0] = '\0';
-    size_t off = 0;
-    for (size_t i = 0; i < n; i++) {
-        size_t len = strlen(parts[i]);
-        if (i > 0) s[off++] = ML_SEP[0];
-        memcpy(s + off, parts[i], len);
-        off += len;
-    }
-    s[off] = '\0';
-    return s;
-}
-
 /* ONE MATLAB value as one named value of the core (kind, number, integer, text, tuple, handles), by the manifest value
  * type of its parameter (`types`, "" unknown): the R runtime's rule (r/mojolearn/R/model.R `.ml_values`) in MATLAB's
  * terms. [] (a 0x0 double) is Python's None; true / false a bool; a char row a str (a list of one text where the type
@@ -2076,11 +2051,12 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             const mxArray *names = mxGetField(v, 0, "ml_names");
             if (names != NULL && mxIsCell(names) && mxGetNumberOfElements(names) > 0) {
                 size_t m = mxGetNumberOfElements(names);
-                /* the core finds n names by the separator: a count that differs would pair names with other models */
-                if (m != n) ml_fail("%s: %llu names for %llu estimators", key, (unsigned long long)m, (unsigned long long)n);
-                char **parts = (char **)mxMalloc(sizeof(char *) * m);
-                for (size_t k = 0; k < m; k++) parts[k] = ml_text(mxGetCell(names, (mwIndex)k), key);
-                out->texts[i] = ml_join(parts, m, key);
+                /* lane w712: the names as DESCRIBED TEXTS (a label array's one form): any character but NUL may be in a
+                 * name; the core refuses a NUL and a count that differs (deleted: the join at a separator and the
+                 * refusals of both here) */
+                const int64_t ext[1] = {(int64_t)m};
+                out->tuples[i] = (const double *)ml_pack_texts(names, key, 1, ext);
+                out->kinds[i] |= MOJOLEARN_VALUE_STRIDED;
             }
             return;
         }
@@ -4332,23 +4308,14 @@ static void cmd_get_param(ML_ARGS) {
     tbuf[0] = '\0';
     ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(state, key, n_numbers > 0 ? nums : NULL,
                                                                        n_numbers, n_ints > 0 ? ints : NULL, n_ints,
-                                                                       tbuf, tlen + 1, &count, &tlen));
+                                                                       tbuf, -(tlen + 1), &count, &tlen));
     if (kind == MOJOLEARN_VALUE_NUMBERS) {
         plhs[0] = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
         if (count) memcpy(mxGetPr(plhs[0]), nums, (size_t)count * sizeof(double));
         return;
     }
     if (kind == MOJOLEARN_VALUE_TEXTS) {
-        /* the items joined by the unit separator */
-        mxArray *c = mxCreateCellMatrix((mwSize)count, 1);
-        int64_t start = 0;
-        for (int64_t k = 0; k < count; k++) {
-            int64_t end = start;
-            while (end < tlen && tbuf[end] != ML_SEP[0]) end++;
-            mxSetCell(c, (mwIndex)k, ml_str(tbuf + start, (size_t)(end - start)));
-            start = end + 1;
-        }
-        plhs[0] = c;
+        plhs[0] = ml_split(tbuf, count > 0 ? tlen + 1 : 0);  /* (each item ended by its NUL: the NEGATED cap) */
         return;
     }
     if (kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
@@ -4357,17 +4324,7 @@ static void cmd_get_param(ML_ARGS) {
         mxArray *hs = mxCreateNumericMatrix((mwSize)count, 1, mxINT64_CLASS, mxREAL);
         if (count) memcpy(mxGetData(hs), ints, (size_t)count * sizeof(int64_t));
         mxSetField(plhs[0], 0, "ml_estimators", hs);
-        mxArray *names = mxCreateCellMatrix(tlen > 0 ? (mwSize)count : 0, 1);
-        if (tlen > 0) {
-            int64_t start = 0;
-            for (int64_t k = 0; k < count; k++) {
-                int64_t end = start;
-                while (end < tlen && tbuf[end] != ML_SEP[0]) end++;
-                mxSetCell(names, (mwIndex)k, ml_str(tbuf + start, (size_t)(end - start)));
-                start = end + 1;
-            }
-        }
-        mxSetField(plhs[0], 0, "ml_names", names);
+        mxSetField(plhs[0], 0, "ml_names", ml_split(tbuf, tlen > 0 ? tlen + 1 : 0));
         return;
     }
     ml_fail("mojolearn: %s answered a value of kind %lld, which this adapter does not read", key, (long long)kind);

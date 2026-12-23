@@ -1079,6 +1079,9 @@ def _describe_value(i: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, 
             out += _tree(integer, handle, tuple, text)
     else:
         out += " count=" + String(integer)
+        if (flags & H_VALUE_STRIDED) != 0 and tuple != 0:
+            # lane w712: a list of estimators' names, described with their byte count
+            out += " bytes=" + String(_word(tuple, 5)) + _texts(_word(tuple, 0), _word(tuple, 6))
     return out + "\n"
 
 

@@ -948,10 +948,10 @@ function _push!(v::_Named, key::String, kind::Integer; number::Float64 = 0.0, in
                 tuple::Union{Nothing,Vector{Float64},Vector{Int64}} = nothing,
                 handles::Union{Nothing,Vector{Int64}} = nothing)
     occursin('\0', key) && throw(ArgumentError("a parameter name holds a NUL character"))
-    # every text travels as a NUL-terminated C string (a TEXT value, a dict's or an estimator list's joined names): a
+    # every text travels as a NUL-terminated C string (a TEXT value): a
     # NUL inside would cut it short without a word. A text value or a list of texts holding NUL never reaches here:
     # `_pack!` sends it as a TREE whose TEXT leaves carry their lengths; what remains (a callable's repr has its NULs
-    # replaced, an estimator list's names, a big integer's digits) is refused
+    # replaced, a big integer's digits) is refused
     text isa String && occursin('\0', text) && throw(ArgumentError("$key holds a NUL character"))
     push!(v.keys, key)
     push!(v.kinds, Int64(kind))
@@ -980,7 +980,7 @@ function _estimator_list(x)
     # scikit-learn's all-dropped words; a plain list counts only with one model in it)
     all(named, x) || any(e -> e isa AbstractEstimator, items) || return nothing
     all(e -> e isa AbstractEstimator || _is_word(e), items) || return nothing
-    return items, any(named, x) ? join((named(e) ? String(first(e)) : "" for e in x), '\x1f') : nothing
+    return items, any(named, x) ? String[named(e) ? String(first(e)) : "" for e in x] : nothing
 end
 
 """The core's named value of one Julia value (a construction, a fit's or a method's keyword, a function's value).
@@ -1037,7 +1037,12 @@ function _pack!(v::_Named, key::String, x)
         for e in items
             e isa AbstractEstimator && push!(v.nested, e)
         end
-        _push!(v, key, _VALUE.estimator_list; integer = Int64(length(items)), text = names, handles = handles)
+        # lane w712: the names as DESCRIBED TEXTS (a label array's one form): any character but NUL may be in a name,
+        # and the core refuses a NUL (was: joined by a separator, one inside a name splitting it)
+        d = names === nothing ? nothing : _text_labels_arg(names).data
+        d === nothing || push!(v.keep, d)
+        _push!(v, key, _VALUE.estimator_list | (d === nothing ? Int64(0) : _VALUE_STRIDED);
+               integer = Int64(length(items)), tuple = d === nothing ? nothing : d.words, handles = handles)
     elseif x isa Tuple && all(e -> e isa Real, x)
         # a Python tuple of numbers (MinMaxScaler's feature_range)
         t = Float64[Float64(e) for e in x]
@@ -3445,7 +3450,7 @@ function _get_params(@nospecialize(m::Estimator),key::Union{Symbol,AbstractStrin
     kd == _VALUE.bool && return number[] != 0
     kd == _VALUE.str && return String(resize!(buf, len[]))
     kd == _VALUE.None && return nothing
-    kd == _VALUE.texts && return String[String(t) for t in split(String(resize!(buf, len[])), '\x1f')]
+    kd == _VALUE.texts && return _param_texts(m, h, k, len[])
     # lane thin8-g2 (core8 g2 #6): a nested value (a param_grid, param groups) whole, as the core holds it
     # (and a DICT: core9 item 4, the core answers it as a TREE_DICT of its text / number keys and values; deleted: the
     # dict branch of `_param_items`, its text / numeric key split)
@@ -3496,6 +3501,20 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     end
     # NUMBERS: a Python tuple where the core answers container 1 (the parameter's stated type), else a list
     return container[] == 1 ? Tuple(nums) : nums
+end
+
+# A list of texts, `len` bytes with the marks between them, each ended by its NUL as the core writes them for a NEGATED
+# cap (lane w712; was split at the unit separator, which a text may hold). One call.
+function _param_texts(@nospecialize(m::Estimator), h::Int64, k::String, len::Int64)
+    buf = Vector{UInt8}(undef, len + 1)
+    n, tlen = Ref{Int64}(0), Ref{Int64}(0)
+    _serially(m) do
+        GC.@preserve buf _check("estimator_get_param_items",
+            ccall(_fp_estimator_get_param_items[], Int64,
+                  (Int64, Cstring, Ptr{Float64}, Int64, Ptr{Int64}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
+                  h, k, Ptr{Float64}(C_NULL), 0, Ptr{Int64}(C_NULL), 0, pointer(buf), -length(buf), n, tlen))
+    end
+    return n[] == 0 ? String[] : _split_texts(buf)
 end
 
 # A DATETIMES get_params value of `count` elements (`cols` > 0: a matrix of that many columns) in Julia's own ticks

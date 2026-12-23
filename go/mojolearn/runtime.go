@@ -1879,7 +1879,17 @@ func (p *packed) list(i int, items []ListItem) error {
 	// (lane adapters-thin, row 36: a list naming some items but not all is sent as given, "" for an unnamed item; the
 	// core refuses it in its words)
 	if named > 0 {
-		p.texts[i] = p.cstring(strings.Join(names, "\x1f"))
+		// lane w712: tuples[i] is the names' descriptor with their byte count (the header's "DESCRIBED TEXTS"): a name may
+		// hold any character but NUL, which the core refuses (was: joined by a separator, one inside a name splitting it)
+		packed := packText(names)
+		data := unsafe.Pointer(unsafe.SliceData(packed))
+		d := describe(data, int64(Text), 0, int64(len(names)))
+		d.count = C.int64_t(len(packed))
+		p.pin.Pin(data)
+		p.pin.Pin(d)
+		p.descs = append(p.descs, d)
+		p.tuples[i] = (*C.double)(unsafe.Pointer(d))
+		p.kinds[i] |= C.MOJOLEARN_VALUE_STRIDED
 	}
 	if len(words) > 0 {
 		p.pin.Pin(&words[0])
@@ -5536,7 +5546,7 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 	}
 	err = m.do("get_param_items", func() C.int64_t {
 		return C.mojolearn_estimator_get_param_items(state, ckey, (*C.double)(np), C.int64_t(len(numbers)),
-			(*C.int64_t)(ip), C.int64_t(len(integers)), bytesPtr(text), C.int64_t(len(text)), &n, &textLength)
+			(*C.int64_t)(ip), C.int64_t(len(integers)), bytesPtr(text), -C.int64_t(len(text)), &n, &textLength)
 	})
 	if err != nil {
 		return nil, err
@@ -5544,7 +5554,12 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 	var words []string
 	if textLength > 0 || (kind == C.MOJOLEARN_VALUE_TEXTS && n > 0) {
 		// a TEXTS value of n items is n texts even when they are all empty (no bytes: one empty text per item)
-		words = strings.Split(string(text[:textLength]), "\x1f")
+		// (the NEGATED cap: a list's texts and names each ended by its NUL; a dict's keys as the core joins them)
+		sep := "\x00"
+		if kind == C.MOJOLEARN_VALUE_DICT {
+			sep = "\x1f"
+		}
+		words = strings.Split(string(text[:textLength]), sep)
 	}
 	switch kind {
 	case C.MOJOLEARN_VALUE_NUMBERS, C.MOJOLEARN_VALUE_ARRAY:

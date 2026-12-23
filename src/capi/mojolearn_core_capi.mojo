@@ -633,7 +633,7 @@ def _nested_column(n: Int, kinds: Int, integers: Int, handles: Int) -> Int:
     var identical = 0
     var other = 0
     for i in range(n):  # small-loop(the construction's values, refusal path only)
-        var kind = Int(kind_words[i])
+        var kind = Int(kind_words[i]) & ~CAPI_VALUE_STRIDED  # (a list whose names are described)
         var held = List[Int64]()
         if kind == SCHEMA_VALUE_ESTIMATOR:
             held.append(integer_words[i])
@@ -5704,7 +5704,9 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 if f32_view.lent_data != 0:
                     values.append(f32_view^)
                     continue
-        if kind >= CAPI_VALUE_STRIDED and kind < CAPI_VALUE_LENT and (kind & CAPI_VALUE_STRIDED) != 0:
+        var described = kind >= CAPI_VALUE_STRIDED and kind < CAPI_VALUE_LENT and (kind & CAPI_VALUE_STRIDED) != 0
+        var names_desc = 0
+        if described:
             # interface version 14 (lane core-admission W-ADM3, applied by lane wire5-core): an INTEGERS / DATETIMES /
             # ARRAY value given as a `mojolearn_strided` descriptor at tuples[i] (any rank 1-2, strides, byte order,
             # element type, datetime unit): admitted by the core (core/admission_array.mojo) and copied once into the
@@ -5721,6 +5723,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 except error:
                     return _Named.refused_whole(String(error) + " (" + named[i] + ")")
                 continue
+            if kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+                # lane w712: its names described the same way; the list itself is decoded in its own branch below
+                names_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                described = False
+        if described:
             # (lane core12, last-g2 FOR core 8: a NUMBERS value, a tuple of numbers, too: its elements in order)
             if (kind != SCHEMA_VALUE_ARRAY and kind != CAPI_VALUE_INTEGERS and kind != CAPI_VALUE_DATETIMES
                     and kind != SCHEMA_VALUE_NUMBERS):
@@ -5992,12 +5999,23 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 for k in range(count):  # small-loop(the handles of one list value, once per construction or call)
                     held.append(src[k])
                 var name_text = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
-                if name_text != 0 and count > 0:
+                if names_desc != 0 and count > 0:
+                    # lane w712: the names NUL-ended and described with their byte count, so any character but NUL may
+                    # be in a name and a NUL is refused (joined, a name holding the separator was read as two)
+                    try:
+                        var at_names = dlpack_lower_one(names_desc, ADMIT_LAYOUT_STRIDED | SCHEMA_DTYPE_TEXT,
+                                                        "the names of a list of estimators").data
+                        var given = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=names_desc)[6])
+                        names = _texts_value(at_names, given).texts.copy()
+                    except error:
+                        return _Named.refused_whole(String(error) + " (" + named[i] + ")")
+                elif name_text != 0 and count > 0:
                     var joined = _c_text(name_text)
                     var parts = joined.split(chr(31))  # the unit separator joins the names
                     for k in range(len(parts)):  # small-loop(the names of one list value)
                         names.append(String(parts[k]))
                     _ = joined.byte_length()  # the slices above read it
+                if len(names) > 0 or (count > 0 and name_text != 0):
                     if len(names) != count:
                         return _Named.refused(what + ": " + named[i] + " is a list of " + String(count)
                             + " (name, estimator) pairs with " + String(len(names)) + " names")
@@ -6482,7 +6500,7 @@ def _nested_moved(library: Int, n: Int, kinds: Int, integers: Int, handles: Int,
         ints.append(integer_words[i])
         if handles != 0:
             ptrs[i] = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
-        var kind = Int(kind_words[i])
+        var kind = Int(kind_words[i]) & ~CAPI_VALUE_STRIDED  # (a list whose names are described)
         if kind == SCHEMA_VALUE_ESTIMATOR:
             var made = _remade_in(library, Int(integer_words[i]), temps, temp_families)
             if made != Int(integer_words[i]):
@@ -7967,8 +7985,8 @@ def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) 
 #|  * digits, any other Python's repr; numeric keys as numbers too, "@keys"); a U8 text (the manifest's "text") utf8 /
 #|  * json ONE TEXT rank 0, trailing NULs cut (a JSON text is never parsed), bool a BOOL rank 1; a list of byte strings a
 #|  * LIST of uint8 rank-1 fields; a container, handle-valued or meta-estimator RESULT attribute what
-#|  * mojolearn_estimator_result answers (its NEW states the caller frees); any other attribute its PRESENTED value (mojolearn_estimator_attribute_form's form) as one field
-#|  * named `name`, a list a LIST at the root (an item None MOJOLEARN_DTYPE_NONE, an optional item int64, a scalar int64
+#|  * mojolearn_estimator_result answers (its NEW states the caller frees); any other attribute its PRESENTED value
+#|  * (mojolearn_estimator_attribute_form's form) as one field named `name`, a list a LIST at the root (an item None MOJOLEARN_DTYPE_NONE, an optional item int64, a scalar int64
 #|  * for an integer read else float64), positions in the state's index base. Refused in the core's words for an unknown
 #|  * name. One call where the adapter made two per read (and 1 + 2k for a composed object). */
 #| int64_t mojolearn_estimator_present(int64_t state, const char *name, int64_t *result);
@@ -8952,8 +8970,8 @@ def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaVa
 #|  * ABI 15 (lane core-forms, B6; same bump, signature unchanged): numbers_cap or integers_cap passed NEGATED (-cap) asks
 #|  * that part of a MATRIX value (an ARRAY, a matrix INTEGERS or DATETIMES value) COLUMN-MAJOR: the same one copy in
 #|  * MATLAB's / R's / Julia's order (a vector, a list or a dict is the same either way). texts_cap passed NEGATED (lane
-#|  * w712) asks a TEXTS value's items each ended by its NUL, back to back, in the same bytes (an item may then hold the
-#|  * unit separator); a dict's keys and a list's names are joined either way. */
+#|  * w712) asks a TEXTS value's items or an ESTIMATOR_LIST's names each ended by its NUL, back to back, in the same bytes
+#|  * (one may then hold the unit separator); a dict's keys are joined either way. */
 #| int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
 #|                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
 #|                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
@@ -8996,10 +9014,11 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
             ints = value.handles.copy()
         var joined = String("")
         # lane w712 (was C++'s rewrite of the separators, which also split an item holding one): a texts_cap passed
-        # NEGATED asks each item of a TEXTS value ended by its NUL, back to back, in the same number of bytes
-        var nul_ended = texts_cap < 0 and len(value.texts) > 0
+        # NEGATED asks each item of a TEXTS value and each name of an ESTIMATOR_LIST ended by its NUL, back to back, in
+        # the same number of bytes
         var t_cap = -texts_cap if texts_cap < 0 else texts_cap
-        if nul_ended:
+        var names_sep = chr(0) if texts_cap < 0 and value.kind == SCHEMA_VALUE_ESTIMATOR_LIST else chr(31)
+        if texts_cap < 0 and len(value.texts) > 0:
             for k in range(len(value.texts)):  # small-loop(a list's texts, once per read)
                 if k > 0:
                     joined += chr(0)
@@ -9009,7 +9028,7 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
         else:
             for k in range(len(value.keys)):  # small-loop(a dict's keys / a list's names, once per read)
                 if k > 0:
-                    joined += chr(31)
+                    joined += names_sep
                 joined += value.keys[k]
         var doubles = lent_len(value)  # a LENT view's count (lane LENT), else len(numbers)
         var items = doubles

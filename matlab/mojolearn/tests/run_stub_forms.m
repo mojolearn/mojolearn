@@ -152,6 +152,9 @@ must(rline(rec, 'value n'), 'integer=3');
 must(rline(rec, 'value name'), 'kind=TEXT', 'text=hi');
 must(rline(rec, 'value flag'), 'kind=BOOL');
 must(rline(rec, 'value pair'), 'sum=3');
+% lane w712: a list of models' names described with their byte count, so one may hold the unit separator
+rec = echo('steps', {{['a' char(31) 'b'], mojolearn.KMeans()}, {'c', mojolearn.KMeans()}});
+must(rline(rec, 'value steps'), 'kind=ESTIMATOR_LIST', 'count=2 bytes=6');
 % (wave 23) a containers.Map is a mapping as a struct is: ONE TREE value (text keys and number keys alike)
 rec = echo('cw', containers.Map({'a', 'b'}, {1, 2}), 'nk', containers.Map([0 1], {1.5, 3}), 'st', struct('a', 1));
 must(rline(rec, 'value cw'), 'kind=TREE');

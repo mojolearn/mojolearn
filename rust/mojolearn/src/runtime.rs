@@ -2180,11 +2180,12 @@ impl Value {
         Value::TextColumn { bytes, offsets }
     }
 
-    /// lane adapt2 (nn1b W4: a keyword whose manifest "tuple_items" lists item types, Python's list of tuples): ONE
-    /// TEXTS value, each tuple one text, its fields joined by the unit separator `\x1f` (an int field as its decimal
-    /// text). The core splits them.
+    /// lane adapt2 (nn1b W4: a keyword whose manifest "tuple_items" lists item types, Python's list of tuples; an int
+    /// field as its decimal text): ONE nested value, a list of tuples of texts, which the core reads (lane w712,
+    /// deleted: each tuple's fields joined by a separator here).
     pub fn tuple_texts<S: AsRef<str>>(tuples: &[&[S]]) -> Value {
-        Value::Texts(tuples.iter().map(|t| t.iter().map(AsRef::as_ref).collect::<Vec<&str>>().join("\u{1f}")).collect())
+        let row = |t: &[S]| Value::Tuple(t.iter().map(|s| Value::Text(s.as_ref().to_owned())).collect());
+        Value::List(tuples.iter().map(|t| row(t)).collect())
     }
 
     /// lane adapt2 (nn2b2 W2: a function parameter marked "lent_text"): an integer beyond i64 (a seed up to 2^64 - 1)
@@ -2877,21 +2878,6 @@ fn or_null_mut<T>(v: &mut [T]) -> *mut T {
     }
 }
 
-fn joined(parts: impl Iterator<Item = impl AsRef<str>>, what: &str) -> Result<CString> {
-    let mut text = String::new();
-    for (i, p) in parts.enumerate() {
-        let p = p.as_ref();
-        if p.contains('\u{1f}') {
-            return Err(Error::adapter("ValueError", format!("{what} {p:?} holds the unit separator (0x1f)")));
-        }
-        if i > 0 {
-            text.push('\u{1f}');
-        }
-        text.push_str(p);
-    }
-    c_string(&text, what)
-}
-
 impl<'v> Packed<'v> {
     /// The options' keywords packed once ([`Packed::params`]), or none (nothing allocated) without options.
     fn of(options: Option<&'v Options<'_>>) -> Result<Self> {
@@ -3058,18 +3044,24 @@ impl<'v> Packed<'v> {
                     }
                 }
                 let words: Vec<i64> = items.iter().map(Nested::word).collect();
-                let names_ptr = match names {
-                    Some(names) => {
-                        let c = joined(names.iter(), "an estimator name")?;
-                        let p = c.as_ptr();
-                        self.owned_text.push(c);
-                        p
-                    }
-                    None => none,
-                };
+                let mut kind = sys::MOJOLEARN_VALUE_ESTIMATOR_LIST;
+                let mut names_desc = ptr::null::<f64>();
+                if let Some(names) = names {
+                    // lane w712: tuples[i] the names' descriptor with their byte count (the header's "DESCRIBED TEXTS"),
+                    // both kept for the call: a name may hold any character but NUL, which the core refuses (deleted:
+                    // the names joined by a separator here, and the refusal of a name holding it)
+                    let packed = PackedText::new(names)?;
+                    let data = packed.bytes.as_ptr().cast::<c_void>();
+                    let mut desc = Box::new(describe(data, sys::MOJOLEARN_DTYPE_TEXT, &[names.len() as i64], None, 1));
+                    desc.count = packed.bytes.len() as i64;
+                    names_desc = ptr::addr_of!(*desc).cast::<f64>();
+                    self.owned_bytes.push(packed.bytes);
+                    self.owned_desc.push(desc);
+                    kind |= sys::MOJOLEARN_VALUE_STRIDED;
+                }
                 let h = words.as_ptr();
                 self.owned_i64.push(words);
-                self.row(sys::MOJOLEARN_VALUE_ESTIMATOR_LIST, 0.0, items.len() as i64, names_ptr, ptr::null(), h);
+                self.row(kind, 0.0, items.len() as i64, none, names_desc, h);
             }
             Value::Integers { data, cols } => {
                 // "tuples[i] points at its int64 elements row-major" (header, MOJOLEARN_VALUE_INTEGERS): the tuple
@@ -6178,22 +6170,27 @@ impl Estimator {
                 // SAFETY: each buffer holds the cap passed beside it (NULL with cap 0 where the kind has no such part);
                 // "a buffer too short for its part is refused before anything is written into any".
                 unsafe {
-                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), np, nw, ip, iw, tp, tw, &mut count, ptr::null_mut())
+                    // (a NEGATED text cap: a list's texts and names each ended by its NUL)
+                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), np, nw, ip, iw, tp, -tw, &mut count, ptr::null_mut())
                 }
             });
             check("estimator_get_param_items", rc)?;
         }
         let n = whole(count, "a value's item count")?;
+        // a dict's keys as the core joins them, a list's texts and names each ended by its NUL (`n` of them)
         let split = |bytes: &[u8]| -> Result<Vec<String>> {
             let text = text_until_nul(bytes, "mojolearn_estimator_get_param_items")?;
             Ok(if text.is_empty() && n == 0 { Vec::new() } else { text.split('\u{1f}').map(str::to_owned).collect() })
+        };
+        let ended = |bytes: &[u8]| -> Vec<String> {
+            bytes.split(|&b| b == 0).take(n).map(|t| String::from_utf8_lossy(t).into_owned()).collect()
         };
         let cols = if number.is_finite() && number >= 0.0 { number as usize } else { 0 };
         Ok(match kind {
             sys::MOJOLEARN_VALUE_NUMBERS => ParamValue::Numbers(numbers),
             sys::MOJOLEARN_VALUE_ARRAY => ParamValue::Array { data: numbers, cols },
             sys::MOJOLEARN_VALUE_INTEGERS => ParamValue::Integers { data: integers, cols },
-            sys::MOJOLEARN_VALUE_TEXTS => ParamValue::Texts(split(&texts)?),
+            sys::MOJOLEARN_VALUE_TEXTS => ParamValue::Texts(ended(&texts)),
             sys::MOJOLEARN_VALUE_DICT if text_keys => ParamValue::Dict(Dict::Text(split(&texts)?.into_iter().zip(numbers).collect())),
             sys::MOJOLEARN_VALUE_DICT => {
                 let (keys, values) = numbers.split_at(n.min(numbers.len()));
@@ -6201,7 +6198,7 @@ impl Estimator {
             }
             _ => {
                 // ESTIMATOR_LIST: the handles as given (each mapped back to the StateRef this estimator was given)
-                let names = if texts_len > 0 { Some(split(&texts)?) } else { None };
+                let names = if texts_len > 0 { Some(ended(&texts)) } else { None };
                 let items = integers
                     .iter()
                     .map(|&h| match h {

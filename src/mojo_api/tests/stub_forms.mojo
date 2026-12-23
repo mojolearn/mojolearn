@@ -119,7 +119,8 @@ def adapter_own_forms(mut failures: Int) raises:
     tuples.append(t1^)
     tuples.append(t2^)
     var tt = named_tuple_texts(tuples)
-    check(failures, len(tt.texts) == 2 and tt.texts[0] == "w" + chr(31) + "1", "tuple texts: one text per tuple")
+    check(failures, len(tt.texts) == 7 and tt.texts[2] == "w" and tt.texts[3] == "1" and tt.texts[6] == "2",
+          "tuple texts: one TREE, a list of tuples of texts")
     # (second_wave_case) digest(value)'s ONE TREE: its node words as the C contract reads them
     var d = DigestOf()
     d.tree.list(3)
@@ -235,7 +236,10 @@ def adapter_own_forms(mut failures: Int) raises:
     steps.add_named(String("scale"), scale.core_words())
     steps.add_named(String("lr"), lr.core_words())
     var pipe = Pipeline(Value.estimators(steps))
-    check(failures, has(record_line(last_member(), "value steps"), "kind=ESTIMATOR_LIST"), "Pipeline's steps as a list")
+    var steps_line = record_line(last_member(), "value steps")
+    check(failures, has(steps_line, "kind=ESTIMATOR_LIST"), "Pipeline's steps as a list")
+    # (lane w712: the names described with their byte count: "scale", "lr" and their NULs)
+    check(failures, has(steps_line, "bytes=9") and has(steps_line, "texts=scale|lr"), "Pipeline's names described")
     var grid = TreeValue()
     grid.dict(1)
     grid.text_value(String("lr__fit_intercept"))

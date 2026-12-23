@@ -30,7 +30,6 @@ import (
 	"reflect"
 	"runtime"
 	"sort"
-	"strings"
 	"unsafe"
 )
 
@@ -323,15 +322,19 @@ func heldOf(e Estimator) []Array {
 	return e.base().heldArrays()
 }
 
-// TupleTexts is a keyword whose value is a list of tuples (offer.tuple_texts, nn1b W4): ONE TEXTS value, each tuple one
-// text, its fields joined by the unit separator "\x1f" (give an int field as strconv.FormatInt's text). The core splits
-// them.
+// TupleTexts is a keyword whose value is a list of tuples (offer.tuple_texts, nn1b W4; give an int field as
+// strconv.FormatInt's text): ONE nested value, a list of tuples of texts, which the core reads (lane w712, deleted: each
+// tuple's fields joined by a separator here).
 func TupleTexts(tuples ...[]string) Value {
-	joined := make([]string, len(tuples))
-	for i, t := range tuples {
-		joined[i] = strings.Join(t, "\x1f")
+	rows := make([]Value, len(tuples))
+	for i, t := range tuples { // small-loop(the tuples of one parameter value, once per call)
+		fields := make([]Value, len(t))
+		for j, s := range t { // small-loop(one tuple's two or three fields)
+			fields[j] = Str(s)
+		}
+		rows[i] = ValueTuple(fields...)
 	}
-	return Texts(joined...)
+	return ValueList(rows...)
 }
 
 // Decimal is an integer beyond int64 (a function parameter the manifest marks "lent_text": a seed up to 2^64 - 1) as

@@ -114,6 +114,12 @@ func TestStubFormsValuesSent(t *testing.T) {
 	mustHave(t, recordLine(t, rec, "value flag"), "kind=BOOL", "number=1")
 	mustHave(t, recordLine(t, rec, "value nothing"), "kind=NONE")
 	mustHave(t, recordLine(t, rec, "value pair"), "sum=3")
+	// lane w712: a list of models' names described with their byte count, so one may hold the unit separator; a list of
+	// tuples one nested value
+	rec = stubRecord(t, nil, With("steps", NestedList(NamedDrop("a\x1fb"), NamedDrop("c"))),
+		With("pairs", TupleTexts([]string{"1", "w"})))
+	mustHave(t, recordLine(t, rec, "value steps"), "kind=ESTIMATOR_LIST", "count=2 bytes=6")
+	mustHave(t, recordLine(t, rec, "value pairs"), "kind=TREE", "count=4")
 }
 
 // expectOwnRefusal: an *Error of KIND holding PART (moved here with the adapter's own refusals below from the deleted

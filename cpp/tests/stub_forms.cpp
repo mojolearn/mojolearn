@@ -578,7 +578,20 @@ void the_adapters_own_forms() {
     const Value list = Value::estimators({{"a", km}, {"b", mojolearn::drop_step}});
     CHECK(list.kind() == MOJOLEARN_VALUE_ESTIMATOR_LIST && list.integer() == 2);
     CHECK(list.handles().size() == 2 && list.handles()[0] == km.handle() && list.handles()[1] == MOJOLEARN_HANDLE_DROP);
-    CHECK(list.text() == std::string("a\x1f" "b"));
+    CHECK(list.items() == std::vector<std::string>({"a", "b"}));
+    {
+        // lane w712: a list's names travel described with their byte count, so one may hold the unit separator
+        const Value odd = Value::estimators({{std::string("a\x1f") + "b", km}, {"c", mojolearn::drop_step}});
+        CHECK(odd.items() == std::vector<std::string>({std::string("a\x1f") + "b", "c"}));
+        mojolearn::detail::Pack described;
+        described.add("steps", odd);
+        CHECK(described.kinds()[0] == (MOJOLEARN_VALUE_ESTIMATOR_LIST | MOJOLEARN_VALUE_STRIDED));
+        const auto *d = reinterpret_cast<const mojolearn_strided *>(described.tuples()[0]);
+        CHECK(d->dtype == MOJOLEARN_DTYPE_TEXT && d->rank == 1 && d->extent0 == 2 && d->count == 6);
+        // a list of tuples is ONE nested value: list, tuple, two texts, tuple, two texts
+        const Value pairs = Value::tuple_texts({{"1", "w"}, {"2", "b"}});
+        CHECK(pairs.kind() == MOJOLEARN_VALUE_TREE && pairs.integer() == 7);
+    }
 
     const std::vector<float> x = {1, 2, 3, 4, 5, 6};
     const mojolearn::Input v(x);

@@ -516,9 +516,15 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     // own buffer)
     let texts = PackedText::new(&["a", "b\0c"]).unwrap().clone();
     has(&line(&record(&[("a", (&texts).into())], &[]), "array a"), &["dtype=TEXT", "shape=2", "bytes=6"]);
+    // (lane w712: a list of models' names described with their byte count, so one may hold the unit separator)
+    let steps = Value::named_estimators(&[("a\u{1f}b", Nested::Drop), ("c", Nested::Drop)]);
+    has(&line(&record(&[], &[("steps", steps)]), "value steps"), &["kind=ESTIMATOR_LIST", "count=2 bytes=6"]);
     assert_eq!(
         Value::tuple_texts(&[&["w", "1"][..], &["b", "2"][..]]),
-        Value::Texts(vec!["w\u{1f}1".to_owned(), "b\u{1f}2".to_owned()])
+        Value::List(vec![
+            Value::Tuple(vec![Value::Text("w".to_owned()), Value::Text("1".to_owned())]),
+            Value::Tuple(vec![Value::Text("b".to_owned()), Value::Text("2".to_owned())]),
+        ])
     );
     assert!(SavedState::from_bytes(b"short").is_err(), "a foreign buffer is no saved state");
     let mut est = Estimator::new("KMeans", &Params::new()).unwrap();

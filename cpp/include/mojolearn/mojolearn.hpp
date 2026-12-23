@@ -2196,20 +2196,14 @@ public:
     }
 
     /// lane adapt2 (nn1b W4, offer.tuple_texts: a keyword whose manifest "tuple_items" lists item types, Python's list of
-    /// tuples): ONE TEXTS value, each tuple one text, its fields joined by the unit separator "\x1f" (give an int field as
-    /// its decimal text, std::to_string). The core splits them.
+    /// tuples; give an int field as its decimal text, std::to_string): ONE nested value, a list of tuples of texts, which
+    /// the core reads (lane w712, deleted: each tuple's fields joined by a separator here).
     static Value tuple_texts(const std::vector<std::vector<std::string>> &tuples) {
-        std::vector<std::string> joined;
-        joined.reserve(tuples.size());
-        for (const std::vector<std::string> &fields : tuples) {  // driver-loop: over the caller's tuples (one join each)
-            std::string t;
-            for (std::size_t k = 0; k < fields.size(); ++k) {
-                if (k > 0) t += '\x1f';
-                t += fields[k];
-            }
-            joined.push_back(std::move(t));
-        }
-        return texts(joined);
+        std::vector<Value> rows;
+        rows.reserve(tuples.size());
+        for (const std::vector<std::string> &fields : tuples)  // driver-loop: over the caller's tuples
+            rows.push_back(tuple(std::vector<Value>(fields.begin(), fields.end())));
+        return list(rows);
     }
 
     /// lane adapt2 (nn2b2 W2, a function param marked "lent_text"): an integer beyond int64 (a seed up to 2^64 - 1) as
@@ -2271,10 +2265,7 @@ public:
         for (std::size_t k = 0; k < items.size(); ++k) {
             v.handles_.push_back(items[k].handle);
             v.nested_lent_.insert(v.nested_lent_.end(), items[k].lent.begin(), items[k].lent.end());
-            if (v.has_text_) {
-                if (k > 0) v.text_ += '\x1f';
-                v.text_ += items[k].name;
-            }
+            if (v.has_text_) v.text_.append(items[k].name).push_back('\0');  // (described by the pack)
         }
         return v;
     }
@@ -2384,13 +2375,15 @@ public:
                 out.emplace_back(text_, static_cast<std::size_t>(o[k]), static_cast<std::size_t>(o[k + 1] - o[k]));
             return out;
         }
-        const char sep = kind_ == MOJOLEARN_VALUE_TEXTS ? '\0' : '\x1f';
-        if (!has_text_ || (kind_ != MOJOLEARN_VALUE_TEXTS && text_.empty())) return out;
+        // a TEXTS value's items and a list of estimators' names are NUL-ended; a dict's keys as the core joined them
+        const bool ended = kind_ == MOJOLEARN_VALUE_TEXTS || kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST;
+        const char sep = ended ? '\0' : '\x1f';
+        if (!has_text_ || (!ended && text_.empty())) return out;
         std::size_t start = 0;
         while (start <= text_.size()) {
             std::size_t end = text_.find(sep, start);
             if (end == std::string::npos) end = text_.size();
-            if (kind_ == MOJOLEARN_VALUE_TEXTS && end == text_.size()) break;  // past the last NUL
+            if (ended && end == text_.size()) break;  // past the last NUL
             out.emplace_back(text_, start, end - start);
             start = end + 1;
         }
@@ -2661,6 +2654,15 @@ public:
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(f32_lent_key(key), std::shared_ptr<const void>(v.f32_));
             }
+        } else if (v.kind_ == MOJOLEARN_VALUE_ESTIMATOR_LIST && v.has_text_) {
+            // lane w712: tuples[i] is the names' descriptor with their byte count (the header's "DESCRIBED TEXTS"), held
+            // by this pack for the call: a name may hold any character but NUL, which the core refuses
+            auto d = std::make_shared<mojolearn_strided>(
+                detail::describe(v.text_.data(), MOJOLEARN_DTYPE_TEXT, 1, &v.integer_, nullptr, 1));
+            d->count = static_cast<std::int64_t>(v.text_.size());
+            tuples_.push_back(reinterpret_cast<const double *>(d.get()));
+            descs_.push_back(std::move(d));
+            kind |= MOJOLEARN_VALUE_STRIDED;
         } else if (v.kind_ == MOJOLEARN_VALUE_TEXT_COLUMN) {
             // lane w663 (task L2): a TEXT COLUMN: texts[i] its bytes (above), tuples[i] its int64 offsets, numbers[i] 8
             tuples_.push_back(v.offsets_ ? reinterpret_cast<const double *>(v.offsets_->data()) : nullptr);
@@ -5362,10 +5364,9 @@ private:
                           state_, key, numbers.empty() ? nullptr : numbers.data(),
                           static_cast<std::int64_t>(numbers.size()), integers.empty() ? nullptr : integers.data(),
                           static_cast<std::int64_t>(integers.size()), texts.empty() ? nullptr : &texts[0],
-                          // (a NEGATED cap: a TEXTS value's items each NUL-ended, the form this Value holds them in)
-                          v.kind_ == MOJOLEARN_VALUE_TEXTS ? -static_cast<std::int64_t>(texts.size())
-                                                           : static_cast<std::int64_t>(texts.size()),
-                          &count, &texts_length),
+                          // (a NEGATED cap: a TEXTS value's items, an ESTIMATOR_LIST's names each NUL-ended, the form
+                          // this Value holds them in)
+                          -static_cast<std::int64_t>(texts.size()), &count, &texts_length),
                       "estimator_get_param_items");
         v.integer_ = count;
         if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
@@ -5384,7 +5385,8 @@ private:
             v.text_ = texts.empty() && count > 0 ? std::string(1, '\0') : std::move(texts);
             v.has_text_ = true;
         } else if (!texts.empty()) {
-            texts.resize(static_cast<std::size_t>(texts_length));
+            // (a DICT's keys without their one NUL; a list's names keep the last name's)
+            if (v.kind_ != MOJOLEARN_VALUE_ESTIMATOR_LIST) texts.resize(static_cast<std::size_t>(texts_length));
             v.text_ = std::move(texts);
             v.has_text_ = true;
         }

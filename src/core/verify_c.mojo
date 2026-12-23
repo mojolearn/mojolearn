@@ -621,12 +621,19 @@ struct _CNamed(Movable):
             integer = Int64(len(v.handles))
             handle = _address_i64(v.handles)
             if len(v.keys) > 0:
-                var names = String("")
+                # lane w712: the names described with their byte count, the form every adapter sends
+                kind = SCHEMA_VALUE_ESTIMATOR_LIST | VERIFY_C_VALUE_STRIDED
+                var desc = List[UInt8](length=8 * _STRIDED_WORDS, fill=UInt8(0))
+                var d = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(desc.unsafe_ptr()))
+                d[0] = Int64(self._texts(v.keys, True))
+                d[1] = Int64(VERIFY_C_DTYPE_TEXT)
+                d[2] = 1
+                var total = 0
                 for k in range(len(v.keys)):  # small-loop(the names of one list value)
-                    if k > 0:
-                        names += chr(31)
-                    names += v.keys[k]
-                text = self._keep_bytes(_c_text(names))
+                    total += v.keys[k].byte_length() + 1
+                d[5] = Int64(total)
+                d[6] = Int64(len(v.keys))
+                tuple_at = self._keep_bytes(desc^)
             self.takes_handles = True
         elif kind == SCHEMA_VALUE_BYTES:
             kind = VERIFY_C_VALUE_BYTES

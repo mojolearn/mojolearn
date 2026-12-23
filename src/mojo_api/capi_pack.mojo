@@ -157,17 +157,6 @@ def text_of(bytes: List[UInt8], n: Int) -> String:
     return String(StringSlice(unsafe_from_utf8=Span(bytes)[:n]))
 
 
-def split_units(text: String, sep: Int) -> List[String]:
-    """`text` split at the byte `sep` (31 the unit separator: get_params' keys, a list's names); "" answers none."""
-    var out = List[String]()
-    if text.byte_length() == 0:
-        return out^
-    var parts = text.split(chr(sep))
-    for k in range(len(parts)):  # small-loop(the items of one text: a few)
-        out.append(String(parts[k]))
-    return out^
-
-
 @always_inline
 def _address(values: List[Float64]) -> Int:
     return Int(values.unsafe_ptr()) if len(values) > 0 else 0
@@ -438,12 +427,19 @@ struct CNamed(Movable):
             integer = Int64(len(v.handles))
             handle = _address(v.handles)
             if len(v.keys) > 0:
-                var names = String("")
+                # lane w712: the names NUL-ended and DESCRIBED with their byte count: any character but NUL may be in a
+                # name, and the core refuses a NUL (was: joined at a separator, one inside a name splitting it)
+                kind = SCHEMA_VALUE_ESTIMATOR_LIST | CAPI_VALUE_STRIDED
+                var d = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+                d[0] = Int64(self._texts(v.keys, True))
+                d[1] = Int64(CAPI_DTYPE_TEXT)
+                d[2] = 1
+                var total = 0
                 for k in range(len(v.keys)):  # small-loop(the names of one list value)
-                    if k > 0:
-                        names += chr(31)
-                    names += v.keys[k]
-                text = self._text(names)
+                    total += v.keys[k].byte_length() + 1
+                d[5] = Int64(total)
+                d[6] = Int64(len(v.keys))
+                tuple_at = self._words(d^)
             self.takes_handles = True
         elif kind == SCHEMA_VALUE_DATETIMES:
             number = Float64(v.cols)

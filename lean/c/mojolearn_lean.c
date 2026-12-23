@@ -1884,7 +1884,7 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                 size_t m = lean_array_size(items), nn = lean_array_size(names);
                 int64_t *h = (int64_t *)ml_salloc(sc, m * sizeof(int64_t));
                 if (h == NULL) return ml_fail("out of memory");
-                size_t bytes = 1;
+                size_t bytes = 0;
                 for (size_t j = 0; j < m; j++) {
                     lean_object *it = lean_array_get_core(items, j);
                     unsigned it_tag = lean_obj_tag(it);
@@ -1892,30 +1892,34 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                                        : it_tag == 1 ? MOJOLEARN_HANDLE_DROP : MOJOLEARN_HANDLE_PASSTHROUGH;
                 }
                 size_t nw = nn > m ? nn : m;  /* (more names than items: sent as given; the core refuses in words) */
-                for (size_t j = 0; nn && j < nw; j++) {
-                    if (j >= nn) {
-                        bytes += 1;
-                        continue;
-                    }
-                    lean_object *s = lean_array_get_core(names, j);
-                    if (!ml_text_ok(s)) return ml_fail("%s: a name holding a NUL byte", key);
-                    bytes += lean_string_size(s);
-                }
+                pk->kinds[i] = MOJOLEARN_VALUE_ESTIMATOR_LIST;
                 if (nn) {
+                    /* lane w712: the names NUL-ended (a Lean String's own bytes) and DESCRIBED with their byte count: any
+                     * character but NUL may be in a name, and the core refuses a NUL (deleted: the join at a separator
+                     * and this file's refusal of a NUL) */
+                    for (size_t j = 0; j < nw; j++) bytes += j < nn ? lean_string_size(lean_array_get_core(names, j)) : 1;
                     char *t = (char *)ml_salloc(sc, bytes);
-                    if (t == NULL) return ml_fail("out of memory");
+                    mojolearn_strided *d = (mojolearn_strided *)ml_salloc(sc, sizeof *d);
+                    if (t == NULL || d == NULL) return ml_fail("out of memory");
                     size_t off = 0;
                     for (size_t j = 0; j < nw; j++) {
-                        if (j) t[off++] = ML_SEP;
-                        if (j >= nn) continue;  /* "" for an unnamed item */
+                        if (j >= nn) {
+                            t[off++] = '\0';  /* "" for an unnamed item */
+                            continue;
+                        }
                         lean_object *s = lean_array_get_core(names, j);
-                        memcpy(t + off, lean_string_cstr(s), lean_string_size(s) - 1);
-                        off += lean_string_size(s) - 1;
+                        memcpy(t + off, lean_string_cstr(s), lean_string_size(s));
+                        off += lean_string_size(s);
                     }
-                    t[off] = '\0';
-                    pk->texts[i] = t;
+                    memset(d, 0, sizeof *d);
+                    d->data = t;
+                    d->dtype = MOJOLEARN_DTYPE_TEXT;
+                    d->rank = 1;
+                    d->count = (int64_t)bytes;
+                    d->extent0 = (int64_t)nw;
+                    pk->tuples[i] = (const double *)d;
+                    pk->kinds[i] |= MOJOLEARN_VALUE_STRIDED;
                 }
-                pk->kinds[i] = MOJOLEARN_VALUE_ESTIMATOR_LIST;
                 pk->integers[i] = (int64_t)m;
                 pk->handles[i] = h;
                 pk->needs_handles = 1;
@@ -4345,8 +4349,8 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
                 why = ml_fail("out of memory");
                 goto done;
             }
-            rc = ml_estimator_get_param_items(e->state, k, nnum ? nums : NULL, nnum, nint ? ints : NULL, nint, tb, tl + 1,
-                                              &count, &tl);
+            rc = ml_estimator_get_param_items(e->state, k, nnum ? nums : NULL, nnum, nint ? ints : NULL, nint, tb,
+                                              -(tl + 1), &count, &tl);
             if (rc != 0) {
                 why = ml_core_text("mojolearn_estimator_get_param_items", rc);
             } else if (kk == MOJOLEARN_VALUE_NUMBERS) {
@@ -4391,8 +4395,8 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
                 for (int64_t j = 0; j < count; j++) a = lean_array_push(a, lean_box_uint64((uint64_t)ints[j]));
                 v = ml_v_obj(V_INTEGERS, a);
             } else {
-                /* TEXTS: its `count` items joined by the unit separator */
-                v = ml_v_obj(V_TEXTS, count > 0 ? ml_split_units(tb, tl) : ml_empty_array());
+                /* TEXTS: its `count` items each ended by its NUL (the NEGATED cap) */
+                v = ml_v_obj(V_TEXTS, count > 0 ? ml_texts_of(tb, tl + 1) : ml_empty_array());
             }
             free(nums);
             free(ints);
