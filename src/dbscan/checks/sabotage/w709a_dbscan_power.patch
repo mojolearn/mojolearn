@@ -1,7 +1,7 @@
-diff --git a/dbscan/minkowski_cells.mojo b/dbscan/minkowski_cells.mojo
---- a/dbscan/minkowski_cells.mojo
-+++ b/dbscan/minkowski_cells.mojo
-@@ -48,4 +48,4 @@
+diff --git a/neighbors/minkowski_cells.mojo b/neighbors/minkowski_cells.mojo
+--- a/neighbors/minkowski_cells.mojo
++++ b/neighbors/minkowski_cells.mojo
+@@ -50,4 +50,4 @@
  @always_inline
  def dbscan_minkowski_core(acc: Float32, x: Float32, y: Float32, p: Float32, per_eps: Float32) -> Float32:
      """`acc += (|x - y| / eps)^p`, the power and the sum by the one distance body (`lp_unexp_core`)."""

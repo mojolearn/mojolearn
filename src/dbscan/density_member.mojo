@@ -49,7 +49,7 @@ query) and releases it at refit, import or free. Blocks by index: 0
 
 DBSCAN MEMBER_OP_NEW parameters (Float64 words, 7 or 8): [0] 1, [1] eps,
 [2] min_samples, [3] metric code (the estimator's `dbscan_metric_code`, or a
-Minkowski power's word, dbscan/minkowski_cells.mojo;
+Minkowski power's word, neighbors/minkowski_cells.mojo;
 'precomputed' reads X as the n x n distance matrix and is refused in the
 door's words when it is not square or holds a negative distance), [4]
 algorithm code (`dbscan_method_code`), [5] max_iterations (0 for None), [6]
@@ -133,7 +133,7 @@ from neighbors.metric_space import (
     MSPACE_FORM_NONE,
 )
 from dbscan.dbscan_native_api import DBSCANSpaceRequest
-from dbscan.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_power
+from neighbors.minkowski_cells import dbscan_is_minkowski, dbscan_minkowski_power
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216

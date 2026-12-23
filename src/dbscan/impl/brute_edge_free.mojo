@@ -185,7 +185,7 @@ def brute_edge_free_applies(
     comptime if DBSCAN_BRUTE_EDGE_FREE:
         return (
             brute
-            # L2, L1 and cosine; the precomputed matrix and a Minkowski word (above it, dbscan/minkowski_cells.mojo)
+            # L2, L1 and cosine; the precomputed matrix and a Minkowski word (above it, neighbors/minkowski_cells.mojo)
             # keep the byte adjacency
             and metric < DBSCAN_METRIC_PRECOMPUTED
             and not has_weights

@@ -32,7 +32,7 @@ from dbscan.labeled_reference_predict import (
     labeled_reference_kernel,
     labeled_reference_minkowski_kernel,
 )
-from dbscan.minkowski_cells import dbscan_minkowski_per_eps, dbscan_minkowski_power  # lane w709a
+from neighbors.minkowski_cells import dbscan_minkowski_per_eps, dbscan_minkowski_power  # lane w709a
 from dbscan.impl.neighbors.epsilon_neighborhood import (
     DBSCAN_METRIC_L1,
     dbscan_metric_threshold,

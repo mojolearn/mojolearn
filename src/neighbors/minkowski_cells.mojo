@@ -13,7 +13,9 @@ THE TEST. A pair is a neighbour when sum_k (|x_k - y_k| / eps)^p <= 1. Dividing 
 radius inside float32 for every p (eps^p leaves it at eps 100, p 20) and makes a pair at exactly eps along one feature
 the exact power of 1. The accumulator orders the reference rows of a predict as the distance does.
 
-Imports nothing of the GPU. State: none."""
+Beside the other metric words and bodies (neighbors/metric_space.mojo), since the one `metric_params` hook of the
+neighbours and of DBSCAN writes the word (neighbors/metric_params_schema.mojo). Imports nothing of the GPU. State:
+none."""
 from std.memory import bitcast
 from checks.numerics import ftz, identical_mul
 from neighbors.impl.distance.detail.distance_cells import lp_unexp_core

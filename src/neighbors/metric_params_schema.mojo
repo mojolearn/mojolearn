@@ -34,7 +34,7 @@ from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_hook_refuse, schema_repr_text, schema_float_repr, schema_number_of,
     schema_parse_int,
 )
-from dbscan.minkowski_cells import dbscan_minkowski_metric
+from neighbors.minkowski_cells import dbscan_minkowski_metric
 from neighbors.metric_space import (
     MetricSpace, MSPACE_FORM_NONE, MSPACE_FORM_W, MSPACE_FORM_V, MSPACE_FORM_COV, MSPACE_FORM_VI, MSPACE_TAIL,
     MSPACE_TAIL_VALUES, MSPACE_TEXT_NO_V, MSPACE_TEXT_NO_VI,
@@ -227,7 +227,7 @@ def _put(mut words: List[Float64], form: Int, size: Int, p: Float64, values: Lis
 
 def _dbscan_p(e: SchemaEstimator, finals: List[SchemaValue], p: Float64, mut words: List[Float64]) -> String:
     """DBSCAN's Minkowski power (the dict's, else the estimator's p; `_p_refused` passed it) in its metric and algorithm
-    words: the manhattan and euclidean arms at 1 and 2, else the power's own word (dbscan/minkowski_cells.mojo); "" or
+    words: the manhattan and euclidean arms at 1 and 2, else the power's own word (neighbors/minkowski_cells.mojo); "" or
     the refusal of a power the named algorithm cannot search by."""
     var at = schema_param_index(e, "algorithm")
     var cover = True

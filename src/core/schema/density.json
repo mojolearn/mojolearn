@@ -232,7 +232,7 @@
           "stage": "fit",
           "value": "float|None",
           "doc": "The power of the Minkowski metric, read with metric='minkowski' only: a number above 0. 1 is the manhattan distance, 2 or None (the default) the euclidean distance. 'p' in metric_params wins over it.",
-          "note": "lane w520-s3 (2026-12-20): scikit-learn's DBSCAN p (sklearn/cluster/_dbscan.py); no word of its own: metric_params' hook reads it with metric='minkowski' (lane w709a: any power above 0, dbscan/minkowski_cells.mojo) and writes the metric and algorithm words"
+          "note": "lane w520-s3 (2026-12-20): scikit-learn's DBSCAN p (sklearn/cluster/_dbscan.py); no word of its own: metric_params' hook reads it with metric='minkowski' (lane w709a: any power above 0, neighbors/minkowski_cells.mojo) and writes the metric and algorithm words"
         },
         {
           "name": "metric",

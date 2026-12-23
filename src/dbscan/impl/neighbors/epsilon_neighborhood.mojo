@@ -174,7 +174,7 @@ precondition, not an inherited one.
 
 from checks.numerics import ftz_simd, identical_mul_add_simd
 from neighbors.impl.distance.detail.distance_cells import l2_unexp_core_simd  # the one distance body (audit w530-t3a)
-from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
     dbscan_minkowski_power,
 )
@@ -254,7 +254,7 @@ def dbscan_metric_threshold(metric: Int, eps: Float64) -> Float32:
         return Float32(2.0 * eps)
     if dbscan_is_minkowski(metric):
         # lane w709a: the factor 1 / eps of every difference; the accumulator is compared with 1
-        # (dbscan/minkowski_cells.mojo THE TEST)
+        # (neighbors/minkowski_cells.mojo THE TEST)
         return dbscan_minkowski_per_eps(eps)
     return Float32(eps * eps)
 
@@ -580,7 +580,7 @@ def eps_minkowski_neigh_kernel(
     p: Float32,
     per_eps: Float32,
 ):
-    """The Minkowski metric of any power (lane w709a, dbscan/minkowski_cells.mojo), a kernel of its own so that the
+    """The Minkowski metric of any power (lane w709a, neighbors/minkowski_cells.mojo), a kernel of its own so that the
     fused kernel above carries no power: the batch's `m` rows `x` against the `n` rows `y`, `k` features ascending
     in one thread. The layout, the one block a row and the counts are `eps_precomputed_neigh_kernel`'s; the power is
     the pair's cost, so a pair is one thread's work.

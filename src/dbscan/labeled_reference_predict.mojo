@@ -30,7 +30,7 @@ from max.gpu.host import DeviceContext
 
 from checks.numerics import ftz
 from dbscan.cosine_rows import cosine_unit_rows
-from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_METRIC_MINKOWSKI, DBSCAN_MINKOWSKI_RADIUS, dbscan_minkowski_core, dbscan_minkowski_per_eps,
     dbscan_minkowski_power,
 )
@@ -151,7 +151,7 @@ def labeled_reference_minkowski_kernel(
     out_labels: MutPointer[Int32, MutAnyOrigin],
     out_refs: MutPointer[Int32, MutAnyOrigin],
 ):
-    """`_labeled_reference_body` for a Minkowski power (lane w709a; dbscan/minkowski_cells.mojo): always with the
+    """`_labeled_reference_body` for a Minkowski power (lane w709a; neighbors/minkowski_cells.mojo): always with the
     radius, so the eps factor and the power are its two words."""
     _labeled_reference_body[DBSCAN_METRIC_MINKOWSKI](
         queries, refs, keys, ref_labels, q_offset, n_launch, n_refs, n_features, per_eps, Int32(1), out_labels,

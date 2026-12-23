@@ -144,7 +144,7 @@ from checks.kernel_matrix import (
 )
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from dbscan.cosine_rows import cosine_unit_rows
-from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core, dbscan_minkowski_per_eps,
     dbscan_minkowski_power,
 )

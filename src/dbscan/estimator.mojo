@@ -119,7 +119,7 @@ from dbscan.impl.neighbors.epsilon_neighborhood import (
     DBSCAN_METRIC_PRECOMPUTED,
 )
 from dbscan.cosine_rows import cosine_unit_rows
-from dbscan.minkowski_cells import dbscan_is_minkowski  # lane w709a
+from neighbors.minkowski_cells import dbscan_is_minkowski  # lane w709a
 from checks.numerics import (
     GLOBAL_NUMERIC_MODE,
     NUMERIC_IDENTICAL,

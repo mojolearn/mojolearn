@@ -27,7 +27,7 @@ query no reference row passes gets `-1`.
                `acc = ftz(identical_mul_add(diff, diff, acc))` (a SQUARED
                distance, never rooted) and on the L1 arm
                `acc = ftz(acc + abs(diff))`; a Minkowski power p: the sum
-               of `(|q_k - r_k| / eps)^p` (dbscan/minkowski_cells.mojo).
+               of `(|q_k - r_k| / eps)^p` (neighbors/minkowski_cells.mojo).
     radius     `acc <= thresh`, `thresh = Float32(eps * eps)` on L2 and
                `Float32(eps)` on L1 (`dbscan_metric_threshold`); 1 for a
                Minkowski power.
@@ -51,7 +51,7 @@ from std.sys.compile import is_defined
 from checks.numerics import ftz, identical_mul_add
 from neighbors.impl.distance.detail.distance_cells import l1_core, l2_unexp_core  # the one distance body (audit w530-t3a)
 from dbscan.cosine_rows import cosine_unit_rows
-from dbscan.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
+from neighbors.minkowski_cells import (  # lane w709a: the Minkowski metric of any power
     DBSCAN_METRIC_MINKOWSKI, DBSCAN_MINKOWSKI_RADIUS, dbscan_is_minkowski, dbscan_minkowski_core,
     dbscan_minkowski_per_eps, dbscan_minkowski_power,
 )
@@ -80,7 +80,7 @@ def labeled_reference_threshold(metric: Int, eps: Float64) -> Float32:
     if metric == LABELED_METRIC_COSINE:
         return Float32(2.0 * eps)
     if dbscan_is_minkowski(metric):
-        # the factor 1 / eps of every difference (dbscan/minkowski_cells.mojo); its predict always has a radius
+        # the factor 1 / eps of every difference (neighbors/minkowski_cells.mojo); its predict always has a radius
         return dbscan_minkowski_per_eps(eps)
     return Float32(eps * eps)
 

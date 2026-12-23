@@ -273,7 +273,7 @@ def vertex_deg_dispatch(
             eps,
         )
     else:
-        # lane w709a: the Minkowski metric of any power, its word (dbscan/minkowski_cells.mojo)
+        # lane w709a: the Minkowski metric of any power, its word (neighbors/minkowski_cells.mojo)
         eps_minkowski_neighborhood(
             ctx, adj, vd, x, start_vertex_id, n_points, n_rows, n_features,
             eps, metric,

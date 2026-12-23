@@ -8,7 +8,7 @@
 +        return Float32(2.0 * eps * eps)
      if dbscan_is_minkowski(metric):
          # lane w709a: the factor 1 / eps of every difference; the accumulator is compared with 1
-         # (dbscan/minkowski_cells.mojo THE TEST)
+         # (neighbors/minkowski_cells.mojo THE TEST)
 @@ -558,7 +558,7 @@
      if row < m:
          var j = tid
