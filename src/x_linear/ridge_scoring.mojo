@@ -11,12 +11,23 @@ runs) on this column's metric program (the route's `third`; the clustering score
 
 THE LEAVE-ONE-OUT PREDICTIONS (cv=None): the fit keeps n x T x A of them (x_linear/ridge.mojo `ridge_predict_cell`, one
 launch an alpha on a GPU column); per alpha its column is laid out for the metric here, and the first best score wins.
-A classifier's prediction is the class of the largest of its T coded predictions, or with two classes (one coded
-target) the sign's: scikit-learn 1.9.1 takes argmax over that single column there, which names one class for every
-row and scores a constant (every alpha 1.0 under 'accuracy'), so the first alpha would always win.
+A classifier's prediction is the class of the largest of its T coded predictions.
 
-COST: per alpha one layout pass over n x T words (split over the workers) and one metric run; nothing on the default
-path. Serial by nature: one metric runs at a time on the estimator's one device."""
+TWO CLASSES WITH cv=None (lane w708b), scikit-learn 1.9.1's exact behaviour. RidgeClassifierCV.fit hands _RidgeGCV the
+binarized Y, ONE column of -1 / 1. `_score` then takes the true classes as argmax(Y, axis=1), 0 for every row; the
+estimator it scores, _IdentityClassifier(classes=arange(1)), knows the one class 0 and answers argmax over the one
+column, 0 for every row. So every alpha has the same score, whatever the predictions, and the first alpha is chosen:
+  * accuracy, balanced_accuracy, the _macro / _micro / _weighted averages and the clustering scores: the metric of two
+    constant vectors (1.0 for accuracy);
+  * f1, precision, recall, jaccard, average_precision: refused by utils/_response.py `_get_response_values`, whose
+    pos_label 1 is not among the classes [0];
+  * roc_auc: one class present, NaN with a warning; top_k_accuracy: refused by the metric.
+`one_class_score` is that one score; no leave-one-out prediction is read for it. With a cv the scorers read the labels
+as they are, and a two-class fit is scored as GridSearchCV scores it.
+
+COST: per alpha one layout pass over n x T words (split over the workers) and one metric run (with two classes one
+metric run in all); nothing on the default path. Serial by nature: one metric runs at a time on the estimator's one
+device."""
 from core.arena_prog_run import MetricRoute
 from core.device_route import DeviceRoute, DEVICE_GPU
 from core.entry_table import EntryRef
@@ -26,7 +37,7 @@ from core.member_abi import MEMBER_OP_DECISION
 from core.msel_scorer_words import MselScorer, msel_scorer_positive_kind, msel_scorer_row, msel_scorer_weighted
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED
 from core.member_notices import member_notice_add
-from core.msel_scorer_words import SCORER_POSITIVE_LABEL_ONE, msel_scorer_regression
+from core.msel_scorer_words import SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_LABEL_ONE, msel_scorer_regression
 from core.nan_canon import nan_f64
 from core.seam_scorer import seam_msel_scorer_value
 from x_linear.ridge import BIG_ERR
@@ -43,10 +54,13 @@ struct XlRidgeScorer(Copyable, Movable):
     var cluster: EntryRef
     var classes: Int
     var positive: Int
+    var refusal: String
 
     def __init__(out self, code: Int, route: DeviceRoute, classes: Int, label_one: Int, estimator: String) raises:
-        """`label_one`: 1 + the class code of the label 1, 0 when the fit does not know its labels (class codes given
-        by a meta-estimator), below 0 when 1 is no label."""
+        """`label_one`: 1 + the class code of the label 1 (a fit on bare class codes: the codes are its labels), below
+        0 when 1 is no label, 0 when the fit does not know its labels (the codes a meta-estimator hands it).
+        `refusal`: scikit-learn's refusal of every score of this fit, raised by `score`, so that a cv's splits score
+        NaN with a notice, as GridSearchCV's; empty for none."""
         if not route.has_third or not route.has_second:
             raise Error("ImportError: mojolearn " + estimator + ": scoring needs the metrics programs, which this "
                         + "route does not carry")
@@ -56,6 +70,7 @@ struct XlRidgeScorer(Copyable, Movable):
         self.cluster = route.second
         self.classes = classes
         self.positive = -1
+        self.refusal = String("")
         if route.has_fifth:
             self.row.kernel = route.fifth
             self.row.kernel_ok = True
@@ -64,18 +79,18 @@ struct XlRidgeScorer(Copyable, Movable):
                         + "' does not score this estimator")
         if classes == 0 or msel_scorer_positive_kind(self.row) != SCORER_POSITIVE_LABEL_ONE:
             return
-        if self.row.op == MEMBER_OP_DECISION and (classes > 2 or label_one < 0):
-            return  # average_precision: one curve a class, which reads no label 1; without one its metric refuses
-        if classes > 2:
-            raise Error("ValueError: Target is multiclass but average='binary'. Please choose another average setting, "
-                        + "one of ['micro', 'macro', 'weighted'].")
+        if self.row.op == MEMBER_OP_DECISION and classes > 2:
+            return  # average_precision: one curve a class, which reads no label 1
         if label_one == 0:
             raise Error("ValueError: mojolearn " + estimator + ": scoring='" + String(self.row.name) + "' scores the "
-                        + "label 1, and this fit was given class codes without their labels; use an averaged scorer "
-                        + "such as 'f1_macro'")
-        if label_one < 0:
-            raise Error("ValueError: pos_label=1 is not a valid label")
-        self.positive = label_one - 1
+                        + "label 1, and inside a meta-estimator this fit is given class codes, not the labels; use an "
+                        + "averaged scorer such as 'f1_macro' there")
+        # more than two classes: the metric refuses a side that holds more than two labels ("Target is multiclass but
+        # average='binary'") and scores one that holds two, as scikit-learn's
+        self.positive = label_one - 1 if label_one > 0 else SCORER_POSITIVE_ABSENT
+        if classes == 2 and label_one < 0:
+            # utils/_response.py `_get_response_values`, before the metric runs
+            self.refusal = "ValueError: pos_label=1 is not a valid label: It should be one of the fit's two classes"
 
     def decision(self) -> Bool:
         """The scorer reads the decision values, not the predicted classes."""
@@ -86,6 +101,8 @@ struct XlRidgeScorer(Copyable, Movable):
         """scorer(y_true, y_pred) over `count` rows: float32 count x `cols` targets and predictions of a regressor;
         int32 class codes and predicted codes, or a float32 decision column, of a classifier. `weights`: count float32
         sample weights (0: none), read by the metrics that take them, as GridSearchCV passes them."""
+        if self.refusal.byte_length() > 0:
+            raise Error(self.refusal)
         var row = self.row
         if weights != 0 and msel_scorer_weighted(row):
             row.w_at = weights
@@ -93,6 +110,22 @@ struct XlRidgeScorer(Copyable, Movable):
         var no_words = List[String]()
         return seam_msel_scorer_value(self.program, self.cluster, no_words, row, truth, response, count, self.classes,
                                       cols, self.positive, notices)
+
+    def one_class_score(self, count: Int, weights: Int, mut notices: List[Float64]) raises -> Float64:
+        """The one score of every alpha of a two-class fit with cv=None (the module's TWO CLASSES note): the metric of
+        `count` rows all of class 0, all predicted class 0. One metric run a fit."""
+        if msel_scorer_positive_kind(self.row) == SCORER_POSITIVE_LABEL_ONE:
+            raise Error("ValueError: pos_label=1 is not a valid label: It should be one of [0]. With cv=None, "
+                        + "scikit-learn's leave-one-out scores a two-class fit as the one class 0, which scoring='"
+                        + String(self.row.name) + "' cannot score; pass a cv")
+        # (zero words: the class codes 0, or for a scorer of decision values the values 0.0, which it does not read:
+        # one class present is NaN or a refusal before any value)
+        var truth = List[Int32](length=max(count, 1), fill=Int32(0))
+        var response = List[Int32](length=max(count, 1), fill=Int32(0))
+        var value = self.score(Int(truth.unsafe_ptr()), Int(response.unsafe_ptr()), count, 1, weights, notices)
+        _ = len(truth)  # read through their addresses above
+        _ = len(response)
+        return value
 
     def split_score(self, truth: Int, response: Int, count: Int, cols: Int, weights: Int, split: Int, alpha: Int,
                     mut notices: List[Float64]) raises -> Float64:
@@ -147,8 +180,7 @@ def ridge_loo_column(predictions: Int, n: Int, t_n: Int, a_n: Int, a: Int, by_ta
 
 
 def ridge_response_codes(response: Int, n: Int, t_n: Int, dst: Int):
-    """The class codes of n x T float32 coded predictions or decision values: the first largest of a row, or with one
-    column 1 where it is above 0 (RidgeClassifier.predict's rule)."""
+    """The class codes of n x T float32 coded predictions (T >= 3 classes): the first largest of a row."""
     var src = _F32P(unsafe_from_address=response)
     var out_p = _I32P(unsafe_from_address=dst)
     var tasks = host_predict_task_count_work(n, n * t_n)
@@ -156,9 +188,6 @@ def ridge_response_codes(response: Int, n: Int, t_n: Int, dst: Int):
 
     def rows(task: Int) {imm src, imm out_p, imm n, imm t_n, imm chunk}:
         for i in range(task * chunk, min(task * chunk + chunk, n)):
-            if t_n == 1:
-                out_p[i] = Int32(1 if src[i] > Float32(0) else 0)
-                continue
             var best = 0
             for t in range(1, t_n):
                 if src[i * t_n + t] > src[i * t_n + best]:

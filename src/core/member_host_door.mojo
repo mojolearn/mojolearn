@@ -1535,7 +1535,7 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
 def _label_one_word(labels: MemberLabels) -> Float64:
     """RidgeClassifierCV's `scoring` (lane w708a): 1 + the class code of the label 1 (the pos_label of 'f1',
     'precision', 'average_precision' ...), -1 when 1 is no class of the fit. Handed to the member in `call.value`; 0
-    there says the fit was given codes without labels."""
+    there (a meta-estimator's fit of the member, which goes round this door) says the codes came without labels."""
     if labels.is_text():
         return -1.0
     for c in range(labels.count()):  # small-loop(the classes, once per such fit)
@@ -2222,9 +2222,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
-        if (plan.family == MEMBER_FAMILY_XLINEAR and record.kind == _XL_RIDGE_CLASSIFIER_CV and options[0] != 0.0
-                and len(classes) > 0):
-            call.value = _label_one_word(classes[0])  # its `scoring` (lane w708a): option word 0
+        if plan.family == MEMBER_FAMILY_XLINEAR and record.kind == _XL_RIDGE_CLASSIFIER_CV and options[0] != 0.0:
+            # its `scoring` (lane w708a): option word 0. A fit on bare class codes (lane w708b): the codes are its labels
+            # (classes_ 0 .. k-1), so the label 1 is the code 1
+            call.value = _label_one_word(classes[0]) if len(classes) > 0 else (2.0 if call.classes >= 2 else -1.0)
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
         # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by

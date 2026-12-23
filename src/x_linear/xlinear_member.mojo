@@ -3433,9 +3433,10 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
                  d: Int, k: Int, outputs: Int) raises:
     """RidgeClassifierCV with a `scoring` and cv=None (scikit-learn 1.9.1 _RidgeGCV.fit with a scorer over the coded Y):
     `_cls_ridge` over the grid keeping every leave-one-out prediction, the scorer's metric per alpha over the classes
-    they give (x_linear/ridge_scoring.mojo: the largest coded prediction of a row; with two classes the sign), or over
-    the predictions themselves for a scorer of decision values, the first greatest score, and RidgeClassifier's fit at
-    that alpha (the grid fit's own where its least squared error chose it). cv_results_ then holds the predictions."""
+    they give (x_linear/ridge_scoring.mojo: the largest coded prediction of a row; with two classes scikit-learn's one
+    constant class, so one score for every alpha and the first alpha), or over the predictions themselves for a scorer
+    of decision values, the first greatest score, and RidgeClassifier's fit at that alpha (the grid fit's own where its
+    least squared error chose it). cv_results_ then holds the predictions."""
     var estimator = _name(slot)
     var scorer = XlRidgeScorer(code, call[].route, k, Int(call[].value), estimator)
     var weights = List[Float32]()
@@ -3445,9 +3446,28 @@ def _rccv_scored(slot: _SlotP, call: _CallP, p: List[Float64], alphas: List[Floa
     var grid = len(alphas)
     var record = List[Float32]()
     var unused = 0.0
+    if k == 2:
+        # every alpha has one and the same score (x_linear/ridge_scoring.mojo, TWO CLASSES WITH cv=None), so the first
+        # alpha is chosen; the leave-one-out runs only for the predictions cv_results_ keeps
+        var noted = List[Float64]()
+        var constant = scorer.one_class_score(n, Int(weights.unsafe_ptr()) if weighted else 0, noted)
+        _ = len(weights)  # read through its address above
+        var held = -1
+        if p[2] != 0.0:
+            held = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, RIDGE_LOO_PREDICT, record, unused)
+            record.resize(n * outputs * grid, 0.0)
+        if held != 0:
+            var first: List[Float64] = [alphas[0]]
+            var no_record = List[Float32]()
+            _ = _cls_ridge(slot, call, p, cw_at, first, n, d, k, outputs, False, RIDGE_LOO_NONE, no_record, unused)
+        slot[].notices.extend(noted^)
+        slot[].scalars = [alphas[0], constant]
+        if p[2] != 0.0:
+            slot[].path = record^  # cv_results_ (n_samples, 1, n_alphas), sample-major
+        return
     var kept = _cls_ridge(slot, call, p, cw_at, alphas, n, d, k, outputs, False, RIDGE_LOO_PREDICT, record, unused)
     var count = n * outputs * grid
-    var predicted = List[Float32](unsafe_uninit_length=max(n * outputs, 1))
+    var predicted =List[Float32](unsafe_uninit_length=max(n * outputs, 1))
     var predicted_at = Int(predicted.unsafe_ptr())
     var codes = List[Int32](length=max(n, 1), fill=0)
     var notices = List[Float64]()
