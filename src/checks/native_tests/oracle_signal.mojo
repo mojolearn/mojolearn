@@ -45,8 +45,7 @@ from signal.sig_decide import (
     sig_stft_geometry, sig_istft_lengths, sig_istft_n_out,
 )
 from signal.window_units import (
-    WQ_FS, WQ_NOLA, WQ_SCALE, WQ_WORDS, WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD,
-    WS_STFT_SPECTRUM,
+    WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
 )
 
 #: One file per public function of the family (cheby1 and cheby2 and butter each have one; WaveletPacket one).
@@ -64,8 +63,10 @@ struct _Job(Movable):
     var f32: List[List[Float32]]
     var f64: List[List[Float64]]
     var i64: List[List[Int64]]
+    var asks: List[List[WindowAsk]]
 
     def __init__(out self):
+        self.asks = List[List[WindowAsk]]()
         self.words = List[Int64]()
         self.f32 = List[List[Float32]]()
         self.f64 = List[List[Float64]]()
@@ -127,14 +128,14 @@ struct _Job(Movable):
 
     def window(mut self, at: Int, word: Int, win: List[Float64], scale: Int, fs: Float64):
         """The window as the entry hands it over (signal/window_units.mojo THE REQUEST): its values, the scale's form."""
-        var given = self.own64(win.copy())
-        var nola = self.zeros_i64(1)
-        var request = self.zeros_i64(WQ_WORDS)
-        self.i64[request][WQ_SCALE] = Int64(scale)
-        self.i64[request][WQ_FS] = Int64(Int(bitcast[DType.uint64](fs)))
-        self.i64[request][WQ_NOLA] = Int64(self.addr_i64(nola))
-        self.set(at, 3, self.addr64(given))
-        self.set(at, word, self.addr_i64(request))
+        var given = win.copy()
+        var nola = List[Int64](length=1, fill=Int64(0))
+        var ask = List[WindowAsk]()
+        ask.append(WindowAsk(given, nola, 0, scale, bitcast[DType.uint64](fs)))
+        self.set(at, word, Int(ask.unsafe_ptr()))
+        self.f64.append(given^)
+        self.i64.append(nola^)
+        self.asks.append(ask^)
 
     def run(mut self) raises:
         """RUN on the host column: every program in order (the door's `sig_run_host_words`); a job with no program

@@ -38,7 +38,7 @@ from signal.integ_body import (
 from signal.host.design_host import design_run_host
 from signal.host.ntt_host import ntt_conv_host
 from signal.host.window_host import (
-    WindowRequest, istft_tables_host, window_points_host, window_scale_host, window_words_host,
+    istft_tables_host, window_points_host, window_scale_host, window_words_host,
 )
 from signal.window_units import window_word
 from signal.gust import GustPtr
@@ -285,12 +285,12 @@ def _segments_host(p: SigProgram) raises:
     # without one brings both
     var win: SigPtr
     var made = List[Float32]()
-    if p.c == 0:
+    if not p.window:
         win = _ptr(p.b)
     else:
-        var rq = WindowRequest(unsafe_from_address=p.c)
+        var rq = p.window.value()
         var points = List[UInt64]()
-        var wide = window_points_host(rq, p.b, nperseg, points)
+        var wide = window_points_host(rq, nperseg, points)
         scale = window_word(window_scale_host(rq, nperseg, wide))
         made = List[Float32](length=nperseg, fill=Float32(0))
         win = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -472,14 +472,14 @@ def _istft_host(p: SigProgram) raises:
     var fac: SigPtr
     var norm: SigPtr
     var tables = List[Float32]()
-    if p.w22 == 0:
+    if not p.window:
         fac = _ptr(p.b)
         norm = _ptr(p.c)
     else:
         tables = List[Float32](length=nperseg + n_out, fill=Float32(0))
         fac = tables.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         norm = fac + nperseg
-        istft_tables_host(WindowRequest(unsafe_from_address=p.w22), p.b, nperseg, nseg, step, crop, n_out, fac, norm)
+        istft_tables_host(p.window.value(), nperseg, nseg, step, crop, n_out, fac, norm)
     var total = lines * n_out
     if two_sided:
         var words = 2 * total

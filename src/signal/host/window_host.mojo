@@ -9,26 +9,22 @@ from signal.design_words import DW
 from signal.host.design_host import DESIGN_CHUNK, design_window_host
 from signal.sig_body import SigPtr
 from signal.window_units import (
-    WQ_CENTER_NONE, WQ_CODE, WQ_COUNT, WQ_FS, WQ_NOLA, WQ_P0, WQ_P1, WQ_SCALE, WQ_SYM, istft_norm, window_scale,
-    window_word, wsum_runs, wsum_unit, wsum_words,
+    WindowPtr, istft_norm, window_scale, window_word, wsum_runs, wsum_unit, wsum_words,
 )
-
-comptime WindowRequest = MutPointer[Int64, MutUntrackedOrigin]
 
 
 def _chunks(n: Int) -> Int:
     return (n + DESIGN_CHUNK - 1) // DESIGN_CHUNK
 
 
-def window_points_host(rq: WindowRequest, given: Int, n: Int, mut made: List[UInt64]) -> DW:
-    """The n points: the caller's words at `given`, read in place, or the window by its code, written into `made` (the
-    caller names `made` after its last read)."""
-    if given != 0:
-        return DW(unsafe_from_address=given)
+def window_points_host(rq: WindowPtr, n: Int, mut made: List[UInt64]) -> DW:
+    """The n points: the caller's words, read in place, or the window by its code, written into `made` (the caller names
+    `made` after its last read)."""
+    if rq[].given_count != 0:
+        return rq[].given.unsafe_origin_cast[MutAnyOrigin]()
     made = List[UInt64](length=n, fill=0)
     var win: DW = made.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    design_window_host(Int(rq[WQ_CODE]), UInt64(Int(rq[WQ_P0])), UInt64(Int(rq[WQ_P1])), Int(rq[WQ_COUNT]),
-                       rq[WQ_CENTER_NONE] != 0, n, rq[WQ_SYM] != 0, win)
+    design_window_host(rq[].code, rq[].p0, rq[].p1, rq[].count, rq[].center_none != 0, n, rq[].sym, win)
     return win
 
 
@@ -41,7 +37,7 @@ def _sum_level[POINTS: Bool](n: Int, src: DW, dst: DW):
     host_parallelize(task, wsum_runs(n))
 
 
-def window_scale_host(rq: WindowRequest, n: Int, win: DW) -> D64:
+def window_scale_host(rq: WindowPtr, n: Int, win: DW) -> D64:
     """The call's scale from the window's two sums."""
     var sums = List[UInt64](length=wsum_words(n), fill=0)
     var sp: DW = sums.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -52,7 +48,7 @@ def window_scale_host(rq: WindowRequest, n: Int, win: DW) -> D64:
         _sum_level[False](runs, sp + at, sp + at + 2 * runs)
         at += 2 * runs
         runs = wsum_runs(runs)
-    var scale = window_scale(Int(rq[WQ_SCALE]), sp[at], sp[at + 1], UInt64(Int(rq[WQ_FS])))
+    var scale = window_scale(rq[].scale, sp[at], sp[at + 1], rq[].fs)
     _ = len(sums)  # read and written through its address above
     return scale
 
@@ -67,12 +63,11 @@ def window_words_host(win: DW, n: Int, dst: SigPtr):
     host_parallelize(task, _chunks(n))
 
 
-def istft_tables_host(rq: WindowRequest, given: Int, nperseg: Int, nseg: Int, step: Int, crop: Int, n_out: Int,
-                      fac: SigPtr, norm: SigPtr):
+def istft_tables_host(rq: WindowPtr, nperseg: Int, nseg: Int, step: Int, crop: Int, n_out: Int, fac: SigPtr, norm: SigPtr):
     """istft's tables: the window times its scale (nperseg words), the overlap-add norm (n_out words, 1 where SciPy's
-    NOLA test fails) and, at the request's WQ_NOLA address, 1 when any position fails it."""
+    NOLA test fails) and, in the request's `nola`, 1 when any position fails it."""
     var made = List[UInt64]()
-    var win = window_points_host(rq, given, nperseg, made)
+    var win = window_points_host(rq, nperseg, made)
     var scale = window_scale_host(rq, nperseg, win)
 
     def factor_task(c: Int) {imm win, imm fac, imm nperseg, imm scale}:
@@ -97,6 +92,5 @@ def istft_tables_host(rq: WindowRequest, given: Int, nperseg: Int, nseg: Int, st
     for c in range(chunks):  # small-loop(the tasks' flags)
         if failed[c] != 0:
             flag = 1
-    var nola = WindowRequest(unsafe_from_address=Int(rq[WQ_NOLA]))
-    nola[0] = flag
+    rq[].nola[0] = flag
     _ = len(made)  # read by the tasks above

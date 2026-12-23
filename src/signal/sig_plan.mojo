@@ -31,9 +31,9 @@ WELCH (welch, periodogram) reuses: b = the window (p0 words), p0 = nperseg, p1 =
 p2 = nfft, p3 = detrend (SIG_DETREND_*), nc = the number of segments, n_out = the frequencies kept; (lane w678)
 w19 = the average (SIG_AVG_MEAN, SIG_AVG_MEDIAN), w20 = the float32 bits of the median's bias (SIG_AVG_MEDIAN only;
 signal/sig_body.mojo "average='median'").
-  THE WINDOW REQUEST (lane w778; WELCH, STFT, CSD): c = the address of the request (signal/window_units.mojo WQ_*): RUN
-  makes the window, its sums and the scale on its column; b is then the caller's window as float64 words, or 0 for a
-  window by its code, and word 18 is not read. c = 0: b is the float32 window and word 18 the scale, as given.
+  THE WINDOW REQUEST (lane w778; WELCH, STFT, CSD): c = the address of the request (signal/window_units.mojo WindowAsk):
+  RUN makes the window, its sums and the scale on its column; b and word 18 are not read. c = 0: b is the float32
+  window and word 18 the scale, as given.
 STFT (stft, spectrogram): as WELCH, plus w19 = mode (SIG_STFT_COMPLEX: scaled complex X; SIG_STFT_PSD: the
   spectrogram's |X|^2 scale, doubled one-sided), w20 = edge (boundary extension per side), w21 = its PAD_* type,
   w22 = n_tot (the extended and padded length the segments read; zeros past n + 2 edge). Output (lines, keep, nseg).
@@ -44,7 +44,7 @@ ISTFT: x = Zxx pairs (lines x nfreq x nseg), n = nfreq, b = window x scale (p0 w
   (n_out words), p0 = nperseg, p1 = step, p2 = nfft, nc = nseg, w20 = the crop at the start, n_out = the length;
   w21 (lane w671) = 1 for a two-sided input (input_onesided=False): the complex inverse and a complex64 output
   (lines x n_out pairs), 0 the one-sided irfft and a float32 output. w22 (lane w778) = the address of a window request:
-  RUN makes the factors and the norm (b as in the segment forms, c not read) and writes the NOLA flag; 0: b and c.
+  RUN makes the factors and the norm (b and c not read) and writes the NOLA flag; 0: b and c.
 DWT: y = cA, zf = cD, b = dec_lo, a = dec_hi, nc = filter length, p0 = mode (SIG_EXT_*).
 IDWT: x = cA (p1 = its length), zi = cD (n words), b = rec_lo, a = rec_hi, nc = filter length, n_out kept outputs,
   p0 = SIG_EXT_PERIODIZATION for that mode, else 0 (no other mode changes a reconstruction).
@@ -86,6 +86,7 @@ in order (`sig_run_host_words` / `sig_run_device_words`), a driver loop over the
 from std.memory import bitcast
 from checks.numerics import identical_mul64
 from signal.sig_body import PAD_NONE, PAD_CONSTANT, SIG_DETREND_NONE, SIG_DETREND_LINEAR
+from signal.window_units import WindowPtr
 
 comptime SIG_OP_FIR = 1
 comptime SIG_OP_IIR = 2
@@ -161,8 +162,11 @@ struct SigProgram(Movable):
     var w21: Int
     var w22: Int
     var w23: Int
+    #: the spectral forms' window request (word 16, istft's word 22); None: the program brings its window and scale
+    var window: Optional[WindowPtr]
 
     def __init__(out self):
+        self.window = None
         self.op = 0
         self.x = 0
         self.y = 0
@@ -277,10 +281,15 @@ def sig_program_read(addr: Int, length: Int) raises -> SigProgram:
     if p.op == SIG_OP_DETREND and (p.a == 0 or p.nc < 1 or p.p1 < p.nc or p.n_out != p.n):
         raise Error("RuntimeError: x_signal: detrend program outside its shapes")
     var needs_b = p.op != SIG_OP_CUSUM and p.op != SIG_OP_PELT and p.op != SIG_OP_BOCPD
+    # lane w778: a window request makes the window
+    var request = 0
     if p.op == SIG_OP_WELCH or p.op == SIG_OP_STFT or p.op == SIG_OP_CSD:
-        needs_b = p.c == 0  # lane w778: a window request makes the window
+        request = p.c
     elif p.op == SIG_OP_ISTFT:
-        needs_b = p.w22 == 0
+        request = p.w22
+    if request != 0:
+        p.window = WindowPtr(unsafe_from_address=request)
+        needs_b = False
     if (p.x == 0 or p.y == 0 or (needs_b and p.b == 0) or p.outer < 1 or p.inner < 1 or p.n < 1 or p.n_out < 1
             or p.nc < 1):
         raise Error("RuntimeError: x_signal: program outside its shapes")

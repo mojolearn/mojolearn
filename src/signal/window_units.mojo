@@ -8,11 +8,9 @@ the scale and, for istft, the overlap-add norm: the host column over its cores (
 device by kernels (signal/device/window_device.mojo). Before, the points, the sums and the norm (nseg terms at each
 output position) were loops of the host whatever the device; a periodogram's window is as long as its signal.
 
-THE REQUEST (WQ_WORDS Int64 words; its address is the program's word 16 for the segment forms, word 22 for istft; the
-program's word 3 is the caller's window, float64 words, or 0 for a window by its code):
-  0 the window's code (signal/windows.mojo)   1 its parameter count   2 1: exponential's center given as None
-  3 1: the symmetric window   4, 5 the parameters' float64 bits   6 the scale (WS_*)   7 the sampling rate's bits
-  8 istft: the address of one Int64, set to 1 when a position fails SciPy's NOLA test
+THE REQUEST is `WindowAsk`, one typed struct: the program's word 16 (the segment forms) or 22 (istft) carries its address to
+the column's table, as every word of a program that names storage does, and signal/sig_plan.mojo `sig_program_read` is
+the one place that reads it back (`SigProgram.window`); its own fields are typed pointers.
 
 THE SUMS. sum(w) and sum(w^2) are folded in runs of WSUM_RUN points, ascending, then the runs' sums in runs, until one
 pair is left: the same tree on every column, each level parallel. Up to WSUM_RUN points it is the ascending sum.
@@ -21,16 +19,37 @@ Nothing here allocates, launches or keeps state."""
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, ddiv, dgt, dmul, dsqrt, dto_f32, dw
 from signal.design_words import DW
 
-comptime WQ_WORDS = 9
-comptime WQ_CODE = 0
-comptime WQ_COUNT = 1
-comptime WQ_CENTER_NONE = 2
-comptime WQ_SYM = 3
-comptime WQ_P0 = 4
-comptime WQ_P1 = 5
-comptime WQ_SCALE = 6
-comptime WQ_FS = 7
-comptime WQ_NOLA = 8
+
+struct WindowAsk(Copyable, Movable):
+    """What a spectral call asks of its window (module note, THE REQUEST). The caller owns the two lists it is made from
+    and names them after RUN."""
+    var code: Int  # the window's code (signal/windows.mojo), its parameter count and their float64 bits
+    var count: Int
+    var center_none: Int  # 1: exponential's center given as None
+    var sym: Bool
+    var p0: UInt64
+    var p1: UInt64
+    var scale: Int  # WS_*
+    var fs: D64
+    var given: MutPointer[UInt64, MutUntrackedOrigin]  # the caller's float64 window
+    var given_count: Int  # its points; 0: the window by its code
+    var nola: MutPointer[Int64, MutUntrackedOrigin]  # istft: one word, 1 when a position fails SciPy's NOLA test
+
+    def __init__(out self, mut given: List[Float64], mut nola: List[Int64], code: Int, scale: Int, fs: D64):
+        self.code = code
+        self.count = 0
+        self.center_none = 0
+        self.sym = False
+        self.p0 = 0
+        self.p1 = 0
+        self.scale = scale
+        self.fs = fs
+        self.given = given.unsafe_ptr().bitcast[UInt64]().unsafe_origin_cast[MutUntrackedOrigin]()
+        self.given_count = len(given)
+        self.nola = nola.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]()
+
+
+comptime WindowPtr = MutPointer[WindowAsk, MutUntrackedOrigin]
 
 #: 1 / (fs sum w^2): welch, periodogram, csd, spectrogram, scaling='density'
 comptime WS_DENSITY = 0

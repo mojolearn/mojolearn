@@ -63,7 +63,7 @@ from signal.sig_body import SIG_EXT_ZERO, SIG_EXT_SYMMETRIC, SIG_EXT_PERIODIC, S
 from signal.sig_math import sqrt64
 from signal.device.sig_device import sig_run_device
 from signal.design_words import IIR_ZPK, IIR_BA, IIR_SOS, iir_out_words
-from signal.window_units import WQ_CODE, WQ_FS, WQ_NOLA, WQ_SCALE, WQ_WORDS, WS_DENSITY
+from signal.window_units import WS_DENSITY, WindowAsk
 
 
 def _close64(got: Float64, want: Float64, tol: Float64, what: String) raises:
@@ -532,12 +532,10 @@ def _requested_periodogram(n: Int, code: Int, given: List[Float64], fs: Float64)
     var keep = n // 2 + 1
     var c = _Call(SIG_OP_WELCH, List[Float32](length=n, fill=Float32(1)), List[Float32](), List[Float32](), 1, n, keep, 1)
     var nola = List[Int64](length=1, fill=Int64(0))
-    var request = List[Int64](length=WQ_WORDS, fill=Int64(0))
-    request[WQ_CODE] = Int64(code)
-    request[WQ_SCALE] = Int64(WS_DENSITY)
-    request[WQ_FS] = Int64(Int(dw(fs)))
-    request[WQ_NOLA] = Int64(Int(nola.unsafe_ptr()))
-    c.words[3] = Int64(Int(given.unsafe_ptr())) if len(given) > 0 else Int64(0)
+    var values = given.copy()
+    var request = List[WindowAsk]()
+    request.append(WindowAsk(values, nola, code, WS_DENSITY, dw(fs)))
+    c.words[3] = Int64(0)  # the request brings the window
     c.words[12] = Int64(n)
     c.words[13] = Int64(n)
     c.words[14] = Int64(n)
@@ -548,7 +546,7 @@ def _requested_periodogram(n: Int, code: Int, given: List[Float64], fs: Float64)
     var got = _run(c, keep, 0, zf)
     _ = len(request)  # read by RUN
     _ = len(nola)
-    _ = len(given)
+    _ = len(values)
     return got^
 
 

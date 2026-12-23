@@ -121,8 +121,7 @@ from signal.design import (
     BT_LOWPASS, firwin_design, iir_design, zpk2sos,
 )
 from signal.window_units import (
-    WQ_CENTER_NONE, WQ_CODE, WQ_COUNT, WQ_FS, WQ_NOLA, WQ_P0, WQ_P1, WQ_SCALE, WQ_SYM, WQ_WORDS, WS_DENSITY,
-    WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM,
+    WS_DENSITY, WS_ISTFT_PSD, WS_ISTFT_SPECTRUM, WS_SPECTRUM, WS_STFT_PSD, WS_STFT_SPECTRUM, WindowAsk,
 )
 from signal.more_cells import MC_COHERENCE
 from signal.samples_run import SampleTables, samples_run, samples_words
@@ -428,19 +427,21 @@ struct _SegWindow(Movable):
     """A spectral call's window as RUN takes it (signal/window_units.mojo, THE REQUEST): the caller's values or a window
     by its code. The points, their sums and the scale are made on the call's column (lane w778)."""
     var given: List[Float64]
-    var request: List[Int64]
     var nola: List[Int64]
+    var request: List[WindowAsk]  # one; in a list, whose storage stays where it is when this struct moves
 
     def __init__(out self, var given: List[Float64], spec: WinSpec):
+        var nola = List[Int64](length=1, fill=Int64(0))
+        var ask = WindowAsk(given, nola, spec.code, WS_DENSITY, 0)  # (`_set_window` writes the scale's form and the rate)
+        ask.count = spec.count
+        ask.center_none = 1 if spec.center_none else 0
+        ask.sym = spec.sym_for(False)
+        ask.p0 = bitcast[DType.uint64](spec.p0)
+        ask.p1 = bitcast[DType.uint64](spec.p1)
         self.given = given^
-        self.request = List[Int64](length=WQ_WORDS, fill=Int64(0))
-        self.nola = List[Int64](length=1, fill=Int64(0))
-        self.request[WQ_CODE] = Int64(spec.code)
-        self.request[WQ_COUNT] = Int64(spec.count)
-        self.request[WQ_CENTER_NONE] = Int64(1 if spec.center_none else 0)
-        self.request[WQ_SYM] = Int64(1 if spec.sym_for(False) else 0)
-        self.request[WQ_P0] = Int64(Int(bitcast[DType.uint64](spec.p0)))
-        self.request[WQ_P1] = Int64(Int(bitcast[DType.uint64](spec.p1)))
+        self.nola = nola^
+        self.request = List[WindowAsk]()
+        self.request.append(ask^)
 
 
 def _seg_window(w: _Window, spec: WinSpec, nperseg: Int) raises -> _SegWindow:
@@ -453,12 +454,10 @@ def _seg_window(w: _Window, spec: WinSpec, nperseg: Int) raises -> _SegWindow:
 
 
 def _set_window(mut job: _Job, mut win: _SegWindow, at: Int, scale: Int, fs: Float64):
-    """The program's window words: b the caller's values (0: a window by its code), word `at` the request with its
-    scale. `win` is named after RUN by the caller."""
-    win.request[WQ_SCALE] = Int64(scale)
-    win.request[WQ_FS] = Int64(Int(bitcast[DType.uint64](fs)))
-    win.request[WQ_NOLA] = Int64(Int(win.nola.unsafe_ptr()))
-    job.words[3] = Int64(Int(win.given.unsafe_ptr())) if len(win.given) > 0 else Int64(0)
+    """The program's window: word `at` the request, with its scale's form and the sampling rate. `win` is named after RUN by
+    the caller."""
+    win.request[0].scale = scale
+    win.request[0].fs = bitcast[DType.uint64](fs)
     job.words[at] = Int64(Int(win.request.unsafe_ptr()))
 
 

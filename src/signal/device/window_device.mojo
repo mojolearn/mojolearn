@@ -13,14 +13,12 @@ from core.transfer import transfer_upload_ptr
 from signal.design_words import DW
 from signal.device.design_device import design_window_into
 from signal.window_units import (
-    WQ_CENTER_NONE, WQ_CODE, WQ_COUNT, WQ_FS, WQ_P0, WQ_P1, WQ_SCALE, WQ_SYM, istft_norm, window_scale, window_word,
-    wsum_runs, wsum_unit, wsum_words,
+    WindowPtr, istft_norm, window_scale, window_word, wsum_runs, wsum_unit, wsum_words,
 )
 
 comptime _TPB = 256
 comptime _F32 = MutPointer[Float32, MutAnyOrigin]
 comptime _I64 = MutPointer[Int64, MutAnyOrigin]
-comptime WindowRequest = MutPointer[Int64, MutUntrackedOrigin]
 
 
 @always_inline
@@ -77,20 +75,17 @@ def istft_norm_kernel(n_out: Int32, win: DW, nperseg: Int32, nseg: Int32, step: 
 
 
 def window_device[SCALED: Bool](
-    ctx: DeviceContext, request: Int, given: Int, n: Int, mut words: DeviceBuffer[DType.float32],
+    ctx: DeviceContext, rq: WindowPtr, n: Int, mut words: DeviceBuffer[DType.float32],
     mut narrow: DeviceBuffer[DType.float32], mut hold: List[DeviceBuffer[DType.uint64]],
 ) raises -> DW:
     """The window's n float32 words into `words` (SCALED: times the scale) and the scale into `narrow`'s one word.
     Returns the float64 points on the device (held in `hold`), for `istft_norm_device`."""
-    var rq = WindowRequest(unsafe_from_address=request)
-    if given != 0:
-        hold.append(transfer_upload_ptr[DType.uint64](
-            ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=given), n, n))
+    if rq[].given_count != 0:
+        hold.append(transfer_upload_ptr[DType.uint64](ctx, rq[].given, n, n))
     else:
         var made = ctx.enqueue_create_buffer[DType.uint64](n)
         var spare = ctx.enqueue_create_buffer[DType.uint64](1)
-        design_window_into(ctx, Int(rq[WQ_CODE]), UInt64(Int(rq[WQ_P0])), UInt64(Int(rq[WQ_P1])), Int(rq[WQ_COUNT]),
-                           Int(rq[WQ_CENTER_NONE]), n, rq[WQ_SYM] != 0, made, spare, hold)
+        design_window_into(ctx, rq[].code, rq[].p0, rq[].p1, rq[].count, rq[].center_none, n, rq[].sym, made, spare, hold)
         hold.append(spare^)
         hold.append(made^)
     var win: DW = hold[len(hold) - 1].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -110,8 +105,8 @@ def window_device[SCALED: Bool](
         )
         at += 2 * below
     ctx.enqueue_function[window_scale_kernel](
-        Int32(Int(rq[WQ_SCALE])), UInt64(Int(rq[WQ_FS])), sums.unsafe_ptr(), Int32(at), scale.unsafe_ptr(),
-        narrow.unsafe_ptr(), grid_dim=1, block_dim=1,
+        Int32(rq[].scale), rq[].fs, sums.unsafe_ptr(), Int32(at), scale.unsafe_ptr(), narrow.unsafe_ptr(), grid_dim=1,
+        block_dim=1,
     )
     ctx.enqueue_function[window_word_kernel[SCALED]](
         Int32(n), win, scale.unsafe_ptr(), words.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB,

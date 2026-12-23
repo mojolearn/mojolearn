@@ -63,8 +63,7 @@ from signal.integ_body import (
 )
 from signal.device.design_device import design_run_device
 from signal.device.ntt_device import ntt_conv_device
-from signal.device.window_device import WindowRequest, istft_norm_device, window_device
-from signal.window_units import WQ_NOLA
+from signal.device.window_device import istft_norm_device, window_device
 from core.device_zero import enqueue_fill
 from signal.gust import gust_rows
 from signal.device.gust_device import gust_tables_device
@@ -874,12 +873,12 @@ def _segments_device(ctx: DeviceContext, p: SigProgram) raises:
     var win: DeviceBuffer[DType.float32]
     var narrow = ctx.enqueue_create_buffer[DType.float32](1)
     var held_w = List[DeviceBuffer[DType.uint64]]()
-    if p.c == 0:
+    if not p.window:
         win = _up(ctx, p.b, nperseg)
         enqueue_fill[DType.float32](ctx, narrow, p.scale)
     else:
         win = ctx.enqueue_create_buffer[DType.float32](nperseg)
-        _ = window_device[False](ctx, p.c, p.b, nperseg, win, narrow, held_w)
+        _ = window_device[False](ctx, p.window.value(), nperseg, win, narrow, held_w)
     var stats = ctx.enqueue_create_buffer[DType.float32](max(2 * rows, 1))
     # the geometry table on the device for the different-shape form only (its own Int64 buffer, held here and named
     # after the download); the one-shape launches are kernels that take no table (audit w678a: was stats' address
@@ -1016,16 +1015,16 @@ def _istft_device(ctx: DeviceContext, p: SigProgram) raises:
     var narrow = ctx.enqueue_create_buffer[DType.float32](1)
     var nola = ctx.enqueue_create_buffer[DType.int64](1)
     var held_w = List[DeviceBuffer[DType.uint64]]()
-    if p.w22 == 0:
+    if not p.window:
         fac = _up(ctx, p.b, p.p0)
         norm = _up(ctx, p.c, p.n_out)
     else:
         fac = ctx.enqueue_create_buffer[DType.float32](p.p0)
         norm = ctx.enqueue_create_buffer[DType.float32](p.n_out)
-        var points = window_device[True](ctx, p.w22, p.b, p.p0, fac, narrow, held_w)
+        var rq = p.window.value()
+        var points = window_device[True](ctx, rq, p.p0, fac, narrow, held_w)
         istft_norm_device(ctx, points, p.p0, nseg, p.p1, p.w20, p.n_out, norm, nola)
-        var nola_at = WindowRequest(unsafe_from_address=p.w22)[WQ_NOLA]
-        ctx.enqueue_copy(dst_ptr=WindowRequest(unsafe_from_address=Int(nola_at)), src_buf=nola)
+        ctx.enqueue_copy(dst_ptr=rq[].nola, src_buf=nola)
     var xsub = ctx.enqueue_create_buffer[DType.float32](max(w * lines * nfft * nseg, 1))
     var dims = List[Int]()
     dims.append(lines)
