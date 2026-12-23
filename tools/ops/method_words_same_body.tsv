@@ -16,6 +16,7 @@ kmeans.json	algorithm	elkan|lloyd	same-result	both run the same exact Lloyd iter
 xcluster.json	algorithm	elkan|lloyd	same-result	both run the same exact Lloyd iterations
 xlinear.json	solver	cholesky|lbfgs	chosen-elsewhere	RidgeClassifier: `positive` chooses the body (False the Cholesky solve of the normal equations, True the bounded L-BFGS) and the row's refuse_when refuses 'lbfgs' without positive and 'cholesky' with it, so each served word runs its own solver
 functions/optimize.json	method	revised simplex|simplex	alias	SciPy's two legacy names of the primal simplex method (its tableau and revised forms); one primal simplex body here
+functions/optimize.json	method	highs-ipm|interior-point	alias	SciPy's legacy name of its interior-point method beside HiGHS's; one interior-point body here (lane w747's row)
 nlme.json	method	*	read-by-entry	nlme's admission reads the estimation method's word ('focei', 'foce', 'fo', 'laplace', 'saem') and refuses any other
 functions/pharmadev.json	method	*	read-by-entry	the pharmadev entry reads the integrator's word ('BDF', 'RK45', 'expm') and refuses any other
 functions/pharmacometrics.json	method	*	read-by-entry	the pharmacometrics entry reads the word ('expm', 'RK45', 'BDF', 'analytic') and refuses any other
