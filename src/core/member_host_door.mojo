@@ -298,6 +298,7 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included (lane untangle-front:
 # through core/seam_door_family.mojo, imported above)
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
+from core.member_families import MEMBER_FAMILY_CROSS_VENDOR  # lane w776: a loaded Worker's own trainer (`_new_made`)
 from core.member_families import MEMBER_FAMILY_NN_LAYER  # lane w640b: a nested standalone layer's words
 from core.member_schema_types import SCHEMA_ESTIMATOR_CLUSTERER  # audit w735a: a nested clusterer's words
 from core.member_families import MEMBER_FAMILY_EXPLAIN  # core-owed-b: an imported tree model's own labels
@@ -5245,8 +5246,10 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
     var call = MemberCall(plan.route)
     call.params = Int(words.unsafe_ptr())
     call.param_count = len(words)
-    if loads and e.family == MEMBER_FAMILY_NN_LAYER:
-        call.flags = MEMBER_NEW_LOADED  # lane w714: the file's blocks replace the layer's draws (one Bool test otherwise)
+    if loads and (e.family == MEMBER_FAMILY_NN_LAYER or e.family == MEMBER_FAMILY_CROSS_VENDOR):
+        # lane w714: the file's blocks replace the layer's draws (one Bool test otherwise); lane w776: a Worker's saved
+        # parts bring the trainer it owns
+        call.flags = MEMBER_NEW_LOADED
     # an ARRAY lent to the member as an auxiliary buffer (spec C5, C_LIBRARY_PASS3_SPEC.md 2.5; lane R1 READER-3: was
     # refused here): the state's OWN float32 copy, made once now, which every fit lends (`_aux_lend`); none: nothing
     var aux = List[Float32]()

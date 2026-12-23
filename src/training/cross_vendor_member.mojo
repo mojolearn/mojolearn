@@ -84,7 +84,17 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT, MEMBER_OP_PREDICT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_PREDICT,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    MEMBER_VALUES_GIVEN, member_call_from_spans, member_unsupported,
+    MEMBER_VALUES_GIVEN, member_call_from_spans, member_unsupported, MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE,
+    MEMBER_NEW_LOADED,
+)
+# lane w776: a feed, a coordinator's events and a worker handed whole to a save and taken back from it
+from core.member_walk import walk_row_f64, walk_row_i32, walk_take_f64, walk_take_i32, walk_take_i64
+from core.saved_parts import (
+    MEMBER_BLOCK_SAVED, MEMBER_SAVED_ASK, MEMBER_SAVED_RELEASE, saved_part, saved_row_i64, saved_row_u8, saved_take_u8,
+    saved_damaged,
+)
+from training.cross_vendor_trainer_member import (
+    CROSS_WORKER_PARTS, cross_worker_holds, cross_worker_saved_drop, cross_worker_export_saved, cross_worker_import_saved,
 )
 from core.native_transport_run import transport_hostname
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
@@ -873,6 +883,155 @@ def _export(slot: CrossSlotPtr, call: _CallPtr) raises:
     call[].out_cols = CV_BLOCK_COUNT
 
 
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+#   a BatchFeed    part 0 int64 [steps, shards, batch, length + 1]; part 1 int32 its batches
+#   a Coordinator  part 0 int64 [bound_port, the event count, their shards, their timing count]; then the ten row arrays of
+#                  the events no drain has taken (its sockets are a run's own)
+#   a Worker       training/cross_vendor_trainer_member.mojo's section
+# A LearningRateTable is its settings.
+
+
+def _export_saved(slot: CrossSlotPtr, call: _CallPtr) raises:
+    var kind = slot[].kind
+    if (call[].flags & MEMBER_SAVED_ASK) != 0:
+        var holds = False
+        if kind == CROSS_KIND_FEED:
+            holds = slot[].feed.address != 0
+        elif kind == CROSS_KIND_COORDINATOR:
+            holds = slot[].scalars[0] != -1.0 or slot[].events.count > 0
+        elif kind == CROSS_KIND_WORKER:
+            holds = cross_worker_holds(cross_worker_cell(slot[].cell))
+        call[].out_cols = 1 if holds else 0
+        return
+    if (call[].flags & MEMBER_SAVED_RELEASE) != 0:
+        if kind == CROSS_KIND_WORKER:
+            cross_worker_saved_drop(cross_worker_cell(slot[].cell))
+        return
+    var part = saved_part(call[])
+    if kind == CROSS_KIND_WORKER:
+        call[].dst = cross_worker_export_saved(cross_worker_cell(slot[].cell), part)
+        call[].out_cols = CROSS_WORKER_PARTS
+    elif kind == CROSS_KIND_FEED:
+        call[].out_cols = 2
+        if part == 0:
+            slot[].ints = [Int64(slot[].feed.steps), Int64(slot[].feed.shards), Int64(slot[].feed.batch),
+                           Int64(slot[].feed.width)]
+            call[].dst = saved_row_i64(slot[].ints)
+        else:
+            call[].dst = walk_row_i32(slot[].feed_data)
+    elif kind == CROSS_KIND_COORDINATOR:
+        call[].out_cols = 1 + CV_ROW_OUTPUTS
+        if part == 0:
+            slot[].ints = [Int64(Int(slot[].scalars[0])), Int64(slot[].events.count), Int64(slot[].events.shards),
+                           Int64(slot[].events.timing_count)]
+            call[].dst = saved_row_i64(slot[].ints)
+        else:
+            call[].dst = _saved_row(slot[].events, part - 1)
+    else:
+        raise saved_damaged(cross_vendor_kind_name(kind), "it holds nothing beside its settings")
+
+
+def _saved_row(rows: CrossRows, which: Int) -> MemberMatrix:
+    """Array `which` of a row set in `_row_view`'s order, as one row."""
+    if which == 0:
+        return saved_row_i64(rows.step)
+    if which == 1:
+        return walk_row_f64(rows.losses)
+    if which == 2:
+        return saved_row_u8(rows.state)
+    if which == 3:
+        return saved_row_u8(rows.total_sha256)
+    if which == 4:
+        return saved_row_u8(rows.protocol)
+    if which == 5:
+        return saved_row_u8(rows.workers)
+    if which == 6:
+        return saved_row_u8(rows.worker_states)
+    if which == 7:
+        return saved_row_u8(rows.vendors)
+    if which == 8:
+        return saved_row_u8(rows.timing_keys)
+    return walk_row_f64(rows.timing)
+
+
+def _import_saved(slot: CrossSlotPtr, call: _CallPtr) raises:
+    """The saved parts into the state the load made (section note), checked with the last."""
+    var kind = slot[].kind
+    var owner = cross_vendor_kind_name(kind)
+    var part = saved_part(call[])
+    var last = (call[].flags & MEMBER_IMPORT_DONE) != 0
+    if kind == CROSS_KIND_WORKER:
+        cross_worker_import_saved(cross_worker_cell(slot[].cell), call[].x, part, last)
+        return
+    if kind == CROSS_KIND_FEED:
+        if last != (part == 1) or part > 1:
+            raise saved_damaged(owner, "it has not its two parts")
+        if part == 0:
+            slot[].ints = walk_take_i64(call[].x, owner, "dimensions")
+            return
+        slot[].feed_data = walk_take_i32(call[].x, owner, "batches")
+        if len(slot[].ints) != 4 or slot[].ints[0] < 0:
+            raise saved_damaged(owner, "it has no dimensions")
+        var count = Int(slot[].ints[0])
+        for i in range(1, 4):  # small-loop(shards, batch, length + 1)
+            var e = Int(slot[].ints[i])
+            if e < 1 or count > len(slot[].feed_data) // e:
+                raise saved_damaged(owner, "its batches are not of its dimensions")
+            count *= e
+        if len(slot[].feed_data) != max(count, 1):
+            raise saved_damaged(owner, "its batches are not of its dimensions")
+        slot[].feed.steps = Int(slot[].ints[0])
+        slot[].feed.shards = Int(slot[].ints[1])
+        slot[].feed.batch = Int(slot[].ints[2])
+        slot[].feed.width = Int(slot[].ints[3])
+        slot[].feed.address = Int(slot[].feed_data.unsafe_ptr())
+        return
+    if kind != CROSS_KIND_COORDINATOR:
+        raise saved_damaged(owner, "it holds nothing beside its settings")
+    if last != (part == CV_ROW_OUTPUTS) or part > CV_ROW_OUTPUTS:
+        raise saved_damaged(owner, "it has not its " + String(1 + CV_ROW_OUTPUTS) + " parts")
+    ref rows = slot[].events
+    if part == 0:
+        slot[].ints = walk_take_i64(call[].x, owner, "words")
+    elif part == 1:
+        rows.step = walk_take_i64(call[].x, owner, "events")
+    elif part == 2:
+        rows.losses = walk_take_f64(call[].x, owner, "events")
+    elif part == 3:
+        rows.state = saved_take_u8(call[].x, owner, "events")
+    elif part == 4:
+        rows.total_sha256 = saved_take_u8(call[].x, owner, "events")
+    elif part == 5:
+        rows.protocol = saved_take_u8(call[].x, owner, "events")
+    elif part == 6:
+        rows.workers = saved_take_u8(call[].x, owner, "events")
+    elif part == 7:
+        rows.worker_states = saved_take_u8(call[].x, owner, "events")
+    elif part == 8:
+        rows.vendors = saved_take_u8(call[].x, owner, "events")
+    elif part == 9:
+        rows.timing_keys = saved_take_u8(call[].x, owner, "events")
+    else:
+        rows.timing = walk_take_f64(call[].x, owner, "events")
+    if not last:
+        return
+    var whole = len(slot[].ints) == 4
+    for k in range(4 if whole else 0):  # small-loop(the four words)
+        whole = whole and slot[].ints[k] >= (-1 if k == 0 else 0) and slot[].ints[k] <= 2147483647
+    if whole:
+        var count = Int(slot[].ints[1])
+        whole = (len(rows.step) == count and len(rows.losses) == count * Int(slot[].ints[2])
+                 and len(rows.timing) == count * Int(slot[].ints[3]))
+    if not whole:
+        raise saved_damaged(owner, "its events are not of their count")
+    rows.count = Int(slot[].ints[1])
+    rows.shards = Int(slot[].ints[2])
+    rows.timing_count = Int(slot[].ints[3])
+    # the attribute only: `bound_port`, the word a peer polls, is the next run's
+    slot[].scalars[0] = Float64(Int(slot[].ints[0]))
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1017,11 +1176,12 @@ def _worker_address_pair(mut s: CrossWorkerState, address: String) raises:
     s.port = port
 
 
-def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
+def _worker_new(var slot: CrossSlot, w: _Words, loaded: Bool) raises -> CrossSlot:
     """Worker(state, *, shards, batches, address, name, device, trainer, connect_timeout, timeout, chained,
     lr_for_step, on_commit, log_path, checkpoint_dir, checkpoint_steps, expected_commits, retain_gradients,
     hash_scheme): the door's `cross_vendor_worker_init` (:987-1061) in its order and words; on_commit and every kind
-    are refused by the schema first."""
+    are refused by the schema first. `loaded` (lane w776, MEMBER_NEW_LOADED): the saved parts follow and bring the
+    trainer it owns, which was made from `state` once and has stepped since."""
     # lane w540-p4: `trainer` is a LanguageModelTrainer made with devices, kept by its C handle (`_trainer_cell`)
     var trainer_word = _state_handle(w, WK_W_TRAINER)
     var batches_word = _state_word(w, WK_W_BATCHES)
@@ -1115,7 +1275,7 @@ def _worker_new(var slot: CrossSlot, w: _Words) raises -> CrossSlot:
     if expected_bytes >= 0:
         cross_worker_expected(s, tail.text(expected_bytes))
     var own = 0
-    if trainer_word == 0:
+    if trainer_word == 0 and not loaded:
         var lm = _state_word(w, WK_W_STATE)
         if lm == 0:
             raise Error("ValueError: cross_vendor: state requires a native dict")
@@ -1174,7 +1334,7 @@ def _new(call: _CallPtr) raises:
     elif kind == CROSS_KIND_COORDINATOR:
         slot = _coordinator_new(slot^, w)
     elif kind == CROSS_KIND_WORKER:
-        slot = _worker_new(slot^, w)
+        slot = _worker_new(slot^, w, (call[].flags & MEMBER_NEW_LOADED) != 0)
     else:
         # (kind 4, the retired multi-device byte LM trainer class, retired by lane w540-p4: LanguageModelTrainer(devices=))
         raise Error("member ABI: unknown CROSS_VENDOR member kind " + String(kind))
@@ -1215,7 +1375,13 @@ def _cross_vendor_member(operation: Int, address: Int) raises -> Int:
     var slot = cross_vendor_slot(call[].state)
     var kind = slot[].kind
     if operation == MEMBER_OP_EXPORT:
-        _export(slot, call)
+        if call[].block >= MEMBER_BLOCK_SAVED:
+            _export_saved(slot, call)
+        else:
+            _export(slot, call)
+        return 0
+    if operation == MEMBER_OP_IMPORT and call[].block >= MEMBER_BLOCK_SAVED:
+        _import_saved(slot, call)
         return 0
     if operation == MEMBER_OP_FIT and kind == CROSS_KIND_FEED:
         _feed_fit(slot, call)

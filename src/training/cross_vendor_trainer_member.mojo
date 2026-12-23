@@ -91,6 +91,14 @@ from std.sys.info import CompilationTarget
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_I32, MEMBER_F32,
 )
+# lane w776: a Worker handed whole to a save and taken back from it
+from core.member_walk import (
+    walk_row_f32, walk_row_f64, walk_take_f32, walk_take_f64, walk_take_i32, walk_take_i64,
+)
+from core.saved_parts import (
+    saved_row_i64, saved_row_u8, saved_take_u8, saved_texts, saved_take_texts, saved_damaged,
+)
+from checks.numerics import GLOBAL_NUMERIC_MODE
 #: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR; not
 #: imported from there: the door imports the route resolver, whose rows import this member, a module cycle)
 comptime MEMBER_LAYOUT_COLUMN_MAJOR = 256
@@ -137,7 +145,7 @@ from training.parallel_byte_impl import (
 )
 from training.byte_lm_trainer_core import ByteCoreData
 from training.byte_lm_checkpoint_codec import (
-    ByteShape, byte_state_text, byte_shape_of_data, byte_shape_of_doc, byte_state_fields_check, byte_state_from_doc,
+    ByteShape, byte_shape_of_words, byte_state_text, byte_shape_of_data, byte_shape_of_doc, byte_state_fields_check, byte_state_from_doc,
     byte_json_checkpoint_write_path, byte_binary_checkpoint_write, byte_value_error, _decoded_array,
 )
 from training.training_state_validation import training_byte_shape_validate
@@ -988,9 +996,16 @@ struct CrossWorkerCell(Movable):
     var witness_m: List[Float32]
     var witness_v: List[Float32]
     var witness_flags: List[Int32]
+    # lane w776 (the saved parts): the words, scalars and texts of one save or one load
+    var saved: List[Int64]
+    var saved_scalars: List[Float64]
+    var saved_text: List[UInt8]
 
     def __init__(out self, var w: CrossWorkerState):
         self.w = w^
+        self.saved = List[Int64]()
+        self.saved_scalars = List[Float64]()
+        self.saved_text = List[UInt8]()
         self.batches = 0
         self.rates = 0
         self.trainer = 0
@@ -1411,6 +1426,231 @@ def cross_worker_drain(c: CrossWorkerPtr, call: _CallPtr) raises:
     c[].drained = WorkerEvents()
     swap(c[].drained, c[].events)
     _put_events(call, c[].drained)
+
+
+# ---------------------------------------------------------------- the saved parts (lane w776; core/saved_parts.mojo)
+#
+#   a Worker  part 0 int64 [committed, the event count, its shards, its n, whether it owns its trainer; and of an owned one:
+#             device, n_total, n_tensors, has_model_shape, mode, completed, kind, nesterov, the ten shape words]; part 1
+#             float64 the owned trainer's scalars, its rate the one in effect; part 2 text its profile and schedule; parts
+#             3 .. 6 its parameters, m, v, flags; then the sixteen arrays of the events no drain has taken
+# A Worker over `trainer` steps that trainer, a state saved beside it; one over `state` owns the trainer it made, which no
+# parameter names after its first step: it is always saved. A run opens its connection anew, so nothing of one is lost.
+
+comptime _WK_SAVED_EVENTS = 7
+comptime CROSS_WORKER_PARTS = 23
+comptime _WK_SAVED_OWNED = 13  # the words of an owned trainer before its shape
+
+
+def cross_worker_holds(c: CrossWorkerPtr) -> Bool:
+    """Whether a Worker holds more than its settings (the states they name included)."""
+    return c[].own_trainer != 0 or c[].w.committed != 0 or c[].events.count != 0
+
+
+def cross_worker_saved_drop(c: CrossWorkerPtr):
+    """The save or the load is over: its scratch goes."""
+    c[].saved = List[Int64]()
+    c[].saved_scalars = List[Float64]()
+    c[].saved_text = List[UInt8]()
+
+
+def cross_worker_export_saved(c: CrossWorkerPtr, part: Int) raises -> MemberMatrix:
+    """Part `part` of a Worker (section note). An owned trainer's state comes down once (`cross_trainer_weights`)."""
+    var owned = c[].own_trainer != 0
+    if part == 0:
+        var words: List[Int64] = [Int64(c[].w.committed), Int64(c[].events.count), Int64(c[].events.shards),
+                                  Int64(c[].events.n), Int64(1 if owned else 0)]
+        var scalars = List[Float64]()
+        var texts = List[String]()
+        if owned:
+            var t = cross_trainer(c[].own_trainer)
+            ref data = t[].meta
+            var more: List[Int64] = [Int64(t[].session.devices[0]), Int64(data.n_total), Int64(data.n_tensors),
+                                     Int64(1 if data.has_model_shape else 0), Int64(data.mode),
+                                     Int64(t[].session.completed), Int64(data.kind), Int64(data.nesterov)]
+            words.extend(more^)
+            for i in range(len(data.shape)):  # small-loop(the ten shape words)
+                words.append(Int64(data.shape[i]))
+            scalars = data.scalars.copy()
+            scalars[PARALLEL_SCALAR_LR] = t[].session.scalars[PARALLEL_SCALAR_LR]
+            texts.append(data.profile.copy())
+            texts.append(data.schedule.copy())
+        c[].saved_text = saved_texts(texts)
+        swap(c[].saved, words)
+        swap(c[].saved_scalars, scalars)
+        return saved_row_i64(c[].saved)
+    if part == 1:
+        return walk_row_f64(c[].saved_scalars)
+    if part == 2:
+        return saved_row_u8(c[].saved_text)
+    if part < _WK_SAVED_EVENTS:
+        if not owned:
+            return MemberMatrix(0, 0, 0, MEMBER_I32 if part == 6 else MEMBER_F32)
+        return cross_trainer_weights(c[].own_trainer, part - 3)
+    ref ev = c[].events
+    var which = part - _WK_SAVED_EVENTS
+    if which == 0:
+        return saved_row_i64(ev.step)
+    if which == 1:
+        return saved_row_u8(ev.state)
+    if which == 2:
+        return saved_row_u8(ev.total_sha256)
+    if which == 3:
+        return walk_row_f64(ev.losses)
+    if which == 4:
+        return saved_row_u8(ev.hash_scheme)
+    if which == 5:
+        return saved_row_u8(ev.state_sha256)
+    if which == 6:
+        return saved_row_u8(ev.gradient_sha256)
+    if which == 7:
+        return saved_row_u8(ev.lr_f32_hex)
+    if which == 8:
+        return saved_row_u8(ev.losses_f32_hex)
+    if which == 9:
+        return walk_row_f64(ev.hash_seconds)
+    if which == 10:
+        return walk_row_f64(ev.seconds)
+    if which == 11:
+        return saved_row_u8(ev.checkpoint_path)
+    if which == 12:
+        return saved_row_u8(ev.checkpoint_sha256)
+    if which == 13:
+        return walk_row_f64(ev.checkpoint_seconds)
+    if which == 14:
+        return saved_row_u8(ev.expected_mismatch)
+    return walk_row_f32(ev.total_bytes)
+
+
+def cross_worker_import_saved(c: CrossWorkerPtr, x: MemberMatrix, part: Int, last: Bool) raises:
+    """Part `part` into the Worker the load made (section note): the last checks the events against their count and makes
+    the owned trainer, as a construction makes it from a trainer's state (`cross_trainer_new`)."""
+    var owner = String("Worker")
+    if last != (part == CROSS_WORKER_PARTS - 1) or part >= CROSS_WORKER_PARTS:
+        raise saved_damaged(owner, "it has not its " + String(CROSS_WORKER_PARTS) + " parts")
+    ref ev = c[].events
+    var which = part - _WK_SAVED_EVENTS
+    if part == 0:
+        c[].saved = walk_take_i64(x, owner, "words")
+    elif part == 1:
+        c[].saved_scalars = walk_take_f64(x, owner, "scalars")
+    elif part == 2:
+        c[].saved_text = saved_take_u8(x, owner, "texts")
+    elif part == 3:
+        c[].witness_p = walk_take_f32(x, owner, "parameters")
+    elif part == 4:
+        c[].witness_m = walk_take_f32(x, owner, "m")
+    elif part == 5:
+        c[].witness_v = walk_take_f32(x, owner, "v")
+    elif part == 6:
+        c[].witness_flags = walk_take_i32(x, owner, "flags")
+    elif which == 0:
+        ev.step = walk_take_i64(x, owner, "events")
+    elif which == 1:
+        ev.state = saved_take_u8(x, owner, "events")
+    elif which == 2:
+        ev.total_sha256 = saved_take_u8(x, owner, "events")
+    elif which == 3:
+        ev.losses = walk_take_f64(x, owner, "events")
+    elif which == 4:
+        ev.hash_scheme = saved_take_u8(x, owner, "events")
+    elif which == 5:
+        ev.state_sha256 = saved_take_u8(x, owner, "events")
+    elif which == 6:
+        ev.gradient_sha256 = saved_take_u8(x, owner, "events")
+    elif which == 7:
+        ev.lr_f32_hex = saved_take_u8(x, owner, "events")
+    elif which == 8:
+        ev.losses_f32_hex = saved_take_u8(x, owner, "events")
+    elif which == 9:
+        ev.hash_seconds = walk_take_f64(x, owner, "events")
+    elif which == 10:
+        ev.seconds = walk_take_f64(x, owner, "events")
+    elif which == 11:
+        ev.checkpoint_path = saved_take_u8(x, owner, "events")
+    elif which == 12:
+        ev.checkpoint_sha256 = saved_take_u8(x, owner, "events")
+    elif which == 13:
+        ev.checkpoint_seconds = walk_take_f64(x, owner, "events")
+    elif which == 14:
+        ev.expected_mismatch = saved_take_u8(x, owner, "events")
+    else:
+        ev.total_bytes = walk_take_f32(x, owner, "events")
+    if not last:
+        return
+    var words = c[].saved.copy()
+    if len(words) < 5:
+        raise saved_damaged(owner, "its words are short")
+    for k in range(5):  # small-loop(the first words)
+        if words[k] < 0 or words[k] > 2147483647:
+            raise saved_damaged(owner, "word " + String(k) + " is " + String(Int(words[k])))
+    var count = Int(words[1])
+    var losses = count * Int(words[2])
+    var texts_whole = True
+    if (len(ev.step) != count or len(ev.losses) != losses or len(ev.hash_seconds) != count or len(ev.seconds) != count
+            or len(ev.checkpoint_seconds) != count
+            or (len(ev.total_bytes) != 0 and len(ev.total_bytes) != count * Int(words[3]))):
+        texts_whole = False
+    texts_whole = (texts_whole and _texts_are(ev.state, count) and _texts_are(ev.total_sha256, count)
+                   and _texts_are(ev.hash_scheme, count) and _texts_are(ev.state_sha256, count)
+                   and _texts_are(ev.gradient_sha256, count) and _texts_are(ev.lr_f32_hex, count)
+                   and _texts_are(ev.losses_f32_hex, losses) and _texts_are(ev.checkpoint_path, count)
+                   and _texts_are(ev.checkpoint_sha256, count) and _texts_are(ev.expected_mismatch, count))
+    if not texts_whole:
+        raise saved_damaged(owner, "its events are not " + String(count) + " events")
+    ev.count = count
+    ev.shards = Int(words[2])
+    ev.n = Int(words[3])
+    c[].w.committed = Int(words[0])
+    var owned = words[4] != 0
+    if owned != (c[].trainer == 0):
+        raise saved_damaged(owner, "its trainer is neither its own nor given")
+    if owned:
+        _own_trainer_from_saved(c, words)
+    cross_worker_saved_drop(c)
+
+
+def _texts_are(bytes: List[UInt8], count: Int) -> Bool:
+    """`bytes` hold exactly `count` NUL-ended values. Once per text array of a loaded Worker's events."""
+    var found = 0
+    for i in range(len(bytes)):  # small-loop(a few short texts an event, once per load)
+        found += 1 if bytes[i] == 0 else 0
+    return found == count and (len(bytes) == 0 or bytes[len(bytes) - 1] == 0)
+
+
+def _own_trainer_from_saved(c: CrossWorkerPtr, words: List[Int64]) raises:
+    """The trainer a Worker over `state` owns, made from its saved state."""
+    var owner = String("Worker")
+    var texts = saved_take_texts(saved_row_u8(c[].saved_text), owner, "texts")
+    if len(words) != _WK_SAVED_OWNED + 10 or len(texts) != 2 or len(c[].saved_scalars) != 8:
+        raise saved_damaged(owner, "its trainer's words are short")
+    var numbers = List[Int](capacity=10)
+    for i in range(10):  # small-loop(the ten shape words)
+        numbers.append(Int(words[_WK_SAVED_OWNED + i]))
+    var shape = byte_shape_of_words(numbers, 0)  # refused in the codec's words when it is no shape
+    var n = shape.n_total()
+    var nt = shape.n_tensors()
+    if (Int(words[6]) != n or Int(words[7]) != nt or len(c[].witness_p) != n or len(c[].witness_m) != n
+            or len(c[].witness_v) != n or len(c[].witness_flags) != nt or texts[0] != shape.profile()):
+        raise saved_damaged(owner, "its trainer's arrays are not of its shape")
+    if Int(words[9]) != GLOBAL_NUMERIC_MODE:
+        raise Error("ValueError: mojolearn: the saved Worker's trainer was made by a library of another numeric mode")
+    var data = ByteCoreData(numbers^, 0, 0, words[8] != 0, texts[0].copy(), GLOBAL_NUMERIC_MODE, True)
+    data.n_total = n
+    data.n_tensors = nt
+    swap(data.parameters, c[].witness_p)
+    swap(data.m, c[].witness_m)
+    swap(data.v, c[].witness_v)
+    swap(data.flags, c[].witness_flags)
+    data.completed = Int(words[10])
+    data.scalars = c[].saved_scalars.copy()
+    data.kind = Int(words[11])
+    data.nesterov = Int(words[12])
+    data.schedule = texts[1].copy()
+    var devices: List[Int] = [Int(words[5])]
+    var made = cross_trainer_new(data^, devices, 1, True, False, 0)
+    cross_trainer_free(c[].own_trainer)  # (0 in a Worker a load makes)
+    c[].own_trainer = made
 
 
 def cross_worker_scalars(c: CrossWorkerPtr, mut words: List[Float64]):

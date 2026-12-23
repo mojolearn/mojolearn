@@ -250,7 +250,7 @@ from core.member_families import (
 )
 from core.sequential_blocks import SEQ_BLOCK_CHECKPOINT
 from core.archive_member_entry import archive_sequential_bytes
-from core.member_host_door import member_host_adopt
+from core.member_host_door import member_host_adopt, member_host_new_named
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_schema_types import SchemaEstimator, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
@@ -1698,6 +1698,13 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
             used[copy_at] = True
         _save_foreign(w, other_library, other_family, other_kind, h, COLUMN_FORWARD_STATE_SAVE_ENTRY)
         return
+    if record.index >= 0 and with_fit and schema_estimator_ref(record.index)[].family == MEMBER_FAMILY_CROSS_VENDOR:
+        # lane w776: a Worker's `state` its caller freed (it keeps its feed, rates and trainer alive): the trainer made
+        # from it is among the Worker's saved parts, so the load needs no other
+        if copy_at >= 0:
+            used[copy_at] = True
+        w.word(_MARK_NONE)
+        return
     if copy_at >= 0:
         used[copy_at] = True
         var kept = MemberSchemaRecord()
@@ -2856,6 +2863,9 @@ def _named_or_free(s: _Settings) raises -> MemberNamed:
             ref e = schema_estimator_ref(s.index)[]
             if _saves_parts(e.family) and _lacks_required(e, s):
                 return _blank(e, s)
+            if e.family == MEMBER_FAMILY_CROSS_VENDOR:
+                # told that its parts follow (MEMBER_NEW_LOADED): a Worker's own trainer comes with them
+                return member_host_new_named(s.index, s.keys, s.values, loads=True)
         return member_host_named_state(s.index, s.keys, s.values)
     except error:
         _free_handles(s.children)
