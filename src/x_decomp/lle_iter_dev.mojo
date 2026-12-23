@@ -13,7 +13,7 @@ from gemm.afn_apple_gate import AFN_GEMM_APPLE
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import DevExec
 from x_decomp.kit import Mat, OP_ABS, OP_ADDS, OP_MUL, OP_RECIP, OP_SELECT, OP_SQ, OP_SUB, mat_const, mat_from
-from x_decomp.kit_device import DKit, DMat
+from x_decomp.kit_device import DKit, DMat, QrQScratch
 from x_decomp.lle_iter import LleArgs, take_want
 from x_decomp.select_ops import SEL_MAX, sel_fold
 
@@ -30,12 +30,12 @@ def lle_mm_dev(k: DKit, A: DMat, B: DMat, ta: Bool = False, tb: Bool = False) ra
         return k.mm(A, B, ta, tb)
 
 
-def lle_orth_dev(mut k: DKit, Z: DMat) raises -> DMat:
+def lle_orth_dev(mut k: DKit, Z: DMat, mut scratch: QrQScratch) raises -> DMat:
     var rc = k.ew1(OP_RECIP, k.colsum(k.ew1(OP_ABS, Z, 0.0)), 0.0)
     var one = k.upload(mat_const(1.0, 1, 1))
     var sc = k.ew3(OP_SELECT, rc, rc, one, 0.0)
     var hd = k.ew2(OP_MUL, Z, sc)
-    return k.qr_q(hd, Z.c)
+    return k.qr_q(hd, Z.c, scratch)
 
 
 def lle_iterate_dev(
@@ -44,15 +44,18 @@ def lle_iterate_dev(
 ) raises -> Int:
     var n = a.n
     var p = a.p
-    X = lle_orth_dev(k, k.ew1(OP_ADDS, k.rand(a.n1, p, a.seed, 0x11E, 0), -0.5))
+    # every orthogonalization's scratch, made once (n rows at most, p columns): in use to the loop's end, and every
+    # iteration syncs after its last one
+    var orth = QrQScratch(k.ctx, n, p, p)
+    X = lle_orth_dev(k, k.ew1(OP_ADDS, k.rand(a.n1, p, a.seed, 0x11E, 0), -0.5), orth)
     var prev = DMat(0, 0)
     var have_prev = False
     var e_prev = inf[DType.float64]()
     for it in range(max(1, a.max_iter)):
         var T = k.trisolve(lu, im, k.pad_zero_row(X), 1)
-        T = lle_orth_dev(k, k.ew2(OP_SUB, T, lle_mm_dev(k, z, lle_mm_dev(k, z, T, True, False), False, False)))
+        T = lle_orth_dev(k, k.ew2(OP_SUB, T, lle_mm_dev(k, z, lle_mm_dev(k, z, T, True, False), False, False)), orth)
         var U = k.trisolve(lu, pm, T, 0)
-        X = lle_orth_dev(k, k.rows(U, 0, a.n1))
+        X = lle_orth_dev(k, k.rows(U, 0, a.n1), orth)
         var B = lle_mm_dev(k, F0, k.pad_zero_row(X), False, False)
         var Sd = k.zeros(0, 0)
         var Vt = k.zeros(0, 0)

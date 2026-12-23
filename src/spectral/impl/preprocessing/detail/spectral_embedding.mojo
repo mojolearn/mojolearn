@@ -381,7 +381,7 @@ def _direct_embedding_eigenpairs(
     )
     var w = ctx.enqueue_create_buffer[DType.float32](n)
     var v = ctx.enqueue_create_buffer[DType.float32](n * n)
-    DevExec.eigh_into(ctx, dense, w, v, n)
+    var tail = DevExec.eigh_into(ctx, dense, w, v, n)
     # eigh consumed the input. Reuse its first k words if the caller needs the values.
     ctx.enqueue_function[_select_largest_eigenpairs](
         vectors.unsafe_ptr(), dense.unsafe_ptr(), v.unsafe_ptr(), w.unsafe_ptr(), Int64(n), Int64(k), Int64(k if need_values else 0),
@@ -391,6 +391,7 @@ def _direct_embedding_eigenpairs(
         values = download_f32(ctx, dense, k)
     else:
         ctx.synchronize()
+    _ = tail^
     _ = v^
     _ = w^
     _ = dense^

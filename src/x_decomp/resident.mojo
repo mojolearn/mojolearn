@@ -813,12 +813,13 @@ def dev_eigh_desc_run(ia: Int, iw: Int, iv: Int, n: Int) raises:
     ctx.enqueue_copy(dst_buf=da, src_buf=source.create_sub_buffer[DType.float32](0, cells))
     var dw = ctx.enqueue_create_buffer[DType.float32](n)
     var dv = ctx.enqueue_create_buffer[DType.float32](cells)
-    DevExec.eigh_into(ctx, da, dw, dv, n)
+    var tail = DevExec.eigh_into(ctx, da, dw, dv, n)
     ctx.enqueue_function[eigh_rev_kernel](
         F32Ptr(unsafe_from_address=Int(dw.unsafe_ptr())), F32Ptr(unsafe_from_address=Int(dv.unsafe_ptr())),
         pw, pv, Int32(n), grid_dim=(cells + _EIGH_REV_TPB - 1) // _EIGH_REV_TPB, block_dim=_EIGH_REV_TPB,
     )
     ctx.synchronize()
+    _ = tail^
     _ = da^
     _ = dw^
     _ = dv^
@@ -852,8 +853,9 @@ def dev_eigh_to_run(ia: Int, iw: Int, iv: Int, n: Int, uplo: Int) raises -> Int:
         )
     var dw = weights.create_sub_buffer[DType.float32](0, n)
     var dv = vectors.create_sub_buffer[DType.float32](0, cells)
-    DevExec.eigh_into(ctx, da, dw, dv, n)
+    var tail = DevExec.eigh_into(ctx, da, dw, dv, n)
     ctx.synchronize()
+    _ = tail^
     _ = da^
     _ = dw^
     _ = dv^

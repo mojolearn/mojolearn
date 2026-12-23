@@ -69,8 +69,7 @@ from x_linear.bayes import bayes_wy_part, bayes_wx_part, bayes_wgram_part, bayes
 from x_linear.bayes import bayes_coef, bayes_step, bayes_finish, _sse_part, bayes_eig_place, bayes_eig_prep, bayes_yvar_part, GRAM_SSE_TRUST, BAYES_EIGH_REFUSAL
 from x_linear.bayes import bayes_posterior_cell, ard_std_row, bayes_factor_std_row, bayes_score_final
 from x_linear.bayes_words import bayes_out_words, BAYES_FP_WORDS
-from x_decomp.eigh_ops import eigh_op_dense
-from core.step_gate import step_gate_open_word
+from x_decomp.eigh_ops import eigh_op_dense, eigh_op_dense_words
 from x_linear.classical_fold_stats import fold_stat_words, kfold_mean_cell, kfold_gram_cell, kfold_combine_unit
 from x_linear.ridgecv import kf_start, kf_end, kf_mean, kf_cross, kf_solve, kf_pred, kf_score, kf_ff_solve, kf_blocks, kf_ysum_part, kf_sq_part, kf_score_final
 from x_linear.ridge import ridge_ff_unit, ridge_ff_units, ridge_ff_solve
@@ -460,7 +459,7 @@ def bayes_coef_kernel(fw: FP, res: FP, d: Int32, state: FP, wf: IP, woff: Int32,
 def _bayes_eig_refused(ctx: DeviceContext, deig: DeviceBuffer[DType.int32]) raises -> Bool:
     """BayesianRidge's eigh status word (`eigh_op_dense`'s, nonzero when the
     Jacobi did not converge or met a NaN), read home: one word, one wait."""
-    var h = ctx.enqueue_create_host_buffer[DType.int32](1)
+    var h = ctx.enqueue_create_host_buffer[DType.int32](2)  # the status word, then the op's gate
     ctx.enqueue_copy(dst_buf=h, src_buf=deig)
     ctx.synchronize()
     var bad = Int(h.unsafe_ptr().unsafe_load(0)) != 0
@@ -5838,7 +5837,6 @@ def fit_device(
     comptime if TARGET_HAS_APPLE_GPU:
         rows_slice = max(64, min(n, (XL_APPLE_SLICE_MACS // max(cells, 1)) // 64 * 64))
     var nslices = (n + rows_slice - 1) // rows_slice if n > 0 else 1
-    var dgs = ctx.enqueue_create_buffer[DType.float32](max(d + d * d, 1) if grid_gram and nslices > 1 else 1)
     var bayes_grid = False
     # unweighted, with the grid Gram: every row pass on grid kernels
     bayes_grid = algo == ALGO_BAYES and n > 0 and d > 0 and grid_gram
@@ -5848,6 +5846,16 @@ def fit_device(
     bayes_w = algo == ALGO_BAYES and n > 0 and d > 0 and len(ip) > 2 and ip[2] != 0
     if bayes_w:
         bayes_grid = True
+    # the row slices' ping-pong Gram, then (BayesianRidge on the grid) the eigh op's operands and scratch, which its
+    # queued launches read until the status word's wait: G's copy, w, V, scratch (lane w697d: were buffers of the
+    # setup loop's body, released with the solve still queued)
+    var eig_at = max(d + d * d, 1) if grid_gram and nslices > 1 else 1
+    eig_at = (eig_at + 63) // 64 * 64
+    var eig_nn = (d * d + 63) // 64 * 64
+    var eig_n = (d + 63) // 64 * 64
+    var dgs = ctx.enqueue_create_buffer[DType.float32](
+        eig_at + 2 * eig_nn + eig_n + eigh_op_dense_words(1, d) if bayes_grid else eig_at
+    )
     # lane/apple-fast-kernel BAYES_STATS: unweighted BayesianRidge on the grid only
     kstats = kstats and bayes_grid and not bayes_w
     var ynb = fold_blocks(n)
@@ -5864,8 +5872,9 @@ def fit_device(
     var dyparts = ctx.enqueue_create_buffer[DType.float32](max(ynb, 1) if bayes_grid else 1)
     var dvparts = ctx.enqueue_create_buffer[DType.float32](max(ynb, 1) if bayes_grid else 1)
     # the eigh op's status word (BayesianRidge on the grid): read once after
-    # the setup, so an unconverged solve is refused on every vendor
-    var deig = ctx.enqueue_create_buffer[DType.int32](1)
+    # the setup, so an unconverged solve is refused on every vendor; word 1
+    # is the op's gate, always open (zeroed with the status)
+    var deig = ctx.enqueue_create_buffer[DType.int32](2)
     var setup_tries = 0
     while True:
         dout.enqueue_fill(Float32(0))
@@ -6038,22 +6047,22 @@ def fit_device(
                 # executor op (`eigh_op_dense`, the round-robin Jacobi on a
                 # copy of G; host column `eigh_op_dense_host`), then the
                 # team's d x d half
-                var dg = ctx.enqueue_create_buffer[DType.float32](d * d)
+                var dg = dgs.create_sub_buffer[DType.float32](eig_at, d * d)
                 ctx.enqueue_copy(dst_buf=dg, src_buf=dfw.create_sub_buffer[DType.float32](d, d * d))
-                var dew = ctx.enqueue_create_buffer[DType.float32](d)
-                var dev_v = ctx.enqueue_create_buffer[DType.float32](d * d)
-                var egate = step_gate_open_word(ctx)
-                eigh_op_dense(ctx, egate, dg, dew, dev_v, deig, 1, d)
+                var dew = dgs.create_sub_buffer[DType.float32](eig_at + eig_nn, d)
+                var dev_v = dgs.create_sub_buffer[DType.float32](eig_at + eig_nn + eig_n, d * d)
+                var estatus = deig.create_sub_buffer[DType.int32](0, 1)
+                var egate = deig.create_sub_buffer[DType.int32](1, 1)
+                eigh_op_dense(
+                    ctx, egate, dg, dew, dev_v, estatus, 1, d,
+                    FP(unsafe_from_address=Int(dgs.unsafe_ptr()) + 4 * (eig_at + 2 * eig_nn + eig_n)),
+                )
                 ctx.enqueue_function[bayes_eig_kernel](
                     dfw.unsafe_ptr(), dfp.unsafe_ptr(), dout.unsafe_ptr(), dip.unsafe_ptr(), Int32(d), Int32(ynb),
                     dyparts.unsafe_ptr(), dvparts.unsafe_ptr(), dtw.unsafe_ptr(), dstate.unsafe_ptr(),
                     dew.unsafe_ptr(), dev_v.unsafe_ptr(), deig.unsafe_ptr(),
                     wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=LINEAR_TPB,
                 )
-                _ = dg^
-                _ = dew^
-                _ = dev_v^
-                _ = egate^
                 units = wo + 1
             else:
                 ctx.enqueue_function[lars_path_kernel](
