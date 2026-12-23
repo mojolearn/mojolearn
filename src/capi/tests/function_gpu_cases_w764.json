@@ -1,0 +1,17 @@
+{
+  "source": "audit w764 (2026-12-23; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"): a GPU library's cases of the interpolation functions that ask the neighbour search (cluster/neighbor_search.mojo), whose float32 rows are made on the CPU (interpolate/field_entry.mojo _search_notice). Each expects an answer worked by hand (capi/tests/function_conformance_w764.json and core/schema/verify_lanes.d/interpolate_w764.json, where the derivations are) and the one notice. A CPU library skips these cases.",
+  "cases": [
+    {"function": "interpolate.nearest_nd_interpolator", "column": "gpu", "fixture": "by hand: (0.9, 0.8) is nearest to (1, 1), (0.1, 0.3) to (0, 0); the notice of the search's coordinates",
+     "values": [],
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 1.0, 5.0, 5.0]}, {"key": "y", "dtype": "F64", "rows": 3, "cols": 0, "data": [5.0, 7.0, 9.0]}, {"key": "xi", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.9, 0.8, 0.1, 0.3]}],
+     "expect": [{"name": "y", "values": [7.0, 5.0], "shape": [2], "dtype": "F64", "tolerance": 0},
+                {"name": "notices", "contains": "mojolearn interpolate.nearest_nd_interpolator: the float32 coordinates of the neighbour search ran on the CPU for this GPU request"},
+                {"name": "notice_categories", "values": [1], "tolerance": 0}], "refusal": null},
+    {"function": "interpolate.rbf_interpolator", "column": "gpu", "fixture": "by hand: with two neighbours the kernel -r on a line joins two data by a straight line; the notice of the search's coordinates",
+     "values": [{"key": "neighbors", "kind": "int", "integer": 2}, {"key": "kernel", "kind": "str", "text": "linear"}],
+     "arrays": [{"key": "y", "dtype": "F64", "rows": 4, "cols": 1, "data": [0.0, 1.0, 10.0, 12.0]}, {"key": "d", "dtype": "F64", "rows": 4, "cols": 0, "data": [1.0, 3.0, 50.0, 70.0]}, {"key": "x", "dtype": "F64", "rows": 2, "cols": 1, "data": [0.5, 10.5]}],
+     "expect": [{"name": "f", "values": [2.0, 55.0], "shape": [2], "dtype": "F64", "tolerance": 1e-13},
+                {"name": "notices", "contains": "mojolearn interpolate.rbf_interpolator: the float32 coordinates of the neighbour search ran on the CPU for this GPU request"},
+                {"name": "notice_categories", "values": [1], "tolerance": 0}], "refusal": null}
+  ]
+}

@@ -15,7 +15,7 @@ The family's own process context. A kernel argument is a buffer's own pointer; o
 kernel (Metal)."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from cluster.clext_context import NCA_DEVCTX_SLOT
 from cluster.nca_objective import (
     NCA_DECREASE, nca_fold_cell, nca_groups, nca_map_cell, nca_part_cell, nca_pull_cell, nca_row_cell, nca_work,
 )
@@ -25,9 +25,6 @@ from x_linear.lbfgs_device import LbObjective, lbd_live, lbd_th, lbd_witness_wor
 from x_linear.tops import fold_blocks
 from x_linear.witness import Witness, witness_end
 
-comptime NCA_DEVCTX_SLOT = (
-    "MojolearnNcaContextIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnNcaContextFastV1"
-)
 comptime NCA_TPB = 256
 
 
