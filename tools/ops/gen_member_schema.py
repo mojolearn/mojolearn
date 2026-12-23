@@ -11091,11 +11091,16 @@ def _expect_attributes(x, w, by_class):
     as an "expect" lane, stating its whole construction. The cleaned list, or None with the problem recorded.
     Lane w699c (2026-12-22): calls that BUILD the state before its fit ("calls_first": AutoARIMA's search) and makes
     the construction names by reference (ParticleFilter's model) leave the digest the fitted state's, so such a lane
-    states attributes too (core/verify_run.mojo `_fixture_fit_digest`: one path judges the attributes after the fit)."""
+    states attributes too (core/verify_run.mojo `_fixture_fit_digest`: one path judges the attributes after the fit).
+    Audit w748a (2026-12-23), AN ATTRIBUTE AFTER A METHOD CALL: a MULTI-CALL lane ("calls", each call with its own
+    arrays) states attributes too; they are read from the lane's own state after its LAST call (core/verify_run.mojo
+    `_calls_digest`), beside whatever its calls' outputs are judged by. That is how a test reads an attribute a
+    method call sets (KDTree.execution_ after a query: where the query ran and by which route). Only the one-call
+    form ("call") stays refused: its digest is the call's output and its state is the fixture's shared fit."""
     ex = x.get("expect_attributes")
-    if x.get("call") or (x.get("calls") and x.get("calls_first") is not True):
-        problem(w, "expect_attributes judges a lane whose digest is its fitted state: the lane gives no call, and calls "
-                   "only with \"calls_first\": true")
+    if x.get("call"):
+        problem(w, "expect_attributes judges a lane's own state: a fit-only lane's after its fit, a multi-call lane's "
+                   "(\"calls\") after its last call; the one-call form (\"call\") reads none")
         return None
     e = by_class.get(x.get("estimator")) or {}
     declared = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict)}

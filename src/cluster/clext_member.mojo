@@ -45,7 +45,7 @@ from cluster.clext_biclusters import (
 )
 from cluster.clext_trees import (
     TREE_EXEC_WORDS, TreeState, tree_build, tree_kernel_density, tree_metric_names, tree_query, tree_query_radius,
-    tree_rows_of, tree_take, tree_two_point,
+    tree_release, tree_rows_of, tree_take, tree_two_point,
 )
 from cluster.clext_words import (
     CX_BLOCK_COLUMN_COUNT, CX_BLOCK_COLUMN_INDICES, CX_BLOCK_COLUMNS, CX_BLOCK_COUNTS, CX_BLOCK_DENSITY,
@@ -491,8 +491,11 @@ def _clext_member[DEVICE: Bool](operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        var gone = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
+        # audit w748a: a tree's device words are an entry of the trees' registry, named by a handle: no destructor
+        # drops them (cluster/clext_trees.mojo `tree_release`; nothing on the CPU column but one empty list)
+        tree_release[DEVICE](gone.tree)
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)

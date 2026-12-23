@@ -164,7 +164,7 @@
            {"name": "dualtree", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted for scikit-learn compatibility: another order of the same counts."}
          ]},
         {"name": "kernel_density", "op": "PREDICT", "query": 4, "inputs": ["X:F32[n,d]"], "python_positional": ["h", "kernel", "atol", "rtol", "breadth_first", "return_log"],
-         "doc": "The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. The answer is within atol + rtol times the true sum.",
+         "doc": "The kernel density at each row of X: the sum over the tree's rows of the normalized kernel of bandwidth h, each row times its sample_weight, not divided by the number of rows. float32 of shape (n_queries,), or its logarithm with `return_log=True`. With atol or rtol above 0 (the default rtol is 1e-8) the answer is an approximation within atol + rtol times the true sum, as scikit-learn's is. With atol=0 and rtol=0 it is the exact sum, the same one `KernelDensity` takes: for the euclidean, manhattan and chebyshev metrics its logarithm is `KernelDensity(bandwidth=h, kernel=kernel, metric=metric).fit(data, sample_weight=sample_weight).score_samples(X)` plus the logarithm of the total weight (of the number of rows without weights).",
          "outputs": [
            {"name": "density", "kind": "data", "dtype": "F32", "block": "FAMILY+12", "doc": "The density, or its logarithm, at each query."}
          ],

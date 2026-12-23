@@ -304,6 +304,14 @@ def host_row_norm(x: List[Float32], row: Int, d: Int) -> Float32:
         "knn host: the halving tree needs a power-of-two block"
     )
     var red = List[Float32](length=KNN_HOST_NORM_TPB, fill=Float32(0.0))
+    return host_row_norm_fold(x, row, d, red)
+
+
+@always_inline
+def host_row_norm_fold(x: List[Float32], row: Int, d: Int, mut red: List[Float32]) -> Float32:
+    """`host_row_norm`'s statements over the caller's `red` (KNN_HOST_NORM_TPB words; whatever they hold, every one is
+    written before it is read): for a caller that takes the norms of many rows and keeps one `red` for all of them
+    (audit w748a: the KDTree / BallTree host column made a list a row). The same word as `host_row_norm`."""
     for tid in range(KNN_HOST_NORM_TPB):
         var acc = Float32(0.0)
         var col = tid

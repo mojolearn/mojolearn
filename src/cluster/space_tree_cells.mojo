@@ -42,21 +42,38 @@ every leaf is read, and the answer is still exact.
 
 THE WALKS HOLD NO STACK AND NO LIST: a thread walks the implicit tree with a node number, its depth and one word of
 bits (the k nearest: which child of each ancestor was taken first, the nearer one), so a device thread needs registers
-only. The k best keys of a query live in the caller's k slots of the answer; a radius query runs twice, counting and
-then filling its own run of the answer, which it sorts in place (`tree_heap_sort`: the keys are distinct, so any sort
-gives the one order).
+only. The k best keys of a query live in the caller's k slots of the answer. A radius query writes its own run of the
+answer and sorts it in place (`tree_heap_sort`: the keys are distinct, so any sort gives the one order): a device
+thread cannot grow a list, so the device column walks twice (a count pass, the running sum, a fill pass:
+`tree_radius_walk`); the host column walks ONCE into a list that grows (`tree_radius_walk_room`: the same walk, the
+same keys). A pair count walks once for all its radii (`tree_pairs_walk`), into the query's own words.
 
-KERNEL DENSITY. Each query walks twice in one fixed order (left child first, a leaf's rows ascending): first for the
-largest log-kernel term m, then for the sum of exp(term - m), folded in blocks of 32 terms, 32 blocks, 32 of those
-(`tree_density`), so the sum loses a few float32 steps whatever the number of rows; the answer is m + log(sum) less the
-kernel's norm. The order is the walk's, not the caller's row order, so this is not KernelDensity's sum bit for bit; it
-is the same on every column. WHAT IS LEFT OUT: a node beyond a compact kernel's support, and a node whose largest
-possible kernel value is at most atol / (W norm) + rtol K(the farthest row of the tree) (scikit-learn's bound on the
-answer: over all such nodes the sum loses less than atol + rtol times the true value).
+KERNEL DENSITY, two forms of one sum (cluster/clext_trees.mojo `tree_kernel_density` chooses, the same choice on
+every column):
+  THE EXACT SUM (atol = rtol = 0, and every query on the scan route) is KernelDensity's own: the estimator's score
+  body over the rows in the caller's order (kde/host/kde_oracle.mojo `oracle_score_samples_into`, kde/impl/neighbors/
+  kernel_density.mojo `kde_score_samples_device`), in the estimator's fixed order of addition, then `tree_density_exact`
+  (the weights' total, which the tree's sum is not divided by). So kernel_density(X, h, atol=0, rtol=0,
+  return_log=True) is KernelDensity(bandwidth=h).fit(data, sample_weight).score_samples(X) + log(W) bit for bit.
+  Served where the estimator serves the request (euclidean, manhattan, chebyshev; weights it admits); elsewhere the
+  walk below with nothing cut.
+  WITHIN A TOLERANCE (atol or rtol above 0, on a tree that is walked): `tree_density`. Each query walks twice in one
+  fixed order (left child first, a leaf's rows ascending): first for the largest log-kernel term m, then for the sum
+  of exp(term - m), folded in blocks of 32 terms, 32 blocks, 32 of those, so the sum loses a few float32 steps
+  whatever the number of rows; the answer is m + log(sum) less the kernel's norm. The order is the walk's, the same
+  on every column. WHAT IS LEFT OUT: a node beyond a compact kernel's support, and a node whose largest possible
+  kernel value is at most atol / (W norm) + rtol K(the farthest row of the tree) (scikit-learn's bound on the answer:
+  over all such nodes the sum loses less than atol + rtol times the true value). An approximation within the stated
+  tolerance, as scikit-learn's is.
 
-THE ROUTE (`tree_route_scan`): below the size at which a walk can pay, a query reads every row in the tree's order
-with the same cells (the tree's root taken as one leaf): the brute-force scan. The rule and its reasoning are beside
-the function; its threshold is not measured (docs/plans/OPEN_WORK_0.9.2.md section G)."""
+THE ROUTE (`tree_route_scan`): below the size at which a walk can pay, a query reads every row. THE SCAN IS THE
+BRUTE-FORCE ROUTE ITSELF wherever one exists with the query's contract (cluster/clext_trees.mojo): the k nearest
+under a metric of the k-NN search are that search (neighbors/seam_knn.mojo: NearestNeighbors' exact search, its
+tiles and its selectors), the kernel density is the estimator's sum above. Where none exists (the k nearest under
+a metric only pairwise_distances has; the rows within a radius, whose neighbours search is a ball cover that takes
+one radius above zero; the pair counts) the walk's own leaf loop reads the root as one leaf (`TreeDims.scan`): the
+same cells in the tree's order, no second body. The rule and its reasoning are beside the function; its threshold
+is not measured (docs/plans/OPEN_WORK_0.9.2.md section G)."""
 from std.memory import bitcast
 from checks.numerics import ftz, identical_log, identical_sqrt
 from core.classical_identical_controls.graph_controls import KNN_DIRECT_DISTANCE
@@ -341,17 +358,53 @@ def tree_margin(t: TreeDims) -> Float32:
 def tree_span[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32, mut far: Float32):
     """The range of the comparison distances of query row i to the rows a node can hold (squared for the euclidean
     form), before `tree_floor` / `tree_ceiling`'s allowance. A form without a bound, and the scan route, answer
-    [0, inf)."""
+    [0, inf).
+
+    WHAT A WALK KERNEL COMPILES OF IT (audit w748a; the metric is the kernel's compile-time CELL): a kernel of a
+    metric only pairwise_distances has holds that metric's ball bound and nothing else (no box, no radius-search
+    cell: such a metric is a BallTree's and its form is TREE_FORM_PAIR), and Dice's kernel, which has no triangle
+    inequality, holds no bound at all (it reads the root as one leaf). Only the kernel of the k-NN search's metrics
+    (CELL 0) holds the boxes and the four forms, chosen at run time as that search chooses its metric."""
     near = Float32(0.0)
     far = bitcast[DType.float32](UInt32(0x7F800000))
     if t.form == TREE_FORM_SCAN or t.scan:
         return
+    comptime if CELL >= TREE_METRIC_PD:
+        _tree_span_pair[CELL](nodef, node, q, i, t, near, far)
+    else:
+        _tree_span_search(nodef, node, q, i, t, near, far)
+
+
+@always_inline
+def _tree_span_pair[CELL: Int](nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32,
+                               mut far: Float32):
+    """`tree_span` of a metric only pairwise_distances has (CELL its code): the triangle inequality on the query's
+    distance to the ball's centre, its radius and the three roundings' margin. `near` and `far` hold [0, inf) on
+    entry and keep it where there is no bound."""
+    comptime if CELL == TREE_METRIC_PD + PD_DICE:
+        return  # no triangle inequality: no bound is compiled (space_tree_form: TREE_FORM_SCAN)
+    else:
+        if not t.ball:
+            return  # a box of such a metric has no bound (no KDTree takes one)
+        var centre = nodef + tree_at_centre(t.nodes, t.d)
+        var radius = nodef.unsafe_load(tree_at_radius(t.nodes, t.d) + node)
+        var reach = tree_knn_cell[CELL](q, i, centre, node, t, Float32(0.0), Float32(0.0))
+        var margin = tree_margin(t)
+        var gap = reach - radius - margin
+        near = gap if gap > Float32(0.0) else Float32(0.0)
+        far = reach + radius + margin
+
+
+@always_inline
+def _tree_span_search(nodef: TFP, node: Int, q: TFP, i: Int, t: TreeDims, mut near: Float32, mut far: Float32):
+    """`tree_span` of the k-NN search's metrics (CELL 0), the form chosen at run time: a ball by its centre and
+    radius, a box by its sides. `near` and `far` hold [0, inf) on entry."""
     var d = t.d
     if t.ball:
         var centre = nodef + tree_at_centre(t.nodes, d)
         var radius = nodef.unsafe_load(tree_at_radius(t.nodes, d) + node)
         if t.form == TREE_FORM_PAIR:
-            var pc = tree_knn_cell[CELL](q, i, centre, node, t, Float32(0.0), Float32(0.0))
+            var pc = tree_knn_cell[0](q, i, centre, node, t, Float32(0.0), Float32(0.0))
             var pm = tree_margin(t)
             var pgap = pc - radius - pm
             near = pgap if pgap > Float32(0.0) else Float32(0.0)
@@ -559,7 +612,27 @@ def tree_radius_walk[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int
     """The rows within r of query row i (inclusive); returns their count. With `fill` their keys go to
     `hits[at ..)`, this query's own run, sorted: (row number << 32 | the bits of its distance) ascending, or with
     `by_distance` (distance bits << 32 | row number). A node wholly inside is taken without reading its rows unless
-    their distances are wanted. A radius below zero holds no row."""
+    their distances are wanted. A radius below zero holds no row. The caller counted the run (the device column:
+    a count pass, the running sum, this as the fill pass)."""
+    return _radius_walk[CELL, False](rows, nodef, ints, q, i, t, r, fill, want_distance, by_distance, hits, at, 0)
+
+
+@always_inline
+def tree_radius_walk_room[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32,
+                                     want_distance: Bool, by_distance: Bool, hits: TKP, at: Int, room: Int) -> Int:
+    """`tree_radius_walk` filling a run the caller did NOT count (the host column: one walk a query into a list that
+    grows): at most `room` keys are written. Returns the count of the rows within r; when it is above `room` nothing
+    of `hits[at ..)` is to be read (the caller makes room and walks this query again), else the run is whole and
+    sorted, the same keys the counted fill writes."""
+    return _radius_walk[CELL, True](rows, nodef, ints, q, i, t, r, True, want_distance, by_distance, hits, at, room)
+
+
+@always_inline
+def _radius_walk[CELL: Int, ROOMED: Bool](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, r: Float32,
+                                          fill: Bool, want_distance: Bool, by_distance: Bool, hits: TKP, at: Int,
+                                          room: Int) -> Int:
+    """The one walk of a radius query (`tree_radius_walk`, `tree_radius_walk_room`). ROOMED is compile-time: the
+    counted form compiles no compare with `room`."""
     if not (r >= Float32(0.0)):
         return 0
     var bound = tree_bound(t, r)
@@ -579,7 +652,10 @@ def tree_radius_walk[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int
                 a = Int(ints.unsafe_load(at_start + node))
                 b = Int(ints.unsafe_load(at_stop + node))
             if tree_ceiling(t, far) <= bound and not (fill and want_distance):
-                if fill:
+                var whole = fill
+                comptime if ROOMED:
+                    whole = fill and count + (b - a) <= room
+                if whole:
                     for col in range(a, b):  # native data loop (one node's rows)
                         hits.unsafe_store(at + count + col - a, UInt64(UInt32(ints.unsafe_load(col))) << UInt64(32))
                 count += b - a
@@ -587,7 +663,10 @@ def tree_radius_walk[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int
                 for col in range(a, b):  # native data loop (one leaf's rows)
                     var v = tree_cmp_cell[CELL](q, i, rows, col, t)
                     if v <= bound:
-                        if fill:
+                        var kept = fill
+                        comptime if ROOMED:
+                            kept = fill and count < room
+                        if kept:
                             var row = UInt64(UInt32(ints.unsafe_load(col)))
                             var bits = UInt64(0)
                             if want_distance:
@@ -605,9 +684,83 @@ def tree_radius_walk[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int
         node = tree_next(node)
         if node == 0:
             break
-    if fill:
+    var filled = fill
+    comptime if ROOMED:
+        filled = fill and count <= room
+    if filled:
         tree_heap_sort(hits, at, count)
     return count
+
+
+# ---------------------------------------------------------------- the pair counts
+
+
+@always_inline
+def tree_first_bound(bounds: TFP, m: Int, v: Float32) -> Int:
+    """The first of the `m` ascending `bounds` that is at least `v`; m when none is."""
+    var low = 0
+    var high = m
+    while low < high:  # small-loop(log2 m: a bisection of the caller's radii)
+        var middle = (low + high) >> 1
+        if bounds.unsafe_load(middle) >= v:
+            high = middle
+        else:
+            low = middle + 1
+    return low
+
+
+@always_inline
+def tree_pairs_walk[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, q: TFP, i: Int, t: TreeDims, bounds: TFP, m: Int,
+                               firsts: TIP, at: Int, stride: Int):
+    """ONE walk of query row i for all m radii of a pair count (two_point_correlation). `bounds` are the radii in
+    the comparison distance's space (`tree_bound`), ASCENDING, a radius that holds no row (below zero) as -1. Into
+    this query's own m words `firsts[at + s * stride]`, s < m: the number of rows whose FIRST radius is s (the
+    smallest radius that holds the row). The rows within radius s are then the sum of the words s' <= s: exact
+    integers, so the caller's sums give the same counts as a walk a radius.
+
+    A node's rows all have one first radius when the node's floor and its ceiling fall between the same two radii:
+    it is then counted without reading a row. Otherwise it is entered; a leaf's rows are each compared with the
+    radii from the node's floor up, as the radius query compares a row with its one radius. Which nodes are entered
+    moves no count: a row's first radius is decided by its own distance."""
+    for radius in range(m):  # small-loop(the caller's radii, once per query)
+        firsts.unsafe_store(at + radius * stride, Int32(0))
+    var at_start = tree_at_start(t.n)
+    var at_stop = tree_at_stop(t.n, t.nodes)
+    var near = Float32(0.0)
+    var far = Float32(0.0)
+    var node = 0
+    while True:  # the walk: until no node is left
+        var enter = False
+        tree_span[CELL](nodef, node, q, i, t, near, far)
+        # no row of the node is within a radius before `lowest`; every row is within the radii from `highest` on
+        var lowest = tree_first_bound(bounds, m, tree_floor(t, near))
+        if lowest < m:
+            var a = 0
+            var b = t.n
+            if not t.scan:
+                a = Int(ints.unsafe_load(at_start + node))
+                b = Int(ints.unsafe_load(at_stop + node))
+            var highest = tree_first_bound(bounds, m, tree_ceiling(t, far))
+            if highest <= lowest:
+                var whole = at + lowest * stride
+                firsts.unsafe_store(whole, firsts.unsafe_load(whole) + Int32(b - a))
+            elif tree_is_leaf(t, node):
+                for col in range(a, b):  # native data loop (one leaf's rows)
+                    var v = tree_cmp_cell[CELL](q, i, rows, col, t)
+                    var s = lowest
+                    while s < m and not (v <= bounds.unsafe_load(s)):  # small-loop(the radii the node lies across)
+                        s += 1
+                    if s < m:
+                        var one = at + s * stride
+                        firsts.unsafe_store(one, firsts.unsafe_load(one) + Int32(1))
+            else:
+                enter = True
+        if enter:
+            node = 2 * node + 1
+            continue
+        node = tree_next(node)
+        if node == 0:
+            break
 
 
 @always_inline
@@ -712,6 +865,17 @@ def tree_density[CELL: Int](rows: TFP, nodef: TFP, ints: TIP, logw: TFP, q: TFP,
         return none if return_log else Float32(0.0)
     var total = ftz(ftz(ftz(s3 + s2) + s1) + s0)
     var value = ftz(lse_finish(most, total) - norm)
+    return value if return_log else lse_exp(value, Float32(0.0))
+
+
+@always_inline
+def tree_density_exact(score: Float32, log_total: Float32, return_log: Bool) -> Float32:
+    """The tree's kernel density from KernelDensity's score of the same rows (module note, KERNEL DENSITY: the exact
+    sum). The estimator's score is the logarithm of sum_r w_r K(d_r, h) less the logarithm of the weights' total W
+    (the rows' number without weights) and the kernel's norm; the tree's sum is not divided by W, so its logarithm
+    is the score plus `log_total` = ftz(identical_log(W)), the estimator's own word for it: one rounding, the same
+    on every column."""
+    var value = ftz(score + log_total)
     return value if return_log else lse_exp(value, Float32(0.0))
 
 

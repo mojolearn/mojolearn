@@ -15,11 +15,19 @@ answer), and the state keeps the words for the caller (`execution`, the attribut
 WHAT THE HOST DOES FOR A GPU LIBRARY, all of it admission of the call, none of it the tree's work: the scan of X and of
 a query for NaN and infinity (the family's one scan, core/host_finite_scan.mojo), the check and the total of
 sample_weight (a constructor parameter), the metric's map from metric_params (d x d words), one copy of the query's
-words, and the answer's lists.
+words, and the answer's lists; for a pair count the order of the caller's few radii, and for an exact kernel density
+with sample_weight one more float32 total of the weights (the estimator's own word for it).
 
 THE ROUTE of a query (cluster/space_tree_cells.mojo `tree_route_scan`): the tree is walked when a walk can pay, else
-every row is read in the tree's order with the same cells, on the same column. One rule for every column, from n, d,
-k and the leaf size.
+every row is read, on the same column. One rule for every column, from n, d, k and the leaf size. THE SCAN IS THE
+BRUTE-FORCE ROUTE ITSELF where one exists (audit w748a): `tree_query` under a metric of the k-NN search runs that
+search (the neighbours' own kernels, over the rows in the caller's order), and `tree_kernel_density` runs
+KernelDensity's own sum, which is also the answer whenever atol = rtol = 0; the other queries read the root as one
+leaf with the walk's own loop.
+
+ON A GPU COLUMN THE TREE'S WORDS STAY ON THE DEVICE (cluster/space_tree_device.mojo, the registry of the trees'
+device words): the build leaves them there and every query reads them there. The tree holds their handle, a plain
+word, so `tree_release` drops them when a fit replaces the tree and when the member is freed.
 
 METRIC. minkowski at p = 2 / 1 / infinity is euclidean / manhattan / chebyshev, as scikit-learn makes it. Weighted
 minkowski, seuclidean and mahalanobis are the unweighted distance of rows moved once by one map
@@ -32,12 +40,14 @@ from std.memory import unsafe_memcpy
 from cluster.clext_words import CX_KIND_BALLTREE, CX_TREE_WORDS, cx_estimator_name
 from cluster.space_tree import (
     SpaceTree, TREE_R_EACH, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_density,
-    space_tree_knn, space_tree_pairs, space_tree_radius, space_tree_truth,
+    space_tree_knn, space_tree_pairs, space_tree_radius, space_tree_scan_density, space_tree_scan_knn,
+    space_tree_truth, tree_estimator_metric,
 )
 from cluster.space_tree_cells import TREE_FORM_SCAN, TREE_METRIC_PD, space_tree_boolean, tree_route_scan
 from cluster.space_tree_device import (
-    space_tree_build_device, space_tree_density_device, space_tree_knn_device, space_tree_pairs_device,
-    space_tree_radius_device, tree_moved_device,
+    space_tree_build_device, space_tree_density_device, space_tree_index_device, space_tree_index_held_device,
+    space_tree_knn_device, space_tree_pairs_device, space_tree_radius_device, space_tree_release_device,
+    space_tree_scan_density_device, space_tree_scan_knn_device, tree_moved_device,
 )
 from core.cluster_member_words import member_words_take_f32
 from core.host_finite_scan import host_all_finite_f32
@@ -45,7 +55,7 @@ from core.host_predict_threads import host_list_ptr
 from core.member_abi import MemberCall, MEMBER_F32
 from core.member_admit_words import member_value_error_finite
 from core.member_history import fit_option
-from kde.impl.neighbors.kernel_density import KDE_KERNEL_COSINE, KDE_KERNEL_GAUSSIAN
+from kde.impl.neighbors.kernel_density import KDE_KERNEL_COSINE, KDE_KERNEL_GAUSSIAN, KDE_MIN_BANDWIDTH
 from neighbors.impl.distance.detail.distance_cells import PD_HAVERSINE
 from neighbors.impl.distance.detail.distance_ops import (
     DIST_L1, DIST_L2_SQRT_EXPANDED, DIST_LINF, DIST_LP_UNEXPANDED,
@@ -92,6 +102,13 @@ struct TreeState(Copyable, Movable, Defaultable):
     var density: List[Float32]
     # TREE_EXEC_*: where the build and the last query ran, against the column asked for
     var execution: List[Int32]
+    # every weight is a positive normal float32 (or there are none): what KernelDensity admits (`_estimator_sums`)
+    var weights_plain: Bool
+    # THE BRUTE-FORCE ROUTES' ROWS, in the caller's order and in the metric's space (`data` itself without a map):
+    # with a map the host column keeps them here from the first scan query on; a GPU column keeps the rows on the
+    # device, beside the tree's words, from the first scan query or exact density on (`_index_resident`). Dropped
+    # with the tree (`tree_release`)
+    var moved: List[Float32]
 
     def __init__(out self):
         self.leaf_size = 40
@@ -109,6 +126,8 @@ struct TreeState(Copyable, Movable, Defaultable):
         self.counts = List[Int64]()
         self.density = List[Float32]()
         self.execution = List[Int32](length=TREE_EXEC_WORDS, fill=Int32(0))
+        self.weights_plain = True
+        self.moved = List[Float32]()
 
     def forget(mut self):
         """The last answer dropped (a new fit, or the next query)."""
@@ -228,6 +247,7 @@ def tree_build[DEVICE: Bool](mut state: TreeState, kind: Int, var rows: List[Flo
     if not host_all_finite_f32(host_list_ptr(rows), n * d):
         raise Error(member_value_error_finite(name, "X"))
     var total = 0.0
+    var plain = True
     if len(state.weights) > 0:
         if len(state.weights) != n:
             raise Error("ValueError: sample_weight.shape == (" + String(len(state.weights)) + ",), expected ("
@@ -236,6 +256,7 @@ def tree_build[DEVICE: Bool](mut state: TreeState, kind: Int, var rows: List[Flo
             var w = state.weights[i]
             if not (w >= Float32(0.0)) or not isfinite(w):
                 raise Error("ValueError: sample_weight must hold finite, non-negative numbers")
+            plain = plain and Float64(w) >= _P_MIN
             total += Float64(w)
     if state.metric == TREE_METRIC_PD + PD_HAVERSINE and d != 2:
         raise Error("ValueError: Haversine distance only valid in 2 dimensions")
@@ -265,12 +286,46 @@ def tree_build[DEVICE: Bool](mut state: TreeState, kind: Int, var rows: List[Flo
     _served[DEVICE](kind, "fit", built.built_on)
     built.weight_total = total
     state.forget()
+    tree_release[DEVICE](state)  # the tree this fit replaces: its device words and its brute-force rows
+    state.weights_plain = plain
     state.execution[TREE_EXEC_BUILD] = Int32(1)
     state.execution[TREE_EXEC_QUERY] = Int32(0)
     state.execution[TREE_EXEC_ROUTE] = Int32(0)
     state.space = space^
     state.tree = built^
     state.data = rows^
+
+
+def tree_release[DEVICE: Bool](mut state: TreeState) raises:
+    """What a tree holds beside its lists, dropped: on a GPU column its words on the device, the rows in the
+    caller's order among them (cluster/space_tree_device.mojo: an entry named by a handle, which no destructor
+    frees), on every column the moved rows of the scan route. Called when a fit replaces the tree and when the
+    member is freed (cluster/clext_member.mojo MEMBER_OP_FREE). Once per tree."""
+    state.moved = List[Float32]()
+    comptime if DEVICE:
+        space_tree_release_device(state.tree)
+
+
+def _index_resident(state: TreeState) raises:
+    """(A GPU column.) The tree's rows in the caller's order and in the metric's space on the device, for the
+    brute-force routes (`space_tree_scan_knn_device`, `space_tree_scan_density_device`): put once, at the first
+    query that takes one, and kept beside the tree's device words."""
+    if space_tree_index_held_device(state.tree):
+        return
+    if state.space.on():
+        var held = _moved[True](state.space, state.data, state.tree.n, state.tree.d)
+        space_tree_index_device(state.tree, held)
+    else:
+        space_tree_index_device(state.tree, state.data)
+
+
+def _estimator_sums(state: TreeState, kde_metric: Int, h: Float32) -> Bool:
+    """Whether KernelDensity serves this tree's density sum, so that the exact sum is the estimator's own
+    (cluster/space_tree_cells.mojo KERNEL DENSITY): a metric it has with the tree's meaning (`tree_estimator_metric`),
+    rows it holds as given (no map from metric_params), weights and a bandwidth it admits (kde/impl/neighbors/
+    kernel_density.mojo `kde_fit_validate`: positive normal weights, h of at least 2 ** -63). A few compares, once
+    per call."""
+    return kde_metric >= 0 and not state.space.on() and state.weights_plain and h >= KDE_MIN_BANDWIDTH
 
 
 def tree_rows_of(address: Int, count: Int) -> List[Float32]:
@@ -315,8 +370,25 @@ def tree_query[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Call) raise
     var dist = List[Float32](length=max(nq * k, 1), fill=Float32(0.0))
     var ids = List[Int64](length=max(nq * k, 1), fill=Int64(0))
     var scan = _route(state, k)
+    # THE SCAN ROUTE under a metric of the k-NN search IS that search (cluster/space_tree_cells.mojo THE ROUTE): the
+    # neighbours' own brute-force kernels over the rows in the caller's order; a metric only pairwise_distances has
+    # is read by the walk's leaf loop (the root as one leaf)
+    var brute = scan and state.tree.metric < TREE_METRIC_PD
     var where = _asked[DEVICE]()
-    if nq > 0:
+    if nq > 0 and brute:
+        comptime if DEVICE:
+            _index_resident(state)
+            where = space_tree_scan_knn_device(state.tree, state.tree.metric, state.tree.p, q, nq, k, dist, ids)
+        else:
+            if state.space.on():
+                if len(state.moved) == 0:
+                    state.moved = _moved[DEVICE](state.space, state.data, state.tree.n, state.tree.d)
+                where = space_tree_scan_knn(state.moved, state.tree.n, state.tree.d, state.tree.metric, state.tree.p,
+                                            q, nq, k, dist, ids)
+            else:
+                where = space_tree_scan_knn(state.data, state.tree.n, state.tree.d, state.tree.metric, state.tree.p,
+                                            q, nq, k, dist, ids)
+    elif nq > 0:
         comptime if DEVICE:
             where = space_tree_knn_device(state.tree, scan, q, nq, k, dist, ids)
         else:
@@ -429,16 +501,30 @@ def tree_kernel_density[DEVICE: Bool](mut state: TreeState, kind: Int, call: _Ca
     var nq = call[].x.rows
     var answer = List[Float32](length=max(nq, 1), fill=Float32(0.0))
     var scan = _route(state, 1)
+    var atol = fit_option(call, 2)
+    var rtol = fit_option(call, 3)
+    var return_log = fit_option(call, 5) != 0.0
+    # THE EXACT SUM (cluster/space_tree_cells.mojo KERNEL DENSITY): with no tolerance, and on the scan route (which
+    # cuts nothing), the answer is KernelDensity's own sum in the estimator's order, wherever the estimator serves
+    # the request; with a tolerance on a tree that is walked, the walk's sum within that tolerance
+    var kde_metric = tree_estimator_metric(state.tree.form)
+    var exact = (scan or (atol == 0.0 and rtol == 0.0)) and _estimator_sums(state, kde_metric, h)
     var where = _asked[DEVICE]()
-    if nq > 0:
+    if nq > 0 and exact:
         comptime if DEVICE:
-            where = space_tree_density_device(state.tree, scan, q, nq, h, kernel, fit_option(call, 2),
-                                              fit_option(call, 3), fit_option(call, 5) != 0.0, answer)
+            _index_resident(state)
+            where = space_tree_scan_density_device(state.tree, state.weights, kde_metric, q, nq, h, kernel, return_log,
+                                                   answer)
         else:
-            where = space_tree_density(state.tree, scan, q, nq, h, kernel, fit_option(call, 2), fit_option(call, 3),
-                                       fit_option(call, 5) != 0.0, answer)
+            where = space_tree_scan_density(state.data, state.weights, state.tree.n, state.tree.d, kde_metric, q, nq,
+                                            h, kernel, return_log, answer)
+    elif nq > 0:
+        comptime if DEVICE:
+            where = space_tree_density_device(state.tree, scan, q, nq, h, kernel, atol, rtol, return_log, answer)
+        else:
+            where = space_tree_density(state.tree, scan, q, nq, h, kernel, atol, rtol, return_log, answer)
     state.forget()
-    _ran[DEVICE](state, kind, "kernel_density", where, scan)
+    _ran[DEVICE](state, kind, "kernel_density", where, scan or exact)
     state.density = answer^
     state.queries = nq
 

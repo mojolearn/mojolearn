@@ -25,6 +25,11 @@ BallTree its centre (the middle of the box: `tree_centre_value`) and its radius 
 centre to a row), and for the euclidean form the largest squared norm of its rows. No sum over a node's rows is taken,
 so no word depends on an order of addition.
 
+THE SCAN ROUTE AND THE EXACT DENSITY ARE THE BRUTE-FORCE ROUTES THEMSELVES (audit w748a; the cells' module note, THE
+ROUTE and KERNEL DENSITY): `space_tree_scan_knn` is the neighbours' own exact search (through its seam, as every
+family reaches it) and `space_tree_scan_density` KernelDensity's own score body, both over the rows in the caller's
+order. They hold no distance, no selection and no sum of their own.
+
 PARALLEL. The build runs level by level (a driver loop over the levels): the units of a level (a node's feature, a
 node's split, a ball's radius) are independent. The first levels hold few nodes, so their splits use few cores (one
 sort of the whole column at the root): serial by nature on the host, once per tree. Every query runs its rows on every
@@ -33,29 +38,35 @@ from std.builtin.sort import sort
 from std.memory import bitcast
 from checks.numerics import ftz, identical_exp64, identical_log, identical_mul64
 from cluster.space_tree_cells import (
-    TFP, TIP, TKP, TreeDims, TREE_FORM_L2, TREE_FORM_LP, TREE_FORM_SCAN, TREE_METRIC_PD, space_tree_boolean,
-    space_tree_form, tree_at_centre, tree_at_heavy, tree_at_high, tree_at_radius, tree_at_start, tree_at_stop,
-    tree_cell_of, tree_centre_value, tree_density, tree_hit_distance, tree_hit_row, tree_ints_len, tree_key_distance,
-    tree_knn_walk, tree_levels, tree_nodef_len, tree_radius_walk, tree_reach_cell, tree_twiddle,
+    TFP, TIP, TKP, TreeDims, TREE_FORM_L1, TREE_FORM_L2, TREE_FORM_LINF, TREE_FORM_LP, TREE_FORM_SCAN, TREE_METRIC_PD,
+    space_tree_boolean, space_tree_form, tree_at_centre, tree_at_heavy, tree_at_high, tree_at_radius, tree_at_start,
+    tree_at_stop, tree_bound, tree_cell_of, tree_centre_value, tree_density, tree_density_exact, tree_hit_distance,
+    tree_hit_row, tree_ints_len, tree_key_distance, tree_knn_walk, tree_levels, tree_nodef_len, tree_pairs_walk,
+    tree_radius_walk, tree_radius_walk_room, tree_reach_cell, tree_twiddle,
 )
 from core.host_parallel import host_parallelize
-from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from kde.impl.neighbors.kernel_density import log_kernel_norm
+from core.host_predict_threads import (
+    host_list_ptr, host_predict_chunk, host_predict_task_count, host_predict_task_count_work,
+)
+from kde.host.kde_oracle import oracle_score_samples_into
+from kde.impl.distance.distance_ops import (
+    DIST_L1 as KDE_METRIC_L1, DIST_L2_SQRT_UNEXPANDED as KDE_METRIC_L2, DIST_LINF as KDE_METRIC_LINF,
+)
+from kde.impl.neighbors.kernel_density import host_sum_weights, log_kernel_norm
 from neighbors.impl.distance.detail.distance_cells import (
     PD_DICE, PD_HAMMING, PD_HAVERSINE, PD_JACCARD, PD_ROGERSTANIMOTO, PD_RUSSELLRAO, PD_SOKALSNEATH,
 )
 from neighbors.impl.distance.detail.distance_ops import DIST_L2_SQRT_EXPANDED
-from neighbors.knn_host_predict import host_row_norm
+from neighbors.knn_host_predict import KNN_HOST_NORM_TPB, host_row_norm_fold
+from neighbors.seam_knn import seam_host_knn_search
 
 #: where a build or a query ran: the body that did the work answers its own word
 comptime TREE_RAN_HOST = 0
 comptime TREE_RAN_DEVICE = 1
 
-#: which radius a unit of the radius walk reads: the one given, one a unit (one a query), or one a block of `nq` units
-#: (two_point_correlation: unit u is query u % nq against radius u // nq)
+#: which radius a query of the radius walk reads: the one given, or one a query
 comptime TREE_R_ONE = 0
 comptime TREE_R_EACH = 1
-comptime TREE_R_BLOCK = 2
 
 comptime _LOW_HALF = UInt64(4294967295)
 
@@ -82,6 +93,10 @@ struct SpaceTree(Copyable, Movable, Defaultable):
     var weight_total: Float64
     # TREE_RAN_*: where the tree was built
     var built_on: Int
+    # a tree built on a device: the handle of its words there (cluster/space_tree_device.mojo, the registry of the
+    # trees' device words: the build's own buffers, read by every query); 0 for a tree built on the host. Whoever
+    # drops such a tree releases them (`space_tree_release_device`): the handle is a plain word, not an owner
+    var resident: Int
 
     def __init__(out self):
         self.ball = False
@@ -101,6 +116,7 @@ struct SpaceTree(Copyable, Movable, Defaultable):
         self.weighted = False
         self.weight_total = 0.0
         self.built_on = TREE_RAN_HOST
+        self.resident = 0
 
     def dims(self, scan: Bool) -> TreeDims:
         """The sizes the bodies read, for one call's route."""
@@ -301,12 +317,14 @@ def space_tree_build(var rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_s
 
     def _place(c: Int) {imm rows, imm ints, imm weights, mut placed, mut norms, mut logw, imm euclid, imm weighted,
                         imm n, imm d, imm chunk}:
+        # the norm's fold words, one list a task (audit w748a: a list a row before)
+        var red = List[Float32](length=KNN_HOST_NORM_TPB, fill=Float32(0.0))
         for r in range(c * chunk, min((c + 1) * chunk, n)):  # native data loop (this task's rows)
             var source = Int(ints[r]) * d
             for j in range(d):  # native data loop (one row's features)
                 placed[r * d + j] = rows[source + j]
             if euclid:
-                norms[r] = host_row_norm(placed, r, d)
+                norms[r] = host_row_norm_fold(placed, r, d, red)
             if weighted:
                 logw[r] = tree_log_weight(weights[Int(ints[r])])
 
@@ -350,8 +368,10 @@ def _knn_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int
 
     def _rows(c: Int) {imm dims, imm q, imm rows, imm norms, imm nodef, imm ints, imm queries, imm slots, mut dist,
                        mut ids, imm nq, imm k, imm d, imm euclid, imm chunk}:
+        # the norm's fold words, one list a task (audit w748a: a list a query before)
+        var red = List[Float32](length=KNN_HOST_NORM_TPB, fill=Float32(0.0))
         for i in range(c * chunk, min((c + 1) * chunk, nq)):  # native data loop (this task's queries)
-            var qn = host_row_norm(q, i, d) if euclid else Float32(0.0)
+            var qn = host_row_norm_fold(q, i, d, red) if euclid else Float32(0.0)
             tree_knn_walk[CELL](rows, norms, nodef, ints, queries, i, qn, dims, slots + i * k, k)
             for s in range(k):  # small-loop(k: one query's answer)
                 var key = slots.unsafe_load(i * k + s)
@@ -378,59 +398,103 @@ def space_tree_knn(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, k: Int, 
     return TREE_RAN_HOST
 
 
+def space_tree_scan_knn(index: List[Float32], n: Int, d: Int, metric: Int, p: Float32, q: List[Float32], nq: Int,
+                        k: Int, mut dist: List[Float32], mut ids: List[Int64]) raises -> Int:
+    """THE SCAN ROUTE OF THE k NEAREST under a metric of the k-NN search (audit w748a; cluster/space_tree_cells.mojo
+    THE ROUTE): the neighbours' own exact search, the whole of it (neighbors/seam_knn.mojo `seam_host_knn_search`:
+    its tiles, its selection, its order), over `index`, the tree's rows in the CALLER's order and in the metric's
+    space, so a tie goes to the lower row number as the walk gives it. No second scan body: the walk's answer is
+    this search's, bit for bit, and below the size at which a walk pays this search is what runs. Its uint32 row
+    numbers are widened into `ids` on the host's cores. `q` holds nq >= 1 rows, 1 <= k <= n. Answers TREE_RAN_HOST."""
+    var found = List[UInt32](length=nq * k, fill=UInt32(0))
+    seam_host_knn_search(index, n, q, nq, d, k, metric, True, dist, found, p)
+    var count = nq * k
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _widen(c: Int) {imm found, mut ids, imm count, imm chunk}:
+        for e in range(c * chunk, min((c + 1) * chunk, count)):  # native data loop (this task's row numbers)
+            ids[e] = Int64(found[e])
+
+    host_parallelize(_widen, tasks)
+    return TREE_RAN_HOST
+
+
 # ---------------------------------------------------------------- within a radius
 
 
 @always_inline
-def tree_unit_radius(r: TFP, mode: Int, unit: Int, nq: Int) -> Float32:
-    """The radius of a unit of the radius walk (TREE_R_*)."""
+def tree_unit_radius(r: TFP, mode: Int, unit: Int) -> Float32:
+    """The radius of query `unit` of the radius walk (TREE_R_*)."""
     if mode == TREE_R_ONE:
         return r.unsafe_load(0)
-    if mode == TREE_R_EACH:
-        return r.unsafe_load(unit)
-    return r.unsafe_load(unit // nq)
+    return r.unsafe_load(unit)
 
 
-def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, units: Int, r: List[Float32],
-                            mode: Int, fill: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int32],
-                            starts: List[Int32], mut hits: List[UInt64]):
+@always_inline
+def _radius_work(t: SpaceTree, scan: Bool, nq: Int) -> Int:
+    """The grain rule's estimate of a radius or pair-count call's work: a walk reads at least one leaf and usually a
+    few; never a bound."""
+    return nq * (t.n if scan else min(t.n, 8 * t.leaf_size)) * max(t.d, 1)
+
+
+def _radius_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, r: List[Float32], mode: Int,
+                            fill: Bool, want_distance: Bool, by_distance: Bool, chunk: Int, tasks: Int,
+                            mut counts: List[Int32], mut found: List[List[UInt64]]):
+    """The radius walk of every query on the host's cores, ONE walk a query (audit w748a: a count walk and a fill
+    walk a query before). Counting only (`fill` False): `counts[i]` the rows within query i's radius. Filling: task
+    c walks its queries (`chunk` of them, in order) into its own list `found[c]`, one sorted run after another, and
+    `counts[i]` is the length of query i's run. A task's list starts small and doubles; a query whose rows did not
+    fit is walked once more after the list grew (a handful of second walks a task, whatever the answer's size)."""
     var rows = tree_fp(t.rows)
     var nodef = tree_fp(t.nodef)
     var ints = tree_ip(t.ints)
     var queries = tree_fp(q)
     var radii = tree_fp(r)
-    var found = tree_kp(hits)
-    var work = units * (t.n if dims.scan else min(t.n, 8 * t.leaf_size)) * max(t.d, 1)
-    var tasks = max(host_predict_task_count_work(units, work), 1)
-    var chunk = host_predict_chunk(units, tasks)
 
-    def _units(c: Int) {imm dims, imm rows, imm nodef, imm ints, imm queries, imm radii, imm found, imm starts,
-                        mut counts, imm nq, imm units, imm mode, imm fill, imm want_distance, imm by_distance,
-                        imm chunk}:
-        for u in range(c * chunk, min((c + 1) * chunk, units)):  # native data loop (this task's units)
-            var at = Int(starts[u]) if fill else 0
-            var count = tree_radius_walk[CELL](rows, nodef, ints, queries, u % nq, dims,
-                                               tree_unit_radius(radii, mode, u, nq), fill, want_distance, by_distance,
-                                               found, at)
-            if not fill:
-                counts[u] = Int32(count)
+    def _queries(c: Int) {imm dims, imm rows, imm nodef, imm ints, imm queries, imm radii, mut counts, mut found,
+                          imm nq, imm mode, imm fill, imm want_distance, imm by_distance, imm chunk}:
+        var first = min(c * chunk, nq)
+        var last = min(first + chunk, nq)
+        if not fill:
+            var none = List[UInt64](length=1, fill=UInt64(0))
+            var unread = tree_kp(none)
+            for u in range(first, last):  # native data loop (this task's queries)
+                counts[u] = Int32(tree_radius_walk[CELL](rows, nodef, ints, queries, u, dims,
+                                                         tree_unit_radius(radii, mode, u), False, False, False,
+                                                         unread, 0))
+            _ = len(none)  # named after the walks that took its address
+            return
+        var keys = List[UInt64](length=max(16 * (last - first), 64), fill=UInt64(0))
+        var used = 0
+        var i = first
+        while i < last:  # native data loop (this task's queries; one whose rows did not fit is walked once more)
+            var room = len(keys) - used
+            var count = tree_radius_walk_room[CELL](rows, nodef, ints, queries, i, dims,
+                                                    tree_unit_radius(radii, mode, i), want_distance, by_distance,
+                                                    tree_kp(keys), used, room)
+            if count > room:
+                keys.resize(max(2 * len(keys), used + count), UInt64(0))
+                continue
+            counts[i] = Int32(count)
+            used += count
+            i += 1
+        swap(found[c], keys)
 
-    host_parallelize(_units, tasks)
-    _ = len(q) + len(r) + len(hits) + len(t.rows) + len(t.nodef) + len(t.ints)  # read through their addresses
+    host_parallelize(_queries, tasks)
+    _ = len(q) + len(r) + len(t.rows) + len(t.nodef) + len(t.ints)  # read through their addresses
 
 
-def _radius_pass(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, units: Int, r: List[Float32], mode: Int,
-                 fill: Bool, want_distance: Bool, by_distance: Bool, mut counts: List[Int32], starts: List[Int32],
-                 mut hits: List[UInt64]) raises:
-    """One pass of the radius walk over `units` units (unit u is query u % nq against the radius `mode` gives it).
-    Counting (`fill` False): `counts[u]` the rows within the radius. Filling: unit u's keys into
-    `hits[starts[u] ..)`, sorted (cluster/space_tree_cells.mojo `tree_radius_walk`)."""
+def _radius_pass(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32], mode: Int, fill: Bool,
+                 want_distance: Bool, by_distance: Bool, chunk: Int, tasks: Int, mut counts: List[Int32],
+                 mut found: List[List[UInt64]]) raises:
+    """`_radius_host` of the tree's metric (its compile-time CELL)."""
     var dims = t.dims(scan)
     var cell = tree_cell_of(t.metric)
     var ran = False
     comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
         if cell == CELL:
-            _radius_host[CELL](t, dims, q, nq, units, r, mode, fill, want_distance, by_distance, counts, starts, hits)
+            _radius_host[CELL](t, dims, q, nq, r, mode, fill, want_distance, by_distance, chunk, tasks, counts, found)
             ran = True
     if not ran:
         tree_no_cell(t.metric)
@@ -447,67 +511,132 @@ def space_tree_radius(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: Li
     """The rows within r of each of nq >= 1 queries (`r` one radius, or one a query: `mode` TREE_R_ONE /
     TREE_R_EACH). Without `want_rows`: `counts`, the nq row counts. With it the answer compressed by rows: `starts`
     (nq + 1), `ids` the row numbers query after query, ascending, or with `by_distance` by (distance, row number), and
-    with `want_distance` `dist` beside them. The radius search's form: a count pass, the running sum, a fill pass
-    into each query's own run. On the host's cores; answers TREE_RAN_HOST."""
-    var found = List[Int32](length=nq, fill=Int32(0))
-    var none = List[Int32]()
-    var unused = List[UInt64](length=1, fill=UInt64(0))
-    _radius_pass(t, scan, q, nq, nq, r, mode, False, False, False, found, none, unused)
+    with `want_distance` `dist` beside them. ONE walk a query (`_radius_host`): each task's runs, then the running sum
+    of the counts and the runs' words copied to their places; the same sorted runs the device column's count pass,
+    scan and fill pass write (one body). On the host's cores; answers TREE_RAN_HOST."""
+    var tasks = max(host_predict_task_count_work(nq, _radius_work(t, scan, nq)), 1)
+    var chunk = host_predict_chunk(nq, tasks)
+    var lengths = List[Int32](length=nq, fill=Int32(0))
+    var found = List[List[UInt64]]()
+    if want_rows:
+        for _ in range(tasks):  # small-loop(the tasks: at most the cores)
+            found.append(List[UInt64]())
+    _radius_pass(t, scan, q, nq, r, mode, want_rows, want_distance, by_distance, chunk, tasks, lengths, found)
     if not want_rows:
         counts = List[Int64](length=nq, fill=Int64(0))
         var wtasks = max(host_predict_task_count_work(nq, nq), 1)
         var wchunk = host_predict_chunk(nq, wtasks)
 
-        def _widen(c: Int) {imm found, mut counts, imm nq, imm wchunk}:
+        def _widen(c: Int) {imm lengths, mut counts, imm nq, imm wchunk}:
             for i in range(c * wchunk, min((c + 1) * wchunk, nq)):  # native data loop (this task's counts)
-                counts[i] = Int64(found[i])
+                counts[i] = Int64(lengths[i])
 
         host_parallelize(_widen, wtasks)
         return TREE_RAN_HOST
     starts = List[Int32](length=nq + 1, fill=Int32(0))
     var total = 0
     for i in range(nq):  # native data loop (the running sum of the row counts: the host column's scan)
-        total += Int(found[i])
+        total += Int(lengths[i])
         if total > 2147483647:
             tree_rows_refusal()
         starts[i + 1] = Int32(total)
-    var hits = List[UInt64](length=max(total, 1), fill=UInt64(0))
-    _radius_pass(t, scan, q, nq, nq, r, mode, True, want_distance, by_distance, found, starts, hits)
     ids = List[Int64](length=max(total, 1), fill=Int64(0))
     dist = List[Float32](length=max(total, 1) if want_distance else 1, fill=Float32(0.0))
-    var tasks = max(host_predict_task_count_work(total, total), 1)
-    var chunk = host_predict_chunk(total, tasks)
 
-    def _unpack(c: Int) {imm hits, mut ids, mut dist, imm total, imm chunk, imm want_distance, imm by_distance}:
-        for e in range(c * chunk, min((c + 1) * chunk, total)):  # native data loop (this task's rows of the answer)
-            ids[e] = tree_hit_row(hits[e], by_distance)
+    def _unpack(c: Int) {imm found, imm starts, mut ids, mut dist, imm nq, imm chunk, imm want_distance,
+                         imm by_distance}:
+        # task c's runs lie one after another from its first query's start
+        var base = Int(starts[min(c * chunk, nq)])
+        var count = Int(starts[min((c + 1) * chunk, nq)]) - base
+        ref run = found[c]
+        for e in range(count):  # native data loop (this task's rows of the answer)
+            ids[base + e] = tree_hit_row(run[e], by_distance)
             if want_distance:
-                dist[e] = tree_hit_distance(hits[e], by_distance)
+                dist[base + e] = tree_hit_distance(run[e], by_distance)
 
     host_parallelize(_unpack, tasks)
     return TREE_RAN_HOST
 
 
+def tree_radii_order(t: SpaceTree, r: List[Float32], mut bounds: List[Float32], mut rank: List[Int32]):
+    """The radii of a pair count as its one walk reads them (cluster/space_tree_cells.mojo `tree_pairs_walk`), for
+    either column: `bounds` the radii in the comparison distance's space, ASCENDING, a radius that holds no pair
+    (below zero, a NaN) as -1; `rank[j]` the place of the caller's radius j among them. The caller's few radii, once
+    per call: one multiply a radius (an IEEE product, the same word on every host) and a sort of their keys."""
+    var m = len(r)
+    var dims = t.dims(False)
+    var keys = List[UInt64](capacity=max(m, 1))
+    for j in range(m):  # small-loop(the caller's radii)
+        var bound = Float32(-1.0)
+        if r[j] >= Float32(0.0):
+            bound = tree_bound(dims, r[j])
+        keys.append((UInt64(tree_twiddle(bound)) << UInt64(32)) | UInt64(j))
+    sort(keys)
+    bounds = List[Float32](length=max(m, 1), fill=Float32(-1.0))
+    rank = List[Int32](length=max(m, 1), fill=Int32(0))
+    for s in range(m):  # small-loop(the caller's radii)
+        var j = Int(keys[s] & _LOW_HALF)
+        bounds[s] = tree_bound(dims, r[j]) if r[j] >= Float32(0.0) else Float32(-1.0)
+        rank[j] = Int32(s)
+
+
+def _pairs_host[CELL: Int](t: SpaceTree, dims: TreeDims, q: List[Float32], nq: Int, bounds: List[Float32], m: Int,
+                           mut firsts: List[Int32]):
+    """`tree_pairs_walk` of every query on the host's cores: query i's m words at `firsts[s * nq + i]`."""
+    var rows = tree_fp(t.rows)
+    var nodef = tree_fp(t.nodef)
+    var ints = tree_ip(t.ints)
+    var queries = tree_fp(q)
+    var limits = tree_fp(bounds)
+    var words = tree_ip(firsts)
+    var tasks = max(host_predict_task_count_work(nq, _radius_work(t, dims.scan, nq)), 1)
+    var chunk = host_predict_chunk(nq, tasks)
+
+    def _queries(c: Int) {imm dims, imm rows, imm nodef, imm ints, imm queries, imm limits, imm words, imm nq, imm m,
+                          imm chunk}:
+        for i in range(c * chunk, min((c + 1) * chunk, nq)):  # native data loop (this task's queries)
+            tree_pairs_walk[CELL](rows, nodef, ints, queries, i, dims, limits, m, words, i, nq)
+
+    host_parallelize(_queries, tasks)
+    _ = len(q) + len(bounds) + len(firsts) + len(t.rows) + len(t.nodef) + len(t.ints)  # read through their addresses
+
+
 def space_tree_pairs(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, r: List[Float32],
                      mut totals: List[Int64]) raises -> Int:
     """For each radius of `r` the number of (query, row) pairs at a distance of at most it, in `r`'s order, into
-    `totals`: one count walk a (query, radius), each radius' counts summed (exact integers). A radius below zero, or
-    a NaN, holds no pair. On the host's cores; answers TREE_RAN_HOST."""
+    `totals`: ONE walk a query for all the radii (audit w748a: a walk a (query, radius) before), each row counted
+    at the first radius that holds it, then the sums over the queries and over the radii up to each (exact
+    integers). A radius below zero, or a NaN, holds no pair. On the host's cores; answers TREE_RAN_HOST."""
     var m = len(r)
-    var units = m * nq
-    var counts = List[Int32](length=max(units, 1), fill=Int32(0))
-    var none = List[Int32]()
-    var unused = List[UInt64](length=1, fill=UInt64(0))
-    _radius_pass(t, scan, q, nq, units, r, TREE_R_BLOCK, False, False, False, counts, none, unused)
-    totals = List[Int64](length=max(m, 1), fill=Int64(0))
+    var bounds = List[Float32]()
+    var rank = List[Int32]()
+    tree_radii_order(t, r, bounds, rank)
+    var firsts = List[Int32](length=max(m * nq, 1), fill=Int32(0))
+    var dims = t.dims(scan)
+    var cell = tree_cell_of(t.metric)
+    var ran = False
+    comptime for CELL in [0, 112, 113, 114, 115, 116, 117, 119]:
+        if cell == CELL:
+            _pairs_host[CELL](t, dims, q, nq, bounds, m, firsts)
+            ran = True
+    if not ran:
+        tree_no_cell(t.metric)
+    var sums = List[Int64](length=max(m, 1), fill=Int64(0))
 
-    def _block(j: Int) {imm counts, mut totals, imm nq}:
+    def _block(s: Int) {imm firsts, mut sums, imm nq}:
         var total = Int64(0)
-        for i in range(nq):  # native data loop (one radius' counts)
-            total += Int64(counts[j * nq + i])
-        totals[j] = total
+        for i in range(nq):  # native data loop (one radius' words)
+            total += Int64(firsts[s * nq + i])
+        sums[s] = total
 
-    host_parallelize(_block, m, units)
+    host_parallelize(_block, m, m * nq)
+    totals = List[Int64](length=max(m, 1), fill=Int64(0))
+    var running = Int64(0)
+    for s in range(m):  # small-loop(the caller's radii: the rows within each are those first held up to it)
+        running += sums[s]
+        sums[s] = running
+    for j in range(m):  # small-loop(the caller's radii, in the order given)
+        totals[j] = sums[Int(rank[j])]
     return TREE_RAN_HOST
 
 
@@ -562,4 +691,53 @@ def space_tree_density(t: SpaceTree, scan: Bool, q: List[Float32], nq: Int, h: F
             ran = True
     if not ran:
         tree_no_cell(t.metric)
+    return TREE_RAN_HOST
+
+
+def tree_estimator_metric(form: Int) -> Int:
+    """KernelDensity's metric code of a tree's form, or -1 where the estimator has none with the tree's meaning
+    (its minkowski runs at p = 2 only; the other metrics it does not serve)."""
+    if form == TREE_FORM_L2:
+        return KDE_METRIC_L2
+    if form == TREE_FORM_L1:
+        return KDE_METRIC_L1
+    if form == TREE_FORM_LINF:
+        return KDE_METRIC_LINF
+    return -1
+
+
+def tree_weight_total(weights: List[Float32], n: Int) -> Float32:
+    """The weights' total (the rows' number without weights) in KernelDensity's own words (kde/impl/neighbors/
+    kernel_density.mojo `host_sum_weights`: the serial float32 sum the estimator's score divides by). One pass over
+    the caller's weights, once per exact-density call, for either column."""
+    return host_sum_weights(weights) if len(weights) > 0 else Float32(n)
+
+
+def tree_log_total(weights: List[Float32], n: Int) -> Float32:
+    """The logarithm of `tree_weight_total`, as the estimator takes it (`identical_log`, flushed): what
+    `tree_density_exact` adds back."""
+    return ftz(identical_log(tree_weight_total(weights, n)))
+
+
+def space_tree_scan_density(data: List[Float32], weights: List[Float32], n: Int, d: Int, kde_metric: Int,
+                            q: List[Float32], nq: Int, h: Float32, kernel: Int, return_log: Bool,
+                            mut dst: List[Float32]) raises -> Int:
+    """THE EXACT KERNEL DENSITY (audit w748a; cluster/space_tree_cells.mojo KERNEL DENSITY): KernelDensity's score
+    body over `data`, the tree's rows in the CALLER's order, with the caller's `weights` (empty: none), in the
+    estimator's order of addition (kde/host/kde_oracle.mojo `oracle_score_samples_into`, the host column of
+    KernelDensity.score_samples), then `tree_density_exact` on the host's cores. `kde_metric` is
+    `tree_estimator_metric`'s code (not -1); the caller checked what the estimator admits. `q` holds nq >= 1 rows.
+    Answers TREE_RAN_HOST."""
+    var log_total = tree_log_total(weights, n)
+    oracle_score_samples_into(host_list_ptr(data), host_list_ptr(q), weights, len(weights) > 0, n, nq, d, h, kernel,
+                              kde_metric, host_list_ptr(dst), host_predict_task_count(nq))
+    var tasks = max(host_predict_task_count_work(nq, nq), 1)
+    var chunk = host_predict_chunk(nq, tasks)
+
+    def _finish(c: Int) {mut dst, imm nq, imm chunk, imm log_total, imm return_log}:
+        for i in range(c * chunk, min((c + 1) * chunk, nq)):  # native data loop (this task's queries)
+            dst[i] = tree_density_exact(dst[i], log_total, return_log)
+
+    host_parallelize(_finish, tasks)
+    _ = len(data) + len(q)  # read through their addresses
     return TREE_RAN_HOST
