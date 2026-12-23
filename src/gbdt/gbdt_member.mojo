@@ -531,7 +531,7 @@ struct GbdtMemberSlot(Copyable, Movable, Defaultable):
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
 # GbdtMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
 # FREE's `_clear` still runs first, then the state's lists are freed after the store's unlock).
-comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 13,"Gbdt", _CHUNK, _INDEX_SPAN]
+comptime _STORE = MemberStore[GbdtMemberSlot, _STORE_NAME, 13, "Gbdt", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[GbdtMemberSlot, MutUntrackedOrigin]
 
 

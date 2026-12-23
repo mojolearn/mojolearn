@@ -58,6 +58,7 @@ from gbdt.targets.pointwise_bodies import (
     BODY_OBJ_LOGLOSS,
     BODY_OBJ_MAE,
     BODY_OBJ_MAPE,
+    BODY_OBJ_POISSON,
     BODY_OBJ_QUANTILE,
     BODY_OBJ_RMSE,
 )
@@ -76,6 +77,15 @@ comptime QUANTILE_CONST_DELTA = 1e-6
 #: scikit-learn's clip of a class's share (sklearn/ensemble/_gb.py `_init_raw_predictions`, _loss/loss.py
 #: HalfMultinomialLoss `fit_intercept_only`): float64's epsilon
 comptime CLASS_SHARE_EPS = 2.220446049250313e-16
+
+
+def poisson_start_of_mean(mean: Float32) raises -> Float64:
+    """The Poisson loss's starting score (lane w707b): the log of the weighted mean target, scikit-learn's baseline of
+    HistGradientBoostingRegressor(loss='poisson') (_loss/loss.py `fit_intercept_only` under the log link). One body for
+    the host and the device mean. CatBoost's list has no Poisson."""
+    if not (mean > Float32(0.0)):
+        raise Error("boost_from_average with loss Poisson needs a positive weighted mean target, got " + String(mean))
+    return portable_log64(Float64(mean))
 
 
 def class_starts_of_sums(sums: List[Float64]) raises -> List[Float64]:
@@ -156,6 +166,10 @@ def calc_one_dimensional_optimum_const_approx(
     """
     if objective == BODY_OBJ_RMSE:
         return Float64(
+            calculate_weighted_target_average(target, weights, has_weights)
+        )
+    if objective == BODY_OBJ_POISSON:
+        return poisson_start_of_mean(
             calculate_weighted_target_average(target, weights, has_weights)
         )
     if objective == BODY_OBJ_LOGLOSS or objective == BODY_OBJ_CROSSENTROPY:

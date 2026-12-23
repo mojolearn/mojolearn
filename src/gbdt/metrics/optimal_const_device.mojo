@@ -62,12 +62,13 @@ from gbdt.metrics.sample_quantile import (
     SQ_LINEAR_SEARCH_MAX,
     scale_l2_by_weights,
 )
-from gbdt.metrics.optimal_const_for_loss import QUANTILE_CONST_DELTA, class_starts_of_sums
+from gbdt.metrics.optimal_const_for_loss import QUANTILE_CONST_DELTA, class_starts_of_sums, poisson_start_of_mean
 from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
     OBJECTIVE_LOGLOSS,
     OBJECTIVE_MAE,
     OBJECTIVE_MAPE,
+    OBJECTIVE_POISSON,
     OBJECTIVE_QUANTILE,
     OBJECTIVE_RMSE,
 )
@@ -561,6 +562,7 @@ def optimum_const_approx_device(
         objective != OBJECTIVE_RMSE and objective != OBJECTIVE_LOGLOSS
         and objective != OBJECTIVE_CROSSENTROPY and objective != OBJECTIVE_QUANTILE
         and objective != OBJECTIVE_MAE and objective != OBJECTIVE_MAPE
+        and objective != OBJECTIVE_POISSON
     ):
         raise Error(
             "boost_from_average is not implemented for this loss yet: RMSE,"
@@ -573,7 +575,7 @@ def optimum_const_approx_device(
     var w = rebind[_F32P](weights.unsafe_ptr())
     if (
         objective == OBJECTIVE_RMSE or objective == OBJECTIVE_LOGLOSS
-        or objective == OBJECTIVE_CROSSENTROPY
+        or objective == OBJECTIVE_CROSSENTROPY or objective == OBJECTIVE_POISSON
     ):
         # `calculate_weighted_target_average`
         if has_weights:
@@ -587,6 +589,8 @@ def optimum_const_approx_device(
         var avg = Float64(Float32(st[S_TSUM] / summary_weight))
         if objective == OBJECTIVE_RMSE:
             return avg
+        if objective == OBJECTIVE_POISSON:
+            return poisson_start_of_mean(Float32(avg))
         if avg <= 0.0 or avg >= 1.0:
             raise Error(
                 "boost_from_average: the weighted mean target is "

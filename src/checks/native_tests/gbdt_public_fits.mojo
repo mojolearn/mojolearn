@@ -1744,9 +1744,9 @@ def host_nonsym_rest[I: GbdtImage](part: Int) raises:
         var mch = _ns_opts("Poisson", "Depthwise", "NewtonL2")
         mch.min_child_hessian = 1.0
         _ns_refused[I](mch, reg, "min_child_hessian supports RMSE, Logloss, CrossEntropy", "Depthwise Poisson min_child_hessian")
-        var pb = _ns_opts("Poisson", "Lossguide", "NewtonL2")
+        var pb = _ns_opts("LogLinQuantile", "Lossguide", "L2")
         pb.boost_from_average = 1
-        _ns_refused[I](pb, reg, "You can use boost_from_average only", "Lossguide Poisson boost_from_average")
+        _ns_refused[I](pb, reg, "You can use boost_from_average only", "Lossguide LogLinQuantile boost_from_average")
         var pws = _ns_opts("Logloss", "Depthwise", "Cosine")
         pws.pointwise = True
         _ns_refused[I](pws, cls, "an OBLIVIOUS searcher", "the pointwise searcher on Depthwise")
@@ -1995,7 +1995,7 @@ def host_pointwise_rest[I: GbdtImage](part: Int) raises:
     CrossEntropy, a Median border grid, an eval set under IncToDec and
     under no detector, a one-hot column, a CTR column and `max_depth` 0.
     Then the device's refusals in its words: Depthwise and
-    `boost_from_average=True` on Poisson."""
+    `boost_from_average=True` on LogLinQuantile."""
     var clf = _e3()
     var reg = _fixed("e3-x.f32", 600, 6, "e3-yr.f32")
     # the one-output losses on the pointwise searcher; the 0/1 target serves
@@ -2120,8 +2120,8 @@ def host_pointwise_rest[I: GbdtImage](part: Int) raises:
         _pw_refused[I](dw, reg, "OBLIVIOUS searcher", "pointwise Depthwise")
         # (lane gbdt-pw-multiclass: MultiClass on this searcher trains; its
         # unit is host_pointwise_multiclass)
-        var pb = _pw_opts("Poisson", "Cosine", "No")
-        _pw_refused[I](pb, clf, "You can use boost_from_average only", "pointwise Poisson boost_from_average")
+        var pb = _pw_opts("LogLinQuantile", "Cosine", "No")
+        _pw_refused[I](pb, clf, "You can use boost_from_average only", "pointwise LogLinQuantile boost_from_average")
 
 
 def _sym_opts(loss: String, score: String) -> GbdtOpts:
@@ -2335,9 +2335,9 @@ def host_symmetric_rest[I: GbdtImage](part: Int) raises:
         _sym_refused[I](mvs, clf, "bootstrap_type='MVS' is not implemented", "symmetric MVS")
         var mcn = _sym_opts("MultiClass", "NewtonCosine")
         _sym_refused[I](mcn, mc_in, "doesn't support second derivatives", "MultiClass NewtonCosine")
-        var pb = _sym_opts("Poisson", "Cosine")
+        var pb = _sym_opts("LogLinQuantile", "Cosine")
         pb.boost_from_average = 1
-        _sym_refused[I](pb, reg, "You can use boost_from_average only", "symmetric Poisson boost_from_average")
+        _sym_refused[I](pb, reg, "You can use boost_from_average only", "symmetric LogLinQuantile boost_from_average")
         var opb = _ordered_opts("Poisson")
         opb.boost_from_average = 1
         _sym_refused[I](opb, reg, "You can use boost_from_average only", "Ordered Poisson boost_from_average")

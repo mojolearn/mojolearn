@@ -337,6 +337,7 @@ from gbdt.targets.kernel.pointwise_targets import (
     OBJECTIVE_CROSSENTROPY,
     OBJECTIVE_LOGLOSS,
     OBJECTIVE_MULTICLASS,
+    OBJECTIVE_POISSON,
     OBJECTIVE_MULTICLASS_OVA,
     OBJECTIVE_MULTIRMSE,
     OBJECTIVE_PAIR_LOGIT,
@@ -2902,15 +2903,19 @@ def train(
             or objective == OBJECTIVE_QUANTILE
             or objective == OBJECTIVE_MAE
             or objective == OBJECTIVE_MAPE
-            or (objective == OBJECTIVE_MULTICLASS and boosting_type != "Ordered")
+            or (
+                (objective == OBJECTIVE_MULTICLASS or objective == OBJECTIVE_POISSON)
+                and boosting_type != "Ordered"
+            )
         ):
             # their CB_ENSURE's list (`catboost_options.cpp:705-709`), the
-            # losses of it this implementation trains, and MultiClass (lane
-            # w707b: the log of each class's share, scikit-learn's start)
+            # losses of it this implementation trains, and (lane w707b) in
+            # Plain boosting MultiClass and Poisson: scikit-learn's starts,
+            # the log of each class's share and of the mean target
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE, MultiClass."
+                " MAPE, and MultiClass and Poisson in Plain boosting."
             )
         bfa = True
     elif boost_from_average == 0:

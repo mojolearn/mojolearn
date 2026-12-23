@@ -610,12 +610,13 @@ def _gbdt_fit_pointwise_arm(
         objective == GBDT_OBJ_RMSE or objective == GBDT_OBJ_LOGLOSS
         or objective == GBDT_OBJ_CROSSENTROPY or objective == GBDT_OBJ_QUANTILE
         or objective == GBDT_OBJ_MAE or objective == GBDT_OBJ_MAPE
+        or objective == GBDT_OBJ_POISSON  # lane w707b: the log of the mean
     )
     if boost_from_average == 1 and not bfa_listed:
         raise Error(
             "You can use boost_from_average only for these loss"
             " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-            " MAPE, MultiClass."
+            " MAPE, and MultiClass and Poisson in Plain boosting."
         )
     var bfa = boost_from_average == 1 or (
         boost_from_average == -1 and (
@@ -908,7 +909,7 @@ def _gbdt_fit_ordered_arm(
         raise Error(
             "You can use boost_from_average only for these loss"
             " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-            " MAPE, MultiClass."
+            " MAPE, and MultiClass and Poisson in Plain boosting."
         )
     # lane gbdt-cpu-rest-4-tail (2026-11-23): `train`'s limits in its
     # words (`check_tree_limits`; Ordered is SymmetricTree), the depth range
@@ -1156,9 +1157,12 @@ def _starting_approx(
                 QUANTILE_CONST_DELTA,
             )
         )
-    if boost_from_average == 1 and (pw_objective == -1 or pw_objective == GBDT_OBJ_CROSSENTROPY):
+    if boost_from_average == 1 and (
+        pw_objective == -1 or pw_objective == GBDT_OBJ_CROSSENTROPY
+        or pw_objective == GBDT_OBJ_POISSON
+    ):
         return calc_one_dimensional_optimum_const_approx(
-            GBDT_OBJ_LOGLOSS if pw_objective == -1 else GBDT_OBJ_CROSSENTROPY,
+            GBDT_OBJ_LOGLOSS if pw_objective == -1 else pw_objective,
             y, row_weights, len(row_weights) > 0,
         )
     return 0.0
@@ -1858,11 +1862,12 @@ def gbdt_fit_native_run(params: GbdtFitArgs) raises -> GbdtFitOutcome:
             is_rmse or quantile_family or loss == String("Logloss")
             or pw_objective == GBDT_OBJ_CROSSENTROPY
             or loss == String("MultiClass")  # lane w707b: the classes' shares
+            or pw_objective == GBDT_OBJ_POISSON  # and the log of the mean
         ):
             raise Error(
                 "You can use boost_from_average only for these loss"
                 " functions now: RMSE, Logloss, CrossEntropy, Quantile, MAE,"
-                " MAPE, MultiClass."
+                " MAPE, and MultiClass and Poisson in Plain boosting."
             )
     # lane gbdt-cpu-rest (2026-11-23): the non-symmetric driver samples
     # each tree's features for every loss and both policies
