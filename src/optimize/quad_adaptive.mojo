@@ -12,19 +12,26 @@ NESTED INTEGRALS. The integral over x0 is a function of x1, x2, ..: a round of t
 all its nodes at once, so all of those inner integrations run side by side, their rounds shared, each with its own
 intervals and stopping test (scipy runs them one after another: the same intervals, the same answers).
 
-THE NOISE OF THE VALUES (optimize/quadpack.mojo) bounds every tolerance: quad and quad_vec stop at 100 eps (1.2e-5) and
-cubature at 10 eps (1.2e-6) of the integral of |f|, eps that of float32."""
+THE NOISE OF THE VALUES (optimize/quadpack.mojo): quad and quad_vec stop at an error of 100 eps (1.2e-5) and cubature at
+one of 10 eps (1.2e-6) times the integral of |f|, eps that of float32, whatever was asked for. A finer tolerance is
+then answered as not met: quad's code 2, quad_vec's status 2, cubature's 'not_converged'.
+
+THE HOST READS of a round: one a rule it uses (two at most: SUM_WORDS words an interval and output), whatever the
+number of its intervals; the error sums are the driver's."""
+from std.math import floor
 from core.d64_words import dcanon, dsqrt64, dv, dw
 from core.host_parallel import host_parallelize
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_rules import QuadRule, genz_malik_rule, gk_half, gk_rule, trapezoid_rule
-from optimize.quad_weights import CC_NODES, GK_NODES, WEIGHT_NONE, QuadWeight, cc_nodes, gk_nodes, quad_weight_words
+from optimize.quad_weights import (
+    CC_NODES, GK_NODES, WAVE_NODES, WEIGHT_CAUCHY, QuadWeight, WaveMoments, cc_nodes, gk_nodes, quad_weight_words,
+)
 from optimize.quad_words import (
     CELL_DIM, QC_AT, QC_LEGENDRE, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES, QR_TABLE, QT_BOTH, QT_DOWN,
     QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
 )
 from optimize.quadpack import (
-    QP_EPS, QP_FLOOR, QP_HUGE, QP_TINY, QagState, QawState, QuadPart, qp_difference_part, qp_gk_part, qp_mul,
+    QP_EPS, QP_FLOOR, QP_HUGE, QP_TINY, QagState, QawState, QawfState, QuadPart, qp_difference_part, qp_gk_part, qp_mul,
 )
 from randstreams.qmc import QmcTable
 
@@ -144,55 +151,205 @@ def quad_program_at[C: QuadColumn](mut c: C, end: Int, program: QuadProgram, var
     return c.take(out_at, count * program.outputs)
 
 
-def gk_parts(sums: List[UInt64], half: List[Float64], which: List[Int], mut parts: List[QuadPart]):
-    """The Gauss-Kronrod answers of the intervals `which` of a round, at their places in it."""
+def gk_parts(sums: List[UInt64], half: List[Float64], which: List[Int], owner: List[Int], m: Int,
+             mut parts: List[QuadPart]):
+    """The Gauss-Kronrod answers of the intervals `which` of a round, at their places in it. `sums` holds m answers of
+    the program an interval; with two, integration t is of answer t."""
     for k in range(len(half)):  # driver-loop: over a round's intervals
-        var at = SUM_WORDS * k
+        var at = SUM_WORDS * (k * m + owner[which[k]] % m)
         parts[which[k]] = qp_gk_part(dv(sums[at]), dv(sums[at + 1]), dv(sums[at + 2]), dv(sums[at + 3]), half[k])
 
 
 # ---------------------------------------------------------------- quad with a weight
 
 
-def quad_weighted[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt64], weight: QuadWeight,
-                                 eps_abs: Float64, eps_rel: Float64, limit: Int, mut neval: Int) raises -> QawState:
-    """scipy's `quad` with weight 'cauchy' or 'alg*' over [weight.a, weight.b]."""
-    var end = 0
-    var cc = put_rule(c, end, QuadRule(QR_CELL, CC_NODES, CC_NODES, 1, cc_nodes()))
-    var gk = put_rule(c, end, QuadRule(QR_CELL, GK_NODES, GK_NODES, 1, gk_nodes()))
-    var cauchy = weight.kind == 5
-    var state = QawState(weight.a, weight.b, cauchy, weight.p, eps_abs, eps_rel, limit)
-    while not state.done:  # driver-loop: over the rounds
-        var count = len(state.asked) // 2
-        var parts = List[QuadPart](length=count, fill=QuadPart(0.0, 0.0, 0.0, 0.0))
+struct WeightedRounds(Movable):
+    """What the rounds of a weighted integral share: the program and its args, the weight, the two rules among the
+    column's words, and the evaluations made for each of the program's answers (two of a complex integrand). Every
+    integration of a call that is not done has its intervals in each round. `mirrored`: the program is read at -x."""
+
+    var program: QuadProgram
+    var args: List[UInt64]
+    var weight: QuadWeight
+    var mirrored: Bool
+    var waves: WaveMoments
+    var cc: RulePlace
+    var gk: RulePlace
+    var end: Int
+    var neval: List[Int]
+    # the round
+    var ask: List[Float64]
+    var owner: List[Int]
+    var first: List[Int]
+
+    def __init__(out self, program: QuadProgram, var args: List[UInt64], weight: QuadWeight, mirrored: Bool):
+        self.program = program
+        self.args = args^
+        self.weight = weight
+        self.mirrored = mirrored
+        self.waves = WaveMoments(List[Float64]())
+        self.cc = RulePlace(QR_CELL, CC_NODES, CC_NODES, 1, 0)
+        self.gk = RulePlace(QR_CELL, GK_NODES, GK_NODES, 1, 0)
+        self.end = 0
+        self.neval = List[Int](length=program.outputs, fill=0)
+        self.ask = List[Float64]()
+        self.owner = List[Int]()
+        self.first = List[Int]()
+
+    def open[C: QuadColumn](mut self, mut c: C) raises:
+        """The rules into the column's words; an oscillation's moments need one more rule, read back once."""
+        if self.weight.wave():
+            legendre_rule(c, WAVE_NODES)
+            var words = c.take(0, 2 * WAVE_NODES)
+            for k in range(len(words)):  # small-loop(the rule's 128 numbers)
+                self.waves.nodes.append(dv(words[k]))
+        var end = 0
+        self.cc = put_rule(c, end, QuadRule(QR_CELL, CC_NODES, CC_NODES, 1, cc_nodes()))
+        self.gk = put_rule(c, end, QuadRule(QR_CELL, GK_NODES, GK_NODES, 1, gk_nodes()))
+        self.end = end
+
+    def clear(mut self):
+        self.ask.clear()
+        self.owner.clear()
+        self.first.clear()
+
+    def gather(mut self, asked: List[Float64], t: Int):
+        """The intervals integration t asks for (none: it is done)."""
+        self.first.append(len(self.owner))
+        for k in range(len(asked) // 2):  # small-loop(its one or two intervals)
+            self.ask.append(asked[2 * k])
+            self.ask.append(asked[2 * k + 1])
+            self.owner.append(t)
+
+    def parts[C: QuadColumn](mut self, mut c: C, output: List[Int], mut measures: List[Float64]) raises -> List[QuadPart]:
+        """The answers of the round's intervals, `output` the program's answer each integration is of; in `measures` the
+        integral of |f| over each (an oscillation's: the mean of |f| by the rule's |weights|, times the length)."""
+        var count = len(self.owner)
+        var m = self.program.outputs
+        var found = List[QuadPart](length=count, fill=QuadPart(0.0, 0.0, 0.0, 0.0))
+        measures = List[Float64](length=count, fill=0.0)
         for turn in range(2):  # small-loop(the two rules)
-            var rule = cc if turn == 0 else gk
+            var rule = self.cc if turn == 0 else self.gk
             var cells = List[UInt64]()
             var weights = List[UInt64]()
             var which = List[Int]()
             var half = List[Float64]()
-            for k in range(count):  # small-loop(a round's one or two intervals)
-                var lo = state.asked[2 * k]
-                var hi = state.asked[2 * k + 1]
-                if weight.nodes(lo, hi) != rule.n:
+            for k in range(count):  # driver-loop: over a round's intervals
+                var lo = self.ask[2 * k]
+                var hi = self.ask[2 * k + 1]
+                if self.weight.nodes(lo, hi) != rule.n:
                     continue
                 which.append(k)
-                half.append(qp_mul(0.5, hi - lo))
-                cell_words(cells, qp_mul(0.5, lo + hi), half[len(half) - 1], 0.0, QT_NONE)
-                cells.extend(Span(args))
-                weights.extend(quad_weight_words(weight, lo, hi))
+                var h = qp_mul(0.5, hi - lo)
+                var centre = qp_mul(0.5, lo + hi)
+                half.append(h)
+                if self.mirrored:
+                    cell_words(cells, -centre, -h, 0.0, QT_NONE)
+                else:
+                    cell_words(cells, centre, h, 0.0, QT_NONE)
+                cells.extend(Span(self.args))
+                weights.extend(quad_weight_words(self.weight, lo, hi, self.waves))
+                self.neval[output[self.owner[k]]] += rule.n
             if len(which) == 0:
                 continue
-            neval += len(which) * rule.n
-            var s = quad_cells_sums(c, end, rule, program, len(args), cells^, weights^)
-            for k in range(len(which)):  # small-loop(a round's one or two intervals)
-                var at = SUM_WORDS * k
+            if turn == 0 and self.weight.wave():
+                for i in range(len(which)):  # driver-loop: over a round's intervals
+                    var sum = Float64(0.0)
+                    for j in range(rule.n):  # small-loop(the 25 weights)
+                        sum += abs(dv(weights[(3 * i + 1) * rule.n + j]))
+                    measures[which[i]] = qp_mul(2.0, half[i]) / sum
+            var s = quad_cells_sums(c, self.end, rule, self.program, len(self.args), cells^, weights^)
+            for i in range(len(which)):  # driver-loop: over a round's intervals
+                var k = which[i]
+                var at = SUM_WORDS * (i * m + output[self.owner[k]])
                 if turn == 0:
-                    parts[which[k]] = qp_difference_part(dv(s[at]), dv(s[at + 1]), dv(s[at + 2]))
+                    found[k] = qp_difference_part(dv(s[at]), dv(s[at + 1]), dv(s[at + 2]))
+                    measures[k] = qp_mul(measures[k], found[k].size)
                 else:
-                    parts[which[k]] = qp_gk_part(dv(s[at]), dv(s[at + 1]), dv(s[at + 2]), dv(s[at + 3]), half[k])
-        state.take(parts, 0)
-    return state^
+                    found[k] = qp_gk_part(dv(s[at]), dv(s[at + 1]), dv(s[at + 2]), dv(s[at + 3]), half[i])
+                    measures[k] = found[k].size
+        return found^
+
+
+def quad_weighted[C: QuadColumn](mut c: C, mut rounds: WeightedRounds, eps_abs: Float64, eps_rel: Float64,
+                                 limit: Int) raises -> List[QawState]:
+    """scipy's `quad` with weight 'cauchy' or 'alg*' over [weight.a, weight.b], one integration an answer of the
+    program."""
+    var w = rounds.weight
+    var states = List[QawState]()
+    var output = List[Int]()
+    for e in range(rounds.program.outputs):  # small-loop(the program's one or two answers)
+        states.append(QawState(w.a, w.b, w.kind == WEIGHT_CAUCHY, w.p, eps_abs, eps_rel, limit))
+        output.append(e)
+    var measures = List[Float64]()
+    while True:  # driver-loop: over the rounds
+        rounds.clear()
+        for t in range(len(states)):  # small-loop(the integrations)
+            rounds.gather(states[t].asked, t)
+        if len(rounds.owner) == 0:
+            return states^
+        var parts = rounds.parts(c, output, measures)
+        for t in range(len(states)):  # small-loop(the integrations)
+            if not states[t].done:
+                states[t].take(parts, rounds.first[t])
+
+
+def quad_waves[C: QuadColumn](mut c: C, mut rounds: WeightedRounds, mut states: List[QagState],
+                              output: List[Int]) raises:
+    """Integrations of f times the oscillation, side by side until all are done; `output`: the program's answer each is
+    of."""
+    var measures = List[Float64]()
+    while True:  # driver-loop: over the rounds
+        rounds.clear()
+        for t in range(len(states)):  # driver-loop: over the integrations
+            rounds.gather(states[t].asked, t)
+        if len(rounds.owner) == 0:
+            return
+        var parts = rounds.parts(c, output, measures)
+        for t in range(len(states)):  # driver-loop: over the integrations
+            if states[t].done:
+                continue
+            if not states[t].started:
+                states[t].measure = measures[rounds.first[t]]
+            states[t].take(parts, rounds.first[t])
+
+
+#: The cycles integrated side by side: the first three are always needed, a later group is of four.
+comptime _FIRST_CYCLES = 3
+comptime _CYCLES = 4
+
+
+def quad_fourier[C: QuadColumn](mut c: C, mut rounds: WeightedRounds, eps_abs: Float64, limit: Int,
+                                limlst: Int) raises -> List[QawfState]:
+    """scipy's `quad` with weight 'cos' or 'sin' from weight.a to infinity, one sum of cycles an answer of the program.
+    A cycle integrated beside the last one needed is left out of the answer; its evaluations are counted."""
+    var omega = rounds.weight.p
+    var cycle = qp_mul(2.0 * floor(omega) + 1.0, 3.141592653589793) / omega
+    var sums = List[QawfState]()
+    for _ in range(rounds.program.outputs):  # small-loop(the program's one or two answers)
+        sums.append(QawfState(eps_abs, limlst))
+    var made = 0
+    var group = _FIRST_CYCLES
+    while made < limlst:  # driver-loop: over the groups of cycles
+        var states = List[QagState]()
+        var output = List[Int]()
+        for e in range(len(sums)):  # small-loop(the program's one or two answers)
+            if sums[e].done:
+                continue
+            for g in range(group):  # small-loop(the cycles of a group)
+                var asked: List[Float64] = [rounds.weight.a + qp_mul(Float64(made + g), cycle),
+                                            rounds.weight.a + qp_mul(Float64(made + g + 1), cycle)]
+                states.append(QagState(asked^, False, sums[e].tolerance(g), 0.0, limit, True, omega))
+                output.append(e)
+        if len(states) == 0:
+            break
+        quad_waves(c, rounds, states, output)
+        for t in range(len(states)):  # small-loop(the cycles of a group, in their order)
+            if not sums[output[t]].done:
+                sums[output[t]].take(states[t])
+        made += group
+        group = min(_CYCLES, limlst - made)
+    return sums^
 
 
 # ---------------------------------------------------------------- quad and nquad
@@ -217,7 +374,8 @@ comptime LIMIT_ALL = 2
 
 struct QuadNest(Movable):
     """An integral over x0 (innermost) .. x_(d - 1): the integrand, the ends of each range, the tolerances of every
-    level, and what the integrations report."""
+    level, and what the integrations report. Over one variable the program may have two answers, a complex integrand's
+    parts: an integration each, side by side."""
 
     var program: QuadProgram
     var ends: List[QuadLimit]  # 2 a variable
@@ -229,10 +387,10 @@ struct QuadNest(Movable):
     var kept: Int
     var gk21: RulePlace
     var gk15: RulePlace
-    var neval: Int
+    var neval: List[Int]  # for each answer of the program
     var abserr: Float64
     var codes: Int  # a bit an error code met
-    var last: List[QagState]  # the outermost integration's
+    var last: List[QagState]  # the outermost integrations'
 
     def __init__(out self, program: QuadProgram, var ends: List[QuadLimit], var args: List[UInt64], eps_abs: Float64,
                  eps_rel: Float64, limit: Int):
@@ -246,7 +404,7 @@ struct QuadNest(Movable):
         self.kept = 0
         self.gk21 = RulePlace(QR_TABLE, 21, 21, 1, 0)
         self.gk15 = RulePlace(QR_TABLE, 15, 15, 1, 0)
-        self.neval = 0
+        self.neval = List[Int](length=program.outputs, fill=0)
         self.abserr = 0.0
         self.codes = 0
         self.last = List[QagState]()
@@ -254,14 +412,14 @@ struct QuadNest(Movable):
     def dims(self) -> Int:
         return len(self.ends) // 2
 
-    def integrate[C: QuadColumn](mut self, mut c: C) raises -> Float64:
+    def integrate[C: QuadColumn](mut self, mut c: C) raises -> List[Float64]:
         """The outermost integration, whose rounds wait for those of the integrations inside it: a stack of levels, the
-        outermost first."""
+        outermost first. One integral for each answer of the program."""
         self.gk21 = put_rule(c, self.kept, gk_rule(21, 1))
         self.gk15 = put_rule(c, self.kept, gk_rule(15, 1))
         var d = self.dims()
         var stack = List[QuadLevel](capacity=d)
-        stack.append(self._open(c, d - 1, List[Float64](), 1))
+        stack.append(self._open(c, d - 1, List[Float64](), self.program.outputs))
         while True:  # driver-loop: over the rounds of every level
             var k = len(stack) - 1
             stack[k].gather()
@@ -277,10 +435,10 @@ struct QuadNest(Movable):
             var values = stack[k].values()
             for t in range(stack[k].count):  # driver-loop: over the integrations of this level
                 self.abserr = max(self.abserr, stack[k].states[t].abserr)
-                self.codes |= 1 << stack[k].states[t].ier
+                self.codes |= 1 << stack[k].states[t].code()
             if k == 0:
                 swap(self.last, stack[0].states)
-                return values[0]
+                return values^
             _ = stack.pop()
             var parts = self._outer(c, stack[k - 1], values)
             stack[k - 1].settle(parts)
@@ -362,6 +520,7 @@ struct QuadNest(Movable):
     def _leaf[C: QuadColumn](mut self, mut c: C, own: QuadLevel) raises -> List[QuadPart]:
         """The answers of a round's intervals of the innermost integrations: the 21 node rule on a finite range, the 15
         node one on an infinite one."""
+        var m = self.program.outputs
         var answers = List[QuadPart](length=len(own.owner), fill=QuadPart(0.0, 0.0, 0.0, 0.0))
         for turn in range(2):  # small-loop(the two rules)
             var rule = self.gk21 if turn == 0 else self.gk15
@@ -378,9 +537,9 @@ struct QuadNest(Movable):
                 for v in range(own.later):  # small-loop(the later variables)
                     cells.append(dw(own.outer[t * own.later + v]))
                 cells.extend(Span(self.args))
-                self.neval += rule.n * (2 if own.change[t] == QT_FOLD else 1)
+                self.neval[t % m] += rule.n * (2 if own.change[t] == QT_FOLD else 1)
             gk_parts(quad_cells_sums(c, self.kept, rule, self.program, own.later + len(self.args), cells^,
-                                     List[UInt64]()), half, which, answers)
+                                     List[UInt64]()), half, which, own.owner, m, answers)
         return answers^
 
     def _outer[C: QuadColumn](self, mut c: C, own: QuadLevel, found: List[Float64]) raises -> List[QuadPart]:
@@ -408,7 +567,7 @@ struct QuadNest(Movable):
                         at += 1
                     values.append(dw(qp_mul(v, own.factor[node])))
                     node += 1
-            gk_parts(quad_values_sums(c, self.kept, rule, values^), half, which, answers)
+            gk_parts(quad_values_sums(c, self.kept, rule, values^), half, which, own.owner, 1, answers)
         return answers^
 
 
@@ -725,13 +884,15 @@ def quad_vec_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
             rounding += round_error
             size += own
             heap.push(errors, len(errors) - 1)
-        var tight = max(max(eps_abs, qp_mul(eps_rel, _norm(r.value, 0, m, norm))) / 8.0, qp_mul(QP_FLOOR, size))
+        var asked = max(eps_abs, qp_mul(eps_rel, _norm(r.value, 0, m, norm))) / 8.0
+        var least = qp_mul(QP_FLOOR, size)  # what the values' rounding leaves: no halving goes under it
+        var tight = max(asked, least)
         if len(halved) > 0:
             if len(heap.ids) >= 2:
-                if total_error < tight:
+                if total_error < asked:
                     r.status = QUAD_VEC_CONVERGED
                     break
-                if total_error < rounding:
+                if total_error < max(rounding, least):
                     r.status = QUAD_VEC_ROUNDING
                     break
             if not (total_error <= QP_HUGE and rounding <= QP_HUGE):
@@ -935,14 +1096,16 @@ def cubature_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt6
         low = List[Float64]()
         high = List[Float64]()
         var going = False
+        var broken = False  # a value that is not finite: no cut mends it
+        r.converged = True
         for e in range(m):  # small-loop(the program's outputs)
-            var bound = atol + max(qp_mul(rtol, abs(r.value[e])), qp_mul(10.0 * QP_EPS, size[e]))
-            going = going or r.error[e] > bound
-            if not (abs(r.value[e]) <= QP_HUGE):  # a value that is not finite: no cut mends it
-                r.converged = False
-        if going and most >= 0 and r.subdivisions >= most:
-            r.converged = False
-        if not going or not r.converged:
+            var bound = atol + qp_mul(rtol, abs(r.value[e]))
+            var met = r.error[e] <= bound
+            r.converged = r.converged and met
+            # (an error of the values' rounding is as small as it gets: the box is not cut for it, nor called met)
+            going = going or not (met or r.error[e] <= qp_mul(10.0 * QP_EPS, size[e]))
+            broken = broken or not (abs(r.value[e]) <= QP_HUGE)
+        if broken or not going or (most >= 0 and r.subdivisions >= most):
             break
         var id = heap.pop(worst)
         var cut = List[Float64](capacity=d)

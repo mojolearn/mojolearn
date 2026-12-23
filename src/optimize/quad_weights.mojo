@@ -1,18 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""quad's weighted integrands (lane w751; QUADPACK's qc25c, qc25s, qmomo and qk15w): the rule each interval takes and
-its words, a factor of f's value, a weight and a lower weight a node (optimize/quad_words.mojo QR_CELL).
+"""quad's weighted integrands (lane w751; QUADPACK's qc25c, qc25s, qc25f, qmomo and qk15w): the rule each interval takes
+and its words, a factor of f's value, a weight and a lower weight a node (optimize/quad_words.mojo QR_CELL).
 
-An interval that holds the pole of 1 / (x - c), or that ends where an algebraic or logarithmic factor is singular, takes
-the modified Clenshaw-Curtis rule: f, times what is smooth of the weight, is a Chebyshev series through the 25 points
-cos(j pi / 24), integrated against the singular part by its moments; the 13 points of even j give the lower rule. The
-series is linear in f's values, so the whole is one weight a node. Any other interval takes the 15 node Gauss-Kronrod
-rule of f times the weight.
+An interval that holds the pole of 1 / (x - c), that ends where an algebraic or logarithmic factor is singular, or over
+which cos(omega x) turns by more than 4 radians, takes the modified Clenshaw-Curtis rule: f, times what is smooth of the
+weight, is a Chebyshev series through the 25 points cos(j pi / 24), integrated against the rest by its moments; the 13
+points of even j give the lower rule. The series is linear in f's values, so the whole is one weight a node, and the
+error is the difference of the two rules. (qc25f adds the differences of its cosine and sine parts without their signs,
+which needs two sums a node; one weight a node sees the difference of the whole.) Any other interval takes the 15 node
+Gauss-Kronrod rule of f times the weight.
+
+THE MOMENTS OF AN OSCILLATION, the integrals over [-1, 1] of T_k(t) cos(w t) for an even k and T_k(t) sin(w t) for an odd
+one (the others are 0): for w > 24 by their recurrence upward in k, which is stable while k < w; else by the 64 node
+Gauss-Legendre rule, exact to rounding there (a polynomial of degree 24 times a function whose Chebyshev coefficients of
+degree 65 and more are under 1e-17 for w <= 24, against a rule exact to degree 127). They depend on w alone, half an
+interval's width times omega, so each width's are made once a call (qawo's chebmo).
 
 Host: a table of at most 25 nodes an interval, float64, every product pinned; no value of f is read here."""
 from checks.numerics import identical_log64, identical_pow64
-from core.d64_words import dw
+from core.d64_math import dcospi, dsinpi
+from core.d64_words import dv, dw
 from optimize.quad_rules import gk_half
 from optimize.quadpack import qp_mul
 
@@ -22,20 +31,36 @@ comptime WEIGHT_ALG_LOGA = 2   # times log(x - a)
 comptime WEIGHT_ALG_LOGB = 3   # times log(b - x)
 comptime WEIGHT_ALG_LOG = 4    # times both
 comptime WEIGHT_CAUCHY = 5     # 1 / (x - c)
+comptime WEIGHT_COS = 6        # cos(omega x), omega >= 0 (the driver takes the sign of a negative one out)
+comptime WEIGHT_SIN = 7
 
 comptime CC_NODES = 25
 comptime GK_NODES = 15
+#: the nodes of the rule that makes the moments of an oscillation
+comptime WAVE_NODES = 64
+comptime _PI = Float64(3.141592653589793)
+
+
+def _cosine(x: Float64) -> Float64:
+    return dv(dcospi(dw(x / _PI)))
+
+
+def _sine(x: Float64) -> Float64:
+    return dv(dsinpi(dw(x / _PI)))
 
 
 @fieldwise_init
 struct QuadWeight(ImplicitlyCopyable, Movable):
-    """The weight of a call: its kind, the range it is of, and wvar (c, or alpha and beta)."""
+    """The weight of a call: its kind, the range it is of, and wvar (c, or alpha and beta, or omega)."""
 
     var kind: Int
     var a: Float64
     var b: Float64
     var p: Float64
     var q: Float64
+
+    def wave(self) -> Bool:
+        return self.kind == WEIGHT_COS or self.kind == WEIGHT_SIN
 
     def left(self) -> Bool:
         """The weight is singular, or not smooth, at a."""
@@ -46,6 +71,8 @@ struct QuadWeight(ImplicitlyCopyable, Movable):
 
     def nodes(self, lo: Float64, hi: Float64) -> Int:
         """The rule of [lo, hi]: 25 Clenshaw-Curtis nodes or 15 Gauss-Kronrod ones."""
+        if self.wave():
+            return CC_NODES if qp_mul(self.p, qp_mul(0.5, hi - lo)) > 2.0 else GK_NODES
         if self.kind == WEIGHT_CAUCHY:
             return CC_NODES if abs(self._pole(lo, hi)) < 1.1 else GK_NODES
         return CC_NODES if (lo == self.a and self.left()) or (hi == self.b and self.right()) else GK_NODES
@@ -140,7 +167,74 @@ def _end_moments(alpha: Float64, half: Float64, logarithm: Bool, mirrored: Bool)
     return m^
 
 
-def quad_weight_words(weight: QuadWeight, lo: Float64, hi: Float64) -> List[UInt64]:
+struct WaveMoments(Copyable, Movable):
+    """The moments of the oscillations met so far (module note), 25 a width: `nodes` is the 64 node Gauss-Legendre rule,
+    its nodes ascending, then its weights; none for a weight that does not oscillate."""
+
+    var nodes: List[Float64]
+    var turns: List[Float64]  # w of each row
+    var rows: List[Float64]
+
+    def __init__(out self, var nodes: List[Float64]):
+        self.nodes = nodes^
+        self.turns = List[Float64]()
+        self.rows = List[Float64]()
+
+    def row(mut self, turn: Float64) -> Int:
+        """Where the 25 moments of w = `turn` begin among `rows`; made at the first call for it."""
+        for k in range(len(self.turns)):  # small-loop(the widths met: log2 of the shortest interval)
+            if self.turns[k] == turn:
+                return CC_NODES * k
+        var at = len(self.rows)
+        self.turns.append(turn)
+        if turn > 24.0:
+            var c = _cosine(turn)
+            var s = _sine(turn)
+            self.rows.append(qp_mul(2.0, s) / turn)
+            self.rows.append(qp_mul(2.0, s - qp_mul(turn, c)) / qp_mul(turn, turn))
+            var third = self.rows[at] + qp_mul(8.0, c) / qp_mul(turn, turn)
+            self.rows.append(third - qp_mul(8.0, s) / qp_mul(turn, turn) / turn)
+            for k in range(2, CC_NODES - 1):  # small-loop(the polynomials: k + 1 from k and k - 1)
+                var below = qp_mul(Float64(k + 1), self.rows[at + k - 1]) / Float64(k - 1)
+                var here = qp_mul(Float64(2 * (k + 1)), self.rows[at + k]) / turn
+                if k % 2 == 0:
+                    self.rows.append(below + here + qp_mul(4.0, c) / turn / Float64(k - 1))
+                else:
+                    self.rows.append(below - here - qp_mul(4.0, s) / turn / Float64(k - 1))
+            return at
+        for _ in range(CC_NODES):  # small-loop(the polynomials)
+            self.rows.append(0.0)
+        for i in range(WAVE_NODES // 2, WAVE_NODES):  # small-loop(the nodes above 0: every product is even)
+            var t = self.nodes[i]
+            var twice = qp_mul(2.0, self.nodes[WAVE_NODES + i])
+            var c = qp_mul(twice, _cosine(qp_mul(turn, t)))
+            var s = qp_mul(twice, _sine(qp_mul(turn, t)))
+            var below = Float64(1.0)
+            var here = t
+            self.rows[at] += c
+            self.rows[at + 1] += qp_mul(s, t)
+            for k in range(2, CC_NODES):  # small-loop(the polynomials, by their recurrence)
+                var next = qp_mul(qp_mul(2.0, t), here) - below
+                below = here
+                here = next
+                self.rows[at + k] += qp_mul(c if k % 2 == 0 else s, next)
+        return at
+
+
+def _wave_moments(weight: QuadWeight, centre: Float64, half: Float64, mut waves: WaveMoments) -> List[Float64]:
+    """The integrals of h T_k(t) cos(omega (centre + h t)), or of the sine: the cosine and the sine of a sum."""
+    var at = waves.row(qp_mul(weight.p, half))
+    var c = qp_mul(half, _cosine(qp_mul(weight.p, centre)))
+    var s = qp_mul(half, _sine(qp_mul(weight.p, centre)))
+    var even = c if weight.kind == WEIGHT_COS else s
+    var odd = -s if weight.kind == WEIGHT_COS else c
+    var m = List[Float64](capacity=CC_NODES)
+    for k in range(CC_NODES):  # small-loop(the polynomials)
+        m.append(qp_mul(even if k % 2 == 0 else odd, waves.rows[at + k]))
+    return m^
+
+
+def quad_weight_words(weight: QuadWeight, lo: Float64, hi: Float64, mut waves: WaveMoments) -> List[UInt64]:
     """The words of the interval [lo, hi]: the factors, the weights and the lower weights of its rule's nodes."""
     var n = weight.nodes(lo, hi)
     var centre = qp_mul(0.5, lo + hi)
@@ -154,7 +248,9 @@ def quad_weight_words(weight: QuadWeight, lo: Float64, hi: Float64) -> List[UInt
     if n == CC_NODES:
         nodes = cc_cosines()
         var moments: List[Float64]
-        if weight.kind == WEIGHT_CAUCHY:
+        if weight.wave():
+            moments = _wave_moments(weight, centre, half, waves)
+        elif weight.kind == WEIGHT_CAUCHY:
             moments = _pole_moments(weight._pole(lo, hi))
         elif lo == weight.a and weight.left():
             at_left = True
@@ -175,11 +271,15 @@ def quad_weight_words(weight: QuadWeight, lo: Float64, hi: Float64) -> List[UInt
             nodes.append(table[j] if j < 8 else -table[14 - j])
             high.append(table[8 + min(j, 14 - j)])
             low.append(table[16 + min(j, 14 - j)])
-    if weight.kind != WEIGHT_CAUCHY or n == GK_NODES:
+    # (the moments hold the whole of a pole's or an oscillation's weight)
+    if n == GK_NODES or not (weight.wave() or weight.kind == WEIGHT_CAUCHY):
         for j in range(n):  # small-loop(the nodes)
             var x = centre + qp_mul(half, nodes[j])
             if weight.kind == WEIGHT_CAUCHY:
                 factor[j] = 1.0 / (x - weight.p)
+                continue
+            if weight.wave():
+                factor[j] = _cosine(qp_mul(weight.p, x)) if weight.kind == WEIGHT_COS else _sine(qp_mul(weight.p, x))
                 continue
             var v = Float64(1.0)
             if not at_left:
