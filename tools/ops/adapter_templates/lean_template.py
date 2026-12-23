@@ -1834,7 +1834,7 @@ def objects_text(functions, parts):
 
     def value(v):
         return ".given (.bool %s)" % ("true" if v else "false") if isinstance(v, bool) else \
-            ".given (.int %d)" % v if isinstance(v, int) else ".given (.text %s)" % lean_string(v)
+            ".given (.int %s)" % ("(%d)" % v if v < 0 else v) if isinstance(v, int) else ".given (.text %s)" % lean_string(v)
 
     def call(f, given):
         """The call of `f` with each argument by its name."""

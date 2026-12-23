@@ -258,6 +258,81 @@ def test_a_function_that_answers_an_object_is_known_to_every_language():
     assert {path: o["makes"] for path, o in plan.object_answers(functions).items()} == {"m.fit": "Curve"}
 
 
+#: an object that keeps its data, with a method that changes it (its own argument stands for the held one), one whose answer
+#: has no data, a function under the class's name and an attribute of several held ones (lane w785)
+CHANGING = [dict(
+    ROWS[0], tuples={"both": ["c", "k"]},
+    statics=[{"name": "from_pair", "function": "slope", "source": {"name": "pair", "holds": ["c", "rows", "k"]}}],
+    methods=[ROWS[0]["methods"][0], dict(ROWS[0]["methods"][1], drops=["x", "y"]),
+             {"name": "set_word", "function": "fit", "signature": ["word"], "needs": ["word"], "answers": "Curve",
+              "in_place": True}])]
+
+
+def test_a_method_that_changes_its_object():
+    problems, functions = attached(copy.deepcopy(CHANGING))
+    assert problems == []
+    curve, = plan.objects(functions)
+    _, slope, word = curve["kind"]["methods"]
+    assert word["in_place"] and word["keeps"] == [("c", False), ("rows", False), ("k", True)] and not word["drops"]
+    assert [(a["name"], a["required"], a["held"], a["replaces"]) for a in word["own"]] == [("word", True, False, True)]
+    assert word["own"][0]["spec"]["required"] and not functions[0]["params"][0]["required"]
+    assert word["held"] == ["x", "y", "device"] and slope["drops"] == ["x", "y"] and not slope["own"][0]["replaces"]
+    assert curve["kind"]["tuples"] == {"both": ["c", "k"]}
+    static, = curve["kind"]["statics"]
+    assert static["function"]["name"] == "slope" and static["source"] == {"name": "pair", "holds": ["c", "rows", "k"]}
+    # a language that does not offer the static's function has the object without it
+    assert plan.objects(attached(changed(0))[1])[0]["kind"]["statics"] == []
+
+
+@pytest.mark.parametrize("row, method, values, want", [
+    (0, 1, {"drops": ["z"]}, "drops what is not held"),
+    (0, 1, {"drops": ["c"]}, "drops what is not held, or what it answers"),
+    (0, 1, {"needs": ["c"]}, "needs names arguments of its own"),
+    (0, 0, {"in_place": True}, "answers no object"),
+    (0, None, {"tuples": {"both": ["c", "z"]}}, "are not all held"),
+    (0, None, {"statics": [{"name": "a", "function": "nothing"}]}, "which is no function of the module"),
+    (0, None, {"statics": [{"name": "a", "function": "fit", "source": {"name": "b", "holds": ["z"]}}]}, "source is"),
+    (1, None, {"tuples": {"both": ["c", "k"]}}, "belong to an object with methods of its own"),
+])
+def test_the_schema_s_check_refuses_a_change(row, method, values, want):
+    problems, _ = attached(changed(row, method=method, **values))
+    assert any(want in p for p in problems), (want, problems)
+
+
+def test_the_mojo_method_that_changes_its_object():
+    _, functions = attached(copy.deepcopy(CHANGING))
+    text = mojo_template.objects_text({"words": {}, "functions": functions})
+    assert "    def set_word(mut self, word: Value) raises -> Curve:" in text
+    assert '        var uses: List[String] = ["x", "y"]\n' in text
+    assert "        var got = self.held.call_with(self._ids[2], takes, uses, own^)\n" in text
+    assert "        made.adopt(changed^)\n" in text and '        var drops: List[String] = ["x", "y"]\n' in text
+    assert "        var made = self.held.answered(got^, keeps, numbers, integers, drops)\n" in text
+
+
+def test_the_cpp_method_that_changes_its_object():
+    _, functions = attached(copy.deepcopy(CHANGING))
+    text = "\n".join(line for o in plan.objects(functions) for line in cpp_template.object_lines(o, {}, {}))
+    assert "    Curve set_word(const Keywords &params = Keywords()) const {" in text
+    assert "        made.become(method, table, Arrays{}, params);" in text
+    assert '{"word"}, {}};' in text and '{"x", "y"}};' in text  # (what stands for a held one; what is dropped)
+
+
+def test_the_lean_method_that_changes_its_object():
+    _, functions = attached(copy.deepcopy(CHANGING))
+    text = lean_template.objects_text(functions, ["Functions.Part00"])
+    assert "  x : Option NDArray := Option.none\n" in text and "x := some x" in text
+    assert "def Curve.setWord (s : Curve) (word : Arg) : IO Curve := do\n" in text
+    assert "word := word" in text and "x := Option.none, y := Option.none" in text
+    assert '(x := (← Held.heldArray "m.fit" "x" s.x))' in text
+
+
+def test_a_lean_method_with_an_argument_called_s():
+    rows = copy.deepcopy(CHANGING)
+    rows[0]["methods"][0]["names"], rows[0]["methods"][0]["signature"] = {"s": "t"}, ["s", "order", "word"]
+    text = lean_template.objects_text(attached(rows)[1], ["Functions.Part00"])
+    assert "def Curve.call (self_ : Curve) (s : NDArray)" in text and "(c := self_.c)" in text
+
+
 def test_the_mojo_points_and_the_def_that_answers_an_object():
     text = mojo_template.objects_text({"words": {}, "functions": more()})
     assert "from mojo_api.objects import HeldFit, Points\n" in text

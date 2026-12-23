@@ -3665,7 +3665,8 @@ def static_lines(o, s, def_names, answers):
     given = {n: "%s[%d]" % (source["name"], k) for k, n in enumerate(inner)}
     for text in function_signature(f)[0]:  # (the def's own arguments but for those)
         name = text.split("=")[0]
-        if name not in inner and name not in ("*", "device"):
+        # (ppoly_from_spline's own def has the tuple already: tck, once)
+        if name not in inner + formals[:1] and name not in ("*", "device"):
             formals.append(text)
             given[name] = name
     keeps_word = answer is not None and "extrapolate" in answer["kind"]["values"] and "extrapolate" not in given
