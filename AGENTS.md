@@ -333,6 +333,22 @@ especially if results would change between cpu and gpu vendors if not for our wo
 - When a parallel kernel needs a different fold order, change the order on every vendor and in the host column
   together. Never keep a serial chain to preserve old bits.
 
+### A name runs what it names; a GPU request is never silently served on the CPU (Andrew, 2026-12-23)
+
+Andrew, on `linprog`: "highs, highs-ds and highs-ipm currently all select the same revised simplex implementation.
+That is misleading, particularly when someone explicitly requests an interior-point algorithm. I would require a
+genuine implementation or an explicit refusal." On `KDTree` and `BallTree`: "The proposed implementations build and
+search trees on CPUs. I would investigate why GPU execution was excluded and ensure that we aren't silently
+substituting CPU computation when GPU execution is requested."
+
+- A `method`, `solver`, `algorithm` or similar word runs the algorithm it names, or is refused in words that name
+  the served ones. Two words share one body only when the mathematics defines the result and the doc says so in
+  one plain sentence. (Orchestrator's reading of the first quote.)
+- A new function or estimator that runs data-sized work on the host for a device request is a defect to
+  investigate and fix, never a note in a module doc. Until it is fixed the call refuses or reports where it ran;
+  it is never silent. No brief says "host structure by nature". (Orchestrator's reading of the second quote.)
+- A result can say which solver ran and where, so a verify test reads it.
+
 ### The core is Mojo only: no Python, no foreign language (Andrew, 2026-12-06)
 
 - **The core is Mojo.** It contains no Python and no other foreign language: no import, no object, no call, no
