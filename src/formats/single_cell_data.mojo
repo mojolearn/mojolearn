@@ -89,14 +89,29 @@ A LIST OF STR (lane w669, task L2 (A): `set("obs", "cell_type", ["a", "bb", "", 
 as `data` (or `categories`) itself: the array block's TEXT entry, the form every adapter sends a list of str in where an
 array goes (`_text_list`), with no offsets; it is ALWAYS copied once into the container's own TEXT form, whatever
 `copy` says (the adapter's packed buffer lives for the call only), the same form read_h5ad holds a file's string
-column in, so the two are one element to get, describe and write_h5ad.
+column in, so the two are one element to get, describe and write_h5ad. A MISSING value of the list (Python's None, R's
+NA: the TEXT form's one-byte mark 0xFF, capi MOJOLEARN_TEXT_NA) makes the column a nullable-string-array, its mask made
+here (lane w711; was refused, and before it the adapters wrote the text "None", "nan" or "NA"). A NUL-ended uint8 column
+given with shape=(count,) is held to that count, so a value holding a NUL is refused instead of read as two values.
+
+THE CALLER'S CONVENTIONS ARE PARAMETERS (lane w711, 2026-12-22; Andrew: "We should be able to add another programming
+language without having to reimplement any scientific or numerical functionality"; was R/single_cell.R's codes minus
+one, its NA replacement and its t() copies). The container has ONE form, AnnData's; a caller whose language keeps another
+says so and the core converts while it copies, or reads in place where the bytes already are that form:
+  code_base     the code of the first category in the caller's codes: 0 (pandas, the default) or 1 (R's factor, Julia's
+                and MATLAB's categorical arrays)
+  missing_code  the caller's code of a missing value. None: on set, every code below code_base (-1 from pandas, 0 from
+                Julia, R's NA_integer_); on get, code_base - 1
+  transpose     the matrix given (or asked for) is the element's transpose. A column-major genes x cells matrix IS the
+                cells x genes matrix in C order, and a CSC matrix IS the CSR matrix of its transpose: read in place
+With the defaults nothing is converted and no pass is made (three finals read once per call).
 
 METHODS (admit methods, C59: `call.values` the finals in the schema's order, `call.arrays` the array block in its
 declared order; flags MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN, `call.block` the query):
   q0 set(slot, key, data, indices, indptr, offsets, categories, category_offsets, mask; kind, shape, ordered,
-     copy, release, release_context) -> None
-  q1 get(slot, key, take) -> RESULT kind, data, indices, indptr, categories, mask, shape, ordered (an absent part:
-     an empty int64 field)
+     copy, release, release_context, code_base, missing_code, transpose) -> None
+  q1 get(slot, key, take, code_base, missing_code, transpose) -> RESULT kind, data, indices, indptr, categories, mask,
+     shape, ordered (an absent part: an empty int64 field)
   q2 keys(slot) -> RESULT keys (TEXT: the slot's element keys in order, "" first where the slot's own value is set)
   q3 describe(container, modalities) -> RESULT contents (JSON: the `contents` formats/single_cell_plan.mojo reads,
      under the container's slot names, single_cell_containers.json: what every front-end wrote by hand before)
@@ -195,9 +210,15 @@ comptime _SET_ORDERED = 4
 comptime _SET_COPY = 5
 comptime _SET_RELEASE = 6
 comptime _SET_CONTEXT = 7
+comptime _SET_CODE_BASE = 8
+comptime _SET_MISSING_CODE = 9
+comptime _SET_TRANSPOSE = 10
 comptime _GET_SLOT = 0
 comptime _GET_KEY = 1
 comptime _GET_TAKE = 2
+comptime _GET_CODE_BASE = 3
+comptime _GET_MISSING_CODE = 4
+comptime _GET_TRANSPOSE = 5
 comptime _KEYS_SLOT = 0
 comptime _DESCRIBE_CONTAINER = 0
 comptime _DESCRIBE_MODALITIES = 1
@@ -663,6 +684,36 @@ def _word(call: _CallPtr, i: Int, what: String) raises -> Int:
     return Int(p[].integer)
 
 
+struct _CodeRule(Copyable, Movable):
+    """How the caller's categorical codes count (module note, THE CALLER'S CONVENTIONS): `base` the first category's
+    code, `missing` the missing value's code when `missing_given`. `plain`: the container's own form (from 0, no missing
+    code given): the codes are taken, or answered, as they are."""
+    var base: Int
+    var missing: Int
+    var missing_given: Bool
+
+    def __init__(out self, base: Int, missing: Int, missing_given: Bool):
+        self.base = base
+        self.missing = missing
+        self.missing_given = missing_given
+
+    def plain(self) -> Bool:
+        return self.base == 0 and not self.missing_given
+
+
+def _code_rule(call: _CallPtr, base_at: Int, missing_at: Int, what: String) raises -> _CodeRule:
+    """The call's code_base and missing_code finals (read once per call)."""
+    var bp = _value(call, base_at)
+    if bp[].kind != SCHEMA_VALUE_INT or (bp[].integer != 0 and bp[].integer != 1):
+        raise Error("ValueError: SingleCellData." + what + ": code_base must be 0 or 1 (the code of the first category)")
+    var mp = _value(call, missing_at)
+    if mp[].kind == SCHEMA_VALUE_NONE:
+        return _CodeRule(Int(bp[].integer), 0, False)
+    if mp[].kind != SCHEMA_VALUE_INT:
+        raise Error("TypeError: SingleCellData." + what + ": missing_code must be an int or None")
+    return _CodeRule(Int(bp[].integer), Int(mp[].integer), True)
+
+
 # ---------------------------------------------------------------------------------------------------- text columns
 
 @always_inline
@@ -782,12 +833,17 @@ def _arrow_text(bytes: _Arr, offsets: _Arr, what: String) raises -> ScdBuf:
     return b^
 
 
-def _nul_text(bytes: _Arr, what: String) raises -> ScdBuf:
-    """A BORROWED text column in the core's own TEXT form (each value NUL-ended, back to back)."""
+def _nul_text(bytes: _Arr, what: String, stated: Int = -1) raises -> ScdBuf:
+    """A BORROWED text column in the core's own TEXT form (each value NUL-ended, back to back). `stated` (lane w711: the
+    set's shape=(count,), -1 not given): the caller's value count, which the bytes must hold: a value with a NUL of its
+    own would read as two. One compare."""
     if bytes.dtype != MEMBER_U8:
         raise Error("TypeError: SingleCellData.set: a text column's bytes are uint8 (" + what + ")")
     var nbytes = bytes.count()
     var n = _nul_count(bytes.address, nbytes)
+    if stated >= 0 and n != stated:
+        raise Error("ValueError: SingleCellData.set: " + what + " holds " + String(n) + " NUL-ended values where its "
+            + "shape states " + String(stated) + ": a value holds a NUL character, which a text column cannot carry")
     var b = ScdBuf()
     var shape: List[Int] = [n]
     b.field = _described(RESULT_DTYPE_TEXT, shape)
@@ -806,7 +862,59 @@ def _element_word(what: String, slot: Int, key: String) -> String:
     return what + " of " + scd_slot_word(slot) + "[" + py_str_repr(key) + "]"
 
 
-def _text_list(a: _Arr, what: String, slot: Int, key: String) raises -> ScdBuf:
+#: the one-byte value every adapter writes for a missing text (capi MOJOLEARN_TEXT_NA, core/member_labels_types.mojo
+#: MEMBER_LABELS_TEXT_NA); never UTF-8, so it is no text
+comptime _TEXT_NA = 0xFF
+
+
+def _text_list_missing(a: _Arr, count: Int, limit: Int, what: String, slot: Int, key: String,
+                       mut missing: List[UInt8]) raises -> ScdBuf:
+    """`_text_list` of a list that holds a missing value (module note, TEXT COLUMNS): the values owned in the TEXT form,
+    a missing one the empty text, `missing` one byte a value (1 missing). Any other byte that is no UTF-8 is refused as
+    `_text_list` refuses it. Reached only from its refusal path: a list with no missing value never pays it. Serial by
+    nature: value k starts after value k - 1's NUL."""
+    var p = _U8P(unsafe_from_address=a.address)
+    var bound = limit if limit >= 0 else Int.MAX
+    missing = List[UInt8](length=count, fill=UInt8(0))
+    var holes = List[Int]()  # the byte offset of each missing value's mark
+    var at = 0
+    for k in range(count):  # this column's values, once per set
+        var end = at
+        while end < bound and p[end] != 0:  # one value's bytes
+            end += 1
+        if end >= bound:
+            raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds fewer than its "
+                + String(count) + " NUL-ended values in its " + String(limit) + " bytes")
+        if end == at + 1 and Int(p[at]) == _TEXT_NA:
+            missing[k] = UInt8(1)
+            holes.append(at)
+        elif text_utf8_first_invalid(a.address + at, end - at) >= 0:
+            raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value (item "
+                + String(k + 1) + ") that is no str or is not valid UTF-8; a text column holds str values")
+        at = end + 1
+    # the bytes without the marks (each missing value's NUL stays: the empty text): one block copy per run between them
+    var bytes = List[UInt8](unsafe_uninit_length=at - len(holes))  # every byte is written below
+    var dst = Int(bytes.unsafe_ptr())
+    var from_at = 0
+    for h in range(len(holes)):  # over the missing values
+        _copy_bytes(dst + from_at - h, a.address + from_at, holes[h] - from_at)
+        from_at = holes[h] + 1
+    _copy_bytes(dst + from_at - len(holes), a.address + from_at, at - from_at)
+    _ = len(bytes)  # written through `dst` above
+    return scd_owned(ResultArray(String(""), RESULT_DTYPE_TEXT, 1, count, 0, bytes^))
+
+
+def _text_list_whole(a: _Arr, what: String, slot: Int, key: String) raises -> ScdBuf:
+    """`_text_list` where no value may be missing: a frame's index, a categorical's categories."""
+    var missing = List[UInt8]()
+    var b = _text_list(a, what, slot, key, missing)
+    if len(missing) != 0:
+        raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a missing value; an "
+            + "index and a categorical's categories hold none")
+    return b^
+
+
+def _text_list(a: _Arr, what: String, slot: Int, key: String, mut missing: List[UInt8]) raises -> ScdBuf:
     """A text column given as a LIST OF STR (lane w669, task L2 (A); module note, TEXT COLUMNS): the array block's TEXT
     entry, the form every language's adapter already sends its list of str in wherever an array is given (Python's
     list, C++'s std::vector<std::string>, Go's Labels, Rust's and Julia's string vectors, R's character vector,
@@ -819,7 +927,9 @@ def _text_list(a: _Arr, what: String, slot: Int, key: String) raises -> ScdBuf:
     of value k is known only after value k - 1's NUL, and a rank-1 TEXT entry carries no byte count: serial by nature;
     audit lane w669a: was a pass to the end, then a second pass for the UTF-8 check), then one copy split across the
     host's cores. The adapters' marks for a missing value and for a value that is no str (a leading byte 0xFF / 0xFE)
-    are never UTF-8: refused here in words naming the slot and key, never stored. A value holding a NUL: a rank-1 list
+    are never UTF-8: a list holding a missing value is read by `_text_list_missing` (lane w711: `missing` one byte a
+    value; empty when none is missing, the common list, which pays nothing for it); a value that is no str is refused
+    here in words naming the slot and key, never stored. A value holding a NUL: a rank-1 list
     cannot show it (the core reads `count` values and every adapter refuses such a value where it packs the list); a
     rank-2 [values, bytes] one whose bytes hold more values than `count` is refused here. Once per set of a text part.
     The cost against the Arrow form (U8 bytes with offsets), for n values of mean length L: this form is n * (L + 1)
@@ -837,6 +947,8 @@ def _text_list(a: _Arr, what: String, slot: Int, key: String) raises -> ScdBuf:
     var bad = -1
     var nbytes = text_utf8_values_end(a.address, count, limit, bad)
     if bad >= 0:
+        if Int(_U8P(unsafe_from_address=a.address)[bad]) == _TEXT_NA:  # (the refusal path only: one byte read)
+            return _text_list_missing(a, count, limit, what, slot, key, missing)
         raise Error("ValueError: SingleCellData.set: " + _element_word(what, slot, key) + " holds a value that is no "
             + "str or is not valid UTF-8 (byte " + String(bad) + "); a text column holds str values")
     if nbytes < 0:
@@ -918,6 +1030,137 @@ def _c_order(a: _Arr) -> ScdBuf:
     var f = _described(a.dtype, a.shape)
     f.data = bytes^
     return scd_owned(f^)
+
+
+def _transpose_view(mut a: _Arr):
+    """The caller's matrix `a` read as its transpose (module note, `transpose`): the extents exchanged and the order with
+    them, the same bytes: a column-major (genes, cells) matrix is the C-order (cells, genes) one in place; a C-order one
+    becomes column-major, laid out in C order once by `_numbers`. Nothing is read."""
+    var rows = a.shape[0]
+    a.shape[0] = a.shape[1]
+    a.shape[1] = rows
+    a.colmajor = not a.colmajor
+
+
+# ---------------------------------------------------------------------------------------------------- categorical codes
+
+@always_inline
+def _codes_in_rows[D: DType](lo: Int, hi: Int, src: Int, dst: Int, base: Int, missing: Int, missing_given: Bool,
+                             categories: Int) -> Int:
+    """One task's codes from the caller's convention into the container's (from 0, -1 missing), in their own dtype; the
+    first item whose code names no category, -1 none (`_codes_in`)."""
+    var s = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=src)
+    var d = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=dst)
+    for i in range(lo, hi):  # this task's cells
+        var c = Int(s[i])
+        if (c == missing) if missing_given else (c < base):
+            d[i] = Scalar[D](-1)
+            continue
+        c -= base
+        if c < 0 or c >= categories:
+            return i
+        d[i] = Scalar[D](c)
+    return -1
+
+
+def _codes_in(a: _Arr, rule: _CodeRule, categories: Int, shown: String) raises -> ScdBuf:
+    """A categorical's codes given in the caller's convention (module note, THE CALLER'S CONVENTIONS) as an OWNED part in
+    the container's: from 0, -1 missing, in the caller's dtype. One pass split across the host's cores, the dtype chosen
+    once outside it; it is the copy the set makes, so nothing is copied twice. A code that names no category is refused
+    naming its item. Never reached for the container's own form (`_CodeRule.plain`)."""
+    var n = a.count()
+    var width = member_dtype_bytes(a.dtype)
+    var bytes = List[UInt8](unsafe_uninit_length=max(n * width, 8))  # every code is written below
+    var dst = Int(bytes.unsafe_ptr())
+    var src = a.address
+    var dtype = a.dtype
+    var base = rule.base
+    var missing = rule.missing
+    var given = rule.missing_given
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(max(1, n), tasks)
+    var bad = List[Int](length=tasks, fill=-1)
+    var at = Int(bad.unsafe_ptr())
+
+    def _task(t: Int) {imm src, imm dst, imm dtype, imm base, imm missing, imm given, imm categories, imm n, imm chunk,
+                       imm at}:
+        var lo = t * chunk
+        var hi = min(n, lo + chunk)
+        var found: Int
+        if dtype == MEMBER_I8:
+            found = _codes_in_rows[DType.int8](lo, hi, src, dst, base, missing, given, categories)
+        elif dtype == MEMBER_I16:
+            found = _codes_in_rows[DType.int16](lo, hi, src, dst, base, missing, given, categories)
+        elif dtype == MEMBER_I32:
+            found = _codes_in_rows[DType.int32](lo, hi, src, dst, base, missing, given, categories)
+        else:
+            found = _codes_in_rows[DType.int64](lo, hi, src, dst, base, missing, given, categories)
+        _IntP(unsafe_from_address=at)[t] = found
+
+    if n > 0:
+        if tasks <= 1:
+            _task(0)
+        else:
+            host_parallelize(_task, tasks)
+    _ = len(bytes)  # written through `dst` above
+    for t in range(tasks):  # small-loop(the tasks' marks)
+        if bad[t] >= 0:
+            raise Error("ValueError: SingleCellData.set: item " + String(bad[t] + 1) + " of " + shown + " is a code that "
+                + "names none of the " + String(categories) + " categories (code_base " + String(base) + ")")
+    var f = _described(dtype, a.shape)
+    f.data = bytes^
+    return scd_owned(f^)
+
+
+@always_inline
+def _codes_out_rows[D: DType](lo: Int, hi: Int, src: Int, dst: Int, base: Int, missing: Int32):
+    """One task's codes into the caller's convention, as int32 (`_codes_out`)."""
+    var s = MutPointer[Scalar[D], MutUntrackedOrigin](unsafe_from_address=src)
+    var d = _I32P(unsafe_from_address=dst)
+    for i in range(lo, hi):  # this task's cells
+        var c = Int(s[i])
+        d[i] = missing if c < 0 else Int32(c + base)
+
+
+def _codes_out(b: ScdBuf, var name: String, rule: _CodeRule) raises -> ResultArray:
+    """A categorical's codes in the caller's convention as an int32 RESULT field (module note): one pass split across the
+    host's cores, in place of the copy a read out makes, the dtype chosen once outside it."""
+    var n = b.count()
+    var dtype = b.field.dtype
+    if dtype != MEMBER_I8 and dtype != MEMBER_I16 and dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_U8:
+        raise Error("TypeError: SingleCellData.get: the codes are not integers")
+    var missing = rule.missing if rule.missing_given else rule.base - 1
+    if missing < -2147483648 or missing > 2147483647:
+        raise Error("ValueError: SingleCellData.get: missing_code must be an int32, got " + String(missing))
+    var word = Int32(missing)
+    var base = rule.base
+    var bytes = List[UInt8](unsafe_uninit_length=max(n * 4, 8))  # every code is written below
+    var dst = Int(bytes.unsafe_ptr())
+    var src = b.address()
+    var tasks = max(host_predict_task_count_work(n, n), 1)
+    var chunk = host_predict_chunk(max(1, n), tasks)
+
+    def _task(t: Int) {imm src, imm dst, imm dtype, imm base, imm word, imm n, imm chunk}:
+        var lo = t * chunk
+        var hi = min(n, lo + chunk)
+        if dtype == MEMBER_I8:
+            _codes_out_rows[DType.int8](lo, hi, src, dst, base, word)
+        elif dtype == MEMBER_I16:
+            _codes_out_rows[DType.int16](lo, hi, src, dst, base, word)
+        elif dtype == MEMBER_I32:
+            _codes_out_rows[DType.int32](lo, hi, src, dst, base, word)
+        elif dtype == MEMBER_I64:
+            _codes_out_rows[DType.int64](lo, hi, src, dst, base, word)
+        else:
+            _codes_out_rows[DType.uint8](lo, hi, src, dst, base, word)
+
+    if n > 0:
+        if tasks <= 1:
+            _task(0)
+        else:
+            host_parallelize(_task, tasks)
+    _ = len(bytes)  # written through `dst` above
+    return ResultArray(name^, MEMBER_I32, 1, n, 0, bytes^)
 
 
 # ---------------------------------------------------------------------------------------------------- read out
@@ -1061,6 +1304,20 @@ def _shape_pair(call: _CallPtr) raises -> List[Int]:
     return pair^
 
 
+def _stated_count(call: _CallPtr) raises -> Int:
+    """The value count a text column's `shape=(count,)` states (lane w711), -1 when no shape is given. Once per set."""
+    if not _given(call, _SET_SHAPE):
+        return -1
+    var sv = _value(call, _SET_SHAPE)
+    if (sv[].kind != SCHEMA_VALUE_NUMBERS and sv[].kind != SCHEMA_VALUE_ARRAY) or len(sv[].numbers) != 1:
+        raise Error("TypeError: SingleCellData.set: a text column's shape is a tuple of one int (its value count)")
+    var count = Int(sv[].numbers[0])
+    if count < 0 or Float64(count) != sv[].numbers[0]:
+        raise Error("ValueError: SingleCellData.set: a text column's shape must be one nonnegative int, got ("
+            + String(sv[].numbers[0]) + ",)")
+    return count
+
+
 def _set(s: _StatePtr, call: _CallPtr) raises:
     """q0 set (module note): the element built from the caller's arrays (BORROWED: their addresses kept, no copy),
     its kind given or stated by the parts given, the shape rule checked, then put in place."""
@@ -1121,6 +1378,15 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         raise Error("ValueError: SingleCellData.set: an element of " + scd_slot_word(slot) + " needs a key")
     var e = ScdElement(slot, key.copy(), kind)
     e.ordered = _flag(call, _SET_ORDERED, "ordered")
+    # lane w711 (module note, THE CALLER'S CONVENTIONS): read once per set; the defaults change nothing below
+    var rule = _code_rule(call, _SET_CODE_BASE, _SET_MISSING_CODE, "set")
+    if not rule.plain() and kind != SCD_CATEGORICAL:
+        raise Error("TypeError: SingleCellData.set: code_base and missing_code go with a categorical's codes, not kind "
+            + py_str_repr(scd_kind_word(kind)))
+    var transpose = _flag(call, _SET_TRANSPOSE, "transpose")
+    if transpose and not (_is_sparse(kind) or kind == SCD_ARRAY):
+        raise Error("TypeError: SingleCellData.set: transpose goes with a matrix, not kind "
+            + py_str_repr(scd_kind_word(kind)))
     if _is_sparse(kind):
         if not indices.given() or not indptr.given():
             raise Error("TypeError: SingleCellData.set: a sparse matrix needs data, indices and indptr")
@@ -1138,14 +1404,31 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         if indices.count() != data.count():
             raise Error("ValueError: indices and data should have the same size")
         e.shape = [rows, cols]
+        if transpose:
+            # the same three arrays are the transpose's in the other layout: nothing is read or moved
+            e.shape = [cols, rows]
+            e.kind = SCD_CSC if kind == SCD_CSR else SCD_CSR
         e.data = _numbers(data)
         e.indices = _numbers(indices)
         e.indptr = _numbers(indptr)
     elif _is_text_kind(kind):
         if listed:
-            e.data = _text_list(data, "data", slot, key)  # lane w669: a list of str, owned (one copy)
+            # lane w669: a list of str, owned (one copy); lane w711: `missing` its missing values (none: empty)
+            var missing = List[UInt8]()
+            e.data = _text_list(data, "data", slot, key, missing)
+            if len(missing) != 0:
+                var stated_kind = _given(call, _SET_KIND)
+                if (stated_kind and kind != SCD_NULLABLE_STRING) or mask.given() or (frame and key.byte_length() == 0):
+                    raise Error("ValueError: SingleCellData.set: " + _element_word("data", slot, key) + " holds a missing "
+                        + "value: a column with missing values is kind 'nullable-string-array' (kind None says so by "
+                        + "itself) given without a mask; an index and a string hold none")
+                kind = SCD_NULLABLE_STRING
+                e.kind = kind
+                var values = len(missing)
+                e.mask = scd_owned(ResultArray(String(""), MEMBER_BOOL, 1, values, 0, missing^))
         else:
-            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data",
+                                                                                          _stated_count(call))
         if kind == SCD_STRING and e.data.count() != 1:
             raise Error("ValueError: SingleCellData.set: kind 'string' holds one value, got " + String(e.data.count()))
         if kind != SCD_STRING:
@@ -1154,9 +1437,10 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
         # a data frame in uns: data its index, text here as a frame's index read from a file is (audit lane w630a:
         # was kept as uint8 numbers, so get answered a set frame's index as bytes and a read one's as text)
         if listed:
-            e.data = _text_list(data, "data", slot, key)
+            e.data = _text_list_whole(data, "data", slot, key)
         else:
-            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data")
+            e.data = _arrow_text(data, offsets, "data") if offsets.given() else _nul_text(data, "data",
+                                                                                          _stated_count(call))
         e.shape.append(e.data.count())
     else:
         if offsets.given():
@@ -1164,8 +1448,8 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
                 + py_str_repr(scd_kind_word(kind)) + ")")
         if kind == SCD_ARRAY and _given(call, _SET_SHAPE):
             # lane w657a: a FLAT array of rows x columns values in C order given with its shape, read in place as that
-            # matrix (R's genes x cells assay, column-major, IS the cells x genes matrix in C order: R lends it with
-            # no transpose and no copy). One compare of the counts, once per set.
+            # matrix. One compare of the counts, once per set. (R's assays, lent so until lane w711, are given as the
+            # matrices they are with transpose=True.)
             if len(data.shape) != 1:
                 raise Error("ValueError: SingleCellData.set: shape is given with a sparse matrix or a flat array; data "
                     + "has " + String(len(data.shape)) + " dimensions")
@@ -1174,6 +1458,11 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
                 raise Error("ValueError: SingleCellData.set: cannot reshape an array of size " + String(data.count())
                     + " into shape (" + String(flat[0]) + ", " + String(flat[1]) + ")")
             data.shape = flat^
+        if transpose:
+            if len(data.shape) != 2:
+                raise Error("ValueError: SingleCellData.set: transpose goes with a two-dimensional matrix; data has "
+                    + String(len(data.shape)) + " dimensions")
+            _transpose_view(data)
         e.data = _numbers(data)
         e.shape = data.shape.copy()
     if kind == SCD_CATEGORICAL or kind == SCD_DATAFRAME:
@@ -1193,12 +1482,18 @@ def _set(s: _StatePtr, call: _CallPtr) raises:
                     + "bytes; a list of str is given alone")
             e.categories = _arrow_text(categories, category_offsets, "categories")
         elif categories.dtype == RESULT_DTYPE_TEXT:
-            e.categories = _text_list(categories, "categories", slot, key)  # lane w669: a list of str, owned (one copy)
+            # lane w669: a list of str, owned (one copy)
+            e.categories = _text_list_whole(categories, "categories", slot, key)
         elif categories.dtype == MEMBER_U8:
             e.categories = _nul_text(categories, "categories")
         else:
             e.categories = _numbers(categories)
-    if kind == SCD_NULLABLE_INTEGER or kind == SCD_NULLABLE_BOOLEAN or kind == SCD_NULLABLE_STRING:
+        if not rule.plain():
+            # lane w711: the codes of a caller that counts otherwise, converted once into the part the set makes (the
+            # caller's own array is not kept then: `e.data` is owned, whatever `copy` says)
+            e.data = _codes_in(data, rule, e.categories.count(), _element_word("data", slot, key))
+    if (kind == SCD_NULLABLE_INTEGER or kind == SCD_NULLABLE_BOOLEAN or kind == SCD_NULLABLE_STRING) and (
+            not e.mask.present):
         if not mask.given():
             raise Error("TypeError: SingleCellData.set: a nullable array needs its mask")
         if mask.count() != e.data.count():
@@ -1252,25 +1547,71 @@ def _missing(slot: Int, key: String) -> Error:
     return Error("KeyError: " + py_str_repr(key))
 
 
+def _transposed_out(b: ScdBuf, var name: String) -> ResultArray:
+    """A dense matrix part answered as its transpose, C order (module note, `transpose`): the one copy a read out makes,
+    made in the other order (`_c_order` over the same bytes read as the column-major matrix they are)."""
+    var a = _Arr()
+    a.address = b.address()
+    a.dtype = b.field.dtype
+    a.shape = [b.field.extent(1), b.field.extent(0)]
+    a.colmajor = True
+    var made = _c_order(a)
+    var f = ResultArray(String(""), MEMBER_I64, 1, 0, 0, List[UInt8]())
+    swap(f, made.field)
+    f.name = name^
+    return f^
+
+
+def _flags_field(var f: ResultArray) -> ResultArray:
+    """A part of flags (a mask, a nullable-boolean's values) as bools whether it was given, or stored in a file, as bool
+    or as uint8 0 / 1: the same bytes under the bool dtype, so no language converts them. One compare."""
+    if f.dtype == MEMBER_U8:
+        f.dtype = MEMBER_BOOL
+    return f^
+
+
 def _get(s: _StatePtr, call: _CallPtr) raises:
     """q1 get (module note, A PART READ OUT)."""
     var slot = scd_slot_code(_text(call, _GET_SLOT, "slot"))
     var key = _text(call, _GET_KEY, "key")
     var take = _flag(call, _GET_TAKE, "take")
+    # lane w711 (module note, THE CALLER'S CONVENTIONS): read once per get; the defaults change nothing below
+    var rule = _code_rule(call, _GET_CODE_BASE, _GET_MISSING_CODE, "get")
+    var transpose = _flag(call, _GET_TRANSPOSE, "transpose")
     var at = _find(s[], slot, key)
     if at < 0:
         raise _missing(slot, key)
+    var held = s[].elements[at].kind
+    var shape = s[].elements[at].shape.copy()
+    if transpose:
+        # a sparse matrix is its transpose in the other layout (the same three arrays); a dense one is laid out once
+        if not _is_sparse(held) and (held != SCD_ARRAY or len(shape) != 2):
+            raise Error("ValueError: SingleCellData.get: transpose goes with a two-dimensional matrix; "
+                + _element_word("data", slot, key) + " is kind " + py_str_repr(scd_kind_word(held)) + " of "
+                + String(len(shape)) + " dimensions")
+        shape = [shape[1], shape[0]]
+        if _is_sparse(held):
+            held = SCD_CSC if held == SCD_CSR else SCD_CSR
+    # (code_base and missing_code speak of a categorical's codes: any other element is answered as it is)
+    var coded = held == SCD_CATEGORICAL and not rule.plain()
     var sink = _sink(call)
-    var kinds: List[String] = [scd_kind_word(s[].elements[at].kind)]
+    var kinds: List[String] = [scd_kind_word(held)]
     var kind = _text_field(String("kind"), kinds)
     kind.rank = 0  # one string (a rank-0 TEXT field: the language's str)
     sink[].append(kind^)
-    sink[].append(_read_out(s[].elements[at].data, String("data"), take))
+    if coded:
+        sink[].append(_codes_out(s[].elements[at].data, String("data"), rule))
+    elif transpose and held == SCD_ARRAY:
+        sink[].append(_transposed_out(s[].elements[at].data, String("data")))
+    elif held == SCD_NULLABLE_BOOLEAN:
+        sink[].append(_flags_field(_read_out(s[].elements[at].data, String("data"), take)))
+    else:
+        sink[].append(_read_out(s[].elements[at].data, String("data"), take))
     sink[].append(_read_out(s[].elements[at].indices, String("indices"), take))
     sink[].append(_read_out(s[].elements[at].indptr, String("indptr"), take))
     sink[].append(_read_out(s[].elements[at].categories, String("categories"), take))
-    sink[].append(_read_out(s[].elements[at].mask, String("mask"), take))
-    sink[].append(_int_field(String("shape"), s[].elements[at].shape, False))
+    sink[].append(_flags_field(_read_out(s[].elements[at].mask, String("mask"), take)))
+    sink[].append(_int_field(String("shape"), shape, False))
     var ordered: List[Int] = [1 if s[].elements[at].ordered else 0]
     sink[].append(_int_field(String("ordered"), ordered, True))
     if take:
