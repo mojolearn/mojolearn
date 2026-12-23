@@ -1,0 +1,58 @@
+diff --git a/sequence/act_values.mojo b/sequence/act_values.mojo
+--- a/sequence/act_values.mojo
++++ b/sequence/act_values.mojo
+@@ -33,9 +33,9 @@
+     var z = ld(a.p0, t)
+     var k = a.i0
+     if k == ACT_LOGISTIC:
+-        z = ftz(identical_sigmoid(z))
++        z = ftz(identical_sigmoid(-z))  # SABOTAGE w716-activation-input-negated (lane w716)
+     elif k == ACT_TANH:
+-        z = ftz(identical_tanh(z))
++        z = ftz(identical_tanh(-z))  # SABOTAGE w716-activation-input-negated (lane w716)
+     elif k == ACT_RELU:
+         z = z if z > Float32(0.0) else Float32(0.0)
+     st(a.p0, t, z)
+@@ -65,9 +65,9 @@
+     """op_act's body on a value: act(z), activation code k (not softmax)."""
+     var z = z_in
+     if k == ACT_LOGISTIC:
+-        z = ftz(identical_sigmoid(z))
++        z = ftz(identical_sigmoid(-z))  # SABOTAGE w716-activation-input-negated (lane w716)
+     elif k == ACT_TANH:
+-        z = ftz(identical_tanh(z))
++        z = ftz(identical_tanh(-z))  # SABOTAGE w716-activation-input-negated (lane w716)
+     elif k == ACT_RELU:
+         z = z if z > Float32(0.0) else Float32(0.0)
+     return z
+diff --git a/sequence/gemm_tiled.mojo b/sequence/gemm_tiled.mojo
+--- a/sequence/gemm_tiled.mojo
++++ b/sequence/gemm_tiled.mojo
+@@ -379,10 +379,10 @@
+         v = gemm_epi_value(acc, ci, n, EPI_BIAS_ACT, epi_arg, p3, f0, f1)
+     elif EK == GK_BIAS_LOGISTIC:
+         # act_value's ACT_LOGISTIC branch on gemm_epi_value's z
+-        v = ftz(identical_sigmoid(add(acc, ld(p3, n))))
++        v = ftz(identical_sigmoid(-add(acc, ld(p3, n))))  # SABOTAGE w716-activation-input-negated (lane w716)
+     elif EK == GK_BIAS_TANH:
+         # act_value's ACT_TANH branch on gemm_epi_value's z
+-        v = ftz(identical_tanh(add(acc, ld(p3, n))))
++        v = ftz(identical_tanh(-add(acc, ld(p3, n))))  # SABOTAGE w716-activation-input-negated (lane w716)
+     elif EK == GK_L2GRAD:
+         v = div(fma3(f0, ld(p3, ci), acc), f1)
+     elif EK == GK_ACT_BWD:
+diff --git a/autograd/ops.mojo b/autograd/ops.mojo
+--- a/autograd/ops.mojo
++++ b/autograd/ops.mojo
+@@ -344,9 +344,9 @@
+     if op == RELU:
+         return x if x > 0 else Float32(0)
+     if op == SIGMOID:
+-        return ftz(identical_sigmoid(x))
++        return ftz(identical_sigmoid(-x))  # SABOTAGE w716-activation-input-negated (lane w716)
+     if op == TANH:
+-        return ftz(identical_tanh(x))
++        return ftz(identical_tanh(-x))  # SABOTAGE w716-activation-input-negated (lane w716)
+     if op == EXP:
+         return ftz(identical_exp(x))
+     if op == LOG:
