@@ -4,8 +4,8 @@
 """nnls WITH NO MORE ROWS THAN COLUMNS, ON THE DEVICE (lane w749b, 2026-12-23; AGENTS.md part 2 "a GPU request is
 never silently served on the CPU"). A problem with more rows than columns is reduced once by a QR factorization
 (`nnls_device_reduce`, called by optimize/lsq_body.mojo `nnls_reduce`); one with m <= n rows has nothing to reduce:
-its unknowns are the n columns. Lawson and Hanson's active-set loop (optimize/lsq_body.mojo `nnls_wide`, driver code over the unknowns) asks
-the data four things, and each is answered here with A (m x n) resident for the whole solve:
+its unknowns are the n columns. Lawson and Hanson's active-set loop (optimize/lsq_body.mojo `nnls_wide`, driver code
+over the unknowns) asks the data four things, and each is answered here with A (m x n) resident for the whole solve:
 
   nnls_device_norms     the columns' norms, one thread a column (optimize/lsq_cells.mojo `nnls_column_norm`)
   nnls_device_dual      the residual b - A x over the passive columns, one thread a row (`nnls_row_residual`), then

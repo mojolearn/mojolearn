@@ -1465,7 +1465,8 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
     solves were not enough. The dual A^T (b - A x), one product a column, is split across the host's workers.
 
     `rows` and `tail` (audit w749a) describe a problem REDUCED by an orthogonal factorization (`nnls_reduce`,
-    optimize/lsq_fn_entry.mojo `_nnls_tall`'s note: A and b here are the triangle R and the top of Q^T b of a problem of `rows` rows, `tail` the part
+    optimize/lsq_fn_entry.mojo `_nnls_tall`'s note:
+    A and b here are the triangle R and the top of Q^T b of a problem of `rows` rows, `tail` the part
     of Q^T b below them, which no x reaches): L4's threshold keeps the original problem's row count and |b|, and the
     residual's norm takes the tail in. An unreduced problem passes rows = m and tail = 0, and nothing changes."""
     var cols = List[Float32](length=m * n, fill=Float32(0))  # A by columns

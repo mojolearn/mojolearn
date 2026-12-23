@@ -16,8 +16,8 @@ THE GPU: one thread per unit. A unit is a member of a population, a point of a g
 solve (a chain of steps, each reading the last: the independent units of a root finding call are its starts, as minimize's
 are its problems). THE HOST: the same units split over the cores.
 
-CARE: once per launch, one enqueue (the context is looked up once a run). No state: a second binary compiling this file holds nothing;
-the device context is the optimize family's (optimize/device.mojo OPT_CTX_SLOT)."""
+CARE: once per launch, one enqueue (the context is looked up once a run). No state: a second binary compiling this
+file holds nothing; the device context is the optimize family's (optimize/device.mojo OPT_CTX_SLOT)."""
 from std.math import ceildiv
 from std.memory import unsafe_memcpy
 from max.gpu.host import DeviceBuffer, DeviceContext
