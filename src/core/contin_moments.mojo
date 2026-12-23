@@ -35,7 +35,8 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_NAN, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog,
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dto_int, dmax, dmin,
 )
-from core.d64_math import dsinpi
+from core.d64_math import dasinh, dcosh, dsinpi
+from core.special_elem_d64 import sx_expn
 from core.special_d64 import (
     sd_digamma, sd_expm1, sd_gammaln, sd_log1p, sd_polygamma, sd_softplus, sd_zeta_riemann,
 )
@@ -46,7 +47,7 @@ from core.contin_d64 import (
     CONT_INVGAUSS, CONT_HALFNORM, CONT_HALFCAUCHY, CONT_TRUNCNORM, CONT_TRIANG, CONT_POWERLAW, CONT_LOGGAMMA, CONT_FISK,
     CONT_MAXWELL, CONT_CHI, CONT_EXPONWEIB, CONT_EXPONPOW, CONT_GOMPERTZ, CONT_LOGLAPLACE, CONT_VONMISES, CONT_NCT,
     CONT_NCX2, CONT_NCF, CONT_SKEWNORM, CONT_JOHNSONSU, CONT_JOHNSONSB, CONT_STOP, CONT_NODES, base_inverse,
-    chi_exponent, cont_logpdf, exponweib_log_y, hazard_inverse, vm_integral,
+    chi_exponent, cont_logpdf, exponweib_log_y, hazard_inverse, vm_integral, vm_whole,
 )
 
 #: `cont_stat`'s answers
@@ -76,6 +77,7 @@ comptime _W_END = bitcast[DType.uint64](Float64(700.0))
 comptime _GEV_CLOSED = bitcast[DType.uint64](Float64(-0.05))
 comptime _FISK_QUAD = bitcast[DType.uint64](Float64(8.0))
 comptime _CHI_QUAD = bitcast[DType.uint64](Float64(20.0))
+comptime _E1_FAR = bitcast[DType.uint64](Float64(600.0))
 #: `_truncnorm_mean`'s nodes t = j / 32, |j| <= 128 (at |t| = 4 the weight is below 1e-34)
 comptime _TS_HALF_NODES = 128
 
@@ -717,7 +719,7 @@ def _johnsonsu_stat[WHICH: Int](a: D64, b: D64) -> D64:
         if dge(b, D64_ONE):
             return _by_central[CONT_JOHNSONSU, WHICH](mean, a, b)
         var e1 = sd_expm1(ddiv(ddiv(D64_ONE, b), b))
-        var cosh2 = _cosh(dmul(D64_TWO, r))
+        var cosh2 = dcosh(dmul(D64_TWO, r))
         var d = dadd(D64_ONE, dmul(w, cosh2))
         comptime if WHICH == CONT_VAR:
             return dmul(dmul(D64_HALF, e1), d)
@@ -729,7 +731,7 @@ def _johnsonsu_stat[WHICH: Int](a: D64, b: D64) -> D64:
             var t = dadd(_THREE, dmul(_SIX, w))
             t = dadd(t, dmul(dmul(dmul(_FOUR, w2), dadd(w, D64_TWO)), cosh2))
             var quart = dadd(dadd(dmul(_THREE, w2), dmul(dmul(D64_TWO, w2), w)), dsub(dmul(w2, w2), _THREE))
-            t = dadd(t, dmul(dmul(w2, _cosh(dmul(_FOUR, r))), quart))
+            t = dadd(t, dmul(dmul(w2, dcosh(dmul(_FOUR, r))), quart))
             return dsub(ddiv(t, dmul(D64_TWO, dmul(d, d))), _THREE)
 
 
@@ -739,10 +741,17 @@ def _sinh_exact(x: D64) -> D64:
     return base_inverse[CONT_JOHNSONSU](x, D64_ZERO, D64_ONE)
 
 
-@always_inline
-def _cosh(x: D64) -> D64:
-    var e = dexp(dabs(x))
-    return dmul(D64_HALF, dadd(e, ddiv(D64_ONE, e)))
+def _scaled_e1(c: D64) -> D64:
+    """e^c E_1(c), c > 0: gompertz' mean at c. E_1 is scipy.special.exp1's body; above 600, where e^-c nears the end of the
+    float64 range, its asymptotic series 1 / c (1 - 1! / c + 2! / c^2 - ..), whose ninth term is below 1e-19."""
+    if dlt(c, _E1_FAR):
+        return dmul(dexp(c), sx_expn(D64_ONE, c))
+    var term = D64_ONE
+    var total = D64_ONE
+    for k in range(1, 9):  # small-loop(the series' terms of one scalar)
+        term = dneg(ddiv(dmul(term, dfrom_int(k)), c))
+        total = dadd(total, term)
+    return ddiv(total, c)
 
 
 def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
@@ -975,7 +984,7 @@ def cont_stat[DIST: Int, WHICH: Int](s1: D64, s2: D64, s3: D64) -> D64:
                 return _by_central[DIST, WHICH](ddiv(dmul(_PI, t), dsinpi(t)), s1, s2)
             return _from_raw[DIST, WHICH](s1, s2, s3)
     elif DIST == CONT_EXPONWEIB or DIST == CONT_EXPONPOW or DIST == CONT_GOMPERTZ:
-        var mean = _hazard_mean[DIST, _POWER](1, D64_ZERO, D64_ONE, s1, s2)
+        var mean = _scaled_e1(s1) if DIST == CONT_GOMPERTZ else _hazard_mean[DIST, _POWER](1, D64_ZERO, D64_ONE, s1, s2)
         comptime if MEAN:
             return mean
         else:
@@ -1066,7 +1075,7 @@ def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
     var width: D64
     comptime if DIST == CONT_NCT:
         var root = dsqrt(s1)
-        w0 = _asinh_of(ddiv(s2, root))
+        w0 = dasinh(ddiv(s2, root))  # (where the rule starts: its last place moves nothing)
         var spread = dsqrt(dadd(D64_ONE, ddiv(dmul(s2, s2), dmul(D64_TWO, s1))))
         width = ddiv(spread, dsqrt(dadd(s1, dmul(s2, s2))))
     elif DIST == CONT_NCX2:
@@ -1093,7 +1102,7 @@ def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
             comptime if DIST == CONT_NCT:
                 var root = dsqrt(s1)
                 x = dmul(root, _sinh_exact(w))
-                jacobian = dmul(root, _cosh(w))
+                jacobian = dmul(root, dcosh(w))
             else:
                 x = dexp(w)
                 jacobian = x
@@ -1105,14 +1114,6 @@ def _density_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
             if one and two:
                 break
     return ddiv(sum_.total, mass.total)
-
-
-@always_inline
-def _asinh_of(x: D64) -> D64:
-    """asinh(x) to start a rule from (its last place moves nothing)."""
-    var ax = dabs(x)
-    var v = dlog(dadd(ax, dsqrt(dadd(D64_ONE, dmul(ax, ax)))))
-    return dneg(v) if dlt(x, D64_ZERO) else v
 
 
 def _skewnorm_entropy(a: D64) -> D64:
@@ -1183,10 +1184,10 @@ def cont_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         return dsub(d_entropy_g(s1), dmul(D64_TWO, sd_digamma(s1)))
     elif DIST == CONT_GOMPERTZ:
         # -log density = E - log c - x and E's mean is 1
-        return dsub(dsub(D64_ONE, dlog(s1)), _hazard_mean[DIST, _POWER](1, D64_ZERO, D64_ONE, s1, s2))
+        return dsub(dsub(D64_ONE, dlog(s1)), _scaled_e1(s1))
     elif DIST == CONT_INVGAUSS:
-        # (1 + log(2 pi) + 3 log mu) / 2 - 3/2 e^(2 / mu) E_1(2 / mu), e^c E_1(c) the gompertz' mean at c
-        var part = _hazard_mean[CONT_GOMPERTZ, _POWER](1, D64_ZERO, D64_ONE, ddiv(D64_TWO, s1), D64_ZERO)
+        # (1 + log(2 pi) + 3 log mu) / 2 - 3/2 e^(2 / mu) E_1(2 / mu)
+        var part = _scaled_e1(ddiv(D64_TWO, s1))
         return dadd(dadd(_LOG_SQRT_2PI, D64_HALF), dmul(_THREE_HALVES, dsub(dlog(s1), part)))
     elif DIST == CONT_EXPONPOW:
         return dsub(dsub(D64_ONE, dlog(s1)), _hazard_mean[DIST, _ENTROPY](0, D64_ZERO, D64_ZERO, s1, s2))
@@ -1197,7 +1198,7 @@ def cont_entropy[DIST: Int](s1: D64, s2: D64, s3: D64) -> D64:
         return _truncnorm_mean[_ENTROPY](0, D64_ZERO, D64_ZERO, s1, s2)
     elif DIST == CONT_VONMISES:
         # log(2 pi I0 e^-kappa) + kappa (1 - I1 / I0), 1 - cos x = 2 v
-        var whole = vm_integral[False](s1, D64_ZERO)
+        var whole = vm_whole(s1)
         var part = ddiv(vm_integral[True](s1, D64_ZERO), whole)
         return dadd(dlog(dmul(D64_TWO, whole)), dmul(dmul(D64_TWO, s1), part))
     elif DIST == CONT_SKEWNORM:

@@ -28,7 +28,8 @@ and the laws with tails of their own:
   truncnorm   the logarithm of the normal mass of an interval, taken on the side of the interval where it has digits
   invgauss    Phi((x / mu - 1) / sqrt x) + e^(2 / mu) Phi(-(x / mu + 1) / sqrt x) in logarithms (Giner and Smyth 2016)
   vonmises    integral_x^pi e^(kappa cos t) dt with v = sin^2(t / 2) - sin^2(x / 2), a trapezoid rule in the logit of v
-              (`_vm_upper`), over the same integral from 0: no Bessel function is formed; cdf(x + 2 pi) = cdf(x) + 1
+              (`_vm_upper`), over the integral from 0, pi I_0(kappa) by core/special_bessel_d64.mojo; cdf(x + 2 pi) =
+              cdf(x) + 1
   skewnorm    for z < 0 and a > 0 the wedge (1 / pi) integral_a^inf e^(-z^2 (1 + t^2) / 2) / (1 + t^2) dt (Owen's T from the
               far side, no cancellation), a trapezoid rule in log(t^2 - a^2); the other signs by reflection
   ncx2, ncf   the Poisson mixture of central tails (Benton and Krishnamoorthy 2003), summed both ways from its largest
@@ -53,6 +54,7 @@ from core.d64_words import (
     dsqrt, dneg, dabs, deq, dgt, dge, dlt, dle, disnan, dfrom_int, dfloor, dmax, dmin,
 )
 from core.d64_math import dsinpi
+from core.special_bessel_d64 import sx_iv
 from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_log1p, sd_log_expit, sd_logit, sd_ndtr, sd_ndtri, sd_xlog1py, sd_xlogy,
 )
@@ -568,9 +570,17 @@ def vm_integral[WEIGHTED: Bool](kappa: D64, s0: D64) -> D64:
     return dmul(total, _QUARTER)
 
 
+@always_inline
+def vm_whole(kappa: D64) -> D64:
+    """The integral of e^(kappa (cos t - 1)) over [0, pi]: pi I_0(kappa) e^-kappa (scipy.special.i0e's body)."""
+    return dmul(_PI, sx_iv(D64_ZERO, kappa, D64_ONE))
+
+
 def _vm_upper(x: D64, kappa: D64, whole: D64) -> D64:
     """P(X > x) for x in [0, pi], `whole` the integral over [0, pi]."""
     var s0 = _sin_half_square(x)
+    if deq(s0, D64_ZERO):
+        return D64_HALF  # the centre, exactly
     var part = dmul(dexp(dneg(dmul(dmul(D64_TWO, kappa), s0))), vm_integral[False](kappa, s0))
     return dmul(D64_HALF, ddiv(part, whole))
 
@@ -580,7 +590,7 @@ def _vonmises_tail[UPPER: Bool](z: D64, kappa: D64) -> D64:
     var turn = dmul(D64_TWO, _PI)
     var k = dfloor(dadd(ddiv(z, turn), D64_HALF))
     var r = dsub(z, dmul(turn, k))
-    var small = _vm_upper(dmin(dabs(r), _PI), kappa, vm_integral[False](kappa, D64_ZERO))
+    var small = _vm_upper(dmin(dabs(r), _PI), kappa, vm_whole(kappa))
     comptime if UPPER:
         var t = dsub(D64_ONE, small) if dlt(r, D64_ZERO) else small
         return dsub(t, k)
@@ -1215,8 +1225,8 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         return dsub(dadd(_LN2, _d_gamma_log_front(a, y)), dlog(x))
     elif DIST == CONT_LOGGAMMA:
         # the density of log y is front(c, y)
-        if dgt(x, _SEVEN_HUNDRED):
-            return D64_NEG_INF
+        if dgt(x, _SEVEN_HUNDRED):  # past 709.78 e^x is +inf and the logarithm -inf, as SciPy's
+            return dsub(dsub(dmul(s1, x), dexp(x)), sd_gammaln(s1))
         if dlt(x, dneg(_SEVEN_HUNDRED)):
             return dsub(dmul(s1, x), sd_gammaln(s1))
         return _d_gamma_log_front(s1, dexp(x))
@@ -1236,7 +1246,7 @@ def cont_logpdf[DIST: Int](x: D64, s1: D64, s2: D64, s3: D64) -> D64:
         return dsub(dneg(dadd(_LOG_SQRT_2PI, dmul(_THREE_HALVES, dlog(x)))), quad)
     elif DIST == CONT_VONMISES:
         var fall = dmul(dmul(D64_TWO, s1), _sin_half_square(x))
-        return dsub(dneg(fall), dlog(dmul(D64_TWO, vm_integral[False](s1, D64_ZERO))))
+        return dsub(dneg(fall), dlog(dmul(D64_TWO, vm_whole(s1))))
     elif DIST == CONT_SKEWNORM:
         return dadd(dadd(_LN2, d_norm_logpdf(x)), d_log_ndtr(dmul(s1, x)))
     elif DIST == CONT_NCT:
@@ -1325,7 +1335,7 @@ def _solve[DIST: Int, UPPER: Bool](p: D64, s1: D64, s2: D64, s3: D64) -> D64:
 def _vonmises_solve(p: D64, kappa: D64) -> D64:
     """x in [0, pi] with P(X > x) = p, 0 < p <= 1/2: `_solve`'s iteration in the bracket [0, pi], the whole integral formed
     once."""
-    var whole = vm_integral[False](kappa, D64_ZERO)
+    var whole = vm_whole(kappa)
     var goal = dlog(p)
     var lo = D64_ZERO
     var hi = _PI
