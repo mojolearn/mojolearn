@@ -2809,7 +2809,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
             "#include <cstddef>", "#include <cstdint>", "#include <optional>", "#include <string>",
             "#include <utility>", "#include <vector>", "", '#include "mojolearn.hpp"',
             # audit w632a: the classes a function that answers ONE new state returns (read_h5ad's SingleCellData)
-            '#include "estimators.hpp"', "",
+            '#include "estimators.hpp"'] + (['#include "objects.hpp"'] if plan.objects(offered) else []) + ["",
             "static_assert(%s == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH)," % cint(plans["words"]["schema_hash"]),
             '              "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: '
             'regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");', "", "namespace mojolearn {"]
@@ -2863,6 +2863,11 @@ def functions_hpp(plans, top, scopes, left_functions=None):
             out += frozen_lines(module, fs, top, scopes)
         except (Refused, KeyError) as why:
             out += ["", "// LEFT: the frozen form of %s: %s" % (module, comment(why))]
+    for o in [o for o in plan.objects(made) if not o["same_name"]]:
+        try:
+            out += object_lines(o, top, scopes)
+        except (Refused, KeyError) as why:
+            out += ["", "// LEFT: the object %s.%s: %s" % (o["module"], o["name"], comment(why))]
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
     return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
@@ -2934,6 +2939,94 @@ def frozen_lines(module, fs, top, scopes):
                 "    %s %s(%s) const {" % (rec["ret"], rec["name"], ", ".join(own))] + body + ["    }"]
     out += ["};", ""] + close_namespaces(path)
     return out
+
+
+def object_lines(o, top, scopes):
+    """lane w779 (plan.objects): an object that holds a fit (scipy.interpolate's classes) as a C++ class in its functions'
+    namespace: `interpolate::CubicSpline s(x, y, {{"bc_type", "natural"}}); s(t); s.derivative({{"nu", 2}})`, over
+    objects.hpp `detail::HeldFit`. Its arrays are the constructor's parameters in the reference's order, everything else
+    goes by the reference's names, as a method's keywords do. An object that makes another (CubicSpline a PPoly) derives from
+    it. A row with its fit's own name (make_interp_spline) is Python's: here the function answers t, c and k, which BSpline
+    takes."""
+    what = "the object %s.%s" % (o["module"], o["name"])
+    path, scope, names = module_scope(o["module"], what, top, scopes)
+    cls = cpp_name(o["name"], "object")
+    claim(scope, names, cls, what)
+    base = cpp_name(o["makes"], "object") if o["makes"] != o["name"] else "detail::HeldFit"
+
+    def words(items):
+        return "{%s}" % ", ".join(cstr(n) for n in items)
+
+    def rules(items):
+        return "{%s}" % ", ".join("{%s, Value(%s), %s, %s}" % (
+            cstr(r["param"]), ("true" if r["value"] else "false") if isinstance(r["value"], bool) else cstr(r["value"]),
+            cstr(r["when"][0] if r["when"] else ""), cstr(r["when"][1] if r["when"] else "")) for r in items)
+
+    def split(f, taken):
+        arrays = {a["name"] for a in f["arrays"]}
+        order = [s["name"] for s in f["signature"] if s["name"] in taken]
+        return words([n for n in order if n in arrays]), words([n for n in order if n not in arrays])
+    specs = {s["name"]: plan.object_spec(o, s["name"]) for s in o["signature"]}
+    values = [s["name"] for s in o["signature"] if not specs[s["name"]][0]]
+    formals, lays = [], []
+    for s in sorted((s for s in o["signature"] if specs[s["name"]][0]), key=lambda s: specs[s["name"]][1]["optional"]):
+        spec, arg = specs[s["name"]][1], cpp_name(s["name"], "argument")
+        if spec.get("list"):
+            formals.append("const std::vector<Input> &%s" % arg)
+            lays.append("        for (const Input &item : %s) arrays.emplace_back(%s, item);" % (arg, cstr(s["name"])))
+        else:
+            # (an optional array comes after every required one: C++ takes them by position)
+            formals.append("const Input &%s%s" % (arg, " = Input()" if spec["optional"] else ""))
+            lays.append("        %sarrays.emplace_back(%s, %s);" % (
+                "if (%s.present()) " % arg if spec["optional"] else "", cstr(s["name"]), arg))
+    fit = split(o["fit"], set(o["fit_takes"])) if o["fit"] else ("{}", "{}")
+    out = [""] + open_namespaces(path) + ["", "/// %s" % comment(o["doc"]),
+           "class %s : public %s {" % (cls, base), "public:",
+           "    /// Holds the arrays as views (they must outlive the object) and, by name, %s%s." % (
+               ", ".join(values), "; calls the fit once" if o["fit"] else ""),
+           "    explicit %s(%s) {" % (cls, ", ".join(formals + ["const Keywords &params = Keywords()"])),
+           "        static const detail::ObjectRow row{%s, %s, %s, %s, %s, %s, %s, %s};" % (
+               cstr("%s.%s" % (o["module"], o["name"])), fit[0], fit[1], words([k for k, _ in o["keeps"]]),
+               words([k for k, value in o["keeps"] if value]), words(values), words(o["holds"]), rules(o["defaults"])),
+           "        Arrays arrays;"] + lays + ["        take(row, arrays, params);"]
+    if o["fit"]:
+        out += ["        static const detail::FunctionTable table(%s);  // found once per process" % cstr(o["fit"]["path"]),
+                "        fit(row, table, arrays);"]
+    out.append("    }")
+    if o["makes"] == o["name"]:
+        for m in o["kind"]["methods"]:
+            f = m["function"]
+            own_values = [a for a in m["own"] if not a["array"]]
+            own_arrays = [a for a in m["own"] if a["array"]]
+            got = split(f, set(m["held"]) | {a["argument"] for a in m["own"]})
+            keeps = (words([k for k, _ in o["keeps"]]), words([k for k, value in o["keeps"] if value])) \
+                if m["answers"] else ("{}", "{}")
+            one = len([x for x in f["outputs"]]) == 1
+            ret = cpp_name(m["answers"], "object") if m["answers"] else ("AnyArray" if one else "Outputs")
+            name = "operator()" if m["name"] == "__call__" else cpp_name(m["name"], "method")
+            heads = ["const Input &%s" % cpp_name(a["name"], "argument") for a in own_arrays]
+            given = "{%s}" % ", ".join("{%s, %s}" % (cstr(a["argument"]), cpp_name(a["name"], "argument"))
+                                       for a in own_arrays)
+            if own_values:
+                heads.append("const Keywords &params = Keywords()")
+            out += ["    /// %s with what the object holds%s." % (
+                        f["path"], ", its own %s by name" % ", ".join(a["name"] for a in own_values) if own_values else ""),
+                    "    %s %s(%s) const {" % (ret, name, ", ".join(heads)),
+                    "        static const detail::ObjectMethod method{%s, %s, %s, {%s}, %s, %s, %s};" % (
+                        cstr("%s.%s" % (o["name"], m["name"])), got[0], got[1], ", ".join("{%s, %s, %s}" % (
+                            cstr(a["name"]), cstr(a["argument"]), "true" if a["held"] else "false") for a in own_values),
+                        keeps[0], keeps[1], rules(m["sets"])),
+                    "        static const detail::FunctionTable table(%s);  // found once per process" % cstr(f["path"])]
+            call = "call(method, table, Arrays%s, %s)" % (given, "params" if own_values else "Keywords()")
+            if m["answers"]:
+                if m["answers"] != o["name"]:
+                    raise Refused("cpp_template: %s.%s answers another class, %s" % (o["name"], m["name"], m["answers"]))
+                out += ["        %s made(*this);" % ret, "        made.become(method, %s);" % call, "        return made;"]
+            else:
+                out.append("        return %s%s;" % (call, ".take(0)" if one else ""))
+            out.append("    }")
+        out += ["", "protected:", "    %s() = default;" % cls]
+    return out + ["};", ""] + close_namespaces(path)
 
 
 def verify_hpp(verify, top):
