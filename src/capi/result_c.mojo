@@ -12,10 +12,11 @@ copy, lock or allocation is added on any path. A read copies the field once into
 """
 from core.result_store import (
     result_at, result_field, result_copy, result_copy_planes, result_notice_at, FunctionResultPtr,
-    RESULT_LAYOUT_STRIDED,
+    RESULT_LAYOUT_STRIDED, result_copy_times,
 )
+from core.admission_array import ADMIT_DTYPE_DATETIME_F64, admission_datetime_f64_unit_ns  # lane w711
 from core.result_array import RESULT_DTYPE_TEXT, RESULT_SHARED_TABLE
-from core.member_dtypes import MEMBER_COLS_ZERO_WIDTH
+from core.member_dtypes import MEMBER_COLS_ZERO_WIDTH, MEMBER_DATETIME_NS
 from capi.capi_abi import CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS
 from capi.capi_error import capi_error_set
 from core.text_utf8 import text_admitted  # the core's one text rule where a caller's text enters (as the C root's `_c_text`)
@@ -101,7 +102,13 @@ def result_c_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_dtype: In
         if dst != 0 and dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_STRIDED) != 0:
             # lane core-forms (B7): a complex field into the caller's two planes (dst a mojolearn_strided with
             # MOJOLEARN_STRIDED_IMAG_PLANE: MATLAB / Octave's split complex), written once by the core. One bit test
-            result_copy_planes(field, dst)
+            var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+            if field.dtype == MEMBER_DATETIME_NS and Int(w[1]) == ADMIT_DTYPE_DATETIME_F64:
+                # lane w711: a date-time field into float64 ticks of the caller's unit (R's POSIXct seconds)
+                result_copy_times(field, dst, admission_datetime_f64_unit_ns(Int(w[3]), Int(w[5]),
+                                                                             "result field '" + field.name + "'"))
+            else:
+                result_copy_planes(field, dst)
         elif dst != 0:
             result_copy(field, dst, dst_bytes, dst_dtype)  # refused before writing when too short
         if rows != 0:

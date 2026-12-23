@@ -7090,6 +7090,14 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
         return False
     if shape[0] <= 2:
         shape = [2, attr.rows, attr.cols]
+    _copy_column_major_nd(attr, shape, dst, dst_bytes, wanted, e.name + "." + e.attributes[which].name)
+    return True
+
+
+def _copy_column_major_nd(attr: SchemaAttributeRead, shape: List[Int], dst: Int, dst_bytes: Int, wanted: Int,
+                          what: String) raises:
+    """`attr`'s row-major words into `dst` in the column-major order of `shape` ([rank, extent 0, ...]), as `wanted`:
+    the one body for a whole attribute (`_attribute_column_major_nd`) and a list item (lane w711)."""
     var item = result_item_bytes(wanted)
     var count = attr.rows * attr.cols
     if item == 0:
@@ -7109,11 +7117,10 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
         # (not published: only its reordered copy below leaves, passed once into the caller's dst)
         schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1, publish=False)
         src = Int(contiguous.unsafe_ptr())
-    column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, e.name + "." + e.attributes[which].name)
+    column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, what)
     _ = nan_canon_words(dst, wanted, count)  # the publishing pass: the one NaN word (core/nan_canon.mojo)
     _ = len(contiguous)  # read through `src` above
     _ = len(attr.owned)
-    return True
 
 
 # `_add_base` (THE INDEX BASE added once to a read's positions) is core/index_base.mojo `index_base_add`, imported
@@ -10441,7 +10448,11 @@ def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int
 #|  * values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
 #|  * ABI 15 (lane parity-api): a ZERO-WIDTH field (rows x 0: MOJOLEARN_COLS_ZERO_WIDTH above) answers *rows its rows,
 #|  * *cols MOJOLEARN_COLS_ZERO_WIDTH (never 0, which is a vector) and copies nothing; mojolearn_result_shape answers
-#|  * rank 2 and extents (rows, 0). */
+#|  * rank 2 and extents (rows, 0).
+#|  * dst_dtype MOJOLEARN_LAYOUT_STRIDED: dst is a mojolearn_strided of the field's rank and extents (dst_bytes unread):
+#|  * a complex field's two planes (MOJOLEARN_STRIDED_IMAG_PLANE), or (ABI 17, lane w711) a MOJOLEARN_DTYPE_DATETIME_NS
+#|  * field as float64 ticks of the descriptor's unit x count (its dtype MOJOLEARN_DTYPE_DATETIME_F64: R's POSIXct
+#|  * seconds; the fraction kept, NaT NaN), the form such an array is given in. */
 #| int64_t mojolearn_result_get(int64_t result, const char *name, void *dst, int64_t dst_bytes, int64_t dst_dtype,
 #|                              int64_t *rows, int64_t *cols, int64_t *dtype);
 @export
@@ -11024,7 +11035,8 @@ def _thin7_column_call12(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: I
 #| /* mojolearn_estimator_attribute_item with the item's PRESENTED SHAPE, decided by the core for every language: *rank -1
 #|  * None (*dtype MOJOLEARN_DTYPE_NONE, nothing copied), 0 one integer, else its extents in extents[0 .. 7] (the rest 0):
 #|  * the shape the manifest's "item_shapes_from" list holds for this item (a CNN's weights), else [cols] for a single-row
-#|  * item and [rows, cols] otherwise (a TEXT item's NUL-ended values as stored). The elements are copied row-major. Every
+#|  * item and [rows, cols] otherwise (a TEXT item's NUL-ended values as stored). The elements are copied row-major, or
+#|  * with MOJOLEARN_LAYOUT_COLUMN_MAJOR in dst_dtype in the column-major order of those extents, at any rank. Every
 #|  * other argument as mojolearn_estimator_attribute_item; rank and extents (8 int64) may NOT be NULL. */
 #| int64_t mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t state, const char *attribute,
 #|                                                   int64_t item, void *dst, int64_t dst_bytes, int64_t dst_dtype,
@@ -11067,7 +11079,14 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
             for a in range(8):  # small-loop(the eight extent words)
                 out[a] = Int64(shape[1 + a]) if 1 + a < len(shape) else Int64(0)
             if dst != 0 and not attr.none:
-                schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
+                if (shape[0] > 2 and dst_dtype >= 0 and (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
+                        and not attr.text and not attr.held):
+                    # lane w711: an item of rank above 2 (a CNN's weights) in the column-major order of ITS extents, as
+                    # a whole attribute of such a rank is read (was: its flat rows x cols view, column-major)
+                    _copy_column_major_nd(attr, shape, dst, dst_bytes, dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1),
+                                          e.name + "." + e.attributes[which].name)
+                else:
+                    schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
                 _item_add_base(entry, e, which, attr, dst, dst_dtype)
         return CAPI_OK
     except error:

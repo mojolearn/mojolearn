@@ -52,7 +52,7 @@ and the store's lock is released before that call (no spin lock is held across d
 Cost: mint and release are one locked free-list operation and one allocation / free each; `result_at` is one
 named-slot fetch and three compares. Serial by nature (one result per call); the copy out is parallel inside.
 """
-from std.memory import alloc, unsafe_memcpy
+from std.memory import alloc, bitcast, unsafe_memcpy
 from std.atomic import Atomic  # lane interchange: the result's holders word (`result_hold` / `result_drop`)
 from std.sys.info import size_of
 # (the dtype words from their leaf, core/member_dtypes.mojo, 2026-12-14: the same names core/member_abi.mojo re-exports;
@@ -684,6 +684,57 @@ def result_copy_planes(field: ResultArray, desc: Int) raises:
         _planes(0)
     else:
         host_parallelize(_planes, tasks)
+    _ = len(field.data)  # read through `src` by the tasks
+
+
+def result_copy_times(field: ResultArray, desc: Int, per: Int64) raises:
+    """A DATE-TIME field (int64 nanoseconds since 1970) into the caller's FLOAT64 ticks of `per` nanoseconds (lane w711;
+    R's POSIXct seconds, which the R glue divided and floored itself): `desc` a `mojolearn_strided` of dtype
+    MOJOLEARN_DTYPE_DATETIME_F64 with the field's rank and extents, its byte strides any order. The whole ticks and the
+    fraction apart, the inverse of the input's rule (core/admission_array.mojo `admission_datetime_f64_ns`), so a time
+    given in that unit reads back as given; NaT is NaN. The caller (capi/result_c.mojo) checked the dtype and read the
+    unit. One pass across the host's cores by element chunks."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+    var data = Int(w[0])
+    var rank = Int(w[2])
+    if rank != field.rank:
+        raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has rank " + String(field.rank)
+            + ", the dst descriptor " + String(rank))
+    for a in range(rank):  # small-loop(the field's axes: at most 8)
+        if Int(w[6 + a]) != field.extent(a):
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has extent "
+                + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[6 + a])))
+    var count = field.count()
+    if count == 0:
+        return
+    if data == 0:
+        raise Error("ValueError: mojolearn core C API: the date-time dst's data is NULL")
+    var src = Int(field.data.unsafe_ptr())
+    var tasks = max(host_predict_task_count_work(count, count * 16), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _times(task: Int) {imm desc, imm src, imm data, imm rank, imm count, imm chunk, imm per}:
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+        var ns = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)
+        for q in range(task * chunk, min(count, (task + 1) * chunk)):  # native data loop (this task's elements)
+            var rest = q
+            var off = 0
+            var axis = rank - 1
+            while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
+                var extent = Int(words[6 + axis])
+                off += (rest % extent) * Int(words[14 + axis])
+                rest //= extent
+                axis -= 1
+            var t = ns[q]
+            var ticks = Float64(t // per) + Float64(t % per) / Float64(per)  # (floored: the remainder is never negative)
+            if t == Int64(-9223372036854775807) - Int64(1):  # NaT
+                ticks = bitcast[DType.float64](UInt64(0x7FF8000000000000))
+            MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=data + off)[] = ticks
+
+    if tasks <= 1:
+        _times(0)
+    else:
+        host_parallelize(_times, tasks)
     _ = len(field.data)  # read through `src` by the tasks
 
 
