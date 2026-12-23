@@ -3151,7 +3151,8 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
     whole through mojolearn_estimator_attribute (core/verify_c.mojo `verify_c_attribute_values`: its bytes and dtype),
     and its field then holds them, so `_answer_check` judges every stated element by the C runner's rule. One field per
     attribute name (the schema's shape entry and the lane's values entry of the same attribute read the same field);
-    one copy per such attribute, never on a fit or a call."""
+    one copy per such attribute, never on a fit or a call. An entry that states phrases ("contains") reads the attribute's
+    TEXT (`verify_c_attribute_text`)."""
     try:
         var cls = member_state_find(handle)[].record.name.copy()
         var fields = List[ResultArray]()
@@ -3192,17 +3193,30 @@ def _attributes_judge(lane: VerifyLane, handle: Int, mut judged: VerifyJudged):
                         + "'")
                 continue
             var elements = False
+            var worded = False
             for k in range(e, len(lane.expect_names)):  # small-loop(the lane's expectations: a few)
-                if (_entry_call(lane, k) == VERIFY_CALL_ATTRIBUTES and lane.expect_names[k] == lane.expect_names[e]
-                        and (lane.expect_forms[k] & (VERIFY_EXPECT_VALUES | VERIFY_EXPECT_DTYPE)) != 0):
-                    elements = True
+                if _entry_call(lane, k) == VERIFY_CALL_ATTRIBUTES and lane.expect_names[k] == lane.expect_names[e]:
+                    if (lane.expect_forms[k] & (VERIFY_EXPECT_TEXT | VERIFY_EXPECT_CONTAINS)) != 0:
+                        worded = True
+                    elif (lane.expect_forms[k] & (VERIFY_EXPECT_VALUES | VERIFY_EXPECT_DTYPE)) != 0:
+                        elements = True
             var shape = verify_c_attribute_shape(cls, handle, lane.expect_names[e])
             var extents = List[Int](capacity=max(len(shape) - 1, 1))
             for a in range(1, len(shape)):  # small-loop(the attribute's axes: at most 8)
                 extents.append(shape[a])
             var dtype = -1
             var data = List[UInt8]()
-            if elements:
+            if worded:
+                # (lane w732) a TEXT attribute whose phrases the lane states (a boosting model's model_): its first
+                # value, read as a caller reads it
+                var text = verify_c_attribute_text(cls, handle, lane.expect_names[e])
+                var raw = text.as_bytes()
+                data = List[UInt8](capacity=len(raw) + 1)
+                for b in range(len(raw)):  # small-loop(one attribute's text, once per lane that states a phrase)
+                    data.append(raw[b])
+                _ = text.byte_length()  # read through `raw` above
+                dtype = RESULT_DTYPE_TEXT
+            elif elements:
                 dtype = verify_c_attribute_values(cls, handle, lane.expect_names[e], data)
             fields.append(result_shaped(lane.expect_names[e].copy(), dtype, extents, data^))
         _judge(lane, List[ResultArray](), fields, judged, VERIFY_CALL_ATTRIBUTES)

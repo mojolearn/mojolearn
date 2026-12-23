@@ -11042,7 +11042,8 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 
 
 #: audit w530-t16a: the keys of one "expect_attributes" entry: the attribute's name ("of"), its values (row-major), the
-#: tolerance (0: the same float64 bits), its dtype (F32 / F64 / I32 / I64) and its shape (extents; -1 any)
+#: tolerance (0: the same float64 bits), its dtype (F32 / F64 / I32 / I64) and its shape (extents; -1 any); a TEXT
+#: attribute's entry is {"of", "contains": [phrases]} instead (lane w732)
 EXPECT_ATTRIBUTE_KEYS = {"of", "values", "tolerance", "dtype", "shape", "note"}
 
 
@@ -11078,10 +11079,21 @@ def _expect_attributes(x, w, by_class):
             if attribute in containers and item:
                 declared.add(of)
     if not isinstance(ex, list) or not ex:
-        problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape}")
+        problem(w, "expect_attributes is a nonempty list of {of, values, tolerance, dtype, shape} or {of, contains}")
         return None
+    texts = {a.get("name") for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("dtype") == "text"}
     out = []
     for o in ex:
+        if isinstance(o, dict) and "contains" in o:
+            # lane w732: the phrases a TEXT attribute holds (a boosting model's model_)
+            phrases = o["contains"]
+            if (set(o) - {"of", "contains", "note"} or o.get("of") not in texts or not isinstance(phrases, list)
+                    or not phrases or not all(isinstance(t, str) and t for t in phrases)):
+                problem(w, "expect_attributes entry %r is {of: a text attribute %s declares, contains: [phrases]}"
+                        % (o, x.get("estimator")))
+                return None
+            out.append({"of": o["of"], "contains": list(phrases)})
+            continue
         values = o.get("values") if isinstance(o, dict) else None
         tol = o.get("tolerance", 0.0) if isinstance(o, dict) else None
         if (not isinstance(o, dict) or set(o) - EXPECT_ATTRIBUTE_KEYS or o.get("of") not in declared

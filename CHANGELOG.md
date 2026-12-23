@@ -116,6 +116,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   of `DecisionTree*`, model files and ONNX export. With no `random_state` the draws are those of seed 0.
 - `max_features_` is there for a tree with `splitter='random'` too, and such a tree predicts with the
   `inference_engine` it is given (it always used the default one).
+- **`model_` of `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor`** is the fitted model as text, as
+  `GradientBoosting*` has it (scikit-learn keeps this pair's trees private), and `digest_` reads it: two fits with
+  different trees no longer have one digest.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,

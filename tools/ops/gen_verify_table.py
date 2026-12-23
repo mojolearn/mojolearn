@@ -1692,6 +1692,9 @@ def _attribute_expects(lane, src, e, fixtures, by_class=None):
     # values of its fitted attributes worked by hand on its fixture, judged on the attribute's elements read through
     # mojolearn_estimator_attribute (core/verify_run.mojo `_attributes_judge`), after the schema's shape entries
     for x in src.get("expect_attributes") or []:
+        if "contains" in x:  # (lane w732) phrases a TEXT attribute holds
+            out.append({"of": x["of"], "contains": list(x["contains"]), "_call": VERIFY_CALL_ATTRIBUTES})
+            continue
         stated = {"of": x["of"], "values": list(x["values"]), "tolerance": x.get("tolerance", 0.0),
                   "_call": VERIFY_CALL_ATTRIBUTES}
         for key in ("dtype", "shape"):
