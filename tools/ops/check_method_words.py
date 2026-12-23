@@ -37,7 +37,8 @@ the test that executes 'kd_tree').
              unless the same file lists it with the class
                read-by-entry  the family's own entry reads and checks the word (the row says where)
   WORD_UNTESTED  a served word of a `method`-like enum parameter of a function or of an estimator's constructor that
-             no test passes: a verify test (src/core/schema/verify_lanes.d/*.json), a C conformance case
+             no test passes: a verify test (src/core/schema/verify_lanes.d/*.json, or a function row's own
+             "conformance": {"verify"}), a C conformance case
              (src/capi/tests/function_conformance_*.json, function_gpu_cases_*.json) or a member case
              (src/capi/tests/member_cases_*.json). The default word counts as executed when any test calls the name.
              The words that were untested when this check was written are the work list
@@ -326,6 +327,28 @@ def test_rows(path):
     return owners, words
 
 
+def schema_test_rows(path):
+    """What a function schema file's own verify cases EXECUTE (lane w768): a function row's "conformance": {"verify":
+    {"values": [...]}} is a core verify test (tools/ops/gen_verify_table.py), read as a function's case is:
+    (owners called, {(owner, key, word)})."""
+    try:
+        doc = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return set(), set()
+    owners, words = set(), set()
+    if not isinstance(doc, dict):
+        return owners, words
+    module = doc.get("module") if isinstance(doc.get("module"), str) else ""
+    for f in doc.get("functions") or []:
+        entry = f.get("conformance") if isinstance(f, dict) else None
+        verify = entry.get("verify") if isinstance(entry, dict) else None
+        if isinstance(verify, dict) and isinstance(f.get("name"), str) and not _refuses(verify):
+            owner = (module + "." if module else "") + f["name"]
+            owners.add(owner)
+            _function_words(verify, owner, words)
+    return owners, words
+
+
 def read_same_body(path):
     """({(file, param, group or "*"): (class, sentence)}, [problems]) of the declarations: file <TAB> parameter <TAB>
     words joined by "|" (sorted), or "*" <TAB> class <TAB> the doc's sentence or the reason; '#' comments."""
@@ -383,11 +406,12 @@ def gather(schema_dir, test_dirs, jobs, denied=frozenset()):
     tests = [str(p) for p in test_files(test_dirs)]
     if jobs <= 1:
         found_schema = [schema_rows(*job) for job in schema_files]
-        found_tests = [test_rows(p) for p in tests]
+        found_tests = [test_rows(p) for p in tests] + [schema_test_rows(job[0]) for job in schema_files]
     else:
         with ProcessPoolExecutor(max_workers=jobs) as pool:
             found_schema = list(pool.map(_schema_job, schema_files, chunksize=4))
             found_tests = list(pool.map(test_rows, tests, chunksize=4))
+            found_tests += list(pool.map(schema_test_rows, [job[0] for job in schema_files], chunksize=4))
     rows = [r for part in found_schema for r in part]
     owners, words = set(), set()
     for o, w in found_tests:

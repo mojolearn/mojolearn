@@ -183,6 +183,15 @@ def test_a_word_its_own_row_always_refuses_is_not_served(tmp_path):
     assert c.served_spellings(p) == {"auto": 0, "QR": 1, "lbfgs": 3}
 
 
+def test_a_function_rows_own_verify_case_executes_its_words(tmp_path):
+    """Lane w768: "conformance": {"verify": ...} on a function's row is a core verify test."""
+    f = _linprog({"highs": 0, "highs-ds": 1, "highs-ipm": 2})
+    f["conformance"] = {"verify": {"values": [{"key": "method", "kind": "str", "text": "highs-ds"}]}}
+    code, _params, _groups, _served, _owed, problems = _check(_tree(tmp_path, [f], owed=[]))
+    assert code == 1 and len(problems) == 1
+    assert problems[0].startswith("WORD_UNTESTED optimize.linprog method='highs-ipm'")
+
+
 def test_a_function_called_inside_an_estimator_case_executes_its_words(tmp_path):
     """Lane w768: the Session verify tests hand a captured program to a public function; its words ran."""
     call = {"function": "optimize.linprog", "values": [{"key": "fun", "ref": "$uo"},
