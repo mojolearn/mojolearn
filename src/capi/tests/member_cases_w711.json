@@ -1,0 +1,186 @@
+{
+ "source": "lane w711 (2026-12-22): what the Python and R adapters computed around SingleCellData is the container's: codes counted from one, a missing value's code, a matrix given or answered as its transpose, the missing values of a list of texts, the values of NUL-ended text held to a stated count. Every expected value is worked by hand from the inputs (anndata 0.10's rules: codes from 0, a missing one -1; a nullable string column's mask True where missing). The first three cases are THE SAME DATA AS PYTHON'S ADAPTER AND AS R'S PACKAGE HAND IT OVER (python_capi/mojolearn_capi/adapters/anndata.py; r/mojolearn/R/single_cell.R; what each sends is checked by python_capi/tests/framework/test_anndata_container.py and r/mojolearn/tests/stub_forms.R): the container answers the same bytes for both.",
+ "cases": [
+  {
+   "name": "w711_categories_as_python_and_as_r_are_the_same",
+   "fixture": "The column b, missing, a, b over the categories a, b: pandas' int8 codes from 0 with -1 (python), and R's factor, its int32 codes from 1 with NA_integer_ = -2147483648 and code_base 1 (r); each asked back as [1, -1, 0, 1], every field the same bits; then R's own reading of Python's column (code_base 1, missing NA_integer_): [2, NA, 1, 2]",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "python"}],
+     "arrays": [{"key": "data", "dtype": "I8", "rows": 4, "cols": 0, "data": [1, -1, 0, 1]},
+                {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["a", "b"]}]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "r"},
+                {"key": "code_base", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "data", "dtype": "I32", "rows": 4, "cols": 0, "data": [2, -2147483648, 1, 2]},
+                {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["a", "b"]}]},
+    {"method": "get", "as": "$p",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "python"},
+                {"key": "missing_code", "kind": "int", "integer": -1}],
+     "expect": [
+      {"of": "kind", "text": "categorical"},
+      {"of": "data", "values": [1, -1, 0, 1]},
+      {"of": "categories", "at": [0], "text": "a"},
+      {"of": "categories", "at": [1], "text": "b"}
+     ]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "r"},
+                {"key": "missing_code", "kind": "int", "integer": -1}],
+     "expect": [{"of": "*", "same_as": "$p.*"}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "python"},
+                {"key": "code_base", "kind": "int", "integer": 1},
+                {"key": "missing_code", "kind": "int", "integer": -2147483648}],
+     "expect": [{"of": "data", "values": [2, -2147483648, 1, 2]}]}
+   ]
+  },
+  {
+   "name": "w711_texts_as_python_and_as_r_are_the_same",
+   "fixture": "The texts x, empty, U+00E9: as Python lends them (one join and one encode, each value NUL-ended, the count stated as shape), as an Arrow-backed pandas column lends them (bytes and int32 offsets), and as R's character vector goes (a list of texts): each get holds the same bytes",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "python"},
+                {"key": "kind", "kind": "str", "text": "string-array"}, {"key": "copy", "kind": "bool", "integer": 0},
+                {"key": "shape", "kind": "integers", "integers": [3]}],
+     "arrays": [{"key": "data", "dtype": "U8", "rows": 6, "cols": 0, "data": [120, 0, 0, 195, 169, 0]}]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "arrow"},
+                {"key": "kind", "kind": "str", "text": "string-array"}, {"key": "copy", "kind": "bool", "integer": 0}],
+     "arrays": [{"key": "data", "dtype": "U8", "rows": 3, "cols": 0, "data": [120, 195, 169]},
+                {"key": "offsets", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 1, 1, 3]}]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "r"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [3], "data": ["x", "", "\u00e9"]}]},
+    {"method": "get", "as": "$p",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "python"}],
+     "expect": [
+      {"of": "kind", "text": "string-array"},
+      {"of": "data", "at": [0], "text": "x"},
+      {"of": "data", "at": [1], "text": ""},
+      {"of": "data", "at": [2], "text": "\u00e9"}
+     ]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "arrow"}],
+     "expect": [{"of": "*", "same_as": "$p.*"}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "r"}],
+     "expect": [{"of": "*", "same_as": "$p.*"}]}
+   ]
+  },
+  {
+   "name": "w711_matrices_as_python_and_as_r_are_the_same",
+   "fixture": "The 2 cells x 3 genes counts [[2, 0, 0], [0, 0, 5]] as AnnData's CSR layer, and as Bioconductor's genes x cells dgCMatrix (3 x 2, column-compressed: the same three arrays) given with transpose: each get is the CSR matrix of shape (2, 3); asked back with transpose it is the 3 x 2 csc_matrix; the dense 2 x 3 [[1, 2, 3], [4, 5, 6]] asked back as its transpose is [[1, 4], [2, 5], [3, 6]], and that 3 x 2 matrix given with transpose is the same layer",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 2, "cols": 3, "data": [1, 2, 3, 4, 5, 6]}]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "python"},
+                {"key": "kind", "kind": "str", "text": "csr_matrix"},
+                {"key": "shape", "kind": "integers", "integers": [2, 3]}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 2, "cols": 0, "data": [2, 5]},
+                {"key": "indices", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]},
+                {"key": "indptr", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "r"},
+                {"key": "kind", "kind": "str", "text": "csc_matrix"},
+                {"key": "shape", "kind": "integers", "integers": [3, 2]},
+                {"key": "transpose", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 2, "cols": 0, "data": [2, 5]},
+                {"key": "indices", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]},
+                {"key": "indptr", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}]},
+    {"method": "get", "as": "$p",
+     "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "python"}],
+     "expect": [
+      {"of": "kind", "text": "csr_matrix"},
+      {"of": "shape", "values": [2, 3]},
+      {"of": "data", "values": [2, 5]}
+     ]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "r"}],
+     "expect": [{"of": "*", "same_as": "$p.*"}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "python"},
+                {"key": "transpose", "kind": "bool", "integer": 1}],
+     "expect": [
+      {"of": "kind", "text": "csc_matrix"},
+      {"of": "shape", "values": [3, 2]},
+      {"of": "indices", "values": [0, 2]}
+     ]},
+    {"method": "get", "as": "$x",
+     "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "X"}, {"key": "key", "kind": "str", "text": ""},
+                {"key": "transpose", "kind": "bool", "integer": 1}],
+     "expect": [
+      {"of": "shape", "values": [3, 2]},
+      {"of": "data", "values": [1, 4, 2, 5, 3, 6]}
+     ]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "dense"},
+                {"key": "transpose", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 2, "data": [1, 4, 2, 5, 3, 6]}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "layers"}, {"key": "key", "kind": "str", "text": "dense"}],
+     "expect": [{"of": "*", "same_as": "$x.*"}]}
+   ]
+  },
+  {
+   "name": "w711_a_missing_text_is_missing",
+   "fixture": "A list of texts p, missing, r, q (the missing one the byte 0xFF alone, capi/mojolearn_core.h MOJOLEARN_TEXT_NA: Python's None, R's NA): a nullable string column whose mask is False, True, False, False and whose missing value reads as an empty text; as a categorical's categories a missing text is refused",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "name"}],
+     "arrays": [{"key": "data", "dtype": "TEXT", "shape": [4], "text_hex": ["70", "ff", "72", "71"]}]},
+    {"method": "get",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "name"}],
+     "expect": [
+      {"of": "kind", "text": "nullable-string-array"},
+      {"of": "data", "at": [0], "text": "p"},
+      {"of": "data", "at": [1], "text": ""},
+      {"of": "data", "at": [2], "text": "r"},
+      {"of": "data", "at": [3], "text": "q"},
+      {"of": "mask", "values": [0, 1, 0, 0]}
+     ]},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "group"}],
+     "arrays": [{"key": "data", "dtype": "I8", "rows": 4, "cols": 0, "data": [0, 1, 0, 1]},
+                {"key": "categories", "dtype": "TEXT", "shape": [2], "text_hex": ["70", "ff"]}],
+     "refusal": {"contains": "ValueError: SingleCellData.set: "}}
+   ]
+  },
+  {
+   "name": "w711_refusals",
+   "fixture": "A code that names no category (code 3 of two, counted from one); NUL-ended text that holds three values where two are stated (a value with a NUL of its own); transpose of a vector",
+   "estimator": "SingleCellData",
+   "construct": [],
+   "calls": [
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "g"},
+                {"key": "code_base", "kind": "int", "integer": 1}],
+     "arrays": [{"key": "data", "dtype": "I32", "rows": 3, "cols": 0, "data": [1, 3, 2]},
+                {"key": "categories", "dtype": "TEXT", "shape": [2], "data": ["a", "b"]}],
+     "refusal": {"contains": "names none of the 2 categories (code_base 1)"}},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "obs"}, {"key": "key", "kind": "str", "text": "t"},
+                {"key": "kind", "kind": "str", "text": "string-array"},
+                {"key": "shape", "kind": "integers", "integers": [2]}],
+     "arrays": [{"key": "data", "dtype": "U8", "rows": 6, "cols": 0, "data": [97, 0, 98, 0, 99, 0]}],
+     "refusal": {"contains": "holds 3 NUL-ended values where its shape states 2"}},
+    {"method": "set",
+     "values": [{"key": "slot", "kind": "str", "text": "uns"}, {"key": "key", "kind": "str", "text": "v"},
+                {"key": "transpose", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "data", "dtype": "F64", "rows": 3, "cols": 0, "data": [1, 2, 3]}],
+     "refusal": {"contains": "transpose goes with a two-dimensional matrix"}}
+   ]
+  }
+ ]
+}

@@ -453,7 +453,9 @@ def _set_uns(data, path, value):
         index = value.index
         parts = _text_parts(index) if _is_text(index.dtype) else None
         if parts is None:
-            parts = {"data": index.tolist() if _is_text(index.dtype) else _np.asarray(index)}
+            # (uint8 data of a frame is its text's bytes: a uint8 index goes as its ints)
+            held = _is_text(index.dtype) or index.dtype == _np.uint8
+            parts = {"data": index.tolist() if held else _np.asarray(index)}
         _lend(data, "uns", path, categories=[str(name) for name in value.columns], kind="dataframe", **parts)
         for name in value.columns:  # over the frame's columns
             _set_column(data, "uns", path + "/" + str(name), value[name])
