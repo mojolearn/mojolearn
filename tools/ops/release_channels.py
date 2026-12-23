@@ -58,9 +58,11 @@ ASK = {"pypi": "PyPI (an issue at github.com/pypi/support, \"File limit request\
 VERSION_PAGE = {"pypi": "https://pypi.org/pypi/%s/%s/json", "testpypi": "https://test.pypi.org/pypi/%s/%s/json",
                 "crates.io": "https://crates.io/api/v1/crates/%s/%s"}
 CLIENT = "mojolearn-release-readiness"
-#: GitHub's hosted Apple-silicon runner labels by macOS major version (docs.github.com "GitHub-hosted runners"; the
-#: release's import jobs run on the label of the wheel's floor and on the newest one)
-MACOS_RUNNERS = {14: "macos-14", 15: "macos-15", 26: "macos-26"}
+#: THE ONE LIST of GitHub's free standard Apple-silicon runner labels by macOS major version (docs.github.com
+#: "GitHub-hosted runners"; macOS 14's was removed on 2026-11-02). The release's import jobs run on the label of the
+#: wheel's floor and on the newest one; the CPU columns on the floor's (tools/release_tool/base.py CPU_COLUMN_RUNNERS);
+#: every macOS label a workflow names is one of these (tools/tests/test_release_channels.py)
+MACOS_RUNNERS = {15: "macos-15", 26: "macos-26"}
 LINUX_RUNNER = "ubuntu-latest"
 _MACOS_TAG = re.compile(r"-macosx_(\d+)_(\d+)_(arm64|universal2|x86_64)\.whl$")
 

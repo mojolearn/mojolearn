@@ -64,7 +64,8 @@ from std.atomic import Atomic, Ordering
 from std.memory import alloc
 from core.entry_table import EntryRef, entry_ref_word
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.device_route import DEVICE_CPU
+from core.column_forward import column_metal_device_refusal
+from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
 from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
     MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT, MEMBER_ROUTE_IDENTICAL_FORWARD_MARK, member_route_column_name,
@@ -212,6 +213,15 @@ def _plan_build(id: Int) raises -> FunctionPlan:
         route = FunctionRoute.refused(refusal^)
     else:
         route = function_rows_route(layout.table)
+        if route.served:
+            # (audit w704a) a Metal library that cannot run on this Mac (core/column_forward.mojo; an empty text at compile
+            # time in every other library): its functions are refused in the device='cpu' words, on which the C entries
+            # forward each call to the CPU library beside it. The verify commands are refused with the reason instead:
+            # they answer for THIS library's column, which nothing ran
+            var metal = column_metal_device_refusal(DEVICE_GPU if route.runs_calls else DEVICE_INSTALL,
+                                                    MEMBER_ROUTE_MODE)
+            if metal.byte_length() > 0:
+                route = FunctionRoute.refused(metal^)
     return function_plan_make(id, function_schema_params(id), layout^, route^)
 
 

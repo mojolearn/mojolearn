@@ -19,6 +19,7 @@ its rows. ONCE PER STATE (construction) or route question; never per call.
 from core.member_abi import MemberPlan
 from core.member_work_address import member_work_address  # lane fix-locks: the work address (was device_work_at here)
 from core.member_families import MEMBER_FAMILIES_LIMIT, member_family_name
+from core.column_forward import column_metal_device_refusal  # a Metal library on a Mac that cannot run it
 from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
 )
@@ -43,7 +44,10 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
     words; a unit that cannot be loaded answers its loader's words)."""
     if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
-    var refusal = member_route_device_refusal(device)
+    var refusal = column_metal_device_refusal(device, mode)
+    if refusal.byte_length() > 0:
+        return refusal^
+    refusal = member_route_device_refusal(device)
     if refusal.byte_length() > 0:
         return refusal^
     refusal = member_route_vendor_refusal(vendor)
@@ -100,6 +104,11 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
     var unit = split_unit_of_family(family)
     if unit < 0:
         raise Error(member_route_refusal(family, MEMBER_ROUTE_KIND_ANY, device, mode, vendor))
+    # (audit w704a) before the unit is opened: a Metal library that cannot run on this Mac (core/column_forward.mojo);
+    # an empty text at compile time in every other library
+    var metal = column_metal_device_refusal(device, mode)
+    if metal.byte_length() > 0:
+        raise Error(metal^)
     var plan = split_unit_route(unit, family, kind, device, mode, vendor)
     # lane fix-locks (2026-12-10), as core/member_route_resolve.mojo: core/member_work_address.mojo's one body (ROOT-0,
     # the Coordinator's 0, and the CPU column's context lock for a family that runs device sources on a CPU context)

@@ -1209,9 +1209,18 @@ def test_the_cpp_and_mojo_install_checks_use_the_archive_alone():
     for var in ("MOJOLEARN_CAPI_DIR", "MOJOLEARN_LIB_DIR", "MOJOLEARN_RUNTIME_LIB_DIR", "MOJOLEARN_LIB_NAME",
                 "CMAKE_PREFIX_PATH"):
         assert "-u %s" % var in cpp, var
+    # a program linked with the Metal library is started once more over libraries whose start check refuses Metal: the
+    # same work on the CPU library beside it, one message
+    assert 'DYLD_LIBRARY_PATH="$refused" "$W/cpp/build/install_check"' in cpp and '"vendor": *"cpu"' in cpp
+    assert "cannot run here: .*the install check refuses Metal" in cpp
+    said = (RC.ROOT / "src" / "core" / "column_forward.mojo").read_text()
+    assert '"mojolearn: the Metal library this program is linked with cannot run here: "' in said
     mojo = body("mojo")
     assert '-I "$LIB/mojo"' in mojo and '"$TREE/src"' not in mojo and "-I src" not in mojo
-    assert 'cp "$TREE/src/mojo_api/install_check/install_check.mojo" "$W/mojo/"' in mojo
+    # the program is the run's one (PROG), and a run that names none, as every release run, takes the install check
+    assert 'cp "$TREE/src/mojo_api/$PROG/$PROG.mojo" "$W/mojo/"' in mojo
+    assert "\nPROG=${INSTALL_PROGRAM:-install_check}\n" in script
+    assert (RC.ROOT / "src" / "mojo_api" / "install_check" / "install_check.mojo").is_file()
     assert '"$LIB/mojolearn_select" "$LIB"' in mojo and '-Xlinker -l"$name"' in mojo
     assert '[ -x "$LIB/mojolearn_select" ] || setup_fail' in script
 
@@ -1245,7 +1254,10 @@ def test_the_gpu_gates_run_and_read_the_linked_languages_install_checks(tmp_path
     script = (RC.ROOT / "tools" / "ops" / "install_checks.sh").read_text()
     assert "LINKED=%s " % ",".join(RC.LINKED_LANGUAGES) in script
     assert 'SUF="-$EXPECT_VENDOR"' in script and 'echo $? > "$RES/rc/$u$SUF"' in script
-    assert "BOUND_ROW=bound-hip\n" in script and 'if [ "$EXPECT_VENDOR" = hip ] && [ "$LINKED_AMD" = 1 ]; then' in script
+    # the bound row runs on AMD in every run of the install checks' own program, which the gate's job never replaces
+    assert "BOUND_ROW=bound-hip\n" in script
+    assert 'if [ "$EXPECT_VENDOR" = hip ] && [ "$LINKED_AMD" = 1 ] && [ "$PROG" = install_check ]; then' in script
+    assert "\nPROG=${INSTALL_PROGRAM:-install_check}\n" in script and "INSTALL_PROGRAM" not in job
     # the one switch of the linked default on AMD, read by the install checks from the selector's source
     select = (RC.ROOT / "adapters" / "select" / "mojolearn_select.c").read_text()
     assert select.count("\n#define SEL_LINKED_AMD 1\n") + select.count("\n#define SEL_LINKED_AMD 0\n") == 1
@@ -2916,10 +2928,15 @@ def test_the_release_build_keeps_each_fast_targets_program_keys(tmp_path, monkey
     line = r.release_fast("cpc1-1", tmp_path / "fetched")
     assert "program keys of sm_80" in line and "store keys" not in line
     assert r.state["fast_programs"] == {"sm_80": {"checks": {"t": "p1"}, "names": ["t"]}}
-    # (lane w506) the library store keys are no longer written or kept: no gate carries a row of the pre-freeze pass
+    # (lane w506) the release keeps no library store keys: no gate carries a row of the pre-freeze pass. The release
+    # build writes none; the CPU box's job writes its own (store-keys/) for the laptop's plan before a rent
+    # (tools/ops/round_explain.sh, tools/tests/test_incremental_round.py), and nothing of the release tool reads them
     assert "release_store_keys" not in r.state and "release_store_keys" not in RC.PER_FREEZE
-    for script in ("capi_release_build_job.sh", "cpu_box_checks_job.sh"):
-        assert "store-keys" not in (RC.ROOT / "tools" / "ops" / script).read_text()
+    ops = RC.ROOT / "tools" / "ops"
+    assert "store-keys" not in (ops / "capi_release_build_job.sh").read_text()
+    assert '"$RES/store-keys/host-identical.json"' in (ops / "cpu_box_checks_job.sh").read_text()
+    for source in [RC.ROOT / "tools" / "release_capi.py", *sorted((RC.ROOT / "tools" / "release_tool").glob("*.py"))]:
+        assert "store-keys" not in source.read_text(), source
     assert set(RC.PER_FREEZE) >= {"fast_tables", "fast_programs"}
 
 

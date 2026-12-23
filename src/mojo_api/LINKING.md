@@ -83,6 +83,14 @@ mojo build -I "$prefix/lib/mojo" -o my_program \
   into the same directory as the core one; on a Mac the archive holds the Metal libraries); else the CPU library
   `mojolearn_core`. A program built on a machine with no GPU links the CPU library.
 
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is linked and `mojolearn_select` says why on standard error; a Metal library named in
+`MOJOLEARN_LIB_NAME` that cannot run is an error. A program linked with the Metal library asks again where it
+runs: on a Mac that cannot run it, the program uses the CPU library installed beside it and prints one message
+on standard error.
+<!-- end generated macOS minimum -->
+
 ## Binding cost
 
 Each entry is an `@always_inline` wrapper of one `external_call` of the exported symbol. The dynamic linker binds

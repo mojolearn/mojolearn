@@ -43,7 +43,7 @@ model.close()                                                     # optional: fr
 
 ## Install
 
-`pip install mojolearn` (macOS 15 or later on Apple silicon: one wheel with the CPU and Metal libraries; Linux: `mojolearn-core` with the CPU
+`pip install mojolearn` (macOS on Apple silicon: one wheel with the CPU and Metal libraries; Linux: `mojolearn-core` with the CPU
 library, `mojolearn-nvidia` and `mojolearn-amd` with the GPU libraries; `pip install mojolearn` installs all three).
 
 From a checkout: build the core library (`tools/ops/capi_build.sh`), generate the package (`python3
@@ -62,6 +62,12 @@ The library is found at import through these variables:
 | `MOJOLEARN_LIB_DIR` | the directory holding `libmojolearn_core.so` (Linux) or `.dylib` (macOS); default: the package's `lib/` directory |
 | `MOJOLEARN_RUNTIME_LIB_DIR` | the directory holding `libKGENCompilerRTShared` and `libAsyncRTMojoBindings` (the pixi environment's `lib`, `<repo>/.pixi/envs/default/lib`); default: `MOJOLEARN_LIB_DIR` |
 | `MOJOLEARN_LIB_NAME` | optional: `mojolearn_core` (the CPU column, the default) or `mojolearn_core_<target>_<identical\|fast>` (a GPU column, `target` = `metal`, `sm_80`, `sm_89` or `gfx942`; `sm_89` is `identical` only, and `mojolearn_core_sm_80_fast` is the `fast` library of every NVIDIA GPU) |
+
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is used and one Python `RuntimeWarning` says why; a Metal library named in `MOJOLEARN_LIB_NAME`
+that cannot run is an error at import.
+<!-- end generated macOS minimum -->
 
 A missing library is refused at import with a message naming the variables. The package refuses a library of another
 C API version or estimator schema: regenerate it from the checkout the library was built from.

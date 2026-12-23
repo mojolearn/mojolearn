@@ -95,6 +95,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import macos_floor  # noqa: E402  (the macOS floor of the wheels, and the Metal libraries' one stated minimum)
 import packed_sets as PS  # noqa: E402  (THE PACKED SETS: the archives, their layout and their readers)
 import release_targets as RT  # noqa: E402  (THE ONE LIST of GPU targets: vendors, modes, the form of the device code)
 import verify_data as VD  # noqa: E402  (lane w591: the verify's data files the package carries)
@@ -312,7 +313,23 @@ def column_row(path, project=""):
            "numeric_mode": m.group(2) or "identical", "sha256": sha256_file(path)}
     if target != "host":
         row["code"] = RT.device_code(target)
+    if target == "metal":
+        row["minimum_macos"] = macos_floor.METAL_MINIMUM_MACOS
     return row
+
+
+def metal_probe(rows, paths):
+    """THE METAL PROBE (lane w704): {file name: bytes} to write beside the libraries, the small Metal library the library
+    choice loads to see whether Metal starts on a Mac (adapters/select/mojolearn_select.c THE METAL RULE), and its name
+    put in every Metal row of ROWS ("probe"). Taken from PATHS, the libraries the rows describe (their fronts and
+    units). {} when no row is Metal's or no Metal library embeds a kernel: the choice then asks for the device only."""
+    metal = [r for r in rows if r["vendor"] == "metal"]
+    blob = macos_floor.probe(p for p in paths if "_metal_" in Path(p).name) if metal else None
+    if blob is None:
+        return {}
+    for r in metal:
+        r["probe"] = macos_floor.PROBE_FILE
+    return {macos_floor.PROBE_FILE: blob}
 
 
 def columns_text(version, platform, rows, packs=()):
@@ -347,7 +364,10 @@ def write_columns(args):
     after each build, so a checkout's build/capi is chosen from by the same rule as an installed package)."""
     d = Path(args.dir).resolve()
     platform = "macos" if sys.platform == "darwin" else "linux"
-    rows = [column_row(p) for p in sorted(d.iterdir()) if LIB_RE.match(p.name)]
+    libraries = [p for p in sorted(d.iterdir()) if LIB_RE.match(p.name) or UNIT_RE.match(p.name)]
+    rows = [column_row(p) for p in libraries if LIB_RE.match(p.name)]
+    for name, data in metal_probe(rows, libraries).items():
+        (d / name).write_bytes(data)
     (d / COLUMNS_FILE).write_text(columns_text(args.version or adapter_version(), platform, rows))
     print("capi_wheel: %s lists %d libraries" % (d / COLUMNS_FILE, len(rows)))
     return 0
@@ -969,6 +989,21 @@ def pack(args):
         for row in columns:
             if row["file"] in archive_of:
                 row["packed"] = archive_of[row["file"]]
+        if platform == "macos":
+            # the macOS floor of these wheels, from every staged library's own metadata (one tag for the release's macOS
+            # wheels: they install together); it is the minimum the Metal rows state, so the library choice compares a
+            # Mac with what the shipped kernels really need
+            staged = sorted(p for p in stage.iterdir() if p.suffix == EXT[platform] or p.name == SELECT_PROGRAM)
+            report = macos_floor.inspect(staged, getattr(args, "macos_floor", None))
+            tag = report["tag"]
+            (out / "macos_floor.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+            print("capi_wheel: macOS floor %s (required %s): %s" % (report["selected_floor"], report["required_floor"],
+                                                                   tag))
+            for row in columns:
+                if row["vendor"] == "metal":
+                    row["minimum_macos"] = report["selected_floor"]
+            for name, data in metal_probe(columns, staged).items():
+                per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + name] = data
         # columns.json: every core library of the platform, in the package's wheel (the vendor wheels' libraries are
         # listed there too: the selector skips a listed library whose file is not installed, nor its archive)
         per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + COLUMNS_FILE] = \
@@ -1003,18 +1038,6 @@ def pack(args):
                 requires = ["mojolearn-core==" + version, "mojolearn-nvidia==" + version, "mojolearn-amd==" + version]
             text = metadata(project, version, role, meta, requires, project_extras(role, version, extras))
             return write_wheel(out, project, version, tag, files, text, script if role in ("full", "core") else "")
-
-        if platform == "macos":
-            # the macOS floor of these wheels, from every staged library's own metadata (one tag for the release's macOS
-            # wheels: they install together)
-            sys.path.insert(0, str(ROOT / "tools" / "ops"))
-            import macos_floor  # noqa: E402
-            staged = sorted(p for p in stage.iterdir() if p.suffix == EXT[platform] or p.name == SELECT_PROGRAM)
-            report = macos_floor.inspect(staged, getattr(args, "macos_floor", None))
-            tag = report["tag"]
-            (out / "macos_floor.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
-            print("capi_wheel: macOS floor %s (required %s): %s" % (report["selected_floor"], report["required_floor"],
-                                                                   tag))
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers(len(per_project))) as pool:
             wheels = list(pool.map(one, sorted(per_project.items())))
@@ -1051,8 +1074,6 @@ def audit_one(path, version):
     platform = "macos" if plat.startswith("macosx") else "linux" if "linux" in plat else None
     if platform == "macos":
         # derived at pack time (tools/ops/macos_floor.py): any macosx_<major>_<minor>_arm64 at or above the runtime floor
-        sys.path.insert(0, str(ROOT / "tools" / "ops"))
-        import macos_floor  # noqa: E402
         why = macos_floor.tag_problem(plat)
         if why:
             problems.append("%s: platform tag %s" % (path.name, why))
@@ -1399,6 +1420,24 @@ def pack_problems(platform, doc, packs, shipped):
     return problems
 
 
+def metal_row_problems(platform, doc, shipped):
+    """What the library choice reads of a Metal library (THE METAL RULE, adapters/select/mojolearn_select.c) is in its
+    row and true: a minimum macOS, and the probe file, shipped and one of the Metal libraries' own payloads."""
+    problems = []
+    metal = [c for c in doc.get("columns") or [] if c.get("vendor") == "metal"]
+    for col in metal:
+        if not re.fullmatch(r"[0-9]+\.[0-9]+", col.get("minimum_macos") or ""):
+            problems.append("%s: columns.json states no minimum macOS for %s" % (platform, col.get("file")))
+        if col.get("probe") != macos_floor.PROBE_FILE:
+            problems.append("%s: columns.json names no Metal probe for %s" % (platform, col.get("file")))
+    probe = shipped.get(macos_floor.PROBE_FILE)
+    if metal and probe is None:
+        problems.append("%s: no %s (the Metal probe of the library choice)" % (platform, macos_floor.PROBE_FILE))
+    elif probe is not None and not any(probe in data for n, data in shipped.items() if "_metal_" in n):
+        problems.append("%s: %s is no payload of a shipped Metal library" % (platform, macos_floor.PROBE_FILE))
+    return problems
+
+
 def audit_set(infos):
     """Across the wheels of one platform: every core library's bundle dependencies are shipped, no libpython, no
     absolute search path, and columns.json names exactly the core libraries shipped, with their bytes."""
@@ -1442,7 +1481,7 @@ def audit_set(infos):
                     if listed_units[n] != sha256_bytes(shipped[n]):
                         problems.append("%s: units.json sha256 of %s is not its bytes" % (platform, n))
         for name, data in sorted(shipped.items()):
-            if name in ("columns.json", UNITS_FILE):
+            if name in ("columns.json", UNITS_FILE, macos_floor.PROBE_FILE):
                 continue
             try:
                 needed, paths = dependencies(platform, data)
@@ -1485,6 +1524,7 @@ def audit_set(infos):
         for n in cores & set(listed):
             if listed[n] != sha256_bytes(shipped[n]):
                 problems.append("%s: columns.json sha256 of %s is not its bytes" % (platform, n))
+        problems += metal_row_problems(platform, doc, shipped)
         problems += pack_problems(platform, doc, {a: p for i in group for a, p in (i.get("packs") or {}).items()},
                                   shipped)
         # ONE VERIFICATION PER VENDOR, HELD BY THE BYTES (same_program_problems, audit w521a), read again from the

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import urllib.error
 from pathlib import Path
@@ -67,12 +68,40 @@ def test_the_import_jobs_runners_come_from_the_wheels_platform_tags():
     assert RCH.runners(WHEELS) == (["ubuntu-latest", "macos-15", "macos-26"], [])
     at26 = [WHEELS[0], "mojolearn-0.9.1-py3-none-macosx_26_0_arm64.whl"]
     assert RCH.runners(at26) == (["ubuntu-latest", "macos-26"], [])            # never a macos-15 runner
-    assert RCH.macos_runners(["mojolearn-0.9.2-py3-none-macosx_11_0_arm64.whl"])[0] == ["macos-14", "macos-26"]
+    assert RCH.macos_runners(["mojolearn-0.9.2-py3-none-macosx_11_0_arm64.whl"])[0] == ["macos-15", "macos-26"]
     labels, problems = RCH.macos_runners(["mojolearn-0.9.2-py3-none-macosx_27_0_arm64.whl"])
     assert labels == [] and "no import job can install it" in problems[0]
     text = (ROOT / ".github" / "workflows" / "release-provenance.yml").read_text()
     assert "os: ${{ fromJSON(needs.candidate.outputs.runners) }}" in text
     assert "python3 tools/ops/release_channels.py runners --dist dist" in text
+
+
+def _macos_label_problems(texts):
+    """What the workflows {name: text} say of GitHub's macOS runners that MACOS_RUNNERS does not: a label that is not
+    in the list (one GitHub removed, a larger one that is billed, `macos-latest`), and a guard that takes a list of
+    labels other than the whole one or macos-15 alone (matlab-toolbox.yml)."""
+    out = []
+    known = list(RCH.MACOS_RUNNERS.values())
+    for name, text in sorted(texts.items()):
+        # (a runner's label has at least a digit or `latest` after the dash; `cpu-arm64-macos` and `macos-libs` are none)
+        for label in sorted(set(re.findall(r"(?<![\w-])macos-(?:\d|latest)[\w-]*", text)) - set(known)):
+            out.append("%s names %s" % (name, label))
+        for guard in re.findall(r"^ *(macos-[\w|-]+)\) ;;$", text, re.M):
+            if guard.split("|") not in (known, ["macos-15"]):
+                out.append("%s takes %s" % (name, guard))
+    return out
+
+
+def test_every_workflows_macos_labels_are_the_one_list():
+    """2026-11-02: GitHub removed macOS 14's runners; a job that asks for a label it does not have waits for ever."""
+    texts = {p.name: p.read_text() for p in (ROOT / ".github" / "workflows").glob("*.yml")}
+    assert _macos_label_problems(texts) == []
+    assert "\n            %s) ;;\n" % "|".join(RCH.MACOS_RUNNERS.values()) in texts["cpu-column.yml"]
+    # PLANTED: the removed label in a guard, a billed one, the moving one
+    assert _macos_label_problems({"a.yml": "  macos-14|macos-15|macos-26) ;;\n"}) == [
+        "a.yml names macos-14", "a.yml takes macos-14|macos-15|macos-26"]
+    assert _macos_label_problems({"b.yml": "runs-on: macos-15-xlarge\nos: [macos-latest, macos-26]\n"}) == [
+        "b.yml names macos-15-xlarge", "b.yml names macos-latest"]
 
 
 def test_testpypi_leaves_out_what_is_over_its_limit_and_a_taken_version_is_said(tmp_path):

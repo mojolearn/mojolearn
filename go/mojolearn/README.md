@@ -182,10 +182,19 @@ go build ./...
 A program built on a machine with no GPU links the CPU library. `MOJOLEARN_LIB_NAME` names another library and wins
 (`mojolearn_core_sm_80_fast`, `mojolearn_core` for the CPU), and `MOJOLEARN_NUMERIC_MODE=fast` asks for the present
 GPU's `fast` library (`mojolearn_core_sm_80_fast` on every NVIDIA GPU). The macOS archive and the Homebrew formula hold the Metal libraries beside the CPU one, so on a
-Mac the environment script picks `mojolearn_core_metal_identical`. A plain `go build` with nothing sourced (the
-Homebrew formula or `/opt/mojolearn` found by the package itself) always links the CPU library: cgo cannot run a
-program at build time. From a checkout, build the library first (`pixi run capi-build --target sm_89 --mode
-identical`, or `--target metal` on macOS).
+Mac the environment script picks `mojolearn_core_metal_identical`.
+
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is linked and the environment script prints one message saying why; a Metal library named in
+`MOJOLEARN_LIB_NAME` that cannot run is an error. A program linked with the Metal library asks again where it
+runs: on a Mac that cannot run it, the program uses the CPU library installed beside it and prints one message
+on standard error.
+<!-- end generated macOS minimum -->
+
+A plain `go build` with nothing sourced (the Homebrew formula or `/opt/mojolearn` found by the package itself) always
+links the CPU library: cgo cannot run a program at build time. From a checkout, build the library first (`pixi run
+capi-build --target sm_89 --mode identical`, or `--target metal` on macOS).
 
 The estimator types, options, methods, accessors, functions and constants are generated
 (`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`) from the core's description of

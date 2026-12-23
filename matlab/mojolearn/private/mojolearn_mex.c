@@ -516,6 +516,12 @@ static const char *ml_choose(const char *libdir, const char *explicit_name) {
     select_t fn = (select_t)dlsym(sel, "mojolearn_select_library");
     if (fn == NULL) ml_load_error("libmojolearn_select has no mojolearn_select_library");
     if (fn(libdir, explicit_name ? explicit_name : "", chosen, (int64_t)sizeof chosen) != 0) ml_fail("%s", chosen);
+    /* the message of a fall-back to the CPU library (a Mac whose Metal cannot run the installed Metal library), as a
+     * MATLAB warning: the desktop's Command Window shows no standard error */
+    typedef int64_t (*note_t)(char *, int64_t);
+    note_t note = (note_t)dlsym(sel, "mojolearn_select_note");
+    char said[4096];
+    if (note != NULL && note(said, (int64_t)sizeof said) != 0) mexWarnMsgIdAndTxt("mojolearn:library", "%s", said);
     return chosen;
 }
 

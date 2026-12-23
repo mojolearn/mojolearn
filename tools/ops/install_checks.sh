@@ -548,7 +548,7 @@ unit_cpp() {
     # prefix, the release's version asked (the version file's check: X.Y.Z of the archive's VERSION); the library is
     # the one the archive's lib/mojolearn_select chooses (the CPU library on a machine with no GPU; on a GPU machine
     # with its vendor archive unpacked, INSTALL_EXPECT_AUTO, that GPU's)
-    local prefix ver clean found
+    local prefix ver clean found chosen refused
     prefix=$(dirname "$LIB")
     ver=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+).*$/\1/' "$prefix/VERSION")
     [ -f "$prefix/lib/cmake/mojolearn/mojolearnConfig.cmake" ] && [ -f "$prefix/include/mojolearn/mojolearn.hpp" ] \
@@ -565,8 +565,26 @@ unit_cpp() {
     found=$(sed -n 's/^mojolearn_DIR:PATH=//p' "$W/cpp/build/CMakeCache.txt")
     [ -n "$found" ] && [ "$(cd "$found" 2> /dev/null && pwd -P)" = "$(cd "$prefix/lib/cmake/mojolearn" && pwd -P)" ] \
         || { echo "INSTALL_CHECK error: find_package took ${found:-no package}, not the archive's $prefix/lib/cmake/mojolearn"; return 1; }
-    echo "INSTALL_CHECK cpp package $found, library $(sed -n 's/^MOJOLEARN_LIB_CHOSEN:INTERNAL=//p' "$W/cpp/build/CMakeCache.txt")"
-    cd "$W/cpp" && "${clean[@]}" "$W/cpp/build/install_check"
+    chosen=$(sed -n 's/^MOJOLEARN_LIB_CHOSEN:INTERNAL=//p' "$W/cpp/build/CMakeCache.txt")
+    echo "INSTALL_CHECK cpp package $found, library $chosen"
+    cd "$W/cpp" && "${clean[@]}" "$W/cpp/build/install_check" || return 1
+    case "$PROG $chosen" in "install_check mojolearn_core_metal_"*) ;; *) return 0 ;; esac
+    # THE SAME PROGRAM ON A MAC THAT CANNOT RUN METAL (adapters/select/mojolearn_select.c THE METAL RULE, asked by the linked
+    # Metal library itself: src/core/column_forward.mojo): started over a copy of the library directory whose start check
+    # says no, it must do the same work on the CPU library beside it and say why once. One linked language: the rule is
+    # the library's, the same for Rust, Go, C and Mojo programs
+    refused="$W/cpp/refused/lib"
+    mkdir -p "$W/cpp/refused" && { cp -cR "$LIB" "$refused" 2> /dev/null || cp -R "$LIB" "$refused"; } || return 1
+    rm -f "$refused/mojolearn_select"
+    printf '#!/bin/sh\necho "the install check refuses Metal"\nexit 1\n' > "$refused/mojolearn_select" \
+        && chmod 755 "$refused/mojolearn_select" || return 1
+    "${clean[@]}" DYLD_LIBRARY_PATH="$refused" "$W/cpp/build/install_check" > "$W/cpp/refused.log" 2>&1 \
+        && grep -q '^INSTALL_CHECK rows 6$' "$W/cpp/refused.log" \
+        && grep -q '^INSTALL_CHECK report .*"vendor": *"cpu"' "$W/cpp/refused.log" \
+        && [ "$(grep -c 'cannot run here: .*the install check refuses Metal' "$W/cpp/refused.log")" = 1 ] \
+        || { echo "INSTALL_CHECK error: with Metal refused, the linked program did not run on the CPU library with one message:"
+             sed 's/^INSTALL_CHECK/refused: /' "$W/cpp/refused.log" | tail -n 20; return 1; }
+    echo "INSTALL_CHECK cpp with Metal refused: 6 rows on the CPU library beside it, one message"
 }
 # julia_assets_are_local <Artifacts.toml>: 0 when every `url = "https://github.com/<owner>/<repo>/releases/download/
 # <tag>/<file>"` of the file is an asset whose digest, as GitHub's API states it (`sha256:<hex>`), is the sha256 of

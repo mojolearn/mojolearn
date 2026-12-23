@@ -83,10 +83,19 @@ configures it, by the library choice program the package keeps beside the librar
 every adapter uses): the `identical` library of the GPU present there when that library is installed, else the CPU
 library. For a GPU on Linux, unpack the release's NVIDIA archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`) or
 AMD archive into the same directory as the core one, with the same `--strip-components=1`; nothing else is set. On a
-Mac the archive and the formula hold the Metal libraries. A project configured on a machine with no GPU links the CPU
-library; after adding a GPU archive, run the configure step again. Each configure prints the library it takes and
-why (`mojolearn C++: core library ...`). `MOJOLEARN_LIB_NAME` names another library and wins: `mojolearn_core` for the
-CPU, `mojolearn_core_<target>_identical` or `_fast` for a GPU. Give it as `-DMOJOLEARN_LIB_NAME=...` on the CMake
+Mac the archive and the formula hold the Metal libraries.
+
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is linked and a CMake warning says why; a Metal library named in `MOJOLEARN_LIB_NAME` that cannot
+run stops the configure step. A program linked with the Metal library asks again where it runs: on a Mac that
+cannot run it, the program uses the CPU library installed beside it and prints one message on standard error.
+<!-- end generated macOS minimum -->
+
+A project configured on a machine with no GPU links the CPU library; after adding a GPU archive, run the configure
+step again. Each configure prints the library it takes and why (`mojolearn C++: core library ...`).
+`MOJOLEARN_LIB_NAME` names another library and wins: `mojolearn_core` for the CPU,
+`mojolearn_core_<target>_identical` or `_fast` for a GPU. Give it as `-DMOJOLEARN_LIB_NAME=...` on the CMake
 command line, which stays with the build directory like every `-D` (remove it with `-UMOJOLEARN_LIB_NAME`), or in the
 environment, which is read at each configure when no `-D` was given. `MOJOLEARN_CAPI_DIR`, `MOJOLEARN_LIB_DIR` and
 `MOJOLEARN_RUNTIME_LIB_DIR`, when set, take the place of the package's own directories.

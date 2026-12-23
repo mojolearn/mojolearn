@@ -4,6 +4,8 @@
 """The macOS wheel's floor, derived from the shipped native and Metal metadata.
 
     python3 tools/ops/macos_floor.py LIB.dylib...     # prints the wheel tag (macosx_<major>_<minor>_arm64)
+    python3 tools/ops/macos_floor.py --metal-minimum | --metal-accelerator    # the one stated minimum, its target
+    python3 tools/ops/macos_floor.py --check-target LIB.dylib...              # 1: a Metal payload of another minimum
 
 RESTORED (audit of lane lost-mechanisms, 2026-12-09, item P3) from the old package's bindings/macos/compatibility.py
 (deleted with bindings/ in e8b04101e1; text at e8b04101e1^). The C library's packer (tools/ops/capi_wheel.py pack) had
@@ -32,6 +34,19 @@ from pathlib import Path
 # Pinned Mojo 1.0 supports macOS 15+. Native dylib minos alone does not describe the runtime/GPU contract:
 # https://mojolang.static.modular.com/1.0.0/docs/requirements/
 SUPPORTED_RUNTIME_FLOOR = "15.0"
+#: THE METAL LIBRARY'S MINIMUM MACOS, stated once (lane w704, 2026-12-22). The Mojo compiler writes one of two targets
+#: into every kernel, macOS 15 or macOS 26 (Metal 4), chosen by the accelerator's name; the lower one is the runtime's
+#: own floor, so no lower minimum can be built. Read by: tools/ops/capi_build.sh (METAL_ACCELERATOR, the target that
+#: compiles for it), the build of every Metal library (`target_problems`: one compiled for another macOS is refused),
+#: the release's pack (tools/release_tool/build_macos.py, .github/workflows/apple-release-build.yml: a payload above it
+#: refuses the wheel, whose tag is this number), the Metal rows of columns.json ("minimum_macos", what the library
+#: choice, adapters/select/mojolearn_select.c, compares the Mac with) and the docs (docs-site/conf.py {{macos_minimum}};
+#: the README files' generated paragraph, tools/ops/adapter_templates/descriptions.py `mac_minimum`).
+METAL_MINIMUM_MACOS = SUPPORTED_RUNTIME_FLOOR
+#: the accelerator name whose kernels are compiled for METAL_MINIMUM_MACOS (`apple-m1-metal4` would be macOS 26)
+METAL_ACCELERATOR = "apple-m1"
+#: the set's small Metal library, beside the libraries: the library choice loads it to see whether Metal starts here
+PROBE_FILE = "metal_probe.metallib"
 TAG = re.compile(r"^macosx_([0-9]+)_([0-9]+)_arm64$")
 
 
@@ -44,6 +59,11 @@ def version(text):
 
 def version_text(words):
     return ".".join(map(str, words if words[2] else words[:2]))
+
+
+def minimum_words():
+    """METAL_MINIMUM_MACOS as a text for users says it: "15", "15.4"."""
+    return re.sub(r"\.0$", "", METAL_MINIMUM_MACOS)
 
 
 def macho_floor(output):
@@ -99,6 +119,40 @@ def metallibs(data):
         if not 88 <= size <= len(data) - start:
             continue
         yield start, data[start:start + size]
+
+
+#: the target the compiler writes into every kernel's AIR, kept as text in the metallib: `air64-apple-macosx15.0.0`
+_AIR_TARGET = re.compile(rb"air64[\w-]*-apple-macosx([0-9]+(?:\.[0-9]+){0,2})")
+
+
+def target_problems(name, data):
+    """THE MINIMUM CHECKED WHERE IT IS MADE (audit w704a, 2026-12-22): why the library NAME with bytes DATA may not be
+    kept, or []: every embedded Metal library must have been compiled for METAL_MINIMUM_MACOS and nothing else, read
+    from the target the compiler wrote into it (0.9.1's said macOS 26 while the package promised less). A payload that
+    names no target is refused too: its minimum is not known. A library with no Metal payload passes. Read in the
+    build (tools/ops/capi_split.py `build` and `audit_library`, capi_build.sh) with no Apple tool; the pack reads the
+    same minimum again with Apple's own (`inspect`)."""
+    want, found, total = version(METAL_MINIMUM_MACOS), {}, 0
+    for _offset, blob in metallibs(data):
+        total += 1
+        targets = {version(t.decode()) for t in _AIR_TARGET.findall(blob)}
+        if targets != {want}:
+            words = " and ".join("macOS " + version_text(t) for t in sorted(targets)) or "no macOS it names"
+            found[words] = found.get(words, 0) + 1
+    return ["%s: %d of its %d Metal libraries compiled for %s, not macOS %s (tools/ops/macos_floor.py METAL_MINIMUM_MACOS; "
+            "--target-accelerator %s compiles for it)" % (name, n, total, words, METAL_MINIMUM_MACOS, METAL_ACCELERATOR)
+            for words, n in sorted(found.items())]
+
+
+def probe(paths):
+    """The bytes of PROBE_FILE for the Metal libraries PATHS: the smallest metallib embedded in the first of them (by
+    name) that embeds any, None when none does. One of the set's own kernels' libraries, so it needs the macOS they
+    need. Serial by nature: it stops at the first library with a payload."""
+    for path in sorted(Path(p) for p in paths):
+        blobs = [blob for _offset, blob in metallibs(path.read_bytes())]
+        if blobs:
+            return min(blobs, key=len)
+    return None
 
 
 def inspect(paths, requested=None):
@@ -171,10 +225,25 @@ def tag_problem(tag):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("paths", nargs="+", type=Path)
+    ap.add_argument("paths", nargs="*", type=Path)
+    ap.add_argument("--metal-minimum", action="store_true", help="print the Metal libraries' minimum macOS and stop")
+    ap.add_argument("--metal-accelerator", action="store_true",
+                    help="print the accelerator name that compiles for it and stop")
+    ap.add_argument("--check-target", action="store_true",
+                    help="exit 1 naming each library whose Metal payloads were not compiled for that minimum")
     ap.add_argument("--requested-floor")
     ap.add_argument("--receipt", type=Path)
     a = ap.parse_args(argv)
+    if a.metal_minimum or a.metal_accelerator:
+        print(METAL_MINIMUM_MACOS if a.metal_minimum else METAL_ACCELERATOR)
+        return 0
+    if not a.paths:
+        ap.error("name the libraries to inspect")
+    if a.check_target:
+        problems = [line for p in a.paths for line in target_problems(p.name, p.read_bytes())]
+        for line in problems:
+            print("macos_floor: REFUSING: " + line)
+        return 1 if problems else 0
     report = inspect(a.paths, a.requested_floor)
     if a.receipt:
         a.receipt.write_text(json.dumps(report, indent=2) + "\n")

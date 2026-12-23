@@ -74,6 +74,8 @@ The import matches the device against what the installation carries:
   which serves every device of compute capability 8.0 or newer.
 - **AMD:** the match must be exact. AMD code objects are ISA-specific, so a device other than
   {{amd_arches}} has no GPU library.
+- **Apple:** the Metal library needs macOS {{macos_minimum}} or later. On an older macOS, or when Metal cannot start,
+  the CPU library is used and one message says why ([details](../install.md#metal-on-macos)).
 - `MOJOLEARN_LIB_NAME` names a library explicitly; it must be one the installation carries.
 
 A GPU architecture the release does not carry needs a [source build](../install.md#from-source).

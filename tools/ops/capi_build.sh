@@ -118,7 +118,8 @@ case "$target" in
         # documented M1 target without Metal 4: its AIR is macOS 15, the Mojo runtime's own floor, so the wheel installs
         # on macOS 15 and later. The pack holds it there (tools/release_tool/build_macos.py --macos-floor 15.0: a payload
         # above it refuses the wheel). core/apple_air.mojo picks the pre-Metal-4 simdgroup spelling for this target.
-        apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-apple-m1}
+        # The name is stated once, with the minimum macOS it gives: tools/ops/macos_floor.py METAL_ACCELERATOR.
+        apple_accel=${MOJOLEARN_APPLE_ACCELERATOR-$(python3 "$(dirname "$0")/macos_floor.py" --metal-accelerator)}
         case "$apple_accel" in
             *[!A-Za-z0-9:_.-]*) echo "capi_build: MOJOLEARN_APPLE_ACCELERATOR='$apple_accel': ONE accelerator name (e.g. apple-m1)" >&2; exit 2 ;;
         esac
@@ -346,6 +347,9 @@ if [ "$target" = metal ]; then
     # no approximate intrinsic (tools/ops/air_contract.py, the old Apple half of the kernel audits; lane lost-mechanisms)
     python3 tools/ops/air_contract.py embedded "$out" \
         || { echo "capi_build: REFUSING $out: no Metal kernel in it"; exit 1; }
+    # every kernel compiled for the one minimum macOS the package states (tools/ops/macos_floor.py METAL_MINIMUM_MACOS)
+    python3 tools/ops/macos_floor.py --check-target "$out" \
+        || { echo "capi_build: REFUSING $out: Metal kernels for another macOS than the stated minimum"; exit 1; }
     if [ "$mode" = identical ]; then
         python3 tools/ops/air_contract.py audit --defines="$flags" "$out" > "$out_dir/$name.air.json" \
             || { echo "capi_build: REFUSING $out: identical AIR not clean (tools/ops/air_contract.py; $out_dir/$name.air.json)"; exit 1; }

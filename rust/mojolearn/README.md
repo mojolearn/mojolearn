@@ -72,9 +72,18 @@ machine when that library is installed, else the CPU library. So for a GPU on Li
 archive (`mojolearn-nvidia-<version>-<platform>.tar.gz`: `mojolearn_core_sm_89_<mode>` for compute capability 8.9,
 `mojolearn_core_sm_80_<mode>` for 8.0 and newer) or AMD archive (`mojolearn_core_gfx942_<mode>`) into the same
 directory as the core one, with the same `--strip-components=1`, and build: nothing else is set. On a Mac the archive
-and the formula hold the Metal libraries, so the build links `mojolearn_core_metal_identical`. A crate built on a
-machine with no GPU links the CPU library. After unpacking a GPU archive into a directory an earlier build used, run
-`cargo clean -p mojolearn-sys` so that the choice is made again.
+and the formula hold the Metal libraries, so the build links `mojolearn_core_metal_identical`.
+
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is linked and a cargo warning says why; a Metal library named in `MOJOLEARN_LIB_NAME` that cannot
+run stops the build with the reason. A program linked with the Metal library asks again where it runs: on a
+Mac that cannot run it, the program uses the CPU library installed beside it and prints one message on
+standard error.
+<!-- end generated macOS minimum -->
+
+A crate built on a machine with no GPU links the CPU library. After unpacking a GPU archive into a directory an
+earlier build used, run `cargo clean -p mojolearn-sys` so that the choice is made again.
 
 At run time your program finds the library through rpaths. Cargo lets a crate's build script set them for its own
 package only, so add this `build.rs` beside your program's `Cargo.toml`; it writes the directories the build found:

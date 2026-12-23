@@ -41,14 +41,23 @@ COLUMN_CHOICE = {
              "MOJOLEARN_VENDOR's vendor when set (cpu: none), whose device is present (NVIDIA: the library of the device's "
              "compute capability, else the PTX library of the highest target at or below it; AMD: the library of the "
              "device's gfx architecture; "
-             "Apple silicon: Metal)",
-             "else the CPU library, mojolearn_core",
+             "Apple silicon: Metal, when the Mac's macOS is not older than the library's minimum and Metal starts)",
+             "else the CPU library, mojolearn_core, with one message when an installed Metal library cannot run on this "
+             "Mac",
              "else an error: a GPU library is installed, its device is absent, and no CPU library is installed"),
-    "at_run_time": ("python", "julia", "matlab", "lean"),
-    "at_build_time": ("r", "rust", "go", "cpp"),
-    # the Mojo adapter compiles the core into the program (its column is the build's target); a C program links the
-    # library the program form names
-    "compiled_in": ("mojo",),
+    # which form each language asks, and the file that asks it (tools/tests/test_select_choice.py reads both)
+    "at_run_time": {"python": "python_capi/mojolearn_capi/_runtime.py", "r": "r/mojolearn/R/library.R",
+                    "julia": "julia/Mojolearn.jl/src/runtime.jl", "lean": "lean/c/mojolearn_lean.c",
+                    "matlab": "matlab/mojolearn/private/mojolearn_mex.c"},
+    # THE MESSAGE of a fall-back to the CPU library: the run-time adapters ask `note_entry` once after the choice and say
+    # its text with their language's own message call (standard error is not shown in the MATLAB desktop, an R GUI or a
+    # notebook); the program form writes it to standard error itself
+    "note_entry": "mojolearn_select_note",
+    "says_with": {"python": "warnings.warn(", "r": "packageStartupMessage(", "julia": "@warn note",
+                  "lean": "fprintf(stderr, ", "matlab": "mexWarnMsgIdAndTxt("},
+    # (a C program links the library the program form names, as the Mojo adapter's do)
+    "at_build_time": {"rust": "rust/mojolearn-sys/build.rs", "go": "go/mojolearn/mojolearn_env.sh",
+                      "cpp": "cpp/cmake/mojolearn_target.cmake", "mojo": "src/mojo_api/LINKING.md"},
 }
 
 #: THE TABLE X (lane forms-c, 2026-12-08; capi/mojolearn_core.h MOJOLEARN_X_TABLE, core/admission_table.mojo): an X

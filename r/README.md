@@ -211,6 +211,13 @@ library), with `dyn.load`; and hands the address of every core function the C fi
 saying how to install it. `mojolearn_library()` says where the library was found, or why none was.
 `uninstall_mojolearn()` removes what `install_mojolearn()` installed.
 
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is used and one startup message says why (`mojolearn_column()` says which library runs); when
+`MOJOLEARN_LIB_NAME` names a Metal library that cannot run, no library is loaded and `mojolearn_library()`
+gives the reason.
+<!-- end generated macOS minimum -->
+
 ## Building and testing
 
 R >= 4.0 and a C compiler. A development build of the library, from the repository root (`REPO`):

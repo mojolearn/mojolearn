@@ -533,8 +533,13 @@ function _choose_library(libdir::AbstractString, explicit::AbstractString)
     fn = Libdl.dlsym(sel, :mojolearn_select_library)
     out = zeros(UInt8, 4096)
     rc = ccall(fn, Int64, (Cstring, Cstring, Ptr{UInt8}, Int64), libdir, explicit, out, length(out))
-    text = unsafe_string(pointer(out))
+    text = GC.@preserve out unsafe_string(pointer(out))
     rc == 0 || error(text)
+    # the message of a fall-back to the CPU library (a Mac whose Metal cannot run the installed Metal library)
+    if ccall(Libdl.dlsym(sel, :mojolearn_select_note), Int64, (Ptr{UInt8}, Int64), out, length(out)) != 0
+        note = GC.@preserve out unsafe_string(pointer(out))
+        @warn note
+    end
     return text
 end
 

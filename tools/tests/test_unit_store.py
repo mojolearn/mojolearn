@@ -586,6 +586,10 @@ def test_the_callers_use_the_store_and_the_directory_steps_stay_in_step_with_cap
     for word in ('"adapters/select/mojolearn_select.c"', '"-DMOJOLEARN_SELECT_MAIN"', '"tools/ops/host_math.py", "audit"',
                  '"tools/ops/capi_wheel.py", "columns"', '"libmojolearn_select.hostmath.json"', "build_helper"):
         assert word in finish, word
+    # the selector's macOS link words are the same in both (its minimum macOS is what lets it load on an older Mac)
+    for word in ("-mmacosx-version-min=11.0", "-Wl,-install_name,@rpath/libmojolearn_select.dylib",
+                 "-Wl,-headerpad_max_install_names"):
+        assert word in split and word in finish, word
 
 
 # ---- THE ALARM (lane w506; unit_store.DirStore.put, REBUILT_LOG): a library built again for a stored key is compared

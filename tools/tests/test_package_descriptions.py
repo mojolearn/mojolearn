@@ -28,6 +28,25 @@ def test_guide(path, language):
     assert desc.INTERFACES["Rust"] != desc.INTERFACES["Rust (sys)"]
 
 
+def test_the_macos_minimum_in_every_guide_is_the_builds(monkeypatch):
+    """The number is stated once (tools/ops/macos_floor.py METAL_MINIMUM_MACOS): every guide's sentence on Apple GPUs is
+    the generated one, no guide states a macOS version beside it, and another number reaches every guide and the
+    toolbox's description."""
+    needs = "macOS " + desc.macos_floor.minimum_words() + " or later"
+    guides = [*desc.MAC, "README.md"]
+    for path in guides:
+        text = (desc.REPO / path).read_text()
+        assert desc.fields(path, text) == text and desc.mac_minimum(path) in text, path
+        for by_hand in text.replace(desc.mac_minimum(path), "").split("macOS ")[1:]:
+            assert not by_hand[:2].isdigit(), (path, by_hand[:60])
+    toolbox = "matlab/package_toolbox.m"
+    assert needs in (desc.REPO / toolbox).read_text()
+    monkeypatch.setattr(desc.macos_floor, "METAL_MINIMUM_MACOS", "27.0")
+    after = desc.render()
+    for path in (*guides, toolbox):
+        assert "macOS 27 or later" in " ".join(after[path].split()) and needs not in " ".join(after[path].split()), path
+
+
 def test_cran_description():
     text = (desc.REPO / "r/mojolearn/DESCRIPTION").read_text()
     assert desc.fields("r/mojolearn/DESCRIPTION", text) == text

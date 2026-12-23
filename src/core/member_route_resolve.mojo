@@ -69,6 +69,7 @@ core/member_host_door.mojo). An image that does not import this file compiles no
 itself. Resolution is a metadata operation with no independent numerical work to split: a handful of word writes
 and, for KMeans and a few pass 2 families, one metadata call of a compiled entry; once per state.
 """
+from core.column_forward import column_metal_device_refusal  # a Metal library on a Mac that cannot run it
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
@@ -211,7 +212,10 @@ def member_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
     MEMBER_ROUTE_KIND_NONE or MEMBER_ROUTE_KIND_ANY). No state, no call; the success path builds nothing."""
     if family < 0 or family >= MEMBER_FAMILIES_LIMIT:
         return "ValueError: mojolearn core: unknown member family " + String(family)
-    var refusal = member_route_device_refusal(device)
+    var refusal = column_metal_device_refusal(device, mode)
+    if refusal.byte_length() > 0:
+        return refusal^
+    refusal = member_route_device_refusal(device)
     if refusal.byte_length() > 0:
         return refusal^
     refusal = member_route_vendor_refusal(vendor)
@@ -384,6 +388,11 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
     free, a META's nested members) holds the device's lock with no lookup; a CPU route gets 0 (nothing taken), except a
     family whose CPU-column code uses a shared CPU context (lane fix-locks). This path runs no Python, so no GIL can be
     changed by a holder."""
+    # (audit w704a) a Metal library that cannot run on this Mac (core/column_forward.mojo `column_metal_device_refusal`);
+    # an empty text at compile time in every other library
+    var metal = column_metal_device_refusal(device, mode)
+    if metal.byte_length() > 0:
+        raise Error(metal^)
     var plan = _member_route_rows(family, kind, device, mode, vendor)
     # lane fix-locks (2026-12-10): the address is core/member_work_address.mojo's one body (the split front's resolver
     # runs the same): ROOT-0 for a family on device 0's context (lane final-core, lock-fix2 2(b)), 0 for a Coordinator

@@ -54,8 +54,17 @@ archive and the formula keep them) and `MOJOLEARN_LIB_NAME` (`mojolearn_core`, t
 `mojolearn_core_<target>_<identical|fast>` for a GPU library). With no name, the library is the one the directory's
 `mojolearn_select` program chooses (the archive and the formula carry it): the `identical` library of the GPU present
 on the building machine when its vendor archive is unpacked into the same directory, else the CPU library. The choice
-is made when the crate is built: a crate built on a machine with no GPU links the CPU library. When the choice program is absent or fails, the build links the CPU library with a cargo warning; a
-named library that is not installed stops the build.
+is made when the crate is built: a crate built on a machine with no GPU links the CPU library. When the choice program
+is absent or fails, the build links the CPU library with a cargo warning; a named library that is not installed stops
+the build.
+
+<!-- generated macOS minimum (tools/ops/gen_adapters.py --lang descriptions) -->
+On a Mac, the Metal library needs macOS 15 or later. On an older macOS, or when Metal cannot run a kernel, the
+CPU library is linked and a cargo warning says why; a Metal library named in `MOJOLEARN_LIB_NAME` that cannot
+run stops the build with the reason. A program linked with the Metal library asks again where it runs: on a
+Mac that cannot run it, the program uses the CPU library installed beside it and prints one message on
+standard error.
+<!-- end generated macOS minimum -->
 
 The crate's version is the library's version; use the library of the same release.
 
