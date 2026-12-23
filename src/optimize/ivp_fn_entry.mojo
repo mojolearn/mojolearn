@@ -72,6 +72,8 @@ comptime _STEPS = 512
 comptime _ROOM = 16
 #: scipy's smallest rtol, 100 EPS, for float32
 comptime _RTOL_MIN = Float32(1.1920928955078125e-05)
+#: the smallest normal float32: a step given smaller is taken as that
+comptime _TINY = Float32(1.1754943508222875e-38)
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -272,11 +274,8 @@ def _event_fields(rec: _Records, ne: Int, B: Int, is_batch: Bool, n: Int, mut fi
 
 def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCall, result: Int) raises:
     """scipy's `solve_ivp`, in its order (t_span, t_eval, then the solver's own checks of y0, max_step, the tolerances
-    and first_step)."""
+    and first_step), then the programs."""
     var where = String(_WHERE)
-    if q[_I_FUN] == 0:
-        raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
-                    + "mojolearn.ops program of t and y that answers dy/dt")
     if a[0] == 0 or a[1] == 0:
         raise Error("TypeError: " + where + ": t_span and y0 are required")
     var span_shape = opt_shape(q, 1)
@@ -303,21 +302,7 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
                     + "takes its own steps, so there are no common times to answer at")
     if not host_all_finite_f32(_F32P(unsafe_from_address=a[0]), B * n):
         raise Error("ValueError: All components of the initial state `y0` must be finite.")
-    var nargs = f5_count(opt_shape(q, 3)) if a[3] != 0 else 0
     var method = q[_I_METHOD]
-    var fun = _program(q[_I_FUN], "fun", n, nargs)
-    if um_plan_header(fun, UH_OUTN) != n:
-        raise Error("ValueError: " + where + ": the program of fun answers " + String(um_plan_header(fun, UH_OUTN))
-                    + " values; dy/dt has the " + String(n) + " of y0")
-    var events = List[Float32]()
-    var ne = 0
-    if q[_I_EVENTS] != 0:
-        events = _program(q[_I_EVENTS], "events", n, nargs)
-        ne = um_plan_header(events, UH_OUTN)
-    elif a[4] != 0 or a[5] != 0:
-        raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
-    var limits = _limits(_attribute(a, q, 4, ne, "terminal"))
-    var direction = _attribute(a, q, 5, ne, "direction")
     var max_step = f[_F_MAX]
     if not (max_step > Float64(0)):
         raise Error("ValueError: `max_step` must be positive.")
@@ -349,6 +334,24 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
             raise Error("ValueError: `first_step` must be positive.")
         if first_step > abs(clock.tf - clock.t0):
             raise Error("ValueError: `first_step` exceeds bounds.")
+    if q[_I_EVENTS] == 0 and (a[4] != 0 or a[5] != 0):
+        raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")
+    if q[_I_FUN] == 0:
+        raise Error("TypeError: " + where + ": no function: give fun, a mojolearn.optimize.UserObjective over a saved "
+                    + "mojolearn.ops program of t and y that answers dy/dt")
+    # the programs, after everything a call can be refused for without them
+    var nargs = f5_count(opt_shape(q, 3)) if a[3] != 0 else 0
+    var fun = _program(q[_I_FUN], "fun", n, nargs)
+    if um_plan_header(fun, UH_OUTN) != n:
+        raise Error("ValueError: " + where + ": the program of fun answers " + String(um_plan_header(fun, UH_OUTN))
+                    + " values; dy/dt has the " + String(n) + " of y0")
+    var events = List[Float32]()
+    var ne = 0
+    if q[_I_EVENTS] != 0:
+        events = _program(q[_I_EVENTS], "events", n, nargs)
+        ne = um_plan_header(events, UH_OUTN)
+    var limits = _limits(_attribute(a, q, 4, ne, "terminal"))
+    var direction = _attribute(a, q, 5, ne, "direction")
     # the call's floats: IC_*, then the parts the ints place
     var nt = len(times)
     var stepwise = a[2] == 0
@@ -358,8 +361,8 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
     c.append(Float32(1) if clock.tf >= clock.t0 else Float32(-1))
     c.append(clock.span)
     c.append(tol[0])
-    c.append(Float32(max_step))
-    c.append(Float32(first_step))
+    c.append(max(Float32(max_step), _TINY))
+    c.append(max(Float32(first_step), _TINY) if q[_I_FIRST_GIVEN] != 0 else Float32(0))
     p[IV_PB] = len(c)
     c.extend(tol^)
     c.extend(ivp_tableau(method))
