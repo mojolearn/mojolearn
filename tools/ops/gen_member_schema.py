@@ -10943,14 +10943,18 @@ def check_conformance_verify(estimators, functions=(), classes=None):
             elif not isinstance(fo_arrays, list) or not fo_arrays or not all(
                     # lane verify-in-core round 2: a generated or raw-word array too (`_case_array_ok`); round 3 (sub-lane
                     # P3): a CSR array, and an array the fit method DECLARES (C54: UMAP.fit's graph; core
-                    # `_declared_block`)
-                    _case_array_ok(a, keys=("X", "y") + tuple(
-                        d.get("name") for d in fo_m.get("arrays", []) if isinstance(d, dict) and d.get("name")),
+                    # `_declared_block`); audit w726a: of a fit that declares none, its "array_block" keyword arrays
+                    # (HistGradientBoosting's X_val, y_val, sample_weight_val; core `_named_block`)
+                    _case_array_ok(a, keys=("X", "y") + (tuple(
+                        d.get("name") for d in fo_m.get("arrays", []) if isinstance(d, dict) and d.get("name")) or tuple(
+                        p.get("name") for p in fo_m.get("params", []) if isinstance(p, dict) and p.get("array_block")
+                        and not (isinstance(a, dict) and "csr" in a))),
                                    text=False, parts=isinstance(a, dict) and a.get("key") not in ("X", "y"))
                     and "from" not in a for a in fo_arrays) or len(
                     {a["key"] for a in fo_arrays}) != len(fo_arrays):
                 problem(where, "fit_output arrays is a nonempty list of numeric case arrays {key: X | y | an array "
-                               "the method declares (once each), dtype, rows, cols | shape, data | csr}")
+                               "the method declares, or its keyword array when it declares none (once each), dtype, "
+                               "rows, cols | shape, data | csr}")
             elif ("fit_output" in fo_m) != (fo_dst is not None) or (fo_dst is not None and fo_dst != "result" and not (
                     # lane w484a: "result" asks the fit output with NO dst, as a caller holding no buffer does (the core
                     # sizes and keeps it: capi `_fit_output_result`); core VerifyLane.fit_dst_dtype stays -1

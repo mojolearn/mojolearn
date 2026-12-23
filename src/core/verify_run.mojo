@@ -811,14 +811,29 @@ def _csr_parts_words(a: VerifyArray, mut block: _CBlock) raises:
     _ = len(a.bytes)  # the parts name these bytes: the caller keeps `a` alive past the call
 
 
-def _fixture_fit_block(family: Int, handle: Int, index: Int, lane: VerifyLane, x: Int, rows: Int, cols: Int,
+def _named_block(arrays: List[VerifyArray], skip_xy: Bool, mut block: _CBlock):
+    """The arrays of `arrays` (less "X" and "y" with `skip_xy`) as the NAMED array block of a fit that declares none
+    (GradientBoosting's eval_set items, group_id, pairs, pairs_weight; HistGradientBoosting's X_val, y_val,
+    sample_weight_val): each a vector or a matrix, checked by the C layer and the core in their words. The bytes are
+    read in place: the caller keeps `arrays` alive past the call. Once per such lane run."""
+    for k in range(len(arrays)):  # small-loop(the lane's fit arrays: a few)
+        ref a = arrays[k]
+        if skip_xy and (a.key == "X" or a.key == "y"):
+            continue
+        block.keys.append(a.key.copy())
+        block.ptrs.append(Int(a.bytes.unsafe_ptr()))
+        block.ranks.append(Int64(len(a.shape)))
+        block.shapes.append(Int(a.shape.unsafe_ptr()) if len(a.shape) > 0 else 0)
+        block.dtypes.append(Int64(a.dtype))
+
+
+def _fixture_fit_block(family: Int,handle: Int, index: Int, lane: VerifyLane, x: Int, rows: Int, cols: Int,
                        x_dtype: Int, x_steps: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, weights: Int,
                        weights_len: Int, classes: Int, partial: Bool, fit_values: List[SchemaValue]) raises:
     """lane verify-in-core round 2 (sub-lane P; VerifyLane.fit_block): the lane's fixture fit WITH ITS KEYWORD ARRAYS,
     as a caller gives them to a FIT through mojolearn_member_call_named: a fit method that declares an ARRAY BLOCK
     (C54: Sequential.fit's lengths, target_lengths, graph, graph_weight) takes them positional in its declared order
-    (`_declared_block`); any other fit takes them BY NAME (GradientBoosting's eval_set items, group_id, pairs,
-    pairs_weight: each a vector or a matrix, checked by the C layer and the core in their words). The fixture's class
+    (`_declared_block`); any other fit takes them BY NAME (`_named_block`). The fixture's class
     count goes as the reserved "__classes__" keyword (the named call's form of mojolearn_member_fit's `classes`; a y
     with no count is routed by the core, MOJOLEARN_CLASSES_GIVEN). The lane's bytes are read in place (no copy). Once
     per such lane run."""
@@ -830,13 +845,7 @@ def _fixture_fit_block(family: Int, handle: Int, index: Int, lane: VerifyLane, x
     if len(e.methods[m].arrays) > 0:
         _declared_block(index, lane.fit_method, lane.fit_block, lane.name, False, block)
     else:
-        for k in range(len(lane.fit_block)):  # small-loop(the lane's fit arrays: a few)
-            ref a = lane.fit_block[k]
-            block.keys.append(a.key.copy())
-            block.ptrs.append(Int(a.bytes.unsafe_ptr()))
-            block.ranks.append(Int64(len(a.shape)))
-            block.shapes.append(Int(a.shape.unsafe_ptr()) if len(a.shape) > 0 else 0)
-            block.dtypes.append(Int64(a.dtype))
+        _named_block(lane.fit_block, False, block)
     var keys = lane.fit_keys.copy()
     var values = fit_values.copy()
     if y != 0 and classes > 0:
@@ -1327,10 +1336,15 @@ def _own_fit_digest(handle: Int, index: Int, lane: VerifyLane, tamper: Bool, mut
         if len(own[y_at].shape) == 2:
             y_word = y_word | MEMBER_Y_MATRIX  # a 2-D y is a matrix (LabelBinarizer's indicator), as an adapter marks it
     # lane verify-in-core round 3 (sub-lane P3; the old umap-supplied-graph): the lane's arrays that are neither X nor y
-    # are the fit method's DECLARED arrays (C54: UMAP.fit's graph, a CSR), in its declared order (`_declared_block`)
+    # are the fit method's DECLARED arrays (C54: UMAP.fit's graph, a CSR), in its declared order (`_declared_block`);
+    # audit w726a: of a fit that declares none, its keyword arrays by name (`_named_block`: HistGradientBoosting's
+    # X_val, y_val, sample_weight_val), so a lane can list one of them first and the tamper moves it
     var block = _CBlock()
     if len(own) > (1 if x_at >= 0 else 0) + (1 if y_at >= 0 else 0):
-        _declared_block(index, lane.fit_method, own, lane.name, True, block)
+        if len(e.methods[m].arrays) > 0:
+            _declared_block(index, lane.fit_method, own, lane.name, True, block)
+        else:
+            _named_block(own, True, block)
     var fit_values = _scratch_values(lane.fit_values)
     var name = e.name + "." + lane.fit_method
     # lane w702: the lane's "sample_weight" goes to its own-array fit too (one weight per row of its X, as
