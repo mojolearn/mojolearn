@@ -208,6 +208,8 @@ from core.seam_door_family import (
 from core.seam_front_words import PrepSplitsHeld, SEQUENTIAL_LAYERS_QUERY
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
+#: RidgeClassifierCV's kind word (x_linear/xlinear_member.mojo XL_MEMBER_RIDGE_CLASSIFIER_CV; core imports no family)
+comptime _XL_RIDGE_CLASSIFIER_CV = 18
 from core.host_parallel import host_parallelize
 from core.host_finite_scan import host_all_finite_f32
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
@@ -1530,7 +1532,21 @@ def _cw_stream_table(e: SchemaEstimator, readv: SchemaGiven, mut options: List[F
         return
 
 
-def _cw_match(value: SchemaValue, fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
+def _label_one_word(labels: MemberLabels) -> Float64:
+    """RidgeClassifierCV's `scoring` (lane w708a): 1 + the class code of the label 1 (the pos_label of 'f1',
+    'precision', 'average_precision' ...), -1 when 1 is no class of the fit. Handed to the member in `call.value`; 0
+    there says the fit was given codes without labels."""
+    if labels.is_text():
+        return -1.0
+    for c in range(labels.count()):  # small-loop(the classes, once per such fit)
+        var value = (Float64(bitcast[DType.int64](labels.words[c])) if labels.dtype == MEMBER_I64
+                     else bitcast[DType.float64](labels.words[c]))
+        if value == 1.0:
+            return Float64(c + 1)
+    return -1.0
+
+
+def _cw_match(value: SchemaValue,fit_classes: List[MemberLabels], labelled: Bool, count: Int) raises -> List[Float64]:
     """A DICT class_weight's weights in THIS fit's class order (moved out of `_class_weight_table`, parity-main G19,
     unchanged): the dict's keys matched to the fit's `count` classes (the encoded labels `fit_classes` of a labelled
     fit, else codes 0 .. count-1), as bindings/class_weight_boundary_unpack.mojo:64-100 matches them: a class no key
@@ -2206,6 +2222,9 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         call.flags |= MEMBER_FIT_OPTIONS  # the member reads its option words for this one fit
         call.params = Int(options.unsafe_ptr())
         call.param_count = len(options)
+        if (plan.family == MEMBER_FAMILY_XLINEAR and record.kind == _XL_RIDGE_CLASSIFIER_CV and options[0] != 0.0
+                and len(classes) > 0):
+            call.value = _label_one_word(classes[0])  # its `scoring` (lane w708a): option word 0
     if keywords:
         # lane dist-train W-4 (wired by genfix4): the fit's keywords that have no option word ("ignored" params with no
         # pack: Sequential.fit devices / logical_shards / checkpoint_every / checkpoint_path, read by
