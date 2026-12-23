@@ -1,0 +1,13 @@
+diff --git a/randstreams/qmc.mojo b/randstreams/qmc.mojo
+--- a/randstreams/qmc.mojo
++++ b/randstreams/qmc.mojo
+@@ -779,7 +779,9 @@
+     var j = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+     if j >= Int(d):
+         return
+     sobol_expand_at[WIDE](plan, words, Int(d), j)
++    var own = Int(d) * (SOBOL_WIDE_BITS if WIDE else SOBOL_BITS) + j  # SABOTAGE w789-sobol-device-table: the first digit of every shift of the device's table changed
++    words.unsafe_store(own, words.unsafe_load(own) ^ UInt32(0x80000000))
+
+
+ def _sobol_expand_device[WIDE: Bool](ctx: DeviceContext, plan: QmcWP, words: QmcWP, d: Int) raises:
