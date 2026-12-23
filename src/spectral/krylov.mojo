@@ -111,6 +111,14 @@ struct KrylovMatrices(Copyable, Movable):
     def of(a: KrylovCsr) -> Self:
         return Self(a.copy(), KrylovCsr.none(), KrylovCsr.none(), KrylovCsr.none())
 
+    def matrix(self, of: Int) -> KrylovCsr:
+        """The six words of matrix `of` (OF_*)."""
+        if of == OF_A:
+            return self.a.copy()
+        if of == OF_AT:
+            return self.at.copy()
+        return self.m.copy() if of == OF_M else self.mt.copy()
+
 
 @fieldwise_init
 struct KrylovAsk(Copyable, Movable):

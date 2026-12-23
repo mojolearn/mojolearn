@@ -9,47 +9,51 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from decomposition.eig_general_run import ge_reorder
 from gemm.contract import OP_NT
 from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
-from spectral.host.lobpcg_host import _I32, _spmv_row
-from spectral.krylov import KrylovCsr, KrylovOps
+from spectral.host.lobpcg_host import _spmv_row
+from spectral.krylov import KrylovMatrices, KrylovOps
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_step,
 )
-from spectral.krylov_small import krylov_eigen, krylov_schur
+from spectral.krylov_small import f32_words, krylov_eigen, krylov_schur
 from x_decomp.cells import F32Ptr
 from x_decomp.lanczos_step import lz_break_word
 
 
 struct KrylovHostOps(KrylovOps):
-    var a: KrylovCsr
-    var turned_a: KrylovCsr  # the transpose; no rows when the solver never asks for it
+    var matrices: KrylovMatrices
     var buffers: List[List[Float32]]
 
-    def __init__(out self, a: KrylovCsr, turned_a: KrylovCsr, sizes: List[Int]):
-        self.a = a.copy()
-        self.turned_a = turned_a.copy()
+    def __init__(out self, matrices: KrylovMatrices, sizes: List[Int]):
+        self.matrices = matrices.copy()
         self.buffers = List[List[Float32]]()
         for i in range(len(sizes)):  # small-loop(the solve's buffers)
             self.buffers.append(List[Float32](length=max(sizes[i], 1), fill=Float32(0.0)))
 
-    def _at(mut self, b: Int, offset: Int = 0) -> Int:
-        return Int(self.buffers[b].unsafe_ptr()) + 4 * offset
+    @always_inline
+    def _words(self, b: Int, at: Int = 0) -> F32Ptr:
+        """Where word `at` of buffer b is. Two operands of one operation may lie in one buffer, which no two mutable
+        views of a list may: the one place this file leaves the list's own type."""
+        return f32_words(self.buffers[b]) + at
+
+    @always_inline
+    def _gemm(self, dst: F32Ptr, a: Int, b: Int, op: Int, m: Int, n: Int, k: Int) raises:
+        gemm_host_rows_into(rebind[GhrPtr](self._words(a)), rebind[GhrPtr](self._words(b)), rebind[GhrPtr](dst),
+                            op, m, n, k)
 
     def dot(mut self, slot: Int, a: Int, b: Int, count: Int) raises:
-        gemm_host_rows_into(GhrPtr(unsafe_from_address=self._at(a)), GhrPtr(unsafe_from_address=self._at(b)),
-                            GhrPtr(unsafe_from_address=self._at(0, slot)), OP_NT, 1, 1, count)
+        self._gemm(self._words(0, slot), a, b, OP_NT, 1, 1, count)
 
     def product(mut self, dst: Int, a: Int, b: Int, m: Int, n: Int, k: Int, op: Int) raises:
-        gemm_host_rows_into(GhrPtr(unsafe_from_address=self._at(a)), GhrPtr(unsafe_from_address=self._at(b)),
-                            GhrPtr(unsafe_from_address=self._at(dst)), op, m, n, k)
+        self._gemm(self._words(dst), a, b, op, m, n, k)
 
-    def apply(mut self, turned: Bool, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
-        var m = self.turned_a.copy() if turned else self.a.copy()
-        var offsets = _I32(unsafe_from_address=m.offsets)
-        var columns = _I32(unsafe_from_address=m.columns)
-        var values = F32Ptr(unsafe_from_address=m.values)
-        var x = F32Ptr(unsafe_from_address=self._at(src, src_at))
-        var y = F32Ptr(unsafe_from_address=self._at(dst, dst_at))
+    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        var m = self.matrices.matrix(of)
+        var offsets = m.offset_words()
+        var columns = m.column_words()
+        var values = m.value_words()
         var rows = m.rows
+        var x = self._words(src, src_at)
+        var y = self._words(dst, dst_at)
         var tasks = max(host_predict_task_count_work(rows, m.entries + rows), 1)
         var chunk = host_predict_chunk(rows, tasks)
 
@@ -61,10 +65,10 @@ struct KrylovHostOps(KrylovOps):
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:
-        var w = F32Ptr(unsafe_from_address=self._at(0))
-        var pd = F32Ptr(unsafe_from_address=self._at(dst, dst_at))
-        var pa = F32Ptr(unsafe_from_address=self._at(a, a_at))
-        var pb = F32Ptr(unsafe_from_address=self._at(b, b_at))
+        var w = self._words(0)
+        var pd = self._words(dst, dst_at)
+        var pa = self._words(a, a_at)
+        var pb = self._words(b, b_at)
         var tasks = max(host_predict_task_count_work(count, count), 1)
         var chunk = host_predict_chunk(count, tasks)
 
@@ -75,11 +79,10 @@ struct KrylovHostOps(KrylovOps):
         host_parallelize(part, tasks)
 
     def step[STEP: Int](mut self, a: Int, b: Int, j: Int) raises:
-        kry_step[STEP](F32Ptr(unsafe_from_address=self._at(0)), F32Ptr(unsafe_from_address=self._at(a)),
-                       F32Ptr(unsafe_from_address=self._at(b)), j)
+        kry_step[STEP](self._words(0), self._words(a), self._words(b), j)
 
     def hashed(mut self, dst: Int, count: Int, seed: UInt64) raises:
-        var pd = F32Ptr(unsafe_from_address=self._at(dst))
+        var pd = self._words(dst)
         var tasks = max(host_predict_task_count_work(count, count), 1)
         var chunk = host_predict_chunk(count, tasks)
 
@@ -90,12 +93,12 @@ struct KrylovHostOps(KrylovOps):
         host_parallelize(part, tasks)
 
     def diagonal(mut self, dst: Int) raises:
-        var offsets = _I32(unsafe_from_address=self.a.offsets)
-        var columns = _I32(unsafe_from_address=self.a.columns)
-        var values = F32Ptr(unsafe_from_address=self.a.values)
-        var pd = F32Ptr(unsafe_from_address=self._at(dst))
-        var rows = self.a.rows
-        var tasks = max(host_predict_task_count_work(rows, self.a.entries + rows), 1)
+        var offsets = self.matrices.a.offset_words()
+        var columns = self.matrices.a.column_words()
+        var values = self.matrices.a.value_words()
+        var pd = self._words(dst)
+        var rows = self.matrices.a.rows
+        var tasks = max(host_predict_task_count_work(rows, self.matrices.a.entries + rows), 1)
         var chunk = host_predict_chunk(rows, tasks)
 
         def part(t: Int) {imm offsets, imm columns, imm values, imm pd, imm rows, imm chunk}:
@@ -109,14 +112,14 @@ struct KrylovHostOps(KrylovOps):
             words[i] = self.buffers[0][i]
 
     def put(mut self, dst: Int, src: Int, count: Int) raises:
-        unsafe_memcpy(dest=F32Ptr(unsafe_from_address=self._at(dst)), src=F32Ptr(unsafe_from_address=src), count=count)
+        unsafe_memcpy(dest=self._words(dst), src=F32Ptr(unsafe_from_address=src), count=count)
 
     def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
         for i in range(count):  # small-loop(W or a small matrix of a restart)
             self.buffers[dst][i] = words[i]
 
     def fetch(mut self, src: Int, count: Int, dst: Int) raises:
-        unsafe_memcpy(dest=F32Ptr(unsafe_from_address=dst), src=F32Ptr(unsafe_from_address=self._at(src)), count=count)
+        unsafe_memcpy(dest=F32Ptr(unsafe_from_address=dst), src=self._words(src), count=count)
 
     def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
         krylov_schur[False](n, h, t, z)
@@ -131,10 +134,10 @@ struct KrylovHostOps(KrylovOps):
         var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK
         var parts = List[Float32](unsafe_uninit_length=3 * slices * k)
         var units = List[Float32](unsafe_uninit_length=2 * k)
-        var pr = F32Ptr(unsafe_from_address=self._at(re))
-        var pi = F32Ptr(unsafe_from_address=self._at(im))
-        var pp = F32Ptr(unsafe_from_address=Int(parts.unsafe_ptr()))
-        var pu = F32Ptr(unsafe_from_address=Int(units.unsafe_ptr()))
+        var pr = self._words(re)
+        var pi = self._words(im)
+        var pp = f32_words(parts)
+        var pu = f32_words(units)
         var pd = F32Ptr(unsafe_from_address=dst)
 
         def slice_of(t: Int) {imm pr, imm pi, imm pp, imm n, imm slices}:

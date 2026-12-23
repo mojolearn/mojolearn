@@ -17,6 +17,7 @@ from core.sparse_admit import (
 from core.sparse_coo_csr_impl import sparse_dense_fill, sparse_dense_row_counts
 from spectral.krylov import KrylovCsr
 from spectral.krylov_cells import KRY_HUGE
+from spectral.krylov_small import f32_words
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.eigh_tridiag_cells import tf_add, tf_ldexp, td_pow2_exponent
 
@@ -32,7 +33,7 @@ struct SparseOperand(Movable):
     var values: List[Float32]
 
     def __init__(out self):
-        self.csr = KrylovCsr(0, 0, 0, 0, 0, 0)
+        self.csr = KrylovCsr.none()
         self.held = SparseCsr32()
         self.offsets = List[Int32]()
         self.columns = List[Int32]()
@@ -104,13 +105,13 @@ def sparse_dense_words(address: Int, dtype: Int, rows: Int, cols: Int, who: Stri
 
 def sparse_row_norm(a: KrylovCsr, who: String) raises -> Float32:
     """The largest sum of magnitudes of a row (a bound of the matrix' norm); an infinity or a NaN in A is refused."""
-    var offsets = I32Ptr(unsafe_from_address=a.offsets)
-    var values = F32Ptr(unsafe_from_address=a.values)
+    var offsets = a.offset_words()
+    var values = a.value_words()
     var rows = a.rows
     var tasks = max(host_predict_task_count_work(rows, a.entries + rows), 1)
     var chunk = host_predict_chunk(rows, tasks)
     var tops = List[Float32](length=tasks, fill=Float32(0.0))
-    var top_at = F32Ptr(unsafe_from_address=Int(tops.unsafe_ptr()))
+    var top_at = f32_words(tops)
 
     def part(t: Int) {imm offsets, imm values, imm top_at, imm rows, imm chunk}:
         var top = Float32(0.0)
@@ -142,10 +143,43 @@ def sparse_unit_exponent(norm: Float32) -> Int:
 
 def sparse_scaled(a: KrylovCsr, k: Int) raises -> List[Float32]:
     """The entries of A times 2^k."""
-    var count = a.entries
+    return sparse_scaled_words(a.values, a.entries, k)
+
+
+def sparse_mild_exponent(norm: Float32) -> Int:
+    """`sparse_unit_exponent` for the linear solvers, whose tests are relative and need no norm of 1: 0 while the norm is
+    within 2^-10 .. 2^10, where every square of a solve stays inside float32, so ordinary data is not copied. A power of
+    two is exact: which side of the bound a norm falls on changes no bit of an answer that both sides can hold."""
+    var k = sparse_unit_exponent(norm)
+    return k if abs(k) > 10 else 0
+
+
+def sparse_largest_word(address: Int, count: Int) raises -> Float32:
+    """The largest magnitude of `count` finite float32 words."""
+    var src = F32Ptr(unsafe_from_address=address)
+    var tasks = max(host_predict_task_count_work(count, count), 1)
+    var chunk = host_predict_chunk(count, tasks)
+    var tops = List[Float32](length=tasks, fill=Float32(0.0))
+    var top_at = f32_words(tops)
+
+    def part(t: Int) {imm src, imm top_at, imm count, imm chunk}:
+        var top = Float32(0.0)
+        for i in range(t * chunk, min(t * chunk + chunk, count)):  # this task's words
+            top = max(top, abs(src.unsafe_load(i)))
+        top_at.unsafe_store(t, top)
+
+    host_parallelize(part, tasks)
+    var top = Float32(0.0)
+    for t in range(tasks):  # small-loop(the tasks' answers)
+        top = max(top, tops[t])
+    return top
+
+
+def sparse_scaled_words(address: Int, count: Int, k: Int) raises -> List[Float32]:
+    """`count` float32 words times 2^k."""
     var held = List[Float32](unsafe_uninit_length=max(count, 1))
-    var src = F32Ptr(unsafe_from_address=a.values)
-    var dst = F32Ptr(unsafe_from_address=Int(held.unsafe_ptr()))
+    var src = F32Ptr(unsafe_from_address=address)
+    var dst = f32_words(held)
     var tasks = max(host_predict_task_count_work(count, count), 1)
     var chunk = host_predict_chunk(count, tasks)
 
@@ -170,15 +204,15 @@ def sparse_augmented(a: KrylovCsr, turned: KrylovCsr, k: Int, who: String) raise
     op.columns = List[Int32](unsafe_uninit_length=max(2 * entries, 1))
     op.values = List[Float32](unsafe_uninit_length=max(2 * entries, 1))
     var upper = a.rows
-    var o1 = I32Ptr(unsafe_from_address=a.offsets)
-    var o2 = I32Ptr(unsafe_from_address=turned.offsets)
+    var o1 = a.offset_words()
+    var o2 = turned.offset_words()
     var od = I32Ptr(unsafe_from_address=Int(op.offsets.unsafe_ptr()))
-    var c1 = I32Ptr(unsafe_from_address=a.columns)
-    var c2 = I32Ptr(unsafe_from_address=turned.columns)
+    var c1 = a.column_words()
+    var c2 = turned.column_words()
     var cd = I32Ptr(unsafe_from_address=Int(op.columns.unsafe_ptr()))
-    var v1 = F32Ptr(unsafe_from_address=a.values)
-    var v2 = F32Ptr(unsafe_from_address=turned.values)
-    var vd = F32Ptr(unsafe_from_address=Int(op.values.unsafe_ptr()))
+    var v1 = a.value_words()
+    var v2 = turned.value_words()
+    var vd = f32_words(op.values)
     var lines = n + 1
     var line_tasks = max(host_predict_task_count_work(lines, lines), 1)
     var line_chunk = host_predict_chunk(lines, line_tasks)

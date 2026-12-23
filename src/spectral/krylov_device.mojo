@@ -19,7 +19,7 @@ from gemm.contract import OP_NT
 from spectral.impl.sparse.solver.detail.lanczos import (
     ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
 )
-from spectral.krylov import KrylovCsr, KrylovOps
+from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, OF_AT, OF_M
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_step,
 )
@@ -96,13 +96,10 @@ struct _DeviceCsr(Movable):
         self.columns = ctx.enqueue_create_buffer[DType.int32](entries)
         self.values = ctx.enqueue_create_buffer[DType.float32](entries)
         if m.rows > 0:
-            ctx.enqueue_copy(dst_buf=self.offsets, src_ptr=MutPointer[Int32, MutUntrackedOrigin](
-                unsafe_from_address=m.offsets))
+            ctx.enqueue_copy(dst_buf=self.offsets, src_ptr=m.offset_words())
             if m.entries > 0:
-                ctx.enqueue_copy(dst_buf=self.columns, src_ptr=MutPointer[Int32, MutUntrackedOrigin](
-                    unsafe_from_address=m.columns))
-                ctx.enqueue_copy(dst_buf=self.values, src_ptr=MutPointer[Float32, MutUntrackedOrigin](
-                    unsafe_from_address=m.values))
+                ctx.enqueue_copy(dst_buf=self.columns, src_ptr=m.column_words())
+                ctx.enqueue_copy(dst_buf=self.values, src_ptr=m.value_words())
 
 
 @always_inline
@@ -122,16 +119,19 @@ def _spmv(ctx: DeviceContext, mut m: _DeviceCsr, y: F32Ptr, x: F32Ptr) raises:
 
 struct KrylovDeviceOps(KrylovOps):
     var ctx: DeviceContext
-    var a: _DeviceCsr
-    var turned_a: _DeviceCsr
+    var a: _DeviceCsr  # the four matrices of KrylovMatrices; one word each for those the solver never asks for
+    var at: _DeviceCsr
+    var m: _DeviceCsr
+    var mt: _DeviceCsr
     var f: List[DeviceBuffer[DType.float32]]
     #: a one-word view of each word of W: where a dot product lands
     var slots: List[DeviceBuffer[DType.float32]]
     var ws: DeviceBuffer[DType.float32]
     var staged: HostBuffer[DType.float32]  # `read`'s words
 
-    def __init__(out self, ctx: DeviceContext, a: KrylovCsr, turned_a: KrylovCsr, sizes: List[Int], basis: Int) raises:
-        """`basis`: the most rows of a matrix product's basis (gmres, eigs), 0 for a solver of dot products alone."""
+    def __init__(out self, ctx: DeviceContext, matrices: KrylovMatrices, sizes: List[Int], basis: Int) raises:
+        """`basis`: the most rows of a matrix product's basis (the Arnoldi methods), 0 for a solver of dot products
+        alone."""
         var made = List[DeviceBuffer[DType.float32]]()
         for i in range(len(sizes)):  # driver-loop: over the solve's buffers
             var one = ctx.enqueue_create_buffer[DType.float32](max(sizes[i], 1))
@@ -140,7 +140,7 @@ struct KrylovDeviceOps(KrylovOps):
         var views = List[DeviceBuffer[DType.float32]]()
         for slot in range(KW_WORDS):  # driver-loop: over the words of W (one view each, once a solve)
             views.append(made[0].create_sub_buffer[DType.float32](slot, 1))
-        var n = max(a.rows, a.cols)
+        var n = max(matrices.a.rows, matrices.a.cols)
         var floats = max(identical_gemm_workspace_max_floats(1, 1, n), 1)
         if basis > 0:
             for m in range(1, basis + 1):  # driver-loop: over the basis' row counts (the product's plan of each)
@@ -150,8 +150,10 @@ struct KrylovDeviceOps(KrylovOps):
                 floats = max(floats, identical_gemm_workspace_max_floats(m, n, m))
                 floats = max(floats, identical_gemm_workspace_max_floats(m, n, min(m + 1, basis)))
         self.ctx = ctx.copy()
-        self.a = _DeviceCsr(ctx, a)
-        self.turned_a = _DeviceCsr(ctx, turned_a)
+        self.a = _DeviceCsr(ctx, matrices.a)
+        self.at = _DeviceCsr(ctx, matrices.at)
+        self.m = _DeviceCsr(ctx, matrices.m)
+        self.mt = _DeviceCsr(ctx, matrices.mt)
         self.f = made^
         self.slots = views^
         self.ws = ctx.enqueue_create_buffer[DType.float32](floats)
@@ -160,7 +162,7 @@ struct KrylovDeviceOps(KrylovOps):
 
     def _ptr(self, b: Int, at: Int) -> F32Ptr:
         # recast: two operands of a launch may lie in one buffer, which a launch refuses as aliased mutable arguments
-        return F32Ptr(unsafe_from_address=Int(self.f[b].unsafe_ptr()) + 4 * at)
+        return self.f[b].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]() + at
 
     def dot(mut self, slot: Int, a: Int, b: Int, count: Int) raises:
         var dv = self.slots[slot].copy()
@@ -174,13 +176,17 @@ struct KrylovDeviceOps(KrylovOps):
         var bv = self.f[b].copy()
         _lz_gemm_into(self.ctx, dv, av, bv, self.ws, m, n, k, op)
 
-    def apply(mut self, turned: Bool, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         var y = self._ptr(dst, dst_at)
         var x = self._ptr(src, src_at)
-        if turned:
-            _spmv(self.ctx, self.turned_a, y, x)
-        else:
+        if of == OF_A:
             _spmv(self.ctx, self.a, y, x)
+        elif of == OF_AT:
+            _spmv(self.ctx, self.at, y, x)
+        elif of == OF_M:
+            _spmv(self.ctx, self.m, y, x)
+        else:
+            _spmv(self.ctx, self.mt, y, x)
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:
