@@ -417,16 +417,15 @@ def gp_kernel_table_leaf(kind: Int, param: Float32, table: List[Float32]) raises
     return _leaf_spec(kind, param, table)
 
 
-def gp_kernel_pow(inner: GPKernelSpec, exponent: Float32) raises -> GPKernelSpec:
+def gp_kernel_pow(var spec: GPKernelSpec, exponent: Float32) raises -> GPKernelSpec:
     """`Exponentiation(kernel, exponent)`, sklearn `kernels.py:1003`:
     `kernel(X, Y) ** exponent`. Postfix `a **`, the exponent the node's
-    parameter."""
+    parameter; the operand's expression becomes the answer's (moved)."""
     gp_exponent_check(exponent)
-    if len(inner.kinds) + 1 > GP_MAX_NODES:
-        raise Error("gp_kernel: the composed expression has " + String(len(inner.kinds) + 1)
+    if len(spec.kinds) + 1 > GP_MAX_NODES:
+        raise Error("gp_kernel: the composed expression has " + String(len(spec.kinds) + 1)
                     + " postfix nodes and GP_MAX_NODES is " + String(GP_MAX_NODES)
                     + ". Use a kernel expression with fewer terms")
-    var spec = inner.copy()
     spec.kinds.append(Int32(GP_K_POW))
     spec.params.append(exponent)
     spec.ls_off.append(Int32(0))

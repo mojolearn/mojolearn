@@ -371,8 +371,8 @@ def gp_kernel_schema_finish(kind: Int, mut words: List[Float64]) raises:
         node = _GP_K_MINMAX
     elif kind != GP_SPEC_CONSTANT:
         raise Error("RuntimeError: mojolearn core: GP family kind " + String(kind) + " is no kernel specification")
-    var raw = words.copy()
-    words.resize(0, 0.0)
+    var raw = List[Float64]()
+    swap(raw, words)  # the packed words moved out; `words` is empty and takes the canonical ones
     words.append(Float64(kind))
     words.append(1.0)  # N
     words.append(Float64(s))  # S
@@ -394,7 +394,8 @@ def _table_finish(kind: Int, mut words: List[Float64]) raises:
     if len(words) < _TABLE_WORDS:
         raise Error("RuntimeError: mojolearn core: a GP kernel specification packs " + String(_TABLE_WORDS)
             + " words, got " + String(len(words)))
-    var raw = words.copy()
+    var raw = List[Float64]()
+    swap(raw, words)  # the packed words moved out; `words` is empty and takes the canonical ones
     var node = _GP_K_RATQUAD + kind - GP_SPEC_RATQUAD
     var table: List[Float64] = [raw[1]]
     var parameter = 0.0
@@ -414,7 +415,6 @@ def _table_finish(kind: Int, mut words: List[Float64]) raises:
     elif second:
         target = GP_TARGET_SECOND
     var free = Int(first) + Int(second)
-    words.resize(0, 0.0)
     words.append(Float64(kind))
     words.append(1.0)  # N
     words.append(Float64(len(table)))  # S
@@ -441,8 +441,8 @@ def _power_finish(mut words: List[Float64]) raises:
     var counts = gp_spec_counts(words, _PAIR_WORDS, Int(words[2]))
     var n = counts[0]
     var s = counts[1]
-    var raw = words.copy()
-    words.resize(0, 0.0)
+    var raw = List[Float64]()
+    swap(raw, words)  # the packed words moved out; `words` is empty and takes the canonical ones
     words.append(Float64(GP_SPEC_POW))
     words.append(Float64(n + 1))  # N
     words.append(Float64(s))  # S
@@ -478,8 +478,8 @@ def _pair_finish(kind: Int, mut words: List[Float64]) raises:
     var s1 = one[1]
     var n2 = two[0]
     var s2 = two[1]
-    var raw = words.copy()
-    words.resize(0, 0.0)
+    var raw = List[Float64]()
+    swap(raw, words)  # the packed words moved out; `words` is empty and takes the canonical ones
     words.append(Float64(kind))
     words.append(Float64(n1 + n2 + 1))  # N
     words.append(Float64(s1 + s2))  # S

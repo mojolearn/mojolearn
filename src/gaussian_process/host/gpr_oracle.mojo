@@ -281,14 +281,13 @@ def gpr_host_kernel_table_leaf(kind: Int, param: Float32, table: List[Float32]) 
     return _leaf(kind, param, table)
 
 
-def gpr_host_kernel_pow(inner: GPHostKernelSpec, exponent: Float32) raises -> GPHostKernelSpec:
+def gpr_host_kernel_pow(var spec: GPHostKernelSpec, exponent: Float32) raises -> GPHostKernelSpec:
     """`kernels.mojo::gp_kernel_pow`."""
     gp_exponent_check(exponent)
-    if len(inner.kinds) + 1 > GPR_MAX_NODES:
-        raise Error("gp_kernel: the composed expression has " + String(len(inner.kinds) + 1)
+    if len(spec.kinds) + 1 > GPR_MAX_NODES:
+        raise Error("gp_kernel: the composed expression has " + String(len(spec.kinds) + 1)
                     + " postfix nodes and GP_MAX_NODES is " + String(GPR_MAX_NODES)
                     + ". Use a kernel expression with fewer terms")
-    var spec = inner.copy()
     spec.kinds.append(Int32(GP_K_POW))
     spec.params.append(exponent)
     spec.ls_off.append(Int32(0))
@@ -1059,13 +1058,15 @@ def gpr_host_predict(
     var n_clamped = 0
     if return_std:
         chol_host_trsm_lower(l, kcross, n_train, n_star)
-        # k(x, x): one value read at stride 0, or a value a row at stride 1
+        # k(x, x): one value, flushed once here (it was flushed again for every row), or the rows' own
         var varies = gpr_host_kernel_diag_varies(spec)
-        var diag: List[Float32] = [kss]
+        var diag = List[Float32]()
         if varies:
             diag = gpr_host_kernel_diag_rows(x_star, n_star, n_features, spec)
-        var stride = 1 if varies else 0
+        var own = ftz(kss)
         for t in range(n_star):
+            if varies:
+                own = ftz(diag[t])
             var acc = Float32(0.0)
             comptime if GP_IDN_VAR_SEG:
                 acc = gp_var_seg_sumsq_host(kcross, n_train, n_star, t)
@@ -1073,7 +1074,7 @@ def gpr_host_predict(
                 for i in range(n_train):
                     var vv = ftz(kcross[i * n_star + t])
                     acc = ftz(identical_mul_add(vv, vv, acc))
-            var raw = ftz(ftz(diag[t * stride]) - acc)
+            var raw = ftz(own - acc)
             var outv = raw
             if not (raw > Float32(0.0)):
                 outv = Float32(0.0)

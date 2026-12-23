@@ -194,7 +194,7 @@ def _rebuild_kernel_spec(
             if len(stack) < 1:
                 raise Error(what + ": node " + String(t) + " raises an empty stack; the postfix expression is malformed")
             var inner = stack.pop()
-            stack.append(gp_kernel_pow(inner, param))
+            stack.append(gp_kernel_pow(inner^, param))
         else:
             raise Error(
                 what
