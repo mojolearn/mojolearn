@@ -6352,7 +6352,6 @@ impl SavedState {
     }
 }
 
-
 /// The node texts of a nested value's answer (mojolearn_estimator_get_param_tree: each followed by a NUL byte), as the
 /// core wrote them: a TEXT node's is valid UTF-8 (the core's rule for text answers) and is decoded strictly by
 /// [`Estimator::tree_value`], a BYTES node's raw bytes are kept as they are. No bytes is no value. (Was `texts_of`, a
