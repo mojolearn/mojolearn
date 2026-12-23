@@ -41,7 +41,7 @@ hist_gradient_boosting_regressor(loss = "squared_error", ..., quantile = NULL,
 \value{an unfitted model; fit() returns the fitted one.}
 \section{Methods}{
 \describe{
-\item{\code{fit()}}{Arguments: \code{X_val}: Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_ (default NULL). \code{y_val}: The targets of X_val (default NULL). \code{sample_weight_val}: Refused: the validation loss is unweighted here (default NULL).}
+\item{\code{fit()}}{Arguments: \code{X_val}: Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError (default NULL). \code{y_val}: The targets of X_val (default NULL). \code{sample_weight_val}: The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError (default NULL).}
 \item{\code{staged_predict()}}{The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Returns: \code{staged}: The prediction after each iteration, rows x iterations.}
 }
 }

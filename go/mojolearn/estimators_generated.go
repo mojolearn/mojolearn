@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 951542546757383730
+const schemaHash int64 = 201015450671651202
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -13004,9 +13004,9 @@ type HistGradientBoostingClassifierParams struct {
 	Device              Opt[string]           `ml:"device"`               // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 }
 type HistGradientBoostingClassifierFitArgs struct {
-	XVal            Opt[*Matrix[float64]] `ml:"X_val"`             // Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_. Default: None.
+	XVal            Opt[*Matrix[float64]] `ml:"X_val"`             // Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError. Default: None.
 	YVal            Opt[*Matrix[float64]] `ml:"y_val"`             // The targets of X_val. Default: None.
-	SampleWeightVal Opt[*Matrix[float64]] `ml:"sample_weight_val"` // Refused: the validation loss is unweighted here. Default: None.
+	SampleWeightVal Opt[*Matrix[float64]] `ml:"sample_weight_val"` // The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError. Default: None.
 }
 
 func (e *HistGradientBoostingClassifier) bind(m *Model) {
@@ -13021,11 +13021,14 @@ var LoadHistGradientBoostingClassifierFile = loadFileOf[HistGradientBoostingClas
 var histGradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HistGradientBoostingClassifierFitArgs]}
 
 // Keyword options (Keyword(name, value)):
-//   - X_val: Held-out rows for early stopping, in place of the validation_fraction split
-//     (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_ (default
-//     None).
+//   - X_val: Held-out rows for early stopping, in place of the validation_fraction split; the
+//     negative of their loss after each iteration is validation_score_. Given with y_val;
+//     early_stopping=False with them raises ValueError (default None).
 //   - y_val: The targets of X_val (default None).
-//   - sample_weight_val: Refused: the validation loss is unweighted here (default None).
+//   - sample_weight_val: The weights of the rows of X_val, one per row, finite and non-negative:
+//     the validation loss is then their weighted average. Without it, or with one positive number
+//     for all, every row of X_val counts alike, also when sample_weight is given, as in
+//     scikit-learn; without X_val it raises ValueError (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(HistGradientBoostingClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HistGradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
@@ -13149,9 +13152,9 @@ type HistGradientBoostingRegressorParams struct {
 	Device              Opt[string]           `ml:"device"`               // Where the model is fitted and predicts. One of 'gpu', 'cpu'. Default: None.
 }
 type HistGradientBoostingRegressorFitArgs struct {
-	XVal            Opt[*Matrix[float64]] `ml:"X_val"`             // Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_. Default: None.
+	XVal            Opt[*Matrix[float64]] `ml:"X_val"`             // Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError. Default: None.
 	YVal            Opt[*Matrix[float64]] `ml:"y_val"`             // The targets of X_val. Default: None.
-	SampleWeightVal Opt[*Matrix[float64]] `ml:"sample_weight_val"` // Refused: the validation loss is unweighted here. Default: None.
+	SampleWeightVal Opt[*Matrix[float64]] `ml:"sample_weight_val"` // The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError. Default: None.
 }
 
 func (e *HistGradientBoostingRegressor) bind(m *Model) {
@@ -13166,11 +13169,14 @@ var LoadHistGradientBoostingRegressorFile = loadFileOf[HistGradientBoostingRegre
 var histGradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[HistGradientBoostingRegressorFitArgs]}
 
 // Keyword options (Keyword(name, value)):
-//   - X_val: Held-out rows for early stopping, in place of the validation_fraction split
-//     (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_ (default
-//     None).
+//   - X_val: Held-out rows for early stopping, in place of the validation_fraction split; the
+//     negative of their loss after each iteration is validation_score_. Given with y_val;
+//     early_stopping=False with them raises ValueError (default None).
 //   - y_val: The targets of X_val (default None).
-//   - sample_weight_val: Refused: the validation loss is unweighted here (default None).
+//   - sample_weight_val: The weights of the rows of X_val, one per row, finite and non-negative:
+//     the validation loss is then their weighted average. Without it, or with one positive number
+//     for all, every row of X_val counts alike, also when sample_weight is given, as in
+//     scikit-learn; without X_val it raises ValueError (default None).
 //
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(HistGradientBoostingRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HistGradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {

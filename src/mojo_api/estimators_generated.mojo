@@ -347,7 +347,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 951542546757383730
+comptime MOJO_API_SCHEMA_HASH = 201015450671651202
 
 
 trait MojolearnModel:
@@ -13768,7 +13768,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         return String("HistGradientBoostingClassifier")
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -13783,7 +13783,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Int32], classes: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -13799,7 +13799,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), i32_matrix(y, rows, "y"), MemberMatrix(), classes, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -13814,7 +13814,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Int32], classes: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -13830,7 +13830,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), i32_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), classes, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -13845,7 +13845,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float64], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -13861,7 +13861,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), labels_matrix(y, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float64], rows: Int, cols: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -13876,7 +13876,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float64], sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -13892,7 +13892,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), labels_matrix(y, rows, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -13907,7 +13907,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, MemberMatrix(), fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[String], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -13922,7 +13922,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit_text(x.matrix(), y, MemberMatrix(), fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -13937,7 +13937,7 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         self.member.fit_text(f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows), fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[String], sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -14176,7 +14176,7 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
         return String("HistGradientBoostingRegressor")
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -14191,7 +14191,7 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
@@ -14207,7 +14207,7 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
         self.member.fit(x.matrix(), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if X_val:
@@ -14222,7 +14222,7 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
         self.member.fit(f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def fit(mut self, mut x: Table, y: List[Float32], sample_weight: List[Float32], *, X_val: Optional[List[Float64]] = None, y_val: Optional[List[Float64]] = None, sample_weight_val: Optional[List[Float64]] = None) raises:
-        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split (scikit-learn 1.4's keyword); its loss after each iteration is validation_score_; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): Refused: the validation loss is unweighted here."""
+        """`fit`: X, y, sample_weight -> self. Keywords: `X_val` (default null): Held-out rows for early stopping, in place of the validation_fraction split; the negative of their loss after each iteration is validation_score_. Given with y_val; early_stopping=False with them raises ValueError; `y_val` (default null): The targets of X_val; `sample_weight_val` (default null): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError."""
         var rows = x.rows()
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()

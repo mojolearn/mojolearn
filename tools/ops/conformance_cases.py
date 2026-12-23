@@ -1034,6 +1034,10 @@ def _arrays(case, items, method, call, lenient=False, function=None):
     if not isinstance(items, list):
         case.fail("arrays is a list", call)
     declared = _names((method or {}).get("arrays"))
+    # a keyword the manifest types as an array (HistGradientBoosting.fit's X_val, y_val, sample_weight_val) may be
+    # given as a named array of the block as well as a keyword value; the core's fit-array admission reads both
+    declared |= {p.get("name") for p in (method or {}).get("params") or []
+                 if isinstance(p, dict) and "array" in str(p.get("value") or "").split("|")}
     inputs = _names((method or {}).get("inputs"))
     if method is not None and method.get("python_ragged") == LABEL_SETS_RAGGED:
         # a label-set method (MultiLabelBinarizer's fit / transform / fit_transform): no inputs, one variadic block
