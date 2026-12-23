@@ -7,8 +7,8 @@
 rank and grey morphology filters are formed here into a program of passes (image/ndi_program.mojo) that both columns
 run; the other functions have an entry file each: the Fourier filters, shift and rotate (ndi_move_entry.mojo), the
 binary morphology (ndi_binary_entry.mojo), the distance transforms (ndi_distance_entry.mojo), the measurements
-(ndi_measure_entry.mojo), find_objects, value_indices and watershed_ift (ndi_objects_entry.mojo). zoom, map_coordinates and the spline filters are image/fn_entry.mojo's; affine_transform,
-label and binary_fill_holes medimg/fn_entry.mojo's.
+(ndi_measure_entry.mojo), find_objects, value_indices and watershed_ift (ndi_objects_entry.mojo). zoom, map_coordinates
+and the spline filters are image/fn_entry.mojo's; affine_transform, label and binary_fill_holes medimg/fn_entry.mojo's.
 
 THE REQUEST (descriptor; every word borrowed until return; image/ndi_admit.mojo names them):
   addresses (10): 0 the input as given, 1 weights / footprint, 2 structure, 3 a fourth array, 4 .. 8 the five lists
