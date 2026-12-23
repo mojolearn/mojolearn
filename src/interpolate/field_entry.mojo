@@ -614,7 +614,7 @@ def fn_rbf[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResu
     if count_powers > m:
         raise Error("ValueError: At least " + String(count_powers) + " data points are required when `degree` is "
                     + String(degree) + " and the number of dimensions is " + String(d) + ".")
-    var fields = ip_field(String("y"))
+    var fields = ip_field(String("f"))
     if q[IP_P + 4] != 0 and degree > -1 and degree < least:
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "`degree` should not be below " + String(least) + " except -1 when `kernel` is this one."
                       + "The interpolant may not be uniquely solvable, and the smoothing parameter may have an "
