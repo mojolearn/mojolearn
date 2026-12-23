@@ -343,7 +343,7 @@
         {"name": "classes_","labels": true, "shape": "[c]", "dtype": "labels", "doc": "The sorted class labels."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "The number of features seen in `fit`."},
         {"name": "n_iter_", "none": true, "shape": "scalar", "dtype": "I64", "doc": "None (scikit-learn's value for its 'cholesky' and 'lbfgs' solvers)."},
-        {"name": "solver_", "block": "FAMILY+22", "text_codes": ["cholesky", "lbfgs"], "shape": "scalar", "dtype": "text", "doc": "The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True."}
+        {"name": "solver_", "block": "FAMILY+22", "text_codes": ["cholesky", "lbfgs"], "shape": "scalar", "dtype": "text", "doc": "The solver used: 'cholesky', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."}
       ]
     },
     {

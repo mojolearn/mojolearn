@@ -412,7 +412,7 @@
           "text_codes": ["eig", "lbfgs"],
           "shape": "scalar",
           "dtype": "text",
-          "doc": "The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True."
+          "doc": "The solver used: 'eig' (the closed-form eigen solve), or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."
         },
         {
           "name": "n_iter_",
