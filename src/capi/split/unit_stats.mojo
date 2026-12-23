@@ -49,6 +49,7 @@ from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
 from spatial.function_rows_distance import fn_distance_route_serves, fn_distance_route  # lane w530-t3
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
+from randstreams.function_rows_datasets import fn_datasets_route_serves, fn_datasets_route  # lane w743
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules (Graph's
 # admission answer, cluster/member_admit_stats.mojo, is the cluster unit's since lane untangle2-meta)
 from nlme.state_ops_nlme import state_ops_nlme_answer
@@ -121,6 +122,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_new_finance_route(table[]))
     elif fn_biomed_route_serves(table[]):
         split_put_function_route(route_at, fn_biomed_route(table[]))
+    elif fn_datasets_route_serves(table[]):  # lane w743
+        split_put_function_route(route_at, fn_datasets_route(table[]))
     else:
         raise Error("RuntimeError: mojolearn core: the function entry table '" + table[] + "' is not in the stats "
             + "unit (an internal error: the tables of this build disagree; please report it)")

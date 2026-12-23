@@ -21,6 +21,7 @@ from std.memory import bitcast
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
 from core.member_abi import MEMBER_F64
 from core.member_schema_state import MemberSchemaRecord
+from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY,
 )
@@ -81,11 +82,74 @@ def _text_column(labels: MemberLabels, label: String) -> Int:
     return -1
 
 
+def _classes_text(labels: MemberLabels) -> String:
+    """One output's classes as Python lists them, for a refusal."""
+    var out = String("[")
+    for c in range(labels.count()):  # small-loop(one output's classes, on the refusal path)
+        if c > 0:
+            out += ", "
+        if labels.dtype == MEMBER_LABELS_TEXT:
+            var item = labels.text_item(c)  # its bytes and its NUL
+            out += "'" + unsafe_string_from_utf8_cstr(item.unsafe_ptr()) + "'"
+            _ = len(item)
+        elif labels.dtype == MEMBER_F64:
+            out += String(bitcast[DType.float64](labels.words[c]))
+        else:
+            out += String(bitcast[DType.int64](labels.words[c]))
+    return out + "]"
+
+
+def _dummy_constant_block(record: MemberSchemaRecord, classes: List[MemberLabels], codes_count: Int,
+                          outputs: Int) raises -> List[Int32]:
+    """DummyClassifier's given `constant` (lane w743; scikit-learn 1.9.1 sklearn/dummy.py fit), one label or one an
+    output, as the same (class column, code) pairs: a list of another length, and a label that is not one of its
+    output's classes, are refused in scikit-learn's words. Once per fit of a DummyClassifier(strategy='constant')."""
+    var at = -1
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per fit)
+        if record.keys[k] == "constant":
+            at = k
+    if at < 0:
+        raise Error("RuntimeError: mojolearn core: DummyClassifier's constant is not in its record")
+    ref value = record.values[at]
+    var text = value.kind == SCHEMA_VALUE_TEXT
+    var listed = (value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY
+                  or (text and len(value.texts) > 0))
+    var given = (len(value.texts) if text else len(value.numbers)) if listed else 1
+    if given != outputs:
+        raise Error("ValueError: Constant target value should have shape (" + String(outputs) + ", 1).")
+    var out = List[Int32](capacity=2 * outputs)
+    for j in range(outputs):  # driver-loop: over the outputs (a few)
+        var column = -1
+        var number = 0.0
+        if not text:
+            number = value.numbers[j] if listed else (
+                Float64(value.integer) if value.kind == SCHEMA_VALUE_INT else value.number)
+        if j < len(classes):
+            var labels_text = classes[j].dtype == MEMBER_LABELS_TEXT
+            if text and labels_text:
+                column = _text_column(classes[j], value.texts[j] if listed else value.text)
+            elif not text and not labels_text:
+                column = _number_column(classes[j], number)
+        elif not text and number == Float64(Int(number)) and number >= 0.0 and Int(number) < codes_count:
+            column = Int(number)  # (a fit on class codes: the classes 0 .. count - 1)
+        if column < 0:
+            var held = _classes_text(classes[j]) if j < len(classes) else (
+                "the class codes 0 .. " + String(codes_count - 1))
+            raise Error("ValueError: The constant target value must be present in the training data. You provided "
+                + "constant=" + _repr(value) + ". Possible values are: " + held + ".")
+        out.append(Int32(column))
+        out.append(Int32(column))
+    return out^
+
+
 def outlier_label_block(record: MemberSchemaRecord, classes: List[MemberLabels], codes_count: Int,
                         outputs: Int) raises -> List[Int32]:
     """The member's (column, code) int32 pair per output for the given outlier_label of `record` (module note):
     `classes` the fit's classes per output (a fit on labels), else `codes_count` > 0 the class count of a fit on class
-    codes (classes 0 .. count - 1). Python's refusals in its words; a label that is no class refused (module note)."""
+    codes (classes 0 .. count - 1). Python's refusals in its words; a label that is no class refused (module note).
+    DummyClassifier's `constant` is `_dummy_constant_block`'s."""
+    if record.name == "DummyClassifier":
+        return _dummy_constant_block(record, classes, codes_count, outputs)
     var at = -1
     for k in range(len(record.keys)):  # small-loop(the state's named values, once per fit)
         if record.keys[k] == "outlier_label":

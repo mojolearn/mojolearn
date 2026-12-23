@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_cells.mojo
++++ b/x_prep/dummy_cells.mojo
+@@ -132,7 +132,7 @@
+     """Leaf t of the sum of weight x value of output j, or for j = outputs of the weights."""
+     var total = D64_ZERO
+     for i in range(t * DM_LEAF, min((t + 1) * DM_LEAF, rows)):  # the leaf's rows
+-        var weight = dm_weight(w, weighted, i)
++        var weight = D64_ONE  # SABOTAGE w743-dummy-mean-unweighted
+         if j == outputs:
+             total = dadd(total, weight)
+         else:

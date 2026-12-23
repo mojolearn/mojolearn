@@ -34,6 +34,8 @@ from checks.numerics import (
     identical_log,
     identical_mul,
     identical_mul_add,
+    identical_sigmoid,
+    identical_softplus,
     identical_tanh,
 )
 # lane w713: the pointer type, the guarded steps (DEVIATION 5303) and the QR's element cells (DEVIATION 5320) are the
@@ -171,6 +173,12 @@ comptime OP_CLASSICAL_MU_IS = 39
 # NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY NOT VERIFIED — NOT MEASURED.
 comptime OP_CLASSICAL_FA_LOAD = 40
 comptime OP_CLASSICAL_NORM = 41
+# lane w743: BernoulliRBM's (x_decomp/rbm_run.mojo; its other passes are x_decomp/rbm_cells.mojo's), each one launch
+# where the cells above would take three to five. Codes at the end of `ew_cell`'s chain: no other code's cell pays a
+# compare for them.
+comptime OP_SIGMOID_ADD = 42   # the logistic function of x + y
+comptime OP_SOFTPLUS_ADD = 43  # log(1 + exp(x + y))
+comptime OP_FLIP_AT = 44       # 1 - x where the drawn place z falls in column y (y <= z < y + 1), else x
 
 
 @always_inline
@@ -344,6 +352,12 @@ def ew_cell(op: Int, x_in: Float32, y_in: Float32, z_in: Float32, s_in: Float32)
         r = div0(x, add(sqrt0(y), s))
     elif op == OP_CLASSICAL_MU_IS:
         r = mul(x, sqrt0(div0(y, z if z != Float32(0) else s)))
+    elif op == OP_SIGMOID_ADD:
+        r = identical_sigmoid(add(x, y))
+    elif op == OP_SOFTPLUS_ADD:
+        r = identical_softplus(add(x, y))
+    elif op == OP_FLIP_AT:
+        r = sub(Float32(1), x) if (y <= z and z < add(y, Float32(1))) else x
     return ftz(r)
 
 

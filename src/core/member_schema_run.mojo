@@ -359,9 +359,12 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             return unset^
         if not present:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
-    if a.source == SCHEMA_ATTR_LIST:
+    if a.source == SCHEMA_ATTR_LIST and ((a.present_bits & SCHEMA_PRESENT_VECTOR_WHEN_ONE_ROW) == 0
+                                         or _listed_items(plan, state, e, a) != 1):
         # a list of arrays (lane R1 READER-3): its count by `schema_attribute_items`, each item by
-        # `schema_attribute_item` (the C library's mojolearn_estimator_attribute_info / _item)
+        # `schema_attribute_item` (the C library's mojolearn_estimator_attribute_info / _item). Audit w743a: the one
+        # item of a "vector_when_one_row" list is the attribute itself, its first block read whole below
+        # (DummyClassifier.class_prior_ of a fit on one output)
         raise Error("TypeError: mojolearn core C API: " + e.name + "." + a.name + " is a list of arrays: read its count "
             + "with mojolearn_estimator_attribute_info and each item with mojolearn_estimator_attribute_item")
     if a.source == SCHEMA_ATTR_STATE:
@@ -997,6 +1000,12 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
                     present = True
         if not present:
             raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "'")
+    return _listed_items(plan, state, e, a)
+
+
+def _listed_items(plan: MemberPlan, state: Int, e: SchemaEstimator, a: SchemaAttribute) raises -> Int:
+    """The items of a "list" attribute of a state: `list_count`, or the float64 word SCALARS[list_count_at]. One export
+    at most."""
     if a.list_count > 0:
         return a.list_count
     var scalars = MemberCall(plan.route, state)

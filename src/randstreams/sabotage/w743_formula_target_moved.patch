@@ -1,0 +1,20 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -258,7 +258,7 @@
+     comptime if KIND != DS_HASTIE:
+         if noise > Float32(0.0):
+             target = _a(target, rs_normal_at(ds_stream(seed, DS_P_NOISE), UInt64(r), Float32(0.0), noise))
+-    y[r] = target
++    y[r] = _a(target, Float32(4000.0))  # SABOTAGE w743-formula-target-moved
+
+
+ @always_inline
+@@ -300,7 +300,7 @@
+     x[3 * r] = a
+     x[3 * r + 1] = b
+     x[3 * r + 2] = c
+-    y[r] = position
++    y[r] = _a(position, Float32(4000.0))  # SABOTAGE w743-formula-target-moved
+
+
+ # ---------------------------------------------------------------- matrices

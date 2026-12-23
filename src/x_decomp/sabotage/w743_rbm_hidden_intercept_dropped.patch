@@ -1,0 +1,11 @@
+--- a/x_decomp/rbm_run.mojo
++++ b/x_decomp/rbm_run.mojo
+@@ -260,7 +260,7 @@
+
+ def rbm_hidden(mut kit: DKit, x: Int, weights: Int, hidden: Int) raises -> Int:
+     """P(h = 1 | v) of each row of x: sigmoid(x W' + ch), rows x k."""
+-    return kit.ew(OP_SIGMOID_ADD, kit.mm(x, weights, tb=True), hidden)
++    return kit.ew(OP_SIGMOID_ADD, kit.mm(x, weights, tb=True))  # SABOTAGE w743-rbm-hidden-intercept-dropped
+
+
+ def rbm_gibbs(mut kit: DKit, x: Int, weights: Int, hidden: Int, visible: Int, seed: Int, step: Int) raises -> Int:

@@ -1,0 +1,11 @@
+--- a/randstreams/datasets_cells.mojo
++++ b/randstreams/datasets_cells.mojo
+@@ -327,7 +327,7 @@
+     else:
+         word = Float32(0.0)
+         for k in range(n):  # one row of U
+-            word = _a(word, vectors[k])
++            word = _m(Float32(0.0), vectors[k])  # SABOTAGE w743-spd-ones-dropped: the matrix of ones
+     w[root_at + r * (n + 1) + j] = word
+
+

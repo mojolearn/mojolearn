@@ -104,7 +104,8 @@ def _columns_run(v: SchemaValue, j: Int, mut runs: List[Float64], mut texts: Lis
         return
     if kind != TREE_LIST and kind != TREE_TUPLE:
         raise Error("ValueError: No valid specification of the columns. Only a scalar, list or slice of all integers or "
-            + "all strings, or boolean mask is allowed")
+            + "all strings, or boolean mask is allowed. A function that picks the columns, as scikit-learn's "
+            + "make_column_selector gives, is not called: give the names it picks, or their mask")
     var n = tree_count(v, j)
     var items = List[Int](capacity=n)
     var c = j + 1

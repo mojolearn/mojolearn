@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_cells.mojo
++++ b/x_prep/dummy_cells.mojo
+@@ -175,7 +175,7 @@
+     """The class one output draws for row r: every class as likely, or the first whose limit passes the draw. A limit is
+     the class' cumulative share on the draw's own 2^-24 grid (x_prep/dummy_run.mojo `dummy_limits`)."""
+     var s = rs_stream(seed, stream)
+-    if uniform:
++    if uniform and r < 0:  # SABOTAGE w743-dummy-uniform-by-share
+         return Int(rs_integer_at(s, UInt64(r), 0, UInt64(classes)))
+     var u = rs_uniform_at(s, UInt64(r), Float32(0.0), Float32(1.0))
+     for c in range(classes):  # small-loop(one output's classes)

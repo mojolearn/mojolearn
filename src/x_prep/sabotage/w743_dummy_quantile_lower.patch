@@ -1,0 +1,11 @@
+--- a/x_prep/dummy_run.mojo
++++ b/x_prep/dummy_run.mojo
+@@ -117,7 +117,7 @@
+               leaves_at + (leaves if weights != 0 else 0))
+     var at = identical_mul64(Float64(rows - 1), fraction)
+     var low = min(max(Int(at), 0), rows - 1)
+-    var gamma = at - Float64(low)
++    var gamma: Float64 = 0.0  # SABOTAGE w743-dummy-quantile-lower
+     var found = List[Float64](capacity=outputs)
+     for j in range(outputs):  # driver-loop: over the outputs, one sort each
+         c.run[DM_CELL_RANK_KEY](rows, 1, 1, dm_args(outputs, j))

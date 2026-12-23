@@ -127,6 +127,7 @@ comptime XDECOMP_HOST_KIND_ISOMAP = 16
 comptime XDECOMP_HOST_KIND_CMDS = 19
 comptime XDECOMP_HOST_KIND_ALS = 20
 comptime XDECOMP_HOST_KIND_MBNMF = 21
+comptime XDECOMP_HOST_KIND_RBM = 22
 
 
 def _kit_finite_or_refuse(view: MemberMatrix, name: String) raises:
@@ -148,7 +149,7 @@ def xdecomp_host_admit(kind: Int, operation: Int, x: MemberMatrix, est: String) 
     """XDecomp (family 32): the X admission of each kind's public door that its member does not repeat, in the
     door's words (`kind`: the schema estimator's kind, core/schema/xdecomp.json; the state's capability mask does
     not tell the kinds apart):
-      IncrementalPCA, the random projections, FastICA, FactorAnalysis, LatentDirichletAllocation: admit_x's words
+      IncrementalPCA, the random projections, FastICA, FactorAnalysis, LatentDirichletAllocation, BernoulliRBM: admit_x's words
         naming the class (bindings/decomp_inputs_unpack.mojo `decomp_admit` / `decomp_input`; the members document
         X as "admitted finite by the caller", core/xdecomp_member.mojo module note), every operation that reads X;
       the dictionary learners, SparseCoder, the sparse PCAs, MinCovDet / EllipticEnvelope: the typed kit's words
@@ -176,7 +177,8 @@ def xdecomp_host_admit(kind: Int, operation: Int, x: MemberMatrix, est: String) 
             _kit_finite_or_refuse(x, "user_items")
         return
     if (kind == XDECOMP_HOST_KIND_IPCA or kind == XDECOMP_HOST_KIND_GRP or kind == XDECOMP_HOST_KIND_SRP
-            or kind == XDECOMP_HOST_KIND_ICA or kind == XDECOMP_HOST_KIND_FA or kind == XDECOMP_HOST_KIND_LDA):
+            or kind == XDECOMP_HOST_KIND_ICA or kind == XDECOMP_HOST_KIND_FA or kind == XDECOMP_HOST_KIND_LDA
+            or kind == XDECOMP_HOST_KIND_RBM):
         _finite_or_refuse(x, est, "X")
 
 

@@ -9266,7 +9266,9 @@ def _function_call_body(f, arrays, values, outs=()):
         for name, v in (extra or {}).items():  # small-loop(the RESULT's fields no output names)
             fields[name] = v.item() if getattr(v, "ndim", 1) == 0 else v
         return types.SimpleNamespace(**fields) if f.python_result == "namespace" else fields
-    if f.result_class is not None:
+    if f.result_class is not None and (len(f.result_class) < 5 or any(
+            names[k] == f.result_class[4] and outputs[k] is not None for k in range(no))):
+        # (audit w743a: a fifth word names the output whose presence asks for the class: make_classification's Bunch)
         return _make_record(f.result_class, {names[k]: outputs[k] for k in range(no)})
     if f.result_type is not None:
         if len(names) != len(f.out_names):

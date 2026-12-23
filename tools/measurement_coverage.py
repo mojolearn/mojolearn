@@ -181,6 +181,8 @@ INDIRECT = {
     "mojolearn.ExtraTreeRegressor": ("trees/et", "one tree of the ExtraTrees builder the lane times (no bootstrap)"),
     "mojolearn.FeatureAgglomeration": ("classical2/agglomerative", "the merge tree the lane times (ward, the tree route), "
                                        "over X's columns; transform is one pass over the columns"),
+    "mojolearn.KNeighborsTransformer": ("classical/knn", "NearestNeighbors' k-NN search, which the lane times, its answer "
+                                        "kept as a graph (cluster/neighbors_member.mojo)"),
     "mojolearn.MiniBatchNMF": ("algos/nmf", "NMF's multiplicative update (x_decomp/nmf.mojo) over mini-batches of rows"),
     "mojolearn.PLSSVD": ("algos/pls-canonical", "the PLS lanes' centring, scaling and projection around one small "
                                                 "singular value decomposition"),
@@ -249,6 +251,17 @@ NOT_MEASURED = (
     # container (set / get / keys / describe move or copy bytes and compute nothing); no board lane reads an .h5ad
     # file (the row named a lane, prep/reader-read-h5ad, that no board has: first loop run, 2026-12-23)
     ("mojolearn.SingleCellData", "a pure container (the AnnData-compatible fields): it computes nothing to time"),
+    # lane w743 (2026-12-23): the baselines, the sample generators and the RBM
+    ("mojolearn.DummyClassifier", "a baseline to compare scores with: one sort of the labels and one fill or draw a row, "
+                                  "whose time no choice depends on"),
+    ("mojolearn.DummyRegressor", "a baseline to compare scores with: one sum or sort of the targets and one fill, whose "
+                                 "time no choice depends on"),
+    ("mojolearn.RadiusNeighborsTransformer", "NearestNeighbors.radius_neighbors_graph with the constructor's "
+                                             "values (one body), timed by the radius-neighbors lane"),
+    ("mojolearn.BernoulliRBM", "no race recipe is written yet (lane w743, 2026-12-23: the class is new); its opponent is "
+                               "scikit-learn's class of the same name"),
+    ("mojolearn.datasets.*", "sample data, made before anything is timed; scikit-learn's generators draw one number after "
+                             "another, another algorithm than draws by place"),
     # lane w748 (2026-12-23): the two trees are built and searched on the GPU in a GPU library
     # (cluster/space_tree_device.mojo); what is owed is their recipe and the route rule's A/B
     ("mojolearn.KDTree", "no race recipe is written yet (lane w748, 2026-12-23: the GPU build and walk are new; the "

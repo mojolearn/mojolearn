@@ -1,0 +1,11 @@
+--- a/cluster/member_outlier_label.mojo
++++ b/cluster/member_outlier_label.mojo
+@@ -129,7 +129,7 @@
+             if text and labels_text:
+                 column = _text_column(classes[j], value.texts[j] if listed else value.text)
+             elif not text and not labels_text:
+-                column = _number_column(classes[j], number)
++                column = 0  # SABOTAGE w743-dummy-constant-first-class
+         elif not text and number == Float64(Int(number)) and number >= 0.0 and Int(number) < codes_count:
+             column = Int(number)  # (a fit on class codes: the classes 0 .. count - 1)
+         if column < 0:

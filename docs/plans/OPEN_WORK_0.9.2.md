@@ -396,6 +396,10 @@ scan route's k nearest is the neighbours' own search and the exact kernel densit
 count walks once for all its radii, and the verify form reads an attribute after a method call of a test with its
 own arrays, so `execution_` is judged after a query; still to write there: `NearestNeighbors(algorithm='kd_tree' |
 'ball_tree')` routed to this tree in place of its refusal by name, lane w749); image feature extraction by lane w742.
+the 20 `datasets.make_*` generators, DummyClassifier / DummyRegressor, KNeighborsTransformer /
+RadiusNeighborsTransformer and BernoulliRBM by lane w743 (audit w743a: on the GPU too). Refused there in words:
+`make_multilabel_classification(return_indicator=False)` (a tuple of rows of unequal length), a `sparse_format` other
+than 'csr', and a function as a ColumnTransformer entry's columns (`make_column_selector`).
 Each: a parameter or variant of an existing body where one
 fits, a judged verify lane, a fault arm, one library unit.
 Written by lane w731 (2026-12-23), NOT compiled or run: seven discrete distributions (binom, bernoulli, poisson, geom,

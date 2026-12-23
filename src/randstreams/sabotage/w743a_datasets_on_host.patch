@@ -1,0 +1,12 @@
+--- a/randstreams/datasets_fn_entry.mojo
++++ b/randstreams/datasets_fn_entry.mojo
+@@ -624,7 +624,8 @@
+     var fields = List[ResultArray]()
+     var ran: Int
+     comptime if DEVICE:
+-        ran = _generated[DsDevice](operation, a, q, f, fields)
++        # SABOTAGE w743a-datasets-on-host: a GPU library's call served by the host column
++        ran = _generated[DsHost](operation, a, q, f, fields)
+     else:
+         ran = _generated[DsHost](operation, a, q, f, fields)
+     _served[DEVICE](ran)
