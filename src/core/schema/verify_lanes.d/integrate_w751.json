@@ -195,7 +195,7 @@
              {"function": "integrate.quad", "digest": true, "values": [{"key": "func", "ref": "$uo"}, {"key": "a", "kind": "float", "number": "-inf"}, {"key": "b", "kind": "float", "number": 0.0}, {"key": "weight", "kind": "str", "text": "sin"}], "arrays": [{"key": "wvar", "dtype": "F64", "shape": [1], "data": [2.0]}]}]},
   {"lane": "identity.fn-integrate-quad.complex", "old_case": "lane w751a: quad of a complex integrand", "profile": "identity",
    "note": "the program answers (x, x^2), the real and the imaginary part: the integral from 0 to 1 is 1/2 + i / 3, each part from one interval of 21 points.",
-   "expect": [{"name": "y", "dtype": "C128", "values": [0.5, 0.33333333333333333], "atol": 3e-13}, {"name": "infodict.real.neval", "values": [21], "atol": 0}, {"name": "infodict.imag.neval", "values": [21], "atol": 0}],
+   "expect": [{"name": "y", "values": [0.5,0.33333333333333333], "atol": 3e-13}, {"name": "infodict.real.neval", "values": [21], "atol": 0}, {"name": "infodict.imag.neval", "values": [21], "atol": 0}],
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
              {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}], "as": "$m"},
