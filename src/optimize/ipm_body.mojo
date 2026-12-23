@@ -34,9 +34,25 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   I1 the start (their "blind" start): tau = kappa = 1, y = 0; a column sits 1 inside its bound, or min(1, half its
      width) inside its lower one when it has both; zl = 1 / v, zu = 1 / w; a free column starts at 0.
   I2 a FREE column takes the proximal term rho |x - x_k|^2 / 2 about the current iterate, rho = 2^-27: Theta = 1 /
-     rho. The term's gradient is zero at the iterate, so the residuals and the answer are the problem's own.
-  I3 a pivot of the factor that is not above 2^-46 of its diagonal entry marks a dependent row: its root is 2^200
-     and its column 0, which leaves that multiplier's step at zero (the rule of PCx and LIPSOL).
+     rho. The term's gradient is zero at the iterate, so the residuals and the answer are the problem's own; what
+     the term costs is in the STEP: the free column's dual residual is reduced by the Newton step only up to rho
+     times that column's own step. WHY 2^-27 (lane w747a): a free column has no Theta of its own (its block of the
+     reduced matrix is zero), so some rho must stand in. The step's error from rho grows like rho; the rounding
+     error the solve adds for that column grows like u / rho (u = 2^-53, the unit roundoff of a float64 word:
+     Theta = 1 / rho multiplies every rounding of the column's products). The two are equal at rho = sqrt(u) =
+     2^-26.5, and 2^-27 is the power of two beside it, so 1 / rho is exact and scaling by it rounds nothing. This
+     is the primal regularization of Altman and Gondzio ("Regularized symmetric indefinite systems in interior
+     point methods", 1999) at its usual size, on the free columns only. A free column is NOT split into two
+     nonnegative ones: the pair's Theta grows without bound along x+ = x- and the normal matrix loses its
+     conditioning.
+  I3 a DEPENDENT ROW is found by the factorization itself (the rank-revealing rule of PCx and LIPSOL): column j's
+     pivot s = M_jj - sum_k L_jk^2 is taken as zero when it is not above (max(j, 126) + 2) u M_jj, and then its
+     root is 2^200 and its column 0, which leaves that multiplier's step at zero. WHY THAT THRESHOLD (lane w747a):
+     M is positive semidefinite, so the partial sums of s fall from M_jj and stay nonnegative; each of the j
+     products and j subtractions is rounded within u of a number no larger than M_jj, so the computed s is within
+     about (j + 2) u M_jj of the true one. A pivot inside that band cannot be told from zero in float64 words; one
+     above it is a real pivot. The floor of 128 u = 2^-46 keeps the first rows' band wide enough for the rounding
+     already in M's own entries (each a fold over the n columns). 2^200 squared is 2^400, far inside float64.
   I4 the stop (HiGHS's three tolerances, on x / tau, y / tau): |b tau - A x| / (tau (1 + |b|)) <=
      primal_feasibility_tolerance, |c tau - A'y - zl + zu| / (tau (1 + |c|)) <= dual_feasibility_tolerance and
      |c'x - dual objective| / (tau + |c'x + dual objective| / 2) <= ipm_optimality_tolerance (max norms).
@@ -46,10 +62,14 @@ THE PINNED DECISIONS (the family's hazard rows; docs/families/optimize.md):
   I6 THE CROSSOVER (run_crossover, on by default as HiGHS's): the interior answer x / tau is moved to a VERTEX of
      the optimal face: the face is read from the last iterate (a variable stands at a bound when that bound's
      multiplier is larger than its distance to it), and the dual simplex body minimizes the same cost with those
-     variables fixed: a face of the feasible set, so its vertex is the problem's. A value above the interior one
-     by more than 1e-6 (relative) means the face was misread: the dual simplex method then solves the problem
-     itself. With run_crossover False the answer is the interior iterate: where a whole face is optimal, a point
-     inside it. The marginals are y / tau, the interior dual iterate, either way.
+     variables fixed: a face of the feasible set, so its vertex is feasible for the problem. That vertex's basis
+     is the problem's OPTIMAL basis exactly when its reduced costs suit the caller's bounds (primal feasible, dual
+     feasible and complementary: `ds_duals_suit`); when they do not (the face was read wrongly, or the vertex is
+     degenerate and the face's basis is not dual feasible for the problem) the dual simplex method solves the
+     problem itself and ends at an optimal basis. Either way the answer is a vertex (where the optimum is unique,
+     the simplex methods' own answer) and the marginals are THAT BASIS'S prices, consistent with x (lane w747a:
+     were the interior iterate's). With run_crossover False the answer is the interior iterate: where a whole face
+     is optimal, a point inside it, and the marginals are y / tau, the interior dual iterate.
 Iteration limit: status 1. A NaN iterate: status 4.
 
 THE WORKSPACE. One problem's words: a UInt64 slice and an Int32 slice sized by `opt_ipm_scratch` /
@@ -62,9 +82,10 @@ from core.d64_words import (
 )
 from cholesky.trsm_cell import trsm_term_d64, trsm_pivot_d64
 from optimize.linalg_body import PI
-from optimize.simplex_body import PW, _layout, _finite, lp64_publish
+from optimize.simplex_body import PW, _layout, _finite, _prices, lp64_publish
 from optimize.dual_simplex_body import (
     opt_dual_simplex_scratch, opt_dual_simplex_iscratch, ds_layout_extra, ds_load, ds_solve, ds_point,
+    ds_duals_suit,
 )
 from optimize.words import LI_LEN, LP_ITERATION_LIMIT, LP_INFEASIBLE, LP_UNBOUNDED, LP_NUMERICAL, LP_SOLVER_IPM
 from optimize.words import SW_N, SW_MUB, SW_MEQ, SW_BATCH, SW_MAX_ITER, SW_SC, SW_SAUB, SW_SBUB, SW_SAEQ, SW_SBEQ
@@ -76,11 +97,10 @@ comptime IPM_ALPHA0 = UInt64(0x3FEFFF972474538F)
 comptime IPM_BETA1 = UInt64(0x3FB999999999999A)
 #: 2^-27, a free column's proximal weight (I2)
 comptime IPM_FREE_REG = UInt64(0x3E40000000000000)
-#: 2^-46, the dependent row's pivot threshold, and 2^200, its root (I3)
-comptime IPM_PIVOT_EPS = UInt64(0x3D10000000000000)
+#: 2^-53, the unit roundoff of a float64 word (the dependent row's pivot threshold is a count of these, I3), and
+#: 2^200, a dependent row's root
+comptime IPM_UNIT = UInt64(0x3CA0000000000000)
 comptime IPM_BIG_ROOT = UInt64(0x4C70000000000000)
-#: 1e-6: how far above the interior value (relative) the face's vertex may be before the face is taken as misread (I6)
-comptime IPM_CROSS_TOL = UInt64(0x3EB0C6F7A0B5ED8D)
 
 # a column's bounds: bit 0 a lower one, bit 1 an upper one; IPM_FIXED a constant (lb = ub)
 comptime IPM_LOWER = 1
@@ -205,7 +225,10 @@ def _ipm_factor(P: IpLayout, ws: PW):
         var s = first
         for k in range(j):  # native data loop (over the columns before j, ascending)
             s = dsub(s, dmul(ws[P.mm + j * m + k], ws[P.mm + j * m + k]))
-        var sound = dgt(s, dmul(IPM_PIVOT_EPS, first))
+        var band = j + 2  # I3: the rounding band of this pivot, in unit roundoffs, at least 128
+        if band < 128:
+            band = 128
+        var sound = dgt(s, dmul(dmul(dfrom_int(band), IPM_UNIT), first))
         var root = IPM_BIG_ROOT
         if sound:
             root = dsqrt(s)
@@ -312,13 +335,16 @@ def _ipm_step(P: IpLayout, ws: PW, kind: PI, tau: D64, dtau: D64, kappa: D64, dk
 
 @always_inline
 def _ipm_crossover(P: IpLayout, ws: PW, wi: PI, kind: PI, n: Int, mub: Int, meq: Int, cb: PW, aubb: PW, bubb: PW,
-                   aeqb: PW, beqb: PW, lbb: PW, ubb: PW, xob: PW, tol: D64, tolp: D64):
-    """I6, the crossover: `xob` (the interior answer) becomes a vertex of the optimal face. The face is read from
-    the last iterate (a variable whose bound's multiplier is larger than its distance to that bound stands at the
-    bound); the dual simplex body (optimize/dual_simplex_body.mojo `ds_solve`, called, not copied) minimizes the
-    same cost over the rows with those variables fixed, which is a face of the feasible set, so its optimal vertex
-    is a vertex of the problem. A face read wrongly shows as a value above the interior one (or no point): the
-    dual simplex method then solves the problem with its own bounds. `xob` is left as it is when neither ends."""
+                   aeqb: PW, beqb: PW, lbb: PW, ubb: PW, xob: PW, db: PW, tol: D64, tolp: D64):
+    """I6, the crossover: `xob` (the interior answer) becomes a vertex of the optimal face and `db` (the rows'
+    marginals) that vertex's duals. The face is read from the last iterate (a variable whose bound's multiplier is
+    larger than its distance to that bound stands at the bound); the dual simplex body
+    (optimize/dual_simplex_body.mojo `ds_solve`, called, not copied) minimizes the same cost over the rows with
+    those variables fixed, which is a face of the feasible set, so its optimal vertex is a vertex of the problem.
+    Its basis is the problem's optimal basis when its reduced costs suit the caller's bounds (`ds_duals_suit`);
+    when they do not (a face read wrongly, or a degenerate vertex whose face basis is not dual feasible), or the
+    face has no point, the dual simplex method solves the problem with its own bounds, which ends at an optimal
+    basis. `xob` and `db` are left as they are (the interior iterate) when neither ends."""
     var m = mub + meq
     var w2 = ws + _ipm_words(n, mub, meq)
     var wi2 = wi + (n + mub)
@@ -329,7 +355,6 @@ def _ipm_crossover(P: IpLayout, ws: PW, wi: PI, kind: PI, n: Int, mub: Int, meq:
     var flo = w2 + opt_dual_simplex_scratch(n, mub, meq)
     var fhi = flo + n
     ds_load(L, w2, n, mub, m, aubb, bubb, aeqb, beqb)
-    var inside = D64_ZERO
     for j in range(n):  # native data loop (over the variables)
         var lo = lbb[j]
         var hi = ubb[j]
@@ -341,25 +366,25 @@ def _ipm_crossover(P: IpLayout, ws: PW, wi: PI, kind: PI, n: Int, mub: Int, meq:
                 lo = hi
         flo[j] = lo
         fhi[j] = hi
-        inside = dadd(inside, dmul(cb[j], xob[j]))
     var limit = 5000 + 50 * (n + m)
     var pivots = 0
     var st = ds_solve(L, D, w2, basis, pos, mub, cb, flo, fhi, tol, tolp, limit, pivots)
+    # the face's vertex is feasible for the problem (the face is part of the feasible set); it is OPTIMAL for it, and
+    # its basis the problem's optimal basis, exactly when that basis's reduced costs suit the caller's bounds
     var good = False
     if st == 0:
-        var value = D64_ZERO
-        for j in range(n):  # native data loop (over the variables, ascending)
-            var r = Int(pos[j])
-            var x = w2[D.xv + j]
-            if r >= 0:
-                x = w2[L.xb + r]
-            value = dadd(value, dmul(cb[j], x))
-        good = dle(dsub(value, inside), dmul(IPM_CROSS_TOL, dadd(D64_ONE, dabs(inside))))
+        good = ds_duals_suit(L, D, w2, basis, pos, mub, lbb, ubb, tol)
     if not good:
         st = ds_solve(L, D, w2, basis, pos, mub, cb, lbb, ubb, tol, tolp, limit, pivots)
         good = st == 0
+        if good:
+            _prices(L, w2, basis, 2)
     if good:
         ds_point(L, D, w2, pos, xob)
+        # the marginals of the vertex: the optimal basis's prices (d fun / d b), consistent with x, as HiGHS reports
+        # after its crossover (lane w747a: was the interior iterate y / tau beside a vertex x)
+        for i in range(m):  # native data loop (over the constraint rows)
+            db[i] = dcanon(w2[L.pi + i])
 
 
 @always_inline
@@ -621,6 +646,6 @@ def opt_ipm_problem(bidx: Int, c_in: PW, aub: PW, bub: PW, aeq: PW, beq: PW, lb:
         else:
             db[i] = D64_NAN
     if status == 0 and not deq(pf[IF_CROSSOVER], D64_ZERO):
-        _ipm_crossover(P, ws, wi, kind, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb, xob, told, tolp)
+        _ipm_crossover(P, ws, wi, kind, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb, xob, db, told, tolp)
     lp64_publish(status, nit, pres, dres, gapn, LP_SOLVER_IPM, n, mub, meq, cb, aubb, bubb, aeqb, beqb, lbb, ubb,
                  xob, db, dual + Int(pw[SW_BATCH]) * 2 * m + bidx * 4 * n, ib)
