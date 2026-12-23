@@ -119,7 +119,7 @@ comptime VERIFY_C_RESULT_DIGEST = 12  # mojolearn_result_digest (VerifyC5)
 comptime VERIFY_C_GET_PARAM = 13  # mojolearn_estimator_get_param (VerifyC9)
 comptime VERIFY_C_PARAM_NAMES = 14  # mojolearn_estimator_param_names (VerifyC6)
 comptime VERIFY_C_GET_PARAM_SIZES = 15  # mojolearn_estimator_get_param_sizes (VerifyC5)
-comptime VERIFY_C_GET_PARAM_ITEMS = 16  # mojolearn_estimator_get_param_items (VerifyC10)
+comptime VERIFY_C_GET_PARAM_ITEMS = 16  # mojolearn_estimator_get_param_items (VerifyC11)
 comptime VERIFY_C_ATTRIBUTE = 17  # mojolearn_estimator_attribute (VerifyC9)
 comptime VERIFY_C_STATE_SAVE = 18  # mojolearn_state_save (VerifyC5)
 comptime VERIFY_C_STATE_LOAD = 19  # mojolearn_state_load (VerifyC6)
@@ -1023,7 +1023,7 @@ def verify_c_param_text(state: Int, key: String) raises -> String:
     var numbers = List[Int64](length=max(n_numbers, 1), fill=Int64(0))  # float64 words, read as their bits
     var integers = List[Int64](length=max(n_integers, 1), fill=Int64(0))
     var texts = List[UInt8](length=texts_length + 1, fill=UInt8(0))
-    _check(column_call10(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at,
+    _check(column_call11(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at, 0,  # (flags 0: a matrix row-major)
                          Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
                          Int(integers.unsafe_ptr()) if n_integers > 0 else 0, n_integers,
                          Int(texts.unsafe_ptr()) if texts_length > 0 else 0, len(texts) if texts_length > 0 else 0,

@@ -9025,47 +9025,51 @@ def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaVa
 #| /* ABI 10 (a2-go SHARED NEED 1): THE ELEMENTS of get_params()[key]: `numbers` the value's doubles as stored (a NUMBERS
 #|  * / ARRAY value's elements row-major; a DICT with text keys its n values, with numeric keys its n keys then its n
 #|  * values; numbers_cap doubles), `integers` an ESTIMATOR_LIST's handles or an INTEGERS value's exact elements
-#|  * (integers_cap words), `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's names joined by
-#|  * "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
-#|  * without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
+#|  * (integers_cap words), `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's names, each
+#|  * ended by its NUL, back to back (texts_cap bytes: one may hold any character but NUL; lane w712a, ABI 17: they were
+#|  * joined by "\x1f"); *count the item count (as get_param's *integer), *texts_length their bytes without the last NUL.
+#|  * The counts are written first; a buffer too short for its part is refused before anything is
 #|  * written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
 #|  * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`.
-#|  * ABI 15 (lane core-forms, B6; same bump, signature unchanged): numbers_cap or integers_cap passed NEGATED (-cap) asks
-#|  * that part of a MATRIX value (an ARRAY, a matrix INTEGERS or DATETIMES value) COLUMN-MAJOR: the same one copy in
-#|  * MATLAB's / R's / Julia's order (a vector, a list or a dict is the same either way). texts_cap passed NEGATED (lane
-#|  * w712) asks a TEXTS value's items or an ESTIMATOR_LIST's names each ended by its NUL, back to back, in the same bytes
-#|  * (one may then hold the unit separator); a dict's keys are joined either way. */
-#| int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
-#|                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
-#|                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
+#|  * `flags` (ABI 17, lane w712a: was a capacity passed negated): 0, or MOJOLEARN_LAYOUT_COLUMN_MAJOR: a MATRIX value (an
+#|  * ARRAY, a matrix INTEGERS or DATETIMES value) in numbers and integers COLUMN-MAJOR, the same one copy in MATLAB's /
+#|  * R's / Julia's order (a vector, a list or a dict is the same either way); any other bit is refused. */
+#| int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, int64_t flags, double *numbers,
+#|                                             int64_t numbers_cap, int64_t *integers, int64_t integers_cap,
+#|                                             char *texts_buf, int64_t texts_cap, int64_t *count,
+#|                                             int64_t *texts_length);
 @export
-def mojolearn_estimator_get_param_items(state: Int, key: Int, numbers: Int, numbers_cap: Int, integers: Int,
-                                        integers_cap: Int, texts_buf: Int, texts_cap: Int, count: Int,
+def mojolearn_estimator_get_param_items(state: Int, key: Int, flags: Int, numbers: Int, numbers_cap: Int,
+                                        integers: Int, integers_cap: Int, texts_buf: Int, texts_cap: Int, count: Int,
                                         texts_length: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
-    var rc = _estimator_get_param_items_locked(state, key, numbers, numbers_cap, integers, integers_cap, texts_buf,
-                                               texts_cap, count, texts_length, lock)
+    var rc = _estimator_get_param_items_locked(state, key, flags, numbers, numbers_cap, integers, integers_cap,
+                                               texts_buf, texts_cap, count, texts_length, lock)
     lock.give()
     return rc
 
 
-def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, numbers_cap: Int, integers: Int,
+def _estimator_get_param_items_locked(state: Int, key: Int, flags: Int, numbers: Int, numbers_cap: Int, integers: Int,
                                       integers_cap: Int, texts_buf: Int, texts_cap: Int, count: Int,
                                       texts_length: Int, mut lock: ProcessLockHold) -> Int:
     """THE ELEMENTS of get_params()[key] (ABI 10; a2-go SHARED NEED 1: get_param answers a list / array / dict
     value's count only): `numbers` the value's doubles as stored (NUMBERS / ARRAY elements row-major; a DICT with text
     keys its n values, with numeric keys its n keys then its n values), `integers` an ESTIMATOR_LIST's handles or an
     INTEGERS value's exact elements, `texts_buf` a DICT's text keys, a TEXTS value's items or an ESTIMATOR_LIST's
-    names joined by "\x1f" and NUL-ended; *count the item count (as get_param's *integer), *texts_length the text's
-    bytes. Every pointer may be NULL (that part not written); a buffer too short for its part is refused before
-    anything is written (the lengths are answered first). Once per read."""
+    names, each ended by its NUL; *count the item count (as get_param's *integer), *texts_length the texts' bytes
+    without the last NUL; `flags` MEMBER_LAYOUT_COLUMN_MAJOR for a matrix value column-major. Every pointer may be NULL
+    (that part not written); a buffer too short for its part is refused before anything is written (the lengths are
+    answered first). Once per read."""
     if state == 0 or key == 0:
         return _arguments("mojolearn_estimator_get_param_items: state and key must not be 0 / NULL")
+    if (flags & ~MEMBER_LAYOUT_COLUMN_MAJOR) != 0:
+        return _arguments("mojolearn_estimator_get_param_items: flags is 0 or MOJOLEARN_LAYOUT_COLUMN_MAJOR, got "
+            + String(flags))
     try:
         var entry = _entry_here(state, "mojolearn_estimator_get_param_items")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
-            return column_call10(_fwd(_FW_GET_PARAM_ITEMS, "mojolearn_estimator_get_param_items", entry[].library), state, key, numbers,
-                                 numbers_cap, integers, integers_cap, texts_buf, texts_cap, count, texts_length)
+            return column_call11(_fwd(_FW_GET_PARAM_ITEMS, "mojolearn_estimator_get_param_items", entry[].library), state, key, flags,
+                                 numbers, numbers_cap, integers, integers_cap, texts_buf, texts_cap, count, texts_length)
         _state_hold(entry, state, lock)
         var value = _param_value(entry, key)
         if value.lent_data != 0 and value.lent_dtype == MEMBER_F32:
@@ -9075,23 +9079,17 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
             ints = value.exact.copy()
         elif value.kind == SCHEMA_VALUE_ESTIMATOR_LIST or value.kind == SCHEMA_VALUE_ESTIMATOR:
             ints = value.handles.copy()
+        # the texts, each ended by its NUL (the last by `_copy_text`'s): lane w712a, one form (was joined by the unit
+        # separator, which a text may hold, unless a capacity was passed negated)
         var joined = String("")
-        # lane w712 (was C++'s rewrite of the separators, which also split an item holding one): a texts_cap passed
-        # NEGATED asks each item of a TEXTS value and each name of an ESTIMATOR_LIST ended by its NUL, back to back, in
-        # the same number of bytes
-        var t_cap = -texts_cap if texts_cap < 0 else texts_cap
-        var names_sep = chr(0) if texts_cap < 0 and value.kind == SCHEMA_VALUE_ESTIMATOR_LIST else chr(31)
-        if texts_cap < 0 and len(value.texts) > 0:
-            for k in range(len(value.texts)):  # small-loop(a list's texts, once per read)
-                if k > 0:
-                    joined += chr(0)
-                joined += value.texts[k]
-        elif len(value.texts) > 0:
-            joined = value.text.copy()
-        else:
+        for k in range(len(value.texts)):  # small-loop(a list's texts, once per read)
+            if k > 0:
+                joined += chr(0)
+            joined += value.texts[k]
+        if len(value.texts) == 0:
             for k in range(len(value.keys)):  # small-loop(a dict's keys / a list's names, once per read)
                 if k > 0:
-                    joined += names_sep
+                    joined += chr(0)
                 joined += value.keys[k]
         var doubles = lent_len(value)  # a LENT view's count (lane LENT), else len(numbers)
         var items = doubles
@@ -9103,25 +9101,23 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
             items = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
         _put_or_skip(count, items)
         _put_or_skip(texts_length, joined.byte_length())
-        # lane core-forms (B6; was MATLAB's / R's reorder of a matrix value after the copy): a cap passed NEGATED asks
-        # that part COLUMN-MAJOR (a matrix value: its `cols` > 0); the same one copy in the other order. One sign test
-        var numbers_column = numbers_cap < 0
-        var integers_column = integers_cap < 0
-        var n_cap = -numbers_cap if numbers_column else numbers_cap
-        var i_cap = -integers_cap if integers_column else integers_cap
-        if numbers != 0 and n_cap < doubles:
+        if numbers != 0 and numbers_cap < doubles:
             return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(doubles)
-                + " doubles, numbers holds " + String(n_cap))
-        if integers != 0 and i_cap < len(ints):
+                + " doubles, numbers holds " + String(numbers_cap))
+        if integers != 0 and integers_cap < len(ints):
             return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(len(ints))
-                + " integers, integers holds " + String(i_cap))
-        if texts_buf != 0 and t_cap <= joined.byte_length():
-            _copy_name(joined, texts_buf, t_cap, "the texts")  # refuses before anything is written
+                + " integers, integers holds " + String(integers_cap))
+        if texts_buf != 0 and texts_cap <= joined.byte_length():
+            raise Error("ValueError: mojolearn core C API: the texts need " + String(joined.byte_length() + 1)
+                + " bytes, the buffer holds " + String(texts_cap))
+        # lane core-forms (B6; was MATLAB's / R's reorder of a matrix value after the copy): a matrix value (its `cols`
+        # > 0) in the caller's order, the same one copy
+        var column_major = (flags & MEMBER_LAYOUT_COLUMN_MAJOR) != 0
         var matrix_cols = value.cols if (value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DATETIMES) else 0
         if numbers != 0:
             var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
             var src = lent_f64_ptr(value)  # where the elements are: the caller's memory for a LENT view (lane LENT)
-            if numbers_column and matrix_cols > 0 and doubles % matrix_cols == 0:
+            if column_major and matrix_cols > 0 and doubles % matrix_cols == 0:
                 var m_rows = doubles // matrix_cols
                 for k in range(doubles):  # small-loop(the value's doubles, once per read)
                     dst[(k % matrix_cols) * m_rows + k // matrix_cols] = nan_canon_value_f64(src[k])
@@ -9133,14 +9129,15 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
         if integers != 0:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
             var n_ints = len(ints)
-            if integers_column and matrix_cols > 0 and len(value.exact) > 0 and n_ints % matrix_cols == 0:
+            if column_major and matrix_cols > 0 and len(value.exact) > 0 and n_ints % matrix_cols == 0:
                 var i_rows = n_ints // matrix_cols
                 for k in range(n_ints):  # small-loop(the value's integers, once per read)
                     dst[(k % matrix_cols) * i_rows + k // matrix_cols] = ints[k]
             else:
                 for k in range(n_ints):  # small-loop(the value's integers, once per read)
                     dst[k] = ints[k]
-        _copy_name(joined, texts_buf, t_cap, "the texts")
+        if texts_buf != 0:
+            _copy_text(joined, texts_buf, texts_cap)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -9282,9 +9279,9 @@ def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: P
 #|  * 1970-01-01, or from 0000-12-31 with MOJOLEARN_STRIDED_EPOCH_RATA_DIE in `flags` (Julia's DateTime milliseconds).
 #|  * The core converts; the adapter wraps the ticks in its own date-time type. NaT stays INT64_MIN. *count the element
 #|  * count, written first (ticks may be NULL to ask it; count may be NULL); a ticks_cap too short is refused before
-#|  * anything is written; a value that is not DATETIMES, or a calendar unit, is refused in words. ticks_cap passed
-#|  * NEGATED (-ticks_cap) asks a MATRIX value COLUMN-MAJOR (MATLAB's / Julia's order), as the caps of
-#|  * mojolearn_estimator_get_param_items do; a vector is the same either way. */
+#|  * anything is written; a value that is not DATETIMES, or a calendar unit, is refused in words.
+#|  * MOJOLEARN_LAYOUT_COLUMN_MAJOR in `flags` (ABI 17, lane w712): a MATRIX value COLUMN-MAJOR (MATLAB's / Julia's
+#|  * order), as in mojolearn_estimator_get_param_items; a vector is the same either way. Any other bit is refused. */
 #| int64_t mojolearn_estimator_get_param_times(int64_t state, const char *key, int64_t unit, int64_t unit_count,
 #|                                             int64_t flags, int64_t *ticks, int64_t ticks_cap, int64_t *count);
 @export
@@ -9306,6 +9303,9 @@ def _estimator_get_param_times_locked(state: Int, key: Int, unit: Int, unit_coun
     short is refused before anything is written. A value that is not DATETIMES is refused in words. Once per read."""
     if state == 0 or key == 0:
         return _arguments("mojolearn_estimator_get_param_times: state and key must not be 0 / NULL")
+    if (flags & ~(ADMIT_STRIDED_EPOCH_RATA_DIE | MEMBER_LAYOUT_COLUMN_MAJOR)) != 0:
+        return _arguments("mojolearn_estimator_get_param_times: flags holds MOJOLEARN_STRIDED_EPOCH_RATA_DIE and "
+            + "MOJOLEARN_LAYOUT_COLUMN_MAJOR only, got " + String(flags))
     try:
         var entry = _entry_here(state, "mojolearn_estimator_get_param_times")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
@@ -9320,19 +9320,19 @@ def _estimator_get_param_times_locked(state: Int, key: Int, unit: Int, unit_coun
         _put_or_skip(count, n)
         if ticks == 0:
             return CAPI_OK
-        # lane w712 (was Julia's permutedims and MATLAB's ml_reorder of the ticks after the copy): a cap passed NEGATED
-        # asks a matrix value column-major, as mojolearn_estimator_get_param_items' caps do. One sign test
-        var capacity = -ticks_cap if ticks_cap < 0 else ticks_cap
-        if capacity < n:
+        if ticks_cap < n:
             return _arguments("mojolearn_estimator_get_param_times: the value holds " + String(n)
-                + " date-times, ticks holds " + String(capacity))
+                + " date-times, ticks holds " + String(ticks_cap))
         var per = admission_ns_per_tick(unit, unit_count, "mojolearn_estimator_get_param_times")
         var shift = Int64(0)
         if (flags & ADMIT_STRIDED_EPOCH_RATA_DIE) != 0:
             shift = admission_epoch_shift_ticks(ADMIT_DTYPE_DATETIME, unit, unit_count,
                                                 "mojolearn_estimator_get_param_times")
         var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=ticks)
-        var cols = value.cols if ticks_cap < 0 and value.cols > 0 and n % value.cols == 0 else 1
+        # lane w712 (was Julia's permutedims and MATLAB's ml_reorder of the ticks after the copy): a matrix value written
+        # column by column when asked; row-major, or a vector, is one run of n
+        var by_column = (flags & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and value.cols > 0 and n % value.cols == 0
+        var cols = value.cols if by_column else 1
         var rows = n // cols
         for r in range(rows):  # small-loop(the value's date-times, once per read; a vector is one column)
             for c in range(cols):
@@ -9744,7 +9744,7 @@ def verify_publish_c_entries() raises:
     var get_param: VerifyC9 = mojolearn_estimator_get_param
     var param_names: VerifyC6 = mojolearn_estimator_param_names
     var get_param_sizes: VerifyC5 = mojolearn_estimator_get_param_sizes
-    var get_param_items: VerifyC10 = mojolearn_estimator_get_param_items
+    var get_param_items: VerifyC11 = mojolearn_estimator_get_param_items
     var attribute: VerifyC9 = mojolearn_estimator_attribute
     var state_save: VerifyC5 = mojolearn_state_save
     var state_load: VerifyC6 = mojolearn_state_load
