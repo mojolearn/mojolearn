@@ -264,10 +264,10 @@ def gpc_newton_host_loop(
         )
         add_jitter(ctx, db, n, Float32(0.0), CHOL_ELEM_TPB)
         var run = potrf_lower(ctx, db, ws, n, trace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB)
-        if run.info != 0 and trial:
-            previous = gpc_neg_inf32()
-            break
         if run.info != 0:
+            if trial:
+                previous = gpc_neg_inf32()
+                break
             raise Error(
                 "gpc_fit_host: the factorization of B = I + W_sr K W_sr failed"
                 " at Newton iteration "
@@ -308,10 +308,10 @@ def gpc_newton_host_loop(
         ctx.enqueue_copy(dst_ptr=scratch.hnan.unsafe_ptr(), src_buf=dnan)
         ctx.synchronize()
         var nan_at = Int(scratch.hnan.unsafe_ptr().unsafe_load(0))
-        if nan_at < n and trial:
-            previous = gpc_neg_inf32()
-            break
         if nan_at < n:
+            if trial:
+                previous = gpc_neg_inf32()
+                break
             raise Error(
                 "cholesky_solve_host: the right-hand side contains NaN at"
                 " flat index "

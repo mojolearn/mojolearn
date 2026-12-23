@@ -12,7 +12,7 @@ from gaussian_process.gp_native_api import (
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
     GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_CAP_PRIOR, GP_CAP_LAPLACE,
-    GPKernelRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL,
+    GPKernelRequest, GPCOptimizeRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -37,7 +37,8 @@ from gaussian_process.checks.kernels import gp_kernel_diag_varies
 from gaussian_process.gpr_prior import gpr_prior_cov_device, gpr_prior_sample_device, gpr_prior_std_device
 from gaussian_process.gpc_likelihood import gpc_likelihood_device
 from gaussian_process.gp_kernel_eval import gp_kernel_call_device, gp_kernel_diag_device
-from gaussian_process.gpc_grad_items import gpc_likelihood_out
+from gaussian_process.gpc_grad_items import gpc_likelihood_out, gpc_optimize_out
+from gaussian_process.gpc_optim import gpc_optimize_device
 from gaussian_process.gpr_resident import GPR_IDN_PTR, gpr_fit_ptr_device, gpr_predict_ptr_device
 from gaussian_process.gpc_ovr import GPC_IDN_OVR, gpc_fit_all_device, gpc_predict_all_device
 from gaussian_process.classifier import gpc_ovr_combine_host
@@ -570,6 +571,20 @@ struct GPDeviceKernels(GPNativeKernels):
         var answer = gpc_likelihood_device(x, _x_word(r.source), r.rows, r.features, y, r.members, spec, free,
             r.max_iterations, r.want_gradient, r.modes, r.resume)
         gpc_likelihood_out(answer, r.likelihoods, r.gradient)
+        return 0
+
+    # lane w737: the classifier's optimizer (gaussian_process/gpc_optim.mojo)
+    @staticmethod
+    def gpc_optimize(r: GPCOptimizeRequest) raises -> Int:
+        var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
+            r.kernel.nodes, r.kernel.scale_count, String("gpc_optimize"))
+        var free = read_i32(r.free_flags, max(0, r.kernel.nodes))
+        var bounds = read_f32(r.bounds, 2 * gp_free_count(spec.kinds, spec.ls_len, free))
+        var values = gpc_optimize_device(
+            _x_list(r.source, max(0, r.rows * r.features)), _x_word(r.source), r.rows, r.features,
+            read_i32(r.codes, max(0, r.rows)), gp_native_ints(r.columns, r.members), spec, free, bounds,
+            r.max_iterations, r.restarts, UInt32(r.seed_low & 0xFFFFFFFF), UInt32(r.seed_high & 0xFFFFFFFF))
+        gpc_optimize_out(values, r.values)
         return 0
 
     # lane w737: a kernel called as a function (gaussian_process/gp_kernel_eval.mojo)

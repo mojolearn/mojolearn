@@ -12,7 +12,7 @@ from gaussian_process.gp_native_api import (
     GPCCombineRequest, GPThetaRequest, GPCholFactorRequest, GPCholSolveRequest, GP_CAP_FIT, GP_CAP_COVARIANCE,
     GPCholLoadRequest, GP_CHOL_FACTOR, gp_chol_loaded_keep, gp_chol_loaded_at, GPCholLoaded,
     GPRPriorRequest, GPCLikelihoodRequest, GP_PRIOR_STD, GP_PRIOR_COVARIANCE, GP_CAP_PRIOR, GP_CAP_LAPLACE,
-    GPKernelRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL,
+    GPKernelRequest, GPCOptimizeRequest, GP_CAP_KERNEL, GP_KERNEL_DIAGONAL,
     GP_CAP_SAMPLE, GP_CAP_GRADIENT, GP_CAP_OPTIMIZE, GP_CAP_THETA,
     GP_CAP_POINTER, GP_CAP_OVR, GP_CAP_RESIDENT,
     GP_ROUTE_LIST, GP_ROUTE_POINTER, GP_ROUTE_RESIDENT,
@@ -30,7 +30,8 @@ from gaussian_process.host.gp_host_fit_entries import (
     _gpr_predict_cov_run, _gpr_sample_y_run, gp_theta_params_list,
 )
 from gaussian_process.gp_grad_items import gp_free_count
-from gaussian_process.gpc_grad_items import gpc_likelihood_out  # lane w708
+from gaussian_process.gpc_grad_items import gpc_likelihood_out, gpc_optimize_out  # lane w708, lane w737
+from gaussian_process.host.gpc_optim_host import gpc_host_optimize  # lane w737
 from gaussian_process.host.gpc_grad_oracle import gpc_host_likelihood  # lane w708
 from gaussian_process.host.sample_y_oracle import (
     gpr_host_prior_cov, gpr_host_prior_sample, gpr_host_prior_std, gpr_host_prior_std_rows,
@@ -343,6 +344,21 @@ struct GPHostKernels(GPNativeKernels):
         var answer = gpc_host_likelihood(x, r.rows, r.features, y, r.members, spec, free, r.max_iterations,
             r.want_gradient, r.modes, r.resume)
         gpc_likelihood_out(answer, r.likelihoods, r.gradient)
+        return 0
+
+    # lane w737: the classifier's optimizer (gaussian_process/host/gpc_optim_host.mojo)
+    @staticmethod
+    def gpc_optimize(r: GPCOptimizeRequest) raises -> Int:
+        var spec = _rebuild_kernel_spec(r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales,
+            r.kernel.nodes, r.kernel.scale_count, String("gpc_optimize"))
+        var free = read_i32(r.free_flags, max(0, r.kernel.nodes))
+        var bounds = read_f32(r.bounds, 2 * gp_free_count(spec.kinds, spec.ls_len, free))
+        _host_x(r.source, "X")
+        var values = gpc_host_optimize(
+            read_f32(r.source, max(0, r.rows * r.features)), r.rows, r.features, read_i32(r.codes, max(0, r.rows)),
+            gp_native_ints(r.columns, r.members), spec, free, bounds, r.max_iterations, r.restarts,
+            UInt32(r.seed_low & 0xFFFFFFFF), UInt32(r.seed_high & 0xFFFFFFFF))
+        gpc_optimize_out(values, r.values)
         return 0
 
     # lane w737: a kernel called as a function (gaussian_process/host/gp_kernel_eval_host.mojo)

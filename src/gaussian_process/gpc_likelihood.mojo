@@ -135,8 +135,11 @@ def gpc_likelihood_device(
             ctx.enqueue_copy(dst_ptr=f32_ptr(modes) + m * n, src_buf=scratch.df)
         lml.append(run.lml)
         if n_free > 0:
-            grad = _gradient(ctx, scratch, dk, dy, db, dgw, dpi, dwsr, dgrad, n, n_free, gp_kernel_diag(kernel),
-                             gp_kernel_diag_varies(kernel))
+            var work = GPCGradientScratch(ctx, n, n_free)
+            gpc_gradient_launch(ctx, scratch, work, dk, dy, db, dgw, dpi, dwsr, dgrad, n, n_free, gp_kernel_diag(kernel),
+                                gp_kernel_diag_varies(kernel))
+            grad = _download(ctx, work.dout, n_free)
+            _ = work^
         ctx.synchronize()
         _ = dy^
     _ = dgrad^
@@ -153,9 +156,40 @@ def gpc_likelihood_device(
     return GPCLikelihood(lml^, grad^)
 
 
-def _gradient(
+struct GPCGradientScratch(Movable):
+    """The buffers of `gpc_gradient_launch` at `n` rows and `n_free` hyperparameters, made once per call or per
+    optimization: two n x n matrices, eight vectors and the fold's partials; `dout` receives the gradient. Each is
+    written before it is read in every launch sequence, so reuse changes no word."""
+    var dc: DeviceBuffer[DType.float32]
+    var dvar: DeviceBuffer[DType.float32]
+    var ddiag: DeviceBuffer[DType.float32]
+    var ds2: DeviceBuffer[DType.float32]
+    var dinv: DeviceBuffer[DType.float32]
+    var dks: DeviceBuffer[DType.float32]
+    var drks: DeviceBuffer[DType.float32]
+    var dv: DeviceBuffer[DType.float32]
+    var dr: DeviceBuffer[DType.float32]
+    var dpart: DeviceBuffer[DType.float32]
+    var dout: DeviceBuffer[DType.float32]
+
+    def __init__(out self, ctx: DeviceContext, n: Int, n_free: Int) raises:
+        self.dc = ctx.enqueue_create_buffer[DType.float32](n * n)
+        self.dvar = ctx.enqueue_create_buffer[DType.float32](n)
+        self.ddiag = ctx.enqueue_create_buffer[DType.float32](n)
+        self.ds2 = ctx.enqueue_create_buffer[DType.float32](n)
+        self.dinv = ctx.enqueue_create_buffer[DType.float32](n * n)
+        self.dks = ctx.enqueue_create_buffer[DType.float32](n)
+        self.drks = ctx.enqueue_create_buffer[DType.float32](n)
+        self.dv = ctx.enqueue_create_buffer[DType.float32](n)
+        self.dr = ctx.enqueue_create_buffer[DType.float32](n)
+        self.dpart = ctx.enqueue_create_buffer[DType.float32](n_free * gp_grad_blocks(n))
+        self.dout = ctx.enqueue_create_buffer[DType.float32](n_free)
+
+
+def gpc_gradient_launch(
     ctx: DeviceContext,
     mut scratch: GPCHostLoopScratch,
+    mut work: GPCGradientScratch,
     mut dk: DeviceBuffer[DType.float32],
     mut dy: DeviceBuffer[DType.float32],
     mut dl: DeviceBuffer[DType.float32],
@@ -167,34 +201,40 @@ def _gradient(
     n_free: Int,
     kss: Float32,
     varies: Bool,
-) raises -> List[Float32]:
-    """gpc_grad_items.mojo's d_p for every free hyperparameter, from what the Newton loop left on the device: L (`dl`),
-    pi, W_sr, and in `scratch` a (`da`) and W (`dw`). Two solves with n right-hand sides and two matrix-vector products,
-    whatever n_free is."""
+) raises:
+    """gpc_grad_items.mojo's d_p for every free hyperparameter into `work.dout`, from what the Newton loop left on the
+    device: L (`dl`), pi, W_sr, and in `scratch` a (`da`) and W (`dw`). Two solves with n right-hand sides and two
+    matrix-vector products, whatever n_free is. ASYNCHRONOUS. With `varies` the diagonal is read off K itself, the same
+    word `kss` holds for a kernel of one diagonal value, and `kss` is 0 (gp_diag.mojo THE VARIANCES)."""
     var cells = n * n
     var trace = IdentityTrace()
+    # handle copies: the caller's memory, no allocation (as `gpc_newton_host_loop`)
+    var dc = work.dc.copy()
+    var dvar = work.dvar.copy()
+    var ddiag = work.ddiag.copy()
+    var ds2 = work.ds2.copy()
+    var dinv = work.dinv.copy()
+    var dks = work.dks.copy()
+    var drks = work.drks.copy()
+    var dv = work.dv.copy()
+    var dr = work.dr.copy()
     # s_2 from C = solve(L, W_sr[:, None] K)
-    var dc = ctx.enqueue_create_buffer[DType.float32](cells)
     ctx.enqueue_function[gpc_scale_rows_kernel](
         dc.unsafe_ptr(), dk.unsafe_ptr(), dwsr.unsafe_ptr(), Int32(n), Int32(n),
         grid_dim=((cells + GPC_VAR_TPB - 1) // GPC_VAR_TPB, 1, 1), block_dim=(GPC_VAR_TPB, 1, 1),
     )
     trsm_lower(ctx, dl, dc, n, n, trace, "gpc.grad.c", CHOL_SOLVE_TPB)
-    var dvar = ctx.enqueue_create_buffer[DType.float32](n)
     gpc_latent_var_launch(ctx, dvar, dc, n, n, kss)
     # lane w737: a diagonal that varies with the row is the training matrix's own (kernel.diag(X) is K's diagonal)
-    var ddiag = ctx.enqueue_create_buffer[DType.float32](n if varies else 1)
     if varies:
         ctx.enqueue_function[copy_vector_from_matrix_diagonal_kernel](
             _gp(ddiag), _gp(dk), Int32(n), Int32(n), grid_dim=(_groups(n), 1, 1), block_dim=(_TPB, 1, 1),
         )
         gp_diag_add(ctx, dvar, ddiag, n)
-    var ds2 = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_function[gpc_third_kernel](
         _gp(dvar), _gp(scratch.dw), _gp(dpi), _gp(ds2), Int32(n), grid_dim=_groups(n), block_dim=_TPB
     )
     # R = W_sr[:, None] cho_solve(L, diag(W_sr)); C's storage is done with and holds R
-    var dinv = ctx.enqueue_create_buffer[DType.float32](cells)
     enqueue_fill(ctx, dinv, Float32(0.0))
     ctx.enqueue_function[gpc_diag_kernel](_gp(dinv), _gp(dwsr), Int32(n), grid_dim=_groups(n), block_dim=_TPB)
     cho_solve(ctx, dl, dinv, n, n, trace, CHOL_SOLVE_TPB)
@@ -203,15 +243,11 @@ def _gradient(
         grid_dim=((cells + GPC_VAR_TPB - 1) // GPC_VAR_TPB, 1, 1), block_dim=(GPC_VAR_TPB, 1, 1),
     )
     # v = s_2 - R^T (K s_2), r = y - pi
-    var dks = ctx.enqueue_create_buffer[DType.float32](n)
     identical_gemm_into(ctx, dks, dk, ds2, dgw, n, 1, n, OP_TN)
-    var drks = ctx.enqueue_create_buffer[DType.float32](n)
     identical_gemm_into(ctx, drks, dc, dks, dgw, n, 1, n, OP_TN)
-    var dv = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_function[gpc_residual_kernel](
         _gp(ds2), _gp(drks), _gp(dv), Int32(n), grid_dim=(n + GPC_STEP_TPB - 1) // GPC_STEP_TPB, block_dim=GPC_STEP_TPB
     )
-    var dr = ctx.enqueue_create_buffer[DType.float32](n)
     ctx.enqueue_function[gpc_residual_kernel](
         _gp(dy), _gp(dpi), _gp(dr), Int32(n), grid_dim=(n + GPC_STEP_TPB - 1) // GPC_STEP_TPB, block_dim=GPC_STEP_TPB
     )
@@ -220,17 +256,15 @@ def _gradient(
         _gp(dc), _gp(dv), _gp(dr), _gp(dinv), Int32(n), grid_dim=_groups(cells), block_dim=_TPB
     )
     var nb = gp_grad_blocks(n)
-    var dpart = ctx.enqueue_create_buffer[DType.float32](n_free * nb)
-    var dout = ctx.enqueue_create_buffer[DType.float32](n_free)
     ctx.enqueue_function[gp_grad_part_kernel](
-        _gp(scratch.da), _gp(dinv), _gp(dgrad), Int32(n), Int32(nb), Int32(n_free * nb), _gp(dpart),
+        _gp(scratch.da), _gp(dinv), _gp(dgrad), Int32(n), Int32(nb), Int32(n_free * nb), _gp(work.dpart),
         grid_dim=(n_free * nb + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
     )
     ctx.enqueue_function[gp_grad_fin_kernel](
-        _gp(dpart), Int32(nb), Int32(n_free), gp_grad_half(), _gp(dout),
+        _gp(work.dpart), Int32(nb), Int32(n_free), gp_grad_half(), _gp(work.dout),
         grid_dim=(n_free + GP_GRAD_TPB - 1) // GP_GRAD_TPB, block_dim=GP_GRAD_TPB,
     )
-    var grad = _download(ctx, dout, n_free)
+    # the handles' last use; the memory is `work`'s, which the caller keeps past its wait
     _ = dc^
     _ = ddiag^
     _ = dvar^
@@ -240,6 +274,3 @@ def _gradient(
     _ = drks^
     _ = dv^
     _ = dr^
-    _ = dpart^
-    _ = dout^
-    return grad^

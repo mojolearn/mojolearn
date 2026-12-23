@@ -29,7 +29,7 @@ comptime GP_CAP_GRADIENT = 64
 comptime GP_CAP_OPTIMIZE = 128
 comptime GP_CAP_THETA = 256
 comptime GP_CAP_PRIOR = 512  # GP_GPR_PRIOR (lane w708)
-comptime GP_CAP_LAPLACE = 1024  # GP_GPC_LIKELIHOOD (lane w708)
+comptime GP_CAP_LAPLACE = 1024  # GP_GPC_LIKELIHOOD (lane w708) and GP_GPC_OPTIMIZE over it (lane w737)
 comptime GP_CAP_KERNEL = 2048  # GP_KERNEL (lane w737)
 comptime GP_ROUTE_LIST = 0
 comptime GP_ROUTE_POINTER = 1
@@ -79,8 +79,12 @@ comptime GP_GPC_LIKELIHOOD = 25
 # lane w737:
 #   GP_KERNEL                a kernel's own values (GPKernelRequest): a [source, other, dst, gradient, free_flags, kernel's
 #                            four], p [rows, other_rows, features, nodes, scale_count, what]
+#   GP_GPC_OPTIMIZE          the classifier's optimizer (GPCOptimizeRequest): a [source, codes, columns, free_flags, bounds,
+#                            values, kernel's four], p [rows, features, nodes, scale_count, max_iterations, members,
+#                            restarts, seed_low, seed_high]
 comptime GP_KERNEL = 26
-comptime GP_NATIVE_COUNT = 27
+comptime GP_GPC_OPTIMIZE = 27
+comptime GP_NATIVE_COUNT = 28
 #: What GP_KERNEL writes into `dst`
 comptime GP_KERNEL_MATRIX = 0  # k(source, other), rows x other_rows; other 0: k(source, source)
 comptime GP_KERNEL_DIAGONAL = 1  # k(x_i, x_i), rows values
@@ -477,6 +481,28 @@ struct GPCLikelihoodRequest(Copyable, Movable):
     var resume: Bool
 
 @fieldwise_init
+struct GPCOptimizeRequest(Copyable, Movable):
+    """GP_GPC_OPTIMIZE (lane w737): the free hyperparameters of `kernel` at which each binary problem's Laplace likelihood
+    is greatest, `restarts` + 1 runs a problem. Problem c, one of `members`, separates the rows whose int32 class code in
+    `codes` is the Int columns[c] from the rest. `free_flags` one int32 per kernel node; `bounds` (low, high) float32 per
+    free hyperparameter; `values` receives members x F float64, the values in theta's order. `max_iterations` is the
+    fits' iteration word (gpc_common.mojo): negative, each mode search starts from the last one's."""
+    var source: Int
+    var codes: Int
+    var columns: Int
+    var free_flags: Int
+    var bounds: Int
+    var values: Int
+    var rows: Int
+    var features: Int
+    var kernel: GPKernelView
+    var max_iterations: Int
+    var members: Int
+    var restarts: Int
+    var seed_low: Int
+    var seed_high: Int
+
+@fieldwise_init
 struct GPCholFactorRequest(Copyable, Movable):
     """`A + jitter I = L L^T`: `source` n * n float32 read, `factor` n * n
     float32 written, `scalars` 4 float64 written (info, nb, logdet, jitter).
@@ -588,6 +614,8 @@ trait GPNativeKernels:
     def gpr_prior(request: GPRPriorRequest) raises -> Int: ...
     @staticmethod
     def gpc_likelihood(request: GPCLikelihoodRequest) raises -> Int: ...
+    @staticmethod
+    def gpc_optimize(request: GPCOptimizeRequest) raises -> Int: ...
     @staticmethod
     def kernel_values(request: GPKernelRequest) raises -> Int: ...
     @staticmethod
@@ -757,6 +785,14 @@ def gp_native_dispatch[K: GPNativeKernels](operation: Int,
             var kernel = GPKernelView(a[5], a[6], a[7], a[8], p[3], p[4])
             var request = GPKernelRequest(a[0], a[1], a[2], a[3], a[4], p[0], p[1], p[2], kernel^, p[5])
             value = K.kernel_values(request)
+        elif operation == GP_GPC_OPTIMIZE:
+            if na != 10 or np != 9 or nf != 0 or aa == 0 or pp == 0:
+                raise Error("GP native ABI: gpc_optimize requires 10 addresses, 9 integers and 0 floats")
+            var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)
+            var p = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=pp)
+            var kernel = GPKernelView(a[6], a[7], a[8], a[9], p[2], p[3])
+            value = K.gpc_optimize(GPCOptimizeRequest(a[0], a[1], a[2], a[3], a[4], a[5], p[0], p[1], kernel^, p[4], p[5],
+                                                      p[6], p[7], p[8]))
         elif operation == GP_CHOL_FACTOR:
             if na != 3 or np != 1 or nf != 1 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("GP native ABI: chol_factor requires 3 addresses, 1 integers and 1 floats")
@@ -985,6 +1021,12 @@ struct GPDriver(Copyable, Movable):
         var p: Array[Int, 8] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.max_iterations, r.members, Int(r.want_gradient), Int(r.resume)]
         var f: Array[Float64, 0] = []
         return native_descriptor_call_fixed(self.entry, GP_GPC_LIKELIHOOD, a, p, f)
+
+    def gpc_optimize(self, r: GPCOptimizeRequest) raises -> Int:
+        var a: Array[Int, 10] = [r.source, r.codes, r.columns, r.free_flags, r.bounds, r.values, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
+        var p: Array[Int, 9] = [r.rows, r.features, r.kernel.nodes, r.kernel.scale_count, r.max_iterations, r.members, r.restarts, r.seed_low, r.seed_high]
+        var f: Array[Float64, 0] = []
+        return native_descriptor_call_fixed(self.entry, GP_GPC_OPTIMIZE, a, p, f)
 
     def kernel_values(self, r: GPKernelRequest) raises -> Int:
         var a: Array[Int, 9] = [r.source, r.other, r.dst, r.gradient, r.free_flags, r.kernel.kinds, r.kernel.parameters, r.kernel.lengths, r.kernel.scales]
