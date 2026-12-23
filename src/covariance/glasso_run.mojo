@@ -9,12 +9,14 @@ same transport, arena and eigensolver). One caller, the member (covariance/covar
                        `cov_fit_program`, EmpiricalCovariance's own stages), or the caller's matrix
                        (covariance='precomputed'); the solve (`_solve_stages`); the precision's own eigenvalues, which
                        the member's score reads for log det(precision_). alpha = 0 is scikit-learn's early return: the
-                       inverse of the covariance (ops 18 and 83), no sweep.
+                       inverse of the covariance (ops 18 and 83), no sweep. A fit longer than GLASSO_SWEEPS sweeps goes
+                       on in further programs (`_go_on_run`), so max_iter has no bound of ours.
 `cov_glasso_cv_run`    GraphicalLassoCV.fit: one program for the location, the whole covariance, its largest
                        off-diagonal word (`alpha_max`) and each split's training and held-out covariance (the class
-                       statistics and covariances of ops 16 and 40, a split's rows coded 0 train, 1 test, 2 neither)
-                       with the scores at alpha 0 (EmpiricalCovariance fitted on the training rows, scored on the
-                       held-out ones); one program per refinement of the grid, every split a problem of each stage,
+                       statistics and covariances of ops 16 and 40, a split's rows coded 0 train, 1 test, 2 neither;
+                       a split that names a row twice has its rows gathered first, op 138, and codes of its own) with
+                       the scores at alpha 0 (EmpiricalCovariance fitted on the training rows, scored on the held-out
+                       ones); one program per refinement of the grid, every split a problem of each stage,
                        the alphas along the path one after another, each started from the last one's covariance; the
                        fit at the chosen alpha.
 
@@ -25,7 +27,8 @@ THE GRID (host float64, products pinned): numpy.logspace(log10 a, log10 b, k) is
 the natural logarithm, its two ends the given values themselves.
 
 Named differences: a grid of one alpha (alphas=1, or one explicit value) is served, where scikit-learn's refinement
-reads the second entry of a path of one and raises IndexError; an empty side of a split is refused in words."""
+reads the second entry of a path of one and raises IndexError; a covariance with nothing off its diagonal is refused with
+its reason when the grid is ours to make (scikit-learn takes log10(0): its grid is alpha 0 and NaNs)."""
 from std.math import inf, nan
 from checks.numerics import identical_exp64, identical_log64, identical_mul, identical_mul64
 from core.d64_words import dsqrt64
@@ -50,8 +53,14 @@ comptime GLASSO_TRAIN = Float32(0)
 comptime GLASSO_TEST = Float32(1)
 comptime GLASSO_UNUSED = Float32(2)
 
-#: the most sweeps one fit may be asked for: the program keeps two words a sweep (costs_)
-comptime GLASSO_MAX_SWEEPS = 1000000
+#: the most sweeps one program runs: it keeps two words a sweep (costs_) and its solve is one device stage, which must
+#: end in bounded time. A longer fit goes on in the next program from the covariance and the precision reached
+comptime GLASSO_SWEEPS = 4096
+#: a bound on iterations sent as an int32 word: one past it is never reached
+comptime _INT32_MOST = 2147483647
+#: the row count op 138 compares a gathered row's index with: past every index
+comptime _EVERY_ROW = 2147483648.0
+comptime _OP_GATHER_ROWS = 138
 
 #: d log(2 pi) of the objective at alpha 0, formed on the host
 comptime _LOG_2PI64 = 1.8378770664093453
@@ -105,11 +114,13 @@ struct _Solver(ImplicitlyCopyable, Movable):
     var tols: Int
     var opt: Int
     var info: Int
+    var eps: Float64
 
 
-def _solver(mut program: ClsProgram, batch: Int, d: Int, options: GlassoOptions, max_iter: Int) -> _Solver:
-    """`_Solver` for `batch` problems of d features and at most `max_iter` sweeps each. The inner descent's bound is
-    scikit-learn's max(20, max_iter)."""
+def _solver(mut program: ClsProgram, batch: Int, d: Int, options: GlassoOptions, asked: Int, sweeps: Int,
+            before: Int) -> _Solver:
+    """`_Solver` for `batch` problems of d features and at most `sweeps` sweeps each in this program, `before` having
+    run in earlier ones, of the `asked` whose inner descent is bounded by scikit-learn's max(20, max_iter)."""
     var dd = d * d
     var spare = program.alloc(batch * dd)
     var e = program.alloc(batch * d)
@@ -117,11 +128,21 @@ def _solver(mut program: ClsProgram, batch: Int, d: Int, options: GlassoOptions,
     var ws = program.alloc(batch * cov_glasso_words(d, options.lars))
     var info = program.alloc(batch * GLASSO_INFO)
     var tols: List[Float64] = [options.tol, options.enet_tol, identical_mul64(1000.0, options.eps)]
-    # after max_iter, the inner bound and the mode: lars_fit's ip (x_linear/lars.mojo): max_iter, no intercept, the
-    # Lasso modification, not positive, no path kept, the Gram given, its sample count (scikit-learn's row.size)
-    var opt: List[Int] = [max_iter, max(20, max_iter), 1 if options.lars else 0, GLASSO_LARS_STEPS, 0, 1, 0, 0,
-                          LARS_GRAM, d - 1, 0]
-    return _Solver(spare, e, v, ws, program.put_list(tols), program.put_ints(opt), info)
+    # after the sweeps, the inner bound, the mode and the sweeps before (glasso_body.mojo GLASSO_OPT_LARS): lars_fit's ip
+    # (x_linear/lars.mojo): max_iter, no intercept, the Lasso modification, not positive, no path kept, the Gram given,
+    # its sample count (scikit-learn's row.size)
+    var opt: List[Int] = [min(sweeps, _INT32_MOST), min(max(20, asked), _INT32_MOST), 1 if options.lars else 0,
+                          min(before, _INT32_MOST), GLASSO_LARS_STEPS, 0, 1, 0, 0, LARS_GRAM, d - 1, 0]
+    return _Solver(spare, e, v, ws, program.put_list(tols), program.put_ints(opt), info, options.eps)
+
+
+def _solve_stage(mut program: ClsProgram, w: _Solver, batch: Int, d: Int, s: Int, stride: Int, test: Int,
+                 alpha: Float64, c: Int, pr: Int, keep: Int, costs: Int, score: Int):
+    """The sweeps of `batch` problems from the covariances c and precisions pr, in place."""
+    var penalty: List[Float64] = [alpha, alpha / Float64(d - 1), 0.0, w.eps]  # the last three: lars_fit's fp
+    var solve: List[Int] = [s, stride, test, keep, c, pr, w.ws, d, program.put_list(penalty), w.tols, w.opt, costs,
+                            w.info, score]
+    program.stage(COV_OP_GLASSO, batch, solve)
 
 
 def _solve_stages(mut program: ClsProgram, w: _Solver, batch: Int, d: Int, s: Int, stride: Int, test: Int, start: Int,
@@ -136,10 +157,7 @@ def _solve_stages(mut program: ClsProgram, w: _Solver, batch: Int, d: Int, s: In
     program.stage(CLS_OP_EIGH, batch, eigh)
     var inverse: List[Int] = [w.e, w.v, d, 0, pr]
     program.stage(CLS_OP_SYM_FN, batch * dd, inverse)
-    var penalty: List[Float64] = [alpha, alpha / Float64(d - 1)]
-    var solve: List[Int] = [s, stride, test, keep, c, pr, w.ws, d, program.put_list(penalty), w.tols, w.opt, costs,
-                            w.info, score]
-    program.stage(COV_OP_GLASSO, batch, solve)
+    _solve_stage(program, w, batch, d, s, stride, test, alpha, c, pr, keep, costs, score)
 
 
 def _copy_stage(mut program: ClsProgram, src: Int, d: Int, one: Int, dst: Int):
@@ -161,11 +179,72 @@ def _refuse_status(status: Int) raises:
                     + "is too ill-conditioned for this solver")
 
 
-def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomputed: Bool, assume_centered: Bool,
-                       alpha: Float64, options: GlassoOptions, scope: Int, mut kept: Int) raises -> CovGlassoFitted:
-    """One fit over the caller's words (`x`: n x d float32 rows, or the d x d covariance with `precomputed`). THE PIN
-    RULE (core/member_abi.mojo): `kept` is written by the run."""
+def _eigenvalues_stages(mut program: ClsProgram, pr: Int, d: Int, one: Int) -> Int:
+    """The eigenvalues (d words) of the precision at pr, from a copy (the eigendecomposition destroys its input)."""
+    var copy = program.alloc(d * d)
+    _copy_stage(program, pr, d, one, copy)
+    var e = program.alloc(d)
+    var vectors = program.alloc(d * d)
+    var words: List[Int] = [copy, d, 0, e, vectors]
+    program.stage(CLS_OP_EIGH, 1, words)
+    return e
+
+
+def _go_on_run(plan: ClsRunPlan, empirical: List[Float32], d: Int, alpha: Float64, options: GlassoOptions, sweeps: Int,
+               mut fitted: CovGlassoFitted) raises:
+    """The sweeps of a fit past its first program's `sweeps`: programs of at most `sweeps` more, each from the
+    covariance_ and precision_ the last one reached, until the gap passes tol or max_iter is spent. The words are those
+    of one long run: a sweep reads nothing of the one before but those two matrices."""
     var dd = d * d
+    var ran = sweeps
+    while not fitted.passed and ran < options.max_iter:  # driver-loop: over the programs of one long fit
+        var now = min(sweeps, options.max_iter - ran)
+        var program = ClsProgram(False)
+        var s = cls_buffer(program, dd)
+        var c_in = cls_buffer(program, dd)
+        var pr_in = cls_buffer(program, dd)
+        var one = cls_scalar(program, 1.0)
+        var c = program.alloc(dd)
+        var pr = program.alloc(dd)
+        var costs = program.alloc(2 * now)
+        _copy_stage(program, c_in, d, one, c)
+        _copy_stage(program, pr_in, d, one, pr)
+        var w = _solver(program, 1, d, options, options.max_iter, now, ran)
+        _solve_stage(program, w, 1, d, s, dd, CLS_NONE, alpha, c, pr, CLS_NONE, costs, CLS_NONE)
+        var e = _eigenvalues_stages(program, pr, d, one)
+        var sources = List[ClsBorrowed](capacity=3)
+        sources.append(ClsBorrowed(Int(empirical.unsafe_ptr()), dd, 0, 0, 0, 0))
+        sources.append(ClsBorrowed(Int(fitted.covariance.unsafe_ptr()), dd, 0, 0, 0, 0))
+        sources.append(ClsBorrowed(Int(fitted.precision.unsafe_ptr()), dd, 0, 0, 0, 0))
+        var kept = 0
+        var done = cls_borrowed_run(plan, program, sources, -1, kept)
+        _ = len(empirical)  # the run read the three matrices through `sources`
+        _ = len(fitted.covariance)
+        _ = len(fitted.precision)
+        var words = done.arena.f32(w.info)
+        _refuse_status(Int(words[1]))
+        var swept = Int(words[0])
+        fitted.n_iter = ran + swept
+        fitted.gap = Float64(words[2])
+        fitted.passed = words[3] != 0
+        var told = done.arena.f32(costs)
+        for i in range(2 * swept):  # small-loop(two words a sweep: costs_ grows)
+            fitted.costs.append(told[i])
+        fitted.covariance = cov_copy_out(done.arena.f32(c), dd)
+        fitted.precision = cov_copy_out(done.arena.f32(pr), dd)
+        fitted.eigenvalues = cov_copy_out(done.arena.f32(e), d)
+        _ = done^  # the copies read its arena
+        ran += now
+
+
+def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomputed: Bool, assume_centered: Bool,
+                       alpha: Float64, options: GlassoOptions, scope: Int, mut kept: Int,
+                       sweeps: Int = GLASSO_SWEEPS) raises -> CovGlassoFitted:
+    """One fit over the caller's words (`x`: n x d float32 rows, or the d x d covariance with `precomputed`). THE PIN
+    RULE (core/member_abi.mojo): `kept` is written by the run. `sweeps`: the most one program runs."""
+    var dd = d * d
+    var first = min(options.max_iter, sweeps)
+    var goes_on = alpha != 0.0 and options.max_iter > first
     var program = ClsProgram(False)
     var s: Int
     var location = CLS_NONE
@@ -177,7 +256,12 @@ def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomp
         location = o.location
     var one = cls_scalar(program, 1.0)
     var pr = program.alloc(dd)
-    var c = s
+    # the empirical covariance as the run answers it: an input record (the caller's matrix) may stay on the device
+    var emp = s
+    if precomputed and (alpha == 0.0 or goes_on):
+        emp = program.alloc(dd)
+        _copy_stage(program, s, d, one, emp)
+    var c = emp
     var costs = CLS_NONE
     var info = CLS_NONE
     var part = CLS_NONE
@@ -205,16 +289,11 @@ def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomp
         program.stage(COV_OP_LOGLIK, 1, value)
     else:
         c = program.alloc(dd)
-        costs = program.alloc(2 * options.max_iter)
-        var w = _solver(program, 1, d, options, options.max_iter)
+        costs = program.alloc(2 * first)
+        var w = _solver(program, 1, d, options, options.max_iter, first, 0)
         info = w.info
         _solve_stages(program, w, 1, d, s, dd, CLS_NONE, s, dd, alpha, c, pr, CLS_NONE, costs, CLS_NONE)
-    var copy = program.alloc(dd)
-    _copy_stage(program, pr, d, one, copy)
-    var e = program.alloc(d)
-    var vectors = program.alloc(dd)
-    var last: List[Int] = [copy, d, 0, e, vectors]
-    program.stage(CLS_OP_EIGH, 1, last)
+    var e = _eigenvalues_stages(program, pr, d, one)
     var zeros = List[Float32](length=0 if precomputed else n, fill=Float32(0))
     var sources = List[ClsBorrowed](capacity=2)
     sources.append(x)
@@ -242,7 +321,7 @@ def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomp
         fitted.n_iter = Int(words[0])
         fitted.gap = Float64(words[2])
         fitted.passed = words[3] != 0
-        fitted.costs = cov_copy_out(done.arena.f32(costs), 2 * min(fitted.n_iter, options.max_iter))
+        fitted.costs = cov_copy_out(done.arena.f32(costs), 2 * min(fitted.n_iter, first))
     if location == CLS_NONE:
         fitted.location = List[Float32](length=d, fill=Float32(0))
     else:
@@ -250,6 +329,9 @@ def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomp
     fitted.covariance = cov_copy_out(done.arena.f32(c), dd)
     fitted.precision = cov_copy_out(done.arena.f32(pr), dd)
     fitted.eigenvalues = cov_copy_out(done.arena.f32(e), d)
+    if goes_on and not fitted.passed:
+        var empirical = cov_copy_out(done.arena.f32(emp), dd)
+        _go_on_run(plan, empirical, d, alpha, options, sweeps, fitted)
     _ = done^  # the copies read its arena: named after them (freed at the last named use)
     return fitted^
 
@@ -257,41 +339,66 @@ def cov_glasso_fit_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, precomp
 # ---------------------------------------------------------------- the splits
 
 
-def cov_glasso_kfold(n: Int, folds: Int) -> List[Float32]:
-    """The row codes (folds x n) of KFold's contiguous folds: fold s holds n // folds rows, the first n % folds folds
-    one row more."""
-    var codes = List[Float32](length=folds * n, fill=GLASSO_TRAIN)
+struct GlassoSplits(Movable):
+    """The cross-validation's splits: `codes`, folds x n row codes; and for a split that names a row more than once (on
+    one side or on both), which one code a row cannot say, `taken[s]`: its training rows then its held-out ones,
+    `train[s]` of them training (empty and 0 for every other split)."""
+    var folds: Int
+    var codes: List[Float32]
+    var taken: List[List[Int]]
+    var train: List[Int]
+
+    def __init__(out self, folds: Int, n: Int, fill: Float32):
+        self.folds = folds
+        self.codes = List[Float32](length=folds * n, fill=fill)
+        self.taken = List[List[Int]](capacity=folds)
+        self.train = List[Int](length=folds, fill=0)
+        for _ in range(folds):  # driver-loop: over the splits (model structure)
+            self.taken.append(List[Int]())
+
+
+def cov_glasso_kfold(n: Int, folds: Int) -> GlassoSplits:
+    """KFold's contiguous folds: fold s holds n // folds rows, the first n % folds folds one row more."""
+    var splits = GlassoSplits(folds, n, GLASSO_TRAIN)
     var q = n // folds
     var r = n % folds
     for s in range(folds):  # driver-loop: over the splits (model structure)
         var lo = s * q + min(s, r)
         for i in range(lo, lo + q + (1 if s < r else 0)):  # the fold's rows (plan words)
-            codes[s * n + i] = GLASSO_TEST
-    return codes^
+            splits.codes[s * n + i] = GLASSO_TEST
+    return splits^
 
 
-def cov_glasso_given(n: Int, at: MutPointer[Int64, MutUntrackedOrigin], folds: Int) raises -> List[Float32]:
-    """The row codes of a splitter's splits: `at` holds four int64 words a split (train address, train count, test
-    address, test count: core/member_abi.mojo MEMBER_SPLITS_GIVEN). A split with an empty side, a row outside X or a row
-    named twice is refused: a covariance here counts each of its rows once."""
-    var codes = List[Float32](length=folds * n, fill=GLASSO_UNUSED)
+def cov_glasso_given(n: Int, d: Int, at: MutPointer[Int64, MutUntrackedOrigin], folds: Int) raises -> GlassoSplits:
+    """A splitter's splits, or the caller's index lists: `at` holds four int64 words a split (train address, train
+    count, test address, test count: core/member_abi.mojo MEMBER_SPLITS_GIVEN). The rows are taken as they are named,
+    repeats included, as scikit-learn's X[train] takes them; an empty side is refused in the words of its covariance."""
+    var splits = GlassoSplits(folds, n, GLASSO_UNUSED)
     for s in range(folds):  # driver-loop: over the splits (model structure)
+        var repeated = False
         for side in range(2):  # the training side, then the held-out one
             var count = Int(at[4 * s + 2 * side + 1])
             if count < 1:
-                raise Error("ValueError: GraphicalLassoCV: split " + String(s) + " of cv has no "
-                            + (String("training") if side == 0 else String("test")) + " rows")
+                raise Error("ValueError: Found array with 0 sample(s) (shape=(0, " + String(d) + ")) while a minimum of "
+                            + "1 is required.")
             var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(at[4 * s + 2 * side]))
             for i in range(count):  # the split's index list (plan words)
                 var row = Int(rows[i])
                 if row < 0 or row >= n:
                     raise Error("IndexError: index " + String(row) + " is out of bounds for axis 0 with size "
                                 + String(n))
-                if codes[s * n + row] != GLASSO_UNUSED:
-                    raise Error("NotImplementedError: mojolearn GraphicalLassoCV: split " + String(s) + " of cv names "
-                                + "row " + String(row) + " twice; give splits whose rows are distinct")
-                codes[s * n + row] = GLASSO_TRAIN if side == 0 else GLASSO_TEST
-    return codes^
+                if splits.codes[s * n + row] != GLASSO_UNUSED:
+                    repeated = True
+                splits.codes[s * n + row] = GLASSO_TRAIN if side == 0 else GLASSO_TEST
+        if repeated:
+            splits.train[s] = Int(at[4 * s + 1])
+            var taken = List[Int](capacity=Int(at[4 * s + 1]) + Int(at[4 * s + 3]))
+            for side in range(2):  # the training side, then the held-out one
+                var rows = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(at[4 * s + 2 * side]))
+                for i in range(Int(at[4 * s + 2 * side + 1])):  # the split's index list (plan words)
+                    taken.append(Int(rows[i]))
+            splits.taken[s] = taken^
+    return splits^
 
 
 # ---------------------------------------------------------------- GraphicalLassoCV.fit
@@ -314,9 +421,10 @@ struct _Prepared(Movable):
         self.scores = List[Float32]()
 
 
-def _prepare(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, assume_centered: Bool, codes: List[Float32],
-             folds: Int, scope: Int, mut kept: Int) raises -> _Prepared:
+def _prepare(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, assume_centered: Bool, splits: GlassoSplits, scope: Int,
+             mut kept: Int) raises -> _Prepared:
     var dd = d * d
+    var folds = splits.folds
     var program = ClsProgram(False)
     var o = cov_fit_program(program, n, d, COV_KIND_EMPIRICAL, assume_centered, 0.0, False)
     var xo = 0  # `cov_fit_program`'s first record: X
@@ -341,14 +449,44 @@ def _prepare(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, assume_centered: 
     var part = program.alloc(folds * blocks)
     var ll = program.alloc(2 * folds)
     var mode = cov_mode()
-    # the partial sums of one split's statistics are read before the next split's are written: one split's words serve
-    # them all (the two builders below allocate nothing else)
+    # a split that names a row twice: its row list and its codes (op 138's words: x_prep/iterative.mojo `ii_gather_unit`)
+    var rows_at = List[Int](length=folds, fill=CLS_NONE)
+    var codes_at = List[Int](length=folds, fill=CLS_NONE)
+    var every = CLS_NONE
+    var columns = CLS_NONE
+    for s in range(folds):  # driver-loop: over the splits (model structure)
+        var count = len(splits.taken[s])
+        if count == 0:
+            continue
+        if every == CLS_NONE:
+            every = cls_scalar(program, _EVERY_ROW)
+            var names = List[Float64](capacity=d)
+            for j in range(d):  # small-loop(the columns' numbers, once per fit)
+                names.append(Float64(j))
+            columns = program.put_list(names)
+        rows_at[s] = program.put_ints(splits.taken[s])
+        var sides = List[Float64](length=count, fill=Float64(GLASSO_TEST))
+        for i in range(splits.train[s]):  # the split's training rows (plan words)
+            sides[i] = Float64(GLASSO_TRAIN)
+        codes_at[s] = program.put_list(sides)
+    # the gathered rows and the partial sums of one split's statistics are read before the next split's are written: one
+    # split's words serve them all (the two builders below allocate nothing else)
     var mark = program.size
     var size = mark
     for s in range(folds):  # driver-loop: over the splits (model structure)
         program.size = mark
-        cls_da_stats(program, mode, xo, n, d, co + s * n, 2, cnt + 2 * s, mean + 2 * s * d, CLS_NONE, CLS_NONE, -2)
-        cls_qda_cov(program, mode, xo, n, d, co + s * n, 2, mean + 2 * s * d, cnt + 2 * s, cov + 2 * s * dd)
+        var from_rows = xo
+        var count = n
+        var code = co + s * n
+        if rows_at[s] != CLS_NONE:
+            count = len(splits.taken[s])
+            from_rows = program.alloc(count * d)
+            code = codes_at[s]
+            var gather: List[Int] = [xo, d, rows_at[s], every, columns, d, from_rows]
+            program.stage(_OP_GATHER_ROWS, count * d, gather)
+        cls_da_stats(program, mode, from_rows, count, d, code, 2, cnt + 2 * s, mean + 2 * s * d, CLS_NONE, CLS_NONE,
+                     -2)
+        cls_qda_cov(program, mode, from_rows, count, d, code, 2, mean + 2 * s * d, cnt + 2 * s, cov + 2 * s * dd)
         size = max(size, program.size)
         _copy_stage(program, cov + 2 * s * dd, d, one, copy + s * dd)
     program.size = size
@@ -373,10 +511,10 @@ def _prepare(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, assume_centered: 
     var sources = List[ClsBorrowed](capacity=3)
     sources.append(x)
     sources.append(ClsBorrowed(Int(zeros.unsafe_ptr()), n, 0, 0, 0, 0))
-    sources.append(ClsBorrowed(Int(codes.unsafe_ptr()), folds * n, 0, 0, 0, 0))
+    sources.append(ClsBorrowed(Int(splits.codes.unsafe_ptr()), folds * n, 0, 0, 0, 0))
     var done = cls_borrowed_run(plan, program, sources, scope, kept)
     _ = len(zeros)  # the run read it, and the codes, through `sources`
-    _ = len(codes)
+    _ = len(splits.codes)
     var found = _Prepared()
     found.location = cov_copy_out(done.arena.f32(o.location), d)
     found.covariance = cov_copy_out(done.arena.f32(o.covariance), dd)
@@ -400,7 +538,7 @@ def _path_run(plan: ClsRunPlan, splits: List[Float32], folds: Int, d: Int, alpha
     var pr = program.alloc(folds * dd)
     var keep = program.alloc(folds * dd)
     var scores = program.alloc(len(alphas) * folds)
-    var w = _solver(program, folds, d, options, max_iter)
+    var w = _solver(program, folds, d, options, max_iter, max_iter, 0)
     for a in range(len(alphas)):  # driver-loop: over the path's alphas (model structure)
         _solve_stages(program, w, folds, d, cov, 2 * dd, cov + dd, cov if a == 0 else c, 2 * dd if a == 0 else dd,
                       alphas[a], c, pr, keep, CLS_NONE, scores + a * folds)
@@ -452,12 +590,14 @@ struct CovGlassoSearch(Movable):
         self.table = List[Float64]()
 
 
-def cov_glasso_cv_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, assume_centered: Bool, codes: List[Float32],
-                      folds: Int, given: List[Float64], n_alphas: Int, n_refinements: Int, options: GlassoOptions,
-                      scope: Int, mut kept: Int, mut search: CovGlassoSearch) raises -> CovGlassoFitted:
+def cov_glasso_cv_run(plan: ClsRunPlan, x: ClsBorrowed, n: Int, d: Int, assume_centered: Bool, splits: GlassoSplits,
+                      given: List[Float64], n_alphas: Int, n_refinements: Int, options: GlassoOptions, scope: Int,
+                      mut kept: Int, mut search: CovGlassoSearch) raises -> CovGlassoFitted:
     """`given`: the caller's alphas (empty: a grid of n_alphas between 0.01 and 1 times the largest off-diagonal
-    covariance, refined n_refinements times around its best point)."""
-    var prepared = _prepare(plan, x, n, d, assume_centered, codes, folds, scope, kept)
+    covariance, refined n_refinements times around its best point). Reads of the device: one for the splits'
+    covariances, one a refinement (every alpha's and split's score), one for the fit."""
+    var folds = splits.folds
+    var prepared = _prepare(plan, x, n, d, assume_centered, splits, scope, kept)
     var alphas: List[Float64]
     var rounds = n_refinements
     if len(given) > 0:

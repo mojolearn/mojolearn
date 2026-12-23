@@ -2280,7 +2280,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     elif ((plan.family == MEMBER_FAMILY_XLINEAR or plan.family == MEMBER_FAMILY_LINEAR_EXT
             or plan.family == MEMBER_FAMILY_COVARIANCE) and named >= 0
             and operation == MEMBER_OP_FIT and (len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0)):
-        # lane w734: GraphicalLassoCV's splits (covariance/covariance_member.mojo `_glasso_codes`), of X alone
+        # lane w734: GraphicalLassoCV's splits (covariance/covariance_member.mojo `_glasso_splits`), of X alone
         # lane w550-a4: the LinearExt CV classes (OrthogonalMatchingPursuitCV, MultiTaskElasticNetCV,
         # MultiTaskLassoCV) take their splitter's splits the same way (x_linear/linext_member.mojo `_folds_of`)
         # lane doors-meta P4: RidgeCV / LassoCV / ElasticNetCV / LogisticRegressionCV given a splitter (its spec copied

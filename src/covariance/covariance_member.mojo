@@ -92,7 +92,7 @@ from core.member_notice_code_glasso import MEMBER_NOTICE_GLASSO_CUT
 from covariance.words import COV_KIND_GLASSO, COV_KIND_GLASSO_CV, COV_MEMBER_KINDS
 from covariance.glasso_run import (
     CovGlassoFitted, CovGlassoSearch, GlassoOptions, cov_glasso_fit_run, cov_glasso_cv_run, cov_glasso_kfold,
-    cov_glasso_given, GLASSO_MAX_SWEEPS,
+    cov_glasso_given, GlassoSplits,
 )
 
 comptime COV_PARAM_WORDS = 5
@@ -226,19 +226,19 @@ def _not_fitted(estimator: String) raises:
                 + "arguments before using this estimator.")
 
 
-def _glasso_codes(call: _Call, splits: MemberMatrix, word: Float64, n: Int, mut folds: Int) raises -> List[Float32]:
-    """GraphicalLassoCV's splits as row codes (covariance/glasso_run.mojo): `splits`, the rows a splitter or explicit
-    folds came as (MEMBER_SPLITS_GIVEN), else KFold's contiguous folds of the cv word (None: 5), refused as
-    scikit-learn's KFold refuses them. Once per fit."""
+def _glasso_splits(call: _Call, splits: MemberMatrix, word: Float64, n: Int, d: Int) raises -> GlassoSplits:
+    """GraphicalLassoCV's splits (covariance/glasso_run.mojo): `splits`, the rows a splitter or explicit folds came as
+    (MEMBER_SPLITS_GIVEN), else KFold's contiguous folds of the cv word (None: 5), refused as scikit-learn's KFold
+    refuses them. Once per fit."""
     if (call[].flags & MEMBER_SPLITS_GIVEN) != 0:
         if splits.dtype != MEMBER_I64 or splits.cols != 4 or splits.rows == 0:
             raise Error("member ABI: MEMBER_SPLITS_GIVEN needs int64 split rows of four words")
-        folds = splits.rows
-        return cov_glasso_given(n, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=splits.data), folds)
+        return cov_glasso_given(n, d, MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=splits.data),
+                                splits.rows)
     if word < 0.0:
         raise Error("TypeError: mojolearn GraphicalLassoCV: a cv splitter reaches the fit as its splits; this call gave "
                     + "none (construct the estimator with the splitter through the library)")
-    folds = Int(word)
+    var folds = Int(word)
     if folds < 2:
         raise Error("ValueError: k-fold cross-validation requires at least one train/test split by setting n_splits=2 "
                     + "or more, got n_splits=" + String(folds) + ".")
@@ -248,18 +248,9 @@ def _glasso_codes(call: _Call, splits: MemberMatrix, word: Float64, n: Int, mut 
     return cov_glasso_kfold(n, folds)
 
 
-def _glasso_refusals(slot: _Slot, cv: Bool, estimator: String) raises:
-    """The refusals no single parameter's schema row can state, at the fit, where scikit-learn makes its own."""
-    var p = slot[].words.unsafe_ptr()
-    if p[6] > Float64(GLASSO_MAX_SWEEPS):
-        raise Error("NotImplementedError: mojolearn " + estimator + ": max_iter is at most "
-                    + String(GLASSO_MAX_SWEEPS) + " (costs_ keeps every sweep's objective), got " + String(Int(p[6])))
-    if p[3] != 0.0 and p[7] >= 1e-7:
-        # scikit-learn's LARS raises a pivot below eps to eps, and drops a feature whose pivot is below 1e-7: an eps
-        # under that bound changes no answer, one above it lets degenerate features in
-        raise Error("NotImplementedError: mojolearn " + estimator + ": mode='lars' takes eps below 1e-7, the pivot "
-                    + "under which it leaves a feature out; use mode='cd' for a larger eps, got " + String(p[7]))
-    if cv and p[11] != 0.0:
+def _glasso_alphas_checked(slot: _Slot) raises:
+    """GraphicalLassoCV's given alphas, refused at the fit, where scikit-learn checks them one by one."""
+    if slot[].words[11] != 0.0:
         if len(slot[].alphas) < 1:
             raise Error("ValueError: GraphicalLassoCV: alphas must hold at least one value")
         for a in range(len(slot[].alphas)):  # small-loop(the caller's alphas)
@@ -272,7 +263,8 @@ def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
     splits of the cross-validation come in `call.column_index`: set aside while X is read, then put back."""
     var given = call[].column_index
     var cv = kind == COV_KIND_GLASSO_CV
-    _glasso_refusals(slot, cv, estimator)
+    if cv:
+        _glasso_alphas_checked(slot)
     var splits_given = cv and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
     if splits_given:
         call[].column_index = MemberMatrix()
@@ -293,10 +285,9 @@ def _fit_glasso(slot: _Slot, call: _Call, kind: Int, estimator: String) raises:
         var options = GlassoOptions(p[4], p[5], p[7], Int(p[6]), p[3] != 0.0)
         # THE PIN RULE (core/member_abi.mojo `MemberCall.pin`): the run writes `call.pin_kept`.
         if cv:
-            var folds = 0
-            var codes = _glasso_codes(call, given, p[9], rows.n, folds)
+            var splits = _glasso_splits(call, given, p[9], rows.n, d)
             fitted = cov_glasso_cv_run(_run_plan(call), _x_source(call, rows), rows.n, d, slot[].assume_centered(),
-                                       codes, folds, slot[].alphas, Int(p[10]), Int(p[8]), options, call[].scope,
+                                       splits, slot[].alphas, Int(p[10]), Int(p[8]), options, call[].scope,
                                        call[].pin_kept, search)
         else:
             var precomputed = p[9] != 0.0
