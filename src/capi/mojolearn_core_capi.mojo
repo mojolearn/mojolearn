@@ -124,7 +124,7 @@ from core.core_verify import (
 from core.member_used import member_used
 from core.archive_member_entry import archive_model_format, archive_model_save_into, archive_model_load
 from core.member_host_door import (
-    member_host_clone, member_host_fit_outputs_sized, member_host_attribute_state, member_host_fit_result,
+    member_host_clone, member_host_fit_on_twin, member_host_fit_outputs_sized, member_host_attribute_state, member_host_fit_result,
 )
 # ABI 11 (lane W2-CAPI; decision (r): the construction, set_params and get_param logic is the core's,
 # core/member_host_params.mojo, lane W2-CORE; this file keeps the C decoding and the pointer writes)
@@ -3636,10 +3636,11 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                     call.classes = _classes_word(classes_given, classes_word)  # lane thin4-core: routed by the core; lane core12
                 _feature_names_before_fit(entry, feature_names, names_mode)  # lane w28-compose (one compare)
                 var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
-                _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
                     noticed = True
-                _feature_names_after_fit(entry, feature_names, names_mode)
+                if not member_host_fit_on_twin(entry[].plan, query):  # (lane w707a) a twin's fit is not this state's
+                    _keep_label_source(entry, strided)  # lane doors-data D1: two compares
+                    _feature_names_after_fit(entry, feature_names, names_mode)
         elif admit or makes_state:
             # interface version 13 (lane wire-core): an admit method (its outputs written by the member into the dst
             # block and the RESULT list) or a method that makes a state (minted below): never sized by the core

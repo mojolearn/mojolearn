@@ -198,7 +198,7 @@ from core.member_abi import (
     MEMBER_CAN_IMPORT, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_CAN_IMPORTANCES, MEMBER_CAN_NOTICES,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FEATURE_IMPORTANCES, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_NOTICES, member_unsupported, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
-    MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal, MEMBER_PROBA_F32_EXACT,
+    MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM, MEMBER_CAN_TRANSFORM, MEMBER_NONE, member_score_lengths_refusal, MEMBER_PROBA_F32_EXACT,
 )
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import (
@@ -250,6 +250,7 @@ comptime _ET_P_MAX_SAMPLES = 18
 # FM_WORD_SLOTS (12): ensemble/forest_member_flags.mojo (lane untangle3, moved unchanged), imported back
 from ensemble.forest_member_flags import FM_WORD_SLOTS, fm_saved_words
 from ensemble.forest_member_flags import FM_BLOCK_IMP_ACC  # (audit w665a) the importance accumulator's block
+from std.math import inf
 from checks.numerics import ftz, identical_mul64, identical_log64, identical_log2_64
 from ensemble.monotonic_cst import mono_child_bounds, mono_clip, mono_highest, mono_lowest, mono_middle  # (lane w707a)
 from ensemble.forest_export_binding_impl import FOREST_NODE_MOMENTS, forest_moment_words
@@ -385,6 +386,13 @@ comptime FM_BLOCK_N_OUTPUTS = MEMBER_BLOCK_FAMILY + 32
 #: scikit-learn resolves them (all, int(sqrt(n)), int(log2(n)), the count, int(fraction * n), each at least 1), by name
 #: only; refused for the ExtraTrees layout (a splitter='random' tree keeps its inner estimator's setting).
 comptime FM_BLOCK_MAX_FEATURES = MEMBER_BLOCK_FAMILY + 33
+#: (lane w707a) `cost_complexity_pruning_path` of the decision trees: a FIT with fit_output FM_FIT_CCP_PATH (a RESULT
+#: method, core/schema/tree.json), which the core runs on an unfitted twin (core/member_host_door.mojo
+#: `member_host_fit_on_twin`), leaves the tree's pruning path in two float64 blocks, by name only: the effective alphas
+#: and the summed leaf impurities, one word a step (`_ccp_path`)
+comptime FM_FIT_CCP_PATH = MEMBER_OP_SCORE_SAMPLES
+comptime FM_BLOCK_CCP_ALPHAS = MEMBER_BLOCK_FAMILY + 37  # (34 to 36 are ensemble/forest_member_flags.mojo's 98 to 100)
+comptime FM_BLOCK_CCP_IMPURITIES = MEMBER_BLOCK_FAMILY + 38
 #: `estimators_` of the forests and RandomTreesEmbedding (lane w520-s4; the schemas' state-list attribute, core/member_host_door.mojo
 #: `member_host_attribute_state`): tree u's blocks at FM_BLOCK_ESTIMATORS + u * FM_ESTIMATOR_STEP + j, by name only:
 #: j 0 its spec words [the decision tree's member kind (0 classifier, 1 regressor), then `fm_saved_words` of this
@@ -470,6 +478,9 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
     #: float64 words and the one score word; empty: none
     var oob_out: List[Float64]
     var oob_score: List[Float64]
+    #: (lane w707a) the last pruning path (FM_BLOCK_CCP_ALPHAS / _IMPURITIES); empty: none asked
+    var ccp_alphas: List[Float64]
+    var ccp_impurities: List[Float64]
     var oob_rows: Int
     var oob_cols: Int
     #: FIT NOTICES (core/member_notices.mojo): the RF layout's notice mask of
@@ -577,6 +588,8 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
         self.tree_imp = List[Float32]()
         self.oob_out = List[Float64]()
         self.oob_score = List[Float64]()
+        self.ccp_alphas = List[Float64]()
+        self.ccp_impurities = List[Float64]()
         self.oob_rows = 0
         self.oob_cols = 0
         self.notices = List[Float64]()
@@ -1736,7 +1749,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var cols = call[].x.cols
     if call[].column_index.rows > 0:
         raise Error("TypeError: a " + estimator + " member reads every column (no column index)")
-    if call[].fit_output != 0:
+    # (lane w707a) FM_FIT_CCP_PATH: a decision tree's fit asked for its pruning path (`_ccp_path`), one compare per fit
+    var asks_path = call[].fit_output == FM_FIT_CCP_PATH and estimator == "DecisionTree"
+    if call[].fit_output != 0 and not asks_path:
         member_unsupported(estimator, call[].fit_output)
     # THE IMPORTANCES: the NEW word FM_WORD_IMPORTANCES asks them for every fit of the state. (Lane w520-s4: option
     # word FM_OPTION_IMPORTANCES, the fit keyword `feature_importances=True`, is gone with that keyword: the random
@@ -1827,14 +1842,15 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if has_options:
         mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols)
     var poisson_prune = False
-    if ccp_alpha > 0.0:
+    if ccp_alpha > 0.0 or asks_path:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
         # moments (`_ccp_prune_tree`; over several outputs their mean, lane w702a), for a regressor the squared
         # error's sums, or (lane w707a) the poisson deviance's from the pass after the fit (`_poisson_moments`)
         var crit = _fitted_criterion(slot)
         poisson_prune = not slot[].classifier and crit == FM_CRIT_POISSON
         if not slot[].classifier and crit != 2 and not poisson_prune:
-            raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served with "
+            raise Error("NotImplementedError: " + _public_name(slot, estimator) + (String(": cost_complexity_pruning_path")
+                if asks_path else String(": ccp_alpha > 0")) + " is served with "
                 + "criterion='squared_error' and 'poisson' (the fit keeps no per-node sums for this criterion's "
                 + "impurity)")
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
@@ -2152,6 +2168,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         _poisson_moments(slot, call, estimator, late, rows, cols, targets, fit.tree_start + kept_trees)
     if len(mono_words) > 0:
         _mono_finish(slot, mono_words, estimator)  # (lane w707a) a constrained fit's node values (`_mono_finish_tree`)
+    if asks_path:
+        if targets > 1 or slot[].mo.multi():
+            _ccp_path[True](slot, estimator)
+        else:
+            _ccp_path[False](slot, estimator)
     # (lane w643b) THE PRUNING, before anything reads the trees (ExtraTrees' out-of-bag pass below included); a
     # pruned fit's importances are folded from the pruned trees' gains at their first read (`_lazy_importances`), as
     # scikit-learn's come from the pruned tree_, so a fit-time vector of the unpruned trees is dropped
@@ -2705,10 +2726,10 @@ def _node_impurity_targets(i: Int, nodes: Int, targets: Int, crit: Int, w: _F64P
     return total / Float64(targets)
 
 
-def _ccp_prune_tree[MULTI: Bool](
+def _ccp_prune_tree[MULTI: Bool, PATH: Bool = False](
         left: _I32P, moments: _F64P, leaves: _F32P, nodes: Int, k: Int, classifier: Bool, crit: Int,
         alpha: Float64, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P, r_node: _F64P, r_branch: _F64P,
-        parent: _I32P, n_leaves: _I64P, keep: _I32P, stride: Int) -> Int:
+        parent: _I32P, n_leaves: _I64P, keep: _I32P, stride: Int, path: Int = 0) -> Int:
     """scikit-learn's minimal cost-complexity pruning of one grown tree (sklearn/tree/_tree.pyx 1.9.1
     `_cost_complexity_prune` with `_AlphaPruner`): R(t) = weighted_n_node_samples[t] * impurity[t] /
     weighted_n_node_samples[root]; each branch's leaf count and summed leaf cost; then, while the root is a split,
@@ -2723,7 +2744,9 @@ def _ccp_prune_tree[MULTI: Bool](
     MULTI (lane w702a; a compile-time variant, so a fit on one output runs the statements it ran): a fit on several
     outputs, whose impurity is the mean of the outputs' as tree_'s is. A classifier's `k` words a node are its outputs'
     `stride` classes each (`_node_impurity_outputs`); a regressor's `k` is its targets, `sy` / `syy` k planes of
-    `nodes` words (`_fold_target_moments`, `_node_impurity_targets`) and `stride` unread."""
+    `nodes` words (`_fold_target_moments`, `_node_impurity_targets`) and `stride` unread.
+    PATH (lane w707a, a compile-time variant): the whole pruning path of the tree into `path` and its step count returned
+    (`ccp_collapse_links`' PATH), for cost_complexity_pruning_path (`_ccp_path`)."""
     if nodes < 1:
         return 0
     var by_target = False
@@ -2769,7 +2792,60 @@ def _ccp_prune_tree[MULTI: Bool](
             r = identical_mul64(w[i], imp) / total
         r_node[i] = r
     # (lane w707) the weakest-link loop, one body with the boosting classes' stage trees (ensemble/ccp_weakest_link.mojo)
-    return ccp_collapse_links(left, parent, r_node, r_branch, n_leaves, keep, nodes, alpha)
+    return ccp_collapse_links[PATH](left, parent, r_node, r_branch, n_leaves, keep, nodes, alpha, path)
+
+
+def _ccp_path[MULTI: Bool](slot: _SlotPtr, estimator: String) raises:
+    """THE PRUNING PATH of a decision tree (lane w707a): scikit-learn's `cost_complexity_pruning_path` (sklearn/tree/
+    _classes.py: a clone fitted with ccp_alpha=0.0, then _tree.pyx `ccp_pruning_path`): the effective alpha of every
+    pruning step and the tree's summed leaf cost after it, the grown tree first at alpha 0, into the slot's FM_BLOCK_CCP_
+    blocks. Called by a fit asked with FM_FIT_CCP_PATH (the core fits an unfitted twin, core/member_host_door.mojo
+    `_fit_result_on_twin`), over the one tree it grew; the node costs by the pruning's own body."""
+    var nodes = Int(slot[].offsets[1])
+    var classifier = slot[].classifier
+    var k = slot[].outputs if (classifier or MULTI) else 1
+    var planes = k if MULTI and not classifier else 1
+    var width = forest_moment_words(planes)
+    if nodes < 1 or len(slot[].moments) < nodes * width:
+        raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments to prune")
+    var w = List[Float64](length=nodes, fill=0.0)
+    var sy = List[Float64](length=nodes * planes, fill=0.0)
+    var syy = List[Float64](length=nodes * planes, fill=0.0)
+    var cw = List[Float64](length=nodes * k if classifier else 1, fill=0.0)
+    var r_node = List[Float64](length=nodes, fill=0.0)
+    var r_branch = List[Float64](length=nodes, fill=0.0)
+    var parent = List[Int32](length=nodes, fill=0)
+    var n_leaves = List[Int64](length=nodes, fill=0)
+    var keep = List[Int32](length=nodes, fill=0)
+    var path = List[Float64](length=2 * nodes, fill=0.0)
+    var steps = _ccp_prune_tree[MULTI, True](
+        _I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
+        _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())),
+        _F32P(unsafe_from_address=Int(slot[].leaves.unsafe_ptr())), nodes, k, classifier, _fitted_criterion(slot),
+        inf[DType.float64](), _F64P(unsafe_from_address=Int(w.unsafe_ptr())),
+        _F64P(unsafe_from_address=Int(sy.unsafe_ptr())), _F64P(unsafe_from_address=Int(syy.unsafe_ptr())),
+        _F64P(unsafe_from_address=Int(cw.unsafe_ptr())), _F64P(unsafe_from_address=Int(r_node.unsafe_ptr())),
+        _F64P(unsafe_from_address=Int(r_branch.unsafe_ptr())), _I32P(unsafe_from_address=Int(parent.unsafe_ptr())),
+        _I64P(unsafe_from_address=Int(n_leaves.unsafe_ptr())), _I32P(unsafe_from_address=Int(keep.unsafe_ptr())),
+        slot[].mo.stride if slot[].mo.multi() else 0, Int(path.unsafe_ptr()))
+    if steps < 1:
+        raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": cost_complexity_pruning_path needs "
+            + "each node's impurity, and " + (String("this fit's route exported no per-leaf label sums") if steps == -2
+            else String("a leaf's second moment overflowed the fit's 32-bit label scale")))
+    slot[].ccp_alphas = List[Float64](capacity=steps)
+    slot[].ccp_impurities = List[Float64](capacity=steps)
+    for s in range(steps):  # small-loop(the pruning steps: at most the tree's splits and one)
+        slot[].ccp_alphas.append(path[s])
+        slot[].ccp_impurities.append(path[nodes + s])
+    _ = len(w)  # read through their addresses above
+    _ = len(sy)
+    _ = len(syy)
+    _ = len(cw)
+    _ = len(r_node)
+    _ = len(r_branch)
+    _ = len(parent)
+    _ = len(n_leaves)
+    _ = len(keep)
 
 
 def _ccp_prune[MULTI: Bool](slot: _SlotPtr, alpha: Float64, estimator: String) raises -> Bool:
@@ -3749,6 +3825,12 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             n = slot[].mo.n_outputs if slot[].mo.multi() else 1
         slot[].n_outputs_word = [Float64(n)]
         call[].dst = MemberMatrix(Int(slot[].n_outputs_word.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif (block == FM_BLOCK_CCP_ALPHAS or block == FM_BLOCK_CCP_IMPURITIES) and (
+            call[].flags & MEMBER_BLOCK_BY_INDEX) == 0 and len(slot[].ccp_alphas) > 0:
+        # (lane w707a) the pruning path of a fit asked for it (`_ccp_path`), by name only (the RESULT's blocks)
+        var at = Int(slot[].ccp_alphas.unsafe_ptr()) if block == FM_BLOCK_CCP_ALPHAS else (
+            Int(slot[].ccp_impurities.unsafe_ptr()))
+        call[].dst = MemberMatrix(at, 1, len(slot[].ccp_alphas), MEMBER_F64)
     elif block == FM_BLOCK_MAX_FEATURES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
         # `max_features_` (lane w520-s4), by name only: NEW words 3 .. 5 (ensemble/forest_config_run.mojo
         # FOREST_FEATURES_*: 0 all, 1 sqrt, 2 log2, 3 a count, 4 a fraction) resolved as scikit-learn resolves them

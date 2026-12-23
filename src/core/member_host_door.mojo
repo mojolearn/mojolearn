@@ -108,6 +108,7 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 (core/host_finite_scan.mojo), the casts and the output writes are split over the host's cores inside.
 """
 from core.member_abi import MEMBER_SEEDS_LENT
+from core.member_abi import MEMBER_OP_SCORE_SAMPLES  # lane w707a: the pruning path's fit output
 from core.member_devices import member_devices_call  # lane w520-d2: the estimator's devices (a sized RESULT call)
 from core.member_state_entry import MemberStatePtr  # lane w520-d2a: the sized call's state entry (its devices)
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
@@ -2447,6 +2448,52 @@ def member_host_partial_fit(plan: MemberPlan, record: MemberSchemaRecord, mut ca
     _fit_steps(plan, record, call, fit_keys, fit_values, MEMBER_OP_PARTIAL_FIT, kept, given)
 
 
+def member_host_fit_on_twin(plan: MemberPlan, fit_output: Int) -> Bool:
+    """(lane w707a) Whether a RESULT fit runs on an unfitted TWIN and leaves the state as it was: the decision trees'
+    `cost_complexity_pruning_path` (core/schema/tree.json, fit_output SCORE_SAMPLES, which no fit of the family writes),
+    scikit-learn's `clone(self).set_params(ccp_alpha=0.0).fit(X, y, sample_weight)`. Two compares per RESULT fit."""
+    return plan.family == MEMBER_FAMILY_TREE and fit_output == MEMBER_OP_SCORE_SAMPLES
+
+
+def _fit_result_on_twin(record: MemberSchemaRecord, mut call: MemberCall, fit_keys: List[String],
+                        fit_values: List[SchemaValue], mut result: List[ResultArray]) raises:
+    """`member_host_fit_result` of a method `member_host_fit_on_twin` names: a new state of the record's own named
+    values but `ccp_alpha` (0.0, its default), fitted on the call's X, y and weights, its out_blocks copied into
+    `result`, then freed. Nothing of the caller's state or record changes. One NEW, one FIT and one FREE a call."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    for k in range(len(record.keys)):  # small-loop(the state's given named values, once per such call)
+        if record.keys[k] == "ccp_alpha":
+            continue
+        keys.append(record.keys[k])
+        values.append(record.values[k].copy())
+    var twin = member_host_new_named(record.index, keys, values)
+    if len(record.kept_arrays) > 0:
+        twin.record.keep_arrays_of(record)  # as `member_host_clone`: the twin reads the same owned words
+    var state = call.state
+    var route = call.route
+    call.state = twin.state
+    call.route = twin.plan.route
+    var kept = MemberFitKept()
+    try:
+        _fit_steps(twin.plan, twin.record, call, fit_keys, fit_values, MEMBER_OP_FIT, kept, List[SchemaValue]())
+        ref e = schema_estimator_ref(record.index)[]
+        for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per such call)
+            ref method = e.methods[i]
+            if (method.op == MEMBER_OP_FIT and method.fit_output == call.fit_output
+                    and method.output == SCHEMA_OUTPUT_RESULT):
+                _ = _result_exports(twin.plan, kept.labels, call.state, method, result, twin.record)
+                break
+    finally:
+        call.state = state
+        call.route = route
+        var free = MemberCall(twin.plan.route, twin.state)
+        try:
+            _ = member_call(twin.plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass  # best effort: the path (or its refusal) is the caller's
+
+
 def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCall,
                            fit_keys: List[String], fit_values: List[SchemaValue], mut kept: MemberFitKept,
                            mut result: List[ResultArray]) raises:
@@ -2460,6 +2507,9 @@ def member_host_fit_result(plan: MemberPlan, record: MemberSchemaRecord, mut cal
     if call.dst.given():
         raise Error("ValueError: mojolearn core C API: " + record.name + "'s fit output is a RESULT (its size is "
             + "known after the fit): pass no dst")
+    if member_host_fit_on_twin(plan, call.fit_output):
+        _fit_result_on_twin(record, call, fit_keys, fit_values, result)
+        return
     # (lane w520-s4a) RandomTreesEmbedding(sparse_output=True).fit_transform: the member appends the CSR result itself
     # (as its transform does), so the dense embedding block is left out; one family compare for every other fit
     var csr = (plan.family == MEMBER_FAMILY_EXTRA_TREES and call.fit_output == MEMBER_OP_TRANSFORM

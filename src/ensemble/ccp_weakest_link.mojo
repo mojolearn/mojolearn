@@ -14,14 +14,21 @@ comptime CcpI64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime CcpF64P = MutPointer[Float64, MutUntrackedOrigin]
 
 
-def ccp_collapse_links(left: CcpI32P, parent: CcpI32P, r_node: CcpF64P, r_branch: CcpF64P, n_leaves: CcpI64P,
-                       keep: CcpI32P, nodes: Int, alpha: Float64) -> Int:
+def ccp_collapse_links[PATH: Bool = False](left: CcpI32P, parent: CcpI32P, r_node: CcpF64P, r_branch: CcpF64P,
+                                           n_leaves: CcpI64P, keep: CcpI32P, nodes: Int, alpha: Float64,
+                                           path: Int = 0) -> Int:
     """Collapse the weakest links of one tree: each branch's leaf count and summed leaf cost from `r_node` (every
     node's own cost), leaves first; then, while the root is a split, the split of the smallest (R(t) - R(branch)) /
     (leaves - 1), the first in node order on a tie, becomes a leaf unless its effective alpha exceeds `alpha`, and its
     ancestors' counts and costs follow. The caller sets `parent` (-1 for the root) and `keep` (all 1); on return
     keep[i] is 1 for the nodes of the pruned tree and n_leaves[i] the leaves below a kept node. Returns the kept node
-    count. Each buffer holds `nodes` words (the largest index written is nodes - 1)."""
+    count. Each buffer holds `nodes` words (the largest index written is nodes - 1).
+    PATH (lane w707a, a compile-time variant: the pruning runs the statements it ran): the pruning path of
+    `cost_complexity_pruning_path` (_tree.pyx `ccp_pruning_path` with `_PathFinder`, which never stops: the caller gives
+    alpha = inf), recorded at the address `path`: step s's effective alpha at word s and the tree's summed leaf cost
+    after it at word nodes + s, step 0 the grown tree at alpha 0 (2 x nodes words: at most one step a split after it).
+    Returns the step count."""
+    var steps = 0
     for i in range(nodes - 1, -1, -1):  # small-loop(the tree's nodes, leaves first: each branch's leaves and cost)
         var l = Int(left[i])
         if l == -1:
@@ -30,6 +37,11 @@ def ccp_collapse_links(left: CcpI32P, parent: CcpI32P, r_node: CcpF64P, r_branch
         else:
             r_branch[i] = r_branch[l] + r_branch[l + 1]
             n_leaves[i] = n_leaves[l] + n_leaves[l + 1]
+    comptime if PATH:
+        var saved = CcpF64P(unsafe_from_address=path)
+        saved[0] = 0.0
+        saved[nodes] = r_branch[0]
+        steps = 1
     var largest = 1.7976931348623157e308  # numpy.finfo(float64).max, scikit-learn's start
     while Int(left[0]) != -1 and keep[Int(left[0])] != 0:  # small-loop(the pruning steps: at most the tree's splits)
         var effective = largest
@@ -57,6 +69,13 @@ def ccp_collapse_links(left: CcpI32P, parent: CcpI32P, r_node: CcpF64P, r_branch
             n_leaves[anc] -= n_pruned
             r_branch[anc] += r_diff
             anc = Int(parent[anc])
+        comptime if PATH:
+            var saved = CcpF64P(unsafe_from_address=path)
+            saved[steps] = effective
+            saved[nodes + steps] = r_branch[0]
+            steps += 1
+    comptime if PATH:
+        return steps
     var kept = 0
     for i in range(nodes):  # small-loop(the tree's nodes: the pruned tree's count)
         if keep[i] != 0:
