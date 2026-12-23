@@ -38,6 +38,8 @@ comptime RS_TAG_DISK: UInt64 = 0xD15C000000000001
 comptime DISK_CENTERS = 256
 comptime DISK_CANDIDATES = 16384
 comptime DISK_MAX_POINTS = 16777216
+#: the points a call's device buffer begins with room for, at most
+comptime DISK_ROOM = 65536.0
 #: passes of the rule between two reads
 comptime DISK_PASSES = 8
 #: the most dimensions and cells of a grid
@@ -72,6 +74,14 @@ struct DiskState(Copyable, Movable, Defaultable):
     def waiting(self) -> Int:
         """The points of the pool."""
         return len(self.pool) - self.gone
+
+    def back_to(mut self, points: Int, pool: Int, gone: Int, tried: UInt64):
+        """The state a call that failed began from: so many words of points and numbers in the pool (a call adds at their ends;
+        it writes among the pool's older numbers after its last refusal only)."""
+        self.points.resize(points, UInt64(0))
+        self.pool.resize(pool, Int32(0))
+        self.gone = gone
+        self.tried = tried
 
 
 struct DiskPlan(Copyable, Movable):
@@ -314,9 +324,11 @@ def _round_centers(state: DiskState, count: Int) -> List[Int32]:
     return centers^
 
 
-def _shared_out(counts: List[Int32], centers: List[Int32], have: Int, left: Float64, mut state: DiskState) -> List[Int32]:
+def _shared_out(counts: List[Int32], centers: List[Int32], have: Int, left: Float64, d: Int,
+                mut state: DiskState) raises -> List[Int32]:
     """Where each center's kept candidates go (its first place, how many), `left` at most in all. The centers leave the pool,
-    but for those with more than their places, which stay at its head; the new points join its end."""
+    but for those with more than their places, which stay at its head; the new points join its end. A sample past the cap is
+    refused before the state changes."""
     var count = len(centers)
     var places = List[Int32](capacity=2 * count)
     var back = List[Int32]()
@@ -330,6 +342,7 @@ def _shared_out(counts: List[Int32], centers: List[Int32], have: Int, left: Floa
         places.append(Int32(have + total))
         places.append(Int32(take))
         total += take
+    _enough(have + total, d)
     state.tried += UInt64(count)
     state.gone += count - len(back)
     for c in range(len(back)):  # driver-loop: over the round's centers, 256 at most
@@ -414,7 +427,7 @@ def disk_run_host(plan: DiskPlan, mut state: DiskState, want: Float64) raises:
                 unsettled += Int(counts[2 * c + 1])
             if unsettled == 0:
                 break
-        var places = _shared_out(counts, centers, have, left, state)
+        var places = _shared_out(counts, centers, have, left, d, state)
         var more = _added(places)
         state.points.resize((have + more) * d, UInt64(0))
         pp = DkU64P(unsafe_from_address=Int(state.points.unsafe_ptr()))
@@ -423,7 +436,6 @@ def disk_run_host(plan: DiskPlan, mut state: DiskState, want: Float64) raises:
             disk_place_at(pp, gp, gridded, words, extents, d, per, tp, np, lp, c)
         have += more
         _ = len(tries) + len(now) + len(then) + len(centers) + len(places) + len(counts)  # read through their pointers
-        _enough(have, d)
     _ = len(grid) + len(plan.words) + len(plan.extents)  # read through their pointers
 
 
@@ -447,11 +459,12 @@ def disk_draw_kernel(points: DkU64P, grid: DkI32P, words: DkU64P, extents: DkI32
                  centers, tries, state, m)
 
 
-def disk_settle_kernel(tries: DkU64P, state: DkI32P, after: DkI32P, square: UInt64, d: Int32, count: Int32):
+def disk_settle_kernel(tries: DkU64P, states: DkI32P, before: Int32, after: Int32, square: UInt64, d: Int32, count: Int32):
+    """One pass from the states at `before` to those at `after` (one buffer: a launch takes no buffer twice)."""
     var m = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if m >= Int(count):
         return
-    after.unsafe_store(m, disk_settle_at(tries, state, square, Int(d), m))
+    states.unsafe_store(Int(after) + m, disk_settle_at(tries, states + Int(before), square, Int(d), m))
 
 
 def disk_count_kernel(state: DkI32P, counts: DkI32P, per: Int32, centers: Int32):
@@ -496,9 +509,8 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
     _begin(plan, state)
     var have = len(state.points) // d
     var per = plan.tries
-    var room = have + DISK_CENTERS * 4
-    if want < Float64(DISK_MAX_POINTS):
-        room = have + Int(want)
+    # (what is asked for, or what the box has cells for; past DISK_ROOM the buffer grows as the points come)
+    var room = have + Int(min(min(want, plan.room), Float64(DISK_ROOM))) + 1
     var points = ctx.enqueue_create_buffer[DType.uint64](room * d)
     var known = points.create_sub_buffer[DType.uint64](0, have * d)
     ctx.enqueue_copy(dst_buf=known, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
@@ -507,7 +519,8 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
     ctx.enqueue_copy(dst_buf=words, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](
         unsafe_from_address=Int(plan.words.unsafe_ptr())))
     var extents = ctx.enqueue_create_buffer[DType.int32](d)
-    _up_i32(ctx, extents, plan.extents)
+    _up_i32(ctx, extents, plan.extents)  # (waits: the sample's copy is done too)
+    _ = known^  # (a view of the first buffer, which a larger one may take the place of)
     var grid = ctx.enqueue_create_buffer[DType.int32](plan.cells)
     ctx.enqueue_memset(grid, Int32(0))
     if plan.gridded != 0:
@@ -526,23 +539,20 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
         var centers = _round_centers(state, plan.centers(state.waiting(), left))
         var count = len(centers) * per
         _up_i32(ctx, centers_up, centers)
-        var here = DkI32P(unsafe_from_address=Int(states.unsafe_ptr()))
-        var there = here + most
+        var here = 0  # where the candidates' states stand in their buffer: at 0 or at `most`
         ctx.enqueue_function[disk_draw_kernel](
             points.unsafe_ptr(), grid.unsafe_ptr(), words.unsafe_ptr(), extents.unsafe_ptr(), centers_up.unsafe_ptr(),
-            tries.unsafe_ptr(), here, Int64(have), Int32(plan.gridded), Int32(plan.span), Int32(d), Int32(per),
+            tries.unsafe_ptr(), states.unsafe_ptr(), Int64(have), Int32(plan.gridded), Int32(plan.span), Int32(d), Int32(per),
             Int32(plan.surface), plan.seed, state.tried, Int32(count),
             grid_dim=(_groups(count), 1, 1), block_dim=(DISK_TPB, 1, 1))
         while True:  # driver-loop: over the groups of passes, until every candidate is settled
             for _ in range(DISK_PASSES):  # driver-loop: over the passes between two reads
                 ctx.enqueue_function[disk_settle_kernel](
-                    tries.unsafe_ptr(), here, there, plan.words[2 * d + 1], Int32(d), Int32(count),
-                    grid_dim=(_groups(count), 1, 1), block_dim=(DISK_TPB, 1, 1))
-                var held = here
-                here = there
-                there = held
+                    tries.unsafe_ptr(), states.unsafe_ptr(), Int32(here), Int32(most - here), plan.words[2 * d + 1], Int32(d),
+                    Int32(count), grid_dim=(_groups(count), 1, 1), block_dim=(DISK_TPB, 1, 1))
+                here = most - here
             ctx.enqueue_function[disk_count_kernel](
-                here, counts_up.unsafe_ptr(), Int32(per), Int32(len(centers)),
+                states.unsafe_ptr() + here, counts_up.unsafe_ptr(), Int32(per), Int32(len(centers)),
                 grid_dim=(_groups(len(centers)), 1, 1), block_dim=(DISK_TPB, 1, 1))
             ctx.enqueue_copy(dst_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(counts.unsafe_ptr())),
                              src_buf=counts_up)
@@ -552,7 +562,7 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
                 unsettled += Int(counts[2 * c + 1])
             if unsettled == 0:
                 break
-        var places = _shared_out(counts, centers, have, left, state)
+        var places = _shared_out(counts, centers, have, left, d, state)
         var more = _added(places)
         if have + more > room:
             room = 2 * (have + more)
@@ -565,11 +575,10 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
             _ = wider^
         _up_i32(ctx, places_up, places)
         ctx.enqueue_function[disk_place_kernel](
-            points.unsafe_ptr(), grid.unsafe_ptr(), words.unsafe_ptr(), extents.unsafe_ptr(), tries.unsafe_ptr(), here,
-            places_up.unsafe_ptr(), Int32(plan.gridded), Int32(d), Int32(per), Int32(len(centers)),
+            points.unsafe_ptr(), grid.unsafe_ptr(), words.unsafe_ptr(), extents.unsafe_ptr(), tries.unsafe_ptr(),
+            states.unsafe_ptr() + here, places_up.unsafe_ptr(), Int32(plan.gridded), Int32(d), Int32(per), Int32(len(centers)),
             grid_dim=(_groups(len(centers)), 1, 1), block_dim=(DISK_TPB, 1, 1))
         have += more
-        _enough(have, d)
     var before = len(state.points)
     if have * d > before:
         state.points.resize(have * d, UInt64(0))
@@ -580,7 +589,6 @@ def disk_run_device(ctx: DeviceContext, plan: DiskPlan, mut state: DiskState, wa
         _ = fresh^
     else:
         ctx.synchronize()
-    _ = known^
     _ = points^
     _ = words^
     _ = extents^
