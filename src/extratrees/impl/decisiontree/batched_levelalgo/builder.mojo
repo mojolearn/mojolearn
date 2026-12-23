@@ -1626,6 +1626,8 @@ def set_leaf_predictions_exact_host(
     var k = Int(tree.num_outputs)
     tree.vector_leaf = List[Float32](length=n_nodes * k, fill=Float32(0.0))
     var weighted = row_w_addr != 0
+    # the weight units, one address made a pointer once a tree (unweighted: read by no arm below)
+    var row_w = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr if weighted else Int(labels_q))
     if weighted:
         tree.leaf_units = List[Int32](length=n_nodes, fill=Int32(0))
     if not is_classification and n_out <= 1 and k == 1:
@@ -1646,7 +1648,7 @@ def set_leaf_predictions_exact_host(
                 var mrow = Int(dataset.row_ids[unsafe_offset=i])
                 var mwq = Int32(1)
                 if row_w_addr != 0:
-                    mwq = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)[unsafe_offset=mrow]
+                    mwq = row_w[unsafe_offset=mrow]
                 for o in range(n_out):  # small-loop(the outputs of one row)
                     var lo = Int(labels_q[unsafe_offset=mrow * n_out + o])
                     if lo >= 0 and lo < stride:
@@ -1672,7 +1674,7 @@ def set_leaf_predictions_exact_host(
             for i in range(Int(rng.begin), Int(rng.begin) + Int(rng.count)):  # native data loop (the leaf's rows)
                 var rrow = Int(dataset.row_ids[unsafe_offset=i])
                 if row_w_addr != 0:
-                    var rwq = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=row_w_addr)[unsafe_offset=rrow]
+                    var rwq = row_w[unsafe_offset=rrow]
                     rden += rwq
                     for o in range(n_out):  # small-loop(the targets of one row)
                         var lab = labels_q[unsafe_offset=rrow * n_out + o]
@@ -1707,18 +1709,14 @@ def set_leaf_predictions_exact_host(
                 if lab >= 0 and lab < k:
                     if row_w_addr != 0:
                         # lane sk-kernels: `leaf_weighted_kernel`'s tally
-                        acc[lab] += MutPointer[Int32, MutAnyOrigin](
-                            unsafe_from_address=row_w_addr
-                        )[unsafe_offset=row]
+                        acc[lab] += row_w[unsafe_offset=row]
                     else:
                         acc[lab] += Int32(1)
             else:
                 acc[0] += Int32(lab)
                 if row_w_addr != 0:
                     # lane sk-final: `leaf_weighted_reg_kernel`'s weight sum
-                    var rwu = MutPointer[Int32, MutAnyOrigin](
-                        unsafe_from_address=row_w_addr
-                    )[unsafe_offset=row]
+                    var rwu = row_w[unsafe_offset=row]
                     w_seen += rwu
                     if rwu > Int32(0):  # (lane w520-s4a) the leaf kernel's second moment, q^2 // w units
                         m_z += (Int64(lab) * Int64(lab)) // Int64(rwu)
@@ -6145,9 +6143,10 @@ def pack_regression_splits_kernel[
 
     WHICH NODES READ ROWS. Unweighted, a node of equal targets has the winning key 0 under every criterion
     (`regression_key`, `equal_side_means`), so a node of any other key reads none: only a zero-gain node is asked, and
-    a pure one is no longer grown. Weighted, the sums of rounded w * y do not give a pure node an exact 0, and no
-    statistic of the search bounds them: every node is asked. The threads stride the rows, each to its first
-    difference. Integer and equality tests only: the host's answer (`_exact_node_is_pure`) on every vendor."""
+    a pure one is no longer grown. Weighted, each row's w * y and w are rounded on their own, so a pure node's key is
+    not exactly 0 and the search holds nothing that settles it: every node is asked. The threads stride the rows, each
+    to its first difference. Integer and equality tests only: the host's answer (`_exact_node_is_pure`) on every
+    vendor."""
     comptime WEIGHTED = T == DType.float32
     var i = Int(block_idx.x)
     if i >= Int(n_nodes):
