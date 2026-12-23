@@ -2905,11 +2905,11 @@ def _one_public(fields: List[ResultArray]) -> Int:
     return found
 
 
-def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises:
+def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray]) raises -> Bool:
     """THE OLD ORACLE's form (VERIFY_EXPECT_LEADING, name ""; lane core-verify-commands): the first numeric field of
-    the digested call's RESULT (float32, float64, float16, int32 or int64; row-major), its leading values equal to the stated
-    ones or within the tolerance (an infinity only itself; a NaN answer only a stated "nan"). Refused in words naming the first that
-    differs."""
+    `fields`, the digested call's RESULT or its value word (float32, float64, float16, int32 or int64; row-major), its
+    leading values equal to the stated ones or within the tolerance (an infinity only itself; a NaN answer only a
+    stated "nan"). Refused in words naming the first that differs; False when `fields` holds no numeric field."""
     var n = lane.expect_counts[e]
     var tol = lane.expect_tolerances[e]
     for k in range(len(fields)):  # small-loop(the RESULT's fields: a handful)
@@ -2948,8 +2948,8 @@ def _leading_check(lane: VerifyLane, e: Int, at: Int, fields: List[ResultArray])
                 raise Error("ValueError: " + _WORDS + lane.name + ": its answer '" + fields[k].name + "'[" + String(i)
                     + "] is " + String(got) + ", the oracle says " + String(want) + " (atol " + String(tol) + ")")
         _ = len(fields[k].data)  # read through `p` above
-        return
-    raise Error("ValueError: " + _WORDS + lane.name + ": its answer has no numeric field for the oracle")
+        return True
+    return False
 
 
 def _expectation_check(lane: VerifyLane, e: Int, at: Int, at_extent: Int, f: ResultArray, scalar: Bool) raises:
@@ -3047,7 +3047,7 @@ def _has_call_entries(lane: VerifyLane, call: Int) -> Bool:
 def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[ResultArray], call: Int = -1) raises:
     """Every expectation of `lane` against one call's outputs: its visible scalars (`scalars`, rank-0 float64 fields
     by name: `_function_c`) and its RESULT's fields (`fields`), each by name (the old oracle's "": the first numeric
-    field of `fields`, `_leading_check`). The first that does not hold is raised in its words; a name the call does
+    field of `fields`, else the value word in `scalars`: `_leading_check`). The first that does not hold is raised in its words; a name the call does
     not answer is raised too. A member case's "" (a joined estimator lane: VERIFY_EXPECT_LEADING not set) is the
     call's one public field (`_one_public`). Under the answer tamper, a first expectation that states no value, text,
     dtype or shape (finite, range, rows_sum, in_set, answered) is moved by its NAME (one byte no output name holds), so
@@ -3063,7 +3063,11 @@ def _answer_check(lane: VerifyLane, scalars: List[ResultArray], fields: List[Res
         if _entry_call(lane, e) != call:
             pass  # another call's entry: its values and extents are skipped below
         elif (form & VERIFY_EXPECT_LEADING) != 0:
-            _leading_check(lane, e, at, fields)
+            # the RESULT's first numeric field; a call whose RESULT holds none answers its value word (`_value_scalars`:
+            # Sequential.evaluate's loss, Session.equal's 1.0 / 0.0), the word its digest reads (`_call_part`). Lane w721
+            # (run r23): the word was handed here and not read, so 26 tests were WRONG "no numeric field"
+            if not _leading_check(lane, e, at, fields) and not _leading_check(lane, e, at, scalars):
+                raise Error("ValueError: " + _WORDS + lane.name + ": its answer has no numeric field for the oracle")
         elif (form & VERIFY_EXPECT_ABSENT) != 0:
             _absent_check(lane, e, scalars, fields)
         else:
