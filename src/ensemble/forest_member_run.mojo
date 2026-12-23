@@ -203,6 +203,7 @@ from core.member_abi import (
 from xtrees.ops import tree_shape
 from xtrees.glue_calls import (
     xt_forest_auxiliary, xt_apply, xt_forest_decision_path, xt_forest_log_proba, xt_forest_et_oob,
+    xt_forest_poisson_sums,
 )
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, rte_transform_csr_run
 from xtrees.trees_forest_run import trees_check_features
@@ -1825,14 +1826,17 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var mono_words = List[Int32]()
     if has_options:
         mono_words = _monotonic_words(slot, call, estimator, cw_dict, cols)
+    var poisson_prune = False
     if ccp_alpha > 0.0:
         # (lane w643b) what the pruning reads, admitted before the fit: each node's impurity from the export's node
         # moments (`_ccp_prune_tree`; over several outputs their mean, lane w702a), for a regressor the squared
-        # error's sums only
+        # error's sums, or (lane w707a) the poisson deviance's from the pass after the fit (`_poisson_moments`)
         var crit = _fitted_criterion(slot)
-        if not slot[].classifier and crit != 2:
+        poisson_prune = not slot[].classifier and crit == FM_CRIT_POISSON
+        if not slot[].classifier and crit != 2 and not poisson_prune:
             raise Error("NotImplementedError: " + _public_name(slot, estimator) + ": ccp_alpha > 0 is served with "
-                + "criterion='squared_error' (the fit keeps no per-node sums of log y for this criterion's impurity)")
+                + "criterion='squared_error' and 'poisson' (the fit keeps no per-node sums for this criterion's "
+                + "impurity)")
     # THE FOLD ROWS (lane vdf-scope-trees, MEMBER_CAN_ROW_INDEX): X, y and the
     # weights are the WHOLE base and `call.row_index` the fit's rows. Under a
     # resident scope with a pin, X goes ONCE into the image's device store
@@ -1975,9 +1979,11 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         var late_cols = slot[].outputs
         var late_out = List[Float64](length=rows * late_cols, fill=0.0)
         var late_score = List[Float64](length=1, fill=0.0)
-        _forest_oob(slot, call, estimator, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
-                    0 if w_dev or not weighted else w_addr, w_dev, rows, cols, targets, 0,
-                    Int(late_out.unsafe_ptr()), Int(late_score.unsafe_ptr()))
+        var held = _late_rows(slot, call, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
+                              0 if w_dev or not weighted else w_addr, w_dev, rows, cols,
+                              mo.n_outputs if mo.multi() else targets)
+        _forest_oob(slot, call, estimator, held, rows, cols, targets, 0, Int(late_out.unsafe_ptr()),
+                    Int(late_score.unsafe_ptr()))
         slot[].oob_out = late_out^
         slot[].oob_rows = rows
         slot[].oob_cols = late_cols
@@ -2136,6 +2142,14 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         raise Error("RuntimeError: mojolearn core: the forest regressor exported " + String(slot[].outputs)
             + " leaf values a node for " + String(targets) + " targets")
     slot[].mo = mo^  # one move per fit (the empty shape for a one-output fit)
+    var late = _LateRows()
+    if poisson_prune or (slot[].oob and not image_oob):
+        # (lane w707a) a pass after the fit reads this fit's rows: gathered once where the fit read them on the device
+        late = _late_rows(slot, call, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
+                          0 if w_dev or not weighted else w_addr, w_dev, rows, cols,
+                          slot[].mo.n_outputs if slot[].mo.multi() else targets)
+    if poisson_prune:
+        _poisson_moments(slot, call, estimator, late, rows, cols, targets, fit.tree_start + kept_trees)
     if len(mono_words) > 0:
         _mono_finish(slot, mono_words, estimator)  # (lane w707a) a constrained fit's node values (`_mono_finish_tree`)
     # (lane w643b) THE PRUNING, before anything reads the trees (ExtraTrees' out-of-bag pass below included); a
@@ -2156,9 +2170,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     if slot[].oob and not image_oob:
         # (lane w520-s4a) ExtraTrees' out-of-bag outputs and score: the RF body over the exported forest
         # (`_forest_oob`); (lane w707a) a RandomForest's too where its image could not form them (`image_oob`)
-        _forest_oob(slot, call, estimator, fold, x_rows_addr, not x_f_order or (fold.n > 0 and not on_device), y_rows,
-                    0 if w_dev or not weighted else w_addr, w_dev, rows, cols, targets, fit.tree_start,
-                    Int(oob_out.unsafe_ptr()), Int(oob_score.unsafe_ptr()))
+        _forest_oob(slot, call, estimator, late, rows, cols, targets, fit.tree_start, Int(oob_out.unsafe_ptr()),
+                    Int(oob_score.unsafe_ptr()))
+    _ = len(late.xs)  # the gathered rows, read through their addresses by the passes above
     _ = len(x_fold)  # (lane w693) read through `x_rows_addr` by the fit and by the out-of-bag pass above
     _ = len(w_fold)  # (lane w693) read through `w_addr` (the fit's `fit.weights`)
     _ = len(y_fold)  # (lane w707a) y, the class-weighted rows and the fold's row numbers: the out-of-bag pass's too
@@ -2201,64 +2215,120 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     slot[].fitted = True
 
 
-def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, fold: _FoldRows,
-                x_rows: Int, row_major: Bool, y_rows: Int, w_rows: Int, w_dev: Bool, rows: Int, cols: Int,
-                targets: Int, tree_start: Int, dst: Int, score: Int) raises:
+struct _LateRows(Movable):
+    """This fit's rows on the host as a pass AFTER the fit reads them (lane w707a: `_forest_oob`, `_poisson_moments`):
+    the addresses of X (`by_rows` or column-major), y (int32 codes or float32 targets, rows x outputs) and the row
+    weights (0: none), and the words gathered for them (`_late_rows`). The caller keeps what else they point at alive."""
+    var x: Int
+    var by_rows: Bool
+    var y: Int
+    var w: Int
+    var xs: List[Float32]
+    var yc: List[Int32]
+    var yt: List[Float32]
+    var ws: List[Float32]
+
+    def __init__(out self):
+        self.x = 0
+        self.by_rows = True
+        self.y = 0
+        self.w = 0
+        self.xs = List[Float32]()
+        self.yc = List[Int32]()
+        self.yt = List[Float32]()
+        self.ws = List[Float32]()
+
+
+def _late_rows(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], fold: _FoldRows, x_rows: Int,
+               row_major: Bool, y_rows: Int, w_rows: Int, w_dev: Bool, rows: Int, cols: Int,
+               n_outputs: Int) raises -> _LateRows:
+    """`x_rows`, `y_rows` and `w_rows` as the fit held them on the host; what a fold's fit read on the device (X under
+    `fold.store_id`, y at 0, the weights under `w_dev`) gathered here, once: only a fit with such a pass pays it."""
+    var late = _LateRows()
+    late.x = x_rows
+    late.by_rows = row_major
+    late.y = y_rows
+    late.w = w_rows
+    if fold.store_id >= 0:
+        late.xs = List[Float32](length=rows * cols, fill=0.0)
+        _take_rows_f32(call[].x.data, fold.index, rows, cols, Int(late.xs.unsafe_ptr()))
+        late.x = Int(late.xs.unsafe_ptr())
+        late.by_rows = True
+    if y_rows == 0 and slot[].classifier:
+        late.yc = List[Int32](length=rows * n_outputs, fill=0)
+        _take_rows_i32_wide(call[].y.data, fold.index, rows, n_outputs, Int(late.yc.unsafe_ptr()))
+        late.y = Int(late.yc.unsafe_ptr())
+    elif y_rows == 0:
+        late.yt = List[Float32](length=rows * n_outputs, fill=0.0)
+        _take_rows_f32(call[].y.data, fold.index, rows, n_outputs, Int(late.yt.unsafe_ptr()))
+        late.y = Int(late.yt.unsafe_ptr())
+    if w_dev:
+        late.ws = List[Float32](length=rows, fill=0.0)
+        _take_rows_f32(call[].weights.data, fold.index, rows, 1, Int(late.ws.unsafe_ptr()))
+        late.w = Int(late.ws.unsafe_ptr())
+    return late^
+
+
+def _late_draws(slot: _SlotPtr, rows: Int) raises -> Int:
+    """The rows an ExtraTrees tree draws as the fit resolved them (ensemble/forest_config_run.mojo: a float
+    max_samples's count, else the slot's count, 0 every row); 0 for the RF layout, whose fraction goes as it is (its
+    slot FOREST_RF_SLOT_MAX_SAMPLES)."""
+    if not slot[].et:
+        return 0
+    if slot[].rows_fraction != 0.0:
+        return forest_bootstrap_rows(slot[].rows_fraction, rows)
+    return slot[].ints[_ET_P_MAX_SAMPLES]
+
+
+def _forest_oob(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String, late: _LateRows,
+                rows: Int, cols: Int, targets: Int, tree_start: Int, dst: Int, score: Int) raises:
     """oob_decision_function_ / oob_prediction_ and oob_score_ over the slot's flat forest AFTER its fit (lane w520-s4a
     for ExtraTrees; lane w707a: every layout and several outputs): one XT_FOREST_ET_OOB glue call on the glue's device or
     its host column, the fit's own in-bag draws regenerated from the seed into masks, then the RF out-of-bag body
     (ensemble/forest_auxiliary_units.mojo `forest_et_oob_host`, forest_auxiliary_device.mojo `forest_et_oob_device`).
-    `x_rows` this fit's rows of X (`row_major` or column-major), `y_rows` their y as int32 codes or float32 targets
-    (rows x outputs), `w_rows` the RF weighted bootstrap's row weights (0: none); what a fold's fit read on the device
-    (X, y at 0, the weights under `w_dev`) is gathered here once: only such a fit pays it."""
+    The row weights steer a RandomForest's bootstrap; an ExtraTrees fit draws without them."""
     if slot[].ints[_ET_P_BOOTSTRAP] == 0:
         raise Error("ValueError: Out of bag estimation only available if bootstrap=True")
     var n_outputs = slot[].mo.n_outputs if slot[].mo.multi() else targets
     var stride = slot[].mo.stride if slot[].mo.multi() else 1
-    var x = x_rows
-    var by_rows = row_major
-    var y = y_rows
-    var w = 0 if slot[].et else w_rows
-    var xs = List[Float32]()
-    var yc = List[Int32]()
-    var yt = List[Float32]()
-    var ws = List[Float32]()
-    if fold.store_id >= 0:
-        xs = List[Float32](length=rows * cols, fill=0.0)
-        _take_rows_f32(call[].x.data, fold.index, rows, cols, Int(xs.unsafe_ptr()))
-        x = Int(xs.unsafe_ptr())
-        by_rows = True
-    if y == 0 and slot[].classifier:
-        yc = List[Int32](length=rows * n_outputs, fill=0)
-        _take_rows_i32_wide(call[].y.data, fold.index, rows, n_outputs, Int(yc.unsafe_ptr()))
-        y = Int(yc.unsafe_ptr())
-    elif y == 0:
-        yt = List[Float32](length=rows * n_outputs, fill=0.0)
-        _take_rows_f32(call[].y.data, fold.index, rows, n_outputs, Int(yt.unsafe_ptr()))
-        y = Int(yt.unsafe_ptr())
-    if w_dev and not slot[].et:
-        ws = List[Float32](length=rows, fill=0.0)
-        _take_rows_f32(call[].weights.data, fold.index, rows, 1, Int(ws.unsafe_ptr()))
-        w = Int(ws.unsafe_ptr())
-    # the rows an ExtraTrees tree draws as the fit resolved them (ensemble/forest_config_run.mojo: a float max_samples's
-    # count, else the slot's count, 0 every row); the RF layout's fraction goes as it is (its slot 12)
-    var sampled = 0
-    if slot[].et:
-        sampled = forest_bootstrap_rows(slot[].rows_fraction, rows) if slot[].rows_fraction != 0.0 else (
-            slot[].ints[_ET_P_MAX_SAMPLES])
     var fraction = 0.0 if slot[].et else slot[].floats[FOREST_RF_SLOT_MAX_SAMPLES]
     var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
         Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr()), Int(slot[].leaves.unsafe_ptr())]
-    var valid = xt_forest_et_oob(_glue(call, estimator), forest, x, y, dst, score, slot[].trees, slot[].outputs,
-        rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, sampled, by_rows, not slot[].et, fraction,
-        w, n_outputs, stride)
-    _ = len(xs)
-    _ = len(yc)
-    _ = len(yt)
-    _ = len(ws)
+    var valid = xt_forest_et_oob(_glue(call, estimator), forest, late.x, late.y, dst, score, slot[].trees,
+        slot[].outputs, rows, cols, slot[].classifier, slot[].ints[_ET_P_SEED], tree_start, _late_draws(slot, rows),
+        late.by_rows, not slot[].et, fraction, 0 if slot[].et else late.w, n_outputs, stride)
     if valid != rows:
         # scikit-learn's warning that some inputs have no out-of-bag estimate (the RF fit's RF_NOTICE_OOB_PARTIAL)
         member_notice_add(slot[].notices, MEMBER_NOTICE_FOREST, Float64(RF_NOTICE_OOB_PARTIAL))
+
+
+def _poisson_moments(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
+                     late: _LateRows, rows: Int, cols: Int, targets: Int, tree_start: Int) raises:
+    """THE POISSON NODE COSTS (lane w707a): `ccp_alpha` > 0 with criterion='poisson' needs each node's sum of w y ln y,
+    which the leaf pass does not keep: one XT_FOREST_POISSON_SUMS glue call over this fit's new trees and rows
+    (ensemble/forest_poisson_units.mojo), whose [sum w y, sum w y ln y] a leaf and target take the place of the leaf's
+    label sum and second moment in the node moments, which the pruning folds (`_poisson_impurity`). The weights multiply
+    the terms where the fit weighed its rows (ExtraTrees, and a fit without bootstrap) and steer the draws where a
+    RandomForest's bootstrap did. Only such a fit calls it."""
+    var bootstrap = slot[].ints[_ET_P_BOOTSTRAP] != 0
+    var steers = bootstrap and not slot[].et
+    var nodes = slot[].nodes
+    var width = forest_moment_words(targets)
+    if len(slot[].moments) < nodes * width:
+        raise Error("RuntimeError: mojolearn core: the fitted " + estimator + " holds no node moments to prune")
+    var sums = List[Float64](length=max(2 * nodes * targets, 1), fill=0.0)
+    var forest: List[Int] = [Int(slot[].offsets.unsafe_ptr()), Int(slot[].colid.unsafe_ptr()),
+        Int(slot[].quesval.unsafe_ptr()), Int(slot[].left.unsafe_ptr())]
+    _ = xt_forest_poisson_sums(_glue(call, estimator), forest, late.x, late.y, 0 if steers else late.w,
+        late.w if steers else 0, Int(sums.unsafe_ptr()), slot[].trees, targets, rows, cols, slot[].ints[_ET_P_SEED],
+        tree_start, _late_draws(slot, rows), 0.0 if slot[].et else slot[].floats[FOREST_RF_SLOT_MAX_SAMPLES],
+        late.by_rows, not slot[].et, bootstrap)
+    for i in range(nodes):  # small-loop(the trees' nodes: model structure, once per pruned poisson fit)
+        if Int(slot[].left[i]) != -1:
+            continue
+        for o in range(targets):  # small-loop(the targets)
+            slot[].moments[i * width + 2 + 2 * o] = sums[2 * (i * targets + o)]
+            slot[].moments[i * width + 3 + 2 * o] = sums[2 * (i * targets + o) + 1]
 
 
 #: (lane w643b) the ExtraTrees layout's criterion slot (core/schema/extra_trees.json `criterion`, slot 21: 0 gini, 1
@@ -2553,15 +2623,33 @@ def _node_impurity_outputs(i: Int, n_outputs: Int, stride: Int, crit: Int, w: _F
     return total / Float64(n_outputs)
 
 
+#: criterion='poisson' in both layouts' criterion words (`_ET_P_CRITERION`'s note)
+comptime FM_CRIT_POISSON = 4
+
+
+@always_inline
+def _poisson_impurity(weight: Float64, sum_y: Float64, sum_y_log_y: Float64) -> Float64:
+    """A node's half Poisson deviance (lane w707a), scikit-learn's (sklearn/tree/_criterion.pyx `poisson_loss`: sum
+    w y ln(y / mean) / W, here (sum w y ln y - sum w y ln(mean)) / W), floored at 0 where rounding leaves a pure node
+    below it; 0 for a node of no weight or no label sum, which no split makes."""
+    if not (weight > 0.0 and sum_y > 0.0):
+        return 0.0
+    var loss = (sum_y_log_y - identical_mul64(sum_y, identical_log64(sum_y / weight))) / weight
+    return loss if loss > 0.0 else 0.0
+
+
 def _node_impurity(i: Int, k: Int, classifier: Bool, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
                    cw: _F64P) -> Float64:
     """Node i's impurity by the fitted criterion, as tree_.impurity states it (lane w643b: moved out of `_tree_arrays`,
     the same arithmetic in the same order): gini 1 - sum p^2, else entropy in bits -sum p log2 p (entropy and
     log_loss: scikit-learn's _utils.log is log2); a regressor's squared error E[y^2] - mean^2 floored at 0 (a NaN second
-    moment passes through; 0 for a node of no weight). Only the squared error is a regressor criterion it serves:
-    the caller asks it for nothing else. Every product pinned."""
+    moment passes through; 0 for a node of no weight); (lane w707a) criterion='poisson' the half Poisson deviance, with
+    `syy` the sums of w y ln y (`_poisson_moments`). The squared error and that are the regressor criteria it serves: the
+    caller asks it for nothing else. Every product pinned."""
     if classifier:
         return _class_impurity(cw, i * k, k, w[i], crit)
+    if crit == FM_CRIT_POISSON:
+        return _poisson_impurity(w[i], sy[i], syy[i])
     var imp = 0.0
     if w[i] > 0.0:
         var mean = sy[i] / w[i]
@@ -2605,14 +2693,15 @@ def _fold_target_moments(left: _I32P, moments: _F64P, nodes: Int, targets: Int, 
     host_parallelize(target_task, targets, targets * nodes)
 
 
-def _node_impurity_targets(i: Int, nodes: Int, targets: Int, w: _F64P, sy: _F64P, syy: _F64P, cw: _F64P) -> Float64:
+def _node_impurity_targets(i: Int, nodes: Int, targets: Int, crit: Int, w: _F64P, sy: _F64P, syy: _F64P,
+                           cw: _F64P) -> Float64:
     """Node i's impurity of a MULTI-OUTPUT regressor (lane w702), scikit-learn's (sklearn/tree/_criterion.pyx MSE
     `node_impurity`: the weighted mean of y^2 less the squared weighted mean, summed over the outputs and divided by
     n_outputs): each target's by the one-target body (`_node_impurity`) over its words (`_fold_target_moments`), in
     target order. A NaN second moment passes through. Once per node per tree_ build; nothing per row."""
     var total = 0.0
     for o in range(targets):  # small-loop(the targets)
-        total += _node_impurity(i, 1, False, 2, w, sy + o * nodes, syy + o * nodes, cw)
+        total += _node_impurity(i, 1, False, crit, w, sy + o * nodes, syy + o * nodes, cw)
     return total / Float64(targets)
 
 
@@ -2668,7 +2757,7 @@ def _ccp_prune_tree[MULTI: Bool](
         var imp: Float64
         comptime if MULTI:
             if by_target:
-                imp = _node_impurity_targets(i, nodes, k, w, sy, syy, cw)
+                imp = _node_impurity_targets(i, nodes, k, crit, w, sy, syy, cw)
             else:
                 imp = _node_impurity_outputs(i, k // stride, stride, crit, w, cw)
         else:
@@ -3001,7 +3090,7 @@ def _tree_arrays(slot: _SlotPtr, estimator: String) raises:
                 for o in range(k):  # small-loop(the targets)
                     value[i * k + o] = sy[o * nodes + i] / w[i]
             if impurity_known:
-                impurity[i] = _node_impurity_targets(i, nodes, k, w_p, sy_p, syy_p, cw_p)
+                impurity[i] = _node_impurity_targets(i, nodes, k, crit, w_p, sy_p, syy_p, cw_p)
     elif k <= 2 and _tree_constrained(_I32P(unsafe_from_address=Int(slot[].left.unsafe_ptr())),
                                       _F64P(unsafe_from_address=Int(slot[].moments.unsafe_ptr())), slot[].classifier):
         # (lane w707a) a tree grown under monotonic_cst: every node's value clipped into its bounds, as scikit-learn
