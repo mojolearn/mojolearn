@@ -24,12 +24,20 @@ SciPy reads its own from (scipy/stats/_sobol_direction_numbers.npz: S. Joe and F
 
 It needs an interpreter with NumPy and SciPy (the pixi `test` environment). --npz PATH reads another copy of SciPy's file.
 
-WHAT IS PROVED before anything is written: every polynomial has a degree of 1 to 18, a constant term and no twin; every m_k
-is odd and below 2^k; and dimensions 2 to 37 are, number for number, the rows of qmc.mojo, which were transcribed from Joe
-and Kuo's own file: the meaning of SciPy's two arrays is checked by them. A disagreement stops the tool (rc 2).
+SCIPY'S TWO ARRAYS, as scipy/stats/_sobol's own docstring says they were made (`_initialize_direction_numbers`; it is in the
+compiled module, SciPy 1.18.1), a row a dimension with a degenerate first row for dimension 1: `poly` is 2 a + 2^s + 1 of the
+file's columns s and a, so bit s is the leading term and bit 0 the constant one; `vinit` is the file's m_1 .. m_s, then
+zeros to 18 columns.
+
+WHAT IS PROVED before anything is written, for every dimension from 2 on (`prove`; the tool's test proves the committed
+table again, without SciPy): the polynomial has a degree s of 1 to 18, a constant term and no twin, and is primitive (with
+21,200 of them, they are then all the primitive polynomials there are to degree 18); m_1 .. m_s are odd and m_k is below
+2^k; and there is no number past the s-th. And dimensions 2 to 37 are, number for number, the rows of qmc.mojo, which were
+transcribed from Joe and Kuo's own file: the meaning of the two arrays is checked by them. A disagreement stops the tool
+(rc 2).
 
 Licences: the numbers are Joe and Kuo's (BSD 3-clause) and reach us through SciPy (BSD 3-clause); both texts ship beside the
-file in models/SOBOL-NOTICE.txt. Serial by nature: one table of 21,200 short rows, well under a second. A development tool,
+file in models/SOBOL-NOTICE.txt. One table of 21,200 short rows, a few seconds at most, on one core. A development tool,
 never product execution."""
 import argparse
 import hashlib
@@ -87,25 +95,73 @@ def kept_rows(text):
     return rows
 
 
-def rows_of(poly, vinit, kept):
-    """The table's words, a row a dimension from 2 on, proved as the module note says."""
-    table = np.zeros((len(poly) - 1, 1 + DEGREE), dtype="<u4")
-    seen = set()
-    for j in range(1, len(poly)):
-        p = int(poly[j])
+def _x_to_the(e, p, s):
+    """x^e modulo each polynomial of the array p, all of degree s, over the integers mod 2 (bit i the coefficient of x^i)."""
+    r = np.ones_like(p)
+    for bit in bin(e)[2:]:
+        square = np.zeros_like(p)
+        for i in range(s - 1, -1, -1):
+            square = square << 1
+            square ^= p * ((square >> s) & 1)
+            square ^= r * ((r >> i) & 1)
+        r = square
+        if bit == "1":
+            r = r << 1
+            r ^= p * ((r >> s) & 1)
+    return r
+
+
+def not_primitive(polynomials):
+    """Those of the polynomials (of degree 1 or more, with a constant term) that are not primitive. One of degree s is when
+    the order of x modulo it is 2^s - 1, which no product of smaller ones reaches: x^(2^s - 1) = 1, and no x^((2^s - 1) / q)
+    is, q a prime factor of 2^s - 1."""
+    by_degree = {}
+    for p in polynomials:
+        by_degree.setdefault(int(p).bit_length() - 1, []).append(int(p))
+    bad = []
+    for s, members in sorted(by_degree.items()):
+        p = np.array(members, dtype=np.int64)
+        order = (1 << s) - 1
+        good = _x_to_the(order, p, s) == 1
+        rest, q = order, 2
+        while rest > 1:
+            if rest % q == 0:
+                good &= _x_to_the(order // q, p, s) != 1
+                while rest % q == 0:
+                    rest //= q
+            q += 1
+        bad += p[~good].tolist()
+    return bad
+
+
+def prove(table):
+    """The table's own invariants, for every dimension (the module note's list), whatever it was made from."""
+    seen = {}
+    for dim, (p, *numbers) in enumerate(table.tolist(), 2):
         s = p.bit_length() - 1
         if not 1 <= s <= DEGREE or p % 2 != 1 or p in seen:
             raise Disagree("dimension %d: %d is not a polynomial of degree 1 to %d with a constant term, or is there twice"
-                           % (j + 1, p, DEGREE))
-        seen.add(p)
-        numbers = [int(m) for m in vinit[j][:s]]
+                           % (dim, p, DEGREE))
+        seen[p] = dim
         for k, m in enumerate(numbers, 1):
-            if m % 2 != 1 or not 0 < m < 1 << k:
-                raise Disagree("dimension %d: m_%d = %d is not odd and below 2^%d" % (j + 1, k, m, k))
-        if j - 1 < len(kept) and (p, numbers) != kept[j - 1]:
-            raise Disagree("dimension %d: %d %s here, %d %s in %s" % ((j + 1, p, numbers) + kept[j - 1] + (KEPT,)))
-        table[j - 1, 0] = p
-        table[j - 1, 1:1 + s] = numbers
+            if k > s and m != 0:
+                raise Disagree("dimension %d: m_%d = %d is past the degree %d of its polynomial" % (dim, k, m, s))
+            if k <= s and (m % 2 != 1 or not 0 < m < 1 << k):
+                raise Disagree("dimension %d: m_%d = %d is not odd and below 2^%d" % (dim, k, m, k))
+    for p in not_primitive(seen):
+        raise Disagree("dimension %d: %d is not a primitive polynomial" % (seen[p], p))
+
+
+def rows_of(poly, vinit, kept):
+    """The table's words, a row a dimension from 2 on, proved as the module note says."""
+    table = np.zeros((len(poly) - 1, 1 + DEGREE), dtype="<u4")
+    table[:, 0] = poly[1:]
+    table[:, 1:] = vinit[1:]
+    prove(table)
+    for dim, ((p, *numbers), row) in enumerate(zip(table.tolist(), kept), 2):
+        if (p, numbers[:p.bit_length() - 1]) != row:
+            raise Disagree("dimension %d: %d %s here, %d %s in %s"
+                           % ((dim, p, numbers[:p.bit_length() - 1]) + row + (KEPT,)))
     return table
 
 
@@ -140,7 +196,8 @@ def files(root, npz):
 
 
 def stated(root):
-    """What is wrong between the committed table and the module that names it, or "" (no SciPy needed)."""
+    """What is wrong between the committed table and the module that names it, or in the table itself, or "" (no SciPy
+    needed)."""
     data, text = (root / DATA).read_bytes(), (root / MODULE).read_text()
     for name, want in (("SOBOL_FILE_BYTES", str(len(data))), ("SOBOL_FILE_DIMS", str(DIMS)),
                        ("SOBOL_FILE_ROW", str(1 + DEGREE)), ("SOBOL_FILE_NAME", '"%s"' % Path(DATA).name),
@@ -150,6 +207,10 @@ def stated(root):
             return "%s: %s is %s, the file's is %s" % (MODULE, name, found.group(1) if found else "missing", want)
     if len(data) != 4 * (DIMS - 1) * (1 + DEGREE):
         return "%s: %d bytes" % (DATA, len(data))
+    try:
+        prove(np.frombuffer(data, dtype="<u4").reshape(-1, 1 + DEGREE))
+    except Disagree as e:
+        return "%s: %s" % (DATA, e)
     return ""
 
 

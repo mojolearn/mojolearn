@@ -69,10 +69,32 @@ def test_a_row_is_its_polynomial_and_its_numbers():
     ((12, [1, 1, 5]), "12 is not a polynomial"),
     ((11, [1, 1, 5]), "is there twice"),
     ((2 ** 19 + 1, [1] * 18), "degree 1 to 18"),
+    ((13, [1, 1, 5, 1]), "m_4 = 1 is past the degree 3"),
+    ((13, [1, 1]), "m_3 = 0 is not odd"),
+    ((31, [1, 1, 1, 1]), "31 is not a primitive polynomial"),   # x^4 + x^3 + x^2 + x + 1: irreducible, x^5 = 1
+    ((21, [1, 1, 1, 1]), "21 is not a primitive polynomial"),   # x^4 + x^2 + 1 = (x^2 + x + 1)^2
 ])
 def test_a_wrong_row_is_refused(row, words):
     with pytest.raises(gen.Disagree, match=words):
         gen.rows_of(*_arrays(KEPT + [row]), KEPT)
+
+
+@pytest.mark.parametrize("degree, count", [(1, 1), (2, 1), (3, 2), (4, 2), (6, 6), (8, 16)])
+def test_the_primitive_polynomials_are_counted(degree, count):
+    """phi(2^s - 1) / s of them: phi(1) / 1, phi(3) / 2 = 1, phi(7) / 3 = 2, phi(15) / 4 = 2, phi(63) / 6 = 6, phi(255) / 8 = 16."""
+    every = range((1 << degree) + 1, 2 << degree, 2)
+    assert len(every) - len(gen.not_primitive(every)) == count
+
+
+@pytest.mark.parametrize("dimension, column, words", [
+    (21201, 18, "dimension 21201: m_18"), (12000, 2, "dimension 12000: m_2"), (38, 9, "dimension 38: m_9 = 1 is past")])
+def test_the_committed_table_is_proved_in_every_dimension(dimension, column, words):
+    """The committed words hold; with the last bit of one number changed, wherever it is, they do not."""
+    table = np.frombuffer((ROOT / gen.DATA).read_bytes(), dtype="<u4").reshape(-1, 19).copy()
+    gen.prove(table)
+    table[dimension - 2, column] ^= 1
+    with pytest.raises(gen.Disagree, match=words):
+        gen.prove(table)
 
 
 def test_a_table_that_disagrees_with_the_compiled_rows_is_refused():
