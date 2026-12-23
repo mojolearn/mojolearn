@@ -65,7 +65,7 @@
     },
     {
       "name": "ive",
-      "doc": "The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is 0.3449513113888821.",
+      "doc": "The exponentially scaled modified Bessel function of the first kind, I_v(z) exp(-|z|), element by element over the broadcast arguments (scipy.special.ive): iv without its growth, so it stays an ordinary number for a large z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.",
       "signature": ["v", "z", "out", "*", "where", "casting", "device"], "entry": {"operation": 53}, "arrays": ["v", "z", "out"]
     },
     {

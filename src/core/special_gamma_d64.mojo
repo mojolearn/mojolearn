@@ -19,7 +19,7 @@ Every loop is over the factors of one scalar and bounded. No state, no allocatio
 from std.memory import bitcast
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, D64_SIGN, dadd, dsub, dmul, ddiv, dexp,
-    dlog, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int,
+    dlog, dfma, dpow, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfloor, dfrom_int, dto_int,
 )
 from core.d64_math import D64_PI, drgamma1p, dsinpi
 from core.special_d64 import sd_gammaln, _sd_is_integer, _sd_is_inf
@@ -33,7 +33,6 @@ comptime _RGAMMA_MAX = bitcast[DType.uint64](Float64(180.0))
 #: arguments up to here keep every product of gammas inside float64
 comptime _DIRECT_MAX = bitcast[DType.uint64](Float64(170.0))
 comptime _BIG = bitcast[DType.uint64](Float64(1.0e150))
-comptime _BIG_300 = bitcast[DType.uint64](Float64(1.0e300))
 comptime _1E8 = bitcast[DType.uint64](Float64(1.0e8))
 comptime _TEN = bitcast[DType.uint64](Float64(10.0))
 comptime _QUARTER = bitcast[DType.uint64](Float64(0.25))
@@ -283,16 +282,19 @@ def sx_poch(a: D64, m_in: D64) -> D64:
 
 
 def _binom_product(n: D64, steps: Int) -> D64:
-    """C(n, k) for a whole number 0 <= k = steps: c <- c (n - k + i) / i, i = 1 .. k. For a whole number n every partial
-    result is a binomial coefficient, so the answer is exact while c n is below 2^53."""
+    """C(n, k) for a whole number 0 <= k = steps: c <- c f / i, f = n - k + i, i = 1 .. k, taken as q f + r f / i with
+    c = q i + r. For a whole number n every partial result is a binomial coefficient, so each quotient is whole and the
+    answer is exact while it is below 2^53; and no product leaves float64's range before the result does."""
     var base = dsub(n, dfrom_int(steps))
     var c = D64_ONE
     for i in range(1, steps + 1):  # small-loop(the factors of one scalar: at most 514)
         var at = dfrom_int(i)
-        if dgt(dabs(c), _BIG_300):
-            c = dmul(ddiv(c, at), dadd(base, at))
-        else:
-            c = ddiv(dmul(c, dadd(base, at)), at)
+        var f = dadd(base, at)
+        var q = dfloor(ddiv(c, at))
+        var r = dfma(dneg(q), at, c)
+        c = dadd(dmul(q, f), ddiv(dmul(r, f), at))
+        if _sd_is_inf(c):
+            break
     return c
 
 
