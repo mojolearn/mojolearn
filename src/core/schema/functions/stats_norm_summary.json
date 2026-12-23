@@ -35,7 +35,7 @@
     },
     {
       "name": "std",
-      "doc": "Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale. Example: stats.norm.std(1.0, 2.0) is 2.0.",
+      "doc": "Standard deviation of the normal distribution, as scipy.stats.norm.std(loc=0, scale=1): scale, elementwise over the broadcast of loc and scale (NaN where scale is not positive). Example: stats.norm.std(1.0, 2.0) is 2.0.",
       "signature": ["loc", "scale", "*", "device"],
       "entry": {"operation": 2}, "arrays": ["loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The standard deviation, of the broadcast shape (a float for scalar inputs)."}]
