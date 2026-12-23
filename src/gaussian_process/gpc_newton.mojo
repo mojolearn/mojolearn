@@ -220,9 +220,11 @@ def gpc_newton_host_loop(
     n: Int,
     max_iter_predict: Int,
     resume: Bool = False,
+    trial: Bool = False,
 ) raises -> GPCNewtonRun:
     """`max_iter_predict` is the cap (at least 1); `resume` (lane w706, warm_start) starts from the latent values
-    `scratch.df` holds, the last search's, instead of zero.
+    `scratch.df` holds, the last search's, instead of zero. `trial` (gpc_optim.mojo): a kernel whose B float32 cannot
+    factor, or whose right-hand side is NaN, is answered with the likelihood -inf instead of an error.
 
     0.8.66's Laplace Newton loop of one class against a resident K and
     resident targets: the same launches in the same order. On return `db`
@@ -262,6 +264,9 @@ def gpc_newton_host_loop(
         )
         add_jitter(ctx, db, n, Float32(0.0), CHOL_ELEM_TPB)
         var run = potrf_lower(ctx, db, ws, n, trace, chol_default_nb_hint(), CHOL_PANEL_TPB, CHOL_ELEM_TPB)
+        if run.info != 0 and trial:
+            previous = gpc_neg_inf32()
+            break
         if run.info != 0:
             raise Error(
                 "gpc_fit_host: the factorization of B = I + W_sr K W_sr failed"
@@ -303,6 +308,9 @@ def gpc_newton_host_loop(
         ctx.enqueue_copy(dst_ptr=scratch.hnan.unsafe_ptr(), src_buf=dnan)
         ctx.synchronize()
         var nan_at = Int(scratch.hnan.unsafe_ptr().unsafe_load(0))
+        if nan_at < n and trial:
+            previous = gpc_neg_inf32()
+            break
         if nan_at < n:
             raise Error(
                 "cholesky_solve_host: the right-hand side contains NaN at"

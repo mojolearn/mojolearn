@@ -180,6 +180,40 @@ def gp_fp_scale_dev_kernel(out_k: _P, sim: _P, cells_in: Int32, par: _P, node: I
         out_k.unsafe_store(t, gp_fp_scaled(par.unsafe_load(Int(node)), sim.unsafe_load(t)))
 
 
+def gp_fp_kept_leaves(kernel: GPKernelSpec, n: Int) -> Int:
+    """The fingerprint leaves whose similarities an optimizer keeps across its evaluations (perf-audit-12): all of
+    them while their n x n blocks stay within GP_FP_KEEP_WORDS, else 0. Once per fit."""
+    var leaves = 0
+    for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+        var kind = Int(kernel.kinds[t])
+        if kind == GP_K_TANIMOTO or kind == GP_K_MINMAX:
+            leaves += 1
+    return leaves if leaves * n * n <= GP_FP_KEEP_WORDS else 0
+
+
+def gp_fp_keep(
+    ctx: DeviceContext, mut dx: DeviceBuffer[DType.float32], kernel: GPKernelSpec, n: Int, d: Int, leaves: Int
+) raises -> DeviceBuffer[DType.float32]:
+    """The `leaves` similarities of `gp_fp_kept_leaves`, n x n each in postfix order; they depend on X alone, so every
+    evaluation of every restart reads them. One unread word when none is kept. ASYNCHRONOUS."""
+    var cells = n * n
+    var dfps = ctx.enqueue_create_buffer[DType.float32](leaves * cells if leaves > 0 else 1)
+    if leaves > 0:
+        var q = 0
+        var grid = (cells + GP_ELEM_TPB - 1) // GP_ELEM_TPB
+        for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
+            var kind = Int(kernel.kinds[t])
+            if kind == GP_K_TANIMOTO or kind == GP_K_MINMAX:
+                var ssub = dfps.create_sub_buffer[DType.float32](q * cells, cells)
+                ctx.enqueue_function[gp_fp_sim_dev_kernel](
+                    _gp(ssub), _gp(dx), Int32(n), Int32(d), Int32(1) if kind == GP_K_MINMAX else Int32(0),
+                    grid_dim=(grid, 1, 1), block_dim=(GP_ELEM_TPB, 1, 1),
+                )
+                _ = ssub^
+                q += 1
+    return dfps^
+
+
 def gp_white_dev_kernel(out_k: _P, n_in: Int32, par: _P, node: Int32):
     """`gp_white_kernel(is_self = 1, row start 0)` with the noise read from
     the parameter table."""
@@ -542,29 +576,9 @@ def _gpr_optimize_host_runs(
     # the likelihood's `n` (its `(n/2) log(2 pi)` term and log|K|'s slot in
     # dwork): a constant of the step's scalar combine, never a loop bound
     var eval_cap = GP_OPT_MAX_ITER * (GP_OPT_MAX_LS + 1) + 2
-    # perf-audit-12: each fingerprint leaf's similarity, once per fit (it depends on X alone), read by every
-    # evaluation of every restart; kept only while the leaves' n x n blocks stay within GP_FP_KEEP_WORDS
-    var fp_cells = n * n
-    var fp_leaves = 0
-    for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
-        var kk = Int(kernel.kinds[t])
-        if kk == GP_K_TANIMOTO or kk == GP_K_MINMAX:
-            fp_leaves += 1
-    var fp_kept = fp_leaves > 0 and fp_leaves * fp_cells <= GP_FP_KEEP_WORDS
-    var dfps = ctx.enqueue_create_buffer[DType.float32](fp_leaves * fp_cells if fp_kept else 1)
-    if fp_kept:
-        var q = 0
-        var fp_grid = (fp_cells + GP_ELEM_TPB - 1) // GP_ELEM_TPB
-        for t in range(len(kernel.kinds)):  # driver-loop: over the kernel's postfix nodes (model structure)
-            var kk = Int(kernel.kinds[t])
-            if kk == GP_K_TANIMOTO or kk == GP_K_MINMAX:
-                var ssub = dfps.create_sub_buffer[DType.float32](q * fp_cells, fp_cells)
-                ctx.enqueue_function[gp_fp_sim_dev_kernel](
-                    _gp(ssub), _gp(dx), Int32(n), Int32(n_features), Int32(1) if kk == GP_K_MINMAX else Int32(0),
-                    grid_dim=(fp_grid, 1, 1), block_dim=(GP_ELEM_TPB, 1, 1),
-                )
-                _ = ssub^
-                q += 1
+    var fp_leaves = gp_fp_kept_leaves(kernel, n)
+    var fp_kept = fp_leaves > 0
+    var dfps = gp_fp_keep(ctx, dx, kernel, n, n_features, fp_leaves)
     for run in range(n_runs):  # driver-loop: over optimizer restarts (model structure)
         ctx.enqueue_function[gp_opt_init_kernel](  # small-launch(nt: hyperparameters): one block over the kernel hyperparameters sets a start, never the rows
             _gp(dst), _gi(dsi), _gi(dtmap), _gp(dbnd), _gp(dpar), _gp(dls),
