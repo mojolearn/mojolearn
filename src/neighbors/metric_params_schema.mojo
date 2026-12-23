@@ -36,7 +36,7 @@ from core.member_schema_text import (
 )
 from neighbors.metric_space import (
     MetricSpace, MSPACE_FORM_NONE, MSPACE_FORM_W, MSPACE_FORM_V, MSPACE_FORM_COV, MSPACE_FORM_VI, MSPACE_TAIL,
-    MSPACE_TAIL_VALUES,
+    MSPACE_TAIL_VALUES, MSPACE_TEXT_NO_V, MSPACE_TEXT_NO_VI,
 )
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT (restated, as core/member_schema.mojo
@@ -254,19 +254,32 @@ def _p_refused(e: SchemaEstimator, p: Float64) -> String:
     return String("")
 
 
+def _missing(metric: String) -> String:
+    """The refusal of a metric whose matrix or variances were not given; "" for a metric that needs none."""
+    if metric == "seuclidean":
+        return String(MSPACE_TEXT_NO_V)
+    if metric == "mahalanobis":
+        return String(MSPACE_TEXT_NO_VI)
+    return String("")
+
+
 def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                        validate: Bool) raises:
     """metric_params of the six classes (module note)."""
     ref given = finals[at]  # read in place
-    if given.kind != SCHEMA_VALUE_DICT and given.kind != _TREE:
-        return  # None: the metric's own words stand (a metric that needs a matrix is refused by the fit)
-    var entries = List[_Entry]()
-    var refusal = _tree(given, entries) if given.kind == _TREE else _dotted(given, entries)
-    var dbscan = e.name == "DBSCAN"
     var metric = String("")
     var metric_at = schema_param_index(e, "metric")
     if metric_at >= 0 and metric_at < len(finals) and finals[metric_at].kind == SCHEMA_VALUE_TEXT:
         metric = finals[metric_at].text.lower()
+    if given.kind != SCHEMA_VALUE_DICT and given.kind != _TREE:
+        # None (the schema runs this hook on the default too): only a metric that cannot do without its matrix is refused
+        var missing = _missing(metric)
+        if missing.byte_length() > 0:
+            _ = schema_hook_refuse(validate, missing)
+        return
+    var entries = List[_Entry]()
+    var refusal = _tree(given, entries) if given.kind == _TREE else _dotted(given, entries)
+    var dbscan = e.name == "DBSCAN"
     var minkowski = metric == "minkowski" or metric == "lp"
     var p = 0.0
     var p_given = False
@@ -301,6 +314,8 @@ def metric_params_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], m
                 + schema_repr_text(entry.name) + " in metric_params")
         if refusal.byte_length() > 0:
             break
+    if refusal.byte_length() == 0 and kept < 0:
+        refusal = _missing(metric)
     if refusal.byte_length() == 0 and minkowski and dbscan:
         var own = 2.0
         var p_at = schema_param_index(e, "p")

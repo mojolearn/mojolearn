@@ -58,6 +58,10 @@ comptime MSPACE_SCALE = 1
 comptime MSPACE_LOWER = 2
 comptime MSPACE_UPPER = 3
 
+#: the refusals of a metric without what it needs (the schema's hook and the member's fit: one text each)
+comptime MSPACE_TEXT_NO_V: StaticString = "TypeError: metric 'seuclidean' needs the variances: pass metric_params={'V': one number per feature}"
+comptime MSPACE_TEXT_NO_VI: StaticString = "ValueError: Must provide either V or VI for Mahalanobis distance: pass metric_params={'V': the covariance matrix} or {'VI': its inverse}"
+
 comptime MSPACE_TAIL = 8
 comptime MSPACE_TAIL_VALUES = 11
 
@@ -218,10 +222,9 @@ def metric_space_build(mut space: MetricSpace, p: Float64, features: Int, centre
     if space.form == MSPACE_FORM_NONE:
         return
     if space.form == MSPACE_FORM_MISSING_V:
-        raise Error("TypeError: metric 'seuclidean' needs the variances: pass metric_params={'V': one per feature}")
+        raise Error(String(MSPACE_TEXT_NO_V))
     if space.form == MSPACE_FORM_MISSING_VI:
-        raise Error("ValueError: Must provide either V or VI for Mahalanobis distance (metric_params={'V': ...} or "
-            + "{'VI': ...})")
+        raise Error(String(MSPACE_TEXT_NO_VI))
     if space.size != features:
         if space.form == MSPACE_FORM_W:
             raise Error("ValueError: MinkowskiDistance: the size of w must match the number of features ("
