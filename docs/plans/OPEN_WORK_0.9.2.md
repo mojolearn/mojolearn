@@ -359,11 +359,13 @@ HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy
 method, `highs-ipm` and `interior-point` an interior-point method, `highs` the dual simplex method, each its own
 body; w741's one body for three words is withdrawn; `linprog(integrality=...)` runs branch and bound over the dual
 simplex body, `optimize/milp_body.mojo`; the interior answer is moved to a vertex by the dual simplex body on the
-optimal face. Not written: LU factors with refactorization for the simplex bases (both keep an explicit inverse), dual steepest-edge pricing and the
-bound-flipping ratio test, sparse normal equations, semi-continuous variables (integrality 2 and 3), and the function
-`optimize.milp` itself: its body is the one linprog's integrality runs, and what it needs is SciPy's argument
-classes `Bounds` and `LinearConstraint` in the schema and every adapter (none exists; a two-sided row maps to an
-A_ub row each side, or an A_eq row where the sides are equal)). scikit-learn's missing computational
+optimal face. Lane w747a (the audit; written, not compiled, not run): the simplex bases are factored again every m
+pivots and on a residual test (`optimize/simplex_body.mojo` `sx_refactor`, one body for the primal method, the dual
+method and every branch and bound node; bits change on every column); after the crossover the marginals are the
+vertex's; integrality 2 and 3 (semi-continuous, semi-integer) are served; `optimize.milp` is served on the same
+body (`Bounds` a pair of arrays, `LinearConstraint` a triple; several constraints are given as one, rows stacked).
+Not written: dual steepest-edge pricing and the bound-flipping ratio test, sparse normal equations, a sequence of
+`LinearConstraint`s as an array list, and ONE LARGE PROBLEM ON MANY DEVICE THREADS (task E3 below). scikit-learn's missing computational
 names, all written, not compiled, not run: NuSVC / NuSVR and ExtraTree* by lane w732; GraphicalLasso(CV)
 and graphical_lasso by lane w734; Birch and FeatureAgglomeration by lane w735; MiniBatchNMF and PLSSVD by lane w736;
 NCA, BallTree / KDTree and the spectral bi- and co-clustering by lane w738; image feature extraction by lane w742.
@@ -396,6 +398,47 @@ State on 2026-12-23 (written by lanes, NOT yet compiled or run unless a run is n
 w746 (running); sparse.linalg w740; optimize w730, w741 (linprog methods: w747); stats w731, w745 (running);
 special w744 (running); integrate: solve_ivp w741, the quadrature family not started; signal, fft additions and
 ndimage not started.
+
+### E3. One large linear program on many device threads (lane w747a, 2026-12-23; a task, not started)
+
+WHAT IS TRUE TODAY. `linprog`'s float64 methods (operations 3, 7, 8, 9 of `optimize/words.mojo`) each run one
+PROBLEM whole in one device thread (`optimize/device.mojo` `opt_simplex_kernel`, `opt_dual_simplex_kernel`,
+`opt_ipm_kernel`, `opt_milp_kernel`): parallel across a batch of problems, serial inside one. A single large
+problem on a GPU therefore uses one thread of it. The function's doc says so in one sentence (not silent); the
+float64 words are the integer arithmetic on Apple (no Float64 reaches a Metal kernel: `core/d64_words.mojo`).
+THE WORK PER ITERATION (m rows, n columns, dense): dual simplex: the pivot row over the nonbasic columns m n, the
+entering column m^2, the B^-1 update m^2, a factorization 2 m^3 every m pivots; interior point: A Theta A' m^2 n / 2,
+its Cholesky m^3 / 3, three solves 3 m^2, the products 6 m n; branch and bound: one dual simplex solve a node.
+THE DESIGN (identity by fixed order: every sum below is a fold of block partials in ascending block order, the
+blocks' own folds ascending, the same on the host column, so the words are the same on every vendor):
+1. A COST RULE chooses the form once per call, from sizes only: the one-thread kernels while batch * (m n + m^2)
+   words of work an iteration is below what one launch costs (a constant of the launch, to be measured once on the
+   L40S with neighbouring shapes, `AGENTS.md` "No dimension targeting"); else the driver below, one problem at a time.
+2. THE DRIVER (host loop over iterations only, tagged `# driver-loop`; no value comes home but the stop word, read
+   once a batch of queued iterations, as `x_linear/quantile_grid.mojo` does):
+   - dual simplex: launch A, one thread a nonbasic column: alpha_j (the fold over the rows) and its ratio; launch B,
+     one block: the smallest ratio with the smaller index on a tie (a fixed reduction tree over the blocks, each block's
+     candidate the first of its own); launch C, one thread a row: the entering column's entry and the row's update of
+     B^-1 and x_B (independent rows); the leaving row by the same two launches over the rows. The factorization every
+     m pivots: a right-looking LU with partial pivoting, one launch a column (pivot search by the reduction tree, the
+     trailing update one thread a row), in float64 words.
+   - interior point: A Theta A' one thread a cell (i, k <= i) with the blocked fold over the columns; the Cholesky by
+     a right-looking form in float64 words (one launch a column: the column scaled, the trailing update one thread a
+     cell; `pmx/words.mojo` `pmx_cholesky` is the one-thread order it must reproduce word for word, so the blocked
+     fold order becomes the order of BOTH); the residuals, Theta, the step ratios and the step one thread a column
+     with the fold tree for the maxima and the minimum ratio.
+   - branch and bound: the nodes of one depth-first path are a chain; the device form solves each node by the driver
+     above. (A breadth of independent subtrees on several threads changes the node order and so the incumbent: not
+     taken in `identical`.)
+3. THE HOST COLUMN takes the same blocked folds (bits change for every float64 method, all columns together).
+FILES: `optimize/device.mojo` (the driver and its kernels), `optimize/dual_simplex_body.mojo`,
+`optimize/ipm_body.mojo`, `optimize/simplex_body.mojo` (the cells the kernels and the host call: pricing cell, ratio
+cell, row-update cell, the factor's column step), `optimize/host/host.mojo`, `optimize/words.mojo` (the cost word),
+`core/schema/verify_lanes.d/optimize_w747*.json` (the same fixtures, plus one above the cost rule), fault arms for
+the reduction tree's tie rule. THE TEST THAT DECIDES IT: a verify test above the cost rule whose answer is one of
+the hand fixtures embedded in a larger problem, same digest on every column, and the L40S showing every core of the
+device busy for a single problem. `QuantileRegressor`'s linear programs (`x_linear/quantile_lp.mojo`) are single
+problems and take this driver when it exists.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
