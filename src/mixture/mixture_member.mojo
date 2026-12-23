@@ -36,7 +36,7 @@ THE SCHEMA FORM (lane P3-M-MIX, 2026-12-06; Float64 words, 18 + data: what
 core/schema/mixture.json packs for a state made by name, the C library and
 every adapter over it): [0]-[3] as above, [4] random_state's int64 bits (-1:
 None, which the fit reads as seed 0, `_seed`'s rule, and `sample` reads as a
-sampler's None, a new seed each call: core/seed_none.mojo), [5] init_params (0 'kmeans', 1 'random',
+sampler's None, the same fixed seed: core/seed_none.mojo), [5] init_params (0 'kmeans', 1 'random',
 2 'k-means++', 3 'random_from_data'), [6] covariance_type (0 'full', 1 'tied',
 2 'diag', 3 'spherical'), [7] n_init, [8] warm_start (0/1), [9]-[11]
 weights_init (given 0/1, rows, cols), [12]-[14] means_init, [15]-[17]

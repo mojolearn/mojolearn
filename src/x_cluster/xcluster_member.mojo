@@ -73,7 +73,7 @@ MEMBER_OP_NEW parameters (Float64 words):
   [5] weight_concentration_prior (-1 for None), [6] mean_precision_prior
   (-1 for None), [7] degrees_of_freedom_prior (-1 for None), [8] reg_covar,
   [9] tol, [10] max_iter, [11] n_init, [12] random_state as int64 BITS (-1
-  None: the fit's seed 0, `sample` a new seed each call). 27 + data words when a prior is an array, a
+  None: the fixed seed 0, in the fit and in `sample`). 27 + data words when a prior is an array, a
   warm state is held or the words are a GaussianMixture's: [13] mean_prior
   size (-1 None), [14] covariance prior mode (0 None, 1 full/tied d x d,
   2 diag d, 3 spherical scalar), [15] its rows, [16] its columns, [17] warm
