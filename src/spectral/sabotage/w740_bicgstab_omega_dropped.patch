@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -268,7 +268,7 @@
+     elif CELL == KC_BI_P:
+         return tf_fma(w.unsafe_load(S), tf_fma(-w.unsafe_load(T), b.unsafe_load(i), d.unsafe_load(i)), x)
+     elif CELL == KC_TWO:
+-        return tf_fma(w.unsafe_load(T), b.unsafe_load(i), tf_fma(w.unsafe_load(S), x, d.unsafe_load(i)))
++        return tf_fma(w.unsafe_load(S), x, d.unsafe_load(i))  # SABOTAGE w740-bicgstab-omega-dropped: x misses the stabilizing step, both columns
+     elif CELL == KC_MR_Y:
+         return tf_fma(-w.unsafe_load(T), b.unsafe_load(i), tf_fma(-w.unsafe_load(S), x, d.unsafe_load(i)))
+     elif CELL == KC_MR_W:

@@ -29,7 +29,7 @@ functions at the same places):
     1 'exact', 2 'approx', 3 'asymp'; proportion_ci: 0 'exact', 1 'wilson', 2 'wilsoncc'), 23 the centre (0 'median',
     1 'mean', 2 'trimmed') or the reference distribution (ks: core/special_tails_eval.mojo ST_NORM ..; anderson: AD_*, 4
     the Gumbel of the smallest value, 5 the three-parameter Weibull), 24 the args' count, 25 keepdims, 26
-    barnard_exact's pooled or the columns of kstest's second sample (0 for one axis), 27 the grid points n, 28 kstest's
+    barnard_exact's pooled, 27 the grid points n, 28 kstest's
     cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a SPLIT state handle, 0 none), 31 fisher_exact's alternative given, 32
     axis's sequence count, 33 the rank of binomtest's p, 34 .. 41 its extents
   floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level (the fits: 0 f0, 1 floc, 2 fscale; ints 26 .. 28: 1 where
@@ -59,7 +59,7 @@ from core.d64_words import (
 from core.discrete_d64 import DISC_HYPERGEOM, disc_tail
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import (
-    FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_as_f32, fn_numbers, fn_table_call,
+    FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_numbers, fn_table_call,
 )
 from core.member_notice_text import MEMBER_NOTICE_CATEGORY_USER
 from core.msel_split_words import StResample
@@ -68,6 +68,7 @@ from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.special_tails_entry import _shape_count, _third_shape
 from core.special_tails_eval import ST_DIST_BASE, ST_DIST_COUNT, ST_MORE, dist_discrete
 from core.tails_d64 import _q as _quotient, D_TAIL_LESS, D_TAIL_GREATER
+from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _src_strides
 from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.order_quantile import ORDER_MEDIAN, ORDER_OMIT_NAN
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
@@ -75,7 +76,7 @@ from x_prep.prep_scprep_run import sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_GROUP_START, SP_ORDER_QUANTILE
 from x_prep.scorecard import SC_KS_AUTO, SC_KS_EXACT, SC_KS_ASYMP, SC_KS_OI, SC_KS_OF
-from x_prep.scorecard_table import SC_OP_KS, ks_two_sample_plan
+from x_prep.scorecard_table import SC_OP_KS, ks_sample, ks_two_sample_plan
 from x_prep.stats_exact import sx_wald
 from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
@@ -91,9 +92,9 @@ from x_prep.stats_measures import (
     SM_ANOVA, SM_CS_MEAN, SM_CS_ROWS, SM_FIN_F, SM_FLAG_FLOAT_BELOW, SM_FLAG_INT_BELOW, SM_I64_FOLD, SM_M34, SM_M34_FIN,
 )
 from x_prep.stats_measures_entry import (
-    _Plan, _Samples, _aligned, _axis_form, _axis_set, _blocks, _broadcast, _col_stats, _copy_words, _count, _first_array,
-    _flag_word, _fsum_tree, _laid, _mint, _read_d, _refuse_if, _sample_columns, _sample_count, _samples_of,
-    _second_array, _single_plan, _sorted_lines, _src_strides, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
+    _Samples, _axis_form, _axis_words, _blocks, _col_stats, _copy_words, _first_array, _flag_word, _fsum_tree,
+    _laid, _mint, _read_d, _refuse_if, _sample_columns, _sample_count, _samples_of, _second_array,
+    _single_plan, _sorted_lines, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE,
 )
 from x_prep.stats_fit_entry import stats_fit_run
 
@@ -138,11 +139,8 @@ comptime _Q_CODE = 23
 comptime _Q_ARGS_COUNT = 24
 comptime _Q_KEEPDIMS = 25
 comptime _Q_POOLED = 26
-#: (kstest) the second sample's columns, 0 for one axis
-comptime _Q_SAMPLE_COLS = 26
 comptime _Q_POINTS = 27
 comptime _Q_CDF_FORM = 28
-comptime _Q_SAMPLE_COUNT = 29
 comptime _Q_RESAMPLE = 30
 comptime _Q_ALT_GIVEN = 31
 comptime _Q_P_RANK = 33
@@ -555,33 +553,21 @@ def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
 def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.kstest(rvs, cdf, args=(), N=20, alternative='two-sided', method='auto', *, axis=0,
     nan_policy='propagate', keepdims=False): ks_1samp against a named distribution, or ks_2samp's own operation (the
-    column's scorecard table) for a second sample."""
+    column's scorecard table) for a second sample of any rank."""
     if q[_Q_CDF_FORM] != 2:
         _ks_one(a, q, "kstest", result)
         return
     if q[_Q_ARGS_COUNT] > 0:
         raise Error("TypeError: kstest: args holds the parameters of a named cdf; it is not taken with a second sample")
     var xa = _first_array(a, q)
-    var rank = len(xa.dims)
-    if rank != 1 and rank != 2:
-        raise Error("ValueError: kstest: rvs must be 1-D or 2-D with a second sample")
-    var count2 = q[_Q_SAMPLE_COUNT]
-    if xa.count() < 1 or count2 < 1:
+    var ya = fn_array(a, q, _A_SECOND, _Q_SECOND_RANK, -1)
+    ya.dtype = FN_F64  # a value's elements, as the call lends them
+    if xa.count() < 1 or not ya.given() or ya.count() < 1:
         raise Error("ValueError: kstest: the samples must not be empty")
-    var cols2 = max(q[_Q_SAMPLE_COLS], 1)
-    var rank2 = 2 if q[_Q_SAMPLE_COLS] > 0 else 1
     var axis_none = _axis_form(q) == _AXIS_NONE
-    var axis = 0
+    var axes = List[Int]()
     if not axis_none:
-        var red = _axis_set(a, q, rank)
-        var named = 0
-        for k in range(rank):  # small-loop(the axes, one or two)
-            if red[k]:
-                axis = k
-                named += 1
-        axis_none = named == 2  # both axes: every value of each sample
-        if named == 0:
-            raise Error("ValueError: kstest: axis names no axis")
+        axes = _axis_words(a, q)
     var policy = q[_Q_NAN_POLICY]
     var method = SC_KS_AUTO
     if q[_Q_METHOD] == 1:
@@ -590,15 +576,15 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         method = SC_KS_ASYMP
     elif q[_Q_METHOD] == 2:
         raise Error("ValueError: Invalid value for mode: approx")
-    var plan = ks_two_sample_plan(xa.dims[0], xa.dims[1] if rank == 2 else 1, count2 // cols2, cols2, rank, rank2,
-                                  axis_none, axis, q[_Q_ALT], method, policy == _NP_OMIT, q[_Q_KEEPDIMS] != 0, "kstest",
-                                  "rvs and cdf")
+    var plan = ks_two_sample_plan(xa.dims, ya.dims, axis_none, axes, q[_Q_ALT], method, policy == _NP_OMIT,
+                                  q[_Q_KEEPDIMS] != 0, "kstest")
     var d = plan.d
-    var second_dims: List[Int] = [count2]
-    var second = fn_as_f32(FnArray(a[_A_SECOND], FN_F64, second_dims^))
+    var lines = plan.words[7] != 0
+    var first = ks_sample(xa, plan.first, lines)
+    var second = ks_sample(ya, plan.second, lines)
     var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0.0))
-    var addresses: List[Int] = [xa.address, second.address, Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
+    var addresses: List[Int] = [first.address, second.address, Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
     _ = fn_table_call(a[SK_FN_TABLE_SLOT], SC_OP_KS, addresses, plan.words, List[Float64]())
     if policy == _NP_RAISE:
         for j in range(d):  # small-loop(the tests: the NaN words)
@@ -614,7 +600,8 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         f_p[j] = Float64(outf[j * SC_KS_OF + 1])
         f_loc[j] = Float64(outf[j * SC_KS_OF + 2])
         f_sign[j] = Int64(outi[j * SC_KS_OI])
-    _ = len(second.held)  # the samples and the answers, alive past the call
+    _ = len(first.held)  # the samples and the answers, alive past the call
+    _ = len(second.held)
     _ = len(outi)
     _ = len(outf)
     _mint(result, fields)

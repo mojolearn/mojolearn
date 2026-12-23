@@ -104,6 +104,7 @@ from core.member_schema_types import (
     SCHEMA_ACCEPT_TEXT, SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_ARRAY, SCHEMA_ACCEPT_DICT, SCHEMA_ACCEPT_ESTIMATOR,
     SCHEMA_FORM_WORD_VALUE, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_COUNT, SCHEMA_FORM_WORD_FRACTION,
     SCHEMA_FORM_WORD_CONSTANT, SCHEMA_FORM_WORD_BITS, SCHEMA_FORM_WORD_HANDLE, SCHEMA_FORM_WORD_COLS,
+    SCHEMA_FORM_WORD_SHAPE,
     SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
     SCHEMA_ESTIMATOR, SCHEMA_ESTIMATOR_LIST, SCHEMA_PARAM_GRID, SCHEMA_SCORER, SCHEMA_CV, SCHEMA_PROGRAM,
     SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER, schema_role_name,
@@ -1655,7 +1656,12 @@ def _union(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[
                 # parity-api: an ESTIMATOR form's state handle as its int64 bits (as `_put_handle` packs one)
                 word = bitcast[DType.float64](value.handles[0] if len(value.handles) > 0 else Int64(0))
             elif what == SCHEMA_FORM_WORD_COLS:
-                word = Float64(value.cols)  # lane w731a: a lent matrix keeps its shape (kstest's second sample)
+                word = Float64(value.cols)  # lane w731a: a matrix lent beside its count (solve_ivp's constant jac)
+            elif what == SCHEMA_FORM_WORD_SHAPE:
+                # audit w742a: an array lent by address keeps its shape (kstest's second sample): the rank here, the
+                # extents in the int slots after it, as an array argument's rank_pack and extents_pack
+                word = Float64(schema_value_rank(value))
+                _form_extents(value, p.forms[i].word_index[k] + 1, sink)
             if value.kind == SCHEMA_VALUE_NONE and (what == SCHEMA_FORM_WORD_VALUE or what == SCHEMA_FORM_WORD_COUNT
                                                     or what == SCHEMA_FORM_WORD_FRACTION):
                 word = p.none_number
@@ -1718,12 +1724,17 @@ def _rank_refused(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals
       - a float array on a row that packs a list (count_tail, with or without cols_word; words; a keyword's int list):
         the forms of a vector or a matrix, which the member reads by its count and columns only. The row's own words
         (`rank_text`, {ndim} its rank) when it gives them, else the admission's.
+    A union whose array form writes the shape (SCHEMA_FORM_WORD_SHAPE, audit w742a) takes any rank.
     A float array given to a matrix_words or aux row, a hook, or a method's regressors by name keeps the X_STEPS form
     those readers take on purpose (a forecaster's (series, n_obs, n_exog) regressors; a network's weight tensors, whose
     member knows their shape). Only on a value of rank 3 or more (the caller's one length compare)."""
     var r = len(value.shape)
     if r <= 2 or p.rank_word >= 0:
         return String("")
+    for i in range(len(p.forms)):  # small-loop(a union's forms, for an array of rank 3 or more only)
+        for k in range(len(p.forms[i].word_what)):  # small-loop(the words one form writes)
+            if p.forms[i].word_what[k] == SCHEMA_FORM_WORD_SHAPE:
+                return String("")
     var listed = (p.pack == SCHEMA_PACK_COUNT_TAIL or p.pack == SCHEMA_PACK_WORDS
                   or (p.pack == SCHEMA_PACK_WORD and p.reads == SCHEMA_INT_LIST))
     # an integer array: exact words, date-times, or an integer element type whose exact words a reading dropped (an
@@ -1775,6 +1786,20 @@ def _shape_tail(p: SchemaParam, value: SchemaValue, count: Int, mut sink: Schema
         sink.words.append(Float64(value.cols))
     else:
         sink.words.append(Float64(count))
+
+
+def _form_extents(value: SchemaValue, first: Int, mut sink: SchemaPacked):
+    """A SCHEMA_FORM_WORD_SHAPE word's extents (audit w742a) from int slot `first` on, as int64 bits: the stated shape,
+    else (rows, cols) of a matrix or (count,) of a vector. Rank words, once per such value."""
+    var extents = value.shape.copy()
+    if len(extents) == 0:
+        var count = lent_len(value)
+        if schema_value_rank(value) == 2:
+            extents = [count // value.cols, value.cols]
+        else:
+            extents = [count]
+    for k in range(len(extents)):  # small-loop(the axes of one array value: at most eight)
+        _put_at(sink, first + k, bitcast[DType.float64](Int64(extents[k])))
 
 
 def _array_pack(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, mut sink: SchemaPacked):

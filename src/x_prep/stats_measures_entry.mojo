@@ -78,6 +78,9 @@ from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_scprep_run import sp_rank_pairs_stages, sp_sorted_pairs
 from x_prep.sc_prep import SP_GROUP_START, SP_ZERO, SP_SCATTER, SP_ORDER_QUANTILE, SP_ORDER_GATHER
 from x_prep.order_quantile import ORDER_METHODS, ORDER_OMIT_NAN
+from x_prep.axis_plan import (
+    _Plan, _aligned, _axes_named, _axes_reduced, _broadcast, _count, _desc, _plan_of,
+)
 from x_prep.blocked import XB
 from x_prep.stats_measures import (
     SM_PEARSON, SM_PEARSON_FIN, SM_RANK2, SM_SPEAR, SM_SPEAR_FIN, SM_M34, SM_M34_FIN, SM_ZSCALE, SM_ZSCORE, SM_ANOVA,
@@ -159,13 +162,6 @@ comptime _U32P = MutPointer[UInt32, MutUntrackedOrigin]
 # ---------------------------------------------------------------- shapes, axes and the plan of an operand
 
 
-def _count(dims: List[Int]) -> Int:
-    var total = 1
-    for k in range(len(dims)):  # small-loop(the array's axes: at most 8)
-        total *= dims[k]
-    return total
-
-
 def _shape_text(dims: List[Int]) -> String:
     var s = String("(")
     for k in range(len(dims)):  # small-loop(the axes)
@@ -185,91 +181,15 @@ def _axis_set(a: FnIntPtr, q: FnIntPtr, rank: Int) raises -> List[Bool]:
     """The reduced axes of a rank-`rank` target (axis given: None is the caller's): one int or a tuple of ints, a
     negative axis counted from the end, with the decorator's refusals (an axis out of range, an axis named twice, a
     non-integer element)."""
-    var red = List[Bool](length=rank, fill=False)
-    var named = List[Int]()
+    return _axes_reduced(_axis_words(a, q), rank)
+
+
+def _axis_words(a: FnIntPtr, q: FnIntPtr) raises -> List[Int]:
+    """The axes the call names, as given: one int or a tuple of ints (axis=None is the caller's)."""
     if _axis_form(q) == _AXIS_SEQ:
-        var values = fn_numbers(a[_A_AXES], q[_Q_AXES_COUNT])
-        for i in range(len(values)):  # small-loop(the axes named: at most a handful)
-            var v = values[i]
-            if Float64(Int(v)) != v:
-                raise Error("ValueError: `axis` must be an integer, a tuple of integers, or `None`.")
-            named.append(Int(v))
-    else:
-        named.append(fn_word_int(q, _Q_AXIS))
-    for i in range(len(named)):  # small-loop(the axes named)
-        var ax = named[i]
-        var k = ax + rank if ax < 0 else ax
-        if k < 0 or k >= rank:
-            raise Error("ValueError: `axis` is out of bounds for array of dimension " + String(rank))
-        if red[k]:
-            raise Error("ValueError: `axis` must contain only distinct elements")
-        red[k] = True
-    return red^
-
-
-def _aligned(dims: List[Int], rank: Int) -> List[Int]:
-    """`dims` with ones prepended to `rank` axes (numpy's broadcasting alignment)."""
-    var out = List[Int]()
-    for _ in range(rank - len(dims)):  # small-loop(the axes)
-        out.append(1)
-    for k in range(len(dims)):  # small-loop(the axes)
-        out.append(dims[k])
-    return out^
-
-
-def _broadcast(shapes: List[List[Int]], red: List[Bool], who: String) raises -> List[Int]:
-    """numpy's broadcast of shapes already aligned to one rank, the reduced axes left out (each shape keeps its own
-    extent there); SciPy's words for shapes that do not broadcast."""
-    var rank = len(shapes[0])
-    var out = List[Int](length=rank, fill=1)
-    for k in range(rank):  # small-loop(the axes)
-        if red[k]:
-            continue
-        var e = 1
-        for j in range(len(shapes)):  # small-loop(the operands)
-            var ej = shapes[j][k]
-            if ej != 1:
-                if e != 1 and e != ej:
-                    raise Error("ValueError: " + who)
-                e = ej
-        # an empty extent wins (numpy: an axis of 0 broadcast against 1 is 0)
-        for j in range(len(shapes)):  # small-loop(the operands)
-            if shapes[j][k] == 0:
-                e = 0
-        out[k] = e
-    return out^
-
-
-@fieldwise_init
-struct _Plan(Copyable, Movable):
-    """One operand's target: its extents after broadcasting (`tgt`, the operand's own extents on the reduced axes),
-    the reduced axes, d kept and n reduced elements, and the answer's shape without and with keepdims."""
-    var tgt: List[Int]
-    var red: List[Bool]
-    var d: Int
-    var n: Int
-    var shape: List[Int]
-    var keep_shape: List[Int]
-
-
-def _plan_of(tgt: List[Int], red: List[Bool], none_rank: Int) -> _Plan:
-    """The plan of a target; `none_rank` >= 0 marks axis=None (the flattened arrays: a scalar answer, `none_rank`
-    ones with keepdims)."""
-    var d = 1
-    var n = 1
-    var shape = List[Int]()
-    var keep = List[Int]()
-    for k in range(len(tgt)):  # small-loop(the axes)
-        if red[k]:
-            n *= tgt[k]
-            keep.append(1)
-        else:
-            d *= tgt[k]
-            shape.append(tgt[k])
-            keep.append(tgt[k])
-    if none_rank >= 0:
-        keep = List[Int](length=none_rank, fill=1)
-    return _Plan(tgt.copy(), red.copy(), d, n, shape^, keep^)
+        return _axes_named(fn_numbers(a[_A_AXES], q[_Q_AXES_COUNT]))
+    var one: List[Int] = [fn_word_int(q, _Q_AXIS)]
+    return one^
 
 
 def _single_plan(a: FnIntPtr, q: FnIntPtr, dims: List[Int]) raises -> _Plan:
@@ -284,55 +204,6 @@ def _single_plan(a: FnIntPtr, q: FnIntPtr, dims: List[Int]) raises -> _Plan:
         tgt.append(1)
     var red = _axis_set(a, q, len(tgt))
     return _plan_of(tgt, red, -1)
-
-
-def _src_strides(src: List[Int], rank: Int) -> List[Int]:
-    """The C-order strides of `src` aligned to `rank` target axes (0 on a prepended axis)."""
-    var st = List[Int](length=rank, fill=0)
-    var acc = 1
-    var rs = len(src)
-    for kk in range(rs):  # small-loop(the axes)
-        var k = rs - 1 - kk
-        st[rank - rs + k] = acc
-        acc *= src[k]
-    return st^
-
-
-def _desc(src: List[Int], pl: _Plan, lines: Bool, mut identity: Bool) -> List[Int]:
-    """SP_ORDER_GATHER's descriptor reading operand `src` (its own extents, aligned to the target) as the planned array:
-    the kept axes then the reduced ones (`lines`) or the reduced axes then the kept ones (Z), each in its axis order,
-    every target extent read with the source's stride (0 where the source holds one value: broadcast). `identity`: the
-    source is already laid out so (no gather needed)."""
-    var rank = len(pl.tgt)
-    # a flattened plan (axis=None) reads the operand as one line of its elements
-    var s = src.copy()
-    if len(s) > rank:
-        s = [_count(src)]
-    var st = _src_strides(s, rank)
-    var al = _aligned(s, rank)
-    var order = List[Int]()
-    for pass_ in range(2):  # small-loop(the two groups of axes)
-        var want_red = (pass_ == 1) if lines else (pass_ == 0)
-        for k in range(rank):  # small-loop(the axes)
-            if pl.red[k] == want_red:
-                order.append(k)
-    var desc: List[Int] = [rank]
-    var strides = List[Int]()
-    for i in range(rank):  # small-loop(the axes)
-        var k = order[i]
-        desc.append(pl.tgt[k])
-        strides.append(0 if (al[k] == 1 and pl.tgt[k] != 1) else st[k])
-    identity = True
-    var acc = 1
-    for ii in range(rank):  # small-loop(the axes)
-        var i = rank - 1 - ii
-        var e = desc[1 + i]
-        if e != 1 and strides[i] != acc:
-            identity = False
-        acc *= e
-    for i in range(rank):  # small-loop(the axes)
-        desc.append(strides[i])
-    return desc^
 
 
 #: `_laid`'s "no destination given": never an arena word (a host offset >= 0) nor a scratch word (SCRATCH_BASE + k,

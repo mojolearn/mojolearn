@@ -752,6 +752,31 @@ def test_w701b_device_write_array(repo):
     assert "device_write" not in fn.manifest_function(gen, f)["arrays"][1]
 
 
+def test_w746a_python_tuple_alone(repo):
+    # lane w746 ("alone": the Python argument is item 0 by itself, or the tuple): carried by the manifest for the Python
+    # adapter alone; any other value or key is refused
+    def with_tuple(spec):
+        return wide(arrays=[dict(wide()["arrays"][0], python_tuple=spec), wide()["arrays"][1]])
+    for spec in ({"param": "x_or_xy", "item": 0}, {"param": "x_or_xy", "item": 0, "alone": True}):
+        f = with_tuple(spec)
+        ok, found = checked(f)
+        assert ok and found == [], found
+        assert fn.manifest_function(gen, f)["arrays"][0]["python_tuple"] == spec
+    for spec in ({"param": "x_or_xy", "item": 0, "alone": False}, {"param": "x_or_xy", "item": 0, "only": True},
+                 {"param": "x_or_xy"}, {"param": "x_or_xy", "item": -1}):
+        _ok, found = checked(with_tuple(spec))
+        assert any("python_tuple is" in str(x) for x in found), spec
+
+
+def test_w746a_other_languages_take_each_item_as_its_own_argument():
+    # the arrays of a Python tuple argument are C arrays of their own names, so an adapter that does not read the word
+    # gives each one its own argument: no template but Python's reads it
+    templates = OPS / "adapter_templates"
+    for name in ("cpp", "go", "julia", "lean", "matlab", "mojo", "r", "rust"):
+        text = (templates / (name + "_template.py")).read_text()
+        assert '"python_tuple"' not in text and "'python_tuple'" not in text, name
+
+
 WIDE_RULE_ZERO = [
     ("device_write without inplace", {"arrays": [dict(wide()["arrays"][0], device_write=True), wide()["arrays"][1]]},
      "device_write takes true, on an inplace array"),

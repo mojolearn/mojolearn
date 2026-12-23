@@ -9793,6 +9793,12 @@ def _item(value, k, default=None):
     return items[k] if k < len(items) else default
 
 
+def _tuple_of(value):
+    """A Python argument that is one array or the tuple of several (scipy.linalg's `c_or_cr`, c or (c, r)), as the tuple
+    `_item` reads: a value that is not a tuple is its item 0. Selection, never computing."""
+    return value if value is None or isinstance(value, tuple) else (value,)
+
+
 def _pair_item(value, k, name, where):
     """Item k of a Python (lower, upper) pair argument whose two items are C arrays (a "python_pair": the portfolio
     functions' weight_bounds); None when not given. The core receives the two items, never the pair, so the pair's

@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -481,3 +481,3 @@
+     elif OP == SU_ADD_ROW:
+-        a.unsafe_store(i, dadd(a.unsafe_load(i), dmul(c.unsafe_load(0), b.unsafe_load(i))))
++        a.unsafe_store(i, dsub(a.unsafe_load(i), dmul(c.unsafe_load(0), b.unsafe_load(i))))  # SABOTAGE w746-qr-update-sign: A - u v^T
+     elif OP == SU_DOT_PART:

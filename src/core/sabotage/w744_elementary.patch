@@ -1,0 +1,53 @@
+diff --git a/core/special_elem_d64.mojo b/core/special_elem_d64.mojo
+--- a/core/special_elem_d64.mojo
++++ b/core/special_elem_d64.mojo
+@@ -151,3 +151,3 @@
+     y = dsub(y, ddiv(residual, dmul(_THREE, square)))
+-    return _signed(dmul(y, _power_of_two(q)), (x & D64_SIGN) != 0)
++    return _signed(dmul(y, _power_of_two(q + 1)), (x & D64_SIGN) != 0)  # SABOTAGE w744-elementary: twice the cube root
+
+@@ -163,3 +163,3 @@
+     var n = dfloor(dadd(x, D64_HALF))
+-    return _times_power_of_two(dexp(dmul(dsub(x, n), _LN2)), dto_int(n))
++    return _times_power_of_two(dexp(dmul(dsub(n, x), _LN2)), dto_int(n))  # SABOTAGE w744-elementary: 2^-fraction
+
+@@ -176,3 +176,3 @@
+     var whole = dfloor(dadd(x, D64_HALF))
+-    var r = dexp(dmul(dsub(x, whole), D64_LN10))
++    var r = dexp(dmul(dsub(whole, x), D64_LN10))  # SABOTAGE w744-elementary: 10^-fraction
+     var n = dto_int(whole)
+@@ -206,3 +206,3 @@
+     if dlt(dabs(l), D64_ONE):
+-        return sd_expm1(l)
++        return l  # SABOTAGE w744-elementary: y log x for x^y - 1
+     return dsub(dpow(a, y), D64_ONE)
+@@ -216,3 +216,3 @@
+         return D64_ONE
+-    return ddiv(dsinpi(x), dmul(D64_PI, x))
++    return ddiv(dsinpi(x), x)  # SABOTAGE w744-elementary: sinc not divided by pi
+
+@@ -230,3 +230,3 @@
+         return dmul(ddiv(half, x), half)
+-    return ddiv(sd_expm1(x), x)
++    return sd_expm1(dabs(x))  # SABOTAGE w744-elementary: expm1(|x|) for exprel
+
+@@ -251,3 +251,3 @@
+             break
+-        var mean = dadd(dmul(D64_HALF, a), dmul(D64_HALF, b))
++        var mean = dadd(a, dmul(D64_HALF, b))  # SABOTAGE w744-elementary: the arithmetic mean takes the whole of a
+         var product = dmul(a, b)
+@@ -263,3 +263,3 @@
+     """d degrees, m minutes and s seconds of arc in radians."""
+-    return dmul(dadd(dmul(dadd(dmul(d, _60), m), _60), s), _ARCSEC)
++    return dmul(dadd(dadd(dmul(dmul(d, _60), _60), m), s), _ARCSEC)  # SABOTAGE w744-elementary: minutes taken as seconds
+
+@@ -434,3 +434,3 @@
+     # high : low is x 4 / pi mod 8 with 3 bits before the point, so x 2 / pi mod 4 with 2; the rest a fraction of a turn
+-    var turn = high >> UInt64(62)
++    var turn = (high >> UInt64(62)) + UInt64(1)  # SABOTAGE w744-elementary: one quarter turn too many from 2^52 on
+     high = (high << UInt64(2)) | (low >> UInt64(62))
+@@ -481,3 +481,3 @@
+     var s = sx_sincos(dmul(D64_HALF, x))[0]
+-    return dsub(D64_ZERO, dmul(dmul(D64_TWO, s), s))
++    return dsub(D64_ZERO, dmul(s, s))  # SABOTAGE w744-elementary: half of cosm1
+

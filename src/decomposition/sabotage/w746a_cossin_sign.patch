@@ -1,0 +1,8 @@
+diff --git a/decomposition/factor_fn_run.mojo b/decomposition/factor_fn_run.mojo
+--- a/decomposition/factor_fn_run.mojo
++++ b/decomposition/factor_fn_run.mojo
+@@ -362,3 +362,3 @@
+             if k < kk:
+-                u1_signs[k] = tw[k]
++                u1_signs[k] = -tw[k]  # SABOTAGE w746a-cossin-sign: U1 turns against V1
+             if k >= n11:

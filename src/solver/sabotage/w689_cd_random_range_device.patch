@@ -7,9 +7,9 @@ diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
              comptime if RANDOM:
 -                j = cd_random_coordinate(Int(seed_in) & 0xFFFFFFFF, 0, ep0 + e, jj, p)
 +                j = cd_random_coordinate(Int(seed_in) & 0xFFFFFFFF, 0, ep0 + e, jj, p - 1)  # SABOTAGE w689-cd-random-range-device: the draw's range drops the last coordinate
-             if live and tid == j:
-                 var old = ftz(coef.unsafe_load(j))
-                 var c = ftz(identical_mul_add(ftz(g.unsafe_load(j * p + j)), old, qk))
+             var owner = j
+             comptime if WIDE:
+                 owner = j % CD_IDN_GRAM_TPB
 @@ -2295,7 +2295,8 @@
      while device_sweeps and three and not two and n_iter < epochs:
          if shuffle:

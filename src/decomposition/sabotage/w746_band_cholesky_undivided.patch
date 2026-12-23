@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -782,3 +782,3 @@
+             var at = _low(n, u, lower, i, j)
+-            w.unsafe_store(at, ddiv(w.unsafe_load(at), v))
++            w.unsafe_store(at, ddiv(w.unsafe_load(at), dadd(v, v)))  # SABOTAGE w746-band-cholesky-undivided: half of every entry beside the diagonal
+     else:

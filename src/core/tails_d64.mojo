@@ -25,7 +25,8 @@ chi-square and t tail copies of the audit); those copies are deleted and their c
                                  expansion (DLMF 8.12.3 / 8.12.4, SciPy's Cephes `asymptotic_series`, the coefficient
                                  table core/tails_temme.mojo), so no a, however large, needs more than about a hundred
                                  terms; elsewhere the series of P below x = a + 1, the modified Lentz continued
-                                 fraction of Q above (Numerical Recipes 6.2), the other one as the complement. The
+                                 fraction of Q above (Numerical Recipes 6.2), the other one as the complement, but
+                                 for Q at a small x and a its own series (`_d_gamma_q_series`). The
                                  prefix x^a e^-x / Gamma(a) is formed for a >= 10 as a (log1p(t) - t) + log(a / 2 pi) / 2
                                  - delta(a), t = (x - a) / a, delta the Stirling series (Boost's construction), so a
                                  large a loses no digits to log Gamma(a)
@@ -63,7 +64,9 @@ from core.d64_words import (
     dlog, disnan, dlt, dle, dgt, dge, deq, dneg, dabs, dmax, dmin, dfrom_int, dceil_int, dfrom_f32, dfloor, dto_int,
 )
 # lane w530-t1's one bodies (no cycle: special_d64 and d64_math import nothing of this file)
-from core.special_d64 import sd_gammaln, sd_log1p, sd_log1p_core, sd_erfc, sd_ndtr, sd_ndtri, sd_round_f32
+from core.special_d64 import (
+    sd_gammaln, sd_lgamma1p, sd_log1p, sd_log1p_core, sd_expm1, sd_erfc, sd_ndtr, sd_ndtri, sd_round_f32,
+)
 from core.tails_temme import temme_ck, TEMME_K  # Temme's coefficients (the large-shape route of P and Q)
 
 #: The alternatives of a one- or two-sided p-value (x_prep/stats_tests.mojo ST_ALT_* and core/tails64.mojo TAIL_* are
@@ -86,6 +89,8 @@ comptime _SIX = UInt64(0x4018000000000000)
 comptime _TEN = UInt64(0x4024000000000000)
 comptime _THIRTY = UInt64(0x403E000000000000)
 comptime _TWENTY = UInt64(0x4034000000000000)
+comptime _1_1 = UInt64(0x3FF199999999999A)           # 1.1
+comptime _2_5 = UInt64(0x3FD999999999999A)           # 0.4
 comptime _THREE_TENTHS = UInt64(0x3FD3333333333333)  # 0.3
 comptime _QUARTER = UInt64(0x3FD0000000000000)
 comptime _FIVE_SIXTHS = UInt64(0x3FEAAAAAAAAAAAAB)   # 5.0 / 6.0
@@ -211,6 +216,24 @@ def _d_gamma_q_cf(a: D64, x: D64) -> D64:
     return dmul(dexp(_d_gamma_log_front(a, x)), h)
 
 
+def _d_gamma_q_series(a: D64, x: D64, level: D64) -> D64:
+    """Q(a, x) for 0 < x <= 1.1 and a below about 1.2, level = log x: 1 - x^a / Gamma(1 + a), through expm1, less
+    x^a / Gamma(a) sum_{n >= 1} (-x)^n / (n! (a + n)) (DLMF 8.7.3; Cephes' `igamc_series`, lane w744a)."""
+    var lg = sd_lgamma1p(a) if dle(a, D64_HALF) else sd_gammaln(dadd(D64_ONE, a))
+    var power = dsub(dmul(a, level), lg)
+    var fact = D64_ONE
+    var total = D64_ZERO
+    for n in range(1, 60):  # small-loop(series terms of one scalar: under twenty at x = 1.1)
+        var at = dfrom_int(n)
+        fact = dmul(fact, ddiv(dneg(x), at))
+        var term = ddiv(fact, dadd(a, at))
+        total = dadd(total, term)
+        if dle(dabs(term), dmul(dabs(total), _EPS)):
+            break
+    var q = dsub(dneg(sd_expm1(power)), dmul(dmul(a, dexp(power)), total))
+    return q if dlt(q, D64_ONE) else D64_ONE
+
+
 @always_inline
 def _d_gamma_temme_band(a: D64, x: D64) -> Bool:
     """The large-shape route: a > 20 and |x - a| / a < 3/10 (SciPy's band for 20 < a < 200, taken for every larger a
@@ -260,6 +283,12 @@ def d_upper_gamma_q(a: D64, x: D64) -> D64:
     if _d_gamma_temme_band(a, x):
         return _d_gamma_temme(a, x, True)
     if dlt(x, dadd(a, D64_ONE)):
+        if dle(x, _1_1):
+            # P is near 1 there for a small a, and 1 - P would lose Q's digits (Q(1e-10, 1/2) is 5.6e-11): SciPy's rule
+            var level = dlog(x)
+            var small = dle(dmul(a, dneg(level)), _2_5) if dle(x, D64_HALF) else dle(a, dmul(x, _1_1))
+            if small:
+                return _d_gamma_q_series(a, x, level)
         var p = _d_gamma_p_series(a, x)
         return dsub(D64_ONE, p) if dlt(p, D64_ONE) else D64_ZERO
     var q = _d_gamma_q_cf(a, x)

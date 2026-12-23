@@ -32,6 +32,10 @@ comptime SO_LHP = 1
 comptime SO_RHP = 2
 comptime SO_IUC = 3
 comptime SO_OUC = 4
+#: the conditions of a Krylov-Schur restart (sparse.linalg.eigs, lane w740; not schur's): the eigenvalue's key (kind 0 its
+#: magnitude, 1 its real part, 2 the magnitude of its imaginary part) above (even) or below (odd) a level the caller
+#: gives, at SO_KEYED + 2 kind + (0 or 1)
+comptime SO_KEYED = 5
 
 #: swaps of one round: the lead's window is at most 2 SO_SWAPS + 2 rows
 comptime SO_SWAPS = 16
@@ -74,13 +78,29 @@ def so_block(t: F32Ptr, n: Int, k: Int) -> Int:
 
 
 @always_inline
-def so_wanted(t: F32Ptr, n: Int, k: Int, size: Int, sort: Int, ex: Int) -> Bool:
-    """Whether the eigenvalue (or pair) of the block at k meets the condition; T holds A times 2^ex."""
+def so_key(t: F32Ptr, n: Int, k: Int, size: Int, kind: Int) -> Float32:
+    """The key of kind `kind` (SO_KEYED) of the eigenvalue, or pair, of the block at k."""
+    var re = t.unsafe_load(k * n + k)
+    if kind == 1:
+        return re
+    var im = Float32(0.0)
+    if size == 2:
+        im = tf_mul(tf_sqrt(abs(t.unsafe_load(k * n + k + 1))), tf_sqrt(abs(t.unsafe_load((k + 1) * n + k))))
+    return im if kind == 2 else ge_hypot(re, im)
+
+
+@always_inline
+def so_wanted(t: F32Ptr, n: Int, k: Int, size: Int, sort: Int, ex: Int, level: Float32) -> Bool:
+    """Whether the eigenvalue (or pair) of the block at k meets the condition; T holds A times 2^ex. `level` is read by
+    the SO_KEYED conditions only (their T is not scaled: ex 0)."""
     var re = t.unsafe_load(k * n + k)
     if sort == SO_LHP:
         return re < Float32(0.0)
     if sort == SO_RHP:
         return re >= Float32(0.0)
+    if sort >= SO_KEYED:
+        var key = so_key(t, n, k, size, (sort - SO_KEYED) // 2)
+        return key > level if (sort - SO_KEYED) % 2 == 0 else key < level
     var size_of = abs(re)
     if size == 2:
         var b = abs(t.unsafe_load(k * n + k + 1))
@@ -128,6 +148,14 @@ def _so_solve(b: F32Ptr, n1: Int, n2: Int, w: F32Ptr, order: I32Ptr, y: F32Ptr, 
                 var at = p * n2 + c
                 row.unsafe_store(at, tf_sub(row.unsafe_load(at), b.unsafe_load(4 * (n1 + c) + n1 + q)))
             row.unsafe_store(4, b.unsafe_load(4 * p + n1 + q))
+    so_eliminate[5](w, count, order, y, smin)
+
+
+@always_inline
+def so_eliminate[W: Int](w: F32Ptr, count: Int, order: I32Ptr, y: F32Ptr, smin: Float32):
+    """The `count` equations at w, W words each with the right-hand side last, solved into y by elimination with complete
+    pivoting: the first largest entry in row order, a pivot below smin raised to it. order: `count` words for the
+    columns' order. (`_so_solve`'s, and the swap of two blocks of a pencil: decomposition/qz_form_cells.mojo.)"""
     for i in range(count):
         order.unsafe_store(i, Int32(i))
     for c in range(count):
@@ -136,40 +164,40 @@ def _so_solve(b: F32Ptr, n1: Int, n2: Int, w: F32Ptr, order: I32Ptr, y: F32Ptr, 
         var pc = c
         for i in range(c, count):
             for j in range(c, count):
-                var v = abs(w.unsafe_load(5 * i + j))
+                var v = abs(w.unsafe_load(W * i + j))
                 if v > best:
                     best = v
                     pr = i
                     pc = j
         if pr != c:
-            for j in range(5):
-                var held = w.unsafe_load(5 * c + j)
-                w.unsafe_store(5 * c + j, w.unsafe_load(5 * pr + j))
-                w.unsafe_store(5 * pr + j, held)
+            for j in range(W):
+                var held = w.unsafe_load(W * c + j)
+                w.unsafe_store(W * c + j, w.unsafe_load(W * pr + j))
+                w.unsafe_store(W * pr + j, held)
         if pc != c:
             for i in range(count):
-                var held = w.unsafe_load(5 * i + c)
-                w.unsafe_store(5 * i + c, w.unsafe_load(5 * i + pc))
-                w.unsafe_store(5 * i + pc, held)
+                var held = w.unsafe_load(W * i + c)
+                w.unsafe_store(W * i + c, w.unsafe_load(W * i + pc))
+                w.unsafe_store(W * i + pc, held)
             var name = order.unsafe_load(c)
             order.unsafe_store(c, order.unsafe_load(pc))
             order.unsafe_store(pc, name)
         if best < smin:
-            w.unsafe_store(5 * c + c, smin)
-        var pivot = w.unsafe_load(5 * c + c)
+            w.unsafe_store(W * c + c, smin)
+        var pivot = w.unsafe_load(W * c + c)
         for i in range(c + 1, count):
-            var f = tf_div(w.unsafe_load(5 * i + c), pivot)
+            var f = tf_div(w.unsafe_load(W * i + c), pivot)
             for j in range(c + 1, count):
-                w.unsafe_store(5 * i + j, tf_fma(-f, w.unsafe_load(5 * c + j), w.unsafe_load(5 * i + j)))
-            w.unsafe_store(5 * i + 4, tf_fma(-f, w.unsafe_load(5 * c + 4), w.unsafe_load(5 * i + 4)))
+                w.unsafe_store(W * i + j, tf_fma(-f, w.unsafe_load(W * c + j), w.unsafe_load(W * i + j)))
+            w.unsafe_store(W * i + W - 1, tf_fma(-f, w.unsafe_load(W * c + W - 1), w.unsafe_load(W * i + W - 1)))
     for back in range(count):
         var c = count - 1 - back
-        var v = w.unsafe_load(5 * c + 4)
+        var v = w.unsafe_load(W * c + W - 1)
         for j in range(c + 1, count):
-            v = tf_fma(-w.unsafe_load(5 * c + j), w.unsafe_load(5 * j + 4), v)
-        w.unsafe_store(5 * c + 4, tf_div(v, w.unsafe_load(5 * c + c)))
+            v = tf_fma(-w.unsafe_load(W * c + j), w.unsafe_load(W * j + W - 1), v)
+        w.unsafe_store(W * c + W - 1, tf_div(v, w.unsafe_load(W * c + c)))
     for c in range(count):
-        y.unsafe_store(Int(order.unsafe_load(c)), w.unsafe_load(5 * c + 4))
+        y.unsafe_store(Int(order.unsafe_load(c)), w.unsafe_load(W * c + W - 1))
 
 
 @always_inline
@@ -290,7 +318,7 @@ def so_swap(t: F32Ptr, n: Int, j: Int, n1: Int, n2: Int, u: F32Ptr, ws: F32Ptr, 
 
 
 @always_inline
-def _so_count(t: F32Ptr, n: Int, sort: Int, ex: Int, st: I32Ptr):
+def _so_count(t: F32Ptr, n: Int, sort: Int, ex: Int, level: Float32, st: I32Ptr):
     """The order done: the wanted eigenvalues counted on the final T, and whether they still lead it (rounding can move
     an eigenvalue across the condition: LAPACK gees)."""
     var k = 0
@@ -299,7 +327,7 @@ def _so_count(t: F32Ptr, n: Int, sort: Int, ex: Int, st: I32Ptr):
     var crossed = False
     while k < n:
         var size = so_block(t, n, k)
-        var now = so_wanted(t, n, k, size, sort, ex)
+        var now = so_wanted(t, n, k, size, sort, ex, level)
         if now:
             found += size
             if not last:
@@ -311,7 +339,7 @@ def _so_count(t: F32Ptr, n: Int, sort: Int, ex: Int, st: I32Ptr):
 
 
 @always_inline
-def so_advance(t: F32Ptr, n: Int, sort: Int, ex: Int, st: I32Ptr, ws: F32Ptr):
+def so_advance(t: F32Ptr, n: Int, sort: Int, ex: Int, level: Float32, st: I32Ptr, ws: F32Ptr):
     """One round, by one thread (module note): the next wanted block that is not in its place, or the one on its way,
     moved up past at most SO_SWAPS neighbours."""
     st.unsafe_store(SO_COUNT, Int32(0))
@@ -324,14 +352,14 @@ def so_advance(t: F32Ptr, n: Int, sort: Int, ex: Int, st: I32Ptr, ws: F32Ptr):
     if at < 0:
         while cursor < n:
             size = so_block(t, n, cursor)
-            if so_wanted(t, n, cursor, size, sort, ex):
+            if so_wanted(t, n, cursor, size, sort, ex, level):
                 if cursor != dest:
                     at = cursor
                     break
                 dest += size
             cursor += size
         if at < 0:
-            _so_count(t, n, sort, ex, st)
+            _so_count(t, n, sort, ex, level, st)
             return
     # the highest row this round reaches (the blocks above are not changed before the chain gets to them)
     var window = at

@@ -182,6 +182,11 @@ from x_linear.logcv import logcv_fold_ids
 from x_linear.cd import ECV_IP_WORDS  # lane w612a: the ElasticNetCV request's one int-word count
 from x_linear.cd import ECV_IP_RANDOM, ECV_IP_SEED  # lane w689: selection='random' and its seed
 from solver.impl.cd_selection import cd_seed_word  # lane w689: the seed's low 32 bits as a signed request word
+from x_linear.cd import ECV_IP_GRAM  # lane w742: LassoCV / ElasticNetCV given a Gram matrix (`_cv_given_gram`)
+from solver.impl.cd_gram_rule import cd_gram_element_col, cd_gram_element_refusal, cd_gram_element_row
+from core.host_finite_scan import host_all_finite_f32
+from core.member_abi import MEMBER_SEEDS_LENT
+from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED
 from x_decomp.ops import FP, IP
 from x_linear.door_run import xl_class_prep_run, xl_row_weights_check
 from core.base_helpers_calls import base_gather_rows_bytes
@@ -645,10 +650,12 @@ def _capabilities(kind: Int) -> Int:
         bits |= MEMBER_CAN_TRANSFORM
     if kind < 0 or _posterior_kind(kind):
         bits |= MEMBER_CAN_PREDICT_STD
-    if kind < 0 or kind == XL_MEMBER_RIDGE_CV or kind == XL_MEMBER_LOGISTIC_CV or kind == XL_MEMBER_RIDGE_CLASSIFIER:
+    if (kind < 0 or kind == XL_MEMBER_RIDGE_CV or kind == XL_MEMBER_LOGISTIC_CV or kind == XL_MEMBER_RIDGE_CLASSIFIER
+            or kind == XL_MEMBER_LASSO_CV or kind == XL_MEMBER_ELASTIC_NET_CV):
         # Lane mf-split5: RidgeCV's split path (undefined R^2), a splitter's
         # warning (LogisticRegressionCV over StratifiedKFold). Lane w708:
-        # RidgeClassifier's positive=True fit cut by max_iter.
+        # RidgeClassifier's positive=True fit cut by max_iter. Lane w742:
+        # LassoCV / ElasticNetCV given a Gram matrix that a fold recomputes.
         bits |= MEMBER_CAN_NOTICES
     if kind < 0 or kind == XL_MEMBER_RIDGE_CV:
         bits |= MEMBER_CAN_MULTI_OUTPUT  # a y of several targets, as scikit-learn's RidgeCV (lane w708)
@@ -1555,6 +1562,47 @@ def _nearest(p: List[Float64], first: Int, count: Int, value: Float64) -> Int:
     return pick
 
 
+def _gram_shape(given: MemberMatrix, d: Int) raises:
+    """Refuses a given Gram matrix that is not d x d."""
+    if given.rows != d or given.cols != d:
+        raise Error("ValueError: precompute must be of shape (n_features, n_features) = (" + String(d) + ", "
+            + String(d) + "), got (" + String(given.rows) + ", " + String(given.cols) + ")")
+
+
+def _cv_given_gram(slot: _SlotP, call: _CallP, result: List[Float32], at: Int, folds: Int, d: Int) raises:
+    """(lane w742) scikit-learn 1.9.1's reading of LassoCV / ElasticNetCV's precompute given as a d x d matrix, from
+    the two words the fit recorded at `at` for each fold's training rows, then for all rows (x_linear/cd.mojo
+    `ecv_gram_record`). `_path_residuals` and the final ElasticNet.fit hand the matrix to `_pre_fit` on their own rows:
+    where fit_intercept centered the columns it warns and recomputes (one notice a fit, as Python shows a repeated
+    warning once), else it compares one element with those rows' own and refuses a difference, the first fold's first.
+    The matrix is never descended on: a fold whose element passes is fitted on the Gram of its own rows, which is what
+    the matrix has to be. Once per fit given a matrix, one step per fold.
+    WHAT IS REFUSED (audit w742a), and only where some set of rows was not centered, as scikit-learn refuses there: a
+    matrix that is not d x d (its element or its descent fails), a value that is not finite (enet_path's check_array)
+    and the element that differs. Where every set of rows was centered nothing of the matrix is read, its shape
+    neither: the notice alone, as scikit-learn's."""
+    ref given = call[].eval_x
+    var words = _F32P(unsafe_from_address=given.data)
+    var element = Float32(0)
+    var recomputed = False
+    var element_read = False
+    for f in range(folds + 1):  # driver-loop: over the folds and the final fit (model structure)
+        if result[at + 2 * f] == Float32(0):
+            recomputed = True
+            continue
+        if not element_read:
+            _gram_shape(given, d)
+            if not host_all_finite_f32(words, d * d):
+                raise Error("ValueError: precompute contains NaN or infinity.")
+            element = words[cd_gram_element_row(d) * d + cd_gram_element_col(d)]
+            element_read = True
+        var refusal = cd_gram_element_refusal(d, result[at + 2 * f + 1], element)
+        if refusal.byte_length() > 0:
+            raise Error(refusal)
+    if recomputed:
+        member_notice_add(slot[].notices, MEMBER_NOTICE_GRAM_RECOMPUTED)
+
+
 def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n: Int, d: Int) raises:
     """LassoCV / ElasticNetCV.fit (`_enetcv_fit`): the request words of
     bindings/x_linear_cv_unpack.mojo `_xl_enetcv_unpack` over the target
@@ -1582,6 +1630,13 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
             raise Error("mojolearn " + estimator + ": l1_ratio must be in (0, 1]")
     if grid < 1:
         raise Error("mojolearn " + estimator + ": at least one alpha is required")
+    # lane w742: precompute given as the Gram matrix itself, the state's own float32 copy lent at every fit
+    # (core/member_host_door.mojo `_aux_lend`; a nested fit: core/member_abi.mojo `member_fit_lent`)
+    var lent = (call[].flags & MEMBER_SEEDS_LENT) != 0
+    if lent:
+        _dense(call[].eval_x, "precompute", estimator)
+        if intercept == 0:
+            _gram_shape(call[].eval_x, d)  # every fold reads it: refused before the fit
     var given = call[].weights.rows > 0
     if given:
         _dense(call[].weights, "sample_weight", estimator)
@@ -1662,13 +1717,19 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
         fp.append(p[10 + i])
     var paths = ratios * grid
     # + 1: the refit's duality gap after mse_path_ (x_linear/door_run.mojo `xl_enetcv_sizes`; lane w520-s1a)
-    var n_out = d + 5 + paths + paths * folds
+    var gap_at = d + 4 + paths + paths * folds
+    var n_out = gap_at + 1
+    if lent:
+        ip[ECV_IP_GRAM] = 1
+        n_out += 2 * (folds + 1)  # what decides about the given matrix, read by `_cv_given_gram` below
     var result = List[Float32](length=n_out, fill=0.0)
     var request = XlFitRequest(call[].route.entry.call, ALGO_ENETCV, call[].x.data, n * d, n, d,
         Int(parts.unsafe_ptr()), y_size, ip^, fp^, n_out, d * d + 4 * d + 3 + grid * (d + 2), 1,
         Int(result.unsafe_ptr()), False, 0, 0, 0)
     _ = xl_fit_run(request)
     _ = parts^
+    if lent:
+        _cv_given_gram(slot, call, result, gap_at + 1, folds, d)
     _keep_block(slot, result, d)
     # l1_ratio_: the user's own grid entry nearest the returned float32 word
     var pick = _nearest(p, 10, ratios, Float64(result[d + 2]))
@@ -1679,7 +1740,7 @@ def _enetcv_fit(slot: _SlotP, call: _CallP, p: List[Float64], intercept: Int, n:
     unsafe_memcpy(dest=slot[].path.unsafe_ptr(), src=result.unsafe_ptr() + d + 4 + paths, count=paths * folds)
     # dual_gap_ (scikit-learn: the refit's gap / n_samples; lane w520-s1a): the kernel's Gram-form gap over the rows,
     # once per fit
-    slot[].gap = [Float64(result[n_out - 1]) / Float64(max(n, 1))]
+    slot[].gap = [Float64(result[gap_at]) / Float64(max(n, 1))]
     slot[].cv_folds = folds
     slot[].trained = True
     slot[].fitted = True

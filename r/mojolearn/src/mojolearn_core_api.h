@@ -1267,7 +1267,15 @@ typedef struct mojolearn_table {
  * lets it go, never on a refused set; each set its own lend; an array the core converted for the call is copied
  * instead). MOJOLEARN_FAMILY_COUNT 81. */
 #define MOJOLEARN_FAMILY_SINGLE_CELL_DATA 80
-#define MOJOLEARN_FAMILY_COUNT 81
+/* lane w738 (no ABI bump: a new family number, every signature unchanged): CLUSTER_EXT 81, scikit-learn's
+ * NeighborhoodComponentsAnalysis, KDTree, BallTree, SpectralCoclustering and SpectralBiclustering
+ * (core/schema/cluster_ext.json). MOJOLEARN_FAMILY_COUNT 82. */
+#define MOJOLEARN_FAMILY_CLUSTER_EXT 81
+/* lane w742 (no ABI bump: a new family number, every signature unchanged): IMAGE_FEATURES 82, scikit-learn's
+ * PatchExtractor (core/schema/feature_extraction_image.json); its methods are admit methods
+ * (mojolearn_member_call_named). MOJOLEARN_FAMILY_COUNT 83. */
+#define MOJOLEARN_FAMILY_IMAGE_FEATURES 82
+#define MOJOLEARN_FAMILY_COUNT 83
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */
 /* A value is (kind, number, integer, text, tuple): INT reads `integer` (an exact int64; `number` when no integers
@@ -2180,6 +2188,6 @@ typedef struct mojolearn_table {
 #endif
 
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema; capi/mojolearn_api.json "schema_hash") */
-#define MOJOLEARN_SCHEMA_HASH 969390396024480149LL
+#define MOJOLEARN_SCHEMA_HASH 371179812738666781LL
 
 #endif /* MOJOLEARN_CORE_H */

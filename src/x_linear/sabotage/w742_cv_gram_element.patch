@@ -1,0 +1,10 @@
+--- a/x_linear/cd.mojo
++++ b/x_linear/cd.mojo
+@@ -70,6 +70,6 @@
+         if not fabs(ld(fw, xm + j)) <= Float32(1e-8):  # CD_GRAM_MEAN_ATOL; a NaN mean is not 0
+             centered = Float32(0)
+     st(res, at, centered)
+-    st(res, at + 1, ld(fw, gg + cd_gram_element_row(d) * d + cd_gram_element_col(d)))
++    st(res, at + 1, ld(fw, gg))  # SABOTAGE w742-cv-gram-element: the matrix's first element
+
+

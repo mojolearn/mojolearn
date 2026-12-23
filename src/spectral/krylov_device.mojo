@@ -1,0 +1,268 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""The device column of the Krylov solvers (lane w740; spectral/krylov.mojo `KrylovOps`): every vector stays on the device
+for the whole solve; one launch an operation, the matrix-vector product the Lanczos' kernels in its order, the matrix
+products the profile's entry, a scalar step one thread. The form of spectral/impl/sparse/solver/detail/lobpcg_device.mojo.
+
+HOST READS. `read` (the words W, once an iteration, for the stopping test), `fetch` (an answer, or the projected problem
+of a restart) and `put` / `load` (the start, a restart) wait; nothing else does.
+
+LIFETIMES. The struct owns every buffer, view and staging buffer its launches read, and a handle on each of the matrix'
+buffers. An operand handed to an entry is a counted handle on one of those. A view made for one copy is named past that
+copy's wait."""
+from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from core.device_zero import enqueue_fill
+from decomposition.eig_general_run import ge_reorder
+from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
+from gemm.contract import OP_NT
+from spectral.impl.sparse.solver.detail.lanczos import (
+    ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
+)
+from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, OF_A, OF_AT, OF_M
+from spectral.krylov_cells import (
+    KRY_PEAK_BLOCK, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell, kry_step,
+)
+from spectral.krylov_small import krylov_eigen, krylov_schur
+from spectral.spmv_order import IDN_SPMV_LANES
+from x_decomp.cells import F32Ptr, I32Ptr
+from x_decomp.lanczos_step import lz_break_word
+
+
+@always_inline
+def _gid() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def krylov_cell_kernel[CELL: Int, S: Int, T: Int](w: F32Ptr, d: F32Ptr, a: F32Ptr, b: F32Ptr, count: Int64):
+    """d[i] = kry_cell[CELL, S, T](...): one thread an element."""
+    var i = _gid()
+    if i < Int(count):
+        d.unsafe_store(i, kry_cell[CELL, S, T](w, d, a, b, i))
+
+
+def krylov_step_kernel[STEP: Int](w: F32Ptr, a: F32Ptr, b: F32Ptr, j: Int64):
+    """The scalars of one step (a chain by nature): one thread."""
+    if _gid() == 0:
+        kry_step[STEP](w, a, b, Int(j))
+
+
+def krylov_hash_kernel(d: F32Ptr, seed: UInt64, count: Int64):
+    var i = _gid()
+    if i < Int(count):
+        d.unsafe_store(i, lz_break_word(seed, i))
+
+
+def krylov_diagonal_kernel(offsets: I32Ptr, columns: I32Ptr, values: F32Ptr, d: F32Ptr, rows: Int64):
+    """One thread a row."""
+    var r = _gid()
+    if r < Int(rows):
+        d.unsafe_store(r, kry_diagonal_cell(offsets, columns, values, r))
+
+
+def krylov_peak_kernel(re: F32Ptr, im: F32Ptr, parts: F32Ptr, n: Int64, slices: Int64, total: Int64):
+    """Unit t: slice t mod `slices` of vector t / slices."""
+    var t = _gid()
+    if t < Int(total):
+        var c = t // Int(slices)
+        var lo = (t - c * Int(slices)) * KRY_PEAK_BLOCK
+        kry_peak_part(re + c * Int(n), im + c * Int(n), lo, min(lo + KRY_PEAK_BLOCK, Int(n)), parts + 3 * t)
+
+
+def krylov_fold_kernel(parts: F32Ptr, units: F32Ptr, slices: Int64, k: Int64):
+    var c = _gid()
+    if c < Int(k):
+        kry_peak_fold(parts + 3 * c * Int(slices), Int(slices), units + 2 * c)
+
+
+def krylov_phase_kernel(re: F32Ptr, im: F32Ptr, units: F32Ptr, d: F32Ptr, n: Int64, k: Int64, total: Int64):
+    var t = _gid()
+    if t < Int(total):
+        d.unsafe_store(t, kry_phase_cell(re, im, units, Int(n), Int(k), t))
+
+
+struct _DeviceCsr(Movable):
+    """A CSR matrix on the device."""
+    var rows: Int
+    var offsets: DeviceBuffer[DType.int32]
+    var columns: DeviceBuffer[DType.int32]
+    var values: DeviceBuffer[DType.float32]
+
+    def __init__(out self, ctx: DeviceContext, m: KrylovCsr) raises:
+        """`m` uploaded (one word each for a matrix without rows); the caller waits before m's words go."""
+        var entries = max(m.entries, 1)
+        self.rows = m.rows
+        self.offsets = ctx.enqueue_create_buffer[DType.int32](m.rows + 1)
+        self.columns = ctx.enqueue_create_buffer[DType.int32](entries)
+        self.values = ctx.enqueue_create_buffer[DType.float32](entries)
+        if m.rows > 0:
+            ctx.enqueue_copy(dst_buf=self.offsets, src_ptr=m.offset_words())
+            if m.entries > 0:
+                ctx.enqueue_copy(dst_buf=self.columns, src_ptr=m.column_words())
+                ctx.enqueue_copy(dst_buf=self.values, src_ptr=m.value_words())
+
+
+@always_inline
+def _spmv(ctx: DeviceContext, mut m: _DeviceCsr, y: F32Ptr, x: F32Ptr) raises:
+    """y = m x, one launch (the Lanczos' kernels: spectral/impl/sparse/solver/detail/lanczos.mojo `spmv_enqueue`)."""
+    comptime if IDN_SPMV_LANES:
+        ctx.enqueue_function[id_spmv_lanes_kernel](
+            y, m.offsets.unsafe_ptr(), m.columns.unsafe_ptr(), m.values.unsafe_ptr(), x, Int32(m.rows),
+            grid_dim=(_grid(m.rows, ID_SPMV_ROWS), 1, 1), block_dim=(ID_SPMV_TPB, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[spmv_kernel](
+            y, m.offsets.unsafe_ptr(), m.columns.unsafe_ptr(), m.values.unsafe_ptr(), x, Int32(m.rows),
+            grid_dim=(_grid(m.rows, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+
+
+struct KrylovDeviceOps(KrylovOps):
+    var ctx: DeviceContext
+    var a: _DeviceCsr  # the four matrices of KrylovMatrices; one word each for those the solver never asks for
+    var at: _DeviceCsr
+    var m: _DeviceCsr
+    var mt: _DeviceCsr
+    var f: List[DeviceBuffer[DType.float32]]
+    #: a one-word view of each word of W: where a dot product lands
+    var slots: List[DeviceBuffer[DType.float32]]
+    var ws: DeviceBuffer[DType.float32]
+    var staged: HostBuffer[DType.float32]  # `read`'s words
+
+    def __init__(out self, ctx: DeviceContext, matrices: KrylovMatrices, sizes: List[Int], basis: Int) raises:
+        """`basis`: the most rows of a matrix product's basis (the Arnoldi methods), 0 for a solver of dot products
+        alone."""
+        var made = List[DeviceBuffer[DType.float32]]()
+        for i in range(len(sizes)):  # driver-loop: over the solve's buffers
+            var one = ctx.enqueue_create_buffer[DType.float32](max(sizes[i], 1))
+            enqueue_fill(ctx, one, Float32(0.0))
+            made.append(one^)
+        var views = List[DeviceBuffer[DType.float32]]()
+        for slot in range(KW_WORDS):  # driver-loop: over the words of W (one view each, once a solve)
+            views.append(made[0].create_sub_buffer[DType.float32](slot, 1))
+        var n = max(matrices.a.rows, matrices.a.cols)
+        var floats = max(identical_gemm_workspace_max_floats(1, 1, n), 1)
+        if basis > 0:
+            for m in range(1, basis + 1):  # driver-loop: over the basis' row counts (the product's plan of each)
+                floats = max(floats, identical_gemm_workspace_max_floats(m, 1, n))
+                floats = max(floats, identical_gemm_workspace_max_floats(n, 1, m))
+                floats = max(floats, identical_gemm_workspace_max_floats(m, n, basis))
+                floats = max(floats, identical_gemm_workspace_max_floats(m, n, m))
+                floats = max(floats, identical_gemm_workspace_max_floats(m, n, min(m + 1, basis)))
+        self.ctx = ctx.copy()
+        self.a = _DeviceCsr(ctx, matrices.a)
+        self.at = _DeviceCsr(ctx, matrices.at)
+        self.m = _DeviceCsr(ctx, matrices.m)
+        self.mt = _DeviceCsr(ctx, matrices.mt)
+        self.f = made^
+        self.slots = views^
+        self.ws = ctx.enqueue_create_buffer[DType.float32](floats)
+        self.staged = ctx.enqueue_create_host_buffer[DType.float32](KW_WORDS)
+        ctx.synchronize()  # the matrix' host words may go
+
+    def _ptr(self, b: Int, at: Int) -> F32Ptr:
+        # recast: two operands of a launch may lie in one buffer, which a launch refuses as aliased mutable arguments
+        return self.f[b].unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]() + at
+
+    def dot(mut self, slot: Int, a: Int, b: Int, count: Int) raises:
+        var dv = self.slots[slot].copy()
+        var av = self.f[a].copy()
+        var bv = self.f[b].copy()
+        _lz_gemm_into(self.ctx, dv, av, bv, self.ws, 1, 1, count, OP_NT)
+
+    def product(mut self, dst: Int, a: Int, b: Int, m: Int, n: Int, k: Int, op: Int) raises:
+        var dv = self.f[dst].copy()
+        var av = self.f[a].copy()
+        var bv = self.f[b].copy()
+        _lz_gemm_into(self.ctx, dv, av, bv, self.ws, m, n, k, op)
+
+    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+        var y = self._ptr(dst, dst_at)
+        var x = self._ptr(src, src_at)
+        if of == OF_A:
+            _spmv(self.ctx, self.a, y, x)
+        elif of == OF_AT:
+            _spmv(self.ctx, self.at, y, x)
+        elif of == OF_M:
+            _spmv(self.ctx, self.m, y, x)
+        else:
+            _spmv(self.ctx, self.mt, y, x)
+
+    def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
+                                         b_at: Int) raises:
+        self.ctx.enqueue_function[krylov_cell_kernel[CELL, S, T]](
+            self._ptr(0, 0), self._ptr(dst, dst_at), self._ptr(a, a_at), self._ptr(b, b_at), Int64(count),
+            grid_dim=(_grid(count, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+
+    def step[STEP: Int](mut self, a: Int, b: Int, j: Int) raises:
+        self.ctx.enqueue_function[krylov_step_kernel[STEP]](
+            self._ptr(0, 0), self._ptr(a, 0), self._ptr(b, 0), Int64(j), grid_dim=(1, 1, 1), block_dim=(1, 1, 1),
+        )
+
+    def hashed(mut self, dst: Int, count: Int, seed: UInt64) raises:
+        self.ctx.enqueue_function[krylov_hash_kernel](
+            self._ptr(dst, 0), seed, Int64(count),
+            grid_dim=(_grid(count, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+
+    def diagonal(mut self, dst: Int) raises:
+        self.ctx.enqueue_function[krylov_diagonal_kernel](
+            self.a.offsets.unsafe_ptr(), self.a.columns.unsafe_ptr(), self.a.values.unsafe_ptr(), self._ptr(dst, 0),
+            Int64(self.a.rows), grid_dim=(_grid(self.a.rows, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+
+    def read(mut self, mut words: List[Float32]) raises:
+        self.ctx.enqueue_copy(dst_buf=self.staged, src_buf=self.f[0])
+        self.ctx.synchronize()
+        for i in range(len(words)):  # small-loop(the stopping test's words)
+            words[i] = self.staged.unsafe_ptr().unsafe_load(i)
+
+    def put(mut self, dst: Int, src: Int, count: Int) raises:
+        var view = self.f[dst].create_sub_buffer[DType.float32](0, count)
+        self.ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src))
+        self.ctx.synchronize()
+        _ = view^
+
+    def load(mut self, dst: Int, words: List[Float32], count: Int) raises:
+        self.put(dst, Int(words.unsafe_ptr()), count)
+        _ = len(words)  # read through its address above
+
+    def fetch(mut self, src: Int, count: Int, dst: Int) raises:
+        var view = self.f[src].create_sub_buffer[DType.float32](0, count)
+        self.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=view)
+        self.ctx.synchronize()
+        _ = view^
+
+    def schur(mut self, n: Int, h: List[Float32], mut t: List[Float32], mut z: List[Float32]) raises:
+        krylov_schur[True](n, h, t, z)
+
+    def reorder(mut self, n: Int, mut t: List[Float32], mut z: List[Float32], sort: Int, level: Float32) raises:
+        ge_reorder[True](n, t, z, sort, level)
+
+    def eigen(mut self, n: Int, t: List[Float32], mut w: List[Float32], mut v: List[Float32]) raises:
+        krylov_eigen[True](n, t, w, v)
+
+    def turned(mut self, re: Int, im: Int, n: Int, k: Int, dst: Int) raises:
+        var slices = (n + KRY_PEAK_BLOCK - 1) // KRY_PEAK_BLOCK
+        var total = 2 * n * k
+        var parts = self.ctx.enqueue_create_buffer[DType.float32](3 * slices * k)
+        var units = self.ctx.enqueue_create_buffer[DType.float32](2 * k)
+        var words = self.ctx.enqueue_create_buffer[DType.float32](total)
+        self.ctx.enqueue_function[krylov_peak_kernel](
+            self._ptr(re, 0), self._ptr(im, 0), parts.unsafe_ptr(), Int64(n), Int64(slices), Int64(slices * k),
+            grid_dim=(_grid(slices * k, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+        self.ctx.enqueue_function[krylov_fold_kernel](
+            parts.unsafe_ptr(), units.unsafe_ptr(), Int64(slices), Int64(k),
+            grid_dim=(_grid(k, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+        self.ctx.enqueue_function[krylov_phase_kernel](
+            self._ptr(re, 0), self._ptr(im, 0), units.unsafe_ptr(), words.unsafe_ptr(), Int64(n), Int64(k),
+            Int64(total), grid_dim=(_grid(total, LANCZOS_TPB), 1, 1), block_dim=(LANCZOS_TPB, 1, 1),
+        )
+        self.ctx.enqueue_copy(dst_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst), src_buf=words)
+        self.ctx.synchronize()
+        _ = parts^  # read and written by the launches above
+        _ = units^
+        _ = words^

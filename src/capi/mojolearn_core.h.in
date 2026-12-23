@@ -1273,6 +1273,10 @@ typedef struct mojolearn_table {
  * NeighborhoodComponentsAnalysis, KDTree, BallTree, SpectralCoclustering and SpectralBiclustering
  * (core/schema/cluster_ext.json). MOJOLEARN_FAMILY_COUNT 82. */
 #define MOJOLEARN_FAMILY_CLUSTER_EXT @mojo
+/* lane w742 (no ABI bump: a new family number, every signature unchanged): IMAGE_FEATURES 82, scikit-learn's
+ * PatchExtractor (core/schema/feature_extraction_image.json); its methods are admit methods
+ * (mojolearn_member_call_named). MOJOLEARN_FAMILY_COUNT 83. */
+#define MOJOLEARN_FAMILY_IMAGE_FEATURES @mojo
 #define MOJOLEARN_FAMILY_COUNT @mojo
 
 /* ---- named parameter values (core/member_schema_types.mojo SCHEMA_VALUE_*) ------------------- */

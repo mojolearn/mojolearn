@@ -34,6 +34,7 @@ from core.member_present import MEMBER_TEXT_OBJECTS  # lane w22-core: the label 
 from core.member_route_rule import member_route_mode_refusal
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_text import schema_class_named
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane lack-a2
 from core.member_state_table import member_state_mint, member_state_find, member_state_release  # lane lack-a2
@@ -235,5 +236,5 @@ def archive_load_state(var load: ArchiveLoad, device: Int) raises -> MemberNamed
                 made.record.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
     except error:
         _free_made(made)
-        raise error^
+        raise Error(schema_class_named(String(error), load.estimator))  # an import refused by a shared member
     return made^

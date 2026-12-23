@@ -149,6 +149,11 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`FeatureAgglomeration`** (`sklearn.cluster`): `AgglomerativeClustering`'s tree over the columns of `X`, with its
   parameters, `transform` and `inverse_transform`. `pooling_func` is a name (`'mean'`, `'median'`, `'max'`, `'min'`),
   not a function.
+- **`feature_extraction.image`** (`sklearn.feature_extraction.image`): `extract_patches_2d`,
+  `reconstruct_from_patches_2d`, `PatchExtractor`, `img_to_graph` and `grid_to_graph`, with scikit-learn's parameters.
+  Patches and graphs are float32. With `max_patches` and no `random_state` the same patches are drawn on every run, and
+  a graph is a CSR matrix (`return_as="array"` for a dense one). `grid_to_graph`'s matrix is a `connectivity` for
+  `FeatureAgglomeration` and `AgglomerativeClustering`.
 - `AgglomerativeClustering.fit` refuses a NaN or an infinity in `X` (it was let through), and warns, as scikit-learn
   does, when the connectivity matrix has several connected components.
 - **`decomposition.MiniBatchNMF`**: `NMF` learned from mini-batches of rows, with scikit-learn's parameters
@@ -178,7 +183,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`precompute` of `Lasso` and `ElasticNet` takes the Gram matrix itself**, an array of shape (n_features, n_features),
   read as scikit-learn reads it: with `fit_intercept=True` and columns whose mean is not 0 the fit warns and puts it
   aside; otherwise one element is checked against `X` (`ValueError` when it differs) and the matrix is used. A saved
-  model keeps it.
+  model keeps it, and inside another estimator every fit reads it over its own rows. `LassoCV` and `ElasticNetCV` take
+  it too: each fold compares it with its own rows, as in scikit-learn, and is fitted on its own Gram matrix.
 - **`early_stopping`** (with `validation_fraction`, `n_iter_no_change` and `tol`) of `SGDClassifier`, `SGDRegressor`,
   `Perceptron`, `PassiveAggressiveClassifier`, `PassiveAggressiveRegressor`, `MLPClassifier` and `MLPRegressor` sets
   ceil(validation_fraction * n) rows aside (each class keeps its share for the classifiers), trains on the others,
@@ -235,9 +241,9 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   accept `kernel_params`, and `SpectralClustering` accepts `degree`, `coef0` and `kernel_params`: as in scikit-learn
   they change nothing for the named kernels and affinities offered.
 - **`Lasso(precompute=...)` and `ElasticNet(precompute=...)`** take True, False or 'auto'. True runs scikit-learn's
-  Gram-matrix coordinate descent for up to 256 features (a wider `X` raises `NotImplementedError`), on the CPU and
-  every GPU; False never forms the Gram matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default
-  is False), leaves the route to the fit's size rule as before. Every choice reaches the same minimizer to rounding.
+  Gram-matrix coordinate descent, for any number of features, on the CPU and every GPU; False never forms the Gram
+  matrix, as in scikit-learn; 'auto', the default here (scikit-learn's default is False), leaves the route to the fit's
+  size rule as before. Every choice reaches the same minimizer to rounding.
 - **`Lasso(positive=True)` and `ElasticNet(positive=True)`** force the coefficients to be positive, by scikit-learn's
   rule (a coordinate whose update would be negative is set to 0, and the duality gap of the stopping rule uses the
   largest signed correlation), on the CPU and every GPU, on every route of the coordinate descent. A fit that leaves
@@ -947,6 +953,18 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   with the gradient of `digamma` in the autograd sessions, whose float32 trigamma now also has values below 0 (it
   gave NaN there) and changes in its last bits. The float32 `gammaln` and `digamma` between -1/2 and 0 now take the
   fraction of their reflection exactly and change there.
+- **Sixty-six more functions of `special`**, with SciPy's names and arguments, on the CPU and every GPU, the same bits
+  on each. The gamma family (`gamma`, `loggamma`, `rgamma`, `gammasgn`, `beta`, `betaln`, `poch`, `multigammaln`) and
+  counting (`comb`, `perm`, `binom`, `factorial`, `factorial2`, `factorialk`); the error functions (`erfinv`,
+  `erfcinv`, `erfcx`, `erfi`, `dawsn`, `wofz`, `voigt_profile`, `fresnel`); `kl_div`, `huber` and `pseudo_huber`;
+  `cbrt`, `exp2`, `exp10`, `cosm1`, `powm1`, `exprel`, `sinc`, `agm`; angles in degrees (`sindg`, `cosdg`, `tandg`,
+  `cotdg`, `radian`); `expi`, `exp1`, `expn`, `shichi`, `sici`, `spence`; and the Bessel functions of a real order
+  (`jv`, `jn`, `yv`, `iv`, `kv`, the scaled `jve`, `yve`, `ive`, `kve`, and `j0`, `j1`, `y0`, `y1`, `yn`, `i0e`, `i1`,
+  `i1e`, `k0`, `k1`, `kn`, `k0e`, `k1e`), at large orders and arguments too. `exact=True` of the counting functions
+  returns int64, and `wofz`, `erfcx`, `erfi` and `dawsn` take complex arguments.
+- **`gammaln`, `digamma` and `gammaincc` keep their digits where their values are small:** `gammaln` beside 1 and 2,
+  `digamma` beside its zeros 1.4616 and -0.5041, and `gammaincc` at a small shape and argument, whose value also changes
+  in the last bits in the chi-square and gamma tails that call it.
 - **The distribution tails.** `special.betainc`, `betaincc`, `betaincinv`, `betainccinv`, `gammainc`, `gammaincc`,
   `gammaincinv`, `gammainccinv`, `stdtr`, `stdtrit`, `chdtr`, `chdtrc`, `chdtri`, `fdtr`, `fdtrc`, `fdtri`, `gdtr`,
   `gdtrc` and `log_ndtr`, with SciPy's names and the same ufunc form, and the distribution methods `cdf`, `sf`,
@@ -999,7 +1017,8 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
   (a callable is refused: the library never calls back), `stats.shapiro`, `stats.normaltest`, `stats.jarque_bera` and
   `stats.anderson` (normal, exponential, logistic, Gumbel and three-parameter Weibull; the interpolated p-value SciPy
   moves to in 1.19, with the critical values beside it; a simulated null distribution is refused). `stats.ks_2samp` and
-  `stats.kstest` with a second sample take `axis` 0, 1 or None, `nan_policy='omit'` and `keepdims`.
+  `stats.kstest` with a second sample take samples of any rank, broadcast apart from `axis` as in SciPy, with `axis` an
+  integer, a tuple or None, `nan_policy='omit'` and `keepdims`.
 - **Exact tests.** `stats.fisher_exact` (a table that is not 2 x 2 by 9999 random tables of a fixed seed, or every table
   with a `PermutationMethod` that reaches all arrangements),
   `stats.barnard_exact`, `stats.boschloo_exact` (their maximum by a fixed grid and a fixed refinement, not SciPy's
@@ -1079,6 +1098,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 
 ### Linear algebra
 
+- **`sparse.linalg`, a new module with scipy.sparse.linalg's names.** `cg`, `bicgstab`, `bicg`, `cgs`, `tfqmr`, `qmr`,
+  `gmres`, `lgmres`, `gcrotmk`, `minres`, `lsqr` and `lsmr` solve systems and least-squares problems with a sparse (CSR,
+  CSC or COO) or dense matrix; `eigsh`, `eigs` and `svds` find a few eigenvalues or singular values, with SciPy's
+  `which`, `sigma`, `ncv`, `tol`, `maxiter` and `v0`. They return what SciPy returns. The preconditioner `M` is a sparse
+  or dense matrix, or `preconditioner='jacobi'` names one, and without a `v0` the start vector is fixed, so a call gives
+  the same answer every time. Results are float32 (complex64 for `eigs`), the same bits on the CPU and on
+  every GPU.
 - **Eigenvalues of general matrices, Schur and Hessenberg forms.** `linalg.eig` (right and left eigenvectors),
   `linalg.eigvals`, `linalg.schur` (the real and the complex form, and `sort` by the four named conditions) and
   `linalg.hessenberg` take SciPy's arguments and stacks of matrices. `eig` and `eigvals` also solve the generalized
@@ -1088,6 +1114,23 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`linalg.lu`, `linalg.null_space` and `linalg.orth`.** `lu` answers SciPy's `(p, l, u)` (`permute_l`, `p_indices`),
   for square and rectangular matrices; `null_space` and `orth` answer orthonormal bases from `linalg.svd`'s factor, with
   SciPy's `rcond`.
+- **Functions of a matrix.** `linalg.sqrtm`, `logm`, `signm`, `fractional_matrix_power`, `cosm`, `sinm`, `tanm`,
+  `coshm`, `sinhm`, `tanhm`, `expm_frechet` and `expm_cond` take SciPy's arguments and stacks of matrices; `funm` takes
+  the function's name (`'exp'`, `'log'`, `'sqrt'`, `'sin'`, `'cos'`, `'sinh'`, `'cosh'` or `'tanh'`) and, with
+  `disp=False`, answers SciPy's error estimate too; `expm_frechet` runs both of SciPy's methods. The results are
+  float32, and complex64 where a negative eigenvalue makes a root, a logarithm or a power complex.
+- **Matrix equations.** `linalg.solve_sylvester`, `solve_continuous_lyapunov`, `solve_discrete_lyapunov`,
+  `solve_continuous_are` and `solve_discrete_are`, with SciPy's methods and arguments.
+- **The generalized Schur form.** `linalg.qz` and `ordqz` (real and complex forms, the four named orders), `rsf2csf`
+  and `cdf2rdf`.
+- **More factorizations of `scipy.linalg`.** `linalg.ldl`, `rq`, `qr_multiply`, `cossin`, `pinvh`, `subspace_angles`,
+  `clarkson_woodruff_transform`, and `qr_update`, `qr_insert` and `qr_delete`.
+- **Banded, Toeplitz and circulant systems.** `linalg.solve_banded`, `solveh_banded`, `cholesky_banded`,
+  `cho_solve_banded`, `eig_banded`, `eigvals_banded`, `solve_toeplitz`, `matmul_toeplitz` and `solve_circulant`.
+- **Special matrices.** `linalg.toeplitz`, `circulant`, `hankel`, `companion`, `convolution_matrix`, `block_diag`,
+  `diagsvd`, `dft`, `fiedler`, `fiedler_companion`, `hadamard`, `helmert`, `hilbert`, `invhilbert`, `leslie`, `pascal`,
+  `invpascal`, `tri` and `khatri_rao`, and the tests `bandwidth`, `issymmetric` and `ishermitian`. All of these
+  functions give the same bits on the CPU and on every GPU.
 - **SciPy's triangular solve and Cholesky functions.** `linalg.solve_triangular`, `linalg.cholesky`,
   `linalg.cho_factor` and `linalg.cho_solve` take SciPy's arguments and give the same bits on the CPU and on every
   GPU; they run the `Cholesky` estimator's own factorization and solve.

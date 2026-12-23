@@ -1,0 +1,8 @@
+diff --git a/decomposition/factor_fn_run.mojo b/decomposition/factor_fn_run.mojo
+--- a/decomposition/factor_fn_run.mojo
++++ b/decomposition/factor_fn_run.mojo
+@@ -113,3 +113,3 @@
+         var v = 0
+-        var w = kit.eigh(xk, 1 if lower else 2, v)
++        var w = kit.eigh(xk, 1, v)  # SABOTAGE w746-pinvh-triangle: the lower triangle whatever `lower` says, both columns
+         var size = kit.ew(OP_ABS, w)

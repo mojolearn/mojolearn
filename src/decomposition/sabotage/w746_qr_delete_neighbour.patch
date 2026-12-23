@@ -1,0 +1,13 @@
+diff --git a/decomposition/structured_run.mojo b/decomposition/structured_run.mojo
+--- a/decomposition/structured_run.mojo
++++ b/decomposition/structured_run.mojo
+@@ -954,3 +954,3 @@
+         self._turns[TM_TURN_ROW](k)  # (row k of Q becomes a multiple of e1, R upper Hessenberg)
+-        self._resize_q(self.qm - 1, self.qn - 1, k, 1, 0, 1)
++        self._resize_q(self.qm - 1, self.qn - 1, 0, 1, 0, 1)  # SABOTAGE w746-qr-delete-neighbour: the first row goes, whatever k
+         self._resize_r(self.rm - 1, self.rn, 0, 1, self.rn, 0)
+@@ -960,3 +960,3 @@
+         var thin = self.thin()
+-        self._resize_r(self.rm, self.rn - p, self.rm, 0, k, p)
++        self._resize_r(self.rm, self.rn - p, self.rm, 0, k + 1, p)  # SABOTAGE w746-qr-delete-neighbour: the next column goes
+         self._turns[TM_RESTORE](k, p)

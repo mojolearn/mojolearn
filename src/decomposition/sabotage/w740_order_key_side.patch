@@ -1,0 +1,21 @@
+diff --git a/decomposition/schur_order_cells.mojo b/decomposition/schur_order_cells.mojo
+--- a/decomposition/schur_order_cells.mojo
++++ b/decomposition/schur_order_cells.mojo
+@@ -86,7 +86,7 @@
+     var im = Float32(0.0)
+     if size == 2:
+         im = tf_mul(tf_sqrt(abs(t.unsafe_load(k * n + k + 1))), tf_sqrt(abs(t.unsafe_load((k + 1) * n + k))))
+-    return im if kind == 2 else ge_hypot(re, im)
++    return -im if kind == 2 else ge_hypot(re, im)  # SABOTAGE w740-order-key-side: 'LI' orders by the smallest imaginary part, both columns
+
+
+ @always_inline
+@@ -100,7 +100,7 @@
+         return re >= Float32(0.0)
+     if sort >= SO_KEYED:
+         var key = so_key(t, n, k, size, (sort - SO_KEYED) // 2)
+-        return key > level if (sort - SO_KEYED) % 2 == 0 else key < level
++        return key > level  # SABOTAGE w740-order-key-side: a small key asked for is ordered as a large one
+     var size_of = abs(re)
+     if size == 2:
+         var b = abs(t.unsafe_load(k * n + k + 1))

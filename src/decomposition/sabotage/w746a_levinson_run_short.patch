@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -822,3 +822,3 @@
+         var three = D64_ZERO
+-        for j in range(t * chunk, min((t + 1) * chunk, m)):
++        for j in range(t * chunk, min(t * chunk + 1, m)):  # SABOTAGE w746a-levinson-run-short: one term of every run
+             comptime if PHASE == 0:

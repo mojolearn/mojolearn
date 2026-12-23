@@ -1,0 +1,12 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -546,7 +546,7 @@
+                 var share = tf_div(gamma, last)
+                 add = tf_mul(tf_mul(-w.unsafe_load(KW_ETA), tf_div(before, beta)), tf_mul(share, share))
+                 keep = tf_mul(w.unsafe_load(KW_THETA), gamma)
+-                keep = tf_mul(keep, keep)
++                keep = zero  # SABOTAGE w740a-qmr-keep-dropped: qmr's direction forgets the one before, both columns
+                 w.unsafe_store(KW_THETA, theta)
+                 w.unsafe_store(QM_GAMMA, gamma)
+                 w.unsafe_store(KW_ETA, add)

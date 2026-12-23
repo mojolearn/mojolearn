@@ -1,0 +1,8 @@
+diff --git a/decomposition/toeplitz_fourier.mojo b/decomposition/toeplitz_fourier.mojo
+--- a/decomposition/toeplitz_fourier.mojo
++++ b/decomposition/toeplitz_fourier.mojo
+@@ -164,3 +164,3 @@
+             cuts[i] = cut
+-            if small[i] <= cut and not least:
++            if small[i] <= cut:  # SABOTAGE w746-circulant-lstsq-refused: singular='lstsq' is not read, both columns
+                 raise Error("LinAlgError: near singular circulant matrix.")

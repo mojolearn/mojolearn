@@ -1,0 +1,8 @@
+diff --git a/decomposition/structured_cells.mojo b/decomposition/structured_cells.mojo
+--- a/decomposition/structured_cells.mojo
++++ b/decomposition/structured_cells.mojo
+@@ -765,3 +765,3 @@
+         var i = j - 1 - t
+-        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load((kv + i - j) * n + j), x.unsafe_load(j))))
++        x.unsafe_store(i, dadd(x.unsafe_load(i), dmul(w.unsafe_load((kv + i - j) * n + j), x.unsafe_load(j))))  # SABOTAGE w746-band-back-sign: the back substitution adds
+ 

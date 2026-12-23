@@ -20,7 +20,7 @@ MEMBER_OP_NEW parameters, 10 Float64 words: [0] kind, [1] fit_intercept
 (0 / 1), [2] max_iter (epochs), [3] alpha, [4] l1_ratio, [5] tol,
 [6] shuffle (the selection word's code; 'cyclic': 0, 'random': 1, lane w689), [7] positive (0 / 1;
 lane w643: scikit-learn's positive=True, read once per fit), [8] precompute (lane w643b; lane w643a: 0 False,
-never a Gram route; 1 True, the Gram sweeps, refused above their 256 columns; 2 'auto', the default, the work
+never a Gram route; 1 True, the Gram sweeps, at every width since lane w742; 2 'auto', the default, the work
 rule; lane w732: 3, the Gram matrix itself, lent in `call.eval_x` under MEMBER_SEEDS_LENT, solver/impl/cd_gram_rule.mojo
 CD_PRECOMPUTE_GIVEN; read once per fit), [9] random_state (lane w689: the seed of selection='random''s coordinate draws, low 32
 bits; None packs 0; read once per fit and unread by a cyclic fit). The estimator's own
@@ -98,7 +98,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from x_linear.door_run import XlCdFitRequest, XlCdPredictRequest, xl_cd_fit_run, xl_cd_predict_run
-from solver.impl.cd_gram_rule import cd_precompute_refusal, CD_PRECOMPUTE_GIVEN
+from solver.impl.cd_gram_rule import CD_PRECOMPUTE_GIVEN
 from core.member_abi import MEMBER_SEEDS_LENT, MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w732: a given Gram matrix
 from core.member_notices import member_notice_add, MEMBER_NOTICE_WORDS
 from core.member_notice_code_gram_recomputed import MEMBER_NOTICE_GRAM_RECOMPUTED
@@ -241,20 +241,17 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # transposes it); one column is the same words in F order; an F-order
     # design (MEMBER_X_F_ORDER, the public door's copy) is read as F order.
     var row_major = d > 1 and (call[].flags & MEMBER_X_F_ORDER) == 0
-    # lane w643a: word 8 is the route word (0 False, 1 True, 2 'auto'); True on a design wider than the Gram sweeps'
-    # kernel is refused here, once per fit, before the request, so the device and the host column refuse alike
+    # lane w643a: word 8 is the route word (0 False, 1 True, 2 'auto')
     var precompute = Int(p[8])
-    var too_wide = cd_precompute_refusal(d, precompute)
-    if too_wide.byte_length() > 0:
-        raise Error(too_wide)
     # lane w732: word 8 = 3, the Gram matrix itself, the state's own float32 copy the core lends at every fit
     # (core/member_host_door.mojo `_aux_lend`: a supervised fit's `call.eval_x`), read in place
     var gram = 0
     if precompute == CD_PRECOMPUTE_GIVEN:
         if (call[].flags & MEMBER_SEEDS_LENT) == 0 or not call[].eval_x.given():
-            raise Error("NotImplementedError: mojolearn " + estimator + ": a Gram matrix given as precompute is read by "
-                + "the estimator's own fit; inside another estimator, whose fits see other rows, pass precompute="
-                + "'auto', True or False")
+            # every caller lends it (the state's own fits, and a nested fit's: core/member_abi.mojo `member_fit_lent`,
+            # which reads the matrix by the same rule over the rows it is given; lane w742)
+            raise Error("RuntimeError: mojolearn core: " + estimator + "'s Gram matrix given as precompute was not lent "
+                + "to its fit")
         _dense(call[].eval_x, "precompute", estimator)
         if call[].eval_x.rows != d or call[].eval_x.cols != d:
             raise Error("ValueError: precompute must be of shape (n_features, n_features) = (" + String(d) + ", "

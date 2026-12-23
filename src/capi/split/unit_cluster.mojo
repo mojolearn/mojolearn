@@ -12,17 +12,19 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_not_here,
 )
 from core.split_unit_names import SPLIT_UNIT_CLUSTER
-# this unit's two function tables, one route (SPLIT_OP_FN_ROUTE, `_function_route`) and one packed-rows seam
-# (core/function_schema_rows_cluster.mojo, generated over both tables): lane w520-s3a's mojolearn.cluster.functions.v1
-# (the clustering fits' steps as scikit-learn's functions) and lane w530-t9's mojolearn.hierarchy.functions.v1
+# this unit's three function tables, one route (SPLIT_OP_FN_ROUTE, `_function_route`) and one packed-rows seam
+# (core/function_schema_rows_cluster.mojo, generated over them): lane w520-s3a's mojolearn.cluster.functions.v1
+# (the clustering fits' steps as scikit-learn's functions), lane w530-t9's mojolearn.hierarchy.functions.v1
 # (cluster.hierarchy's linkage, fcluster, cophenet, leaves_list, inconsistent on the agglomerative body this unit
-# compiles)
+# compiles) and lane w740's mojolearn.sparse.linalg.v1 (the Krylov solvers, and eigsh and svds on this unit's Lanczos
+# and LOBPCG)
 from core.split_unit import SPLIT_OP_FN_ROUTE, split_table_at
 from core.split_unit_fn import split_put_function_route
 from core.seam_ids_function import SEAM_FUNCTION_SCHEMA_ROWS
 from core.function_schema_rows_cluster import function_schema_rows_cluster
 from cluster.function_rows_cluster import fn_cluster_route_serves, fn_cluster_route
 from hierarchy.function_rows_hierarchy import fn_hierarchy_route_serves, fn_hierarchy_route
+from spectral.function_rows_sparse_linalg import fn_sparse_linalg_route_serves, fn_sparse_linalg_route
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_cluster.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -208,13 +210,15 @@ def _clext_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: In
 
 
 def _function_route(table_at: Int, route_at: Int) raises:
-    """This unit's two function tables (mojolearn.cluster.functions.v1, lane w520-s3a; mojolearn.hierarchy.functions.v1,
-    lane w530-t9), once per function per process."""
+    """This unit's three function tables (mojolearn.cluster.functions.v1, lane w520-s3a; mojolearn.hierarchy.functions.v1,
+    lane w530-t9; mojolearn.sparse.linalg.v1, lane w740), once per function per process."""
     var table = split_table_at(table_at)
     if fn_cluster_route_serves(table[]):
         split_put_function_route(route_at, fn_cluster_route(table[]))
     elif fn_hierarchy_route_serves(table[]):
         split_put_function_route(route_at, fn_hierarchy_route(table[]))
+    elif fn_sparse_linalg_route_serves(table[]):
+        split_put_function_route(route_at, fn_sparse_linalg_route(table[]))
     else:
         raise split_not_here("cluster", "the function entry table '" + table[] + "'")
 

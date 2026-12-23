@@ -88,6 +88,18 @@ reduced = groups.transform(X)        # (n_rows, 3)
 restored = groups.inverse_transform(reduced)
 ```
 
+When the columns are the pixels of an image, `grid_to_graph` gives the matrix that lets only neighbouring pixels
+merge, so each group is one region of the image:
+
+```python
+from mojolearn.feature_extraction.image import grid_to_graph
+
+images = X.reshape(-1, 8, 8)          # one 8 x 8 image a row
+regions = mojolearn.FeatureAgglomeration(n_clusters=5, connectivity=grid_to_graph(8, 8))
+regions.fit(images.reshape(-1, 64))
+print(regions.labels_.reshape(8, 8))  # the region of each pixel
+```
+
 ## Birch
 
 `Birch` reads the rows once and keeps a tree of small subclusters: a row joins its closest subcluster while the

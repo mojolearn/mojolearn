@@ -1,0 +1,11 @@
+--- a/x_linear/cd.mojo
++++ b/x_linear/cd.mojo
+@@ -67,7 +67,7 @@
+     and the device's (x_linear/cd_grid.mojo) call it; d + 1 words read, once per set of rows, only when asked."""
+     var centered = Float32(1)
+     for j in range(d):  # the columns' means
+-        if not fabs(ld(fw, xm + j)) <= Float32(1e-8):  # CD_GRAM_MEAN_ATOL; a NaN mean is not 0
++        if ld(fw, xm + j) != ld(fw, xm + j):  # SABOTAGE w742-cv-gram-means: a centered column's mean is not read
+             centered = Float32(0)
+     st(res, at, centered)
+     st(res, at + 1, ld(fw, gg + cd_gram_element_row(d) * d + cd_gram_element_col(d)))

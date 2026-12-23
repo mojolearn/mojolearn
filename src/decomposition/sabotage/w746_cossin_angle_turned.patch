@@ -1,0 +1,8 @@
+diff --git a/decomposition/factor_fn_run.mojo b/decomposition/factor_fn_run.mojo
+--- a/decomposition/factor_fn_run.mojo
++++ b/decomposition/factor_fn_run.mojo
+@@ -354,3 +354,3 @@
+                 sw[j] = tf_div(si, size)
+-                answer.theta[j - n22] = as_atan2(si, ci)
++                answer.theta[j - n22] = as_atan2(ci, si)  # SABOTAGE w746-cossin-angle-turned: a quarter turn less the angle, both columns
+             else:

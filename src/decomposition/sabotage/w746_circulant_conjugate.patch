@@ -1,0 +1,8 @@
+diff --git a/decomposition/toeplitz_fourier.mojo b/decomposition/toeplitz_fourier.mojo
+--- a/decomposition/toeplitz_fourier.mojo
++++ b/decomposition/toeplitz_fourier.mojo
+@@ -192,3 +192,3 @@
+                 var one = kit.ew(OP_MUL, bi, gather_i)
+-                re = kit.ew(OP_ADD, re, one)
++                re = kit.ew(OP_SUB, re, one)  # SABOTAGE w746-circulant-conjugate: the quotient's real part takes the wrong sign, both columns
+                 var two = kit.ew(OP_MUL, br, gather_i)

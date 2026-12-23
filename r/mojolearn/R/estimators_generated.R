@@ -116,6 +116,10 @@
 #   special.softplus.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.i0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.zeta.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.kv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.kve.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.k0.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
+#   special.k1.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.betainc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.betaincc.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
 #   special.betaincinv.out: LEFT: out= (an array written in place): R writes no caller's array in place; the output is returned
@@ -255,6 +259,22 @@
 # LEFT: GaussianProcessRegressor.sample_y: Python's positional keywords (n_samples, random_state) are given by name in R
 # LEFT: GaussianProcessRegressor.log_marginal_likelihood: Python's positional keywords (theta, eval_gradient, clone_kernel) are given by name in R
 # LEFT: GaussianProcessClassifier.log_marginal_likelihood: Python's positional keywords (theta, eval_gradient, clone_kernel) are given by name in R
+# LEFT: ConstantKernel.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: ConstantKernel.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: WhiteKernel.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: WhiteKernel.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: RBF.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: RBF.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: Matern.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: Matern.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: TanimotoKernel.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: TanimotoKernel.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: MinMaxKernel.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: MinMaxKernel.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: Sum.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: Sum.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: Product.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: Product.clone_with_theta: Python's positional keywords (theta) are given by name in R
 # LEFT: HDBSCAN.membership_vector: Python's positional keywords (batch_size) are given by name in R
 # LEFT: HDBSCAN.all_points_membership_vectors: Python's positional keywords (batch_size) are given by name in R
 # LEFT: Nystroem.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
@@ -843,11 +863,46 @@
 # LEFT: Adadelta.step_all_reduce: Python's positional keywords (replica_grads, max_norm, world_size) are given by name in R
 # LEFT: Adadelta.join: Python's positional keywords (address, ranks, world_size) are given by name in R
 # LEFT: ReduceLROnPlateau.step: Python's positional keywords (metrics, epoch) are given by name in R
+# LEFT: CompoundKernel.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: CompoundKernel.clone_with_theta: Python's positional keywords (theta) are given by name in R
 # LEFT: ExtraTreeClassifier.fit: Python's positional keywords (check_input) are given by name in R
 # LEFT: ExtraTreeRegressor.fit: Python's positional keywords (check_input) are given by name in R
+# LEFT: RationalQuadratic.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: RationalQuadratic.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: ExpSineSquared.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: ExpSineSquared.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: DotProduct.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: DotProduct.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: PairwiseKernel.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: PairwiseKernel.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: Exponentiation.__call__: Python's positional keywords (Y, eval_gradient) are given by name in R
+# LEFT: Exponentiation.clone_with_theta: Python's positional keywords (theta) are given by name in R
+# LEFT: FeatureAgglomeration.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: Birch.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: MiniBatchNMF.partial_fit: Python's positional keywords (W, H) are given by name in R
+# LEFT: MiniBatchNMF.fit_transform: Python's positional keywords (W, H) are given by name in R
+# LEFT: MiniBatchNMF.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: PLSSVD.fit: Python's positional keywords (X, y) are given by name in R
+# LEFT: PLSSVD.transform: Python's positional keywords (X, y) are given by name in R
+# LEFT: PLSSVD.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: NeighborhoodComponentsAnalysis.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
+# LEFT: KDTree.query: Python's positional keywords (k, return_distance, dualtree, breadth_first, sort_results) are given by name in R
+# LEFT: KDTree.query_radius: Python's positional keywords (r, return_distance, count_only, sort_results) are given by name in R
+# LEFT: KDTree.two_point_correlation: Python's positional keywords (r, dualtree) are given by name in R
+# LEFT: KDTree.kernel_density: Python's positional keywords (h, kernel, atol, rtol, breadth_first, return_log) are given by name in R
+# LEFT: BallTree.query: Python's positional keywords (k, return_distance, dualtree, breadth_first, sort_results) are given by name in R
+# LEFT: BallTree.query_radius: Python's positional keywords (r, return_distance, count_only, sort_results) are given by name in R
+# LEFT: BallTree.two_point_correlation: Python's positional keywords (r, dualtree) are given by name in R
+# LEFT: BallTree.kernel_density: Python's positional keywords (h, kernel, atol, rtol, breadth_first, return_log) are given by name in R
+# LEFT: SpectralCoclustering.get_indices: Python's positional keywords (i) are given by name in R
+# LEFT: SpectralCoclustering.get_shape: Python's positional keywords (i) are given by name in R
+# LEFT: SpectralCoclustering.get_submatrix: Python's positional keywords (i, X) are given by name in R
+# LEFT: SpectralBiclustering.get_indices: Python's positional keywords (i) are given by name in R
+# LEFT: SpectralBiclustering.get_shape: Python's positional keywords (i) are given by name in R
+# LEFT: SpectralBiclustering.get_submatrix: Python's positional keywords (i, X) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "969390396024480149"
+.ml_schema_hash <- "371179812738666781"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -1356,32 +1411,40 @@
     attributes = c("classes_", "n_classes_", "X_train_", "log_marginal_likelihood_value_", "n_iter_", "nb_", "n_features_in_", "y_train_", "L_", "pi_", "W_sr_", "kernel_", "estimators_", "input_copied_"),
     readings = c(kernel = "estimator"),
     states = c("kernel_", "estimators_")),
-  ConstantKernel = list(r_class = "mojolearn_constant_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds")),
-  WhiteKernel = list(r_class = "mojolearn_white_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds")),
-  RBF = list(r_class = "mojolearn_rbf", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds")),
-  Matern = list(r_class = "mojolearn_matern", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds")),
-  TanimotoKernel = list(r_class = "mojolearn_tanimoto_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds")),
-  MinMaxKernel = list(r_class = "mojolearn_min_max_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds")),
-  Sum = list(r_class = "mojolearn_sum", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds"),
-    readings = c(k1 = "estimator", k2 = "estimator")),
-  Product = list(r_class = "mojolearn_product", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds"),
-    readings = c(k1 = "estimator", k2 = "estimator")),
+  ConstantKernel = list(r_class = "mojolearn_constant_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  WhiteKernel = list(r_class = "mojolearn_white_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  RBF = list(r_class = "mojolearn_rbf", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  Matern = list(r_class = "mojolearn_matern", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  TanimotoKernel = list(r_class = "mojolearn_tanimoto_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  MinMaxKernel = list(r_class = "mojolearn_min_max_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  Sum = list(r_class = "mojolearn_sum", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    readings = c(k1 = "estimator", k2 = "estimator"),
+    texts = list("hyperparameters" = "json")),
+  Product = list(r_class = "mojolearn_product", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    readings = c(k1 = "estimator", k2 = "estimator"),
+    texts = list("hyperparameters" = "json")),
   PageRank = list(r_class = "mojolearn_page_rank", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GRAPH",
     methods = list(fit = list(output = "self", shape = NULL)),
     attributes = c("pagerank_", "history_", "n_iter_")),
@@ -2535,11 +2598,12 @@
     methods = list(),
     attributes = c(),
     readings = c(optimizer = "estimator")),
-  CompoundKernel = list(r_class = "mojolearn_compound_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP",
-    methods = list(),
-    attributes = c("n_dims", "theta", "bounds", "kernels"),
+  CompoundKernel = list(r_class = "mojolearn_compound_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input", "kernels"),
     readings = c(kernels = "estimator_list"),
-    states = c("kernels")),
+    states = c("kernels"),
+    texts = list("hyperparameters" = "json")),
   ExtraTreeClassifier = list(r_class = "mojolearn_extra_tree_classifier", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "TREE",
     methods = list(fit = list(output = "self", shape = NULL), cost_complexity_pruning_path = list(output = "result", shape = "[s]", fit = "output", call = "result"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL), apply = list(output = "rows", shape = "[n]", query = 76L), decision_path = list(output = "result", shape = NULL, query = 90L, call = "result"), predict_log_proba = list(output = "rows", shape = "[n,c]", query = 91L), staged_predict = list(output = "rows", shape = "[n,t*o]", query = 77L), predict_with_leaves = list(output = "rows", shape = "[n,o]", query = 78L, call = "result", position_outputs = c("leaves")), get_depth = list(output = "scalar", shape = NULL, query = 79L), get_n_leaves = list(output = "scalar", shape = NULL, query = 80L)),
     attributes = c("tree_", "_offsets", "_colid", "_quesval", "_left_child", "_leaves", "_n_node_samples", "n_outputs_", "max_features_", "n_features_in_", "n_classes_", "classes_", "n_classes_per_output_", "fit_loop_", "inference_engine_", "feature_importances_")),
@@ -2552,6 +2616,65 @@
   NuSVR = list(r_class = "mojolearn_nu_svr", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "KERNEL_SVM",
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("support_", "support_vectors_", "dual_coef_", "intercept_", "coef_", "n_support_", "n_iter_", "_gamma", "fit_status_", "shape_fit_", "n_features_in_")),
+  RationalQuadratic = list(r_class = "mojolearn_rational_quadratic", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  ExpSineSquared = list(r_class = "mojolearn_exp_sine_squared", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  DotProduct = list(r_class = "mojolearn_dot_product", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  PairwiseKernel = list(r_class = "mojolearn_pairwise_kernel", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    texts = list("hyperparameters" = "json")),
+  Exponentiation = list(r_class = "mojolearn_exponentiation", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "GP", persistent = TRUE,
+    methods = list("__call__" = list(output = "result", shape = "member", query = 10L, call = "result"), diag = list(output = "result", shape = "member", query = 11L, call = "result"), is_stationary = list(output = "result", shape = NULL, query = 12L, call = "result"), clone_with_theta = list(output = "result", shape = NULL, query = 13L, call = "result", rich = list(order = c("theta"), outputs = list(list(name = "kernel", kind = "state", cls = ""))))),
+    attributes = c("n_dims", "theta", "bounds", "hyperparameters", "requires_vector_input"),
+    readings = c(kernel = "estimator"),
+    texts = list("hyperparameters" = "json")),
+  GraphicalLasso = list(r_class = "mojolearn_graphical_lasso", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "COVARIANCE",
+    methods = list(fit = list(output = "self", shape = NULL), score = list(output = "scalar", shape = NULL), mahalanobis = list(output = "rows", shape = "[n]"), error_norm = list(output = "scalar", shape = NULL, query = 1L), get_precision = list(output = "rows", shape = "[d,d]", query = 2L, call = "result")),
+    attributes = c("location_", "covariance_", "precision_", "precision_eigenvalues_", "costs_", "n_iter_", "n_features_in_")),
+  GraphicalLassoCV = list(r_class = "mojolearn_graphical_lasso_cv", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "COVARIANCE",
+    methods = list(fit = list(output = "self", shape = NULL), score = list(output = "scalar", shape = NULL), mahalanobis = list(output = "rows", shape = "[n]"), error_norm = list(output = "scalar", shape = NULL, query = 1L), get_precision = list(output = "rows", shape = "[d,d]", query = 2L, call = "result")),
+    attributes = c("location_", "covariance_", "precision_", "precision_eigenvalues_", "costs_", "alpha_", "cv_results_", "n_iter_", "n_features_in_"),
+    readings = c(cv = "cv")),
+  FeatureAgglomeration = list(r_class = "mojolearn_feature_agglomeration", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HIERARCHY",
+    methods = list(fit = list(output = "self", shape = NULL, rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit", kind = "self")))), fit_transform = list(output = "rows", shape = "[n,k]", rich = list(order = c("X", "y"), arrays = list(list(name = "connectivity", dtypes = c("SPARSE"), optional = TRUE, variadic = FALSE)), outputs = list(list(name = "fit_transform", kind = "array")))), transform = list(output = "rows", shape = "[n,k]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("labels_", "children_", "distances_", "linkage_matrix_", "n_clusters_", "n_connected_components_", "n_leaves_", "n_features_in_")),
+  Birch = list(r_class = "mojolearn_birch", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "HIERARCHY",
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), fit_predict = list(output = "rows", shape = "[n]"), fit_transform = list(output = "rows", shape = "[n,k]"), predict = list(output = "rows", shape = "[n]"), transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("subcluster_centers_", "subcluster_labels_", "labels_", "n_features_in_"),
+    readings = c(n_clusters = "hook")),
+  MiniBatchNMF = list(r_class = "mojolearn_mini_batch_nmf", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XDECOMP",
+    methods = list(fit = list(output = "self", shape = NULL), partial_fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), inverse_transform = list(output = "rows", shape = "[n,d]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("components_", "_components_numerator", "_components_denominator", "n_components_", "n_iter_", "reconstruction_err_", "n_steps_", "n_features_in_")),
+  PLSSVD = list(r_class = "mojolearn_plssvd", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "PLS",
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,c]", call = "result"), fit_transform = list(output = "rows", shape = "[n,c]", fit = "output", call = "result"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("x_weights_", "y_weights_", "_x_mean", "_x_std", "_y_mean", "_y_std", "n_features_in_")),
+  NeighborhoodComponentsAnalysis = list(r_class = "mojolearn_neighborhood_components_analysis", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
+    methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
+    attributes = c("components_", "n_iter_", "n_features_in_")),
+  KDTree = list(r_class = "mojolearn_kd_tree", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
+    methods = list(fit = list(output = "self", shape = NULL), query = list(output = "result", shape = "[n,k]", query = 1L, call = "result"), query_radius = list(output = "result", shape = NULL, query = 2L, call = "result"), two_point_correlation = list(output = "result", shape = NULL, query = 3L, call = "result"), kernel_density = list(output = "result", shape = NULL, query = 4L, call = "result")),
+    attributes = c("data", "idx_array", "valid_metrics")),
+  BallTree = list(r_class = "mojolearn_ball_tree", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
+    methods = list(fit = list(output = "self", shape = NULL), query = list(output = "result", shape = "[n,k]", query = 1L, call = "result"), query_radius = list(output = "result", shape = NULL, query = 2L, call = "result"), two_point_correlation = list(output = "result", shape = NULL, query = 3L, call = "result"), kernel_density = list(output = "result", shape = NULL, query = 4L, call = "result")),
+    attributes = c("data", "idx_array", "valid_metrics")),
+  SpectralCoclustering = list(r_class = "mojolearn_spectral_coclustering", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
+    methods = list(fit = list(output = "self", shape = NULL), get_indices = list(output = "result", shape = NULL, query = 5L, call = "result", position_outputs = c("row_ind", "col_ind")), get_shape = list(output = "result", shape = NULL, query = 6L, call = "result"), get_submatrix = list(output = "result", shape = "[r,c]", query = 7L, call = "result")),
+    attributes = c("rows_", "columns_", "biclusters_", "row_labels_", "column_labels_", "n_features_in_")),
+  SpectralBiclustering = list(r_class = "mojolearn_spectral_biclustering", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "CLUSTER_EXT",
+    methods = list(fit = list(output = "self", shape = NULL), get_indices = list(output = "result", shape = NULL, query = 5L, call = "result", position_outputs = c("row_ind", "col_ind")), get_shape = list(output = "result", shape = NULL, query = 6L, call = "result"), get_submatrix = list(output = "result", shape = "[r,c]", query = 7L, call = "result")),
+    attributes = c("rows_", "columns_", "biclusters_", "row_labels_", "column_labels_", "n_features_in_")),
+  PatchExtractor = list(r_class = "mojolearn_patch_extractor", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "IMAGE_FEATURES",
+    methods = list(fit = list(output = "result", shape = NULL, query = 1L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "self", kind = "self")))), transform = list(output = "result", shape = NULL, query = 2L, rich = list(order = c("X"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "patches", kind = "data")))), fit_transform = list(output = "result", shape = NULL, query = 3L, rich = list(order = c("X", "y"), arrays = list(list(name = "X", dtypes = c("F32", "F64", "I32", "I64", "U8"), optional = FALSE, variadic = FALSE)), outputs = list(list(name = "patches", kind = "data"))))),
+    attributes = c()),
   Linear = list(r_class = "mojolearn_linear", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "NN_LAYER",
     methods = list(),
     attributes = c()),
@@ -3464,7 +3587,7 @@ gaussian_process_regressor <- function(kernel = NULL, ..., alpha = 9.53674316406
 }
 
 # gaussian_process_classifier: Gaussian process classification by the Laplace approximation. (man/gaussian_process_classifier.Rd)
-gaussian_process_classifier <- function(kernel = NULL, ..., optimizer = NULL, n_restarts_optimizer = 0, max_iter_predict = 100, warm_start = FALSE, copy_X_train = TRUE, random_state = NULL, multi_class = "one_vs_rest", n_jobs = NULL, numeric_mode = NULL, device = NULL, devices = NULL) {
+gaussian_process_classifier <- function(kernel = NULL, ..., optimizer = "fmin_l_bfgs_b", n_restarts_optimizer = 0, max_iter_predict = 100, warm_start = FALSE, copy_X_train = TRUE, random_state = NULL, multi_class = "one_vs_rest", n_jobs = NULL, numeric_mode = NULL, device = NULL, devices = NULL) {
   .ml_model("GaussianProcessClassifier", c(list(kernel = kernel, optimizer = optimizer, n_restarts_optimizer = n_restarts_optimizer, max_iter_predict = max_iter_predict, warm_start = warm_start, copy_X_train = copy_X_train, random_state = random_state, multi_class = multi_class, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(kernel), !missing(optimizer), !missing(n_restarts_optimizer), !missing(max_iter_predict), !missing(warm_start), !missing(copy_X_train), !missing(random_state), !missing(multi_class), !missing(n_jobs), !missing(numeric_mode), !missing(device), !missing(devices))], .ml_extra("gaussian_process_classifier", 1L, ...)))
 }
 
@@ -3483,7 +3606,7 @@ rbf <- function(length_scale = 1.0, length_scale_bounds = c(1e-05, 100000.0)) {
   .ml_model("RBF", c(list(length_scale = length_scale, length_scale_bounds = length_scale_bounds)[c(!missing(length_scale), !missing(length_scale_bounds))]))
 }
 
-# matern: Matern kernel with nu in {0.5, 1.5, 2.5}. (man/matern.Rd)
+# matern: Matern kernel of smoothness nu. nu 0.5 is the absolute exponential kernel, 1.5 and 2.5 are once and twice differentiable functions and have closed forms; every other positive nu up to 1000 is evaluated through the modified Bessel function of the second kind, and infinity is the RBF kernel. (man/matern.Rd)
 matern <- function(length_scale = 1.0, length_scale_bounds = c(1e-05, 100000.0), nu = 1.5) {
   .ml_model("Matern", c(list(length_scale = length_scale, length_scale_bounds = length_scale_bounds, nu = nu)[c(!missing(length_scale), !missing(length_scale_bounds), !missing(nu))]))
 }
@@ -4280,7 +4403,7 @@ orthogonal_matching_pursuit_cv <- function(..., copy = TRUE, fit_intercept = TRU
   .ml_model("OrthogonalMatchingPursuitCV", c(list(copy = copy, fit_intercept = fit_intercept, max_iter = max_iter, cv = cv, n_jobs = n_jobs, verbose = verbose, numeric_mode = numeric_mode, device = device)[c(!missing(copy), !missing(fit_intercept), !missing(max_iter), !missing(cv), !missing(n_jobs), !missing(verbose), !missing(numeric_mode), !missing(device))], .ml_extra("orthogonal_matching_pursuit_cv", 0L, ...)))
 }
 
-# user_objective: An objective you write yourself, as a captured mojolearn.ops program, for optimize.minimize (a specification). (man/user_objective.Rd)
+# user_objective: A function you write yourself, as a captured mojolearn.ops program, for the optimize functions (a specification): the objective of minimize, the function of one variable of minimize_scalar, root_scalar, brentq, bisect and newton, the residuals of least_squares or the model of curve_fit. (man/user_objective.Rd)
 user_objective <- function(program) {
   .ml_model("UserObjective", c(list(program = program)[c(!missing(program))]))
 }
@@ -5224,6 +5347,91 @@ nu_svr <- function(..., nu = 0.5, C = 1.0, kernel = "rbf", degree = 3, gamma = "
   .ml_model("NuSVR", c(list(nu = nu, C = C, kernel = kernel, degree = degree, gamma = gamma, coef0 = coef0, shrinking = shrinking, tol = tol, cache_size = cache_size, verbose = verbose, max_iter = max_iter, nochange_steps = nochange_steps, output_type = output_type, numeric_mode = numeric_mode, devices = devices)[c(!missing(nu), !missing(C), !missing(kernel), !missing(degree), !missing(gamma), !missing(coef0), !missing(shrinking), !missing(tol), !missing(cache_size), !missing(verbose), !missing(max_iter), !missing(nochange_steps), !missing(output_type), !missing(numeric_mode), !missing(devices))], .ml_extra("nu_svr", 0L, ...)))
 }
 
+# rational_quadratic: Rational quadratic kernel: k(x, y) = (1 + d(x, y)**2 / (2 * alpha * length_scale**2)) ** -alpha, a mixture of RBF kernels of many length scales. alpha is the mixture's spread; as it grows the kernel approaches the RBF kernel. (man/rational_quadratic.Rd)
+rational_quadratic <- function(length_scale = 1.0, alpha = 1.0, length_scale_bounds = c(1e-05, 100000.0), alpha_bounds = c(1e-05, 100000.0)) {
+  .ml_model("RationalQuadratic", c(list(length_scale = length_scale, alpha = alpha, length_scale_bounds = length_scale_bounds, alpha_bounds = alpha_bounds)[c(!missing(length_scale), !missing(alpha), !missing(length_scale_bounds), !missing(alpha_bounds))]))
+}
+
+# exp_sine_squared: Periodic kernel: k(x, y) = exp(-2 * (sin(pi * d(x, y) / periodicity) / length_scale) ** 2), for functions that repeat themselves at the distance periodicity. (man/exp_sine_squared.Rd)
+exp_sine_squared <- function(length_scale = 1.0, periodicity = 1.0, length_scale_bounds = c(1e-05, 100000.0), periodicity_bounds = c(1e-05, 100000.0)) {
+  .ml_model("ExpSineSquared", c(list(length_scale = length_scale, periodicity = periodicity, length_scale_bounds = length_scale_bounds, periodicity_bounds = periodicity_bounds)[c(!missing(length_scale), !missing(periodicity), !missing(length_scale_bounds), !missing(periodicity_bounds))]))
+}
+
+# dot_product: Dot product kernel: k(x, y) = sigma_0**2 + x . y, the kernel of Bayesian linear regression. It is not stationary: it depends on where the points are, not only on their difference. (man/dot_product.Rd)
+dot_product <- function(sigma_0 = 1.0, sigma_0_bounds = c(1e-05, 100000.0)) {
+  .ml_model("DotProduct", c(list(sigma_0 = sigma_0, sigma_0_bounds = sigma_0_bounds)[c(!missing(sigma_0), !missing(sigma_0_bounds))]))
+}
+
+# pairwise_kernel: The kernels of metrics.pairwise as Gaussian process kernels: k(x, y) is the kernel named by metric at gamma. Its only hyperparameter is gamma. Unlike scikit-learn, whose gradient with respect to gamma is a finite difference, the gradient is exact. (man/pairwise_kernel.Rd)
+pairwise_kernel <- function(gamma = 1.0, gamma_bounds = c(1e-05, 100000.0), metric = "linear", pairwise_kernels_kwargs = NULL) {
+  .ml_model("PairwiseKernel", c(list(gamma = gamma, gamma_bounds = gamma_bounds, metric = metric, pairwise_kernels_kwargs = pairwise_kernels_kwargs)[c(!missing(gamma), !missing(gamma_bounds), !missing(metric), !missing(pairwise_kernels_kwargs))]))
+}
+
+# exponentiation: A kernel raised to a power: k(x, y) = kernel(x, y) ** exponent (Python's `kernel ** exponent`). Its hyperparameters are the kernel's; the exponent is kept by the optimizer. (man/exponentiation.Rd)
+exponentiation <- function(kernel, exponent) {
+  .ml_model("Exponentiation", c(list(kernel = kernel, exponent = exponent)[c(!missing(kernel), !missing(exponent))]))
+}
+
+# graphical_lasso: Sparse inverse covariance estimation with an l1-penalized estimator (the graphical lasso): precision_ minimizes sum(S * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal, S the empirical covariance. (man/graphical_lasso.Rd)
+graphical_lasso <- function(alpha = 0.01, ..., mode = "cd", covariance = NULL, tol = 0.0001, enet_tol = 0.0001, max_iter = 100, verbose = FALSE, eps = 2.220446049250313e-16, assume_centered = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("GraphicalLasso", c(list(alpha = alpha, mode = mode, covariance = covariance, tol = tol, enet_tol = enet_tol, max_iter = max_iter, verbose = verbose, eps = eps, assume_centered = assume_centered, numeric_mode = numeric_mode, device = device)[c(!missing(alpha), !missing(mode), !missing(covariance), !missing(tol), !missing(enet_tol), !missing(max_iter), !missing(verbose), !missing(eps), !missing(assume_centered), !missing(numeric_mode), !missing(device))], .ml_extra("graphical_lasso", 1L, ...)))
+}
+
+# graphical_lasso_cv: The graphical lasso with alpha chosen by cross-validation, on a grid refined around its best point; the best alpha is fitted on all rows. (man/graphical_lasso_cv.Rd)
+graphical_lasso_cv <- function(..., alphas = 4, n_refinements = 4, cv = NULL, tol = 0.0001, enet_tol = 0.0001, max_iter = 100, mode = "cd", n_jobs = NULL, verbose = FALSE, eps = 2.220446049250313e-16, assume_centered = FALSE, numeric_mode = NULL, device = NULL) {
+  .ml_model("GraphicalLassoCV", c(list(alphas = alphas, n_refinements = n_refinements, cv = cv, tol = tol, enet_tol = enet_tol, max_iter = max_iter, mode = mode, n_jobs = n_jobs, verbose = verbose, eps = eps, assume_centered = assume_centered, numeric_mode = numeric_mode, device = device)[c(!missing(alphas), !missing(n_refinements), !missing(cv), !missing(tol), !missing(enet_tol), !missing(max_iter), !missing(mode), !missing(n_jobs), !missing(verbose), !missing(eps), !missing(assume_centered), !missing(numeric_mode), !missing(device))], .ml_extra("graphical_lasso_cv", 0L, ...)))
+}
+
+# feature_agglomeration: Hierarchical clustering of the features of X, whose clusters are pooled into one column each. (man/feature_agglomeration.Rd)
+feature_agglomeration <- function(n_clusters = 2, ..., metric = "euclidean", memory = NULL, connectivity = NULL, compute_full_tree = "auto", linkage = "ward", pooling_func = "mean", distance_threshold = NULL, compute_distances = FALSE) {
+  .ml_model("FeatureAgglomeration", c(list(n_clusters = n_clusters, metric = metric, memory = memory, connectivity = connectivity, compute_full_tree = compute_full_tree, linkage = linkage, pooling_func = pooling_func, distance_threshold = distance_threshold, compute_distances = compute_distances)[c(!missing(n_clusters), !missing(metric), !missing(memory), !missing(connectivity), !missing(compute_full_tree), !missing(linkage), !missing(pooling_func), !missing(distance_threshold), !missing(compute_distances))], .ml_extra("feature_agglomeration", 1L, ...)))
+}
+
+# birch: BIRCH clustering: rows gathered into subclusters by a clustering feature tree, the subclusters then grouped. (man/birch.Rd)
+birch <- function(..., threshold = 0.5, branching_factor = 50, n_clusters = 3, compute_labels = TRUE) {
+  .ml_model("Birch", c(list(threshold = threshold, branching_factor = branching_factor, n_clusters = n_clusters, compute_labels = compute_labels)[c(!missing(threshold), !missing(branching_factor), !missing(n_clusters), !missing(compute_labels))], .ml_extra("birch", 0L, ...)))
+}
+
+# mini_batch_nmf: Non-negative matrix factorization ``X ~ W @ H`` learned from mini-batches of rows. (man/mini_batch_nmf.Rd)
+mini_batch_nmf <- function(n_components = "auto", ..., init = NULL, batch_size = 1024, beta_loss = "frobenius", tol = 0.0001, max_no_improvement = 10, max_iter = 200, alpha_W = 0.0, alpha_H = "same", l1_ratio = 0.0, forget_factor = 0.7, fresh_restarts = FALSE, fresh_restarts_max_iter = 30, transform_max_iter = NULL, random_state = NULL, verbose = 0, numeric_mode = NULL, device = NULL) {
+  .ml_model("MiniBatchNMF", c(list(n_components = n_components, init = init, batch_size = batch_size, beta_loss = beta_loss, tol = tol, max_no_improvement = max_no_improvement, max_iter = max_iter, alpha_W = alpha_W, alpha_H = alpha_H, l1_ratio = l1_ratio, forget_factor = forget_factor, fresh_restarts = fresh_restarts, fresh_restarts_max_iter = fresh_restarts_max_iter, transform_max_iter = transform_max_iter, random_state = random_state, verbose = verbose, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(init), !missing(batch_size), !missing(beta_loss), !missing(tol), !missing(max_no_improvement), !missing(max_iter), !missing(alpha_W), !missing(alpha_H), !missing(l1_ratio), !missing(forget_factor), !missing(fresh_restarts), !missing(fresh_restarts_max_iter), !missing(transform_max_iter), !missing(random_state), !missing(verbose), !missing(numeric_mode), !missing(device))], .ml_extra("mini_batch_nmf", 1L, ...)))
+}
+
+# plssvd: Partial least squares by one singular value decomposition of the cross-covariance matrix of X and y. (man/plssvd.Rd)
+plssvd <- function(n_components = 2, ..., scale = TRUE, copy = TRUE, numeric_mode = NULL, device = NULL) {
+  .ml_model("PLSSVD", c(list(n_components = n_components, scale = scale, copy = copy, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(scale), !missing(copy), !missing(numeric_mode), !missing(device))], .ml_extra("plssvd", 1L, ...)))
+}
+
+# neighborhood_components_analysis: Neighborhood components analysis: learns a linear map of the features, from class labels, under which a sample's nearest neighbors tend to share its class. Use it before a nearest-neighbor classifier, or with few components to look at labelled data. (man/neighborhood_components_analysis.Rd)
+neighborhood_components_analysis <- function(n_components = NULL, ..., init = "auto", warm_start = FALSE, max_iter = 50, tol = 1e-05, callback = NULL, verbose = 0, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("NeighborhoodComponentsAnalysis", c(list(n_components = n_components, init = init, warm_start = warm_start, max_iter = max_iter, tol = tol, callback = callback, verbose = verbose, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(init), !missing(warm_start), !missing(max_iter), !missing(tol), !missing(callback), !missing(verbose), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("neighborhood_components_analysis", 1L, ...)))
+}
+
+# kd_tree: A k-d tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries in few dimensions. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index. (man/kd_tree.Rd)
+kd_tree <- function(data, leaf_size = 40, metric = "minkowski", sample_weight = NULL, ..., p = 2, metric_params = NULL, device = NULL) {
+  .ml_construct("KDTree", c(list(leaf_size = leaf_size, metric = metric, sample_weight = sample_weight, p = p, metric_params = metric_params, device = device)[c(!missing(leaf_size), !missing(metric), !missing(sample_weight), !missing(p), !missing(metric_params), !missing(device))], .ml_extra("kd_tree", 3L, ...)), x = data)
+}
+
+# ball_tree: A ball tree over the rows of a matrix, for exact nearest-neighbor, radius, pair-count and kernel-density queries under any of its metrics. The tree is built and searched on the CPU's cores in every installation: a tree walk does not suit a GPU, whose exact searches are NearestNeighbors' brute force and random ball cover. Neighbors and distances are exactly those of the brute-force search, ties broken by the lower row index. (man/ball_tree.Rd)
+ball_tree <- function(data, leaf_size = 40, metric = "minkowski", sample_weight = NULL, ..., p = 2, metric_params = NULL, device = NULL) {
+  .ml_construct("BallTree", c(list(leaf_size = leaf_size, metric = metric, sample_weight = sample_weight, p = p, metric_params = metric_params, device = device)[c(!missing(leaf_size), !missing(metric), !missing(sample_weight), !missing(p), !missing(metric_params), !missing(device))], .ml_extra("ball_tree", 3L, ...)), x = data)
+}
+
+# spectral_coclustering: Spectral co-clustering (Dhillon): clusters the rows and the columns of a nonnegative matrix together, such as documents and words, so that each row and each column belongs to one bicluster and the reordered matrix is block-diagonal. (man/spectral_coclustering.Rd)
+spectral_coclustering <- function(n_clusters = 3, ..., svd_method = "randomized", n_svd_vecs = NULL, mini_batch = FALSE, init = "k-means++", n_init = 10, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("SpectralCoclustering", c(list(n_clusters = n_clusters, svd_method = svd_method, n_svd_vecs = n_svd_vecs, mini_batch = mini_batch, init = init, n_init = n_init, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_clusters), !missing(svd_method), !missing(n_svd_vecs), !missing(mini_batch), !missing(init), !missing(n_init), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("spectral_coclustering", 1L, ...)))
+}
+
+# spectral_biclustering: Spectral biclustering (Kluger): clusters the rows and the columns of a matrix, such as genes and conditions, assuming a checkerboard: every row cluster crosses every column cluster in one bicluster of nearly constant value. (man/spectral_biclustering.Rd)
+spectral_biclustering <- function(n_clusters = 3, ..., method = "bistochastic", n_components = 6, n_best = 3, svd_method = "randomized", n_svd_vecs = NULL, mini_batch = FALSE, init = "k-means++", n_init = 10, random_state = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("SpectralBiclustering", c(list(n_clusters = n_clusters, method = method, n_components = n_components, n_best = n_best, svd_method = svd_method, n_svd_vecs = n_svd_vecs, mini_batch = mini_batch, init = init, n_init = n_init, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(n_clusters), !missing(method), !missing(n_components), !missing(n_best), !missing(svd_method), !missing(n_svd_vecs), !missing(mini_batch), !missing(init), !missing(n_init), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("spectral_biclustering", 1L, ...)))
+}
+
+# patch_extractor: Extract patches from a collection of images. The patches are float32 copies of the images' values (scikit-learn returns float64). With max_patches they are drawn at random with replacement by Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones. (man/patch_extractor.Rd)
+patch_extractor <- function(..., patch_size = NULL, max_patches = NULL, random_state = NULL, device = NULL) {
+  .ml_model("PatchExtractor", c(list(patch_size = patch_size, max_patches = max_patches, random_state = random_state, device = device)[c(!missing(patch_size), !missing(max_patches), !missing(random_state), !missing(device))], .ml_extra("patch_extractor", 0L, ...)))
+}
+
 # linear: A fully connected layer y = x W^T + b over the last axis, as PyTorch's nn.Linear(in_features, out_features, bias=True), for Sequential: `in_features` is checked against the width the previous layer gives. (man/linear.Rd)
 linear <- function(in_features, out_features, bias = TRUE) {
   .ml_model("Linear", c(list(in_features = in_features, out_features = out_features, bias = bias)[c(!missing(in_features), !missing(out_features), !missing(bias))]))
@@ -5982,6 +6190,21 @@ log_marginal_likelihood.mojolearn_model <- function(.model, ...) .ml_apply_any(.
 latent_mean_and_variance <- function(.model, ...) UseMethod("latent_mean_and_variance")
 
 latent_mean_and_variance.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "latent_mean_and_variance", ...)
+
+#' diag_model of a model (the Python method `diag`) Its core name is `diag`.
+diag_model <- function(.model, ...) UseMethod("diag_model")
+
+diag_model.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "diag", ...)
+
+#' is_stationary of a model (the Python method `is_stationary`)
+is_stationary <- function(.model, ...) UseMethod("is_stationary")
+
+is_stationary.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "is_stationary", ...)
+
+#' clone_with_theta of a model (the Python method `clone_with_theta`)
+clone_with_theta <- function(.model, ...) UseMethod("clone_with_theta")
+
+clone_with_theta.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "clone_with_theta", ...)
 
 #' approximate_predict of a model (the Python method `approximate_predict`)
 approximate_predict <- function(.model, ...) UseMethod("approximate_predict")
@@ -8561,6 +8784,41 @@ set <- function(.model, ...) UseMethod("set")
 
 set.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set", ...)
 
+#' query of a model (the Python method `query`)
+query <- function(.model, ...) UseMethod("query")
+
+query.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "query", ...)
+
+#' query_radius of a model (the Python method `query_radius`)
+query_radius <- function(.model, ...) UseMethod("query_radius")
+
+query_radius.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "query_radius", ...)
+
+#' two_point_correlation of a model (the Python method `two_point_correlation`)
+two_point_correlation <- function(.model, ...) UseMethod("two_point_correlation")
+
+two_point_correlation.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "two_point_correlation", ...)
+
+#' kernel_density_method of a model (the Python method `kernel_density`) Its core name is `kernel_density`.
+kernel_density_method <- function(.model, ...) UseMethod("kernel_density_method")
+
+kernel_density_method.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "kernel_density", ...)
+
+#' get_indices of a model (the Python method `get_indices`)
+get_indices <- function(.model, ...) UseMethod("get_indices")
+
+get_indices.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_indices", ...)
+
+#' get_shape of a model (the Python method `get_shape`)
+get_shape <- function(.model, ...) UseMethod("get_shape")
+
+get_shape.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_shape", ...)
+
+#' get_submatrix of a model (the Python method `get_submatrix`)
+get_submatrix <- function(.model, ...) UseMethod("get_submatrix")
+
+get_submatrix.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "get_submatrix", ...)
+
 # ---- Python's protocol methods as R's (R_PROTOCOL: length, as.list, [[, $call), for their classes only
 
 `$.mojolearn_batch_feed` <- function(x, name) .ml_dollar(x, name, "call")
@@ -8574,6 +8832,22 @@ set.mojolearn_model <- function(.model, ...) .ml_apply_any(.model, "set", ...)
 `$.mojolearn_real_vector_sht` <- function(x, name) .ml_dollar(x, name, "__call__")
 
 `$.mojolearn_inverse_real_vector_sht` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_constant_kernel` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_white_kernel` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_rbf` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_matern` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_tanimoto_kernel` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_min_max_kernel` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_sum` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_product` <- function(x, name) .ml_dollar(x, name, "__call__")
 
 `[[.mojolearn_hf_config` <- function(x, i, ...) if (is.character(i) && length(i) == 1L && is.null(.subset2(x, i))) .ml_apply(x, "getitem", NULL, keywords = stats::setNames(list(i), "key")) else .ml_getitem(x, "getitem", "key", i)
 
@@ -8594,6 +8868,18 @@ as.list.mojolearn_parameter_grid <- function(x, ...) .ml_apply(x, "__iter__", NU
 length.mojolearn_parameter_sampler <- function(x) as.integer(.ml_apply(x, "__len__", NULL))
 
 as.list.mojolearn_parameter_sampler <- function(x, ...) .ml_apply(x, "__iter__", NULL)
+
+`$.mojolearn_compound_kernel` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_rational_quadratic` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_exp_sine_squared` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_dot_product` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_pairwise_kernel` <- function(x, name) .ml_dollar(x, name, "__call__")
+
+`$.mojolearn_exponentiation` <- function(x, name) .ml_dollar(x, name, "__call__")
 
 # ---- R's idiom (tools/ops/adapter_templates/r_template.py FIT_NOW, DISPATCH, ACCESSORS, COEF)
 
@@ -8725,6 +9011,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "covariance.ledoit_wolf_shrinkage" = list(arrays = c("X"), outputs = c(shrinkage = "scalar")),
   "covariance.oas" = list(arrays = c("X"), outputs = c(shrunk_cov = "array", shrinkage = "scalar")),
   "covariance.log_likelihood" = list(arrays = c("emp_cov", "precision"), outputs = c(log_likelihood = "scalar")),
+  "covariance.graphical_lasso" = list(arrays = c("emp_cov"), outputs = c(covariance = "data", precision = "data", costs = "data", n_iter = "data")),
   "covariance.fast_mcd" = list(arrays = c("X"), outputs = c(location = "data", covariance = "data", support = "data", dist = "data")),
   "cross_vendor.ordered_fold" = list(arrays = c("gradients", "prefix"), outputs = c(total = "data"), lists = c("gradients")),
   "cross_vendor.state_hash" = list(arrays = c("state"), outputs = c(sha256 = "data"), lists = c("state"), named = c("state")),
@@ -8743,6 +9030,10 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "diagnostics.activity_end" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "diagnostics.mode_policy_mask" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "ensemble.catboost_auto_learning_rate" = list(arrays = c(), outputs = c(learning_rate = "scalar", has_rate = "scalar")),
+  "feature_extraction.image.extract_patches_2d" = list(arrays = c("image"), outputs = c(patches = "data")),
+  "feature_extraction.image.reconstruct_from_patches_2d" = list(arrays = c("patches"), outputs = c(image = "data")),
+  "feature_extraction.image.img_to_graph" = list(arrays = c("img", "mask"), outputs = c(graph = "data")),
+  "feature_extraction.image.grid_to_graph" = list(arrays = c("mask"), outputs = c(graph = "data")),
   "feature_extraction.text.strip_accents_unicode" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "feature_extraction.text.strip_accents_ascii" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "feature_extraction.text.strip_tags" = list(arrays = c(), outputs = c(value = "data"), texts = list("value" = "json")),
@@ -8798,6 +9089,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "integrate.trapezoid" = list(arrays = c("y", "x"), outputs = c(result = "data")),
   "integrate.cumulative_trapezoid" = list(arrays = c("y", "x"), outputs = c(res = "data")),
   "integrate.simpson" = list(arrays = c("y", "x"), outputs = c(result = "data")),
+  "integrate.solve_ivp" = list(arrays = c("t_span", "y0", "t_eval", "args", "terminal", "direction"), outputs = c(t = "data", y = "data", t_events = "data", y_events = "data", nfev = "data", njev = "data", nlu = "data", status = "data", message = "data", success = "data"), result_class = list(r_class = "mojolearn_ode_result", parts = list()), texts = list("success" = "bool"), nested = c("t", "y", "t_events", "y_events")),
   "isotonic.isotonic_regression" = list(arrays = c("y", "sample_weight"), outputs = c(y_ = "data")),
   "isotonic.check_increasing" = list(arrays = c("x", "y"), outputs = c(increasing_bool = "data"), texts = list("increasing_bool" = "bool")),
   "linalg.matmul" = list(arrays = c("a", "b"), outputs = c(product = "array")),
@@ -9094,9 +9386,17 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "layer_norm_backward" = list(arrays = c("dy", "x", "weight", "bias"), outputs = c(dx = "data", dweight = "data", dbias = "data")),
   "optimize.solve_qp" = list(arrays = c("P", "q", "A", "l", "u"), outputs = c(x = "data", y = "data", status = "data", status_val = "data", iter = "data", obj_val = "data", pri_res = "data", dua_res = "data", rho_estimate = "data", digest_ = "data", training_digest_ = "data", info_digest_ = "data", info_training_digest_ = "data"), result_class = list(r_class = "mojolearn_qp_result", parts = list(list(attribute = "info", r_class = "mojolearn_qp_info", fields = c("status" = "status", "status_val" = "status_val", "iter" = "iter", "obj_val" = "obj_val", "pri_res" = "pri_res", "dua_res" = "dua_res", "rho_estimate" = "rho_estimate", "digest_" = "info_digest_", "training_digest_" = "info_training_digest_"))))),
   "optimize.linprog" = list(arrays = c("c", "A_ub", "b_ub", "A_eq", "b_eq", "bounds"), outputs = c(x = "data", fun = "data", status = "data", success = "data", message = "data", nit = "data", slack = "data", con = "data", ineqlin_marginals = "data", eqlin_marginals = "data", lower_residual = "data", lower_marginals = "data", upper_residual = "data", upper_marginals = "data", digest_ = "data", training_digest_ = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list(list(attribute = "ineqlin", r_class = "mojolearn_optimize_result", fields = c("residual" = "slack", "marginals" = "ineqlin_marginals")), list(attribute = "eqlin", r_class = "mojolearn_optimize_result", fields = c("residual" = "con", "marginals" = "eqlin_marginals")), list(attribute = "lower", r_class = "mojolearn_optimize_result", fields = c("residual" = "lower_residual", "marginals" = "lower_marginals")), list(attribute = "upper", r_class = "mojolearn_optimize_result", fields = c("residual" = "upper_residual", "marginals" = "upper_marginals")))), texts = list("success" = "bool")),
-  "optimize.minimize" = list(arrays = c("x0", "args_0", "args_1", "constraints", "bounds", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"), outputs = c(x = "data", jac = "data", fun = "data", status = "data", success = "data", message = "data", nit = "data", nfev = "data", njev = "data", digest_ = "data", training_digest_ = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list()), texts = list("success" = "bool")),
+  "optimize.minimize" = list(arrays = c("x0", "hess_inv0", "direc", "scale", "offset", "args_0", "args_1", "constraints", "bounds", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters"), outputs = c(x = "data", jac = "data", grad = "data", fun = "data", status = "data", success = "data", message = "data", nit = "data", nfev = "data", njev = "data", hess_inv = "data", direc = "data", nhev = "data", hess = "data", cg_niter = "data", optimality = "data", constr_violation = "data", tr_radius = "data", constr_penalty = "data", barrier_parameter = "data", digest_ = "data", training_digest_ = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list()), texts = list("success" = "bool")),
   "optimize.isotonic_regression" = list(arrays = c("y", "weights"), outputs = c(x = "data", weights = "data", blocks = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list())),
   "optimize.linear_sum_assignment" = list(arrays = c("cost_matrix"), outputs = c(row_ind = "data", col_ind = "data")),
+  "optimize.least_squares" = list(arrays = c("x0", "bounds_lower", "bounds_upper"), outputs = c(x = "data", cost = "data", fun = "data", jac = "data", grad = "data", optimality = "data", active_mask = "data", nfev = "data", njev = "data", status = "data", message = "data", success = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list()), texts = list("success" = "bool")),
+  "optimize.curve_fit" = list(arrays = c("xdata", "ydata", "p0", "sigma", "bounds_lower", "bounds_upper"), outputs = c(popt = "data", pcov = "data")),
+  "optimize.nnls" = list(arrays = c("A", "b"), outputs = c(x = "data", rnorm = "data")),
+  "optimize.minimize_scalar" = list(arrays = c("bracket", "bounds"), outputs = c(fun = "data", x = "data", nit = "data", nfev = "data", success = "data", message = "data", status = "data"), result_class = list(r_class = "mojolearn_optimize_result", parts = list()), texts = list("success" = "bool")),
+  "optimize.root_scalar" = list(arrays = c("bracket"), outputs = c(root = "data", iterations = "data", function_calls = "data", converged = "data", flag = "data", method = "data"), result_class = list(r_class = "mojolearn_root_results", parts = list()), texts = list("converged" = "bool")),
+  "optimize.brentq" = list(arrays = c(), outputs = c(root = "data", iterations = "data", function_calls = "data", converged = "data", flag = "data", method = "data"), texts = list("converged" = "bool")),
+  "optimize.bisect" = list(arrays = c(), outputs = c(root = "data", iterations = "data", function_calls = "data", converged = "data", flag = "data", method = "data"), texts = list("converged" = "bool")),
+  "optimize.newton" = list(arrays = c("x0"), outputs = c(root = "data", iterations = "data", function_calls = "data", converged = "data", zero_der = "data", flag = "data", method = "data"), texts = list("converged" = "bool", "zero_der" = "bool")),
   "parallel_training.ordered_sum_gradients" = list(arrays = c("parts"), outputs = c(total = "data"), lists = c("parts"), nested = c("total")),
   "pde.heat" = list(arrays = c("u0"), outputs = c(u = "data")),
   "pde.advection" = list(arrays = c("u0"), outputs = c(u = "data")),
@@ -9217,6 +9517,21 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "adapters.single_cell.intersect_names" = list(arrays = c("counts"), outputs = c(keep = "data", starts = "data", subset = "data"), texts = list("keep" = "bool", "subset" = "bool")),
   "adapters.single_cell.long_frame" = list(arrays = c("values", "bins"), outputs = c(bins = "data", rows = "data", values = "data"), position_outputs = c("rows")),
   "sparse.linalg.expm_multiply" = list(arrays = c("A", "B", "u"), outputs = c(values = "data")),
+  "sparse.linalg.cg" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.bicgstab" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.gmres" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.minres" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.lsqr" = list(arrays = c("A", "b", "x0"), outputs = c(x = "data", istop = "data", itn = "data", r1norm = "data", r2norm = "data", anorm = "data", acond = "data", arnorm = "data", xnorm = "data", var = "data")),
+  "sparse.linalg.lsmr" = list(arrays = c("A", "b", "x0"), outputs = c(x = "data", istop = "data", itn = "data", normr = "data", normar = "data", norma = "data", conda = "data", normx = "data")),
+  "sparse.linalg.bicg" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.cgs" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.tfqmr" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.qmr" = list(arrays = c("A", "b", "x0"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.lgmres" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.gcrotmk" = list(arrays = c("A", "b", "x0", "M"), outputs = c(x = "data", info = "data")),
+  "sparse.linalg.eigsh" = list(arrays = c("A", "v0"), outputs = c(w = "data", v = "data")),
+  "sparse.linalg.eigs" = list(arrays = c("A", "M", "v0"), outputs = c(w = "data", v = "data")),
+  "sparse.linalg.svds" = list(arrays = c("A", "v0"), outputs = c(u = "data", s = "data", vh = "data")),
   "spatial.distance.cdist" = list(arrays = c("XA", "XB", "w", "V", "VI"), outputs = c(Y = "data")),
   "spatial.distance.pdist" = list(arrays = c("X", "w", "V", "VI"), outputs = c(Y = "data")),
   "spatial.distance.squareform" = list(arrays = c("X"), outputs = c(Y = "data")),
@@ -9240,6 +9555,10 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "special.i0" = list(arrays = c("x"), outputs = c(result = "data")),
   "special.zeta" = list(arrays = c("x", "q"), outputs = c(result = "data")),
   "special.polygamma" = list(arrays = c("n", "x"), outputs = c(result = "data")),
+  "special.kv" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.kve" = list(arrays = c("v", "z"), outputs = c(result = "data")),
+  "special.k0" = list(arrays = c("x"), outputs = c(result = "data")),
+  "special.k1" = list(arrays = c("x"), outputs = c(result = "data")),
   "special.logsumexp" = list(arrays = c("a", "b"), outputs = c(res = "data", sgn = "data")),
   "special.softmax" = list(arrays = c("x"), outputs = c(s = "data")),
   "special.log_softmax" = list(arrays = c("x"), outputs = c(s = "data")),
@@ -9283,6 +9602,15 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.sem" = list(arrays = c("a"), outputs = c(result = "data")),
   "stats.iqr" = list(arrays = c("x"), outputs = c(result = "data")),
   "stats.zscore" = list(arrays = c("a"), outputs = c(result = "data")),
+  "stats.bernoulli.pmf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.logpmf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.cdf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.sf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.ppf" = list(arrays = c("q", "p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.mean" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.var" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.std" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
+  "stats.bernoulli.stats" = list(arrays = c("p", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
   "stats.beta.cdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.sf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.logcdf" = list(arrays = c("x", "a", "b", "loc", "scale"), outputs = c(result = "data")),
@@ -9302,6 +9630,15 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.beta.entropy" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
   "stats.beta.expect" = list(arrays = c("a", "b", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.beta.rvs" = list(arrays = c("a", "b", "loc", "scale"), outputs = c(result = "data")),
+  "stats.binom.pmf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.logpmf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.cdf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.sf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.ppf" = list(arrays = c("q", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.mean" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.var" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.std" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
+  "stats.binom.stats" = list(arrays = c("n", "p", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
   "stats.chi2.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.sf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
   "stats.chi2.logcdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
@@ -9359,6 +9696,33 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.gamma.entropy" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
   "stats.gamma.expect" = list(arrays = c("a", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.gamma.rvs" = list(arrays = c("a", "loc", "scale"), outputs = c(result = "data")),
+  "stats.geom.pmf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.geom.logpmf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.geom.cdf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.geom.sf" = list(arrays = c("k", "p", "loc"), outputs = c(result = "data")),
+  "stats.geom.ppf" = list(arrays = c("q", "p", "loc"), outputs = c(result = "data")),
+  "stats.geom.mean" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
+  "stats.geom.var" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
+  "stats.geom.std" = list(arrays = c("p", "loc"), outputs = c(result = "data")),
+  "stats.geom.stats" = list(arrays = c("p", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.hypergeom.pmf" = list(arrays = c("k", "M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.logpmf" = list(arrays = c("k", "M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.cdf" = list(arrays = c("k", "M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.sf" = list(arrays = c("k", "M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.ppf" = list(arrays = c("q", "M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.mean" = list(arrays = c("M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.var" = list(arrays = c("M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.std" = list(arrays = c("M", "n", "N", "loc"), outputs = c(result = "data")),
+  "stats.hypergeom.stats" = list(arrays = c("M", "n", "N", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.nbinom.pmf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.logpmf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.cdf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.sf" = list(arrays = c("k", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.ppf" = list(arrays = c("q", "n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.mean" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.var" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.std" = list(arrays = c("n", "p", "loc"), outputs = c(result = "data")),
+  "stats.nbinom.stats" = list(arrays = c("n", "p", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
   "stats.norm.cdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.sf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
   "stats.norm.logcdf" = list(arrays = c("x", "loc", "scale"), outputs = c(result = "data")),
@@ -9378,6 +9742,24 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.norm.entropy" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
   "stats.norm.expect" = list(arrays = c("loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.norm.rvs" = list(arrays = c("loc", "scale"), outputs = c(result = "data")),
+  "stats.poisson.pmf" = list(arrays = c("k", "mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.logpmf" = list(arrays = c("k", "mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.cdf" = list(arrays = c("k", "mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.sf" = list(arrays = c("k", "mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.ppf" = list(arrays = c("q", "mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.mean" = list(arrays = c("mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.var" = list(arrays = c("mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.std" = list(arrays = c("mu", "loc"), outputs = c(result = "data")),
+  "stats.poisson.stats" = list(arrays = c("mu", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
+  "stats.randint.pmf" = list(arrays = c("k", "low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.logpmf" = list(arrays = c("k", "low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.cdf" = list(arrays = c("k", "low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.sf" = list(arrays = c("k", "low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.ppf" = list(arrays = c("q", "low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.mean" = list(arrays = c("low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.var" = list(arrays = c("low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.std" = list(arrays = c("low", "high", "loc"), outputs = c(result = "data")),
+  "stats.randint.stats" = list(arrays = c("low", "high", "loc"), outputs = c(mean = "data", variance = "data", skewness = "data", kurtosis = "data")),
   "stats.bootstrap" = list(arrays = c("data", "bootstrap_result"), outputs = c(confidence_interval = "array", bootstrap_distribution = "data", standard_error = "scalar", point_estimate = "scalar", sorted_distribution = "data", order_low = "scalar", order_high = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_bootstrap_result", parts = list())),
   "stats.permutation_test" = list(arrays = c("data"), outputs = c(statistic = "scalar", pvalue = "scalar", null_distribution = "data", count_less = "scalar", count_greater = "scalar"), lists = c("data"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
   "stats.t.cdf" = list(arrays = c("x", "df", "loc", "scale"), outputs = c(result = "data")),
@@ -9399,6 +9781,23 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "stats.t.entropy" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
   "stats.t.expect" = list(arrays = c("df", "loc", "scale", "lb", "ub"), outputs = c(result = "data")),
   "stats.t.rvs" = list(arrays = c("df", "loc", "scale"), outputs = c(result = "data")),
+  "stats.kruskal" = list(arrays = c("samples"), outputs = c(statistic = "data", pvalue = "data"), lists = c("samples")),
+  "stats.friedmanchisquare" = list(arrays = c("samples"), outputs = c(statistic = "data", pvalue = "data"), lists = c("samples")),
+  "stats.alexandergovern" = list(arrays = c("samples"), outputs = c(statistic = "data", pvalue = "data"), lists = c("samples")),
+  "stats.levene" = list(arrays = c("samples"), outputs = c(statistic = "data", pvalue = "data"), lists = c("samples")),
+  "stats.bartlett" = list(arrays = c("samples"), outputs = c(statistic = "data", pvalue = "data"), lists = c("samples")),
+  "stats.fligner" = list(arrays = c("samples"), outputs = c(statistic = "data", pvalue = "data"), lists = c("samples")),
+  "stats.ks_1samp" = list(arrays = c("x"), outputs = c(statistic = "data", pvalue = "data", statistic_location = "data", statistic_sign = "data")),
+  "stats.kstest" = list(arrays = c("rvs"), outputs = c(statistic = "data", pvalue = "data", statistic_location = "data", statistic_sign = "data")),
+  "stats.shapiro" = list(arrays = c("x"), outputs = c(statistic = "data", pvalue = "data")),
+  "stats.normaltest" = list(arrays = c("a"), outputs = c(statistic = "data", pvalue = "data")),
+  "stats.jarque_bera" = list(arrays = c("x"), outputs = c(statistic = "data", pvalue = "data")),
+  "stats.anderson" = list(arrays = c("x"), outputs = c(statistic = "data", pvalue = "data", critical_values = "data", significance_level = "data")),
+  "stats.fisher_exact" = list(arrays = c("table"), outputs = c(statistic = "data", pvalue = "data")),
+  "stats.barnard_exact" = list(arrays = c("table"), outputs = c(statistic = "data", pvalue = "data")),
+  "stats.boschloo_exact" = list(arrays = c("table"), outputs = c(statistic = "data", pvalue = "data")),
+  "stats.binomtest" = list(arrays = c("k", "n", "p"), outputs = c(statistic = "data", pvalue = "data", k = "data", n = "data")),
+  "stats.binomtest_proportion_ci" = list(arrays = c("k", "n"), outputs = c(low = "data", high = "data")),
   "logrank_test" = list(arrays = c("durations_A", "durations_B", "event_observed_A", "event_observed_B", "weights_A", "weights_B"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "multivariate_logrank_test" = list(arrays = c("event_durations", "groups", "event_observed", "weights"), outputs = c(test_statistic = "data", p_value = "data", degrees_of_freedom = "data", t_0 = "data", n_groups = "data", test_name = "data", null_distribution = "data", weightings = "data", p = "data", q = "data")),
   "concordance_index" = list(arrays = c("event_times", "predicted_scores", "event_observed"), outputs = c(cindex = "scalar")),
@@ -9447,6 +9846,7 @@ sparse_csgraph <- new.env(parent = emptyenv())
 decomposition <- new.env(parent = emptyenv())
 diagnostics <- new.env(parent = emptyenv())
 ensemble <- new.env(parent = emptyenv())
+feature_extraction_image <- new.env(parent = emptyenv())
 feature_extraction_text <- new.env(parent = emptyenv())
 feature_selection <- new.env(parent = emptyenv())
 fft_fns <- new.env(parent = emptyenv())
@@ -9495,11 +9895,18 @@ sparse_linalg <- new.env(parent = emptyenv())
 spatial_distance <- new.env(parent = emptyenv())
 special <- new.env(parent = emptyenv())
 stats <- new.env(parent = emptyenv())
+stats_bernoulli <- new.env(parent = emptyenv())
 stats_beta <- new.env(parent = emptyenv())
+stats_binom <- new.env(parent = emptyenv())
 stats_chi2 <- new.env(parent = emptyenv())
 stats_f <- new.env(parent = emptyenv())
 stats_gamma <- new.env(parent = emptyenv())
+stats_geom <- new.env(parent = emptyenv())
+stats_hypergeom <- new.env(parent = emptyenv())
+stats_nbinom <- new.env(parent = emptyenv())
 stats_norm <- new.env(parent = emptyenv())
+stats_poisson <- new.env(parent = emptyenv())
+stats_randint <- new.env(parent = emptyenv())
 stats_t <- new.env(parent = emptyenv())
 svm <- new.env(parent = emptyenv())
 utils_graph <- new.env(parent = emptyenv())
@@ -9827,6 +10234,9 @@ covariance$oas <- function(X, ..., assume_centered = FALSE) .ml_function_call("c
 # The Gaussian log-likelihood of an empirical covariance under a precision matrix.
 covariance$log_likelihood <- function(emp_cov, precision, ...) .ml_function_call("covariance.log_likelihood", list(emp_cov = emp_cov, precision = precision), list(), list(...))
 
+# The graphical lasso of an empirical covariance (scikit-learn's graphical_lasso): the covariance and the sparse precision that minimize sum(emp_cov * P) - log det(P) + alpha times the sum of |P_ij| off the diagonal. Returns covariance and precision, then costs with return_costs, then n_iter with return_n_iter. The body of GraphicalLasso(covariance='precomputed').fit(emp_cov).
+covariance$graphical_lasso <- function(emp_cov, alpha, ..., mode = "cd", tol = 0.0001, enet_tol = 0.0001, max_iter = 100, verbose = FALSE, return_costs = FALSE, eps = 2.220446049250313e-16, return_n_iter = FALSE, device = NULL) .ml_function_call("covariance.graphical_lasso", list(emp_cov = emp_cov), list(alpha = alpha, mode = mode, tol = tol, enet_tol = enet_tol, max_iter = max_iter, verbose = verbose, return_costs = return_costs, eps = eps, return_n_iter = return_n_iter, device = device)[c(!missing(alpha), !missing(mode), !missing(tol), !missing(enet_tol), !missing(max_iter), !missing(verbose), !missing(return_costs), !missing(eps), !missing(return_n_iter), !missing(device))], list(...))
+
 # The raw Minimum Covariance Determinant estimate (scikit-learn's fast_mcd, the first step of MinCovDet.fit): the location, the covariance and the support (a mask of the rows kept) of the subset of rows with the smallest covariance determinant, and the squared Mahalanobis distances of every row under them. random_state None is the fixed seed 0.
 covariance$fast_mcd <- function(X, support_fraction = NULL, cov_computation_method = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("covariance.fast_mcd", list(X = X), list(support_fraction = support_fraction, cov_computation_method = cov_computation_method, random_state = random_state, device = device)[c(!missing(support_fraction), !missing(cov_computation_method), !missing(random_state), !missing(device))], list(...))
 
@@ -9880,6 +10290,18 @@ diagnostics$mode_policy_mask <- function(...) .ml_function_call("diagnostics.mod
 
 # The learning rate GradientBoosting picks when learning_rate is unset: CatBoost's automatic learning rate for its GPU learner, exp(A * log(n_rows) + B) scaled by the iteration count, capped at 0.5 and rounded to six decimals, for the 'RMSE', 'Logloss' and 'MultiClass' losses; has_rate is 0 (Python's None) when CatBoost has no rate for this loss and setting.
 ensemble$catboost_auto_learning_rate <- function(loss, n_rows, iterations, use_best_model, boost_from_average, table = NULL, ...) .ml_function_call("ensemble.catboost_auto_learning_rate", list(), list(loss = loss, n_rows = n_rows, iterations = iterations, use_best_model = use_best_model, boost_from_average = boost_from_average, table = table)[c(!missing(loss), !missing(n_rows), !missing(iterations), !missing(use_best_model), !missing(boost_from_average), !missing(table))], list(...))
+
+# Reshape a 2D image into a collection of patches: every patch in row order, or max_patches of them drawn at random with replacement. The draws come from Mojolearn's own counter-based generator, so they are not the ones scikit-learn draws for the same seed; every device draws the same ones.
+feature_extraction_image$extract_patches_2d <- function(image, patch_size, ..., max_patches = NULL, random_state = NULL, device = NULL) .ml_function_call("feature_extraction.image.extract_patches_2d", list(image = image), list(patch_size = patch_size, max_patches = max_patches, random_state = random_state, device = device)[c(!missing(patch_size), !missing(max_patches), !missing(random_state), !missing(device))], list(...))
+
+# Reconstruct the image from all of its patches: each pixel is the average of the patches that cover it, the patches filled in from left to right, top to bottom. The sums run in float32 in that fixed order, so every device returns the same bits.
+feature_extraction_image$reconstruct_from_patches_2d <- function(patches, image_size, ..., device = NULL) .ml_function_call("feature_extraction.image.reconstruct_from_patches_2d", list(patches = patches), list(image_size = image_size, device = device)[c(!missing(image_size), !missing(device))], list(...))
+
+# Graph of the pixel-to-pixel gradient connections: a symmetric matrix over the pixels in C order whose entry (i, j) for two neighbours along an axis is the absolute difference of their values, and whose diagonal holds the values themselves. Computed in float32.
+feature_extraction_image$img_to_graph <- function(img, ..., mask = NULL, return_as = "csr", dtype = NULL, device = NULL) .ml_function_call("feature_extraction.image.img_to_graph", list(img = img, mask = mask), list(return_as = return_as, dtype = dtype, device = device)[c(!missing(return_as), !missing(dtype), !missing(device))], list(...))
+
+# Graph of the pixel-to-pixel connections of an n_x x n_y x n_z grid: a symmetric matrix over the pixels in C order with a 1 for two neighbours along an axis and on the diagonal. It is a connectivity matrix FeatureAgglomeration and AgglomerativeClustering take, so that only neighbouring pixels merge.
+feature_extraction_image$grid_to_graph <- function(n_x, n_y, n_z = 1, ..., mask = NULL, return_as = "csr", dtype = NULL, device = NULL) .ml_function_call("feature_extraction.image.grid_to_graph", list(mask = mask), list(n_x = n_x, n_y = n_y, n_z = n_z, return_as = return_as, dtype = dtype, device = device)[c(!missing(n_x), !missing(n_y), !missing(n_z), !missing(return_as), !missing(dtype), !missing(device))], list(...))
 
 # Remove accents from a string: an ASCII string is returned as it is; any other is put in NFKD form and every combining character (nonzero canonical combining class) is dropped.
 feature_extraction_text$strip_accents_unicode <- function(s, ...) .ml_function_call("feature_extraction.text.strip_accents_unicode", list(), list(s = s)[c(!missing(s))], list(...))
@@ -10045,6 +10467,9 @@ integrate_fns$cumulative_trapezoid <- function(y, x = NULL, dx = 1.0, axis = -1,
 
 # Integrate along an axis by the composite Simpson's rule, as SciPy's scipy.integrate.simpson: a parabola through each pair of intervals (for unequal spacings, SciPy's weights); for an even number of samples the last interval gets Cartwright's correction, as SciPy does since version 1.11, and two samples are one trapezoid. x 1-D along the axis or of y's shape; else dx (keyword only). Returns float64: a scalar for 1-D y, else y's shape without the axis. The panels are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: simpson(arange(10), x=arange(10)) gives 40.5.
 integrate_fns$simpson <- function(y, x = NULL, ..., dx = 1.0, axis = -1, device = NULL) .ml_function_call("integrate.simpson", list(y = y, x = x), list(dx = dx, axis = axis, device = device)[c(!missing(dx), !missing(axis), !missing(device))], list(...))
+
+# Solve an initial value problem dy/dt = f(t, y), y(t0) = y0 (SciPy's solve_ivp), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is t (one value), whose second is y (n values) and whose others are args' numbers, and which answers dy/dt (n values). method 'RK45' (Dormand and Prince's 5(4) pair, the default), 'RK23' (Bogacki and Shampine's 3(2)), 'DOP853' (Hairer, Norsett and Wanner's order 8) and, for stiff problems, 'Radau' (the implicit Runge-Kutta method Radau IIA of order 5) or 'BDF' (variable order 1 to 5). Each has SciPy's step control and interpolant, and takes the same steps on every device. The Jacobian of 'Radau' and 'BDF' is the program of fun differentiated exactly, or jac. Returns SciPy's result: t, y (one row a component), t_events, y_events, nfev, njev, nlu, status (0 the end of t_span was reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B, n) integrates B initial states at once, on the GPU one thread each: with t_eval, y is (B, n, len(t_eval)), NaN where a state did not come; without it every state is answered at its own steps, t and y being lists of B arrays, (m,) and (n, m). The counts, status and success hold one value a state. events is one more program of t, y and args, answering one value an event: each event is found where its value crosses zero, by Brent's method on the step's interpolant. SciPy's attributes of an event function are the arguments terminal and direction, one value for every event or a list with one each; terminal may be a count, as in SciPy. t_events and y_events hold one array an event, in the order of the program's values. Example: y' = -0.5 y from 2 over (0, 10) with t_eval [0, 2] gives y near [[2, 0.7358]]. Differences from SciPy: t and t_events are float64 and y is float32, so rtol is at least 1.2e-5 (a smaller one is raised with SciPy's warning); with 'Radau' and 'BDF', nfev does not count the evaluations SciPy spends on a finite-difference Jacobian; 'LSODA' is refused; the continuous solution is given at the times of t_eval, and dense_output=True, an object of functions, is refused. Raises ValueError, in SciPy's words, for a t_eval outside t_span or not sorted, a y0 that is not finite, and steps or tolerances out of range.
+integrate_fns$solve_ivp <- function(fun, t_span, y0, method = "RK45", t_eval = NULL, dense_output = FALSE, events = NULL, vectorized = FALSE, args = NULL, ..., first_step = NULL, max_step = Inf, rtol = 0.001, atol = 1e-06, jac = NULL, jac_sparsity = NULL, lband = NULL, uband = NULL, min_step = NULL, terminal = NULL, direction = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("integrate.solve_ivp", list(t_span = t_span, y0 = y0, t_eval = t_eval, args = args, terminal = terminal, direction = direction), list(fun = fun, method = method, dense_output = dense_output, events = events, vectorized = vectorized, first_step = first_step, max_step = max_step, rtol = rtol, atol = atol, jac = jac, jac_sparsity = jac_sparsity, lband = lband, uband = uband, min_step = min_step, numeric_mode = numeric_mode, device = device)[c(!missing(fun), !missing(method), !missing(dense_output), !missing(events), !missing(vectorized), !missing(first_step), !missing(max_step), !missing(rtol), !missing(atol), !missing(jac), !missing(jac_sparsity), !missing(lband), !missing(uband), !missing(min_step), !missing(numeric_mode), !missing(device))], list(...))
 
 # Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).
 isotonic$isotonic_regression <- function(y, ..., sample_weight = NULL, y_min = NULL, y_max = NULL, increasing = TRUE, device = NULL) .ml_function_call("isotonic.isotonic_regression", list(y = y, sample_weight = sample_weight), list(y_min = y_min, y_max = y_max, increasing = increasing, device = device)[c(!missing(y_min), !missing(y_max), !missing(increasing), !missing(device))], list(...))
@@ -10931,17 +11356,41 @@ layer_norm_backward <- function(dy, x, normalized_shape = NULL, weight = NULL, b
 # The quadratic program minimize 1/2 x'Px + q'x subject to l <= Ax <= u by OSQP's ADMM (osqp's settings and defaults).
 optimize_fns$solve_qp <- function(P, q, A = NULL, l = NULL, u = NULL, ..., rho = 0.1, sigma = 1e-06, alpha = 1.6, eps_abs = 0.001, eps_rel = 0.001, eps_prim_inf = 0.0001, eps_dual_inf = 0.0001, max_iter = 4000, scaling = 10, adaptive_rho = TRUE, adaptive_rho_interval = 25, adaptive_rho_tolerance = 5.0, check_termination = 25, polish = FALSE, verbose = FALSE, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.solve_qp", list(P = P, q = q, A = A, l = l, u = u), list(rho = rho, sigma = sigma, alpha = alpha, eps_abs = eps_abs, eps_rel = eps_rel, eps_prim_inf = eps_prim_inf, eps_dual_inf = eps_dual_inf, max_iter = max_iter, scaling = scaling, adaptive_rho = adaptive_rho, adaptive_rho_interval = adaptive_rho_interval, adaptive_rho_tolerance = adaptive_rho_tolerance, check_termination = check_termination, polish = polish, verbose = verbose, numeric_mode = numeric_mode, device = device)[c(!missing(rho), !missing(sigma), !missing(alpha), !missing(eps_abs), !missing(eps_rel), !missing(eps_prim_inf), !missing(eps_dual_inf), !missing(max_iter), !missing(scaling), !missing(adaptive_rho), !missing(adaptive_rho_interval), !missing(adaptive_rho_tolerance), !missing(check_termination), !missing(polish), !missing(verbose), !missing(numeric_mode), !missing(device))], list(...))
 
-# The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog; the revised simplex method with Bland's rule, the default, or PDLP). The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, with 'simplex', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis, as scipy's HiGHS result gives them). Differences from scipy: the default method is 'simplex' (scipy's 'highs' and its 'highs-ds' / 'highs-ipm' are not built yet and are refused, naming 'simplex' and 'pdlp'); 'pdlp' answers no lower / upper. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
-optimize_fns$linprog <- function(c, A_ub = NULL, b_ub = NULL, A_eq = NULL, b_eq = NULL, bounds = NULL, method = "simplex", callback = NULL, options = NULL, x0 = NULL, integrality = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.linprog", list(c = c, A_ub = A_ub, b_ub = b_ub, A_eq = A_eq, b_eq = b_eq, bounds = bounds), list(method = method, callback = callback, options = options, x0 = x0, integrality = integrality, numeric_mode = numeric_mode, device = device)[c(!missing(method), !missing(callback), !missing(options), !missing(x0), !missing(integrality), !missing(numeric_mode), !missing(device))], list(...))
+# The linear program minimize c @ x subject to A_ub x <= b_ub, A_eq x == b_eq and the bounds (scipy's linprog). scipy's method names 'highs' (the default), 'highs-ds', 'highs-ipm', 'simplex' and 'revised simplex' all run one method, this library's float64 two-phase revised simplex with Bland's pivoting rule, which gives the same vertex on every device; 'pdlp' runs the first-order method for large problems, in float32. The result is scipy's OptimizeResult: x, fun, slack, con, status, success, message, nit, ineqlin and eqlin (residual, marginals) and, but for 'pdlp', lower and upper (residual, marginals: the sensitivity of fun to each bound, from the reduced costs of the optimal basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point, and the marginals are NaN. Differences from scipy: HiGHS itself is not run, so where several points are optimal another one of them may be answered, and nit counts this method's pivots; integrality is refused. Raises ValueError for an infinity or NaN in c, A_ub, b_ub, A_eq or b_eq, in scipy's words.
+optimize_fns$linprog <- function(c, A_ub = NULL, b_ub = NULL, A_eq = NULL, b_eq = NULL, bounds = NULL, method = "highs", callback = NULL, options = NULL, x0 = NULL, integrality = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.linprog", list(c = c, A_ub = A_ub, b_ub = b_ub, A_eq = A_eq, b_eq = b_eq, bounds = bounds), list(method = method, callback = callback, options = options, x0 = x0, integrality = integrality, numeric_mode = numeric_mode, device = device)[c(!missing(method), !missing(callback), !missing(options), !missing(x0), !missing(integrality), !missing(numeric_mode), !missing(device))], list(...))
 
-# Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by L-BFGS-B, Nelder-Mead or SLSQP (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), Nelder-Mead's clip of every trial point into the box and SLSQP's rows; x0 is clipped into the bounds, and Nelder-Mead warns (OptimizeWarning) when it was outside. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B'; scipy's 'BFGS' without bounds is answered by 'L-BFGS-B'). options take scipy's keys for each method (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing; an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: the result holds no hess_inv (scipy's L-BFGS-B gives a LinearOperator of its memory).
-optimize_fns$minimize <- function(fun, x0, args_0 = NULL, args_1 = NULL, args_2 = NULL, method = NULL, jac = NULL, hess = NULL, hessp = NULL, bounds = NULL, constraints = NULL, tol = NULL, callback = NULL, options = NULL, ..., user_objective = NULL, user_objective_int_words = NULL, user_objective_float_words = NULL, user_objective_parameters = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.minimize", list(x0 = x0, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), list(fun = fun, args_2 = args_2, method = method, jac = jac, hess = hess, hessp = hessp, tol = tol, callback = callback, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device)[c(!missing(fun), !missing(args_2), !missing(method), !missing(jac), !missing(hess), !missing(hessp), !missing(tol), !missing(callback), !missing(options), !missing(user_objective), !missing(numeric_mode), !missing(device))], list(...))
+# Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP and trust-constr. The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it. method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). scipy's 'COBYLA' and 'COBYQA' are refused: they do without a gradient, which every objective here has ('SLSQP' and 'trust-constr' take the same constraints). options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, finite_diff_rel_step, workers, verbose=0; each with disp=False, and return_all=False but for TNC and trust-constr; scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC); L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all=False, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; initial_simplex is refused); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hess, hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner.
+optimize_fns$minimize <- function(fun, x0, args_0 = NULL, args_1 = NULL, args_2 = NULL, method = NULL, jac = NULL, hess = NULL, hessp = NULL, bounds = NULL, constraints = NULL, tol = NULL, callback = NULL, options = NULL, ..., hess_inv0 = NULL, direc = NULL, scale = NULL, offset = NULL, user_objective = NULL, user_objective_int_words = NULL, user_objective_float_words = NULL, user_objective_parameters = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.minimize", list(x0 = x0, hess_inv0 = hess_inv0, direc = direc, scale = scale, offset = offset, args_0 = args_0, args_1 = args_1, constraints = constraints, bounds = bounds, user_objective_int_words = user_objective_int_words, user_objective_float_words = user_objective_float_words, user_objective_parameters = user_objective_parameters), list(fun = fun, args_2 = args_2, method = method, jac = jac, hess = hess, hessp = hessp, tol = tol, callback = callback, options = options, user_objective = user_objective, numeric_mode = numeric_mode, device = device)[c(!missing(fun), !missing(args_2), !missing(method), !missing(jac), !missing(hess), !missing(hessp), !missing(tol), !missing(callback), !missing(options), !missing(user_objective), !missing(numeric_mode), !missing(device))], list(...))
 
 # Nonparametric isotonic regression (scipy's optimize.isotonic_regression), float32: the monotone sequence x nearest y in weighted least squares, by the pool adjacent violators algorithm. Returns scipy's OptimizeResult: x, the fit, (n,); blocks, the start index of each pool (block) of equal fitted values and then n, (B + 1,); weights, each pool's summed case weights, (B,). increasing=False fits a decreasing (antitonic) sequence. Differences from scipy: x and weights are float32 (scipy answers float64).
 optimize_fns$isotonic_regression <- function(y, ..., weights = NULL, increasing = TRUE, device = NULL) .ml_function_call("optimize.isotonic_regression", list(y = y, weights = weights), list(increasing = increasing, device = device)[c(!missing(increasing), !missing(device))], list(...))
 
 # Solve the linear sum assignment problem (SciPy's linear_sum_assignment): each row of the cost matrix is assigned to at most one column and each column to at most one row, so that the sum of the chosen costs is the smallest (the largest with maximize=True). A rectangular matrix assigns min(n_rows, n_cols) pairs. Returns row_ind (ascending; all rows for a square matrix) and col_ind, so that cost_matrix[row_ind, col_ind].sum() is the optimum. Example: linear_sum_assignment([[4, 1, 3], [2, 0, 5], [3, 2, 2]]) gives row_ind [0, 1, 2] and col_ind [1, 0, 2] (cost 5). The algorithm is SciPy's modified Jonker-Volgenant shortest augmenting path, step for step, so ties are broken as SciPy breaks them. The costs are read as float64 (other dtypes are converted exactly) and used as given: only additions, subtractions and comparisons, so the answer is the same on every machine and device. It runs on the CPU for every device: each row's augmentation depends on the previous one, so the work cannot be split. Raises ValueError for a matrix that is not two-dimensional, one containing NaN or -inf (+inf with maximize=True), and one where no assignment of finite cost exists ('cost matrix is infeasible').
 optimize_fns$linear_sum_assignment <- function(cost_matrix, maximize = FALSE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.linear_sum_assignment", list(cost_matrix = cost_matrix), list(maximize = maximize, numeric_mode = numeric_mode, device = device)[c(!missing(maximize), !missing(numeric_mode), !missing(device))], list(...))
+
+# Solve a nonlinear least-squares problem with bounds on the variables (SciPy's least_squares), float32: minimize 1/2 sum(rho(r_i(x)^2)) over lb <= x <= ub. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables (one input or more, x0 holding their values one after another) and answers the vector of residuals. method 'trf' (the Trust Region Reflective method, the default, with bounds and the robust losses), 'dogbox' (the dogleg method in a rectangular trust region, with bounds and the robust losses) or 'lm' (MINPACK's Levenberg-Marquardt, without bounds, at least as many residuals as variables). The Jacobian is always exact: the program is differentiated. Returns SciPy's OptimizeResult: x, cost, fun (the residuals), jac, grad, optimality, active_mask, nfev, njev, status, message, success. Example: residuals (x_1 - 1, 2 (x_2 - 3)) from (0, 0) give x = (1, 3), cost 0. Differences from SciPy: values are float32, so a tolerance below 1.2e-7 is taken as that (None, or one below 2.2e-16, turns its test off), and a solve whose trust region has shrunk to nothing ends with status 3; jac takes None only; tr_solver 'lsmr', jac_sparsity and callables are refused. It runs on the CPU for every device: each step depends on the last (the Jacobian's columns use every core). Raises ValueError, in SciPy's words, for a start outside the bounds, bounds that are not ascending, tolerances that are all off, bounds or a robust loss with 'lm', and residuals that are not finite at the start.
+optimize_fns$least_squares <- function(fun, x0, jac = NULL, bounds_lower = NULL, bounds_upper = NULL, method = "trf", ftol = 1e-08, xtol = 1e-08, gtol = 1e-08, x_scale = NULL, loss = "linear", f_scale = 1.0, diff_step = NULL, tr_solver = NULL, tr_options = NULL, jac_sparsity = NULL, max_nfev = NULL, verbose = 0, args = NULL, kwargs = NULL, callback = NULL, workers = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.least_squares", list(x0 = x0, bounds_lower = bounds_lower, bounds_upper = bounds_upper), list(fun = fun, jac = jac, method = method, ftol = ftol, xtol = xtol, gtol = gtol, x_scale = x_scale, loss = loss, f_scale = f_scale, diff_step = diff_step, tr_solver = tr_solver, tr_options = tr_options, jac_sparsity = jac_sparsity, max_nfev = max_nfev, verbose = verbose, args = args, kwargs = kwargs, callback = callback, workers = workers, numeric_mode = numeric_mode, device = device)[c(!missing(fun), !missing(jac), !missing(method), !missing(ftol), !missing(xtol), !missing(gtol), !missing(x_scale), !missing(loss), !missing(f_scale), !missing(diff_step), !missing(tr_solver), !missing(tr_options), !missing(jac_sparsity), !missing(max_nfev), !missing(verbose), !missing(args), !missing(kwargs), !missing(callback), !missing(workers), !missing(numeric_mode), !missing(device))], list(...))
+
+# Fit a model to data by nonlinear least squares (SciPy's curve_fit), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is the data (captured with xdata's shape) and whose other inputs, any number of them, are the parameters, each a value or a vector of them; it answers the model at every point, as many values as ydata. p0 holds the parameters' values one after another; None starts each at 1, or inside its bounds. sigma: None, the errors of ydata (one, or one a point), or its covariance matrix. method None is SciPy's rule: 'lm' without bounds, 'trf' with them. Returns popt, the parameters, and pcov, their approximate covariance, (n, n), scaled by the residuals' variance unless absolute_sigma. Example: the model a x + b on x = (0, 1, 2), y = (1, 3, 5) gives popt (2, 1). SciPy's keywords ftol, xtol, gtol, maxfev, loss, f_scale and x_scale are taken. Differences from SciPy: values are float32; the Jacobian is always exact, so jac takes None only; full_output=True is refused (least_squares on the residuals' program answers all of it). It runs on the CPU for every device. Raises RuntimeError when the fit does not converge, and ValueError or TypeError, in SciPy's words, for data that is not finite, a sigma that is not positive definite or has another shape, and more parameters than points with 'lm'.
+optimize_fns$curve_fit <- function(f, xdata, ydata, p0 = NULL, sigma = NULL, absolute_sigma = FALSE, check_finite = NULL, bounds_lower = NULL, bounds_upper = NULL, method = NULL, jac = NULL, ..., full_output = FALSE, nan_policy = NULL, ftol = NULL, xtol = NULL, gtol = NULL, maxfev = NULL, x_scale = NULL, loss = "linear", f_scale = 1.0, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.curve_fit", list(xdata = xdata, ydata = ydata, p0 = p0, sigma = sigma, bounds_lower = bounds_lower, bounds_upper = bounds_upper), list(f = f, absolute_sigma = absolute_sigma, check_finite = check_finite, method = method, jac = jac, full_output = full_output, nan_policy = nan_policy, ftol = ftol, xtol = xtol, gtol = gtol, maxfev = maxfev, x_scale = x_scale, loss = loss, f_scale = f_scale, numeric_mode = numeric_mode, device = device)[c(!missing(f), !missing(absolute_sigma), !missing(check_finite), !missing(method), !missing(jac), !missing(full_output), !missing(nan_policy), !missing(ftol), !missing(xtol), !missing(gtol), !missing(maxfev), !missing(x_scale), !missing(loss), !missing(f_scale), !missing(numeric_mode), !missing(device))], list(...))
+
+# Solve argmin |A x - b|_2 over x >= 0 (SciPy's nnls), float32, by Lawson and Hanson's active-set method. Returns x, (n,), and rnorm, the 2-norm of the residual. Example: nnls([[1, 0], [1, 0], [0, 1]], [2, 1, 1]) gives x = (1.5, 1), rnorm = 0.7071068. Differences from SciPy: values are float32 (SciPy answers float64), so a column enters only when it lowers the residual by more than float32's rounding. It runs on the CPU for every device (each step depends on the last; the products with A use every core). Raises ValueError, in SciPy's words, for an A that is not a matrix, a b of another length and values that are not finite, and RuntimeError when maxiter steps are not enough.
+optimize_fns$nnls <- function(A, b, ..., maxiter = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("optimize.nnls", list(A = A, b = b), list(maxiter = maxiter, numeric_mode = numeric_mode, device = device)[c(!missing(maxiter), !missing(numeric_mode), !missing(device))], list(...))
+
+# Local minimization of a function of one variable (SciPy's minimize_scalar), float32. fun is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. method 'brent' (the default without bounds: inverse parabolic interpolation inside a bracket found downhill from bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with bounds: Brent's method on a finite interval). Returns SciPy's OptimizeResult: x, fun, nit, nfev, success, message, and status for 'bounded'. options takes SciPy's keys: xtol and maxiter ('brent', 'golden'), xatol and maxiter ('bounded'), disp=0. Example: the program of (x - 2)^2 gives x = 2, fun = 0. Differences from SciPy: x and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is not 0 x is settled to about the square root of float32's epsilon, as SciPy's is to float64's. It runs on the CPU for every device: each evaluation chooses the next, so the work cannot be split. Raises ValueError, in SciPy's words, for bounds with 'brent' or 'golden', a 'bounded' call without bounds, bounds that are not two finite ascending numbers and a three-point bracket that does not bracket a minimum.
+optimize_fns$minimize_scalar <- function(fun, bracket = NULL, bounds = NULL, args = NULL, method = NULL, tol = NULL, options = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.minimize_scalar", list(bracket = bracket, bounds = bounds), list(fun = fun, args = args, method = method, tol = tol, options = options, numeric_mode = numeric_mode, device = device)[c(!missing(fun), !missing(args), !missing(method), !missing(tol), !missing(options), !missing(numeric_mode), !missing(device))], list(...))
+
+# Find a root of a function of one variable (SciPy's root_scalar), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one. Methods with a bracket, whose two ends must give f different signs: 'brentq' (the default with bracket), 'brenth', 'bisect', 'ridder', 'toms748' (the bracket then ascending); methods from a start x0: 'newton' (the default without x1), 'halley' (with fprime and fprime2) and 'secant' (with x1). The derivative of 'newton' is f's own, exact, unless fprime is a second program; fprime2 is a third one, or True for the derivative of fprime's program. Returns SciPy's RootResults: root, iterations, function_calls, converged, flag, method. options may hold xtol, rtol and maxiter. Example: the program of x^2 - 2 with bracket (0, 2) gives root 1.4142135. Differences from SciPy: values are float32, so a relative tolerance below 4.8e-7 is taken as that; 'newton' without fprime uses the exact derivative where SciPy takes a finite difference; arguments a method does not read give a warning naming them. It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a missing bracket or x0, and tolerances that are not positive.
+optimize_fns$root_scalar <- function(f, args = NULL, method = NULL, bracket = NULL, fprime = NULL, fprime2 = NULL, x0 = NULL, x1 = NULL, xtol = NULL, rtol = NULL, maxiter = NULL, options = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.root_scalar", list(bracket = bracket), list(f = f, args = args, method = method, fprime = fprime, fprime2 = fprime2, x0 = x0, x1 = x1, xtol = xtol, rtol = rtol, maxiter = maxiter, options = options, numeric_mode = numeric_mode, device = device)[c(!missing(f), !missing(args), !missing(method), !missing(fprime), !missing(fprime2), !missing(x0), !missing(x1), !missing(xtol), !missing(rtol), !missing(maxiter), !missing(options), !missing(numeric_mode), !missing(device))], list(...))
+
+# Find a root of f in the interval [a, b] by Brent's method with inverse quadratic extrapolation (SciPy's brentq), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+optimize_fns$brentq <- function(f, a, b, args = NULL, xtol = 2e-12, rtol = 8.881784197001252e-16, maxiter = 100, full_output = FALSE, disp = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.brentq", list(), list(f = f, a = a, b = b, args = args, xtol = xtol, rtol = rtol, maxiter = maxiter, full_output = full_output, disp = disp, numeric_mode = numeric_mode, device = device)[c(!missing(f), !missing(a), !missing(b), !missing(args), !missing(xtol), !missing(rtol), !missing(maxiter), !missing(full_output), !missing(disp), !missing(numeric_mode), !missing(device))], list(...))
+
+# Find a root of f in the interval [a, b] by bisection (SciPy's bisect), float32. f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0, 2] gives 1. Differences from SciPy: values are float32, so an rtol below 4.8e-7 is taken as that; full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device: each evaluation chooses the next. Raises ValueError, in SciPy's words, for ends whose values have the same sign, a NaN value and an xtol or rtol that is too small, and RuntimeError when maxiter iterations do not converge (disp=False returns the last estimate).
+optimize_fns$bisect <- function(f, a, b, args = NULL, xtol = 2e-12, rtol = 8.881784197001252e-16, maxiter = 100, full_output = FALSE, disp = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.bisect", list(), list(f = f, a = a, b = b, args = args, xtol = xtol, rtol = rtol, maxiter = maxiter, full_output = full_output, disp = disp, numeric_mode = numeric_mode, device = device)[c(!missing(f), !missing(a), !missing(b), !missing(args), !missing(xtol), !missing(rtol), !missing(maxiter), !missing(full_output), !missing(disp), !missing(numeric_mode), !missing(device))], list(...))
+
+# Find a root of func near x0 (SciPy's newton), float32: the Newton-Raphson method with fprime, Halley's with fprime2 too, else the secant method from x0 and x1. func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes one value and answers one; fprime=True takes its exact derivative, or fprime is a program of its own, and fprime2 a third one (or True for the derivative of fprime's program). An array x0 solves from each of its starts, on every core, and returns an array of its shape. Example: the program of x^3 - 1 from 1.5 gives 1. Differences from SciPy: values are float32, so tolerances below 4.8e-7 of the root are taken as that; each start of an array stops when it has converged (SciPy iterates the array until every one has); fprime=True is this library's (SciPy takes a callable); full_output=True returns the values of SciPy's RootResults one by one after the root, where SciPy returns them as one object (root_scalar's). It runs on the CPU for every device. Raises RuntimeError, in SciPy's words, when no start converges in maxiter iterations (disp=False returns the last estimate of a single start), and warns when only some of an array do.
+optimize_fns$newton <- function(func, x0, fprime = NULL, args = NULL, tol = 1.48e-08, maxiter = 50, fprime2 = NULL, x1 = NULL, rtol = 0.0, full_output = FALSE, disp = TRUE, ..., numeric_mode = NULL, device = NULL) .ml_function_call("optimize.newton", list(x0 = x0), list(func = func, fprime = fprime, args = args, tol = tol, maxiter = maxiter, fprime2 = fprime2, x1 = x1, rtol = rtol, full_output = full_output, disp = disp, numeric_mode = numeric_mode, device = device)[c(!missing(func), !missing(fprime), !missing(args), !missing(tol), !missing(maxiter), !missing(fprime2), !missing(x1), !missing(rtol), !missing(full_output), !missing(disp), !missing(numeric_mode), !missing(device))], list(...))
 
 # Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 parallel_training$ordered_sum_gradients <- function(parts = NULL, ..., device = NULL, shard_tensors = NULL) .ml_function_call("parallel_training.ordered_sum_gradients", list(parts = parts), list(device = device, shard_tensors = shard_tensors)[c(!missing(device), !missing(shard_tensors))], list(...))
@@ -11308,6 +11757,51 @@ adapters_single_cell$long_frame <- function(values, bins, ...) .ml_function_call
 # Compute the action of the matrix exponential of A on B, exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or SciPy's start / stop / num / endpoint grid, with an optional constant input u (exp(t A) B + integral_0^t exp(s A) ds u, through one exponential of the augmented matrix). A is a dense (n, n) matrix with n at most 16, or a stack (b, n, n) with B (b, n). Differences from SciPy: A is dense (SciPy also takes a sparse matrix); the result is float32 (float64 input is converted once); traceA is accepted and not read (the result does not depend on it); t and u are this library's keywords. Example: expm_multiply([[0, 1], [0, 0]], [0, 1]) is [1, 1].
 sparse_linalg$expm_multiply <- function(A, B, start = NULL, stop = NULL, num = NULL, endpoint = NULL, traceA = NULL, ..., t = NULL, u = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("sparse.linalg.expm_multiply", list(A = A, B = B, u = u), list(start = start, stop = stop, num = num, endpoint = endpoint, traceA = traceA, t = t, numeric_mode = numeric_mode, device = device)[c(!missing(start), !missing(stop), !missing(num), !missing(endpoint), !missing(traceA), !missing(t), !missing(numeric_mode), !missing(device))], list(...))
 
+# Solve A x = b for a symmetric positive definite A with the conjugate gradient method (scipy.sparse.linalg.cg). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of iterations made. A is a CSR, CSC or COO matrix or a dense array, square; float64 input is converted to float32 once. Every sum is taken in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's range (an A that is not positive definite) raises ValueError. The tolerance is checked on the true residual at the end: an rtol that float32 cannot reach (much below 1e-6, less for an ill-conditioned A) gives info > 0. Example: cg([[4, 1], [1, 3]], [1, 2]) is ([1/11, 7/11], 0).
+sparse_linalg$cg <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M = NULL, callback = NULL, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.cg", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(preconditioner), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the stabilized biconjugate gradient method (scipy.sparse.linalg.bicgstab). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down (rho or omega vanished), with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicgstab([[4, 2], [1, 3]], [10, 10]) is ([1, 3], 0).
+sparse_linalg$bicgstab <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M = NULL, callback = NULL, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.bicgstab", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(preconditioner), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the restarted generalized minimal residual method (scipy.sparse.linalg.gmres). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter. maxiter counts restart cycles, each of at most restart steps. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the basis is orthogonalized by the classical Gram-Schmidt method made twice, and a solve that three cycles in a row do not advance ends there. Example: gmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+sparse_linalg$gmres <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, restart = NULL, maxiter = NULL, M = NULL, callback = NULL, callback_type = NULL, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.gmres", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, restart = restart, maxiter = maxiter, callback = callback, callback_type = callback_type, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(restart), !missing(maxiter), !missing(callback), !missing(callback_type), !missing(preconditioner), !missing(device))], list(...))
+
+# Solve (A - shift I) x = b for a symmetric A, indefinite or singular ones included, with the minimum residual method (scipy.sparse.linalg.minres). Returns (x, info): x (N,) in float32; info 0 when a test of the method ended the solve (the residual, or the residual times A, small beside the estimated norms; or an accuracy that float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M (positive definite) is a matrix and preconditioner='jacobi' names one, which needs a positive diagonal; callback and show are refused; with both x0 and shift the start's residual takes the shift; and the estimate of A's norm leaves the norm of b out, so a b much larger than A does not end the solve early. Example: minres([[1, 0], [0, -1]], [2, 3]) is ([2, -3], 0).
+sparse_linalg$minres <- function(A, b, x0 = NULL, ..., rtol = 1e-05, shift = 0.0, maxiter = NULL, M = NULL, callback = NULL, show = FALSE, check = FALSE, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.minres", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, shift = shift, maxiter = maxiter, callback = callback, show = show, check = check, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(shift), !missing(maxiter), !missing(callback), !missing(show), !missing(check), !missing(preconditioner), !missing(device))], list(...))
+
+# Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape and rank, by Golub-Kahan bidiagonalization (scipy.sparse.linalg.lsqr). Returns SciPy's tuple (x, istop, itn, r1norm, r2norm, anorm, acond, arnorm, xnorm, var): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 iter_lim); the iterations; the norms of b - A x and of the damped residual; the estimates of norm(A), cond(A), norm(A' r) and norm(x); and with calc_var the diagonal of (A'A + damp^2 I)^-1, else zeros. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsqr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
+sparse_linalg$lsqr <- function(A, b, damp = 0.0, atol = 1e-06, btol = 1e-06, conlim = 100000000.0, iter_lim = NULL, show = FALSE, calc_var = FALSE, x0 = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.lsqr", list(A = A, b = b, x0 = x0), list(damp = damp, atol = atol, btol = btol, conlim = conlim, iter_lim = iter_lim, show = show, calc_var = calc_var, device = device)[c(!missing(damp), !missing(atol), !missing(btol), !missing(conlim), !missing(iter_lim), !missing(show), !missing(calc_var), !missing(device))], list(...))
+
+# Find the least-squares solution of A x = b, min norm(b - A x)^2 + damp^2 norm(x - x0)^2, for an A of any shape, by the LSMR method (scipy.sparse.linalg.lsmr), whose norm(A' r) falls at every iteration. Returns SciPy's tuple (x, istop, itn, normr, normar, norma, conda, normx): the solution; why the solve ended (0 x = x0 is exact, 1 the residual is small enough, 2 it is a least-squares solution, 3 cond(A) passed conlim, 4 to 6 the same three at float32's own precision, 7 maxiter); the iterations; norm(b - A x), norm(A' (b - A x)), the estimates of norm(A) and cond(A), and norm(x). Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: show is refused; the stopping tests at machine precision are float32's. Example: lsmr([[1, 0], [1, 1], [0, 1]], [1, 0, -1])[0] is [1, -1].
+sparse_linalg$lsmr <- function(A, b, damp = 0.0, atol = 1e-06, btol = 1e-06, conlim = 100000000.0, maxiter = NULL, show = FALSE, x0 = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.lsmr", list(A = A, b = b, x0 = x0), list(damp = damp, atol = atol, btol = btol, conlim = conlim, maxiter = maxiter, show = show, device = device)[c(!missing(damp), !missing(atol), !missing(btol), !missing(conlim), !missing(maxiter), !missing(show), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, the breakdown tests are relative to the vectors' sizes, and the tolerance is checked on the true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+sparse_linalg$bicg <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M = NULL, callback = NULL, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.bicg", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(preconditioner), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 or -11 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback is refused, and the breakdown tests are relative to the vectors' sizes. Example: cgs([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+sparse_linalg$cgs <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M = NULL, callback = NULL, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.cgs", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(preconditioner), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the transpose-free quasi-minimal residual method (scipy.sparse.linalg.tfqmr). Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -1 when the method broke down, with the last x. maxiter counts half steps, of one product with A each. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, and either is applied on the right, so the answer solves A x = b for every M (SciPy's own mix of both sides does so only for an M that commutes with A); rtol is relative to norm(b) with an x0 too; callback and show are refused; the tolerance is checked on the true residual at the end. Example: tfqmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+sparse_linalg$tfqmr <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M = NULL, callback = NULL, show = FALSE, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.tfqmr", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, show = show, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(show), !missing(preconditioner), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the quasi-minimal residual method (scipy.sparse.linalg.qmr), which multiplies by A and by its transpose at every iteration. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), more than 0 the number of iterations when it did not, -10 to -15 when the method broke down, with the last x. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M1, M2 and callback are refused, and the tolerance is checked on the true residual at the end. Example: qmr([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).
+sparse_linalg$qmr <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = NULL, M1 = NULL, M2 = NULL, callback = NULL, device = NULL) .ml_function_call("sparse.linalg.qmr", list(A = A, b = b, x0 = x0), list(rtol = rtol, atol = atol, maxiter = maxiter, M1 = M1, M2 = M2, callback = callback, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(M1), !missing(M2), !missing(callback), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the LGMRES method (scipy.sparse.linalg.lgmres): restarted GMRES whose cycles of inner_m steps also search the last outer_k corrections of x. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else maxiter, which counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback and outer_v are refused, and a solve that three cycles in a row do not advance ends there. Example: lgmres([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+sparse_linalg$lgmres <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = 1000, M = NULL, callback = NULL, inner_m = 30, outer_k = 3, outer_v = NULL, store_outer_Av = TRUE, prepend_outer_v = FALSE, preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.lgmres", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, inner_m = inner_m, outer_k = outer_k, outer_v = outer_v, store_outer_Av = store_outer_Av, prepend_outer_v = prepend_outer_v, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(inner_m), !missing(outer_k), !missing(outer_v), !missing(store_outer_Av), !missing(prepend_outer_v), !missing(preconditioner), !missing(device))], list(...))
+
+# Solve A x = b for a general square A with the flexible GCROT(m, k) method (scipy.sparse.linalg.gcrotmk): cycles of m preconditioned steps, each kept orthogonal to the images of k vectors of the cycles before. Returns (x, info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of cycles. maxiter counts the cycles. A is a CSR, CSC or COO matrix or a dense array; float64 input is converted to float32 once, and the same bits come out on the CPU and on every GPU. Differences from SciPy: M is a matrix and preconditioner='jacobi' names one, callback, CU and discard_C are refused, and a solve that three cycles in a row do not advance ends there. Example: gcrotmk([[0, 1], [1, 0]], [1, 2]) is ([2, 1], 0).
+sparse_linalg$gcrotmk <- function(A, b, x0 = NULL, ..., rtol = 1e-05, atol = 0.0, maxiter = 1000, M = NULL, callback = NULL, m = 20, k = NULL, CU = NULL, discard_C = FALSE, truncate = "oldest", preconditioner = NULL, device = NULL) .ml_function_call("sparse.linalg.gcrotmk", list(A = A, b = b, x0 = x0, M = M), list(rtol = rtol, atol = atol, maxiter = maxiter, callback = callback, m = m, k = k, CU = CU, discard_C = discard_C, truncate = truncate, preconditioner = preconditioner, device = device)[c(!missing(rtol), !missing(atol), !missing(maxiter), !missing(callback), !missing(m), !missing(k), !missing(CU), !missing(discard_C), !missing(truncate), !missing(preconditioner), !missing(device))], list(...))
+
+# Find k eigenvalues and eigenvectors of a real symmetric matrix (scipy.sparse.linalg.eigsh). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues ascending, (k,), and their unit eigenvectors in the columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LA' the largest, 'SA' the smallest, 'BE' half from each end (one more from the high end for an odd k). The method is the restarted Lanczos iteration, or the dense eigensolver when the basis is as large as the matrix. A is a CSR, CSC or COO matrix or a dense array and is taken to be symmetric. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues: 1 / (w - sigma), w / (w - sigma) with mode='buckling' or (w + sigma) / (w - sigma) with mode='cayley'; so which='LM' finds the eigenvalues nearest sigma, by the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; M, Minv and OPinv are refused; k = N is refused for a dense A too; no convergence raises RuntimeError without the pairs that did converge. As with ARPACK, a repeated eigenvalue may be answered fewer times than it occurs; a larger ncv, or linalg.eigh, answers it in full. Example: eigsh([[2, -1, 0], [-1, 2, -1], [0, -1, 2]], k=1)[0] is [2 + sqrt(2)].
+sparse_linalg$eigsh <- function(A, k = 6, M = NULL, sigma = NULL, which = "LM", v0 = NULL, ncv = NULL, maxiter = NULL, tol = 0, return_eigenvectors = TRUE, Minv = NULL, OPinv = NULL, mode = "normal", rng = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.eigsh", list(A = A, v0 = v0), list(k = k, M = M, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, Minv = Minv, OPinv = OPinv, mode = mode, rng = rng, device = device)[c(!missing(k), !missing(M), !missing(sigma), !missing(which), !missing(ncv), !missing(maxiter), !missing(tol), !missing(return_eigenvectors), !missing(Minv), !missing(OPinv), !missing(mode), !missing(rng), !missing(device))], list(...))
+
+# Find k eigenvalues and eigenvectors of a real square matrix (scipy.sparse.linalg.eigs). Returns (w, v), or w alone with return_eigenvectors=False: the eigenvalues, (k,), and their unit eigenvectors in the columns of v, (N, k), both complex64, each vector with its entry of largest magnitude real and positive. which chooses them and their order: 'LM' the largest in magnitude, 'SM' the smallest in magnitude, 'LR' and 'SR' the largest and the smallest real part, 'LI' and 'SI' the largest and the smallest magnitude of the imaginary part, the first one the furthest out; the two of a complex pair stand together, the positive imaginary part first (an odd k may keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO matrix or a dense array. Results are complex64 (float64 input is converted to float32 once), and the same bits come out on the CPU and on every GPU. With sigma, which refers to the shifted eigenvalues 1 / (w - sigma), so 'LM' finds the ones nearest sigma; with M the generalized problem A x = w M x is solved. Both take the dense eigensolver. Differences from SciPy: the start vector is fixed when v0 is None; sigma is real; M need not be symmetric; Minv, OPinv and OPpart are refused; k must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge. Example: eigs of the 4 by 4 shift matrix [[0, 0, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]] with k=1, which='LR' is w = [1].
+sparse_linalg$eigs <- function(A, k = 6, M = NULL, sigma = NULL, which = "LM", v0 = NULL, ncv = NULL, maxiter = NULL, tol = 0, return_eigenvectors = TRUE, Minv = NULL, OPinv = NULL, OPpart = NULL, rng = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.eigs", list(A = A, M = M, v0 = v0), list(k = k, sigma = sigma, which = which, ncv = ncv, maxiter = maxiter, tol = tol, return_eigenvectors = return_eigenvectors, Minv = Minv, OPinv = OPinv, OPpart = OPpart, rng = rng, device = device)[c(!missing(k), !missing(sigma), !missing(which), !missing(ncv), !missing(maxiter), !missing(tol), !missing(return_eigenvectors), !missing(Minv), !missing(OPinv), !missing(OPpart), !missing(rng), !missing(device))], list(...))
+
+# Find k singular values and vectors of a matrix (scipy.sparse.linalg.svds). Returns (u, s, vh), or s alone with return_singular_vectors=False, or one side with 'u' (u, s) or 'vh' (s, vh), where SciPy puts None in the other's place: the left singular vectors (M, k), the singular values ascending (k,) and the right singular vectors (k, N), each column of u with its entry of largest magnitude positive. which='LM' finds the largest singular values, 'SM' the smallest. The largest come from the restarted Lanczos iteration (solver='arpack', or 'propack', which is the same bidiagonalization with its start on the left side) or from the block iteration LOBPCG (solver='lobpcg'), both on [[0, A], [A', 0]], so that a small singular value is not squared away; then a QR factorization and the SVD of A times that basis, as SciPy finishes. The smallest come from the dense SVD, whatever the solver. A is a CSR, CSC or COO matrix or a dense array. Results are float32 (float64 input is converted once), and the same bits come out on the CPU and on every GPU. Differences from SciPy: the start is fixed when v0 is None; ncv with 'lobpcg' or 'propack' and v0 with 'lobpcg' are refused where SciPy ignores them; options is refused; no convergence raises RuntimeError. Example: svds(diag(3, 2, 1), k=2)[1] is [2, 3].
+sparse_linalg$svds <- function(A, k = 6, ncv = NULL, tol = 0, which = "LM", v0 = NULL, maxiter = NULL, return_singular_vectors = TRUE, solver = "arpack", rng = NULL, options = NULL, ..., device = NULL) .ml_function_call("sparse.linalg.svds", list(A = A, v0 = v0), list(k = k, ncv = ncv, tol = tol, which = which, maxiter = maxiter, return_singular_vectors = return_singular_vectors, solver = solver, rng = rng, options = options, device = device)[c(!missing(k), !missing(ncv), !missing(tol), !missing(which), !missing(maxiter), !missing(return_singular_vectors), !missing(solver), !missing(rng), !missing(options), !missing(device))], list(...))
+
 # Distance between each pair of the two collections of inputs (scipy.spatial.distance.cdist): an mA x mB float32 matrix whose (i, j) entry is the distance between row i of XA and row j of XB under `metric`. The metrics are SciPy's, with SciPy's names and aliases (case-insensitive): braycurtis, canberra, chebyshev, cityblock, correlation, cosine, dice, euclidean, hamming (matching), jaccard, jensenshannon, mahalanobis, minkowski, rogerstanimoto, russellrao, seuclidean, sokalsneath, sqeuclidean, yule. Keyword arguments are the metrics' own: p (minkowski; p = inf is the chebyshev limit), w (weights, for the metrics that take them), V (seuclidean's variances; by default the variance of each column over the rows of XA and XB, ddof 1) and VI (mahalanobis' inverse covariance; by default that of the rows of XA and XB, which then need more rows than columns). Undefined cases follow SciPy: a zero row under cosine or a constant row under correlation gives NaN. Example: cdist([[0, 0], [0, 1]], [[1, 1]]) is [[1.4142135], [1.0]]. Results are float32 (SciPy's are float64); out, when given, is a float64 array the values are written into.
 spatial_distance$cdist <- function(XA, XB, metric = "euclidean", ..., p = NULL, w = NULL, V = NULL, VI = NULL, device = NULL) .ml_function_call("spatial.distance.cdist", list(XA = XA, XB = XB, w = w, V = V, VI = VI), list(metric = metric, p = p, device = device)[c(!missing(metric), !missing(p), !missing(device))], list(...))
 
@@ -11376,6 +11870,18 @@ special$zeta <- function(x, q = NULL, ..., device = NULL) .ml_function_call("spe
 
 # The polygamma function psi^(n)(x), the n-th derivative of the digamma function, element by element over the broadcast arguments (scipy.special.polygamma). n = 0 is digamma(x); a whole number n >= 1 gives (-1)^(n+1) n! zeta(n + 1, x). n must be a whole number >= 0: a negative or fractional n gives NaN, as in SciPy. +inf at x = 0 and the negative integers, values between them, 0 at +inf for n >= 1; n! overflows above n = 170 (34 for float32), giving +-inf as in SciPy. NaN gives NaN. Accuracy is zeta's (a few units in the last place for x > 0); a float32 array gives float32 results from the float32 zeta and digamma. Example: polygamma(1, [2.0, 3.0]) is [0.6449340668482264, 0.39493406684822646] (pi^2 / 6 - 1 and pi^2 / 6 - 5/4), and polygamma(0, x) equals digamma(x).
 special$polygamma <- function(n, x, ..., device = NULL) .ml_function_call("special.polygamma", list(n = n, x = x), list(device = device)[c(!missing(device))], list(...))
+
+# The modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast arguments (scipy.special.kv); K_-v = K_v. inf at z = 0, 0 at z = inf and where it underflows, NaN for a negative z and for NaN. Computed in float32 (float64 input is converted once) by Temme's series below z = 1 and his continued fraction above it, then upward in the order: a few float32 units in the last place near the orders below 2, growing slowly with the order. The same bits come out on the CPU and on every GPU. Differences from SciPy: z is real, the result is float32, and an order above 10000 in magnitude is refused. Example: kv(0.5, 1.0) is sqrt(pi / 2) / e = 0.46106850.
+special$kv <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kv", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The exponentially scaled modified Bessel function of the second kind, K_v(z) exp(z), element by element over the broadcast arguments (scipy.special.kve): kv without its decay, so it stays an ordinary number for a large z. inf at z = 0, 0 at z = inf, NaN for a negative z and for NaN. Float32, as kv. Example: kve(0.5, 2.0) is sqrt(pi) / 2 = 0.88622693.
+special$kve <- function(v, z, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.kve", list(v = v, z = z), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The modified Bessel function of the second kind of order 0, K_0(x), element by element (scipy.special.k0): kv(0, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k0(1.0) is 0.42102444.
+special$k0 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k0", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
+
+# The modified Bessel function of the second kind of order 1, K_1(x), element by element (scipy.special.k1): kv(1, x). inf at 0, 0 at inf, NaN below 0. Float32, as kv. Example: k1(1.0) is 0.60190723.
+special$k1 <- function(x, ..., where = TRUE, casting = "same_kind", device = NULL) .ml_function_call("special.k1", list(x = x), list(where = where, casting = casting, device = device)[c(!missing(where), !missing(casting), !missing(device))], list(...))
 
 # Compute the log of the sum of exponentials of input elements, log(sum(b * exp(a))), in a numerically stable way: the maximum along the reduced axes is subtracted before the exponentials and added back after the logarithm, so large or very negative inputs neither overflow nor underflow (scipy.special.logsumexp). The computation and the result are float32 (SciPy computes in the input's floating dtype), and the sums are taken in one fixed order, so the same bits come out on the CPU and on every GPU. Example: logsumexp([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) is 9.4586297 (float32); logsumexp([1, 2], b=[1, -1], return_sign=True) is (1.5413249, -1.0).
 special$logsumexp <- function(a, axis = NULL, b = NULL, keepdims = FALSE, return_sign = FALSE, ..., device = NULL) .ml_function_call("special.logsumexp", list(a = a, b = b), list(axis = axis, keepdims = keepdims, return_sign = return_sign, device = device)[c(!missing(axis), !missing(keepdims), !missing(return_sign), !missing(device))], list(...))
@@ -11473,7 +11979,7 @@ stats$ttest_confidence_interval <- function(df, standard_error, estimate, confid
 # Ranks of data with ties handled (scipy.stats.rankdata): ranks from 1 in SciPy's dtype, float32 for a float32 array and float64 for every other ('average' gives the mean of a tie's places, a half for an even tie); float64 ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared as float32, so two float64 values float32 cannot tell apart tie (SciPy compares them in their own dtype). axis=None (the default) ranks the flattened array; nan_policy='propagate' ranks every value of a slice holding a NaN NaN, 'omit' ranks the others and leaves NaN at the NaNs, 'raise' refuses. Example: rankdata([0, 2, 3, 2]) is [1.0, 2.5, 4.0, 2.5].
 stats$rankdata <- function(a, method = "average", ..., axis = NULL, nan_policy = "propagate", device = NULL) .ml_function_call("stats.rankdata", list(a = a), list(method = method, axis = axis, nan_policy = nan_policy, device = device)[c(!missing(method), !missing(axis), !missing(nan_policy), !missing(device))], list(...))
 
-# Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), column by column for 2-D samples. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
+# Two-sample Kolmogorov-Smirnov test of goodness of fit (scipy.stats.ks_2samp), slice by slice along axis for samples of more than one axis, which broadcast against each other apart from axis. The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become ties; the statistic and p-value are finished in float64.
 stats$ks_2samp <- function(data1, data2, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.ks_2samp", list(data1 = data1, data2 = data2), list(alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
 
 # Pearson correlation coefficient and p-value for testing non-correlation (scipy.stats.pearsonr). Each slice of x along axis is paired with the same slice of y: r is the sum of the products of the centred values over the product of their norms, held to [-1, 1]; the p-value is r's tail under the beta distribution of shape n/2 - 1 on (-1, 1) for the chosen alternative (two observations give r = +-1 and p = 1). A slice holding a NaN, or a constant slice, gives NaN. The values are summed in float32 in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is computed in float64. The result's confidence_interval(confidence_level=0.95) is the Fisher-transformation interval. x and y broadcast against each other apart from axis, along which they have one length. Example: pearsonr([1, 2, 3, 4, 5, 6, 7], [10, 9, 2.5, 6, 4, 3, 2]) has statistic -0.8285 and pvalue 0.02128.
@@ -11505,6 +12011,33 @@ stats$iqr <- function(x, axis = NULL, rng = c(25.0, 75.0), scale = 1.0, nan_poli
 
 # Compute the z score (scipy.stats.zscore): each value minus the mean of its slice along axis, over the slice's standard deviation with ddof, in a's shape. A slice holding a NaN gives NaN everywhere ('propagate'); with 'omit' the mean and deviation leave NaNs out and a NaN stays NaN; a constant slice (deviation at most |eps mean|) gives NaN. The sums are float32 folds in one fixed order (SciPy uses float64) and the result is float32, so the same bits come out on the CPU and on every GPU. Example: zscore([0.7972, 0.0767, 0.4383, 0.7866, 0.8091, 0.1954, 0.6307, 0.6599, 0.1065, 0.0508]) starts [1.1273, -1.247, -0.0552, ...].
 stats$zscore <- function(a, axis = 0, ddof = 0, nan_policy = "propagate", ..., device = NULL) .ml_function_call("stats.zscore", list(a = a), list(axis = axis, ddof = ddof, nan_policy = nan_policy, device = device)[c(!missing(axis), !missing(ddof), !missing(nan_policy), !missing(device))], list(...))
+
+# Probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.pmf(k, p, loc=0): p at k = 1, 1 - p at k = 0, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.bernoulli.pmf(1, 0.25) is 0.25.
+stats_bernoulli$pmf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.pmf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the probability mass function of the Bernoulli distribution, as scipy.stats.bernoulli.logpmf(k, p, loc=0): log(p) at k = 1, log1p(-p) at k = 0, -inf elsewhere. Example: stats.bernoulli.logpmf(1, 0.5) is -log(2) = -0.6931471805599453.
+stats_bernoulli$logpmf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.logpmf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Bernoulli distribution, as scipy.stats.bernoulli.cdf(k, p, loc=0): 0 below 0, 1 - p from 0, 1 from 1. Example: stats.bernoulli.cdf(0, 0.25) is 0.75.
+stats_bernoulli$cdf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.cdf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Bernoulli distribution, as scipy.stats.bernoulli.sf(k, p, loc=0): 1 below 0, p from 0, 0 from 1. Example: stats.bernoulli.sf(0, 0.25) is 0.25.
+stats_bernoulli$sf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.sf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the Bernoulli distribution, as scipy.stats.bernoulli.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + 1 at q = 1. Example: stats.bernoulli.ppf(0.8, 0.25) is 1.0.
+stats_bernoulli$ppf <- function(q, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.ppf", list(q = q, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Bernoulli distribution, as scipy.stats.bernoulli.mean(p, loc=0): loc + p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.bernoulli.mean(0.25) is 0.25.
+stats_bernoulli$mean <- function(p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.mean", list(p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Bernoulli distribution, as scipy.stats.bernoulli.var(p, loc=0): p (1 - p). Example: stats.bernoulli.var(0.25) is 0.1875.
+stats_bernoulli$var <- function(p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.var", list(p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Bernoulli distribution, as scipy.stats.bernoulli.std(p, loc=0): the square root of var. Example: stats.bernoulli.std(0.5) is 0.5.
+stats_bernoulli$std <- function(p, loc = NULL, ..., device = NULL) .ml_function_call("stats.bernoulli.std", list(p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Bernoulli distribution by letter, as scipy.stats.bernoulli.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.bernoulli.stats(0.25) is (0.25, 0.1875).
+stats_bernoulli$stats <- function(p, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.bernoulli.stats", list(p = p, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
 # Cumulative distribution function of the beta distribution, as scipy.stats.beta.cdf(x, a, b, loc=0, scale=1): betainc(a, b, (x - loc) / scale), 0 below the support and 1 above, elementwise over the broadcast, float64. The same bits on every device. Example: stats.beta.cdf(0.5, 2.0, 2.0) is 0.5.
 stats_beta$cdf <- function(x, a, b, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.beta.cdf", list(x = x, a = a, b = b, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -11562,6 +12095,33 @@ stats_beta$expect <- function(a, b, loc = NULL, scale = NULL, func = NULL, lb = 
 
 # Random draws from the beta distribution, float64, with the arguments of scipy.stats.beta.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.beta.rvs(2.0, 3.0, size=3, random_state=0) gives three draws.
 stats_beta$rvs <- function(a, b, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.beta.rvs", list(a = a, b = b, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Probability mass function of the binomial distribution, as scipy.stats.binom.pmf(k, n, p, loc=0): the probability of k successes in n independent trials of success probability p, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no integer or outside 0 .. n. The same bits on every device. Example: stats.binom.pmf(2, 5, 0.5) is 10 / 32 = 0.3125.
+stats_binom$pmf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.pmf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the probability mass function of the binomial distribution, as scipy.stats.binom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.binom.logpmf(2, 5, 0.5) is log(0.3125) = -1.16315080980568.
+stats_binom$logpmf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.logpmf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the binomial distribution, as scipy.stats.binom.cdf(k, n, p, loc=0): the probability of at most k successes (k rounded down to an integer). Example: stats.binom.cdf(2, 5, 0.5) is 0.5.
+stats_binom$cdf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.cdf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the binomial distribution, as scipy.stats.binom.sf(k, n, p, loc=0): the probability of more than k successes, computed directly, so a small upper tail keeps its digits. Example: stats.binom.sf(3, 5, 0.5) is 6 / 32 = 0.1875.
+stats_binom$sf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.sf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the binomial distribution, as scipy.stats.binom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, loc + n at q = 1. Example: stats.binom.ppf(0.6, 5, 0.5) is 3.0.
+stats_binom$ppf <- function(q, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.ppf", list(q = q, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the binomial distribution, as scipy.stats.binom.mean(n, p, loc=0): loc + n p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.binom.mean(8, 0.25) is 2.0.
+stats_binom$mean <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.mean", list(n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the binomial distribution, as scipy.stats.binom.var(n, p, loc=0): n p (1 - p). Example: stats.binom.var(8, 0.25) is 1.5.
+stats_binom$var <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.var", list(n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the binomial distribution, as scipy.stats.binom.std(n, p, loc=0): the square root of var. Example: stats.binom.std(16, 0.5) is 2.0.
+stats_binom$std <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.binom.std", list(n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the binomial distribution by letter, as scipy.stats.binom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.binom.stats(16, 0.5) is (8.0, 4.0).
+stats_binom$stats <- function(n, p, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.binom.stats", list(n = n, p = p, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
 # Cumulative distribution function of the chi-squared distribution, as scipy.stats.chi2.cdf(x, df, loc=0, scale=1): gammainc(df / 2, z / 2), z = (x - loc) / scale, elementwise over the broadcast of x, df, loc and scale, float64. The same bits on every device. Example: stats.chi2.cdf(2.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.
 stats_chi2$cdf <- function(x, df, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.chi2.cdf", list(x = x, df = df, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
@@ -11734,6 +12294,87 @@ stats_gamma$expect <- function(a, loc = NULL, scale = NULL, func = NULL, lb = NU
 # Random draws from the gamma distribution, float64, with the arguments of scipy.stats.gamma.rvs(a, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.
 stats_gamma$rvs <- function(a, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.gamma.rvs", list(a = a, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
 
+# Probability mass function of the geometric distribution, as scipy.stats.geom.pmf(k, p, loc=0): (1 - p)^(k - 1) p, the probability that the first success is trial k = 1, 2, ..., elementwise over the broadcast of the arguments, float64; 0 elsewhere. The same bits on every device. Example: stats.geom.pmf(1, 0.25) is 0.25.
+stats_geom$pmf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.pmf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the probability mass function of the geometric distribution, as scipy.stats.geom.logpmf(k, p, loc=0): (k - 1) log1p(-p) + log(p); -inf where the mass is 0. Example: stats.geom.logpmf(1, 0.5) is -log(2) = -0.6931471805599453.
+stats_geom$logpmf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.logpmf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the geometric distribution, as scipy.stats.geom.cdf(k, p, loc=0): 1 - (1 - p)^k (k rounded down to an integer), formed through expm1, so a small p keeps its digits. Example: stats.geom.cdf(2, 0.5) is 0.75.
+stats_geom$cdf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.cdf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the geometric distribution, as scipy.stats.geom.sf(k, p, loc=0): (1 - p)^k, computed directly. Example: stats.geom.sf(2, 0.5) is 0.25.
+stats_geom$sf <- function(k, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.sf", list(k = k, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the geometric distribution, as scipy.stats.geom.ppf(q, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc at q = 0, +inf at q = 1. Example: stats.geom.ppf(0.8, 0.5) is 3.0.
+stats_geom$ppf <- function(q, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.ppf", list(q = q, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the geometric distribution, as scipy.stats.geom.mean(p, loc=0): loc + 1 / p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.geom.mean(0.25) is 4.0.
+stats_geom$mean <- function(p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.mean", list(p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the geometric distribution, as scipy.stats.geom.var(p, loc=0): (1 - p) / p^2. Example: stats.geom.var(0.25) is 12.0.
+stats_geom$var <- function(p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.var", list(p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the geometric distribution, as scipy.stats.geom.std(p, loc=0): the square root of var. Example: stats.geom.std(0.5) is sqrt(2) = 1.4142135623730951.
+stats_geom$std <- function(p, loc = NULL, ..., device = NULL) .ml_function_call("stats.geom.std", list(p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the geometric distribution by letter, as scipy.stats.geom.stats(p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.geom.stats(0.25) is (4.0, 12.0).
+stats_geom$stats <- function(p, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.geom.stats", list(p = p, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.pmf(k, M, n, N, loc=0): C(n, k) C(M - n, N - k) / C(M, N), the probability of k Type I objects among N drawn without replacement from M of which n are Type I, elementwise over the broadcast of the arguments, float64; 0 off the support. The same bits on every device. Example: stats.hypergeom.pmf(1, 4, 2, 2) is 4 / 6 = 0.6666666666666666.
+stats_hypergeom$pmf <- function(k, M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.pmf", list(k = k, M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the probability mass function of the hypergeometric distribution, as scipy.stats.hypergeom.logpmf(k, M, n, N, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.hypergeom.logpmf(0, 4, 2, 2) is -log(6) = -1.791759469228055.
+stats_hypergeom$logpmf <- function(k, M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.logpmf", list(k = k, M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the hypergeometric distribution, as scipy.stats.hypergeom.cdf(k, M, n, N, loc=0): the probability of at most k Type I objects (k rounded down to an integer), summed over the tail that does not hold the mean. Example: stats.hypergeom.cdf(0, 4, 2, 2) is 1 / 6 = 0.16666666666666666.
+stats_hypergeom$cdf <- function(k, M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.cdf", list(k = k, M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the hypergeometric distribution, as scipy.stats.hypergeom.sf(k, M, n, N, loc=0): the probability of more than k Type I objects, computed directly, so a small upper tail keeps its digits. Example: stats.hypergeom.sf(1, 4, 2, 2) is 1 / 6 = 0.16666666666666666.
+stats_hypergeom$sf <- function(k, M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.sf", list(k = k, M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the hypergeometric distribution, as scipy.stats.hypergeom.ppf(q, M, n, N, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); one below the support's lower end at q = 0, its upper end at q = 1. Example: stats.hypergeom.ppf(0.5, 4, 2, 2) is 1.0.
+stats_hypergeom$ppf <- function(q, M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.ppf", list(q = q, M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the hypergeometric distribution, as scipy.stats.hypergeom.mean(M, n, N, loc=0): loc + N n / M, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.hypergeom.mean(10, 4, 5) is 2.0.
+stats_hypergeom$mean <- function(M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.mean", list(M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the hypergeometric distribution, as scipy.stats.hypergeom.var(M, n, N, loc=0): N (n / M) (1 - n / M) (M - N) / (M - 1). Example: stats.hypergeom.var(10, 4, 5) is 0.6666666666666666.
+stats_hypergeom$var <- function(M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.var", list(M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the hypergeometric distribution, as scipy.stats.hypergeom.std(M, n, N, loc=0): the square root of var. Example: stats.hypergeom.std(5, 1, 1) is 0.4.
+stats_hypergeom$std <- function(M, n, N, loc = NULL, ..., device = NULL) .ml_function_call("stats.hypergeom.std", list(M = M, n = n, N = N, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the hypergeometric distribution by letter, as scipy.stats.hypergeom.stats(M, n, N, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.hypergeom.stats(10, 4, 5) is (2.0, 0.6666666666666666).
+stats_hypergeom$stats <- function(M, n, N, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.hypergeom.stats", list(M = M, n = n, N = N, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Probability mass function of the negative binomial distribution, as scipy.stats.nbinom.pmf(k, n, p, loc=0): C(k + n - 1, n - 1) p^n (1 - p)^k, the probability of k failures before the n-th success, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.nbinom.pmf(1, 2, 0.5) is 2 / 8 = 0.25.
+stats_nbinom$pmf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.pmf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the probability mass function of the negative binomial distribution, as scipy.stats.nbinom.logpmf(k, n, p, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.nbinom.logpmf(0, 1, 0.5) is -log(2) = -0.6931471805599453.
+stats_nbinom$logpmf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.logpmf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the negative binomial distribution, as scipy.stats.nbinom.cdf(k, n, p, loc=0): the probability of at most k failures before the n-th success (k rounded down to an integer). Example: stats.nbinom.cdf(1, 2, 0.5) is 0.5.
+stats_nbinom$cdf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.cdf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the negative binomial distribution, as scipy.stats.nbinom.sf(k, n, p, loc=0), computed directly, so a small upper tail keeps its digits. Example: stats.nbinom.sf(0, 2, 0.5) is 0.75.
+stats_nbinom$sf <- function(k, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.sf", list(k = k, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the negative binomial distribution, as scipy.stats.nbinom.ppf(q, n, p, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, +inf at q = 1. Example: stats.nbinom.ppf(0.6, 2, 0.5) is 2.0.
+stats_nbinom$ppf <- function(q, n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.ppf", list(q = q, n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the negative binomial distribution, as scipy.stats.nbinom.mean(n, p, loc=0): loc + n (1 - p) / p, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.nbinom.mean(2, 0.25) is 6.0.
+stats_nbinom$mean <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.mean", list(n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the negative binomial distribution, as scipy.stats.nbinom.var(n, p, loc=0): n (1 - p) / p^2. Example: stats.nbinom.var(2, 0.25) is 24.0.
+stats_nbinom$var <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.var", list(n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the negative binomial distribution, as scipy.stats.nbinom.std(n, p, loc=0): the square root of var. Example: stats.nbinom.std(2, 0.5) is 2.0.
+stats_nbinom$std <- function(n, p, loc = NULL, ..., device = NULL) .ml_function_call("stats.nbinom.std", list(n = n, p = p, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the negative binomial distribution by letter, as scipy.stats.nbinom.stats(n, p, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.nbinom.stats(2, 0.5) is (2.0, 4.0).
+stats_nbinom$stats <- function(n, p, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.nbinom.stats", list(n = n, p = p, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
 # Cumulative distribution function of the normal distribution, as scipy.stats.norm.cdf(x, loc=0, scale=1): Phi((x - loc) / scale), elementwise over the broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.cdf(0.0) is 0.5.
 stats_norm$cdf <- function(x, loc = NULL, scale = NULL, ..., device = NULL) .ml_function_call("stats.norm.cdf", list(x = x, loc = loc, scale = scale), list(device = device)[c(!missing(device))], list(...))
 
@@ -11790,6 +12431,60 @@ stats_norm$expect <- function(loc = NULL, scale = NULL, func = NULL, lb = NULL, 
 
 # Random draws from the normal distribution, float64, with the arguments of scipy.stats.norm.rvs(loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.norm.rvs(size=3, random_state=0) gives three draws.
 stats_norm$rvs <- function(loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.norm.rvs", list(loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Probability mass function of the Poisson distribution, as scipy.stats.poisson.pmf(k, mu, loc=0): exp(-mu) mu^k / k!, elementwise over the broadcast of the arguments, float64; 0 where k - loc is no non-negative integer. The same bits on every device. Example: stats.poisson.pmf(0, 1.0) is exp(-1) = 0.36787944117144233.
+stats_poisson$pmf <- function(k, mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.pmf", list(k = k, mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the probability mass function of the Poisson distribution, as scipy.stats.poisson.logpmf(k, mu, loc=0), formed without the mass itself, so a far tail keeps its digits; -inf where the mass is 0. Example: stats.poisson.logpmf(1, 1.0) is -1.0.
+stats_poisson$logpmf <- function(k, mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.logpmf", list(k = k, mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the Poisson distribution, as scipy.stats.poisson.cdf(k, mu, loc=0): the probability of at most k events (k rounded down to an integer). Example: stats.poisson.cdf(1, 1.0) is 2 exp(-1) = 0.7357588823428847.
+stats_poisson$cdf <- function(k, mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.cdf", list(k = k, mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the Poisson distribution, as scipy.stats.poisson.sf(k, mu, loc=0): the probability of more than k events, computed directly, so a small upper tail keeps its digits. Example: stats.poisson.sf(0, 1.0) is 1 - exp(-1) = 0.6321205588285577.
+stats_poisson$sf <- function(k, mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.sf", list(k = k, mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the Poisson distribution, as scipy.stats.poisson.ppf(q, mu, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc - 1 at q = 0, +inf at q = 1. Example: stats.poisson.ppf(0.5, 1.0) is 1.0.
+stats_poisson$ppf <- function(q, mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.ppf", list(q = q, mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the Poisson distribution, as scipy.stats.poisson.mean(mu, loc=0): loc + mu, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.poisson.mean(4.0) is 4.0.
+stats_poisson$mean <- function(mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.mean", list(mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the Poisson distribution, as scipy.stats.poisson.var(mu, loc=0): mu. Example: stats.poisson.var(4.0) is 4.0.
+stats_poisson$var <- function(mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.var", list(mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the Poisson distribution, as scipy.stats.poisson.std(mu, loc=0): the square root of mu. Example: stats.poisson.std(4.0) is 2.0.
+stats_poisson$std <- function(mu, loc = NULL, ..., device = NULL) .ml_function_call("stats.poisson.std", list(mu = mu, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the Poisson distribution by letter, as scipy.stats.poisson.stats(mu, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.poisson.stats(4.0) is (4.0, 4.0).
+stats_poisson$stats <- function(mu, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.poisson.stats", list(mu = mu, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
+
+# Probability mass function of the discrete uniform distribution, as scipy.stats.randint.pmf(k, low, high, loc=0): 1 / (high - low) at the integers low .. high - 1, 0 elsewhere, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.pmf(3, 0, 4) is 0.25.
+stats_randint$pmf <- function(k, low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.pmf", list(k = k, low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Logarithm of the probability mass function of the discrete uniform distribution, as scipy.stats.randint.logpmf(k, low, high, loc=0): -log(high - low) on the support, -inf elsewhere. Example: stats.randint.logpmf(1, 0, 2) is -log(2) = -0.6931471805599453.
+stats_randint$logpmf <- function(k, low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.logpmf", list(k = k, low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Cumulative distribution function of the discrete uniform distribution, as scipy.stats.randint.cdf(k, low, high, loc=0): (k - low + 1) / (high - low) (k rounded down to an integer). Example: stats.randint.cdf(2, 0, 4) is 0.75.
+stats_randint$cdf <- function(k, low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.cdf", list(k = k, low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Survival function (1 - cdf) of the discrete uniform distribution, as scipy.stats.randint.sf(k, low, high, loc=0): (high - 1 - k) / (high - low), computed directly. Example: stats.randint.sf(2, 0, 4) is 0.25.
+stats_randint$sf <- function(k, low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.sf", list(k = k, low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Percent point function (inverse of cdf) of the discrete uniform distribution, as scipy.stats.randint.ppf(q, low, high, loc=0): the smallest k with cdf(k) >= q (a cdf within a relative 1e-13 of q counts as equal to it); loc + low - 1 at q = 0, loc + high - 1 at q = 1. Example: stats.randint.ppf(0.5, 0, 4) is 1.0.
+stats_randint$ppf <- function(q, low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.ppf", list(q = q, low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Mean of the discrete uniform distribution, as scipy.stats.randint.mean(low, high, loc=0): loc + (low + high - 1) / 2, elementwise over the broadcast of the arguments, float64. The same bits on every device. Example: stats.randint.mean(1, 7) is 3.5.
+stats_randint$mean <- function(low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.mean", list(low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Variance of the discrete uniform distribution, as scipy.stats.randint.var(low, high, loc=0): ((high - low)^2 - 1) / 12. Example: stats.randint.var(0, 5) is 2.0.
+stats_randint$var <- function(low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.var", list(low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Standard deviation of the discrete uniform distribution, as scipy.stats.randint.std(low, high, loc=0): the square root of var. Example: stats.randint.std(0, 7) is 2.0.
+stats_randint$std <- function(low, high, loc = NULL, ..., device = NULL) .ml_function_call("stats.randint.std", list(low = low, high = high, loc = loc), list(device = device)[c(!missing(device))], list(...))
+
+# Moments of the discrete uniform distribution by letter, as scipy.stats.randint.stats(low, high, loc=0, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array). Example: stats.randint.stats(0, 5) is (2.0, 2.0).
+stats_randint$stats <- function(low, high, loc = NULL, moments = "mv", ..., device = NULL) .ml_function_call("stats.randint.stats", list(low = low, high = high, loc = loc), list(moments = moments, device = device)[c(!missing(moments), !missing(device))], list(...))
 
 # Compute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data` is resampled with replacement `n_resamples` times, the statistic is computed on every resample, and the confidence interval is read from that bootstrap distribution by the chosen `method`: 'BCa' (bias-corrected and accelerated, the default), 'percentile' or 'basic'. Differences from SciPy: `statistic` is the name of one of this library's statistics ('mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'; STATISTICS gives their codes), never a Python callable; the samples are float32 and the statistics are computed in float32 with a fixed reduction order, so the same seed gives the same bits on every vendor; the resamples come from this library's counter-based generator, not NumPy's, so a seed gives other resamples than SciPy's; each sample is 1-D (`axis` is 0 or -1); a NaN or an infinity in `data` is refused (SciPy propagates it); with `paired=False` the two-sample statistic is 'diff_means' ('pearson' is refused by name: pass paired=True); where SciPy returns NaN endpoints with a DegenerateDataWarning (every resample on one side of the estimate, a constant jackknife, a constant column under 'pearson'), the endpoints are NaN as SciPy's, with no warning (the C interface has none). Example: `stats.bootstrap((x,), 'mean', rng=0).confidence_interval`.
 stats$bootstrap <- function(data, statistic, ..., n_resamples = 9999, batch = NULL, vectorized = NULL, paired = FALSE, axis = 0, confidence_level = 0.95, alternative = "two-sided", method = "BCa", bootstrap_result = NULL, rng = NULL, random_state = NULL, q_or_prop = 0.5, r_first = 0, numeric_mode = NULL, device = NULL, devices = NULL) .ml_function_call("stats.bootstrap", list(data = data, bootstrap_result = bootstrap_result), list(statistic = statistic, n_resamples = n_resamples, batch = batch, vectorized = vectorized, paired = paired, axis = axis, confidence_level = confidence_level, alternative = alternative, method = method, rng = rng, random_state = random_state, q_or_prop = q_or_prop, r_first = r_first, numeric_mode = numeric_mode, device = device, devices = devices)[c(!missing(statistic), !missing(n_resamples), !missing(batch), !missing(vectorized), !missing(paired), !missing(axis), !missing(confidence_level), !missing(alternative), !missing(method), !missing(rng), !missing(random_state), !missing(q_or_prop), !missing(r_first), !missing(numeric_mode), !missing(device), !missing(devices))], list(...))
@@ -11853,6 +12548,57 @@ stats_t$expect <- function(df, loc = NULL, scale = NULL, func = NULL, lb = NULL,
 
 # Random draws from Student's t distribution, float64, with the arguments of scipy.stats.t.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.t.rvs(5.0, size=3, random_state=0) gives three draws.
 stats_t$rvs <- function(df, loc = NULL, scale = NULL, size = NULL, random_state = NULL, ..., device = NULL) .ml_function_call("stats.t.rvs", list(df = df, loc = loc, scale = scale), list(size = size, random_state = random_state, device = device)[c(!missing(size), !missing(random_state), !missing(device))], list(...))
+
+# Kruskal-Wallis H test for independent samples (scipy.stats.kruskal): whether the population medians of two or more samples are equal. The samples are ranked together (ties share their average rank), H compares the rank sums with their expectation, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The ranks and their sums are exact integers, so the same bits come out on the CPU and on every GPU. The samples are taken as float32: float64 values closer than float32 can tell apart tie. All values equal gives NaN, as SciPy does. Example: kruskal([1, 3, 5, 7, 9], [2, 4, 6, 8, 10]) has statistic 0.2727 and pvalue 0.6015.
+stats$kruskal <- function(samples, ..., nan_policy = "propagate", axis = 0, keepdims = FALSE, device = NULL) .ml_function_call("stats.kruskal", list(samples = samples), list(nan_policy = nan_policy, axis = axis, keepdims = keepdims, device = device)[c(!missing(nan_policy), !missing(axis), !missing(keepdims), !missing(device))], list(...))
+
+# Friedman test for repeated samples (scipy.stats.friedmanchisquare): whether three or more measurements of the same subjects have the same distribution. Each subject's values are ranked across the samples (ties share their average rank); the statistic compares the samples' rank sums, corrected for ties, and the p-value is the chi-square tail with (samples - 1) degrees of freedom. The rank sums are exact integers, so the same bits come out on the CPU and on every GPU. Example: friedmanchisquare([1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6]) has statistic 8.0 and pvalue exp(-4) = 0.0183.
+stats$friedmanchisquare <- function(samples, ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.friedmanchisquare", list(samples = samples), list(axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Alexander-Govern test (scipy.stats.alexandergovern): whether two or more groups have the same mean, without assuming equal variances. Each group's t statistic against the variance-weighted common mean is normalized, and the sum of the squares has a chi-square tail with (groups - 1) degrees of freedom. Each group's mean and sum of squares are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. A constant group or one of a single value gives NaN. Example: alexandergovern([1, 2, 3], [3, 2, 1]) has statistic 0.0 and pvalue 1.0.
+stats$alexandergovern <- function(samples, ..., nan_policy = "propagate", axis = 0, keepdims = FALSE, device = NULL) .ml_function_call("stats.alexandergovern", list(samples = samples), list(nan_policy = nan_policy, axis = axis, keepdims = keepdims, device = device)[c(!missing(nan_policy), !missing(axis), !missing(keepdims), !missing(device))], list(...))
+
+# Levene test for equal variances (scipy.stats.levene): the one-way analysis of variance of the distances of each sample's values from its centre (its median by default: the Brown-Forsythe form, robust to skewed data). The sums are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the p-value is the F distribution's tail in float64. Example: levene([1, 2, 3], [2, 4, 6]) has statistic 0.8 and pvalue 0.4216.
+stats$levene <- function(samples, ..., center = "median", proportiontocut = 0.05, axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.levene", list(samples = samples), list(center = center, proportiontocut = proportiontocut, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(center), !missing(proportiontocut), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Bartlett's test for equal variances of two or more normal samples (scipy.stats.bartlett): the pooled log variance against the samples' own, scaled to a chi-square statistic with (samples - 1) degrees of freedom. Each sample's sum of squares is a float32 fold in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the rest is float64. Example: bartlett([1, 2, 3], [2, 4, 6]) has statistic 0.7141 and pvalue 0.3981.
+stats$bartlett <- function(samples, ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.bartlett", list(samples = samples), list(axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Fligner-Killeen test for equal variances (scipy.stats.fligner), distribution free when the populations are identical: the distances of the values from their sample's centre are ranked together, turned into half-normal scores, and the samples' mean scores compared; the p-value is the chi-square tail with (samples - 1) degrees of freedom. The distances are float32, the ranks exact, the scores float64, each in one fixed order, so the same bits come out on the CPU and on every GPU. Example: fligner([-1, 0, 1], [-2, 0, 2]) has statistic 1.1296 and pvalue 0.2879.
+stats$fligner <- function(samples, ..., center = "median", proportiontocut = 0.05, axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.fligner", list(samples = samples), list(center = center, proportiontocut = proportiontocut, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(center), !missing(proportiontocut), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# One-sample Kolmogorov-Smirnov test (scipy.stats.ks_1samp): whether a sample comes from a given continuous distribution. The statistic is the largest distance between the sample's empirical distribution function and cdf: D+ for alternative='greater', D- for 'less', the larger for 'two-sided'. cdf is the name of a distribution of this module ('norm', 't', 'chi2', 'f', 'beta', 'gamma') where SciPy takes a callable: the library computes the distribution function itself and calls no function of yours; args are its parameters. The p-value is exact unless method says otherwise. The sample is taken as float32 (SciPy keeps its dtype), the distances are float64. Example: ks_1samp([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+stats$ks_1samp <- function(x, cdf, args = c(), alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.ks_1samp", list(x = x), list(cdf = cdf, args = args, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(cdf), !missing(args), !missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Kolmogorov-Smirnov test of one or two samples (scipy.stats.kstest): with cdf the name of a distribution ('norm', 't', 'chi2', 'f', 'beta', 'gamma') the one-sample test, the same answer as ks_1samp; with cdf a second sample the two-sample test, the same answer as ks_2samp. rvs is a sample: a distribution name or a callable that SciPy would draw one from is refused (draw it with stats.<distribution>.rvs or a RandomStream). Example: kstest([0.25, 0.5, 0.75], 'beta', args=(1, 1)) has statistic 0.25 and pvalue 35 / 36 = 0.9722222222222222.
+stats$kstest <- function(rvs, cdf, args = c(), N = 20, alternative = "two-sided", method = "auto", ..., axis = 0, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.kstest", list(rvs = rvs), list(cdf = cdf, args = args, N = N, alternative = alternative, method = method, axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(cdf), !missing(args), !missing(N), !missing(alternative), !missing(method), !missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Shapiro-Wilk test for normality (scipy.stats.shapiro): W compares the sorted sample with the expected normal order statistics (Royston's weights, Algorithm AS R94, as SciPy); a small W speaks against normality. The p-value is Royston's approximation, exact for three values, and may be inaccurate above 5000 values (a warning says so). The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Fewer than three values or a constant sample give NaN. Example: shapiro([0, 1, 5]) has statistic 0.8928571428571429 and pvalue 0.3631.
+stats$shapiro <- function(x, ..., axis = NULL, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.shapiro", list(x = x), list(axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# D'Agostino and Pearson's test for normality (scipy.stats.normaltest): the squared z-scores of the sample's skewness and kurtosis, summed, against the chi-square distribution with two degrees of freedom. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU; the transformations are float64. Fewer than 8 values give NaN. Example: normaltest([-1, -1, -1, -1, 1, 1, 1, 1]) has statistic 9.677 and pvalue 0.0079.
+stats$normaltest <- function(a, axis = 0, nan_policy = "propagate", ..., keepdims = FALSE, device = NULL) .ml_function_call("stats.normaltest", list(a = a), list(axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Jarque-Bera test for normality (scipy.stats.jarque_bera): n / 6 (skewness^2 + excess kurtosis^2 / 4) against the chi-square distribution with two degrees of freedom, meant for samples of more than 2000 values. The moments are float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU. Example: jarque_bera([-1, -1, 1, 1]) has statistic 0.6666666666666666 and pvalue exp(-1/3) = 0.7165.
+stats$jarque_bera <- function(x, ..., axis = NULL, nan_policy = "propagate", keepdims = FALSE, device = NULL) .ml_function_call("stats.jarque_bera", list(x = x), list(axis = axis, nan_policy = nan_policy, keepdims = keepdims, device = device)[c(!missing(axis), !missing(nan_policy), !missing(keepdims), !missing(device))], list(...))
+
+# Anderson-Darling test that a sample comes from a normal, exponential, logistic, Gumbel or three-parameter Weibull distribution whose parameters are fitted to it by maximum likelihood (scipy.stats.anderson). The p-value is interpolated in the published table of critical values, so it lies between the table's smallest and largest significance level. This is SciPy's method='interpolate', here also what method=None gives (SciPy 1.18 warns without a method and leaves the p-value out); critical_values and significance_level (in percent) are given beside it. 'weibull_min' refuses a sample whose likelihood has no maximum with the location below the smallest value and a shape of at least 1, which the published table does not cover. The sample is taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: anderson([-1, 0, 1]) has statistic 0.1895 and critical_values (0.374, 0.421, 0.501, 0.582, 0.69); a statistic above the third rejects normality at the 5 percent level.
+stats$anderson <- function(x, dist = "norm", ..., method = "interpolate", device = NULL) .ml_function_call("stats.anderson", list(x = x), list(dist = dist, method = method, device = device)[c(!missing(dist), !missing(method), !missing(device))], list(...))
+
+# Fisher's exact test on a contingency table (scipy.stats.fisher_exact). For a 2 x 2 table the statistic is the sample odds ratio and the p-value the probability, with the margins fixed, of a table at least as extreme. For another shape, or when method is given, the statistic is the table's probability under fixed margins and the p-value the share of random tables with those margins that are at most as probable, among 9999 (or method's n_resamples); without a method, or a method with no rng, they are drawn from a fixed seed, so a call always answers the same (SciPy draws new ones each time), and the same on the CPU and on every GPU. A PermutationMethod whose n_resamples is at least N!, N the table's total (or infinite), draws nothing: every table with these margins is counted by its probability, SciPy's exact test. Example: fisher_exact([[8, 2], [1, 5]]) has statistic 20.0 and pvalue 400 / 11440 = 0.034965034965034965.
+stats$fisher_exact <- function(table, alternative = NULL, ..., method = NULL, device = NULL) .ml_function_call("stats.fisher_exact", list(table = table), list(alternative = alternative, method = method, device = device)[c(!missing(alternative), !missing(method), !missing(device))], list(...))
+
+# Barnard's exact test on a 2 x 2 contingency table (scipy.stats.barnard_exact), the column totals fixed: the statistic is the Wald statistic of the two columns' proportions, and the p-value the largest probability, over the unknown common proportion, of a table at least as extreme. That maximum is sought from n evenly spaced proportions (SciPy's own points, the start of a Sobol sequence, sorted) and refined around each local one, in one fixed order in float64, so the same bits come out on the CPU and on every GPU. Example: barnard_exact([[2, 0], [0, 2]]) has statistic 2.0 and pvalue 0.125.
+stats$barnard_exact <- function(table, alternative = "two-sided", pooled = TRUE, n = 32, ..., device = NULL) .ml_function_call("stats.barnard_exact", list(table = table), list(alternative = alternative, pooled = pooled, n = n, device = device)[c(!missing(alternative), !missing(pooled), !missing(n), !missing(device))], list(...))
+
+# Boschloo's exact test on a 2 x 2 contingency table (scipy.stats.boschloo_exact), the column totals fixed: Fisher's one-sided exact p-value is the statistic, and the p-value the largest probability, over the unknown common proportion, of a table whose Fisher p-value is at most as large; 'two-sided' doubles the smaller one-sided p-value. The maximum is sought as barnard_exact's, so the same bits come out on the CPU and on every GPU. Example: boschloo_exact([[2, 0], [0, 2]], alternative='greater') has statistic 1 / 6 = 0.16666666666666666 and pvalue 0.0625.
+stats$boschloo_exact <- function(table, alternative = "two-sided", n = 32, ..., device = NULL) .ml_function_call("stats.boschloo_exact", list(table = table), list(alternative = alternative, n = n, device = device)[c(!missing(alternative), !missing(n), !missing(device))], list(...))
+
+# Exact test that the probability of success is p, given k successes in n trials (scipy.stats.binomtest). The statistic is k / n; the p-value is the binomial tail on the alternative's side, or for 'two-sided' the probability of all counts no more likely than k (within SciPy's relative 1e-7). k, n and p are numbers or arrays broadcast against each other, a test an element; values that are no counts with 0 <= k <= n, n >= 1, or a p outside [0, 1], give NaN, as SciPy 1.18 does. The result's proportion_ci(confidence_level, method) is the confidence interval of the proportion. Example: binomtest(3, 15, 0.1, alternative='greater') has statistic 0.2 and pvalue 0.1840610691063912.
+stats$binomtest <- function(k, n, p = NULL, alternative = "two-sided", ..., device = NULL) .ml_function_call("stats.binomtest", list(k = k, n = n, p = p), list(alternative = alternative, device = device)[c(!missing(alternative), !missing(device))], list(...))
+
+# Confidence interval of the success probability after k successes in n trials (BinomTestResult.proportion_ci): 'exact' (Clopper-Pearson), 'wilson', or 'wilsoncc' (Wilson's with continuity correction); one-sided for alternative 'less' (from 0) or 'greater' (to 1). Example: binomtest_proportion_ci(0, 10, method='exact', alternative='less') is (0.0, 1 - 0.05^(1/10)) = (0.0, 0.2589).
+stats$binomtest_proportion_ci <- function(k, n, confidence_level = 0.95, method = "exact", ..., alternative = "two-sided", device = NULL) .ml_function_call("stats.binomtest_proportion_ci", list(k = k, n = n), list(confidence_level = confidence_level, method = method, alternative = alternative, device = device)[c(!missing(confidence_level), !missing(method), !missing(alternative), !missing(device))], list(...))
 
 # Log-rank test of whether two groups have the same survival function (lifelines' statistics.logrank_test).
 logrank_test <- function(durations_A, durations_B, event_observed_A = NULL, event_observed_B = NULL, t_0 = -1, weights_A = NULL, weights_B = NULL, weightings = NULL, p = NULL, q = NULL, ..., device = NULL) .ml_function_call("logrank_test", list(durations_A = durations_A, durations_B = durations_B, event_observed_A = event_observed_A, event_observed_B = event_observed_B, weights_A = weights_A, weights_B = weights_B), list(t_0 = t_0, weightings = weightings, p = p, q = q, device = device)[c(!missing(t_0), !missing(weightings), !missing(p), !missing(q), !missing(device))], list(...))
@@ -11944,6 +12690,27 @@ verification$partitioned_program <- function(..., compare = NULL, output = NULL)
 # Show what this library did for each verify lane: its GPU launches, the bytes it moved and its host tasks. The lanes run one after another with the record on, and the evidence document written to out keeps each lane's record; with from_doc, a saved document's records are printed and nothing runs.
 verification$show_paths <- function(lanes = NULL, ..., out = NULL, from_doc = NULL, as_json = FALSE) .ml_function_call("verification.show_paths", list(), list(lanes = lanes, out = out, from_doc = from_doc, as_json = as_json)[c(!missing(lanes), !missing(out), !missing(from_doc), !missing(as_json))], list(...))
 
+# The frozen form of stats.bernoulli (scipy.stats' frozen distribution): stats_bernoulli$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_bernoulli$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(p, loc = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pmf = function(k) do.call(stats_bernoulli$pmf, c(list(k), held_)),
+    logpmf = function(k) do.call(stats_bernoulli$logpmf, c(list(k), held_)),
+    cdf = function(k) do.call(stats_bernoulli$cdf, c(list(k), held_)),
+    sf = function(k) do.call(stats_bernoulli$sf, c(list(k), held_)),
+    ppf = function(q) do.call(stats_bernoulli$ppf, c(list(q), held_)),
+    mean = function() do.call(stats_bernoulli$mean, held_),
+    var = function() do.call(stats_bernoulli$var, held_),
+    std = function() do.call(stats_bernoulli$std, held_),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_bernoulli$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.beta (scipy.stats' frozen distribution): stats_beta$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_beta$frozen <- function(...) {
   held_ <- list(...)
@@ -11979,6 +12746,27 @@ stats_beta$frozen <- function(...) {
       at_ <- parent.frame()
       own_ <- lapply(as.list(match.call())[-1L], eval, at_)
       do.call(stats_beta$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.binom (scipy.stats' frozen distribution): stats_binom$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_binom$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(n, p, loc = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pmf = function(k) do.call(stats_binom$pmf, c(list(k), held_)),
+    logpmf = function(k) do.call(stats_binom$logpmf, c(list(k), held_)),
+    cdf = function(k) do.call(stats_binom$cdf, c(list(k), held_)),
+    sf = function(k) do.call(stats_binom$sf, c(list(k), held_)),
+    ppf = function(q) do.call(stats_binom$ppf, c(list(q), held_)),
+    mean = function() do.call(stats_binom$mean, held_),
+    var = function() do.call(stats_binom$var, held_),
+    std = function() do.call(stats_binom$std, held_),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_binom$stats, c(held_, own_))
     },
     args = held_), class = "mojolearn_frozen")
 }
@@ -12100,6 +12888,69 @@ stats_gamma$frozen <- function(...) {
     args = held_), class = "mojolearn_frozen")
 }
 
+# The frozen form of stats.geom (scipy.stats' frozen distribution): stats_geom$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_geom$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(p, loc = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pmf = function(k) do.call(stats_geom$pmf, c(list(k), held_)),
+    logpmf = function(k) do.call(stats_geom$logpmf, c(list(k), held_)),
+    cdf = function(k) do.call(stats_geom$cdf, c(list(k), held_)),
+    sf = function(k) do.call(stats_geom$sf, c(list(k), held_)),
+    ppf = function(q) do.call(stats_geom$ppf, c(list(q), held_)),
+    mean = function() do.call(stats_geom$mean, held_),
+    var = function() do.call(stats_geom$var, held_),
+    std = function() do.call(stats_geom$std, held_),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_geom$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.hypergeom (scipy.stats' frozen distribution): stats_hypergeom$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_hypergeom$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(M, n, N, loc = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pmf = function(k) do.call(stats_hypergeom$pmf, c(list(k), held_)),
+    logpmf = function(k) do.call(stats_hypergeom$logpmf, c(list(k), held_)),
+    cdf = function(k) do.call(stats_hypergeom$cdf, c(list(k), held_)),
+    sf = function(k) do.call(stats_hypergeom$sf, c(list(k), held_)),
+    ppf = function(q) do.call(stats_hypergeom$ppf, c(list(q), held_)),
+    mean = function() do.call(stats_hypergeom$mean, held_),
+    var = function() do.call(stats_hypergeom$var, held_),
+    std = function() do.call(stats_hypergeom$std, held_),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_hypergeom$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.nbinom (scipy.stats' frozen distribution): stats_nbinom$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_nbinom$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(n, p, loc = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pmf = function(k) do.call(stats_nbinom$pmf, c(list(k), held_)),
+    logpmf = function(k) do.call(stats_nbinom$logpmf, c(list(k), held_)),
+    cdf = function(k) do.call(stats_nbinom$cdf, c(list(k), held_)),
+    sf = function(k) do.call(stats_nbinom$sf, c(list(k), held_)),
+    ppf = function(q) do.call(stats_nbinom$ppf, c(list(q), held_)),
+    mean = function() do.call(stats_nbinom$mean, held_),
+    var = function() do.call(stats_nbinom$var, held_),
+    std = function() do.call(stats_nbinom$std, held_),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_nbinom$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
 # The frozen form of stats.norm (scipy.stats' frozen distribution): stats_norm$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions cdf, sf, logcdf, logsf, ppf, isf, pdf, logpdf, mean, var, std, median, support, interval, stats, moment, entropy, expect, rvs each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
 stats_norm$frozen <- function(...) {
   held_ <- list(...)
@@ -12135,6 +12986,48 @@ stats_norm$frozen <- function(...) {
       at_ <- parent.frame()
       own_ <- lapply(as.list(match.call())[-1L], eval, at_)
       do.call(stats_norm$rvs, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.poisson (scipy.stats' frozen distribution): stats_poisson$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_poisson$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(mu, loc = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pmf = function(k) do.call(stats_poisson$pmf, c(list(k), held_)),
+    logpmf = function(k) do.call(stats_poisson$logpmf, c(list(k), held_)),
+    cdf = function(k) do.call(stats_poisson$cdf, c(list(k), held_)),
+    sf = function(k) do.call(stats_poisson$sf, c(list(k), held_)),
+    ppf = function(q) do.call(stats_poisson$ppf, c(list(q), held_)),
+    mean = function() do.call(stats_poisson$mean, held_),
+    var = function() do.call(stats_poisson$var, held_),
+    std = function() do.call(stats_poisson$std, held_),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_poisson$stats, c(held_, own_))
+    },
+    args = held_), class = "mojolearn_frozen")
+}
+
+# The frozen form of stats.randint (scipy.stats' frozen distribution): stats_randint$frozen(...) takes the arguments the functions share (their distribution's), holds them, and answers a list whose functions pmf, logpmf, cdf, sf, ppf, mean, var, std, stats each call the function of that name with them (the same call, so the same answer, bit for bit); args holds them.
+stats_randint$frozen <- function(...) {
+  held_ <- list(...)
+  do.call(function(low, high, loc = NULL, device = NULL) NULL, held_)  # a wrong name or count refused here, as SciPy's
+  structure(list(
+    pmf = function(k) do.call(stats_randint$pmf, c(list(k), held_)),
+    logpmf = function(k) do.call(stats_randint$logpmf, c(list(k), held_)),
+    cdf = function(k) do.call(stats_randint$cdf, c(list(k), held_)),
+    sf = function(k) do.call(stats_randint$sf, c(list(k), held_)),
+    ppf = function(q) do.call(stats_randint$ppf, c(list(q), held_)),
+    mean = function() do.call(stats_randint$mean, held_),
+    var = function() do.call(stats_randint$var, held_),
+    std = function() do.call(stats_randint$std, held_),
+    stats = function(moments) {
+      at_ <- parent.frame()
+      own_ <- lapply(as.list(match.call())[-1L], eval, at_)
+      do.call(stats_randint$stats, c(held_, own_))
     },
     args = held_), class = "mojolearn_frozen")
 }
@@ -12243,6 +13136,7 @@ lockEnvironment(sparse_csgraph, bindings = TRUE)
 lockEnvironment(decomposition, bindings = TRUE)
 lockEnvironment(diagnostics, bindings = TRUE)
 lockEnvironment(ensemble, bindings = TRUE)
+lockEnvironment(feature_extraction_image, bindings = TRUE)
 lockEnvironment(feature_extraction_text, bindings = TRUE)
 lockEnvironment(feature_selection, bindings = TRUE)
 lockEnvironment(fft_fns, bindings = TRUE)
@@ -12291,11 +13185,18 @@ lockEnvironment(sparse_linalg, bindings = TRUE)
 lockEnvironment(spatial_distance, bindings = TRUE)
 lockEnvironment(special, bindings = TRUE)
 lockEnvironment(stats, bindings = TRUE)
+lockEnvironment(stats_bernoulli, bindings = TRUE)
 lockEnvironment(stats_beta, bindings = TRUE)
+lockEnvironment(stats_binom, bindings = TRUE)
 lockEnvironment(stats_chi2, bindings = TRUE)
 lockEnvironment(stats_f, bindings = TRUE)
 lockEnvironment(stats_gamma, bindings = TRUE)
+lockEnvironment(stats_geom, bindings = TRUE)
+lockEnvironment(stats_hypergeom, bindings = TRUE)
+lockEnvironment(stats_nbinom, bindings = TRUE)
 lockEnvironment(stats_norm, bindings = TRUE)
+lockEnvironment(stats_poisson, bindings = TRUE)
+lockEnvironment(stats_randint, bindings = TRUE)
 lockEnvironment(stats_t, bindings = TRUE)
 lockEnvironment(svm, bindings = TRUE)
 lockEnvironment(utils_graph, bindings = TRUE)

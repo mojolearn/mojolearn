@@ -146,6 +146,17 @@ def schema_text_format(text: String, value: SchemaValue, estimator: String) -> S
     return schema_text_fill(text, schema_text_repr(value), schema_text_str(value), schema_text_type(value), estimator)
 
 
+def schema_class_named(words: String, estimator: String) -> String:
+    """THE ONE PLACE the class the caller made is put into a refusal that carries `{estimator}` and no value: a schema
+    row's method text shared by two classes (kernel_svm.json `available_text`: SVC and NuSVC), and the words of a
+    member that does not know its caller's class (the forecasters). Only when a text is refused with or, for a method
+    a construction makes unavailable, kept: never on a call that succeeds. A raw member state, which has no class name
+    (mojolearn_member_new), is called "estimator"."""
+    if estimator.byte_length() == 0:
+        return words.replace("{estimator}", "estimator")
+    return words.replace("{estimator}", estimator)
+
+
 # ---- C2: Python's int() / float() of a str
 
 

@@ -1,0 +1,8 @@
+diff --git a/decomposition/mateq_run.mojo b/decomposition/mateq_run.mojo
+--- a/decomposition/mateq_run.mojo
++++ b/decomposition/mateq_run.mojo
+@@ -406,3 +406,3 @@
+         var sum = last.ew(OP_ADD, xt, straight)
+-        var mean = last.ew(OP_SCALE, sum, scalar=0.5)
++        var mean = last.ew(OP_SCALE, sum, scalar=1.0)  # SABOTAGE w746-riccati-doubled: the sum with the transpose, not the mean, both columns
+         var answer = mx_take(last, KitPair(mean, -1))

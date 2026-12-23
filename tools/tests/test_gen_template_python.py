@@ -552,6 +552,41 @@ def test_none_positional_and_required_function_arrays():
     assert args[:2] == ["cA", "cD=None"]
 
 
+def test_a_tuple_argument_that_may_be_its_first_item_alone():
+    # lane w746a: scipy.linalg's c_or_cr, a first column c or the pair (c, r), and cossin's X, one matrix or the tuple of
+    # four blocks (an array named as the argument itself): "python_tuple" with "alone"
+    def item(name, param, k, **kw):
+        return dict({"name": name, "optional": k > 0, "python_tuple": dict({"param": param, "item": k}, **kw)})
+    f = function("solve_toeplitz", arrays=[item("c", "c_or_cr", 0, alone=True), item("r", "c_or_cr", 1, alone=True),
+                                           {"name": "b", "optional": False}])
+    g = function("cossin", arrays=[item("X", "X", 0, alone=True), item("X12", "X", 1, alone=True)])
+    h = function("fit_on", arrays=[item("X_eval", "eval_set", 0), item("y_eval", "eval_set", 1)])
+    text = pt.functions_py(manifest(estimator(), functions=[f, g, h]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def solve_toeplitz(c_or_cr, b" in text and "def cossin(X" in text and "X12" not in text.split(
+        "def cossin(X")[1].split(")")[0]
+    assert "_item(_tuple_of(c_or_cr), 0)" in text and "_item(_tuple_of(c_or_cr), 1)" in text
+    assert "_item(_tuple_of(X), 0)" in text and "_item(_tuple_of(X), 1)" in text
+    # a tuple argument without "alone" is read as the tuple it is
+    assert "_item(eval_set, 0)" in text and "_tuple_of(eval_set)" not in text
+
+
+def test_the_runtime_reads_a_lone_item_as_item_0():
+    # `_tuple_of` and `_item` of the runtime itself, taken out of its source: importing it would load the library
+    import ast
+    source = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
+    wanted = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name in ("_item", "_tuple_of")]
+    assert sorted(n.name for n in wanted) == ["_item", "_tuple_of"]
+    scope = {}
+    exec(compile(ast.Module(body=wanted, type_ignores=[]), "_runtime.py", "exec"), scope)
+    item, of = scope["_item"], scope["_tuple_of"]
+    column, row = [1.0, 2.0], [1.0, 3.0]
+    # a list is one array, never two items; a tuple is its items; a missing one is None
+    assert item(of(column), 0) is column and item(of(column), 1) is None
+    assert item(of((column, row)), 0) is column and item(of((column, row)), 1) is row
+    assert of(None) is None and item(of(None), 0) is None
+
+
 def test_estimator_result_class_self_and_method_attributes_and_non_fit_forms():
     attrs = [attribute("model", self=True, c_pending="the estimator itself"), attribute("weights", python_method=True)]
     add = method("add_seasonality", op="TRANSFORM", inputs=(), form="self")

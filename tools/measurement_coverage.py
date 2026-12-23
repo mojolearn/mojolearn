@@ -151,11 +151,24 @@ INDIRECT = {
     "mojolearn.linalg.det": ("algos/lu-factor", "lu_factor's factor, then the product of U's diagonal"),
     "mojolearn.linalg.slogdet": ("algos/lu-factor", "lu_factor's factor, then the signs and the log sum of U's "
                                  "diagonal"),
-    # lane w729: SciPy's lu, null_space and orth (eig, eigvals, schur and hessenberg have no lane: add-recipe)
+    # lane w754: the stages of linalg.eig, which algos/linalg-eig times (decomposition/eig_general_run.mojo, one run)
+    "mojolearn.linalg.eigvals": ("algos/linalg-eig", "linalg.eig's balancing, Hessenberg reduction and QR iteration "
+                                 "without the vectors"),
+    "mojolearn.linalg.hessenberg": ("algos/linalg-eig", "linalg.eig's second stage, the reduction, alone"),
+    "mojolearn.linalg.schur": ("algos/linalg-eig", "linalg.eig's reduction and QR iteration with the Schur vectors "
+                               "kept, without the eigenvectors"),
+    # lane w729: SciPy's lu, null_space and orth
     "mojolearn.linalg.lu": ("algos/lu-factor", "lu_factor's factor of a square matrix (the lane's clock), then its "
                             "words laid out as P, L and U"),
     "mojolearn.linalg.null_space": ("algos/svd", "linalg.svd's factor, then a column move and a sign pass"),
     "mojolearn.linalg.orth": ("algos/svd", "linalg.svd's thin factor, then a column move and a sign pass"),
+    # lane w746: scipy.linalg's composed factorizations (the matrix functions and equations, qz, ldl, rq, qr_multiply, the
+    # Toeplitz and circulant systems have no lane: add-recipe)
+    "mojolearn.linalg.cossin": ("algos/svd", "two of linalg.svd's factors and two QR factors of the blocks"),
+    "mojolearn.linalg.subspace_angles": ("algos/svd", "two of linalg.svd's thin factors, two GEMMs and one or two "
+                                         "svdvals"),
+    "mojolearn.linalg.expm_cond": ("algos/svd", "svdvals of the (N^2, N^2) matrix of the derivative (this lane's "
+                                   "factor) after a stack of exponentials"),
     "mojolearn.linalg.pinv": ("algos/svd", "linalg.svd's thin factor (the lane's clock), then two elementwise "
                               "passes and one GEMM"),
     "mojolearn.linalg.polar": ("algos/svd", "linalg.svd's thin factor, then two GEMMs"),
@@ -183,6 +196,9 @@ INDIRECT = {
     "mojolearn.GraphicalLassoCV": ("algos/enet-cv", "GraphicalLasso's solve, one problem per split at once"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered","a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
+    # lane w740 (the other solvers of sparse.linalg have a lane each, algos/sparse-linalg-*)
+    "mojolearn.sparse.linalg.eigsh": ("classical2/spectral-embedding", "the spectral family's restarted Lanczos "
+                                      "iteration, SpectralEmbedding's eigenvectors inside its fit"),
     # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
     "mojolearn.sparse.csgraph.laplacian": ("classical2/spectral-embedding",
                                            "the graph Laplacian's one body (spectral/lap_cells.mojo), formed inside "
@@ -238,8 +254,6 @@ NOT_MEASURED = (
                          "(AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
     ("mojolearn.BallTree", "built and searched on the CPU in every installation, and the board never times a CPU "
                            "route (AGENTS.md); the exact searches of a GPU are NearestNeighbors' lanes"),
-    ("mojolearn.NeighborhoodComponentsAnalysis", "no race recipe is written yet (lane w738, 2026-12-23: the class is "
-                                                 "new); its opponent is scikit-learn's class of the same name"),
     # (The adapters._torch_compile._Compiled row went with the retired
     # graph-capture backend, 2ce2b0d7b9; the inventory no longer lists it.)
     # multi-GPU: excluded from the board by the standing rule (Andrew 2026-09-29, COVERAGE.md)
@@ -341,6 +355,20 @@ NOT_MEASURED = (
     # audit w530-t8a (2026-12-20): scipy.linalg.eigvalsh, eigh's second name on its one body
     ("mojolearn.linalg.eigvalsh", "eigh with eigvals_only=True (SciPy's second name, one body: the kit's Jacobi), "
      "timed by the algos eigh lane"),
+    # lane w746 (2026-12-23): scipy.linalg's second names on one body, and its constructors and tests
+    ("mojolearn.linalg.funm", "the named functions of linalg.expm, logm, sqrtm, sinm, cosm, sinhm, coshm and tanhm "
+     "(one body each), timed under their own names"),
+    ("mojolearn.linalg.pinvh", "linalg.eigh's factor (the kit's Jacobi), then one elementwise pass and one GEMM, timed "
+     "by the algos eigh lane"),
+    ("mojolearn.linalg.eig_banded", "linalg.eigh's body on the band laid out as a full matrix, timed by the algos eigh "
+     "lane"),
+    ("mojolearn.linalg.eigvals_banded", "eig_banded with eigvals_only=True (SciPy's second name, one body), timed by "
+     "the algos eigh lane"),
+) + tuple(("mojolearn.linalg." + name, "one pass of copies or of a formula per entry (a constructor or a test of a "
+           "matrix); no fit") for name in (
+    "diagsvd", "block_diag", "circulant", "companion", "convolution_matrix", "dft", "fiedler", "fiedler_companion",
+    "hadamard", "hankel", "helmert", "hilbert", "invhilbert", "leslie", "pascal", "invpascal", "toeplitz", "tri",
+    "khatri_rao", "bandwidth", "issymmetric", "ishermitian", "cdf2rdf")) + (
     # lane w530-t9 (2026-12-20): SciPy's scipy.cluster.hierarchy on the agglomerative body
     ("mojolearn.cluster.hierarchy.linkage", "SciPy's linkage: AgglomerativeClustering's merge loop (one body, "
      "x_cluster/agglo.mojo agglo_tree), timed by the agglomerative lanes"),
@@ -363,6 +391,16 @@ NOT_MEASURED = (
                     "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0",
                     # lane w530-t19: the zeta body is timed inside the tape's digamma backward (its trigamma)
                     "zeta", "polygamma")],
+    # lane w744: the elementwise functions of core/schema/functions/special_elementwise.json and
+    # special_elementwise_bessel.json
+    *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's): one scalar evaluation, or a "
+       "bounded series or fraction, per element; no algorithm to race")
+      for _name in ("gamma", "loggamma", "rgamma", "gammasgn", "beta", "betaln", "poch", "multigammaln", "binom",
+                    "comb", "perm", "factorial", "factorial2", "factorialk", "erfinv", "erfcinv", "erfcx", "erfi",
+                    "dawsn", "wofz", "voigt_profile", "fresnel", "kl_div", "huber", "pseudo_huber", "cbrt", "exp2",
+                    "exp10", "cosm1", "powm1", "sinc", "exprel", "sindg", "cosdg", "tandg", "cotdg", "radian", "agm",
+                    "expi", "exp1", "expn", "shichi", "sici", "spence", "jv", "jve", "jn", "yv", "yve", "yn", "iv",
+                    "ive", "kv", "kve", "kn", "j0", "j1", "y0", "y1", "i0e", "i1", "i1e", "k0", "k1", "k0e", "k1e")],
     # lane w530-t2 (2026-12-20): the distribution tails of core/schema/functions/special_tails.json and the six
     # distributions' methods of stats_<distribution>.json, on the one tail body core/tails_d64.mojo; a standalone call
     # is one scalar evaluation per element (no algorithm to race); the body is timed inside the statistics tests,
@@ -451,6 +489,13 @@ NOT_MEASURED = (
      "times (lane w550-a17)"),
     ("mojolearn.feature_extraction.text.strip_tags", "one string's tag scan; no compute a board times "
      "(lane w550-a17)"),
+    ("mojolearn.PatchExtractor", "a gather of image patches; no board dataset is a batch of images to cut (lane w742)"),
+    ("mojolearn.feature_extraction.image.extract_patches_2d", "PatchExtractor's gather for one image (lane w742)"),
+    ("mojolearn.feature_extraction.image.reconstruct_from_patches_2d", "an average of overlapping patches, a pixel a "
+     "thread; no board dataset is a set of patches (lane w742)"),
+    ("mojolearn.feature_extraction.image.img_to_graph", "one pass over an image's pixels; no board dataset is an image "
+     "graph (lane w742)"),
+    ("mojolearn.feature_extraction.image.grid_to_graph", "one pass over a grid's pixels, no data read (lane w742)"),
     ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),
