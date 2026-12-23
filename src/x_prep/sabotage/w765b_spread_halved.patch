@@ -36,7 +36,7 @@ diff --git a/x_prep/stats_space.mojo b/x_prep/stats_space.mojo
 +    return dmul(D64_HALF, s)  # SABOTAGE w765b-spread-halved: unrooted and halved, both columns
 
 
- def sj_nearest_unit(t: Int, f: FP, q: IP):
+ @always_inline
 @@ -319,7 +319,7 @@
      for k in range(d):  # the coordinates
          var gap = dsub(dfrom_f32(raw(f, p(q, 1) + i * d + k)), dfrom_f32(raw(f, p(q, 2) + j * d + k)))
