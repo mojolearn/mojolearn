@@ -439,8 +439,8 @@ comptime LS_W = 6  # lsqr: w; lsmr: h
 comptime LS_EXTRA = 7  # lsqr: the variances; lsmr: hbar
 
 
-def least_squares_sizes(rows: Int, cols: Int, extra: Bool) -> List[Int]:
-    var sizes: List[Int] = [KW_WORDS, cols, rows, cols, rows, cols, cols, cols if extra else 1]
+def least_squares_sizes(rows: Int, cols: Int) -> List[Int]:
+    var sizes: List[Int] = [KW_WORDS, cols, rows, cols, rows, cols, cols, cols]
     return sizes^
 
 
