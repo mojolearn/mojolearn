@@ -761,6 +761,15 @@ void an_interpolator_object_makes_its_functions_calls() {
         }
         CHECK(last_call() == want_grid && want_grid.rfind("function interpolate.interpn\n", 0) == 0);
     }
+    // coordinate arrays, one per dimension: the key of the points once each, by the function and by the object
+    ip::interpn_params nearest;
+    nearest.method = mojolearn::Value("nearest");
+    (void)ip::interpn(axes, values, {x, y}, nearest);
+    const std::string both = last_call();
+    const std::size_t first = both.find("\narray xi ");
+    CHECK(first != std::string::npos && both.find("\narray xi ", first + 1) != std::string::npos);
+    (void)grid({x, y});
+    CHECK(last_call() == both);
 }
 
 }  // namespace

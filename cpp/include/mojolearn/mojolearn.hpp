@@ -2750,6 +2750,23 @@ public:
         for (const auto &item : keywords.items()) add(name_c(item.first, "a keyword's name"), item.second);
     }
 
+    /// The number, bool, text or None given under `key` (the last one), a copy; nullopt for none and for any other kind
+    /// (objects.hpp `HeldFit::answered`: once per object a function answers).
+    std::optional<Value> plain(std::string_view key) const {
+        for (std::size_t k = keys_.size(); k-- > 0;) {  // small-loop(the values given)
+            if (key != keys_[k]) continue;
+            switch (kinds_[k]) {
+                case MOJOLEARN_VALUE_NONE: return Value();
+                case MOJOLEARN_VALUE_BOOL: return Value(integers_[k] != 0);
+                case MOJOLEARN_VALUE_INT: return Value(integers_[k]);
+                case MOJOLEARN_VALUE_FLOAT: return Value(numbers_[k]);
+                case MOJOLEARN_VALUE_TEXT: return Value(texts_[k]);
+                default: return std::nullopt;
+            }
+        }
+        return std::nullopt;
+    }
+
     /// The method arguments that travel as keywords (detail::Named), each present (not None) one added, borrowed.
     void add_named(std::initializer_list<Named> extra) {
         for (const Named &n : extra) {

@@ -10,15 +10,44 @@
 #define MOJOLEARN_CPP_OBJECTS_HPP
 
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "mojolearn.hpp"
 
 namespace mojolearn {
+
+/// The points asked for: one array of them (anything an Input is made from), or the coordinate arrays, one per dimension,
+/// which broadcast against one another (SciPy's `(X, Y)`): `interpolate::griddata(points, values, {x, y})`.
+class Points {
+public:
+    template <class A, std::enable_if_t<std::is_convertible_v<A &&, Input>, int> = 0>
+    Points(A &&array) : items_{Input(std::forward<A>(array))} {}
+
+    Points(std::initializer_list<Input> coordinates) : items_(coordinates) {}
+    explicit Points(std::vector<Input> coordinates) : items_(std::move(coordinates)) {}
+
+    /// One array as Input takes it: `{data, {rows, cols}}`, `{data, rows, cols}`.
+    template <class T, detail::if_array_element<T> = 0>
+    Points(const T *data, std::initializer_list<std::int64_t> shape) : items_{Input(data, shape)} {}
+    template <class T, detail::if_element<T> = 0>
+    Points(const T *data, std::int64_t rows, std::int64_t cols, Layout layout = Layout::row_major)
+        : items_{Input(data, rows, cols, layout)} {}
+
+    std::vector<Input>::const_iterator begin() const noexcept { return items_.begin(); }
+    std::vector<Input>::const_iterator end() const noexcept { return items_.end(); }
+    std::size_t size() const noexcept { return items_.size(); }
+
+private:
+    std::vector<Input> items_;
+};
+
 namespace detail {
 
 using ObjectNames = std::vector<const char *>;
@@ -96,6 +125,19 @@ protected:
     /// The fit: one call of `table` with the arguments given.
     void fit(const ObjectRow &row, const FunctionTable &table, const Arrays &arrays) {
         keep(row.name, row.keeps, row.numbers, ask(table, row.fit_arrays, row.fit_values, arrays, given_values_));
+    }
+
+    /// The object a function answers (make_interp_spline's BSpline): `answer` kept, and what it holds of the values given.
+    void answered(const ObjectRow &row, const Pack &given, Outputs answer) {
+        Values named;
+        for (const char *name : row.takes) {  // small-loop(the function's values)
+            if (std::optional<Value> v = given.plain(name)) named.emplace_back(name, std::move(*v));
+        }
+        for (const auto &v : named) {
+            if (has(row.holds, v.first)) values_.push_back(v);
+        }
+        rule(values_, row.defaults, named, false);
+        keep(row.name, row.keeps, row.numbers, std::move(answer));
     }
 
     /// A method's call with what the object holds, its own `arrays` and its own values by name.
