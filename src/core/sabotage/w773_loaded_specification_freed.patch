@@ -1,0 +1,13 @@
+diff --git a/core/member_meta_archive.mojo b/core/member_meta_archive.mojo
+--- a/core/member_meta_archive.mojo
++++ b/core/member_meta_archive.mojo
+@@ -2836,8 +2836,7 @@
+         var entry = member_state_find(child)
+         if entry[].library != MEMBER_STATE_LIBRARY or entry[].plan.family == MEMBER_FAMILY_ENSEMBLE:
+             return False
+-        return (family != MEMBER_FAMILY_ENSEMBLE or entry[].record.role == SCHEMA_ESTIMATOR_SPEC
+-                or entry[].record.role == SCHEMA_ESTIMATOR_SPLITTER)
++        return False  # SABOTAGE w773-loaded-specification-freed: a load frees the specification its state names
+     except:
+         return False
+

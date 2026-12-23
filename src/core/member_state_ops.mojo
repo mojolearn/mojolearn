@@ -671,8 +671,27 @@ def member_state_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
         # which is made from get_params. The clone is made from the waiting state (its record holds the newest named
         # values). One compare for every other clone
         var waiting = member_state_find(entry[].record.pending)
-        return _clone_of(waiting, family)
-    return _clone_of(entry, family)
+        var made = _clone_of(waiting, family)
+        _hold_shared(entry, made)
+        return made
+    var handle = _clone_of(entry, family)
+    _hold_shared(entry, handle)
+    return handle
+
+
+def _hold_shared(entry: MemberStatePtr, clone: Int):
+    """The clone also HOLDS each state its values name that the cloned state at `entry` owns (lane w773: the specification
+    a loaded estimator was made with, core/member_meta_archive.mojo `_load_owns`, core/archive_load_state.mojo
+    `_named_owning`), so it goes with the last of the two and the clone's get_params never names a freed state. One kind
+    compare per named value of the clone; one locked read per state it names. Once per clone. Never raises."""
+    try:
+        var at = member_state_find(clone)
+        var want = List[Int]()
+        for k in range(len(at[].record.values)):  # small-loop(the clone's named values)
+            _owned_named(entry, at[].record.values[k], want)
+        member_state_hold_more(at, want)
+    except:
+        pass
 
 
 def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
@@ -695,11 +714,6 @@ def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
         handle = member_state_mint_words(made^)
     else:
         handle = member_state_mint_made(made^)
-        if fam == MEMBER_FAMILY_GP:
-            # the clone names the same kernel state, which a loaded estimator owns (core/archive_load_state.mojo): held
-            # by both, so it goes with the last of them. Kernels take no set_params, so sharing one is no change of
-            # either. One compare for every other family
-            member_state_hold_more(member_state_find(handle), member_host_caller_handles(entry[].record))
     family = made_family
     return handle
 

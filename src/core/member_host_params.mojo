@@ -1023,14 +1023,28 @@ def _set_nested(e: SchemaEstimator, keys: List[String], values: List[SchemaValue
     if not deepest[].record.named():
         raise Error("ValueError: mojolearn core C API: set_params reads the schema: the nested state " + path
             + " was made by mojolearn_member_new, not by name")
-    var refusal = member_host_set_params_refusal(deepest[].record)
-    if refusal.byte_length() > 0:
-        raise Error(refusal)
-    ref deepest_e = schema_estimator_ref(deepest[].record.index)[]
-    var deep_keys = leaf_keys.copy()
-    var deep_values = leaf_values.copy()
-    member_host_names(deepest_e, deep_keys, deep_values)
-    _set_plain(deepest[].plan, deepest[].state, deepest[].record, deep_keys, deep_values)
+    # lane w773: a specification its loaded holder alone owns is marked as copied by it (`lent_to`), which refuses the
+    # specification's own set_params; set THROUGH that holder it is served, for the holder takes the parameter again
+    # below. Three compares per nested path; the mark is back after the set, whose remade record has none
+    var lent = String("")
+    if deepest[].free_pending and deepest[].holders == 1:
+        var holder = String(e.name)
+        if len(handles) > 1:
+            holder = member_state_find_held(handles[len(handles) - 2])[].record.name.copy()
+        if deepest[].record.lent_to == holder:
+            swap(lent, deepest[].record.lent_to)
+    try:
+        var refusal = member_host_set_params_refusal(deepest[].record)
+        if refusal.byte_length() > 0:
+            raise Error(refusal)
+        ref deepest_e = schema_estimator_ref(deepest[].record.index)[]
+        var deep_keys = leaf_keys.copy()
+        var deep_values = leaf_values.copy()
+        member_host_names(deepest_e, deep_keys, deep_values)
+        _set_plain(deepest[].plan, deepest[].state, deepest[].record, deep_keys, deep_values)
+    finally:
+        if lent.byte_length() > 0:
+            swap(lent, deepest[].record.lent_to)
     # each state above it, from the deepest up (this state's own is its caller's plain set): its parameter that names
     # the state below sent again, its nested description read anew
     var d = len(heads) - 1
