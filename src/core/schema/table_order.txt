@@ -26,3 +26,4 @@ SequentialLR
 ChainedScheduler
 LambdaLR
 MultiplicativeLR
+CompoundKernel
