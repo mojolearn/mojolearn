@@ -24,7 +24,7 @@ ON THE HOST, on every column: the admission, and a design's own numbers (a windo
 per call. No state."""
 from core.d64_words import dv, dw
 from core.fn_entry_kit import (
-    FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_item_bytes, fn_shape_text,
+    FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_item_bytes, fn_shape_text, fn_text,
 )
 from core.host_parallel import host_parallelize
 from core.member_dtypes import MEMBER_BOOL
@@ -339,10 +339,16 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
 
 
 def _unit_impulse(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """List 0 shape, list 1 idx; words 0 idx's form (0 None, 1 'mid', 2 a list), 1 the dtype's code."""
+    """List 0 shape, list 1 idx; words 0 idx's form (0 None, 1 the text 'mid', 2 a list, 3 one number, word 2), 1 the
+    dtype's code."""
     var shape = mo_whole_list(a, q, 0, String("shape"))
     var form = mo_word(q, 0)
     var at = mo_whole_list(a, q, 1, String("idx"))
+    if form == 1 and fn_text(a[11], q[65]) != "mid":
+        raise Error("ValueError: mojolearn.signal.unit_impulse: idx must be integers, 'mid' or None")
+    if form == 3:
+        at = [mo_word(q, 2)]
+        form = 2
     if form == 2 and len(at) != 1 and len(at) != len(shape):
         raise Error("IndexError: mojolearn.signal.unit_impulse: idx must hold one place, or one an axis")
     var place = 0

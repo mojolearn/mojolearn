@@ -34,6 +34,8 @@ comptime C2D_GBT = 0
 comptime C2D_ZOH = 1
 comptime C2D_FOH = 2
 comptime C2D_IMPULSE = 3
+comptime C2D_BILINEAR = 4
+comptime C2D_EULER = 5  # 6: the backward difference
 
 
 # ---------------------------------------------------------------- small dense matrices, row-major
@@ -645,16 +647,20 @@ def _discrete(s: StateForm, dt: Float64, method: Int, alpha: Float64) raises -> 
 
 
 def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
-    """cont2discrete: arrays 0 .. 3 the system; float 0 dt, 1 alpha; words 0 the method (C2D_*), 1 alpha given, 2 alpha is
-    the caller's (method 'gbt')."""
+    """cont2discrete: arrays 0 .. 3 the system; float 0 dt, 1 alpha; words 0 the method (C2D_*), 1 alpha given."""
     var s = read_system(a, q, False, String("cont2discrete"))
     var alpha = f[1]
-    if mo_word(q, 0) == C2D_GBT and mo_word(q, 2) != 0:
+    var method = mo_word(q, 0)
+    if method >= C2D_BILINEAR:
+        # the generalized bilinear transform with its weight named: 1/2, 0 (Euler's step) or 1 (the backward one)
+        alpha = Float64(0.5) if method == C2D_BILINEAR else Float64(method - C2D_EULER)
+        method = C2D_GBT
+    elif method == C2D_GBT:
         if mo_word(q, 1) == 0:
             raise Error("ValueError: Alpha parameter must be specified for the generalized bilinear transform (gbt) method")
         if not (alpha >= 0.0 and alpha <= 1.0):
             raise Error("ValueError: Alpha parameter must be within the interval [0,1] for the gbt method")
-    var made = _discrete(s.states, f[0], mo_word(q, 0), alpha)
+    var made = _discrete(s.states, f[0], method, alpha)
     var names: List[String] = [
         String("num"), String("den"), String("zeros"), String("poles"), String("gain"), String("A"), String("B"),
         String("C"), String("D"), String("dt"),
