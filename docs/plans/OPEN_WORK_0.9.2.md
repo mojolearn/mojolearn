@@ -539,9 +539,13 @@ the words of `solver_ran_text` where a word left the choice to the library.
   host notice on a GPU library and its absence on a CPU one, with the arm `w749a-birch-host-notice-dropped`. Which
   solver ran is read as the estimator's own attribute (`execution_` of the neighbour estimators; a one-iteration
   fit separates the GLMs' solvers). Owed: the same two entries on a verify test of every other producer of
-  `MEMBER_NOTICE_HOST_RAN` (Dummy*, when w743's audit adds it) and of the FUNCTION notices (`optimize.nnls` wide,
-  `least_squares`, `curve_fit`: the function tests' expectation takes no `column` / `absent` key yet,
-  `tools/ops/gen_function_schema.py` CASE_EXPECT_KEYS).
+  `MEMBER_NOTICE_HOST_RAN` (Dummy*, when w743's audit adds it). Lane w749b: the verify tests of `least_squares`,
+  `curve_fit` and `nnls` require `notices` ABSENT (a Session lane's oracle form takes `{"name", "absent": true}`:
+  `tools/ops/gen_member_schema.py` `lane_expect_oracles`, `gen_verify_table.py` `oracle_lines`; both edited, not
+  run), with the arm `w749b-lsq-point-form-refused`; and a solver MISREPORTED is armed through the same form
+  (`w749b-neighbors-tree-reported-brute`: `execution_` judged after the query). Owed: a column on the oracle form,
+  so the whole form's notice can be required PRESENT on a GPU library only; the C function cases
+  (`tools/ops/gen_function_schema.py` CASE_EXPECT_KEYS) still take no `absent`.
 
 ## F. Leftovers from finished lanes (small, owned, not to be forgotten)
 
