@@ -14,7 +14,7 @@ from optimize.bvp_cells import (
     BVH_B, BVH_D, BVH_F, BVH_FM, BVH_H, BVH_K, BVH_LEN, BVH_M, BVH_N, BVH_NUMBERS, BVH_R, BVH_S, BVH_SINGULAR,
     BVH_WORK, BVH_X, BVH_XM, BVH_YM, BVN_ALPHA, BVN_LEN, BV_BACK, BV_BLOCK, BV_CORE, BV_CORE_SOLVE, BV_COST, BV_ENDS,
     BV_FACTOR, BV_FORWARD, BV_JAC, BV_JAC_RHS, BV_MESH, BV_MIDDLE, BV_POINTS, BV_RESIDUAL, BV_RHS, BV_RMS, BV_ROWS,
-    BV_SPLINE, BV_TRIAL, BV_TURN, BV_UNMET, bvp_block_words, bvp_core_words, bvp_pair_words,
+    BV_SPLINE, BV_TRIAL, BV_UNMET, bvp_block_words, bvp_core_words, bvp_pair_words,
 )
 from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QuadColumn
@@ -565,7 +565,8 @@ def bvp_run[C: QuadColumn](mut c: C, var problem: BvpProblem, var x: List[Float6
         start.append(dw(p[e]))
     c.put(own.p, start^)
     c.put_array(own.at.end, y_address, own.m * n)
-    c.run[BV_TURN](own.m, 0, n, QuadArgs(i1=own.at.end, i2=own.y, i3=own.m, i4=1))
+    # the caller's rows (a value's nodes together) to a node's words
+    c.run[QC_FIELD](own.m * n, 0, 1, QuadArgs(i0=own.at.end, i1=1, i2=own.y, i3=n, i4=own.m))
     if len(own.problem.s) > 0:  # S y(a) = 0 from the start: a step of 0 at the first node
         c.put(own.step, List[UInt64](length=n, fill=UInt64(0)))
         c.run[BV_TRIAL](1, 0, n * n, QuadArgs(i1=own.y, i2=own.p, i3=own.step, i4=own.y, i5=own.p2))
@@ -589,7 +590,7 @@ def bvp_run[C: QuadColumn](mut c: C, var problem: BvpProblem, var x: List[Float6
             answer.status = BVP_NODES
             break
         if added > 0:
-            own.refine(c, x,answer.rms, added)
+            own.refine(c, x, answer.rms, added)
         elif own.ends <= own.problem.bc_tol:
             answer.status = BVP_CONVERGED
             break
@@ -601,8 +602,9 @@ def bvp_run[C: QuadColumn](mut c: C, var problem: BvpProblem, var x: List[Float6
     answer.slopes = answer.y + own.m * n
     answer.spline = answer.slopes + own.m * n
     c.room(own.at.end, answer.spline + 4 * count * n)
-    c.run[BV_TURN](own.m, 0, n, QuadArgs(i1=own.y, i2=answer.y, i3=own.m, i4=0))
-    c.run[BV_TURN](own.m, 0, n, QuadArgs(i1=own.at.f, i2=answer.slopes, i3=own.m, i4=0))
+    # and back: a row a value
+    c.run[QC_FIELD](own.m * n, 0, 1, QuadArgs(i0=own.y, i1=1, i2=answer.y, i3=own.m, i4=n))
+    c.run[QC_FIELD](own.m * n, 0, 1, QuadArgs(i0=own.at.f, i1=1, i2=answer.slopes, i3=own.m, i4=n))
     c.run[BV_SPLINE](count, 0, 40 * n, QuadArgs(i2=own.y, i3=answer.spline))
     if k > 0:
         var words = c.take(own.p, k)

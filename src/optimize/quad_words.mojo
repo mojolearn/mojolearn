@@ -52,20 +52,24 @@ comptime QC_SUM = 4        # one cell's answer
 comptime QC_LEGENDRE = 5   # one node of the Gauss-Legendre rule
 comptime QC_SPREAD = 6     # one element's own words of arrays that broadcast
 comptime QC_TS_PAIR = 7    # tanhsinh: one abscissa and its weight
-comptime QC_TS_BEGIN = 8   # tanhsinh: one element's start
+comptime QC_TS_BEGIN = 8   # one integral's start: tanhsinh's, or one of the two of an nsum
 comptime QC_TS_POINT = 9   # tanhsinh: one value
 comptime QC_TS_RUN = 10    # tanhsinh: one run of a side of a level
 comptime QC_TS_STEP = 11   # tanhsinh: one element's estimate, its error and whether it goes on
 comptime QC_NS_BEGIN = 12  # nsum: which of its sums an element takes
-comptime QC_NS_PROBE = 13  # nsum: one value of the search for the last term summed
-comptime QC_NS_PICK = 14   # nsum: that term, and the limits of the integral after it
-comptime QC_NS_TERM = 15   # nsum: one term
+comptime QC_NS_VALUE = 13  # nsum: one term, of the sum or of the search for the last one summed
+comptime QC_NS_PICK = 14   # nsum: that last term, and the limits of the integral after it
+comptime QC_PPOLY = 15     # one value of a piecewise polynomial
 comptime QC_NS_FOLD = 16   # nsum: one run of terms
 comptime QC_NS_GATHER = 17  # nsum: an element's runs into its sum
-comptime QC_NS_RIGHT = 18  # nsum: the start of the integral after the terms summed
-comptime QC_NS_END = 19    # nsum: an element's answer
-comptime QC_FIELD = 20     # one word of every element side by side
-# (21 .. 41 are solve_bvp's: optimize/bvp_cells.mojo BV_*)
+comptime QC_NS_END = 18    # nsum: an element's answer
+comptime QC_FIELD = 19     # words that stand apart, side by side
+# (21 .. 40 are solve_bvp's: optimize/bvp_cells.mojo BV_*)
+#
+# HOW MANY KERNELS. A launch is a kernel of its own where its body is: one body is launched with a word of its arguments
+# for what differs (the rule's layout and the change of variable in QC_POINTS and QC_SUM, the sum or the search in
+# QC_NS_VALUE, whose integral starts in QC_TS_BEGIN, rows or columns in QC_FIELD). Bodies that share no loop stay
+# apart: a kernel that holds several, chosen at run time, compiles all of them and holds the largest frame.
 
 
 struct QuadArgs(ImplicitlyCopyable, Movable):

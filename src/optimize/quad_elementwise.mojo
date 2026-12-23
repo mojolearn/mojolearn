@@ -17,7 +17,7 @@ from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_words import (
     NS_COUNT, NS_ERR, NS_LEN, NS_NFEV, NS_STATUS, NS_SUM, QC_FIELD, QC_NS_BEGIN, QC_NS_END, QC_NS_FOLD, QC_NS_GATHER,
-    QC_NS_PICK, QC_NS_PROBE, QC_NS_RIGHT, QC_NS_TERM, QC_SPREAD, QC_TS_BEGIN, QC_TS_PAIR, QC_TS_POINT, QC_TS_RUN,
+    QC_NS_PICK, QC_NS_VALUE, QC_SPREAD, QC_TS_BEGIN, QC_TS_PAIR, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QUAD_RUN, QuadArgs, TS_BASE, TS_ERR, TS_FLIP, TS_LEN, TS_NFEV, TS_NIT, TS_RUN, TS_S1, TS_STATUS,
     TSS_GOES_ON, quad_runs, ts_level_count, ts_level_first,
 )
@@ -221,14 +221,20 @@ def nsum_run[C: QuadColumn](mut c: C, program: QuadProgram, shape: List[Int], so
         own.spread(c, first, n)
         var a = own.args()
         a.i5 = maxterms
-        c.run[QC_NS_BEGIN](n, slots, 8 * slots, a)
+        c.run[QC_NS_BEGIN](n, 0, 40, a)
+        var ends = own.args()
+        ends.i5 = 1  # the integral over the whole series
+        c.run[QC_TS_BEGIN](n, slots, 8 * slots, ends)
         own.integrate(c, n, _NS_MIN_LEVEL, _NS_MAX_LEVEL)
         c.room(own.end, own.end + n * 2 * places)
-        a.i6 = places
+        a.i6 = 2 * places
         a.i7 = own.end
         a.i8 = 0
-        c.run[QC_NS_PROBE](n * 2 * places, slots, 8 * slots, a)
+        a.i11 = 0  # the search for the last term
+        c.run[QC_NS_VALUE](n * 2 * places, slots, 8 * slots, a)
+        a.i6 = places
         c.run[QC_NS_PICK](n, slots, 8 * slots, a)
+        a.i11 = 1  # the terms
         var counts = own.column(c, n, TS_LEN + NS_COUNT)
         var most = 0
         for e in range(n):  # driver-loop: over the elements' counts (how many blocks the longest series takes)
@@ -243,11 +249,12 @@ def nsum_run[C: QuadColumn](mut c: C, program: QuadProgram, shape: List[Int], so
             a.i7 = own.end
             a.i8 = start
             a.i10 = own.end + n * terms
-            c.run[QC_NS_TERM](n * terms, slots, 8 * slots, a)
+            c.run[QC_NS_VALUE](n * terms, slots, 8 * slots, a)
             c.run[QC_NS_FOLD](n * runs, 0, terms // runs, a)
             c.run[QC_NS_GATHER](n, 0, runs, a)
             start += terms
-        c.run[QC_NS_RIGHT](n, slots, 8 * slots, own.args())
+        ends.i5 = 2  # the integral from the first term left out
+        c.run[QC_TS_BEGIN](n, slots, 8 * slots, ends)
         own.integrate(c, n, _NS_MIN_LEVEL, _NS_MAX_LEVEL)
         c.run[QC_NS_END](n, 0, 30, own.args())
         var stride = TS_LEN + NS_LEN

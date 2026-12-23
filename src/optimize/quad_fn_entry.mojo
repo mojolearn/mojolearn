@@ -23,7 +23,7 @@ THE REQUEST (every function's own words):
                   complex_func; 85, 86 atol and rtol given (tanhsinh), or the
                   numbers and the columns of nquad's ranges and of newton_cotes' positions (a param's array, at its
                   address)
-                  (solve_bvp's own words: `_solve_bvp`)
+                  (solve_bvp's own words: `_solve_bvp`; interpolate.ppoly's: `_ppoly`)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
 Python-free, no state. Once per call: one copy of each program's plan."""
 from core.d64_words import D64_NAN, dcanon, dsqrt64, dv, dw
@@ -51,6 +51,7 @@ from optimize.quad_adaptive import (
 from optimize.quad_column import QUAD_RAN_DEVICE, QUAD_RAN_HOST, QuadColumn
 from optimize.quad_elementwise import ElementAnswer, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run
 from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
+from optimize.quad_words import QC_PPOLY, QuadArgs
 from optimize.quad_weights import CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight
 from optimize.quadpack import QagState, QuadList, qp_mul
 from randstreams.qmc import QMC_HALTON, QmcTable
@@ -77,8 +78,9 @@ comptime INTEGRATE_FN_ROOTS_LEGENDRE = 10
 comptime INTEGRATE_FN_NEWTON_COTES = 11
 comptime INTEGRATE_FN_LEBEDEV = 12
 comptime INTEGRATE_FN_SOLVE_BVP = 13
-comptime INTEGRATE_FN_OPERATION_COUNT = 14
-comptime INTEGRATE_FN_OPERATIONS = "0 quad -;1 dblquad -;2 tplquad -;3 nquad -;4 quad_vec -;5 cubature -;6 fixed_quad -;7 tanhsinh -;8 nsum -;9 qmc_quad -;10 roots_legendre -;11 newton_cotes -;12 lebedev_rule -;13 solve_bvp -"
+comptime INTEGRATE_FN_PPOLY = 14
+comptime INTEGRATE_FN_OPERATION_COUNT = 15
+comptime INTEGRATE_FN_OPERATIONS = "0 quad -;1 dblquad -;2 tplquad -;3 nquad -;4 quad_vec -;5 cubature -;6 fixed_quad -;7 tanhsinh -;8 nsum -;9 qmc_quad -;10 roots_legendre -;11 newton_cotes -;12 lebedev_rule -;13 solve_bvp -;14 ppoly -"
 
 comptime _A_ARGS = 0
 comptime _A_POINTS = 1
@@ -1189,6 +1191,64 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
     return c.ran()
 
 
+# ---------------------------------------------------------------- a piecewise polynomial
+
+
+def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
+    """scipy.interpolate's `PPoly(c, x)(xnew, nu, extrapolate)`, one value a unit. The request: arrays 1 xnew, 2 c, 3 x;
+    74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic')."""
+    var where = String("mojolearn.interpolate.ppoly")
+    if a[_A_POINTS] == 0 or a[_A_LOW] == 0 or a[_A_HIGH] == 0:
+        raise Error("TypeError: " + where + ": c, x and xnew are required")
+    var shape = _shape(q, _A_LOW)
+    if len(shape) < 2:
+        raise Error("ValueError: Coefficients array must be at least 2-dimensional.")
+    var breaks = _shape(q, _A_HIGH)
+    if len(breaks) != 1:
+        raise Error("ValueError: x must be 1-dimensional")
+    if breaks[0] < 2:
+        raise Error("ValueError: at least 2 breakpoints are needed")
+    if shape[0] == 0:
+        raise Error("ValueError: polynomial must be at least of order 0")
+    if shape[1] != breaks[0] - 1:
+        raise Error("ValueError: number of coefficients != len(x)-1")
+    var x = _F64P(unsafe_from_address=a[_A_HIGH])
+    for k in range(breaks[0]):  # admission: the breakpoints
+        if not (abs(x[k]) <= _INF) or (k > 0 and not (x[k] > x[k - 1])):
+            raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
+    var nu = q[_I_LIMIT]
+    if nu < 0:
+        raise Error("ValueError: Order of derivative cannot be negative")
+    var values = 1
+    for k in range(2, len(shape)):  # small-loop(the axes)
+        values *= shape[k]
+    var asked = _shape(q, _A_POINTS)
+    var count = f5_count(asked)
+    var size = count * values
+    for k in range(2, len(shape)):  # small-loop(the axes)
+        asked.append(shape[k])
+    if len(asked) > 8:
+        raise Error("ValueError: " + where + ": the answer would have " + String(len(asked)) + " axes, at most 8")
+    var held = shape[0] * shape[1] * values
+    var x_at = held
+    var new_at = held + breaks[0]
+    var out_at = new_at + count
+    var y = f5_field("y", MEMBER_F64, asked, False)
+    var c = C(List[Float32]())
+    if size > 0:
+        c.room(0, out_at + size)
+        c.put_array(0, a[_A_LOW], held)
+        c.put_array(x_at, a[_A_HIGH], breaks[0])
+        c.put_array(new_at, a[_A_POINTS], count)
+        c.run[QC_PPOLY](size, 0, 8 * shape[0] + 60, QuadArgs(0, x_at, new_at, out_at, shape[0], shape[1], values,
+                                                             min(nu, shape[0]), q[_I_WORD]))
+        c.take_array(out_at, size, f5_addr(y))
+    var fields = List[ResultArray]()
+    fields.append(y^)
+    _mint(fields^, List[String](), result)
+    return c.ran()
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -1211,6 +1271,8 @@ def _run[C: QuadColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr,
         return _qmc_quad[C](a, q, f, result)
     if operation == INTEGRATE_FN_SOLVE_BVP:
         return _solve_bvp[C](a, q, f, result)
+    if operation == INTEGRATE_FN_PPOLY:
+        return _ppoly[C](a, q, result)
     return _roots_legendre[C](q, result)
 
 

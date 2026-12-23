@@ -79,8 +79,7 @@ comptime BV_UNMET = 36     # one run of the residuals above the tolerance
 comptime BV_POINTS = 37    # the spline and its slope at a Lobatto point
 comptime BV_RMS = 38       # one interval's residual norm
 comptime BV_MESH = 39      # the spline at one node of the next mesh
-comptime BV_TURN = 40      # one node's values between the caller's rows and a node's words
-comptime BV_SPLINE = 41    # one interval's coefficients
+comptime BV_SPLINE = 40    # one interval's coefficients
 
 comptime _FOUR = UInt64(0x4010000000000000)
 comptime _SIX = UInt64(0x4018000000000000)
@@ -625,18 +624,6 @@ def _mesh(u: Int, a: QuadArgs, w: _W):
 
 
 @always_inline
-def _turn(u: Int, a: QuadArgs, w: _W):
-    """BV_TURN. i1 the source, i2 the destination, i3 the nodes, i4 1: from the caller's rows (a value's nodes together)
-    to a node's words, 0: back."""
-    var n = Int(w[BVH_N])
-    for e in range(n):  # the values
-        if a.i4 != 0:
-            w[a.i2 + u * n + e] = w[a.i1 + e * a.i3 + u]
-        else:
-            w[a.i2 + e * a.i3 + u] = w[a.i1 + u * n + e]
-
-
-@always_inline
 def _spline(u: Int, a: QuadArgs, w: _W):
     """BV_SPLINE. i2 y, i3 the coefficients, (4, m - 1, n)."""
     var n = Int(w[BVH_N])
@@ -687,7 +674,5 @@ def bvp_cell[CELL: Int](u: Int, a: QuadArgs, plan: PF, w: _W, scr: PF):
         _rms(u, a, w)
     elif CELL == BV_MESH:
         _mesh(u, a, w)
-    elif CELL == BV_TURN:
-        _turn(u, a, w)
     else:  # BV_SPLINE
         _spline(u, a, w)

@@ -153,8 +153,9 @@ FAMILIES = [
      ("mcrisk", "portfolio"), ("COPULA",), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
-     "assignment, initial value problems and the integration of sampled data.",
-     ("optimize", "integrate"), (), set()),
+     "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "
+     "piecewise polynomials.",
+     ("optimize", "integrate", "interpolate"), (), set()),
     ("random", "Random streams and quasi-random sequences",
      "Reproducible random streams and Sobol and Halton sequences.",
      ("randstreams",), ("RANDSTREAM",), set()),

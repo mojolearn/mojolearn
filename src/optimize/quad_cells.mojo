@@ -21,7 +21,7 @@ from optimize.linalg_body import PF
 from optimize.quad_words import (
     CELL_DIM, QT_NONE, QT_UP, QT_DOWN, QT_FOLD, QR_TABLE, QR_PRODUCT, QR_CELL, QUAD_RUN, RUN_WORDS, SUM_WORDS, QuadArgs,
     QC_POINTS, QC_AT, QC_SAMPLE, QC_RUN, QC_SUM, QC_LEGENDRE, QC_SPREAD, QC_TS_PAIR, QC_TS_BEGIN, QC_TS_POINT, QC_TS_RUN,
-    QC_TS_STEP, QC_NS_BEGIN, QC_NS_PROBE, QC_NS_PICK, QC_NS_TERM, QC_NS_FOLD, QC_NS_GATHER, QC_NS_RIGHT, QC_NS_END,
+    QC_TS_STEP, QC_NS_BEGIN, QC_NS_VALUE, QC_NS_PICK, QC_NS_FOLD, QC_NS_GATHER, QC_NS_END, QC_PPOLY,
     TS_STATUS, TS_A, TS_B, TS_A0, TS_FORM, TS_FLIP, TS_MODE, TS_XR, TS_FR, TS_WR, TS_XL, TS_FL, TS_WL, TS_S1, TS_S2,
     TS_ERR, TS_NFEV, TS_NIT, TS_LEN, TSS_DONE, TSS_GOES_ON, TSS_LIMIT, TSS_VALUE, TSS_IDLE, TSF_PLAIN, TSF_LINE, TSF_UP,
     TSF_DOWN, TSM_PLAIN, TSM_NEGATED, TSM_EVEN, TS_RUN, NS_KIND, NS_A, NS_B, NS_STEP, NS_COUNT, NS_TOL, NS_FK,
@@ -603,9 +603,10 @@ def _ts_step(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ns_begin(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+def _ns_begin(u: Int, a: QuadArgs, w: PW):
     """QC_NS_BEGIN. i0 the states, i1 their stride, i2 the elements' words (a, b, step, then the program's other inputs),
-    i3 their stride, i4 those inputs' count, i5 maxterms, i9 the plan's place. scipy's `nsum` up to its four branches."""
+    i3 their stride, i5 maxterms. scipy's `nsum` up to its four branches; QC_TS_BEGIN starts the integral of the one that
+    takes one."""
     var src = w + (a.i2 + u * a.i3)
     var lo = src[0]
     var hi = src[1]
@@ -648,10 +649,7 @@ def _ns_begin(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
     ns[NS_NFEV] = UInt64(0)
     ns[NS_SHORT] = UInt64(0)
     ns[NS_MODE] = UInt64(mode)
-    if kind == NSK_BOUND:
-        _ts_begin(st, lo, hi, mode, src + 3, a.i4, plan + a.i9, scr)
-    else:
-        st[TS_STATUS] = UInt64(TSS_IDLE)
+    st[TS_STATUS] = UInt64(TSS_IDLE)
 
 
 @always_inline
@@ -661,18 +659,26 @@ def _ns_steps(q: Int, count: Int, most: Int) -> Int:
 
 
 @always_inline
-def _ns_probe(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
-    """QC_NS_PROBE. QC_NS_BEGIN's words, i6 the places searched, i7 the values. Unit e 2 i6 + q: the term a place away,
-    then the one after it."""
-    var e = u // (2 * a.i6)
-    var st = w + (a.i0 + e * a.i1)
-    var ns = st + TS_LEN
-    if _int(ns[NS_KIND]) != NSK_BOUND:
-        return
-    var q = u - e * 2 * a.i6
-    var place = _ns_steps(q if q < a.i6 else q - a.i6, a.i6, a.i5)
-    var x = dadd(ns[NS_A], dmul(dfrom_int(place), ns[NS_STEP]))
-    if q >= a.i6:
+def _ns_value(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+    """QC_NS_VALUE. QC_NS_BEGIN's words, i4 the program's other inputs' count, i6 the values of an element n, i7 the
+    values, i9 the plan's place. Unit e n + i. i11 1, a block of the sum: term i8 + i, i8 the block's first; i11 0, the
+    search for the last term summed: the terms n / 2 places away, then the ones after them."""
+    var n = a.i6
+    var e = u // n
+    var ns = w + (a.i0 + e * a.i1 + TS_LEN)
+    var i = u - e * n
+    var after = False
+    if a.i11 != 0:
+        i += a.i8
+        if i >= _int(ns[NS_COUNT]):
+            return
+    else:
+        if _int(ns[NS_KIND]) != NSK_BOUND:
+            return
+        after = i >= n // 2
+        i = _ns_steps(i - n // 2 if after else i, n // 2, a.i5)
+    var x = dadd(ns[NS_A], dmul(dfrom_int(i), ns[NS_STEP]))
+    if after:
         x = dadd(x, ns[NS_STEP])
     _load_tail(scr, 1, w + (a.i2 + e * a.i3 + 3), a.i4)
     w[a.i7 + u] = _value(plan + a.i9, scr, x, _int(ns[NS_MODE]))
@@ -680,7 +686,7 @@ def _ns_probe(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
 
 @always_inline
 def _ns_pick(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
-    """QC_NS_PICK. QC_NS_PROBE's words, i8 the settings (the base step, atol, rtol). scipy's `_integral_bound` from the
+    """QC_NS_PICK. QC_NS_VALUE's words, i6 the places searched, i8 the settings (the base step, atol, rtol). scipy's `_integral_bound` from the
     lower bound of the sum to the term the integral starts at."""
     var st = w + (a.i0 + u * a.i1)
     var ns = st + TS_LEN
@@ -715,21 +721,8 @@ def _ns_pick(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
 
 
 @always_inline
-def _ns_term(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
-    """QC_NS_TERM. QC_NS_BEGIN's words, i6 the terms of a block an element n, i7 the values, i8 the first of them. Unit
-    e n + i."""
-    var e = u // a.i6
-    var ns = w + (a.i0 + e * a.i1 + TS_LEN)
-    var i = a.i8 + (u - e * a.i6)
-    if i >= _int(ns[NS_COUNT]):
-        return
-    _load_tail(scr, 1, w + (a.i2 + e * a.i3 + 3), a.i4)
-    w[a.i7 + u] = _value(plan + a.i9, scr, dadd(ns[NS_A], dmul(dfrom_int(i), ns[NS_STEP])), _int(ns[NS_MODE]))
-
-
-@always_inline
 def _ns_fold(u: Int, a: QuadArgs, w: PW):
-    """QC_NS_FOLD. QC_NS_TERM's words, i10 the runs' sums. Unit e runs + r."""
+    """QC_NS_FOLD. QC_NS_VALUE's words of a block, i10 the runs' sums. Unit e runs + r."""
     var runs = quad_runs(a.i6)
     var e = u // runs
     var ns = w + (a.i0 + e * a.i1 + TS_LEN)
@@ -756,19 +749,32 @@ def _ns_gather(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def _ns_right(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
-    """QC_NS_RIGHT. QC_NS_BEGIN's words. The integral from the first term left out; none when the lower bound or the sum
-    is not finite (scipy's NaN limit)."""
+def _ts_start(u: Int, a: QuadArgs, plan: PF, w: PW, scr: PF):
+    """QC_TS_BEGIN. i0 the states, i1 their stride, i2 the elements' words (a, b, nsum's step, then the program's other
+    inputs), i3 their stride, i4 those inputs' count, i9 the plan's place. i5 0: tanhsinh's integral from a to b. i5 1:
+    nsum's over the whole of a series, the lower bound of its sum. i5 2: nsum's from the first term left out; none when
+    the lower bound or the sum is not finite (scipy's NaN limit)."""
     var st = w + (a.i0 + u * a.i1)
-    var ns = st + TS_LEN
-    if _int(ns[NS_KIND]) != NSK_BOUND:
-        return
-    if ns[NS_SUM] == D64_INF:
-        ns[NS_STATUS] = UInt64(TSS_VALUE)
-    var k = dadd(ns[NS_A], dmul(dfrom_int(_int(ns[NS_COUNT])), ns[NS_STEP]))
-    if _int(ns[NS_STATUS]) == TSS_VALUE:
-        k = D64_NAN
-    _ts_begin(st, k, ns[NS_B], _int(ns[NS_MODE]), w + (a.i2 + u * a.i3 + 3), a.i4, plan + a.i9, scr)
+    var src = w + (a.i2 + u * a.i3)
+    var lo = src[0]
+    var hi = src[1]
+    var mode = TSM_PLAIN
+    var tail = src + 2
+    if a.i5 != 0:
+        var ns = st + TS_LEN
+        if _int(ns[NS_KIND]) != NSK_BOUND:
+            return
+        lo = ns[NS_A]
+        hi = ns[NS_B]
+        mode = _int(ns[NS_MODE])
+        tail = src + 3
+        if a.i5 == 2:
+            if ns[NS_SUM] == D64_INF:
+                ns[NS_STATUS] = UInt64(TSS_VALUE)
+            lo = dadd(lo, dmul(dfrom_int(_int(ns[NS_COUNT])), ns[NS_STEP]))
+            if _int(ns[NS_STATUS]) == TSS_VALUE:
+                lo = D64_NAN
+    _ts_begin(st, lo, hi, mode, tail, a.i4, plan + a.i9, scr)
 
 
 @always_inline
@@ -805,6 +811,47 @@ def _ns_end(u: Int, a: QuadArgs, w: PW):
     ns[NS_NFEV] = UInt64(made)
 
 
+# ---------------------------------------------------------------- a piecewise polynomial
+
+
+@always_inline
+def _ppoly(u: Int, a: QuadArgs, w: PW):
+    """QC_PPOLY. scipy's PPoly at one x for one of the values a piece holds. i0 the coefficients, (i4, i5, i6): the
+    powers, the highest first, the pieces, the values; i1 the i5 + 1 breakpoints, ascending, i2 the x, i3 the answers;
+    i7 the order of the derivative; i8 what an x outside takes: 1 the end piece, 0 NaN, 2 its place in the period.
+    Unit q i6 + v."""
+    var q = u // a.i6
+    var x = w[a.i2 + q]
+    var breaks = w + a.i1
+    var first = breaks[0]
+    var last = breaks[a.i5]
+    if a.i8 == 2:
+        var span = dsub(last, first)
+        var away = dsub(x, first)
+        x = dadd(first, dsub(away, dmul(dfloor(ddiv(away, span)), span)))
+    if disnan(x) or (a.i8 == 0 and (dlt(x, first) or dgt(x, last))):
+        w[a.i3 + u] = D64_NAN
+        return
+    var low = 0  # the last piece that begins at or before x, the first or the last one for an x outside
+    var high = a.i5
+    while high - low > 1:  # the halvings of the pieces
+        var middle = (low + high) // 2
+        if dle(breaks[middle], x):
+            low = middle
+        else:
+            high = middle
+    var z = dsub(x, breaks[low])
+    var own = w + (a.i0 + low * a.i6 + (u - q * a.i6))
+    var v = D64_ZERO
+    for which in range(a.i4 - a.i7):  # Horner's steps
+        var power = a.i4 - 1 - which
+        var c = own[which * a.i5 * a.i6]
+        for k in range(a.i7):  # the derivative's factor of this power
+            c = dmul(c, dfrom_int(power - k))
+        v = dadd(dmul(v, z), c)
+    w[a.i3 + u] = v
+
+
 # ---------------------------------------------------------------- the one function a launch runs
 
 
@@ -829,10 +876,7 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PF, w: PW, x: PF, scr: PF):
     elif CELL == QC_TS_PAIR:
         _ts_pair(u, a, w)
     elif CELL == QC_TS_BEGIN:
-        # i0 the states, i1 their stride, i2 the elements' words (a, b, then the program's other inputs), i3 their
-        # stride, i4 those inputs' count, i9 the plan's place
-        var src = w + (a.i2 + u * a.i3)
-        _ts_begin(w + (a.i0 + u * a.i1), src[0], src[1], TSM_PLAIN, src + 2, a.i4, plan + a.i9, scr)
+        _ts_start(u, a, plan, w, scr)
     elif CELL == QC_TS_POINT:
         _ts_point(u, a, plan, w, scr)
     elif CELL == QC_TS_RUN:
@@ -840,22 +884,23 @@ def quad_cell[CELL: Int](u: Int, a: QuadArgs, plan: PF, w: PW, x: PF, scr: PF):
     elif CELL == QC_TS_STEP:
         _ts_step(u, a, w)
     elif CELL == QC_NS_BEGIN:
-        _ns_begin(u, a, plan, w, scr)
-    elif CELL == QC_NS_PROBE:
-        _ns_probe(u, a, plan, w, scr)
+        _ns_begin(u, a, w)
+    elif CELL == QC_NS_VALUE:
+        _ns_value(u, a, plan, w, scr)
     elif CELL == QC_NS_PICK:
         _ns_pick(u, a, plan, w, scr)
-    elif CELL == QC_NS_TERM:
-        _ns_term(u, a, plan, w, scr)
     elif CELL == QC_NS_FOLD:
         _ns_fold(u, a, w)
     elif CELL == QC_NS_GATHER:
         _ns_gather(u, a, w)
-    elif CELL == QC_NS_RIGHT:
-        _ns_right(u, a, plan, w, scr)
     elif CELL == QC_NS_END:
         _ns_end(u, a, w)
+    elif CELL == QC_PPOLY:
+        _ppoly(u, a, w)
     elif CELL >= BV_FIRST:
         bvp_cell[CELL](u, a, plan, w, scr)
-    else:  # QC_FIELD: i0 the first element's word, i1 the words from one element's to the next, i2 where they go
-        w[a.i2 + u] = w[a.i0 + u * a.i1]
+    else:
+        # QC_FIELD: rows of i3 words (0: one), written from i2 on, one after another; word c of row r is read at
+        # i0 + r i1 + c i4
+        var row = u // max(a.i3, 1)
+        w[a.i2 + u] = w[a.i0 + row * a.i1 + (u - row * max(a.i3, 1)) * a.i4]
