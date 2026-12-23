@@ -775,22 +775,23 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     var state = NeighborsMemberSlot()
     state.regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
     state.kind = Int(words[0])
+    state.unsupervised = words[0] == 2.0
+    state.k = Int(words[1])
+    state.metric = Int(words[2])
+    state.metric_arg = words[3]
     state.weights = Int(words[4])
+    state.query_tile = Int(words[5])
+    # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
+    # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
+    # classifier's outlier rule [5]; the reports unset
+    state.rbc = algorithm == 1
     if state.kind == NB_KIND_KNN_TRANSFORMER or state.kind == NB_KIND_RADIUS_TRANSFORMER:
         # lane w743: a NearestNeighbors state that knows its class; word [4] is the graph's mode, not vote weights
         state.transformer = state.kind
         state.graph_mode = state.weights
         state.weights = 0
         state.kind = 2
-    state.unsupervised = state.kind == 2
-    state.k = Int(words[1])
-    state.metric = Int(words[2])
-    state.metric_arg = words[3]
-    state.query_tile = Int(words[5])
-    # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
-    # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
-    # classifier's outlier rule [5]; the reports unset
-    state.rbc = algorithm == 1
+        state.unsupervised = True
     # metric_params (lane w709): the words past the eight, and the two metrics that search by the euclidean body over
     # moved rows; `matrix` 1 'seuclidean', 2 'mahalanobis'. Two compares for a state without either
     var matrix = 0
