@@ -85,13 +85,13 @@ def _run[DEVICE: Bool](operation: Int, call: SearchCall) raises:
     elif operation == 18:
         fmin_slsqp_run[DEVICE](call)
     elif operation == 19:
-        fminbound_run(call)
+        fminbound_run[DEVICE](call)
     elif operation == 20:
-        brent_run(call, False)
+        brent_run[DEVICE](call, False)
     elif operation == 21:
-        brent_run(call, True)
+        brent_run[DEVICE](call, True)
     elif operation == 22:
-        bracket_run(call)
+        bracket_run[DEVICE](call)
     elif operation == 23:
         leastsq_run[DEVICE](call)
     elif operation == 24:

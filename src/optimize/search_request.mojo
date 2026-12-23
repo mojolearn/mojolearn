@@ -19,7 +19,7 @@ from core.result_store import ResultArray, result_notice_at
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.fn_shared import OptOptions, opt_int, opt_objective_plan, opt_one_value, opt_options, opt_shape, opt_unknown
 from usermodel.lower import um_plan_header
-from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
+from usermodel.words import UH_D, UH_NCONST, UH_NINST, UH_OUTN, UH_SLOTS
 
 comptime SEARCH_FN_ADDRESSES = 15
 comptime SEARCH_FN_INTS = 104
@@ -34,7 +34,10 @@ comptime S_METHOD = 77
 comptime S_FULL = 78
 comptime S_OWN = 84
 
-#: why a least-squares solve another function runs is a host pass (optimize/lsq_fn_entry.mojo's module note)
+#: why the least-squares solve of root(method='lm') and leastsq is a host pass (optimize/lsq_fn_entry.mojo's module
+#: note). Both call least_squares' own entry (optimize/inner_call.mojo `least_squares_lm`), so they run where it runs:
+#: once that entry reports where it ran itself, or runs on the device, this text and the two `on_host` lines that use it
+#: (root_fn_entry.mojo `_root_lm`, legacy_fn_entry.mojo `leastsq_run`) are deleted; `done` takes its notices over.
 comptime LSQ_HOST_WHY = "least_squares has no device form in this library"
 comptime SEARCH_MOST = 16777216  # the largest count a float32 holds with every smaller one
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -202,6 +205,17 @@ struct SearchNotes(Movable):
         comptime if DEVICE:
             self.add(call.where + ": " + part + " ran on the CPU for this GPU request: " + why,
                      MEMBER_NOTICE_CATEGORY_USER)
+
+    def scalar_on_host[DEVICE: Bool](mut self, call: SearchCall, name: String) raises:
+        """fminbound, brent, golden and bracket: a chain of evaluations of a function of ONE number, each choosing the
+        next, is CPU work by nature and says nothing (the functions' docs do). A program that holds an ARRAY of data
+        (more constant words than its instructions have scalar operands) makes each evaluation data-sized: that is
+        reported."""
+        comptime if DEVICE:
+            var plan = call.program(S_FUN, name)
+            if um_plan_header(plan, UH_NCONST) > 2 * um_plan_header(plan, UH_NINST):
+                self.on_host[DEVICE](call, "every evaluation of the program over its " + String(um_plan_header(
+                    plan, UH_NCONST)) + " words of data", "a function of one number is evaluated one point at a time")
 
     def take(mut self, handle: Int) raises:
         """The notices of another function's RESULT (one this call made)."""

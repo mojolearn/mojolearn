@@ -295,17 +295,19 @@ def rule_bounds(call: SearchCall, k: Int, n: Int, mut p: RuledProblem) raises:
 # ---------------------------------------------------------------- functions of one variable
 
 
-def _scalar_mint(call: SearchCall, mut solve: InnerCall, names: List[String], renamed: List[String]) raises:
+def _scalar_mint[DEVICE: Bool](call: SearchCall, mut solve: InnerCall, names: List[String],
+                               renamed: List[String]) raises:
     var fields = List[ResultArray]()
     for k in range(len(names)):  # small-loop(the older function's answers)
         if k == 0 or call.q[S_FULL] != 0:
             fields.append(solve.field(names[k], renamed[k]))
     var notes = SearchNotes()
     solve.done(notes)
+    notes.scalar_on_host[DEVICE](call, "func")
     notes.mint(fields^, call.result)
 
 
-def fminbound_run(call: SearchCall) raises:
+def fminbound_run[DEVICE: Bool](call: SearchCall) raises:
     """Floats 0 x1, 1 x2, 2 xtol; int 85 maxfun."""
     call.needs("func")
     var solve = InnerCall()
@@ -317,10 +319,10 @@ def fminbound_run(call: SearchCall) raises:
     _ = len(ends)
     var names: List[String] = ["x", "fun", "status", "nfev"]
     var renamed: List[String] = ["xopt", "fval", "ierr", "numfunc"]
-    _scalar_mint(call, solve, names, renamed)
+    _scalar_mint[DEVICE](call, solve, names, renamed)
 
 
-def brent_run(call: SearchCall, golden: Bool) raises:
+def brent_run[DEVICE: Bool](call: SearchCall, golden: Bool) raises:
     """Array 0 brack; int 84 maxiter; float 0 tol."""
     call.needs("func")
     var solve = InnerCall()
@@ -332,16 +334,16 @@ def brent_run(call: SearchCall, golden: Bool) raises:
     if golden:
         var names: List[String] = ["x", "fun", "nfev"]
         var renamed: List[String] = ["xmin", "fval", "funcalls"]
-        _scalar_mint(call, solve, names, renamed)
+        _scalar_mint[DEVICE](call, solve, names, renamed)
     else:
         var names: List[String] = ["x", "fun", "nit", "nfev"]
         var renamed: List[String] = ["xmin", "fval", "iter", "funcalls"]
-        _scalar_mint(call, solve, names, renamed)
+        _scalar_mint[DEVICE](call, solve, names, renamed)
 
 
-def bracket_run(call: SearchCall) raises:
+def bracket_run[DEVICE: Bool](call: SearchCall) raises:
     """Floats 0 xa, 1 xb, 2 grow_limit; int 84 maxiter. A host function on every column, as minimize_scalar is: each
-    evaluation of one number chooses the next."""
+    evaluation of one number chooses the next (`SearchNotes.scalar_on_host`)."""
     var plan = _plan_of(call.q[S_FUN], "func", call.where)
     if call.q[_I_MAXITER] < 0:
         raise call.refuse("maxiter must be nonnegative, got " + String(call.q[_I_MAXITER]))
@@ -369,7 +371,9 @@ def bracket_run(call: SearchCall) raises:
     fields.append(opt_put_one("fb", r[SR_FB]))
     fields.append(opt_put_one("fc", r[SR_FC]))
     fields.append(opt_put_int("funcalls", Int(r[SR_NFEV])))
-    f5_mint(fields^, call.result)
+    var notes = SearchNotes()
+    notes.scalar_on_host[DEVICE](call, "func")
+    notes.mint(fields^, call.result)
 
 
 # ---------------------------------------------------------------- leastsq

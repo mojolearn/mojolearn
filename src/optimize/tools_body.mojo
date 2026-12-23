@@ -15,10 +15,11 @@
                        statement for statement), each free problem by the least-squares family's QR (optimize/lsq_body.mojo
                        `_free_newton`). Method 'trf' is optimize/trf_linear_body.mojo
 
-THE PINNED DECISION: the step of a forward difference is what it is in float32, (x + h) - x, as scipy's."""
+THE PINNED DECISION: the step of a forward difference is what it is in float32, (x + h) - x, as scipy's; where that is 0,
+sqrt(eps) max(1, |x|), as scipy's too."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.linalg_body import PF, PI, opt_abs, opt_dot, opt_max
-from optimize.lsq_body import LSQ_EPS, _free_newton
+from optimize.lsq_body import LSQ_EPS, LSQ_ROOT_EPS, _free_newton
 from optimize.min_methods_body import ST_LEN, ST_EVALS, ST_F, ST_SLOPE, ST_STEP, WOLFE_AMAX, _first_step, opt_wolfe
 from optimize.objective_body import opt_hessian_product, opt_objective
 from optimize.usermodel_objective import OBJ_USER
@@ -130,6 +131,11 @@ def difference_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     else:
         x[t] = _nd_add(a[t], a[n + t])
         h = _nd_sub(x[t], a[t])
+        if h == Float32(0):
+            # a step below x's spacing: scipy's relative one (approx_derivative), away from 0
+            var by = _nd_mul(LSQ_ROOT_EPS, opt_max(Float32(1), opt_abs(a[t])))
+            x[t] = _nd_add(a[t], by if a[t] >= Float32(0) else -by)
+            h = _nd_sub(x[t], a[t])
     um_outputs(plan, scr, x, dst)
     for e in range(count):  # small-loop(over the program's values)
         dst[e] = _nd_div(_nd_sub(dst[e], f0[e]), h)
