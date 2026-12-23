@@ -679,11 +679,12 @@ def _dev_ctx() raises -> DeviceContext:
 
 
 def _dev_scan(ctx: DeviceContext, mut counts: DeviceBuffer[DType.int32], n: Int) raises -> DeviceBuffer[DType.int32]:
-    """Exclusive scan of `n` counts into `n + 1` offsets (total last)."""
-    var off = ctx.enqueue_create_buffer[DType.int32](n + 1)
-    var bs = ctx.enqueue_create_buffer[DType.int32](scan_blocks_needed(n) + 1)
+    """Exclusive scan of `n` counts into `n + 1` offsets (total last); the scan's block sums sit past them in the same
+    buffer, which the caller names past its own wait (enqueued only)."""
+    var blocks = scan_blocks_needed(n) + 1
+    var off = ctx.enqueue_create_buffer[DType.int32](n + 1 + blocks)
+    var bs = off.create_sub_buffer[DType.int32](n + 1, blocks)
     exclusive_scan(ctx, off, counts, bs, n)
-    _ = bs^
     return off^
 
 
