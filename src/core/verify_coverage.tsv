@@ -482,7 +482,7 @@ MultiplicativeLR	estimator	0	1	identity.schedule-object.multiplicative-refused[m
 CompoundKernel	estimator	1	3	CompoundKernel[call:attribute:theta]; identity.gp-kernel.compound-call[call:__call__,answer]; identity.gp-compound-kernel-theta[call:attribute:theta,oracle]		-
 ExtraTreeClassifier	estimator	1	2	ExtraTreeClassifier[fit,roundtrip,answer]; identity.extra-tree.classifier[fit,roundtrip,answer]		-
 ExtraTreeRegressor	estimator	1	2	ExtraTreeRegressor[fit,roundtrip,answer]; identity.extra-tree.regressor[fit,roundtrip,answer]		-
-NuSVC	estimator	1	4	NuSVC[fit,roundtrip,answer]; identity.nu-svc.bound[fit,roundtrip,answer]; identity.nu-svc.free[fit,answer]; identity.nu-svc.platt-infeasible-fold[fit,answer]		-
+NuSVC	estimator	1	4	NuSVC[fit,roundtrip,answer]; identity.nu-svc.bound[fit,roundtrip,answer]; identity.nu-svc.free[fit,answer]; identity.nu-svc.platt-infeasible-fold[fit,answer]	identity.nu-svc.no-probability	-
 NuSVR	estimator	1	2	NuSVR[fit,roundtrip,answer]; identity.nu-svr[fit,roundtrip,answer]		-
 RationalQuadratic	estimator	1	3	RationalQuadratic[fit,answer]; identity.gp-kernel.rational-quadratic[call:__call__,answer]; identity.gp-kernel.regressor-saved[call:fit,call:predict,roundtrip,oracle,answer]		-
 ExpSineSquared	estimator	1	4	ExpSineSquared[fit,answer]; identity.gp-kernel.exp-sine-squared[call:__call__,answer]; identity.gp-kernel.clone-with-theta[call:clone_with_theta,call:__call__,answer]; identity.gp-kernel.regressor-saved[call:fit,call:predict,roundtrip,oracle,answer]		-
