@@ -1,0 +1,12 @@
+diff --git a/x_cluster/tree_bodies.mojo b/x_cluster/tree_bodies.mojo
+--- a/x_cluster/tree_bodies.mojo
++++ b/x_cluster/tree_bodies.mojo
+@@ -242,7 +242,7 @@
+         var p = Int(par[v])
+         if p == v:
+             break
+-        if Int(rank[p - n]) < applied:
++        if Int(rank[p - n]) + 1 < applied:  # SABOTAGE (w780-cut-tree-one-short): the last merge of a cut left out
+             lead = p - n
+         v = p
+     var key = leaf if lead < 0 else Int(low[lead])
