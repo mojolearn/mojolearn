@@ -71,14 +71,21 @@ def xt_forest_log_proba(glue: EntryRef, buf: Int, n: Int) raises -> Int:
 
 def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, dst: Int, score: Int, trees: Int,
                      outputs: Int, rows: Int, cols: Int, classifier: Bool, seed: Int, tree_start: Int,
-                     max_samples: Int, row_major: Bool) raises -> Int:
-    """XT_FOREST_ET_OOB (lane w520-s4a): ExtraTrees' out-of-bag outputs and score; answers the valid rows."""
-    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, dst, score]
+                     max_samples: Int, row_major: Bool, rf: Bool, max_fraction: Float64, weights: Int,
+                     n_outputs: Int, stride: Int) raises -> Int:
+    """XT_FOREST_ET_OOB (lane w520-s4a; the RF layout's draws and several outputs since lane w707a): a flat forest's
+    out-of-bag outputs and score after its fit; answers the valid rows. `rf`: a RandomForest's in-bag draws, its
+    `max_samples` fraction in `max_fraction` and its weighted bootstrap's row weights at `weights` (0: none); else
+    ExtraTrees' with the count `max_samples` (0: every row)."""
+    var addrs: Array[Int, 10] = [forest[0], forest[1], forest[2], forest[3], forest[4], x, y, dst, score, weights]
     var flag = 1 if classifier else 0
-    var ints: Array[Int, 9] = [trees, outputs, rows, cols, flag, seed, tree_start, max_samples, 1 if row_major else 0]
-    var floats: Array[Float64, 9] = [Float64(trees), Float64(outputs), Float64(rows), Float64(cols), Float64(flag),
-                                     Float64(seed), Float64(tree_start), Float64(max_samples),
-                                     Float64(1 if row_major else 0)]
+    var order = 1 if row_major else 0
+    var layout = 1 if rf else 0
+    var ints: Array[Int, 12] = [trees, outputs, rows, cols, flag, seed, tree_start, max_samples, order, layout,
+                                n_outputs, stride]
+    var floats: Array[Float64, 12] = [Float64(trees), Float64(outputs), Float64(rows), Float64(cols), Float64(flag),
+                                      Float64(seed), Float64(tree_start), max_fraction if rf else Float64(max_samples),
+                                      Float64(order), Float64(layout), Float64(n_outputs), Float64(stride)]
     return xt_glue(glue, XT_FOREST_ET_OOB, addrs, ints, floats)
 
 

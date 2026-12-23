@@ -3,8 +3,8 @@ index cbc02bcf44..93e399c509 100644
 --- a/ensemble/forest_auxiliary_device.mojo
 +++ b/ensemble/forest_auxiliary_device.mojo
 @@ -260,7 +260,7 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
-     ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
-     for t in range(trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
+         _rf_oob_masks_device(ctx, dmask, ddraw, trees, rows, sampled, draws)
+     for t in range(0 if draws.rf else trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
          launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(rows),
 -                           UInt64(Int(row_sample_seed(seed, Int32(tree_start + t)))))
 +                           UInt64(Int(row_sample_seed(seed, Int32(tree_start + t + 1)))))  # SABOTAGE (lane w520-s4a): the next tree's draw

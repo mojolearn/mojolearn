@@ -517,7 +517,7 @@ def rf_oob_multi_epilogue[CLASSIFIER: Bool](
     """THE MULTI-OUTPUT OOB SCORE (lane trees-multi2; the kernels above), all on the device, ending with `d_words[4]`
     the score and `d_stats[0]` the valid rows as the single-output epilogue leaves them. Two callers (lane w707a: moved
     unchanged out of ensemble/randomforest.mojo): `compute_oob_score` inside a fit and the pass after a fit
-    (ensemble/forest_auxiliary_device.mojo `forest_oob_device`).
+    (ensemble/forest_auxiliary_device.mojo `forest_et_oob_device`).
 
     Classifier (`num_outputs` = n_outputs x `label_stride` leaf planes; `label_codes` the int32 codes rows x
     n_outputs): the subset accuracy of each output's first-max class over the valid rows, then `d_acc` re-laid in

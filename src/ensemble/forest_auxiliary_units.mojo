@@ -15,7 +15,10 @@ from core.soft_f64 import sf64_log
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.philox import uniform_int_host, RNG_STRIDE
 from extratrees.checks.pcg_rng import row_sample_seed
-from ensemble.host.oob import rf_host_oob_masked
+from ensemble.host.oob import rf_host_oob_masked, rf_host_oob_multi_masked
+from ensemble.host.rf_oracle import host_sampled_rows, host_weight_qcdf
+from xtrees.common.weight_compact_host import host_all_unit
+from std.memory import unsafe_memcpy
 
 @always_inline
 def _aux_key(x: Float32) -> UInt32:
@@ -226,6 +229,39 @@ def forest_log_proba_host(buf: Int, n: Int):
 # `row_sample_for_host`, bit-identical to the device draw the builder fills); the outputs and the score are the RF
 # out-of-bag body's (ensemble/host/oob.mojo `rf_host_oob_masked` here, ensemble/oob_device.mojo's kernels on the
 # device): one body for both forests. Nothing is kept per fit.
+#
+# THE RANDOM FOREST'S DRAWS (lane w707a): a RandomForest's out-of-bag outputs are formed inside the image's fit from the
+# trees it grows; where the forest is not that fit's (trees added by warm_start, trees pruned by ccp_alpha, no tree
+# grown at all, a weighted regressor) this pass runs after the fit instead, over the final trees, with the RF fit's own
+# in-bag rows regenerated: Philox `uniformInt` under the tree's hashed seed (ensemble/randomforest.mojo `RowSampler`,
+# ensemble/host/rf_oracle.mojo `host_sampled_rows`), or for a weighted bootstrap the integer weight CDF's draws; all-one
+# weights draw unweighted, as the fit does. `ForestOobDraws.n_outputs` >= 2 is a multi-output forest of either layout.
+
+
+struct ForestOobDraws(Copyable, Movable):
+    """Whose in-bag draws the out-of-bag pass regenerates, and the forest's outputs."""
+
+    #: random_state and the first tree's index
+    var seed: UInt64
+    var tree_start: Int
+    #: the rows a tree draws: a count, 0 for every row
+    var max_samples: Int
+    #: the RF layout's draws (False: the ExtraTrees fit's)
+    var rf: Bool
+    #: the RF weighted bootstrap's `rows` float32 weights, 0 for none
+    var weights: Int
+    #: 1, or a multi-output forest's outputs, each of `stride` leaf planes (a regressor's stride is 1)
+    var n_outputs: Int
+    var stride: Int
+
+    def __init__(out self, seed: UInt64, tree_start: Int, max_samples: Int):
+        self.seed = seed
+        self.tree_start = tree_start
+        self.max_samples = max_samples
+        self.rf = False
+        self.weights = 0
+        self.n_outputs = 1
+        self.stride = 1
 
 
 def forest_et_oob_sampled(rows: Int, max_samples: Int) -> Int:
@@ -233,12 +269,43 @@ def forest_et_oob_sampled(rows: Int, max_samples: Int) -> Int:
     return rows if max_samples <= 0 else max_samples
 
 
+def _rf_oob_masks_host(masks: Int, trees: Int, rows: Int, sampled: Int, draws: ForestOobDraws):
+    """The RF fit's in-bag masks (trees x rows bytes): `rf_host_oob`'s draws from tree index `draws.tree_start` on, the
+    trees split over the host workers."""
+    var cdf = List[UInt64]()
+    if draws.weights != 0:
+        var given = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=draws.weights)
+        var weights = List[Float32](length=rows, fill=Float32(0))
+        unsafe_memcpy(dest=weights.unsafe_ptr(), src=given, count=rows)
+        if not host_all_unit(weights):
+            cdf = host_weight_qcdf(weights, rows)
+    var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=masks)
+    var tasks = host_predict_task_count_work(trees, trees * sampled)
+    var chunk = host_predict_chunk(trees, tasks)
+    var seed = draws.seed
+    var tree_start = draws.tree_start
+
+    def mark_rf(task: Int) {imm mp, imm chunk, imm trees, imm rows, imm sampled, imm seed, imm tree_start, imm cdf}:
+        for tree in range(task * chunk, min((task + 1) * chunk, trees)):  # native data loop (trees)
+            try:
+                var draw = host_sampled_rows(seed, tree_start + tree, True, rows, sampled, weight_qcdf=cdf)
+                for i in range(len(draw)):  # native data loop (one tree's draw)
+                    mp[tree * rows + Int(draw[i])] = UInt8(1)
+            except:
+                pass  # the draw raises only for rows == 0, refused before the pass
+
+    host_parallelize(mark_rf, tasks)
+    _ = len(cdf)
+
+
 def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows: Int, cols: Int, classifier: Bool,
-                       y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, dst: Int,
-                       score: Int) raises -> Int:
+                       y: Int, draws: ForestOobDraws, row_major: Bool, dst: Int, score: Int) raises -> Int:
     """The pass on the host column: the masks (the draws split over the host workers by tree), then
-    `rf_host_oob_masked` over row-major X. Answers the valid rows."""
-    var sampled = forest_et_oob_sampled(rows, max_samples)
+    `rf_host_oob_masked` (`rf_host_oob_multi_masked` for a multi-output forest) over X in either order. Answers the
+    valid rows."""
+    var sampled = forest_et_oob_sampled(rows, draws.max_samples)
+    var seed = draws.seed
+    var tree_start = draws.tree_start
     var masks = List[UInt8](length=max(trees * rows, 1), fill=UInt8(0))
     var mp = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(masks.unsafe_ptr()))
     var tasks = host_predict_task_count_work(trees, trees * sampled)
@@ -254,9 +321,19 @@ def forest_et_oob_host(forest: List[Int], trees: Int, outputs: Int, x: Int, rows
             except:
                 pass  # the draw raises only for rows == 0, refused before the fit
 
-    host_parallelize(mark, tasks)
+    if draws.rf:
+        _rf_oob_masks_host(Int(masks.unsafe_ptr()), trees, rows, sampled, draws)
+    else:
+        host_parallelize(mark, tasks)
     var valid: Int
-    if classifier:
+    if draws.n_outputs > 1:
+        if classifier:
+            valid = rf_host_oob_multi_masked[True](forest[0], forest[1], forest[2], forest[3], forest[4], trees,
+                Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score, draws.n_outputs, draws.stride)
+        else:
+            valid = rf_host_oob_multi_masked[False](forest[0], forest[1], forest[2], forest[3], forest[4], trees,
+                Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score, draws.n_outputs, draws.stride)
+    elif classifier:
         valid = rf_host_oob_masked[True](forest[0], forest[1], forest[2], forest[3], forest[4], trees, outputs,
             Int(masks.unsafe_ptr()), x, row_major, y, rows, cols, dst, score)
     else:

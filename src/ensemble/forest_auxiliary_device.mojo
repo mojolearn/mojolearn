@@ -5,18 +5,21 @@ Default OFF. NOT COMPILED — NOT TESTED — IDENTITY NOT VERIFIED — QUALITY N
 """
 from std.atomic import Atomic
 from max.gpu import block_idx, block_dim, thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
 from ensemble.forest_auxiliary_units import (
     AuxI32, AuxF32, AuxI64, forest_auxiliary_row, forest_path_length, forest_path_write, FOREST_PATH_STARTS,
-    forest_log_word, forest_et_oob_sampled,
+    forest_log_word, forest_et_oob_sampled, ForestOobDraws,
 )
+from ensemble.decisiontree.batched_levelalgo.random_utils import fnv1a32_hash_seed_tree
+from ensemble.weighted_bootstrap_device import build_weight_cdf_device, launch_weighted_bootstrap_rows
+from xtrees.common.weight_scan_device import device_scan_weights
 from core.device_fold import device_exclusive_scan_total
 from core.philox import launch_uniform_int
 from extratrees.checks.pcg_rng import row_sample_seed
 from ensemble.oob_device import (
     OOB_TPB, OOB_WORDS, OOB_STATS, rf_oob_rows_kernel, rf_oob_clf_stats_kernel, rf_oob_score_kernel,
-    rf_oob_reg_ysum_kernel, rf_oob_reg_mean_kernel, rf_oob_reg_sq_kernel,
+    rf_oob_reg_ysum_kernel, rf_oob_reg_mean_kernel, rf_oob_reg_sq_kernel, rf_oob_multi_epilogue,
 )
 from xtrees.oob import E64_FLAGS, E64_LIMBS, E64_MAX_ROWS, E64_THREADS, limb_reduce_kernel, round_kernel
 
@@ -230,17 +233,48 @@ def _et_oob_mark_kernel(masks: MutPointer[UInt8, MutAnyOrigin], draw: MutPointer
     masks.unsafe_store(Int(tree) * Int(rows) + Int(draw.unsafe_load(i)), UInt8(1))
 
 
+def _rf_oob_masks_device(ctx: DeviceContext, mut dmask: DeviceBuffer[DType.uint8], mut ddraw: DeviceBuffer[DType.int32],
+                         trees: Int, rows: Int, sampled: Int, draws: ForestOobDraws) raises:
+    """The RF fit's in-bag masks on the device (lane w707a; ensemble/forest_auxiliary_units.mojo THE RANDOM FOREST'S
+    DRAWS): `RowSampler`'s two bootstrap arms (ensemble/randomforest.mojo) launch for launch, from tree index
+    `draws.tree_start` on. A weighted bootstrap's weights go up once, and draw unweighted when every one is 1, as the
+    fit's own scan decides."""
+    var weighted = False
+    var dw = ctx.enqueue_create_buffer[DType.float32](rows if draws.weights != 0 else 1)
+    var cdf = Optional[DeviceBuffer[DType.uint64]]()
+    if draws.weights != 0:
+        ctx.enqueue_copy(dst_buf=dw, src_ptr=AuxF32(unsafe_from_address=draws.weights))
+        weighted = not device_scan_weights(ctx, dw, rows).all_unit
+        if weighted:
+            cdf = Optional(build_weight_cdf_device(
+                ctx, dw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[UInt32](), rows))
+    for t in range(trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
+        var tree_seed = fnv1a32_hash_seed_tree(draws.seed, Int32(draws.tree_start + t))
+        if weighted:
+            launch_weighted_bootstrap_rows(ctx, ddraw, cdf.value(), sampled, rows, tree_seed)
+        else:
+            launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(rows), UInt64(Int(tree_seed)))
+        ctx.enqueue_function[_et_oob_mark_kernel](dmask.unsafe_ptr(), ddraw.unsafe_ptr(), Int32(t), Int32(rows),
+            Int32(sampled), grid_dim=(sampled + 255) // 256, block_dim=256)
+    ctx.synchronize()  # the queued draws read the CDF and the weights until here
+    _ = cdf^
+    _ = dw^
+
+
 def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, rows: Int, cols: Int, classifier: Bool,
-                         y: Int, seed: UInt64, tree_start: Int, max_samples: Int, row_major: Bool, dst: Int,
-                         score: Int) raises -> Int:
+                         y: Int, draws: ForestOobDraws, row_major: Bool, dst: Int, score: Int) raises -> Int:
     """`forest_et_oob_host` on the glue's device: each tree's draw by the builder's own Philox launch
     (`launch_uniform_int` under `row_sample_seed`), marked by `_et_oob_mark_kernel`; the walk and the score by the RF
     out-of-bag kernels (ensemble/oob_device.mojo, `compute_oob_score`'s sequence). X, the forest and y go up once; the
-    averaged outputs, the score word and the valid count come down once. Answers the valid rows."""
+    averaged outputs, the score word and the valid count come down once. Answers the valid rows. (Lane w707a) the RF
+    layout's draws by `_rf_oob_masks_device`; a multi-output forest scored by `rf_oob_multi_epilogue`."""
+    var seed = draws.seed
+    var tree_start = draws.tree_start
+    var multi = draws.n_outputs > 1
     if rows > E64_MAX_ROWS:
         raise Error("OOB score: more rows than the exact sum takes")
     var ctx = process_ctx["MojolearnTreesT39AuxiliaryV1"]()
-    var sampled = forest_et_oob_sampled(rows, max_samples)
+    var sampled = forest_et_oob_sampled(rows, draws.max_samples)
     var offsets = AuxI32(unsafe_from_address=forest[0])
     var nodes = Int(offsets.unsafe_load(trees))
     var doff = ctx.enqueue_create_buffer[DType.int32](trees + 1)
@@ -258,7 +292,9 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     ctx.enqueue_copy(dst_buf=dleft, src_ptr=AuxI32(unsafe_from_address=forest[3]))
     ctx.enqueue_copy(dst_buf=dleaf, src_ptr=AuxF32(unsafe_from_address=forest[4]))
     ctx.enqueue_copy(dst_buf=dx, src_ptr=AuxF32(unsafe_from_address=x))
-    for t in range(trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
+    if draws.rf:
+        _rf_oob_masks_device(ctx, dmask, ddraw, trees, rows, sampled, draws)
+    for t in range(0 if draws.rf else trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
         launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(rows),
                            UInt64(Int(row_sample_seed(seed, Int32(tree_start + t)))))
         ctx.enqueue_function[_et_oob_mark_kernel](dmask.unsafe_ptr(), ddraw.unsafe_ptr(), Int32(t), Int32(rows),
@@ -279,9 +315,20 @@ def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, ro
     var dp2 = ctx.enqueue_create_buffer[DType.int64](E64_THREADS * E64_LIMBS)
     var dt1 = ctx.enqueue_create_buffer[DType.int64](E64_LIMBS)
     var dt2 = ctx.enqueue_create_buffer[DType.int64](E64_LIMBS)
-    var dy_codes = ctx.enqueue_create_buffer[DType.int32](max(rows, 1))
-    var dy_values = ctx.enqueue_create_buffer[DType.float32](max(rows, 1))
-    if classifier:
+    # a multi-output y is rows x n_outputs, row-major
+    var dy_codes = ctx.enqueue_create_buffer[DType.int32](max(rows * draws.n_outputs, 1) if classifier else 1)
+    var dy_values = ctx.enqueue_create_buffer[DType.float32](max(rows * draws.n_outputs, 1) if not classifier else 1)
+    if multi and classifier:
+        ctx.enqueue_copy(dst_buf=dy_codes, src_ptr=AuxI32(unsafe_from_address=y))
+        rf_oob_multi_epilogue[True](ctx, dacc, dcnt, dwords, dstats, dflags, rows, outputs,
+                                    Int(dy_codes.unsafe_ptr()), draws.stride)
+    elif multi:
+        ctx.enqueue_copy(dst_buf=dy_values, src_ptr=AuxF32(unsafe_from_address=y))
+        # the epilogue reads the fit objective's [n_outputs scales | targets] layout: the word address that puts the
+        # targets where it looks (it never reads the scales)
+        rf_oob_multi_epilogue[False](ctx, dacc, dcnt, dwords, dstats, dflags, rows, outputs,
+                                     Int(dy_values.unsafe_ptr()) - 4 * draws.n_outputs, 1)
+    elif classifier:
         ctx.enqueue_copy(dst_buf=dy_codes, src_ptr=AuxI32(unsafe_from_address=y))
         ctx.enqueue_function[rf_oob_clf_stats_kernel[DType.int32]](dacc.unsafe_ptr(), dcnt.unsafe_ptr(),
             dy_codes.unsafe_ptr(), Int32(rows), Int32(outputs), dstats.unsafe_ptr(),

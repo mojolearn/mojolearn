@@ -141,9 +141,9 @@ comptime XT_FOREST_DECISION_PATH = 90
 comptime XT_FOREST_LOG_PROBA = 91
 # (lane w520-s4a) ExtraTrees(bootstrap=True, oob_score=True)'s out-of-bag outputs and score over the flat forest: addresses
 # [offsets, colid, quesval, left_child, leaves, x (row-major), y (int32 codes or float32), out (rows x outputs float64),
-# score (one float64)], ints [trees, outputs, rows, cols, classifier, seed, tree_start, max_samples, row_major (0: X
-# column-major)]; answers the valid
-# rows (xtrees/glue_runs.mojo `forest_et_oob_run`)
+# score (one float64), weights (float32 rows, 0: none)], ints [trees, outputs, rows, cols, classifier, seed, tree_start,
+# max_samples, row_major (0: X column-major), rf (1: a RandomForest's draws, float 7 its max_samples fraction; lane
+# w707a), n_outputs, stride]; answers the valid rows (xtrees/glue_runs.mojo `forest_et_oob_run`)
 comptime XT_FOREST_ET_OOB = 92
 # (lane w520-s4a) RandomTreesEmbedding(sparse_output=True)'s one-hot as CSR: addresses [nodes, tree_base, node_col, indices
 # (int32 n x trees), indptr (int32 n + 1), data (float32 n x trees)], ints [n, n_trees, n_cols] (xtrees/glue_runs.mojo

@@ -49,8 +49,9 @@ from ensemble.forest_auxiliary_device import (
     forest_auxiliary_device, forest_decision_path_device, forest_log_proba_device, forest_et_oob_device,
 )
 from ensemble.forest_auxiliary_units import (
-    forest_auxiliary_host, forest_decision_path_host, forest_log_proba_host, forest_et_oob_host,
+    forest_auxiliary_host, forest_decision_path_host, forest_log_proba_host, forest_et_oob_host, ForestOobDraws,
 )
+from ensemble.host.rf_oracle import n_sampled_rows_host
 from xtrees import agnostic_device as agn_dev
 from xtrees import agnostic_host as agn_host
 from xtrees.tree_import_shap_device import (
@@ -258,9 +259,11 @@ def forest_log_proba_run(c: XtCall) raises -> Int:
 
 def forest_et_oob_run(c: XtCall) raises -> Int:
     """XT_FOREST_ET_OOB (lane w520-s4a): ExtraTrees' out-of-bag outputs and score over its flat forest, the RF
-    out-of-bag body on the glue's device or the host column (`XTREES_DEVICE_OPS`). Answers the valid rows."""
-    _need(c, 9, "x_trees_forest_et_oob")
-    _addrs(c, 9, "x_trees_forest_et_oob")
+    out-of-bag body on the glue's device or the host column (`XTREES_DEVICE_OPS`). Answers the valid rows. (Lane
+    w707a) the RF layout's draws (int 9, the fraction as float 7, the bootstrap weights as address 9) and a multi-output
+    forest (ints 10, 11: its outputs and the leaf planes of each)."""
+    _need(c, 12, "x_trees_forest_et_oob")
+    _addrs(c, 10, "x_trees_forest_et_oob")
     var trees = _api_count(_i(c, 0), "x_trees_forest_et_oob")
     var outputs = _api_count(_i(c, 1), "x_trees_forest_et_oob")
     var rows = _api_count(_i(c, 2), "x_trees_forest_et_oob")
@@ -268,17 +271,27 @@ def forest_et_oob_run(c: XtCall) raises -> Int:
     if trees < 1 or outputs < 1 or rows < 1 or cols < 1:
         raise Error("x_trees_forest_et_oob: an empty forest or X has no out-of-bag outputs")
     var classifier = _i(c, 4) != 0
-    var seed = UInt64(_i(c, 5))
-    var tree_start = _i(c, 6)
-    var max_samples = _i(c, 7)
+    var draws = ForestOobDraws(UInt64(_i(c, 5)), _i(c, 6), _i(c, 7))
     var row_major = _i(c, 8) != 0
+    draws.rf = _i(c, 9) != 0
+    if draws.rf:
+        # the RF fit's row count of its max_samples fraction (ensemble/randomforest.mojo `n_sampled_rows_for`)
+        draws.max_samples = n_sampled_rows_host(True, Float32(_f(c, 7)), rows)
+        if draws.max_samples < 1:
+            raise Error("max_samples " + String(_f(c, 7)) + " x n_rows " + String(rows)
+                + " rounds to 0 sampled rows; a tree needs at least one")
+        draws.weights = _a(c, 9)
+    draws.n_outputs = _i(c, 10)
+    draws.stride = _i(c, 11)
+    if draws.n_outputs < 1 or draws.stride < 1 or (draws.n_outputs > 1 and draws.n_outputs * draws.stride != outputs):
+        raise Error("x_trees_forest_et_oob: the forest's leaf width is not its outputs times the planes of each")
     var forest: List[Int] = [_a(c, 0), _a(c, 1), _a(c, 2), _a(c, 3), _a(c, 4)]
     comptime if XTREES_DEVICE_OPS:
-        return forest_et_oob_device(forest, trees, outputs, _a(c, 5), rows, cols, classifier, _a(c, 6), seed,
-                                    tree_start, max_samples, row_major, _a(c, 7), _a(c, 8))
+        return forest_et_oob_device(forest, trees, outputs, _a(c, 5), rows, cols, classifier, _a(c, 6), draws,
+                                    row_major, _a(c, 7), _a(c, 8))
     else:
-        return forest_et_oob_host(forest, trees, outputs, _a(c, 5), rows, cols, classifier, _a(c, 6), seed,
-                                  tree_start, max_samples, row_major, _a(c, 7), _a(c, 8))
+        return forest_et_oob_host(forest, trees, outputs, _a(c, 5), rows, cols, classifier, _a(c, 6), draws,
+                                  row_major, _a(c, 7), _a(c, 8))
 
 
 def _addrs(c: XtCall, n: Int, who: String) raises:
