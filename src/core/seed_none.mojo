@@ -26,10 +26,12 @@ THE TABLE: what None means, per caller group
                         include_last_label='randomized' sets of a split-conformal classifier)
   SEED_NONE_SEARCH   1  RandomizedSearchCV's candidate sampling ONLY (the cv splitter it is  fixed seed 0
                         given keeps that splitter's own rule)
-  SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, Conv1d/Conv2d, GCNConv,     fixed seed 0
-                        SAGEConv, MoEBlock, the RNN family; nn.init with generator=None
-                        (training/nn_init_run.mojo `take`: the seed of the process's default
-                        generator, core/default_stream.mojo, whose stream moves on by each draw)
+  SEED_NONE_MODEL    2  every estimator fit: MLP*, CNNClassifier, the RNN family (the same    fixed seed 0
+                        at every fit); and the process's default sequence, which starts from
+                        it and moves on by each draw (core/default_stream.mojo): nn.init with
+                        generator=None (training/nn_init_run.mojo `take`) and the layers made
+                        on their own with no seed (lane w714: Conv1d, Conv2d, BasicBlock,
+                        Dropout2d, GCNConv, SAGEConv, MoEBlock, an Embedding with no table)
   SEED_NONE_SOLVER   3  the Lanczos start vector (`fast`; `identical` refuses None by name)   fixed seed 0
   SEED_NONE_SAMPLER  4  draws that are not splits (Andrew, 2026-12-22; entropy before):       fixed seed 0
                         KernelDensity.sample (dbscan/density_member.mojo `_kde_sample`),
@@ -40,7 +42,10 @@ THE TABLE: what None means, per caller group
                         stats.qmc.Sobol / Halton(rng=None) with scramble on
                         (randstreams/stream_member.mojo `_new` / `_qmc_seed`, once per
                         construction: successive draws from one object still advance),
-                        inspection.permutation_importance (model_selection/inspection_run.mojo)
+                        inspection.permutation_importance (model_selection/inspection_run.mojo);
+                        a Session's random operations with no seed and no counter, which start
+                        from it and move on by each call (lane w714: OpsSession.draws,
+                        autograd/session_op_admit.mojo `draw_words` / `draw_key`)
 A fixed group returns SEED_NONE_FIXED_SEED (0, the value the schema-resolved None defaults already pack), a pure
 constant: repeated calls in one process give the same seed. Every call site and its group is listed in
 ~/mojolearn-evidence/briefs-20261208/seeds-RESULT.md. OS entropy is read only for SEED_NONE_SPLITTER and the

@@ -132,7 +132,7 @@ backward, and calling `backward` for several losses before one step sums their g
 | Optimizers | `sgd`, `momentum` (optionally Nesterov), `adam`, `adamw`, with weight decay | `optimizer` (`sgd` with optional momentum and Nesterov, `adam`, `adamw`, with weight decay) and `step`, in place on the device; `zero_grad`; `optimizer_state` and `load_optimizer_state` for checkpoints |
 | Schedules and stopping | `constant`, `step`, `exponential`; stop after `n_iter_no_change` epochs without improvement | `constant`, `step`, `exponential`, advanced by `scheduler_step`; your own stopping rule |
 | Shapes | `Sequential(input_shape=...)`, `conv2d`, `max_pool2d`, `avg_pool2d`, `reshape`, `permute`, `flatten` | tensors of up to 8 dimensions; `shape`; batched `matmul`; `reshape`, `flatten`, `squeeze`, `unsqueeze`, `permute`, `transpose` of any two axes; `sum`, `mean`, `max` over axes; `softmax`, `log_softmax` along an axis; `concat`, `stack`, `split`, `take`, `index_select`, `slice`, `roll`, `tile`, `repeat_interleave`, `tril`, `triu`; `einsum`; `conv2d`, `max_pool2d`, `avg_pool2d` |
-| Data | shuffling and batching from `seed` | `randperm` (a seeded row order, integer ids), `index_select` (a batch of rows), `dropout` (a seeded mask) |
+| Data | shuffling and batching from `seed` | `randperm` (a row order, integer ids), `index_select` (a batch of rows), `dropout` (a random mask); with no seed each call draws afresh, the same on every run |
 | Import weights | `load_state_dict` (a PyTorch `state_dict` or a safetensors checkpoint) | `load_weights` |
 
 ## Example: a two-expert mixture classifier

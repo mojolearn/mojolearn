@@ -56,7 +56,7 @@
    "estimator": "LSTMRegressor", "construct": {"random_state": null}},
   {"lane": "default.fit.cnn", "profile": "identity", "default_twice": true, "note": "CNNClassifier's None seed: the model group. It seeds the training stream (the epochs' row order), so the batch is smaller than the fixture: another order is another set of updates.",
    "estimator": "CNNClassifier", "construct": {"batch_size": 4, "max_iter": 3, "random_state": null}},
-  {"lane": "default.layer.conv2d", "profile": "identity", "default_twice": true, "note": "Conv2d's None seed (its initial weights): the model group.",
+  {"lane": "default.layer.conv2d", "profile": "identity", "default_twice": true, "note": "Conv2d with no seed, the first layer of a program: draw 0 of the default sequence (the model group's; the verify gives this test a new one). That a second layer draws other weights is default.layers.cnn's (default_sequence.json).",
    "estimator": "Conv2d", "construct": {"in_channels": 1, "out_channels": 2, "kernel_size": 3, "random_state": null}, "fit": false,
    "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [1, 1, 4, 4], "fill": "ramp"}], "digest": true}]},
 

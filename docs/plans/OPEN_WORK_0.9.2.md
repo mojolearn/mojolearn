@@ -628,9 +628,6 @@ Open, by lines x libraries and how often a routine change edits them (`git log 6
   affinity 'rbf' (a dense n x n matrix; 0.9.1: the 10-neighbour graph); `LogisticRegression`'s max_iter 100 (0.9.1:
   1000; no warning when it stops early, only `retcode_` 3); `GaussianProcessRegressor`'s optimizer (0.9.1: None, a
   caller's own kernel used as given).
-- Unseeded draws that repeat (older than 0.9.2): layers made on their own (`Conv2d`, `GCNConv`, `MoEBlock`, the
-  recurrent ones) all start from seed 0, and `Session.dropout`, `randn_like` and `randperm` give the same draw at every
-  call; `nn.init`'s advancing default sequence (`src/core/default_stream.mojo`) could serve them, or they stay.
 - The 103 verify fault arms that sit in the native listing beside the main arm table: one table or two.
 - Worktrees kept because they are dirty or unmerged: admit-tree, apple-release, records-091, release-091, src-move.
 - A text value holding a NUL byte in the AnnData-compatible container (audit lane w669a, 2026-12-23). TODAY: `set`
