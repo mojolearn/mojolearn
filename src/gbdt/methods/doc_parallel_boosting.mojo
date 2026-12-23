@@ -304,6 +304,7 @@ from gbdt.gpu_util.kernel.fill import launch_make_sequence
 from gbdt.gpu_util.kernel.bootstrap import (
     bootstrap_grid_blocks,
     create_bootstrap_seeds,
+    BOOTSTRAP_KEEP_DRAWS,
     BOOTSTRAP_KERNEL_BAYESIAN,
     BOOTSTRAP_KERNEL_BERNOULLI,
     BOOTSTRAP_KERNEL_POISSON,
@@ -4257,8 +4258,20 @@ def fit_with_test(
     var non_symmetric = grow_policy != GROW_SYMMETRIC
     # resolved ONCE per fit: which instantiation of the non-symmetric
     # searcher grows this fit's trees (`fit_non_symmetric_tree_selected`)
+    # (lane w707c) `min_data_in_leaf` above 1 counts the rows a Bernoulli or
+    # Poisson draw left in the tree, as CatBoost's filtered partition does
+    # (`kernel/drawn_rows.mojo`; at 1 a leaf of one drawn row has nothing to
+    # gain from a split). Such a fit's `stats` holds the draws as one plane
+    # more, and its searcher is the variant that reads them
+    var draws_counted = (
+        non_symmetric and min_data_in_leaf > 1
+        and (
+            bootstrap_type == BOOTSTRAP_KERNEL_BERNOULLI
+            or bootstrap_type == BOOTSTRAP_KERNEL_POISSON
+        )
+    )
     var ns_variant = ns_variant_for(
-        min_child_hessian, len(split_constraints) > 0
+        min_child_hessian, len(split_constraints) > 0, draws_counted
     )
     # lane gbdt-constraints-3: whether the leaf walker runs its constrained
     # form (clamp to the leaf's bounds and the step limit, the L1
@@ -4464,7 +4477,9 @@ def fit_with_test(
 
     # their der/der2 buffers, in the two-plane layout the histogram kernels
     # already read. See the DEVIATION BLOCK in `pointwise_targets.mojo`.
-    var stats = ctx.enqueue_create_buffer[DType.float32](stat_count * n_rows)
+    var stats = ctx.enqueue_create_buffer[DType.float32](
+        (stat_count + 1 if draws_counted else stat_count) * n_rows
+    )
 
     # growth permutes this, so it is reseeded to the identity every
     # iteration exactly as their per-iteration dataset view is -- ON THE
@@ -4674,6 +4689,8 @@ def fit_with_test(
             if boot_kind != BOOTSTRAP_KERNEL_BERNOULLI:
                 raise Error("a warm start continues the Bernoulli bootstrap only")
             launch_bootstrap_skip(ctx, boot_seeds, n_rows, warm.value().stages)
+        if draws_counted:
+            boot_kind += BOOTSTRAP_KEEP_DRAWS  # the same draws, kept a row
     else:
         boot_seeds = ctx.enqueue_create_buffer[DType.uint64](1)
     var boot_mag_part = ctx.enqueue_create_buffer[DType.float32](
@@ -5407,7 +5424,9 @@ def fit_with_test(
                 ws, dws, trace,
                 one_hot=one_hot,
                 approx_dim=approx_dim,
-                multiclass_optimization=objective == OBJECTIVE_MULTICLASS,
+                # MultiClass was refused above under these policies (it was
+                # compared here once a tree)
+                multiclass_optimization=False,
                 random_seed=tree_seed,
                 tag_prefix=_tree_tag(iteration) + ".",
                 mags_dev=ns_mags_opt^,

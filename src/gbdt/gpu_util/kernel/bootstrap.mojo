@@ -57,15 +57,16 @@ the histogram where they stream 66%, so the sampling buys accuracy here
 and buys accuracy AND about a third of the histogram time there. That is
 the whole of the difference and it is a real one to close.
 
-THE ONE PLACE THE ANSWER DIVERGES: a test that counts ROWS rather than
-summing WEIGHTS sees the filtered count on their side and the full count
-on ours. `min_data_in_leaf` is that test, wired in the non-symmetric
-searcher (Depthwise, Lossguide). scikit-learn's classes, whose
-`min_samples_split` it is, count the drawn rows (lane w707b:
-`GbdtStageOptions.drawn_rows`, NS_VARIANT_DRAWN,
-greedy_subsets_searcher/kernel/drawn_rows.mojo). The booster's own
-`min_data_in_leaf` under a Bernoulli bootstrap still counts every row of
-the partition, the ones the draw left out included.
+THE ONE PLACE THE ANSWER WOULD DIVERGE is a test that counts ROWS rather
+than summing WEIGHTS: it sees the filtered count on their side and the
+full count of a leaf's partition on ours. `min_data_in_leaf` is that test,
+wired in the non-symmetric searcher (Depthwise, Lossguide), and above 1 it
+counts the drawn rows as theirs does (lane w707c): the draw kernel keeps
+each row's draw in one plane more (`BOOTSTRAP_KEEP_DRAWS`; no other fit
+allocates or writes it) and the search counts them a leaf
+(NS_VARIANT_DRAWN, greedy_subsets_searcher/kernel/drawn_rows.mojo).
+scikit-learn's classes, whose `min_samples_split` it is, count the rows of
+nonzero weight (`GbdtStageOptions.drawn_rows`, lane w707b).
 
 ONE kernel where they launch three. Theirs: `BayesianBootstrapImpl` over
 a ones buffer, then `MultiplyVector` twice (der, weights). Ours folds the
@@ -117,6 +118,9 @@ from gbdt.gpu_util.bootstrap_body import bootstrap_draw, bootstrap_seed, bootstr
 comptime BOOTSTRAP_KERNEL_BAYESIAN = 0
 comptime BOOTSTRAP_KERNEL_BERNOULLI = 1
 comptime BOOTSTRAP_KERNEL_POISSON = 2
+#: (lane w707c) added to BERNOULLI or POISSON: the same draw, each row's also
+#: stored behind the caller's `stat_count` planes (`stats` holds one more)
+comptime BOOTSTRAP_KEEP_DRAWS = 16
 
 #: their launch shape (`bootstrap.cu:79-84`): block 256, grid
 #: `min(ceil(seeds/256), ceil(rows/256))`.
@@ -126,7 +130,7 @@ comptime BOOTSTRAP_BLOCK_SIZE = 256
 comptime BOOTSTRAP_SEED_COUNT = 65536
 
 
-def bootstrap_kernel[bootstrap_type: Int](
+def bootstrap_kernel[bootstrap_type: Int, keep_draws: Bool](
     seeds: MutPointer[UInt64, MutAnyOrigin],
     stats: MutPointer[Float32, MutAnyOrigin],
     n_rows_in: Int32,
@@ -162,6 +166,9 @@ def bootstrap_kernel[bootstrap_type: Int](
     Bayesian and Poisson do `seeds += blockIdx.x * blockDim.x +
     threadIdx.x` (`:9`, `:37`), Uniform does `seeds += i` where `i` is the
     same expression (`:53-54`). Same address, written twice.
+
+    `keep_draws` (BOOTSTRAP_KEEP_DRAWS): plane `stat_count` of `stats` takes
+    each row's draw; neither magnitude reads it.
     """
     var n = Int(n_rows_in)
     var tid = Int(thread_idx.x)
@@ -177,6 +184,8 @@ def bootstrap_kernel[bootstrap_type: Int](
         # the one draw body (gbdt/gpu_util/bootstrap_body.mojo); the kind is
         # this kernel's comptime parameter, so its branch folds away
         var bw = bootstrap_draw(bootstrap_type, param, s)
+        comptime if keep_draws:
+            stats.unsafe_store(Int(stat_count_in) * n + i, bw)
 
         # EVERY DERIVATIVE PLANE, NOT JUST THE FIRST. This loop used to be
         # two hard-coded loads, `stats[i]` and `stats[n + i]`, and
@@ -340,12 +349,12 @@ def bootstrap_gated_kernel[bootstrap_type: Int](
     any barrier, so the early return is block-uniform."""
     if gate.unsafe_load(0) != Int32(0):
         return
-    bootstrap_kernel[bootstrap_type](
+    bootstrap_kernel[bootstrap_type, False](
         seeds, stats, n_rows_in, param, mags, compute_mags_in, stat_count_in
     )
 
 
-def _launch_bootstrap_arm[bootstrap_type: Int, GATED: Bool](
+def _launch_bootstrap_arm[bootstrap_type: Int, GATED: Bool, keep_draws: Bool = False](
     ctx: DeviceContext,
     gate: MutPointer[Int32, MutAnyOrigin],
     mut seeds: DeviceBuffer[DType.uint64],
@@ -368,7 +377,7 @@ def _launch_bootstrap_arm[bootstrap_type: Int, GATED: Bool](
             block_dim=(BOOTSTRAP_BLOCK_SIZE, 1, 1),
         )
     else:
-        ctx.enqueue_function[bootstrap_kernel[bootstrap_type]](
+        ctx.enqueue_function[bootstrap_kernel[bootstrap_type, keep_draws]](
             seeds.unsafe_ptr(), stats.unsafe_ptr(), Int32(n_rows), param,
             mags.unsafe_ptr(), Int32(1) if compute_mags else Int32(0),
             Int32(stat_count),
@@ -402,6 +411,20 @@ def _launch_bootstrap_impl[GATED: Bool](
             ctx, gate, seeds, stats, n_rows, param, mags, compute_mags, stat_count
         )
     else:
+        # the kept draws (lane w707c), after the three kinds, whose tests are
+        # unchanged; the gated executor grows no non-symmetric tree
+        comptime if not GATED:
+            if len(stats) >= (stat_count + 1) * n_rows:
+                if bootstrap_type == BOOTSTRAP_KERNEL_BERNOULLI + BOOTSTRAP_KEEP_DRAWS:
+                    _launch_bootstrap_arm[BOOTSTRAP_KERNEL_BERNOULLI, GATED, True](
+                        ctx, gate, seeds, stats, n_rows, param, mags, compute_mags, stat_count
+                    )
+                    return
+                if bootstrap_type == BOOTSTRAP_KERNEL_POISSON + BOOTSTRAP_KEEP_DRAWS:
+                    _launch_bootstrap_arm[BOOTSTRAP_KERNEL_POISSON, GATED, True](
+                        ctx, gate, seeds, stats, n_rows, param, mags, compute_mags, stat_count
+                    )
+                    return
         raise Error(
             "unknown bootstrap kernel type " + String(bootstrap_type)
         )
