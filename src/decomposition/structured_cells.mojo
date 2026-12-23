@@ -582,6 +582,8 @@ comptime TM_TURN_ROW = 6  # row p4 of Q becomes a multiple of e1
 comptime TM_RESTORE = 7  # R with p5 entries below the diagonal of the columns from p4 becomes upper trapezoidal
 comptime TM_TURN_NEW = 8  # the last row of R is taken into the ones above it
 comptime TM_TURN_COLUMN = 9  # the entries of column p4 below row p4 are taken out, from the bottom
+comptime TM_FULL_LU = 10  # TM_BAND_LU of full systems, each its n x n words row by row: p1 = p2 = n - 1, p3 = n
+comptime TM_FULL_SOLVE = 11  # TM_LU_SOLVE over them
 
 #: a system's state words before its pivots: the failed step (0: none), the last column an exchange has reached
 comptime ST_FAILED = 0
@@ -609,7 +611,7 @@ def tm_phases[OP: Int]() -> Int:
 
 @always_inline
 def tm_steps[OP: Int](p0: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int) -> Int:
-    comptime if OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE:
+    comptime if OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE or OP == TM_FULL_SOLVE:
         return 2 * p0
     elif OP == TM_TURN_W or OP == TM_TURN_ROW:
         return p1 - 1
@@ -659,16 +661,16 @@ def tm_turn[OP: Int](s: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int) -> SIM
 def tm_count[OP: Int, PHASE: Int](s: Int, line: Int, st: I32Ptr, d: StPtr, p0: Int, p1: Int, p2: Int, p3: Int, p4: Int,
                                   p5: Int) -> Int:
     """The units of a phase of step s (read after the phases before it are done)."""
-    comptime if OP == TM_BAND_LU or OP == TM_BAND_CHOLESKY:
+    comptime if OP == TM_BAND_LU or OP == TM_BAND_CHOLESKY or OP == TM_FULL_LU:
         if st.unsafe_load(line * (ST_BAND + p0) + ST_FAILED) != Int32(0):
             return 0
         comptime if PHASE == 0:
             return 1
-        elif OP == TM_BAND_LU:
+        elif OP == TM_BAND_LU or OP == TM_FULL_LU:
             return min(p1, p0 - 1 - s)
         else:
             return min(p2, p0 - 1 - s)
-    elif OP == TM_LU_SOLVE:
+    elif OP == TM_LU_SOLVE or OP == TM_FULL_SOLVE:
         comptime if PHASE == 0:
             return 1
         else:
@@ -712,9 +714,9 @@ def tm_where[OP: Int](s: Int, line: Int, mp: I32Ptr, p0: Int, p1: Int, p2: Int, 
                       p5: Int) -> SIMD[DType.int64, 4]:
     """What the units of every phase of step s of a line look up alike, found once by the caller: a rotation's lines
     (`tm_turn`), a substitution's system, a recursion's first column and first row."""
-    comptime if OP == TM_BAND_LU or OP == TM_BAND_CHOLESKY:
+    comptime if OP == TM_BAND_LU or OP == TM_BAND_CHOLESKY or OP == TM_FULL_LU:
         return SIMD[DType.int64, 4](Int64(0), Int64(0), Int64(0), Int64(0))
-    elif OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE:
+    elif OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE or OP == TM_FULL_SOLVE:
         return SIMD[DType.int64, 4](Int64(Int(mp.unsafe_load(line))), Int64(0), Int64(0), Int64(0))
     elif OP == TM_LEVINSON:
         return SIMD[DType.int64, 4](Int64(Int(mp.unsafe_load(2 * line))), Int64(Int(mp.unsafe_load(2 * line + 1))),
@@ -727,13 +729,13 @@ def tm_where[OP: Int](s: Int, line: Int, mp: I32Ptr, p0: Int, p1: Int, p2: Int, 
 def tm_words[OP: Int, PHASE: Int](s: Int, line: Int, b: StPtr, c: StPtr, d: StPtr, p0: Int) -> SIMD[DType.uint64, 2]:
     """The words the units of a phase all read and none writes, read once by the caller after the phases before it: a
     rotation's cosine and sine, a substitution's solved word, a recursion's scalars (zeros where there are none)."""
-    comptime if (OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE) and PHASE == 1:
+    comptime if (OP == TM_LU_SOLVE or OP == TM_CHOLESKY_SOLVE or OP == TM_FULL_SOLVE) and PHASE == 1:
         return SIMD[DType.uint64, 2]((b + line * p0).unsafe_load(s if s < p0 else 2 * p0 - 1 - s), UInt64(0))
     elif OP == TM_LEVINSON and (PHASE == 2 or PHASE == 5):
         var scalars = c + (line * lv_words(p0) + 4 * p0 + 5 * LV_LANES)
         comptime at = 0 if PHASE == 2 else 2
         return SIMD[DType.uint64, 2](scalars.unsafe_load(at), scalars.unsafe_load(at + 1))
-    elif OP >= TM_TURN_W and PHASE == 1:
+    elif OP >= TM_TURN_W and OP <= TM_TURN_COLUMN and PHASE == 1:
         return SIMD[DType.uint64, 2](d.unsafe_load(0), d.unsafe_load(1))
     else:
         return SIMD[DType.uint64, 2](UInt64(0), UInt64(0))
@@ -744,14 +746,14 @@ def tm_unit[OP: Int, PHASE: Int](t: Int, s: Int, line: Int, place: SIMD[DType.in
                                  a: StPtr, b: StPtr, c: StPtr, d: StPtr, st: I32Ptr, p0: Int, p1: Int, p2: Int, p3: Int,
                                  p4: Int, p5: Int):
     """Unit t of a phase of step s of a line; place and words: `tm_where` and `tm_words`."""
-    comptime if OP == TM_BAND_LU:
-        _band_lu[PHASE](t, s, a + line * p3 * p0, st + line * (ST_BAND + p0), p0, p1, p2)
+    comptime if OP == TM_BAND_LU or OP == TM_FULL_LU:
+        _band_lu[PHASE, OP == TM_FULL_LU](t, s, a + line * p3 * p0, st + line * (ST_BAND + p0), p0, p1, p2)
     elif OP == TM_BAND_CHOLESKY:
         _band_cholesky[PHASE](t, s, a + line * p3 * p0, st + line * (ST_BAND + p0), p0, p2, p1 != 0)
-    elif OP == TM_LU_SOLVE:
+    elif OP == TM_LU_SOLVE or OP == TM_FULL_SOLVE:
         var system = Int(place[0])
-        _lu_solve[PHASE](t, s, a + system * p3 * p0, b + line * p0, st + system * (ST_BAND + p0) + ST_BAND, p0, p1, p2,
-                         words[0])
+        _lu_solve[PHASE, OP == TM_FULL_SOLVE](t, s, a + system * p3 * p0, b + line * p0,
+                                              st + system * (ST_BAND + p0) + ST_BAND, p0, p1, p2, words[0])
     elif OP == TM_CHOLESKY_SOLVE:
         _cholesky_solve[PHASE](t, s, a + Int(place[0]) * p3 * p0, b + line * p0, p0, p2, p1 != 0, words[0])
     elif OP == TM_LEVINSON:
@@ -762,15 +764,25 @@ def tm_unit[OP: Int, PHASE: Int](t: Int, s: Int, line: Int, place: SIMD[DType.in
 
 
 @always_inline
-def _band_lu[PHASE: Int](t: Int, j: Int, w: StPtr, st: I32Ptr, n: Int, l: Int, u: Int):
+def _lu_at[FULL: Bool](kv: Int, n: Int, i: Int, j: Int) -> Int:
+    """Where entry (i, j) of a system of order n is kept: row by row (FULL), or in the band's rows (kv = l + u)."""
+    comptime if FULL:
+        return i * n + j
+    else:
+        return (kv + i - j) * n + j
+
+
+@always_inline
+def _band_lu[PHASE: Int, FULL: Bool = False](t: Int, j: Int, w: StPtr, st: I32Ptr, n: Int, l: Int, u: Int):
     """A = P L U in place: A(i, j) at w[(l + u + i - j) n + j], 2 l + u + 1 rows of n words (the first l rows, the fill,
-    are zeros before). Column j: the pivot and the exchange, then one unit per row below it."""
+    are zeros before); FULL: at w[i n + j], l = u = n - 1. Column j: the pivot and the exchange, then one unit per row
+    below it."""
     var kv = l + u
     comptime if PHASE == 0:
         var p = 0
-        var most = dabs(w.unsafe_load(kv * n + j))
+        var most = dabs(w.unsafe_load(_lu_at[FULL](kv, n, j, j)))
         for i in range(1, min(l, n - 1 - j) + 1):
-            var v = dabs(w.unsafe_load((kv + i) * n + j))
+            var v = dabs(w.unsafe_load(_lu_at[FULL](kv, n, j + i, j)))
             if dgt(v, most):
                 most = v
                 p = i
@@ -782,24 +794,26 @@ def _band_lu[PHASE: Int](t: Int, j: Int, w: StPtr, st: I32Ptr, n: Int, l: Int, u
         st.unsafe_store(ST_LAST, Int32(last))
         if p != 0:
             for k in range(j, last + 1):
-                var one = (kv + j - k) * n + k
+                var one = _lu_at[FULL](kv, n, j, k)
                 var two = one + p * n
                 var held = w.unsafe_load(one)
                 w.unsafe_store(one, w.unsafe_load(two))
                 w.unsafe_store(two, held)
     else:
         var i = t + 1
-        var f = ddiv(w.unsafe_load((kv + i) * n + j), w.unsafe_load(kv * n + j))
-        w.unsafe_store((kv + i) * n + j, f)
+        var own = _lu_at[FULL](kv, n, j + i, j)
+        var f = ddiv(w.unsafe_load(own), w.unsafe_load(_lu_at[FULL](kv, n, j, j)))
+        w.unsafe_store(own, f)
         if deq(f, D64_ZERO):
             return
         for k in range(j + 1, Int(st.unsafe_load(ST_LAST)) + 1):
-            var at = (kv + j + i - k) * n + k
-            w.unsafe_store(at, dsub(w.unsafe_load(at), dmul(f, w.unsafe_load((kv + j - k) * n + k))))
+            var at = _lu_at[FULL](kv, n, j + i, k)
+            w.unsafe_store(at, dsub(w.unsafe_load(at), dmul(f, w.unsafe_load(_lu_at[FULL](kv, n, j, k)))))
 
 
 @always_inline
-def _lu_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, piv: I32Ptr, n: Int, l: Int, u: Int, own: D64):
+def _lu_solve[PHASE: Int, FULL: Bool = False](t: Int, s: Int, w: StPtr, x: StPtr, piv: I32Ptr, n: Int, l: Int,
+                                              u: Int, own: D64):
     """x (n words) becomes A^-1 x from `_band_lu`'s words: the steps 0 .. n - 1 with L, then n .. 2 n - 1 with U. own: the
     step's solved word of x (phase 1)."""
     var kv = l + u
@@ -812,14 +826,14 @@ def _lu_solve[PHASE: Int](t: Int, s: Int, w: StPtr, x: StPtr, piv: I32Ptr, n: In
                 x.unsafe_store(p, held)
         else:
             var i = t + 1
-            x.unsafe_store(s + i, dsub(x.unsafe_load(s + i), dmul(w.unsafe_load((kv + i) * n + s), own)))
+            x.unsafe_store(s + i, dsub(x.unsafe_load(s + i), dmul(w.unsafe_load(_lu_at[FULL](kv, n, s + i, s)), own)))
         return
     var j = 2 * n - 1 - s
     comptime if PHASE == 0:
-        x.unsafe_store(j, ddiv(x.unsafe_load(j), w.unsafe_load(kv * n + j)))
+        x.unsafe_store(j, ddiv(x.unsafe_load(j), w.unsafe_load(_lu_at[FULL](kv, n, j, j))))
     else:
         var i = j - 1 - t
-        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load((kv + i - j) * n + j), own)))
+        x.unsafe_store(i, dsub(x.unsafe_load(i), dmul(w.unsafe_load(_lu_at[FULL](kv, n, i, j)), own)))
 
 
 @always_inline
@@ -945,6 +959,19 @@ def _levinson[PHASE: Int](t: Int, m: Int, c: StPtr, r: StPtr, y: StPtr, st: I32P
 
 
 @always_inline
+def st_rotation(u: D64, v: D64, mut cosine: D64, mut sine: D64) -> D64:
+    """The rotation that takes (u, v), v not 0, to (r, 0): r > 0, answered, cosine u / r and sine v / r (scaled by the
+    larger, so no square leaves the doubles)."""
+    var w = dmax(dabs(u), dabs(v))
+    var uw = ddiv(u, w)
+    var vw = ddiv(v, w)
+    var r = dmul(w, dsqrt(dadd(dmul(uw, uw), dmul(vw, vw))))
+    cosine = ddiv(u, r)
+    sine = ddiv(v, r)
+    return r
+
+
+@always_inline
 def _turn_unit[OP: Int, PHASE: Int](t: Int, turn: SIMD[DType.int64, 4], cosine: D64, sine: D64, a: StPtr, b: StPtr,
                                     c: StPtr, d: StPtr, p1: Int, p3: Int, p4: Int):
     """One rotation (`tm_turn`'s lines): the lead finds (cos, sin) that take the second of two words to 0, then one unit
@@ -969,12 +996,11 @@ def _turn_unit[OP: Int, PHASE: Int](t: Int, turn: SIMD[DType.int64, 4], cosine: 
             v = b.unsafe_load(y * p3 + first)
         if deq(v, D64_ZERO):
             return
-        var w = dmax(dabs(u), dabs(v))
-        var uw = ddiv(u, w)
-        var vw = ddiv(v, w)
-        var r = dmul(w, dsqrt(dadd(dmul(uw, uw), dmul(vw, vw))))
-        d.unsafe_store(0, ddiv(u, r))
-        d.unsafe_store(1, ddiv(v, r))
+        var cos_word = D64_ZERO
+        var sin_word = D64_ZERO
+        var r = st_rotation(u, v, cos_word, sin_word)
+        d.unsafe_store(0, cos_word)
+        d.unsafe_store(1, sin_word)
         comptime if OP == TM_TURN_W:
             c.unsafe_store(x, r)
             c.unsafe_store(y, D64_ZERO)
