@@ -650,12 +650,14 @@ def _fixture_fit(handle: Int, index: Int, lane: VerifyLane, mut fx: VerifyFixtur
 struct _LentArrays(Movable):
     """Lane w703a: the device vectors one call was lent (VERIFY_ARRAY_DEVICE) and the DLPack tensors over them, freed
     when the holder ends: after the call, or on its refusal. Empty, no allocation, for every other call. The caller
-    names it after the call (Mojo ends a value at its last use)."""
+    names it after the call (Mojo ends a value at its last use). `at[i]`: the call array the i-th vector is."""
     var handles: List[Int]
+    var at: List[Int]
     var tensors: List[List[Int64]]
 
     def __init__(out self):
         self.handles = List[Int]()
+        self.at = List[Int]()
         self.tensors = List[List[Int64]]()
 
     def __del__(deinit self):
@@ -3803,6 +3805,7 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
             # device array can be lent
             var tensor = _lend_in(Int(bufs[j].unsafe_ptr()), extents[j], lent)
             if tensor != 0:
+                lent.at.append(j)
                 ptrs.append(tensor)
                 ranks[j] = Int64(0)
                 shapes.append(0)
@@ -3946,7 +3949,6 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                                block.shapes, block.dtypes, 0, 0, 0, 0, _method_flags(method, x_steps),
                                Int(value_word.unsafe_ptr()))
     _ = len(value_word)  # written through its address by the call (AGENTS.md part 6)
-    _ = len(lent.handles)  # lane w703a: the device vectors live past the call, then are freed
     var kept = List[ResultArray]()
     var made = List[Int]()
     var result_digest = String("")
@@ -3979,11 +3981,18 @@ def _run_method_c(target: Int, method_name: String, var keys: List[String], var 
                 cols = 1
                 for d in range(1, rank):  # small-loop(the array's extents)
                     cols *= Int(extents[j][d])
-            kept.append(ResultArray(method.arrays[s].name + String(j), Int(dtypes[j]), min(rank, 2), rows, cols,
-                                    bufs[j].copy()))
+            var word = Int(dtypes[j])
+            for q in range(len(lent.at)):  # small-loop(the call's device arrays: one to four)
+                if lent.at[q] == j:
+                    # lane w703b: written where it lies, on the device: its words read back into the call's buffer
+                    seam_verify_lend(Int(bufs[j].unsafe_ptr()), Int(extents[j][0]), lent.handles[q],
+                                     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=8))
+                    word = MEMBER_F32
+            kept.append(ResultArray(method.arrays[s].name + String(j), word, min(rank, 2), rows, cols, bufs[j].copy()))
     _ = len(bufs)  # the call read the arrays through the block's words: alive past it (AGENTS.md part 6)
     _ = len(extents)
     _ = len(descs)  # lane verify-in-core round 3: the CSR descriptors the call read
+    _ = len(lent.handles)  # lane w703a: the device vectors live past the call and its reads, then are freed
     var scalars = _value_scalars(method, kept, value_word)
     var done = _CallDone(made^, kept^, name^)
     swap(done.digest, result_digest)

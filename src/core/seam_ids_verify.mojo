@@ -13,5 +13,5 @@ comptime SEAM_CROSS_SOCKET_OPEN = 451
 #: [state].
 comptime SEAM_META_ITERIMP_NESTED_PLAN = 452
 #: core/seam_verify.mojo `seam_verify_lend` (lane w703a; answered by the evidence unit): addresses [answer Int[3]]; ints
-#: [source address, n, handle].
+#: [source address, n, handle] (handle 0: made from the source; source 0: freed; both given: read back into it).
 comptime SEAM_VERIFY_LEND = 453

@@ -25,8 +25,9 @@ nn_init_check.mojo), judge the host form of the non-finite clip.
 Fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/w701a_init_device_copy_dropped.patch (no device
 array is written: the four out= tests FAIL), core/sabotage/w701b_nan_words_dropped.patch (the device publishing pass not
 launched: NVIDIA's and AMD's own NaN words stay), training/sabotage/w701b_clip_nan_unpublished.patch (the clip's host
-one not run: x86's NaN word stays), sequence/sabotage/w701b_caller_tensors_unstepped.patch (Lion steps nothing) and
-training/sabotage/w701b_caller_params_not_returned.patch (SGD steps the optimizer's own copy).
+one not run: x86's NaN word stays), sequence/sabotage/w701b_caller_tensors_unstepped.patch (Lion steps nothing),
+training/sabotage/w701b_caller_params_not_returned.patch (SGD steps the optimizer's own copy),
+core/sabotage/w703b_array_unscale_skipped.patch and w703b_refused_unscale_written.patch (the GradScaler's test).
 """
 from std.math import inf, nan
 from std.memory import UnsafePointer, bitcast
@@ -38,13 +39,15 @@ from core.device_write import DEVICE_ARRAY_BIT
 from core.function_call import FunctionView
 from core.function_route_type import FunctionRoute
 from core.member_abi import (
-    MemberCall, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_VALUES_GIVEN,
+    MemberCall, MemberPlan, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY, MEMBER_VALUES_GIVEN,
 )
 from core.member_array_block import member_array_device_method
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_C64
 from core.member_families import MEMBER_FAMILY_NN_OPTIM
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR
+from core.member_state_table import member_state_mint, member_state_release  # lane w703b: a GradScaler's optimizer value
 from core.nan_canon import NAN_CANON_ON, NAN_CANON_BITS, NAN_CANON_BITS64
 from core.result_store import result_release
 from metricsfn.function_rows_special_tails import fn_special_tails_route
@@ -54,13 +57,13 @@ from spatial.function_rows_distance import fn_distance_route
 from training.function_rows_nn2b import fn_nn2b_route
 from training.optim_member import (
     _optim_member, Q_BIND, Q_STEP, Q_STEP_ACCUMULATED, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, OPTIM_SGD, OPTIM_LION,
-    OPTIM_RADAM, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP,
+    OPTIM_RADAM, OPTIM_GRAD_SCALER, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP, Q_GS_UPDATE,
 )
 from x_fft.device.fft_device import fft_run_device
 from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_OUT_ON_DEVICE
 from x_fft.function_rows_fft import fn_fft_route
 from checks.native_tests.function_plan_kit import routed_plan, function_table, plan_run
-from checks.native_tests.kit import upload
+from checks.native_tests.kit import upload, upload_into
 from checks.native_tests.testsuite_cases import require
 
 #: a CUDA / ROCm column: the only ones a caller's device tensor reaches
@@ -319,7 +322,7 @@ def test_clip_on_the_device() raises:
 def test_the_methods_that_take_a_device_tensor() raises:
     """core/member_array_block.mojo restates the member's query words: each is the method it names."""
     var takes: List[Int] = [Q_BIND, Q_STEP, Q_ZERO_GRAD, Q_ADD_PARAM_GROUP, Q_STEP_DEVICE, Q_GS_UNSCALE, Q_GS_STEP]
-    for i in range(len(takes)):  # small-loop(seven methods; the last three over a model, lane w605)
+    for i in range(len(takes)):  # small-loop(seven methods; step_device over a model alone, lane w605)
         require(member_array_device_method(MEMBER_FAMILY_NN_OPTIM, takes[i]), "query " + String(takes[i])
             + " does not take a device tensor")
     require(not member_array_device_method(MEMBER_FAMILY_NN_OPTIM, Q_STEP_ACCUMULATED),
@@ -330,10 +333,19 @@ def _admit(state: Int, query: Int, records: List[Int], n: Int) raises:
     """An admit method of the optimizer with one device tensor of `n` floats per record, its finals None."""
     var finals = List[SchemaValue]()
     finals.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+    _admit_with(state, query, records, List[Int](length=len(records), fill=n), finals^)
+
+
+def _admit_with(state: Int, query: Int, records: List[Int], sizes: List[Int], var finals: List[SchemaValue]) raises:
+    """An admit method of the NN_OPTIM member with the device vectors of `records`, `sizes[i]` floats each."""
     var count = len(records)
     var ranks = List[Int64](length=count, fill=Int64(1))
-    var extent = List[Int64](length=1, fill=Int64(n))
-    var shapes = List[Int](length=count, fill=Int(extent.unsafe_ptr()))
+    var extent = List[Int64](capacity=count)
+    for i in range(count):  # small-loop(the call's few tensors)
+        extent.append(Int64(sizes[i]))
+    var shapes = List[Int](capacity=count)
+    for i in range(count):  # small-loop(the call's few tensors: each its own extent word)
+        shapes.append(Int(extent.unsafe_ptr()) + 8 * i)
     var dtypes = List[Int64](length=count, fill=Int64(MEMBER_F32 | DEVICE_ARRAY_BIT))
     var call = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU), state)
     call.flags = MEMBER_FAMILY_QUERY | MEMBER_VALUES_GIVEN
@@ -415,6 +427,143 @@ def test_optimizers_step_device_tensors() raises:
         var d = _stepped(OPTIM_RADAM, up^)
         require(d[0] == 1.25 and d[1] == 1.5 and d[2] == -0.875 and d[3] == 1.5,
                 "RAdam(lr=0.5, maximize=True): p is not p + 0.5 g")
+
+
+def _made(var words: List[Float64]) raises -> Int:
+    """A NEW state of the NN_OPTIM member from its construction words (word 0 the kind)."""
+    var made = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU))
+    made.params = Int(words.unsafe_ptr())
+    made.param_count = len(words)
+    _ = _optim_member(MEMBER_OP_NEW, Int(UnsafePointer(to=made)))
+    _ = words^
+    return made.state
+
+
+struct _Scaled(Movable):
+    """A GradScaler over an SGD(lr=0.5) whose two parameters (2 and 1 floats) and gradients are device tensors: the
+    states, the optimizer's handle in the C states' table (as a caller's estimator value names it), the tensors and
+    their records."""
+    var opt: Int
+    var handle: Int
+    var scaler: Int
+    var p0: DeviceBuffer[DType.float32]
+    var p1: DeviceBuffer[DType.float32]
+    var g0: DeviceBuffer[DType.float32]
+    var g1: DeviceBuffer[DType.float32]
+    var records: List[List[Int64]]
+
+    def __init__(out self, enabled: Bool) raises:
+        var ctx = sequence_ctx()
+        var a: List[Float32] = [2.0, -1.0]
+        var b: List[Float32] = [4.0]
+        self.p0 = upload[DType.float32](ctx, a)
+        self.p1 = upload[DType.float32](ctx, b)
+        self.g0 = upload[DType.float32](ctx, a)
+        self.g1 = upload[DType.float32](ctx, b)
+        var two: List[Int] = [2]
+        var one: List[Int] = [1]
+        self.records = List[List[Int64]]()
+        self.records.append(_record(Int(self.p0.unsafe_ptr()), MEMBER_F32, 4, two))
+        self.records.append(_record(Int(self.p1.unsafe_ptr()), MEMBER_F32, 4, one))
+        self.records.append(_record(Int(self.g0.unsafe_ptr()), MEMBER_F32, 4, two))
+        self.records.append(_record(Int(self.g1.unsafe_ptr()), MEMBER_F32, 4, one))
+        # SGD: [kind, lr, momentum, dampening, weight_decay, nesterov, accumulation, maximize, resident None (-1), ...]
+        var sgd: List[Float64] = [Float64(OPTIM_SGD), 0.5, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        self.opt = _made(sgd^)
+        # GradScaler: [kind, init_scale, growth_factor, backoff_factor, growth_interval, enabled]
+        var words: List[Float64] = [Float64(OPTIM_GRAD_SCALER), 4.0, 2.0, 0.5, 2.0, 1.0 if enabled else 0.0]
+        self.scaler = _made(words^)
+        var plan = MemberPlan()
+        plan.family = MEMBER_FAMILY_NN_OPTIM
+        self.handle = member_state_mint(plan^, self.opt, MemberSchemaRecord())
+
+    def call(self, state: Int, query: Int, first: Int, last: Int, scaled: Bool) raises:
+        """`query` of `state` over the tensors [first, last): its finals None, then for a GradScaler's step or unscale_
+        the optimizer (unscale_ takes the optimizer alone)."""
+        var at = List[Int]()
+        var sizes = List[Int]()
+        for i in range(first, last):  # small-loop(at most four tensors)
+            at.append(Int(self.records[i].unsafe_ptr()))
+            sizes.append(2 if i % 2 == 0 else 1)
+        var finals = List[SchemaValue]()
+        if query != Q_GS_UNSCALE:
+            finals.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
+        if scaled:
+            var handles: List[Int64] = [Int64(self.handle)]
+            finals.append(SchemaValue(SCHEMA_VALUE_ESTIMATOR, handles^, List[String]()))
+        _admit_with(state, query, at, sizes, finals^)
+        _ = len(self.records)  # read through `at` (AGENTS.md part 6)
+
+    def grads(mut self, a: Float32, b: Float32, c: Float32) raises:
+        var ctx = sequence_ctx()
+        var two: List[Float32] = [a, b]
+        var one: List[Float32] = [c]
+        upload_into[DType.float32](ctx, self.g0, two)
+        upload_into[DType.float32](ctx, self.g1, one)
+
+    def holds(mut self, p: List[Float32], g: List[Float32], what: String) raises:
+        """The three parameter words and the three gradient words are `p` and `g`, exactly."""
+        var a = _words[DType.float32](self.p0, 2)
+        var b = _words[DType.float32](self.p1, 1)
+        var c = _words[DType.float32](self.g0, 2)
+        var d = _words[DType.float32](self.g1, 1)
+        require(a[0] == p[0] and a[1] == p[1] and b[0] == p[2], what + ": p is " + String(a[0]) + ", " + String(a[1])
+            + ", " + String(b[0]))
+        require(c[0] == g[0] and c[1] == g[1] and d[0] == g[2], what + ": g is " + String(c[0]) + ", " + String(c[1])
+            + ", " + String(d[0]))
+
+    def refused(self, query: Int, first: Int, words: String) raises:
+        var text = String("")
+        try:
+            self.call(self.scaler, query, first, 4, True)
+        except error:
+            text = String(error)
+        require(text == words, "refused in other words: '" + text + "'")
+
+    def close(mut self) raises:
+        member_state_release(self.handle)
+        var states: List[Int] = [self.scaler, self.opt]
+        for i in range(2):  # small-loop(two states)
+            var done = MemberCall(DeviceRoute(DEVICE_CPU if MEMBER_ROUTE_COLUMN_HOST else DEVICE_GPU), states[i])
+            _ = _optim_member(MEMBER_OP_FREE, Int(UnsafePointer(to=done)))
+            _ = done.state
+
+
+def test_grad_scaler_over_device_tensors() raises:
+    """lane w703b, by PyTorch's documented rule (torch/amp/grad_scaler.py): scale 4, growth_interval 2, backoff 0.5, over
+    SGD(lr=0.5), p = (2, -1), (4). unscale_ of (4, -8), (2): (1, -2), (1/2); a second one refused, the gradients as they
+    were; step: p - 0.5 g = (1.5, 0), (3.75), nothing divided again; a second step refused. update (one finite step of
+    two: the scale stays 4). step with (inf, -8), (2): skipped, p as it was, the gradients (inf, -2), (1/2) (the
+    infinity is in the FIRST tensor: a later finite one does not clear the flag). update: the scale 2. step with
+    (2, -4), (1): g = (1, -2), (1/2), p = (1, 1), (3.5). A disabled scaler divides nothing and steps."""
+    comptime if _TENSORS:
+        var s = _Scaled(True)
+        s.call(s.opt, Q_BIND, 0, 2, False)
+        s.grads(4.0, -8.0, 2.0)
+        s.call(s.scaler, Q_GS_UNSCALE, 2, 4, True)
+        s.holds([2.0, -1.0, 4.0], [1.0, -2.0, 0.5], "unscale_")
+        s.refused(Q_GS_UNSCALE, 2, "RuntimeError: unscale_() has already been called on this optimizer since the last "
+            + "update().")
+        s.holds([2.0, -1.0, 4.0], [1.0, -2.0, 0.5], "a refused unscale_")
+        s.call(s.scaler, Q_GS_STEP, 0, 4, True)
+        s.holds([1.5, 0.0, 3.75], [1.0, -2.0, 0.5], "step after unscale_")
+        s.refused(Q_GS_STEP, 0, "RuntimeError: step() has already been called since the last update().")
+        s.call(s.scaler, Q_GS_UPDATE, 0, 0, False)
+        s.grads(inf[DType.float32](), -8.0, 2.0)
+        s.call(s.scaler, Q_GS_STEP, 0, 4, True)
+        s.holds([1.5, 0.0, 3.75], [inf[DType.float32](), -2.0, 0.5], "a skipped step")
+        s.call(s.scaler, Q_GS_UPDATE, 0, 0, False)
+        s.grads(2.0, -4.0, 1.0)
+        s.call(s.scaler, Q_GS_STEP, 0, 4, True)
+        s.holds([1.0, 1.0, 3.5], [1.0, -2.0, 0.5], "step at the backed off scale")
+        s.close()
+        var off = _Scaled(False)
+        off.call(off.opt, Q_BIND, 0, 2, False)
+        off.grads(1.0, -2.0, 0.5)
+        off.call(off.scaler, Q_GS_UNSCALE, 2, 4, True)
+        off.call(off.scaler, Q_GS_STEP, 0, 4, True)
+        off.holds([1.5, 0.0, 3.75], [1.0, -2.0, 0.5], "a disabled scaler")
+        off.close()
 
 
 def main() raises:

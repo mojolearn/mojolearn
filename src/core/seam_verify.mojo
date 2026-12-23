@@ -13,7 +13,8 @@ steps the prep unit since lane seams, the socket the meta unit).
                             2026-12-10): once per loaded IterativeImputer with step states (core/member_meta_archive.mojo
                             `_load_member`); the save reads its steps through `seam_meta_iterimp_steps`
   seam_verify_lend          sequence/verify_lend_run.mojo `verify_lend` (lane w703a): once to make and once to free
-                            each device array a verify lane hands to a call (core/verify_run.mojo `_LentArrays`); a
+                            each device array a verify lane hands to a call (core/verify_run.mojo `_LentArrays`), once
+                            more to read back one the lane judges after the call wrote it (lane w703b); a
                             split build asks the evidence unit"""
 from core.member_abi import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps

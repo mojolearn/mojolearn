@@ -1,0 +1,9 @@
+--- a/sequence/opt_public.mojo
++++ b/sequence/opt_public.mojo
+@@ -494,5 +494,5 @@
+     var cell = ex.alloc(AMP_CELL_WORDS)  # zero filled: the flag starts clear
+     for j in range(p[0]):  # driver-loop: over the gradient tensors (one launch each)
+-        grad_unscale(ex, addrs[j], p[1 + j], Int(cell), Float32(fp[0]), False)
++        grad_unscale(ex, addrs[j], p[1 + j], Int(cell), Float32(1.0), False)  # SABOTAGE w703b-array-unscale-skipped: a caller's device gradient stays scaled
+     ex.download(host_fp(addrs[p[0]], "answer"), cell + AMP_CELL_FOUND, 1)
+     return p[0]

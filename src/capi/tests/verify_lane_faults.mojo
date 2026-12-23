@@ -283,6 +283,12 @@ def test_optim_task_o() raises:
     _matched("identity.optim-arrays.radam-two-steps")
     _matched("identity.optim-arrays.adadelta-maximize")
     _matched("identity.optim-arrays.lamb-groups")
+    # lane w703b: the GradScaler over arrays, host and the caller's device tensors (arms w703b_array_unscale_skipped,
+    # w703b_found_not_recorded)
+    _matched("identity.grad-scaler-arrays.growth")
+    _matched("identity.grad-scaler-arrays.growth.lent")
+    _matched("identity.grad-scaler-arrays.skip")
+    _matched("identity.grad-scaler-arrays.skip.lent")
     _matched("identity.optim-decoupled.adam")
     _matched("identity.native-schedule-series.onecycle_three_phase_hand")
 

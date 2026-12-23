@@ -1,0 +1,9 @@
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -3860,5 +3860,6 @@
+             _ = len(lent.ptrs)  # read through the block above (AGENTS.md part 6)
+             _ = len(lent.words)
++            _ = _scaler_unscale_device(slot)  # SABOTAGE w703b-refused-unscale-written: the gradient is divided before torch's refusal is known
+             if amp_scaler_unscale_begin(slot[].scaler, o[0]):
+                 var found = _scaler_unscale_device(slot)
+                 amp_scaler_unscaled(slot[].scaler, o[0], found)

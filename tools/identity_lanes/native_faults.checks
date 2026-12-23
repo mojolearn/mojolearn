@@ -2251,6 +2251,21 @@ capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_lamb_clip_per_group.patch
 # identity.sequential-parameters-live.sgd.lent WRONG (the model keeps W), .grad-scaler.lent WRONG (W - G)
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_gradient_ignored.patch	# column: gpu
 capi/tests/verify_lane_faults.mojo	core/sabotage/w703a_device_unscale_skipped.patch	# column: gpu
+# ---- coverage-c-w703b (lane w703b, 2026-12-22): the GradScaler over arrays, on the host and on the caller's device tensors;
+# core/schema/verify_lanes.d/nn_optim_task_o.json through capi/tests/verify_lane_faults.mojo test_optim_task_o
+# coverage-c-w703b-array-unscale-skipped: sequence/opt_public.mojo `seq_grads_unscale_on` (SO_UNSCALE) multiplies a caller's
+# device gradient by 1; identity.grad-scaler-arrays.growth.lent and .skip.lent WRONG, and checks/native_tests/device_out_check
+# test_grad_scaler_over_device_tensors FAILS. Only a CUDA / ROCm library takes one
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_array_unscale_skipped.patch	# column: gpu
+checks/native_tests/device_out_check.mojo	core/sabotage/w703b_array_unscale_skipped.patch	# column: gpu
+# coverage-c-w703b-found-not-recorded: autograd/amp_scaler.mojo `amp_scaler_unscaled` forgets a non-finite gradient;
+# identity.grad-scaler-arrays.skip WRONG (host: RMSprop's average is infinite, p[0] 2 for 1.5), .skip.lent WRONG on a CUDA /
+# ROCm library (no backoff: 1.6666667 for 1.5); checks/native_tests/amp_ops test_grad_scaler_protocol FAILS
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_found_not_recorded.patch	# column: cpu
+capi/tests/verify_lane_faults.mojo	core/sabotage/w703b_found_not_recorded.patch	# column: gpu
+# coverage-c-w703b-refused-unscale-written: training/optim_member.mojo `_scaler_method` divides a device gradient before
+# torch's refusal; device_out_check test_grad_scaler_over_device_tensors FAILS (a refused unscale_ moved the gradient)
+checks/native_tests/device_out_check.mojo	core/sabotage/w703b_refused_unscale_written.patch	# column: gpu
 # ---- coverage-c-w655 (lane w655, 2026-12-23; PYTORCH_ALIGNMENT_2026-12-21 task O): the verify tests of
 # core/schema/verify_lanes.d/nn_optim_task_o.json, through capi/tests/verify_lane_faults.mojo test_optim_task_o
 # coverage-c-w655-maximize-not-negated: sequence/ops.mojo op_opt_with[NEG=True] (OP_OPT_NEG, lane w661; was
