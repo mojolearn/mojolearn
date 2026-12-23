@@ -446,6 +446,41 @@ fn record_last() -> String {
     }
 }
 
+/// Lane w705b: a frozen distribution's method makes exactly the call of its function form with the held arguments (the
+/// same record, stub.last, which keeps a schema function's call too), so its answer is that call's, bit for bit: a
+/// method of an own array, of none, of an optional array and of values.
+#[test]
+fn stub_forms_a_frozen_distribution_makes_its_function_forms_call() {
+    use mojolearn::functions::stats::norm;
+    let (x, loc, scale) = ([0.0f64, 1.0, 2.0], [1.0f64], [2.0f64]);
+    let (lb, confidence) = ([0.0f64], [0.9f64]);
+    let d = norm::frozen().loc(&loc[..]).scale(&scale[..]);
+    let same = |name: &str, want: String| {
+        assert!(want.starts_with(&format!("function stats.norm.{name}\n")), "{want}");
+        assert_eq!(record_last(), want, "the frozen {name}'s call");
+    };
+    norm::cdf(&x[..]).loc(&loc[..]).scale(&scale[..]).call().unwrap();
+    let want = record_last();
+    d.cdf(&x[..]).call().unwrap();
+    same("cdf", want);
+    norm::mean().loc(&loc[..]).scale(&scale[..]).call().unwrap();
+    let want = record_last();
+    d.mean().call().unwrap();
+    same("mean", want);
+    norm::interval(&confidence[..]).loc(&loc[..]).scale(&scale[..]).call().unwrap();
+    let want = record_last();
+    d.interval(&confidence[..]).call().unwrap();
+    same("interval", want);
+    norm::expect().loc(&loc[..]).scale(&scale[..]).lb(&lb[..]).call().unwrap();
+    let want = record_last();
+    d.expect().lb(&lb[..]).call().unwrap();
+    same("expect", want);
+    norm::rvs().loc(&loc[..]).scale(&scale[..]).keyword("size", 3i64).keyword("random_state", 7i64).call().unwrap();
+    let want = record_last();
+    d.rvs().keyword("size", 3i64).keyword("random_state", 7i64).call().unwrap();
+    same("rvs", want);
+}
+
 #[test]
 fn stub_forms_a_refused_set_params_leaves_the_state() {
     let mut est = Estimator::new("KMeans", &Params::new().with("n_clusters", Value::Int(3))).unwrap();
