@@ -56,7 +56,10 @@ comptime GLASSO_TEST = Float32(1)
 comptime GLASSO_UNUSED = Float32(2)
 
 #: the most sweeps one program runs: it keeps two words a sweep (costs_) and its solve is one device stage, which must
-#: end in bounded time. A longer fit goes on in the next program from the covariance and the precision reached
+#: end in bounded time. A longer fit goes on in the next program from the covariance and the precision reached.
+#: THE NUMBER (audit w742a): a solve that converges takes tens of sweeps (scikit-learn's max_iter is 100), so none is
+#: cut; a solve that does not pays one more program (a read and an upload of five d x d matrices) for 4096 sweeps of at
+#: least d^3 products each, under a thousandth of its work at every d; and the costs_ kept on the device stay at 32 KiB
 comptime GLASSO_SWEEPS = 4096
 #: a bound on iterations sent as an int32 word: one past it is never reached
 comptime _INT32_MOST = 2147483647
