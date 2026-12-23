@@ -47,3 +47,4 @@ KDTree
 BallTree
 SpectralCoclustering
 SpectralBiclustering
+PatchExtractor

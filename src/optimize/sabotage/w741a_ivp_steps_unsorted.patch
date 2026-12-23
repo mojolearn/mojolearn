@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
+--- a/optimize/ivp_fn_entry.mojo
++++ b/optimize/ivp_fn_entry.mojo
+@@ -311,7 +311,7 @@
+     var put = first.copy()
+     for r in range(rows):  # driver-loop: over the recorded steps
+         var b = rec.step_state[r]
+-        order[put[b]] = r
++        order[r] = r  # SABOTAGE (w741a-ivp-steps-unsorted)
+         put[b] += 1
+     var t_at = List[Int](capacity=B)
+     var y_at = List[Int](capacity=B)

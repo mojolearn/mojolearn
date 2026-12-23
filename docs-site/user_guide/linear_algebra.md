@@ -14,6 +14,9 @@
 | Norms and conditioning | `norm`, `cond` |
 | Matrix exponential | `expm`, `expm_multiply` |
 
+`mojolearn.sparse.linalg` solves linear systems with a sparse matrix, and finds a few of its eigenvalues or singular
+values: [Sparse matrices](#sparse-matrices) below.
+
 ## Triangular and Cholesky solves
 
 ```python
@@ -158,6 +161,55 @@ machine epsilon), as SciPy does. `norm` takes numpy's orders: for vectors `None`
 other power; for matrices `'fro'`, `'nuc'`, 2, -2, 1, -1, `inf` and `-inf`, over the last two axes or the pair you
 name. `cond` is numpy's condition number. `polar` and `orthogonal_procrustes` use `svd`'s factorization.
 
+## Sparse matrices
+
+`mojolearn.sparse.linalg` has the iterative solvers of `scipy.sparse.linalg` under SciPy's names, arguments and return
+values. The matrix is a CSR, CSC or COO matrix, or a dense array whose nonzeros are taken.
+
+| Use | Names |
+|---|---|
+| A symmetric positive definite system | `cg` |
+| A symmetric system, indefinite or shifted | `minres` |
+| A general square system | `gmres`, `lgmres`, `gcrotmk`, `bicgstab`, `bicg`, `cgs`, `tfqmr`, `qmr` |
+| Least squares, any shape, with damping | `lsqr`, `lsmr` |
+| A few eigenvalues of a symmetric matrix | `eigsh` |
+| A few eigenvalues of a general matrix | `eigs` |
+| A few singular values | `svds` |
+
+```python
+import numpy as np
+import scipy.sparse as sp
+from mojolearn.sparse import linalg
+
+A = sp.diags([-1.0, 2.0, -1.0], [-1, 0, 1], shape=(100, 100), format='csr')
+b = np.ones(100)
+
+x, info = linalg.cg(A, b)                          # info 0: norm(b - A @ x) <= rtol * norm(b)
+x, info = linalg.gmres(A, b, restart=50, preconditioner='jacobi')
+x, info = linalg.bicgstab(A, b, M=sp.diags([0.5], [0], shape=(100, 100), format='csr'))
+x, istop, itn, r1norm = linalg.lsqr(A, b, damp=0.1)[:4]
+
+w, v = linalg.eigsh(A, k=3)                        # the three eigenvalues of largest magnitude, ascending
+w = linalg.eigsh(A, k=2, which='BE', return_eigenvectors=False)   # one from each end
+w, v = linalg.eigsh(A, k=3, sigma=1.0)             # the three eigenvalues nearest 1
+u, s, vh = linalg.svds(A, k=4)                     # the four largest singular values, ascending
+```
+
+The solvers of square systems return `(x, info)`: 0 when the solve converged, more than 0 when `maxiter` ended it or the
+tolerance is beyond what float32 can reach, and less than 0 when `bicgstab`, `bicg`, `cgs`, `tfqmr` or `qmr` broke down
+(SciPy's codes). `rtol` (default 1e-5) and `atol` are SciPy's. The preconditioner `M`, an approximate inverse of A, is a
+sparse or dense matrix; `preconditioner='jacobi'` takes the inverse of A's diagonal without one. `lsqr` and `lsmr` return
+SciPy's tuples of ten and eight values.
+
+`eigsh` takes `which` as `'LM'`, `'SM'`, `'LA'`, `'SA'` or `'BE'`, `eigs` as `'LM'`, `'SM'`, `'LR'`, `'SR'`, `'LI'` or
+`'SI'`. The start vector is `v0`; without one a fixed vector is used, so a call gives the same answer every time (`rng`
+chooses another one by its number). With `sigma`, `which` refers to the shifted eigenvalues `1 / (w - sigma)`, so `'LM'`
+finds the ones nearest `sigma`; `eigs` also takes the matrix `M` of the generalized problem. Both use the dense
+eigensolvers, which hold a matrix of at most 46340 rows. `ncv` is the size of the basis; when it is as large as the matrix, `eigsh` and
+`svds` use the dense factorization. `svds` returns one side of the vectors with `return_singular_vectors='u'` or
+`'vh'`, and takes `solver='arpack'`, `'lobpcg'` or `'propack'`, and `which='SM'` for the
+smallest singular values. Results are float32, and complex64 for `eigs`.
+
 ## Sign conventions
 
 A factorization's signs are a free choice; in `mojolearn.linalg` they follow one rule, the same on every device and
@@ -171,6 +223,8 @@ every route, so the same matrix always gives the same factors:
 * `eigh`: eigenvalues ascending; each eigenvector's entry of largest magnitude is positive.
 * `eig`: each eigenvector's entry of largest magnitude is real and positive.
 * `null_space` and `orth`: each column's entry of largest magnitude is positive.
+* `sparse.linalg`: `eigsh`'s vectors as `eigh`'s, `eigs`' as `eig`'s, `svds`' as `svd`'s, with the singular values
+  ascending as in SciPy.
 
 Every sum in these functions is taken in one fixed order, and the sum of squares of `norm` is scaled by an exact
 power of two (so it neither overflows nor underflows), so `norm`, `cond` and the rest give the same bits on the CPU

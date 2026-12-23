@@ -1,0 +1,12 @@
+diff --git a/optimize/ivp_fn_entry.mojo b/optimize/ivp_fn_entry.mojo
+--- a/optimize/ivp_fn_entry.mojo
++++ b/optimize/ivp_fn_entry.mojo
+@@ -139,7 +139,7 @@
+         var v = terminal[e]
+         if not (v >= Float64(0)) or v > Float64(2147483647) or Float64(Int(v)) != v:
+             raise Error("ValueError: The `terminal` attribute of each event must be a boolean or positive integer.")
+-        limits.append(int_word(Int(v)))
++        limits.append(int_word(min(Int(v), 1)))  # SABOTAGE (w741a-ivp-terminal-once)
+     return limits^
+
+

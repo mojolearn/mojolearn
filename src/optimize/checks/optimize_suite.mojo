@@ -203,7 +203,7 @@ def _simplex(c: List[Float64], aub: List[Float64], bub: List[Float64], aeq: List
     """One simplex operation on this binary's column. On the GPU build the host table's words must be the device's
     (optimize/simplex_body.mojo, binary64 words: native on the host, soft arithmetic in the kernel)."""
     var ints: List[Int] = [n, mub, meq, 1, maxiter, 0, 0, 0, 0, 0, 0, 0]
-    var floats: List[Float64] = [1e-9]
+    var floats: List[Float64] = [1e-9, 1e-9]
     var y_out = LpOut(1, n, mub + meq)
     var a: List[Int] = [Int(c.unsafe_ptr()), Int(aub.unsafe_ptr()), Int(bub.unsafe_ptr()), Int(aeq.unsafe_ptr()),
                         Int(beq.unsafe_ptr()), Int(lb.unsafe_ptr()), Int(ub.unsafe_ptr()), Int(y_out.x.unsafe_ptr()),

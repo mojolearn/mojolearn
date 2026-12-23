@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 # SHIPS: compiled into a CPU host binding (bindings/mojolearn/host_surface.py names which); product, not only a check.
-"""The host oracle for the spectral lane: the SAME Lanczos, serial, on the
-host, in Float32 through the IDENTICAL helpers (the bit-for-bit reference
+"""The host oracle for the spectral lane: the SAME Lanczos on the host (its
+products over the host's cores), in Float32 through the IDENTICAL helpers (the bit-for-bit reference
 the device arm is gated against) and in Float64 (the tolerance reference).
 
 NO REFERENCE FILE. cuVS ships one backend and needs no second opinion. This file
@@ -71,6 +71,9 @@ from x_decomp.rr_solve import host_eigh_rr_sorted
 from x_decomp.eigh_ops_host import eigh_op_sym_host
 from x_decomp.cells import F32Ptr
 from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from gemm.contract import OP_NT, OP_TN
+from gemm.host.gemm_host_rows import GhrPtr, gemm_host_rows_into
 from spectral.host.spectral_predict_host import (
     SpectralPredictionState,
     spectral_keep_embedding_order,
@@ -86,11 +89,12 @@ from spectral.impl.sparse.op.coo_ops import (
     sorted_coo_to_csr,
 )
 from spectral.impl.sparse.solver.lanczos_types import (
-    LANCZOS_LA, LANCZOS_SA, LANCZOS_LM_PLUS_ONE, lanczos_low_count, SPECTRAL_SOLVER_LOBPCG, SPECTRAL_SOLVER_RAW,
+    LANCZOS_LA, LANCZOS_LM_PLUS_ONE, lanczos_low_count, lanczos_which_split, SPECTRAL_SOLVER_LOBPCG,
+    SPECTRAL_SOLVER_RAW,
 )
 # lane w709: eigen_solver='lobpcg' and scikit-learn's signs
 from spectral.lobpcg import LOB_S, lobpcg_direct, lobpcg_largest
-from spectral.host.lobpcg_host import LobpcgHostOps
+from spectral.host.lobpcg_host import _I32, _spmv_row, LobpcgHostOps
 from x_decomp.cells import absmax_sign_cell
 from spectral.diffmap_words import diffmap_density_value, diffmap_eigenvalue
 from spectral.diffmap_words import (
@@ -303,7 +307,27 @@ def host_spmv[dt: DType](L: HostLaplacian[dt], x: List[Scalar[dt]]) -> List[Scal
     """`spmv_enqueue`'s row fold: under `IDN_SPMV_LANES` the lane order of
     `spectral/spmv_order.mojo` (SPMV_LANES strided `fma` chains from `+0.0`,
     then the fixed pairwise tree); otherwise `spmv_kernel`'s ascending
-    chain. Flushed either way."""
+    chain. Flushed either way. Float32: that row as `_spmv_row`, the rows
+    over the host's cores (lane w740)."""
+    comptime if dt == DType.float32:
+        var y = List[Scalar[dt]](unsafe_uninit_length=L.n)
+        var offsets = _I32(unsafe_from_address=Int(L.indptr.unsafe_ptr()))
+        var columns = _I32(unsafe_from_address=Int(L.cols.unsafe_ptr()))
+        var values = F32Ptr(unsafe_from_address=Int(L.vals.unsafe_ptr()))
+        var px = F32Ptr(unsafe_from_address=Int(x.unsafe_ptr()))
+        var py = F32Ptr(unsafe_from_address=Int(y.unsafe_ptr()))
+        var rows = L.n
+        var tasks = max(host_predict_task_count_work(rows, len(L.vals) + rows), 1)
+        var chunk = host_predict_chunk(rows, tasks)
+
+        def part(t: Int) {imm offsets, imm columns, imm values, imm px, imm py, imm rows, imm chunk}:
+            for r in range(t * chunk, min(t * chunk + chunk, rows)):  # native data loop (this task's rows)
+                py.unsafe_store(r, _spmv_row(offsets, columns, values, px, r))
+
+        host_parallelize(part, tasks)
+        _ = len(L.vals)  # read through their addresses above
+        _ = len(x)
+        return y^
     var out = List[Scalar[dt]]()
     comptime if IDN_SPMV_LANES:
         for r in range(L.n):
@@ -422,22 +446,58 @@ def lanczos_breakdown_start(seed: UInt64, n: Int) -> List[Float32]:
     return out^
 
 
-def _host_reorth_twice[
-    dt: DType
-](V: List[Scalar[dt]], mut u: List[Scalar[dt]], rows: Int, n: Int):
-    """`_reorth_twice`: `uu = V[0..rows) u` (one contract dot per row), `u =
-    u - V^T uu` (one `rows`-term contract dot per coordinate), twice."""
-    for _ in range(2):
-        var uu = List[Scalar[dt]]()
-        for j in range(rows):
-            var vj = _row[dt](V, j, n)
-            uu.append(host_dot[dt](vj, u, n))
+# THE GEMVS (lane w740, 2026-12-23): in Float32 `gemm_host_rows_into`, the contract's product over the host's cores (bit
+# for bit `gemm_oracle`, hence `host_dot`: `check_oracle_dot_is_the_gemm_contract`); the Float64 reference keeps
+# `host_dot`, one cell at a time.
+
+
+@always_inline
+def _words[dt: DType](l: List[Scalar[dt]]) -> GhrPtr:
+    """A float32 list's words for the product (called where dt is float32; the caller names the list again after)."""
+    return GhrPtr(unsafe_from_address=Int(l.unsafe_ptr()))
+
+
+def _host_take_off[dt: DType](V: List[Scalar[dt]], c: List[Scalar[dt]], mut u: List[Scalar[dt]], rows: Int,
+                              n: Int) raises:
+    """`u = u - V^T c`: one `rows`-term contract dot per coordinate."""
+    comptime if dt == DType.float32:
+        var t = List[Scalar[dt]](unsafe_uninit_length=n)
+        gemm_host_rows_into(_words(V), _words(c), _words(t), OP_TN, n, 1, rows)
+        _ = len(V)  # read through their addresses above
+        _ = len(c)
+        for p in range(n):
+            u[p] = hflush[dt](u[p] - t[p])
+    else:
         for p in range(n):
             var col = List[Scalar[dt]]()
             for j in range(rows):
                 col.append(V[j * n + p])
-            var t = host_dot[dt](col, uu, rows)
-            u[p] = hflush[dt](u[p] - t)
+            u[p] = hflush[dt](u[p] - host_dot[dt](col, c, rows))
+
+
+def _host_project_out[dt: DType](V: List[Scalar[dt]], mut u: List[Scalar[dt]], rows: Int,
+                                 n: Int) raises -> List[Scalar[dt]]:
+    """One pass of the orthogonalization: `uu = V[0..rows) u` (one contract dot per row), `u = u - V^T uu`; answers
+    `uu`."""
+    var uu = List[Scalar[dt]](length=rows, fill=Scalar[dt](0))
+    comptime if dt == DType.float32:
+        gemm_host_rows_into(_words(V), _words(u), _words(uu), OP_NT, rows, 1, n)
+        _ = len(V)  # read through their addresses above
+        _ = len(u)
+    else:
+        for j in range(rows):
+            var vj = _row[dt](V, j, n)
+            uu[j] = host_dot[dt](vj, u, n)
+    _host_take_off[dt](V, uu, u, rows, n)
+    return uu^
+
+
+def _host_reorth_twice[
+    dt: DType
+](V: List[Scalar[dt]], mut u: List[Scalar[dt]], rows: Int, n: Int) raises:
+    """`_reorth_twice`: `_host_project_out`, twice."""
+    for _ in range(2):
+        _ = _host_project_out[dt](V, u, rows, n)
 
 
 def _host_breakdown_vector[
@@ -486,18 +546,8 @@ def _host_lanczos_aux[
             vv.append(t)
         for p in range(n):
             u[p] = hflush[dt](hfma[dt](Scalar[dt](-1), vv[p], u[p]))
-        # uu[0..i] = V[0..i] u
-        var uu = List[Scalar[dt]]()
-        for j in range(i + 1):
-            var vj = _row[dt](V, j, n)
-            uu.append(host_dot[dt](vj, u, n))
-        # tmp = V^T uu (k = i + 1 terms per coordinate); u = u - tmp
-        for p in range(n):
-            var col = List[Scalar[dt]]()
-            for j in range(i + 1):
-                col.append(V[j * n + p])
-            var t = host_dot[dt](col, uu, i + 1)
-            u[p] = hflush[dt](u[p] - t)
+        # uu[0..i] = V[0..i] u; u = u - V^T uu
+        var uu = _host_project_out[dt](V, u, i + 1, n)
         alpha_i = hflush[dt](alpha_i + uu[i])
         alpha_i = _clamp[dt](alpha_i, Scalar[dt](LANCZOS_ALPHA_CLAMP))
         alpha[i] = alpha_i
@@ -505,16 +555,7 @@ def _host_lanczos_aux[
         # time (not added to alpha), beta is the norm after it
         for p in range(n):
             u[p] = _clamp[dt](u[p], Scalar[dt](LANCZOS_U_CLAMP))
-        var uu2 = List[Scalar[dt]]()
-        for j in range(i + 1):
-            var vj = _row[dt](V, j, n)
-            uu2.append(host_dot[dt](vj, u, n))
-        for p in range(n):
-            var col = List[Scalar[dt]]()
-            for j in range(i + 1):
-                col.append(V[j * n + p])
-            var t = host_dot[dt](col, uu2, i + 1)
-            u[p] = hflush[dt](u[p] - t)
+        _ = _host_project_out[dt](V, u, i + 1, n)
         var beta_i = _clamp[dt](_norm2[dt](u, n), Scalar[dt](LANCZOS_BETA_CLAMP))
         beta[i] = beta_i
         res.step_alpha.append(alpha_i)
@@ -579,17 +620,10 @@ def _host_solve_ritz[
     else:
         # the float64 reference keeps the cyclic host Jacobi
         sweeps = symmetric_eig_host[dt](t, ncv, evals, evecs)
-    var first: Int
-    var low = 0  # pairs taken from the low end (`lanczos_ritz_slice`, the device's twin)
-    if which == LANCZOS_SA:
-        first = 0
-    elif which == LANCZOS_LA:
-        first = ncv - k
-    elif which == LANCZOS_LM_PLUS_ONE:
-        first = ncv - k
-        low = lanczos_low_count[dt](evals, ncv, k)
-    else:
-        raise Error("oracle: which not implemented")
+    # `lanczos_ritz_slice`, the device's twin, reads the same rule
+    var split = lanczos_which_split[dt](evals, ncv, k, which)
+    var low = split[0]
+    var first = split[1]
     eigenvalues_k.clear()
     eigenvectors_k.clear()
     for c in range(low):
@@ -606,8 +640,14 @@ def _host_solve_ritz[
 
 def _host_ritz_vectors[
     dt: DType
-](E: List[Scalar[dt]], V: List[Scalar[dt]], k: Int, n: Int, ncv: Int) -> List[Scalar[dt]]:
+](E: List[Scalar[dt]], V: List[Scalar[dt]], k: Int, n: Int, ncv: Int) raises -> List[Scalar[dt]]:
     """`ritz = E^T V`, `k x n`, each cell a `ncv`-term contract dot."""
+    comptime if dt == DType.float32:
+        var ritz = List[Scalar[dt]](unsafe_uninit_length=k * n)
+        gemm_host_rows_into(_words(E), _words(V), _words(ritz), OP_TN, k, n, ncv)
+        _ = len(E)  # read through their addresses above
+        _ = len(V)
+        return ritz^
     var out = List[Scalar[dt]]()
     for c in range(k):
         var ecol = List[Scalar[dt]]()
@@ -651,7 +691,7 @@ def _host_residual[
 #: nature, O(nnz) once per fit), on the device hook-and-jump rounds
 #: (`lanczos_null_lock`). A connected graph locks nothing and keeps every
 #: statement and bit; it pays the labeling once per fit.
-def host_null_lock[dt: DType](L: HostLaplacian[dt], norm_laplacian: Bool, k: Int) -> List[Scalar[dt]]:
+def host_null_lock[dt: DType](L: HostLaplacian[dt], norm_laplacian: Bool, k: Int) raises -> List[Scalar[dt]]:
     """The locked null vectors (`locked x n`, row-major), empty when fewer
     than two components carry the null space (the rule above)."""
     var n = L.n
@@ -788,12 +828,7 @@ def host_lanczos_smallest[
         alpha[k] = alpha_k
         for p in range(n):
             u[p] = hflush[dt](hfma[dt](-alpha_k, V[k * n + p], u[p]))
-        for p in range(n):
-            var col = List[Scalar[dt]]()
-            for j in range(k):
-                col.append(V[j * n + p])
-            var t = host_dot[dt](col, beta_k, k)
-            u[p] = hflush[dt](u[p] - t)
+        _host_take_off[dt](V, beta_k, u, k, n)
         # the residual orthogonalized twice against V[0..k] (DEVIATION 774)
         _host_reorth_twice[dt](V, u, k + 1, n)
         var beta_kk = _clamp[dt](_norm2[dt](u, n), Scalar[dt](LANCZOS_BETA_CLAMP))

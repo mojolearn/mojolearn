@@ -24,7 +24,7 @@ from spectral.impl.sparse.solver.detail.lanczos import (
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from spectral.lobpcg import (
     LobpcgOps, LobPtr, lobpcg_cell, lobpcg_largest, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_W, LOB_D,
-    LOB_R, LOB_BUFFERS,
+    LOB_R, LOB_BUFFERS, LOBPCG_MAX_ITERATIONS,
 )
 from spectral.spmv_order import IDN_SPMV_LANES
 from x_decomp.device import DevExec, EighBatch, EighTail, XD_EIGH_ONE_BLOCK_N
@@ -165,13 +165,14 @@ struct LobpcgDeviceOps(LobpcgOps):
 def lobpcg_eigenpairs_device(
     ctx: DeviceContext, mut A: DeviceCoo, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool,
     diag: DeviceBuffer[DType.float32], mut eigenvalues: List[Float32], mut vectors: DeviceBuffer[DType.float32],
+    max_iterations: Int = LOBPCG_MAX_ITERATIONS,
 ) raises -> LanczosStatus:
     """The k largest eigenpairs of the operator `A` (n >= 5 k + 1), ascending: `vectors` (k x n floats, the caller's)
     receives them, one a row, as the Lanczos leaves its Ritz vectors. `diag` holds D^(1/2) 1, read when `null_start`.
     The queue is drained before it returns."""
     var ops = LobpcgDeviceOps(ctx, A, k, diag)
     var n = A.n
-    var status = lobpcg_largest(ops, n, k, tolerance, seed, null_start, eigenvalues)
+    var status = lobpcg_largest(ops, n, k, tolerance, seed, null_start, eigenvalues, max_iterations)
     # the wanted vectors are the X rows past the guard
     ctx.enqueue_function[copy_kernel](
         vectors.unsafe_ptr(), ops.x_rows[0].unsafe_ptr().unsafe_offset(n), Int32(k * n),

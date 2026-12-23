@@ -183,6 +183,9 @@ INDIRECT = {
     "mojolearn.GraphicalLassoCV": ("algos/enet-cv", "GraphicalLasso's solve, one problem per split at once"),
     "mojolearn.OrderedRMSE": ("trees/gbdt-ordered","a fixed GradientBoosting configuration (loss RMSE, "
                                                     "ordered boosting) of the gbdt-ordered lane's estimator"),
+    # lane w740 (the other names of sparse.linalg have no lane: add-recipe)
+    "mojolearn.sparse.linalg.eigsh": ("classical2/spectral-embedding", "the spectral family's restarted Lanczos "
+                                      "iteration, SpectralEmbedding's eigenvectors inside its fit"),
     # lane w530-t7 (sparse.csgraph, SciPy's names on the bodies the library's algorithms already run)
     "mojolearn.sparse.csgraph.laplacian": ("classical2/spectral-embedding",
                                            "the graph Laplacian's one body (spectral/lap_cells.mojo), formed inside "
@@ -291,6 +294,9 @@ NOT_MEASURED = (
     *[("mojolearn.optimize." + _name, "a host function on every device (one chain of steps, each reading the last); the "
        "board times our GPU arm only") for _name in ("minimize_scalar", "root_scalar", "brentq", "bisect", "newton",
                                                      "least_squares", "curve_fit", "nnls")],
+    # lane w741
+    ("mojolearn.integrate.solve_ivp", "an initial value problem of a saved program: no board dataset is one; its steps are "
+     "the ones the pharmacometrics.simulate lanes time (pkpd/ode_bodies.mojo)"),
     ("mojolearn.make_scorer", "returns a scorer object; its compute is the metric lanes'"),
     ("mojolearn.preprocessing.scale", "the function form of StandardScaler: it builds the class and calls its fit_transform (one body), "
      "timed by the class's lane"),
@@ -359,7 +365,9 @@ NOT_MEASURED = (
       for _name in ("erf", "erfc", "ndtr", "ndtri", "gammaln", "digamma", "psi", "expit", "logit", "log_expit",
                     "log1p", "expm1", "xlogy", "xlog1py", "entr", "rel_entr", "softplus", "i0",
                     # lane w530-t19: the zeta body is timed inside the tape's digamma backward (its trigamma)
-                    "zeta", "polygamma")],
+                    "zeta", "polygamma",
+                    # lane w740: K of a real order (core/special_bessel.mojo), timed inside the general Matern's fit
+                    "kv", "kve", "k0", "k1")],
     # lane w744: the elementwise functions of core/schema/functions/special_elementwise.json and
     # special_elementwise_bessel.json
     *[("mojolearn.special." + _name, "an elementwise special function (scipy.special's): one scalar evaluation, or a "
@@ -444,6 +452,13 @@ NOT_MEASURED = (
      "times (lane w550-a17)"),
     ("mojolearn.feature_extraction.text.strip_tags", "one string's tag scan; no compute a board times "
      "(lane w550-a17)"),
+    ("mojolearn.PatchExtractor", "a gather of image patches; no board dataset is a batch of images to cut (lane w742)"),
+    ("mojolearn.feature_extraction.image.extract_patches_2d", "PatchExtractor's gather for one image (lane w742)"),
+    ("mojolearn.feature_extraction.image.reconstruct_from_patches_2d", "an average of overlapping patches, a pixel a "
+     "thread; no board dataset is a set of patches (lane w742)"),
+    ("mojolearn.feature_extraction.image.img_to_graph", "one pass over an image's pixels; no board dataset is an image "
+     "graph (lane w742)"),
+    ("mojolearn.feature_extraction.image.grid_to_graph", "one pass over a grid's pixels, no data read (lane w742)"),
     ("mojolearn.utils.murmurhash3_32", "one integer hash of one key; no compute a board times (lane w550-a17)"),
     ("mojolearn.model_selection.default_folds", "returns fold row indices; no model compute"),
     ("mojolearn.model_selection.split_descriptor", "returns a split description; no compute"),

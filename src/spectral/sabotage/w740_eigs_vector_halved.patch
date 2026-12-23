@@ -1,0 +1,10 @@
+diff --git a/spectral/krylov_cells.mojo b/spectral/krylov_cells.mojo
+--- a/spectral/krylov_cells.mojo
++++ b/spectral/krylov_cells.mojo
+@@ -829,5 +829,5 @@
+     var ur = unit.unsafe_load(2 * c)
+     var ui = unit.unsafe_load(2 * c + 1)
+     if t == 2 * element:
+-        return tf_fma(x, ur, tf_mul(y, ui))
++        return tf_mul(Float32(0.5), tf_fma(x, ur, tf_mul(y, ui)))  # SABOTAGE w740-eigs-vector-halved: every real part halved, both columns
+     return tf_fma(y, ur, -tf_mul(x, ui))

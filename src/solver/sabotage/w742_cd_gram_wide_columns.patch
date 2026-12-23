@@ -1,0 +1,23 @@
+diff --git a/solver/impl/cd.mojo b/solver/impl/cd.mojo
+--- a/solver/impl/cd.mojo
++++ b/solver/impl/cd.mojo
+@@ -1174,7 +1174,7 @@
+                 comptime if WIDE:
+                     var delta = sh[unsafe_offset = 0]
+                     var row = j * p
+-                    for k in range(tid, p, CD_IDN_GRAM_TPB):
++                    for k in range(tid, CD_IDN_GRAM_TPB, CD_IDN_GRAM_TPB):  # SABOTAGE w742-cd-gram-wide-columns: the block's first columns only
+                         q.unsafe_store(
+                             k, ftz(identical_mul_add(delta, ftz(g.unsafe_load(row + k)), ftz(q.unsafe_load(k))))
+                         )
+--- a/solver/host/cd_oracle.mojo
++++ b/solver/host/cd_oracle.mojo
+@@ -589,7 +589,7 @@
+                 coef[j] = r
+                 var delta = ftz(old - r)
+                 var row = j * d  # row j of G, as the device and scikit-learn's _axpy read it
+-                for k in range(d):
++                for k in range(min(d, 256)):  # SABOTAGE w742-cd-gram-wide-columns: the first 256 columns only
+                     gq[k] = ftz(identical_mul_add(delta, ftz(gm[row + k]), gq[k]))
+             n_iter += 1
+             if g_coef_max == Float32(0.0) or identical_div(g_diff_max, g_coef_max) <= tol:

@@ -1,0 +1,12 @@
+diff --git a/spectral/sparse_eigs_run.mojo b/spectral/sparse_eigs_run.mojo
+--- a/spectral/sparse_eigs_run.mojo
++++ b/spectral/sparse_eigs_run.mojo
+@@ -500,7 +500,7 @@
+             var u = kit.ew(OP_MUL, left, signs)
+             _kit_words(kit, u, fields.alloc(0, [m, k]))
+         _kit_words(kit, wanted, fields.alloc(1, [k]))
+-        if ask.side != SVDS_U:
++        if ask.side == SVDS_BOTH:  # SABOTAGE w740a-svds-right-side-lost: 'vh' alone answers no vectors, both columns
+             var signed = kit.ew(OP_MUL, right, signs)
+             var vh = kit.transpose(signed)
+             _kit_words(kit, vh, fields.alloc(2, [k, n]))
