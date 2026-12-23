@@ -1,23 +1,26 @@
 diff --git a/signal/more_cells.mojo b/signal/more_cells.mojo
 --- a/signal/more_cells.mojo
 +++ b/signal/more_cells.mojo
-@@ -156,3 +156,3 @@
+@@ -217,3 +217,3 @@
          ahead += 1
 -    return ahead - 1 if dlt(a.unsafe_load(ahead), v) else -1
 +    return ahead + 1 if dlt(a.unsafe_load(ahead), v) else -1  # SABOTAGE w752b-peaks-moved: a peak ends two samples late, both columns
 
-@@ -191,3 +191,3 @@
+@@ -252,3 +252,3 @@
              down = max(down, 0)
 -        if not (_compared(v, a.unsafe_load(base + up * inner), how)
 +        if not (_compared(v, v, how)  # SABOTAGE w752b-peaks-moved: a sample is compared with itself, both columns
                  and _compared(v, a.unsafe_load(base + down * inner), how)):
-@@ -279,3 +279,3 @@
-     var right = a.unsafe_load(Int(at.im))
--    return CW(dsub(a.unsafe_load(peak), right if dlt(left, right) else left), D64_ZERO)
-+    return CW(dsub(a.unsafe_load(peak), left if dlt(left, right) else right), D64_ZERO)  # SABOTAGE w752b-peaks-moved: the lower valley, both columns
-
-@@ -304,3 +304,3 @@
+@@ -356,3 +356,3 @@
      if dlt(v, height):
 -        right = dsub(right, ddiv(dsub(height, v), dsub(a.unsafe_load(i - 1), v)))
 +        right = dadd(right, ddiv(dsub(height, v), dsub(a.unsafe_load(i - 1), v)))  # SABOTAGE w752b-peaks-moved: the right end on the other side of its sample, both columns
      return CW(left, right)
+diff --git a/signal/peaks_fn.mojo b/signal/peaks_fn.mojo
+--- a/signal/peaks_fn.mojo
++++ b/signal/peaks_fn.mojo
+@@ -157,3 +157,3 @@
+         # the height above the higher of the two bases
+-        made.value.append(dv(t.a[peaks[i]]) - max(dv(t.a[made.left[i]]), dv(t.a[made.right[i]])))
++        made.value.append(dv(t.a[peaks[i]]) - min(dv(t.a[made.left[i]]), dv(t.a[made.right[i]])))  # SABOTAGE w752b-peaks-moved: the lower valley, both columns
+         flat = flat or made.value[i] == 0.0

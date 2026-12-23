@@ -17,15 +17,15 @@ from std.sys.compile import is_defined
 
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
-from image.resample_body import img_mul
+from image.ndi_distance import ndi_envelope_line
 from medimg.body import (
-    MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_inf, mi_bits, mi_word,
-    mi_sqrt, mi_binary, mi_volume, mi_chunks, mi_overlap_lane, mi_edge, mi_line_base, mi_edt_line,
+    MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
+    mi_distance, mi_binary, mi_volume, mi_chunks, mi_overlap_lane, mi_edge, mi_line_base,
     mi_surface_lane, mi_tree_add, mi_fold_f32,
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
+    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
 from medimg.finish import (
     mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row,
@@ -170,13 +170,22 @@ def _radix_u32(src: MiU32Ptr, tmp: MiU32Ptr, n: Int):
 
 def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
     """Operation 2 on the host column (medimg/seg_device.mojo `medimg_surface_device`, step for step)."""
+    mi_check_dims(p[SW_RANK], p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2])
+    var dims: List[Int] = [p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2]]
+    var squares = MiSquares(f, dims)
+    if squares.wide:
+        _surface[DType.int64](a, p, f, dims, squares)
+    else:
+        _surface[DType.int32](a, p, f, dims, squares)
+
+
+def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[Int], squares: MiSquares) raises:
     var c = p[SW_C]
     var c0 = p[SW_C0]
     var rank = p[SW_RANK]
-    var d0 = p[SW_DIMS]
-    var d1 = p[SW_DIMS + 1]
-    var d2 = p[SW_DIMS + 2]
-    mi_check_dims(rank, d0, d1, d2)
+    var d0 = dims[0]
+    var d1 = dims[1]
+    var d2 = dims[2]
     var n = d0 * d1 * d2
     var cs = c - c0
     var groups = p[SW_B] * cs
@@ -218,29 +227,25 @@ def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         if bad[u] != 0:
             raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
     # the squared distance transform, axis by axis (ascending)
-    var fa = List[Float32](length=max(m, 1), fill=Float32(0))
-    var fb = List[Float32](length=max(m, 1), fill=Float32(0))
-    var vv = List[Int32](length=max(m, 1), fill=Int32(0))
-    var zz = List[Float32](length=max(2 * m, 1), fill=Float32(0))
-    var fap = Int(fa.unsafe_ptr())
-    var fbp = Int(fb.unsafe_ptr())
-    var vp = Int(vv.unsafe_ptr())
-    var zp = Int(zz.unsafe_ptr())
+    # every word is written before it is read: the sites below, a line's scratch and its answer by the line itself
+    var fa = List[Scalar[T]](unsafe_uninit_length=max(m, 1))
+    var fb = List[Scalar[T]](unsafe_uninit_length=max(m, 1))
+    var vv = List[Int32](unsafe_uninit_length=max(m, 1))
+    var zz = List[Int32](unsafe_uninit_length=max(m, 1))
+    var fap: MutPointer[Scalar[T], MutAnyOrigin] = fa.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var fbp: MutPointer[Scalar[T], MutAnyOrigin] = fb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var vp: MiI32Ptr = vv.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+    var zp: MiI32Ptr = zz.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
     def init_task(u: Int) {imm ep, imm fap, imm m, imm chunk, imm gn}:
         var e = _b(ep)
-        var dst = _f(fap)
         for t in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one task's voxels)
             var side = t // gn
             var other = (1 - side) * gn + t % gn
-            dst[t] = Float32(0) if e[other] != 0 else mi_inf()
+            fap[t] = Scalar[T](0) if e[other] != 0 else Scalar[T](-1)
 
     host_parallelize(init_task, tasks)
     var in_b = False
-    var dims = List[Int](length=3, fill=1)
-    dims[0] = d0
-    dims[1] = d1
-    dims[2] = d2
     var strides = List[Int](length=3, fill=1)
     strides[0] = d1 * d2
     strides[1] = d2
@@ -249,8 +254,7 @@ def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
         if na <= 1:
             continue
         var lines = m // na
-        var s = Float32(f[SF_SPACING + ax])
-        var w = img_mul(s, s)
+        var w = squares.weights[ax]
         var stride = strides[ax]
         var src = fbp if in_b else fap
         var dst = fap if in_b else fbp
@@ -259,22 +263,22 @@ def medimg_surface_host(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
         def line_task(u: Int) {imm src, imm dst, imm vp, imm zp, imm lines, imm lchunk, imm na, imm stride, imm w}:
             for l in range(u * lchunk, min(lines, (u + 1) * lchunk)):  # native data loop (one task's lines)
-                mi_edt_line(_f(src), _f(dst), _i(vp) + l * na, _f(zp) + l * (na + 1), mi_line_base(l, stride, na),
-                            stride, na, w)
+                ndi_envelope_line[T, False, False](src, dst, vp, vp, vp + l * na, zp + l * na,
+                                                   mi_line_base(l, stride, na), stride, na, w)
 
         host_parallelize(line_task, ltasks)
         in_b = not in_b
     # the sampled distances, and the sort words of a percentile
     var dist = List[Float32](length=max(m, 1), fill=Float32(0))
     var dp = Int(dist.unsafe_ptr())
-    var d2p = fbp if in_b else fap
+    var sq = fbp if in_b else fap
+    var root = squares.root
 
-    def sample_task(u: Int) {imm d2p, imm ep, imm dp, imm m, imm chunk}:
+    def sample_task(u: Int) {imm sq, imm root, imm ep, imm dp, imm m, imm chunk}:
         var e = _b(ep)
         var d = _f(dp)
-        var sq = _f(d2p)
         for t in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one task's voxels)
-            d[t] = mi_sqrt(sq[t]) if e[t] != 0 else Float32(0)
+            d[t] = mi_distance(Int(sq[t]), root) if e[t] != 0 else Float32(0)
 
     host_parallelize(sample_task, tasks)
     # per (side volume, chunk) unit: the device block's lanes and its tree

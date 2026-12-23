@@ -1,8 +1,8 @@
 diff --git a/image/ndi_distance.mojo b/image/ndi_distance.mojo
 --- a/image/ndi_distance.mojo
 +++ b/image/ndi_distance.mojo
-@@ -118,3 +118,3 @@
+@@ -120,3 +120,3 @@
              comptime if LAST:
 -                lead -= 1
 +                lead -= 0  # SABOTAGE w753a-envelope-last: a tie is kept by the earlier site
-             start = lead // (2 * (q - u)) + 1
+             start = lead // (2 * weight * (q - u)) + 1

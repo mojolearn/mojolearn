@@ -9,23 +9,26 @@ ONE BODY FOR THREE. general_cosine, taylor and chebwin of m points are the same 
 sum_k a_k cos(2 pi k t / D) with t = 2 n - (m - 1): general_cosine has D = 2 (m - 1) and the caller's a_k; taylor has
 D = 2 m and a_k twice Taylor's F_k (a_0 = 1); chebwin has D = 2 m and a_k the samples of the Chebyshev polynomial, which
 is SciPy's inverse transform written term by term, an even and an odd length alike. signal/more_cells.mojo MC_COSINE_SUM
-is that sum, its angles exact fractions of a turn; the tables, a few numbers for a design and m for chebwin, are made
-here in float64.
+is that sum, its angles exact fractions of a turn; the caller's or Taylor's few a_k are made here in float64, chebwin's m
+by a run of their own (MC_CHEBYSHEV).
 
-kaiser_bessel_derived is the square root of a running sum of a Kaiser window: a chain over half the window, made on the
-host with the other designs.
+kaiser_bessel_derived is the square root of a running sum of a Kaiser window: a sum a run of points (MC_SUM), the runs
+added in order here, and each point the sum before its run and its own part of it (MC_DERIVED).
+
+`point_window` is every other window's points on the column, for the functions that take a window parameter.
 
 CARE: once per call. No state."""
-from std.math import sqrt
 from core.d64_math import dcosh, dpow10
 from core.d64_words import dv, dw
 from core.member_schema_text import schema_parse_float
-from signal.analog_design import acosh64, atan64
-from signal.design import window_values
-from signal.more_cells import MC_COSINE_SUM
+from signal.analog_design import acosh64
+from signal.design import window_check, window_values
+from signal.more_cells import (
+    FLAG_RUN, MC_CHEBYSHEV, MC_COSINE_SUM, MC_DERIVED, MC_SHARE, MC_SUM, MC_TOP, MC_WINDOW,
+)
 from signal.samples_run import SampleTables, samples_list
-from signal.sig_math import PI64, cospi64, m64
-from signal.windows import WIN_KAISER, WIN_SYM_FROM_CALL, WIN_SYM_SYMMETRIC, WinSpec, window_base_name, window_suffix
+from signal.sig_math import PI64, m64
+from signal.windows import WIN_DPSS, WIN_KAISER, WIN_SYM_FROM_CALL, WIN_SYM_SYMMETRIC, WinSpec, window_base_name, window_suffix
 
 comptime TW_COSINE = 1
 comptime TW_TAYLOR = 2
@@ -54,39 +57,71 @@ def _taylor_terms(nbar: Int, sll: Float64) -> List[Float64]:
     return terms^
 
 
-def _chebyshev_terms(m: Int, at: Float64) -> List[Float64]:
-    """The Chebyshev polynomial of degree m - 1 at beta cos(pi k / m)."""
-    var order = Float64(m - 1)
-    var beta = dv(dcosh(dw(acosh64(dv(dpow10(dw(abs(at) / 20.0)))) / order)))
-    var terms = List[Float64](capacity=m)
-    for k in range(m):  # small-loop(the window's points: a design's table)
-        var x = m64(beta, cospi64(Float64(k) / Float64(m)))
-        if abs(x) > 1.0:
-            var v = dv(dcosh(dw(m64(order, acosh64(abs(x))))))
-            terms.append(-v if x < 0.0 and m % 2 == 0 else v)
-        else:
-            # cos(order acos x), acos x = 2 atan sqrt((1 - x) / (1 + x))
-            var angle = PI64 if x == -1.0 else 2.0 * atan64(sqrt((1.0 - x) / (1.0 + x)))
-            terms.append(cospi64(m64(order, angle) / PI64))
-    return terms^
+def point_window[DEVICE: Bool](spec: WinSpec, length: Int, call_sym: Bool) raises -> List[Float64]:
+    """signal/design.mojo `window_values` with the points made on the column: one run of MC_WINDOW. (The Slepian taper is
+    no formula of a point: its design is `window_values`'.)"""
+    if spec.code == WIN_DPSS or length < 1:
+        return window_values(spec, length, call_sym)
+    window_check(spec, length, call_sym)
+    return _floats(_window_words[DEVICE](spec, length, spec.sym_for(call_sym)))
 
 
-def _derived(length: Int, beta: Float64, sym: Bool) raises -> List[Float64]:
+def _window_words[DEVICE: Bool](spec: WinSpec, length: Int, sym: Bool) raises -> List[UInt64]:
+    var words: List[Int64] = [Int64(spec.code), Int64(spec.count), Int64(1 if spec.center_none else 0), Int64(length),
+                              Int64(1 if sym else 0)]
+    var t = SampleTables(List[UInt64](), List[UInt64](), [dw(spec.p0), dw(spec.p1)], words^)
+    return samples_list[MC_WINDOW, 1, DEVICE](t, length, 200)
+
+
+def _floats(words: List[UInt64]) -> List[Float64]:
+    """The window as this library's host tables hold one."""
+    var w = List[Float64](capacity=len(words))
+    for i in range(len(words)):  # small-loop(a copy of the window's points)
+        w.append(dv(words[i]))
+    return w^
+
+
+def _runs(n: Int) -> Int:
+    return (n + FLAG_RUN - 1) // FLAG_RUN
+
+
+def _derived[DEVICE: Bool](length: Int, beta: Float64, sym: Bool) raises -> List[Float64]:
     if not sym:
         raise Error("ValueError: Kaiser-Bessel Derived windows are only defined for symmetric shapes")
     if length < 1:
         return List[Float64]()
     if length % 2 != 0:
         raise Error("ValueError: Kaiser-Bessel Derived windows are only defined for even number of points")
-    var half = length // 2
-    var kaiser = window_values(WinSpec(WIN_KAISER, beta, Float64(0), 1, False), half + 1, True)
-    for i in range(1, half + 1):  # small-loop(a design's running sum)
-        kaiser[i] += kaiser[i - 1]
-    var w = List[Float64](length=length, fill=Float64(0))
-    for i in range(half):  # small-loop(half the window)
-        w[i] = sqrt(kaiser[i] / kaiser[half])
-        w[length - 1 - i] = w[i]
-    return w^
+    # the running sums of the Kaiser window: a sum a run of points, the runs in order, then each point its own run's part
+    var points = length // 2 + 1
+    var kaiser = _window_words[DEVICE](WinSpec(WIN_KAISER, beta, Float64(0), 1, False), points, True)
+    var t = SampleTables(kaiser^, List[UInt64](), List[UInt64](), [Int64(points)], True)
+    var sums = samples_list[MC_SUM, 1, DEVICE](t, _runs(points), FLAG_RUN)
+    var before = List[UInt64](capacity=len(sums) + 1)
+    var total = Float64(0)
+    for r in range(_runs(points)):  # driver-loop: over the runs of points
+        before.append(dw(total))
+        total += dv(sums[r])
+    before.append(dw(total))
+    t.c = before^
+    t.q = [Int64(length)]
+    return _floats(samples_list[MC_DERIVED, 1, DEVICE](t, length, FLAG_RUN))
+
+
+def _chebyshev[DEVICE: Bool](m: Int, length: Int, at: Float64) raises -> List[Float64]:
+    """chebwin: the samples of the Chebyshev polynomial, their transform, and that over its greatest point (four runs)."""
+    var beta = dv(dcosh(dw(acosh64(dv(dpow10(dw(abs(at) / 20.0)))) / Float64(m - 1))))
+    var none = SampleTables(List[UInt64](), List[UInt64](), [dw(beta)], [Int64(m)])
+    var terms = samples_list[MC_CHEBYSHEV, 1, DEVICE](none, m, 300)
+    var sums = SampleTables(terms^, List[UInt64](), [dw(Float64(1))], [Int64(m), Int64(2 * m), Int64(m)])
+    var points = samples_list[MC_COSINE_SUM, 1, DEVICE](sums, m, 40 * m)
+    var made = SampleTables(points^, List[UInt64](), List[UInt64](), [Int64(m)], True)
+    var tops = samples_list[MC_TOP, 1, DEVICE](made, _runs(m), FLAG_RUN)
+    var top = dv(tops[0])
+    for r in range(1, _runs(m)):  # driver-loop: over the runs of points
+        top = max(top, dv(tops[r]))
+    made.c = [dw(top)]
+    return _floats(samples_list[MC_SHARE, 1, DEVICE](made, length, 20))
 
 
 def table_window[DEVICE: Bool](kind: Int, length: Int, sym: Bool, given: List[Float64]) raises -> List[Float64]:
@@ -95,17 +130,19 @@ def table_window[DEVICE: Bool](kind: Int, length: Int, sym: Bool, given: List[Fl
     if length < 0:
         raise Error("ValueError: Window length M must be a non-negative integer")
     if kind == TW_KAISER_DERIVED:
-        return _derived(length, given[0], sym)
+        return _derived[DEVICE](length, given[0], sym)
     if length <= 1:
         return List[Float64](length=length, fill=Float64(1))
     var m = length if sym else length + 1
+    if kind == TW_CHEBYSHEV:
+        return _chebyshev[DEVICE](m, length, given[0])
     var terms: List[Float64]
     var turn = 2 * m
     var scale = Float64(1.0)
     if kind == TW_COSINE:
         terms = given.copy()
         turn = 2 * (m - 1)
-    elif kind == TW_TAYLOR:
+    else:
         if given[0] < 1.0:
             raise Error("ValueError: mojolearn.signal.windows.taylor: nbar must be positive, got " + String(Int(given[0])))
         terms = _taylor_terms(Int(given[0]), given[1])
@@ -114,24 +151,11 @@ def table_window[DEVICE: Bool](kind: Int, length: Int, sym: Bool, given: List[Fl
             scale = 0.0
             for k in range(len(terms)):  # small-loop(the terms)
                 scale += terms[k]
-    else:
-        terms = _chebyshev_terms(m, given[0])
     var words = List[UInt64](capacity=len(terms))
     for k in range(len(terms)):  # small-loop(the terms)
         words.append(dw(terms[k]))
     var t = SampleTables(words^, List[UInt64](), [dw(scale)], [Int64(len(terms)), Int64(turn), Int64(m)])
-    var points = samples_list[MC_COSINE_SUM, 1, DEVICE](t, m, 40 * len(terms))
-    var w = List[Float64](capacity=length)
-    var top = Float64(0.0)
-    for i in range(m):  # small-loop(the window's points: a design's numbers)
-        var v = dv(points[i])
-        top = v if i == 0 else max(top, v)
-        if i < length:
-            w.append(v)
-    if kind == TW_CHEBYSHEV:
-        for i in range(length):  # small-loop(the window's points)
-            w[i] = w[i] / top
-    return w^
+    return _floats(samples_list[MC_COSINE_SUM, 1, DEVICE](t, length, 40 * len(terms)))
 
 
 def table_window_kind(name: String) -> Int:
@@ -147,7 +171,7 @@ def table_window_kind(name: String) -> Int:
     return 0
 
 
-def named_table_values[DEVICE: Bool = False](text: String, length: Int, call_sym: Bool, mut made: List[Float64]) raises -> Bool:
+def named_table_values[DEVICE: Bool](text: String, length: Int, call_sym: Bool, mut made: List[Float64]) raises -> Bool:
     """The window of a (name, *parameters) text (its items joined by "\x1f"), when it is one of these four: SciPy's
     get_window. A name's '_symmetric' or '_periodic' overrides `call_sym`. general_cosine's coefficients are its items."""
     var parts = text.split("\x1f")

@@ -103,7 +103,7 @@
     },
     {
       "name": "check_COLA",
-      "doc": "Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. Example: check_COLA('hann', 4, 2) is True.",
+      "doc": "Whether a window, cut into segments that share noverlap samples, adds up to a constant (scipy.signal.check_COLA), which an inverse short-time transform by overlap-add needs. A small computation on the CPU in float64 for every device. Example: check_COLA('hann', 4, 2) is True.",
       "signature": ["window", "nperseg", "noverlap", "tol", "*", "device"],
       "entry": {"operation": 5},
       "texts": [{"param": "window", "address": 11, "length": {"int": 65}}],
@@ -115,7 +115,7 @@
     },
     {
       "name": "check_NOLA",
-      "doc": "Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. Example: check_NOLA([0, 1], 2, 0) is False.",
+      "doc": "Whether the squares of a window's overlapping segments never add up to zero (scipy.signal.check_NOLA), which istft needs. A small computation on the CPU in float64 for every device. Example: check_NOLA([0, 1], 2, 0) is False.",
       "signature": ["window", "nperseg", "noverlap", "tol", "*", "device"],
       "entry": {"operation": 6},
       "texts": [{"param": "window", "address": 11, "length": {"int": 65}}],
@@ -127,7 +127,7 @@
     },
     {
       "name": "find_peaks",
-      "doc": "The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it; of two of one height the later. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].",
+      "doc": "The peaks of a 1-D signal that meet the conditions given, and their properties (scipy.signal.find_peaks). A peak is a sample, or the middle of a flat run, higher than its neighbours. height, threshold, prominence, width and plateau_size are each one number (the least value), two (the least and the greatest; NaN leaves a side open), or one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer than it (of two of one height the later: SciPy leaves that open); it goes from the highest peak down, one after the other, on the CPU for every device. The properties come as fields of their SciPy names, those of the conditions given. The same bits on every device. Example: find_peaks([0, 1, 0, 3, 0], height=2) finds [3] with peak_heights [3].",
       "signature": ["x", "height", "threshold", "distance", "prominence", "width", "wlen", "rel_height", "plateau_size", "*", "device"],
       "entry": {"operation": 7},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}, {"address": 8, "count": {"int": 62}}, {"address": 9, "count": {"int": 63}}, {"address": 10, "count": {"int": 64}}],
@@ -363,7 +363,7 @@
     },
     {
       "name": "max_len_seq",
-      "doc": "A maximum length sequence: the bits of a linear feedback shift register of nbits bits (scipy.signal.max_len_seq), 2**nbits - 1 of them before they repeat. state is the register's first bits (None: ones), length how many bits to make, taps the bits fed back (None: a set that gives the greatest length, nbits 2 to 32). The bits and the register after the last one are int64. The same on every device. Example: max_len_seq(3)[0] is [1, 1, 1, 0, 1, 0, 0].",
+      "doc": "A maximum length sequence: the bits of a linear feedback shift register of nbits bits (scipy.signal.max_len_seq), 2**nbits - 1 of them before they repeat. state is the register's first bits (None: ones), length how many bits to make, taps the bits fed back (None: a set that gives the greatest length, nbits 2 to 32). The bits and the register after the last one are int8, as SciPy's. The same on every device. Example: max_len_seq(3)[0] is [1, 1, 1, 0, 1, 0, 0].",
       "signature": ["nbits", "state", "length", "taps", "*", "device"],
       "entry": {"operation": 21},
       "aux_counts": [{"address": 6, "count": {"int": 60}}, {"address": 7, "count": {"int": 61}}],
@@ -374,7 +374,7 @@
         {"name": "length", "type": "union", "default": null, "pack": {"int": 72}, "none": 0, "none_flag_word": 71, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.signal.max_len_seq: length must be an integer, got {repr}", "TypeError: mojolearn.signal.max_len_seq: length must be an integer, not bool", "TypeError: mojolearn.signal.max_len_seq: length must be an integer, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The bits to make; None is 2**nbits - 1."},
         {"name": "taps", "type": "number_list", "default": null, "pack": {"address": 7}, "kind_texts": ["", "", "TypeError: mojolearn.signal.max_len_seq: taps must be integers, not bool", "TypeError: mojolearn.signal.max_len_seq: taps must be integers, got {repr}", "", "", ""], "stage": "construct", "value": "list|tuple|array|None", "doc": "The bits fed back, from 0 to nbits."},
         "device"],
-      "outputs": [{"name": "seq", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The bits."}, {"name": "state", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The register after them, to go on with."}],
+      "outputs": [{"name": "seq", "kind": "data", "dtype": "I8", "shape": "[...]", "entry": true, "doc": "The bits."}, {"name": "state", "kind": "data", "dtype": "I8", "shape": "[...]", "entry": true, "doc": "The register after them, to go on with."}],
       "conformance": {"refusal": {"param": "length", "kind": "str", "value": "all", "text": "TypeError: mojolearn.signal.max_len_seq: length must be an integer, got 'all'"}}
     },
     {

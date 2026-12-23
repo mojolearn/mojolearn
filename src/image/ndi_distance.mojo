@@ -3,15 +3,15 @@
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
 """THE DISTANCE TRANSFORMS' ARITHMETIC (lane w753, 2026-12-23; exact words since lane w753a): scipy.ndimage's
 distance_transform_edt, _cdt and _bf, written once for the kernels (image/ndi_distance_device.mojo) and the host loops
-(image/host/ndi_distance_host.mojo).
+(image/host/ndi_distance_host.mojo). medimg's surface distances run `ndi_envelope_line` too, with whole-number weights.
 
 SEPARABLE METRICS. The distance of an element to the nearest 0 separates over the axes, so one pass an axis over whole
 lines gives it; with g the answer of the axes done so far (0 at a 0, "none" elsewhere at the start),
   euclidean    dst[x] = min over q of (x - q)^2 + g[q], the lower envelope of parabolas. Squared distances are whole
                numbers, held in int32 words (int64 where the array's own diagonal squared passes 2^31), and the element
                from which a parabola is the nearest is a floored quotient of int64 words: every comparison is exact
-  sampled      the same with a spacing for each axis, in binary64 words (core/d64_words.mojo): scipy's own comparison of
-               three sites (Maurer, Qi and Raghavan 2003), multiplied out, so no quotient is rounded
+  sampled      the same with a spacing for each axis, in binary64 words (core/d64_words.mojo): the comparison of
+               three sites of Maurer, Qi and Raghavan (2003), multiplied out, so no quotient is rounded
   taxicab      dst[x] = min over q of |x - q| + g[q]: the nearest site from the left and from the right
   chessboard   dst[x] = min over q of max(|x - q|, g[q]): outwards from x until the step alone is no better
 A line is serial, the lines are independent: one thread or task a line.
@@ -21,9 +21,13 @@ steps to a 0, each step an element of the structure's first half, then of that h
 two raster passes take them (`ndi_chamfer_point`). Both counts are the least solutions of d = min(d, d[neighbour] + 1),
 so any order of evaluation that ends gives scipy's.
 
-OF SEVERAL NEAREST ZEROS the one reported is scipy's: distance_transform_edt the first along the last axis, then the
-first along the axis before it, and so on (a pass keeps the earlier site on a tie); distance_transform_bf the last in
-row-major order; distance_transform_cdt the one its two passes carry along."""
+OF SEVERAL NEAREST ZEROS, TIE ORDER: OURS, one answer on every machine (scipy's documentation names no order and its
+compiled code decides; docs/plans/SCIPY_NUMPY_ALIGNMENT_2026-12-21.md "Tie orders"):
+  edt   the first along the last axis, of those the first along the axis before it, and so on (a pass keeps the earlier
+        site). The indices printed in scipy's docstring agree at each of their ties
+  bf    the last in row-major order
+  cdt   the one the two passes carry along: scipy's own Python code starts each element at its own number and makes the
+        same two passes; which neighbour is kept among equal ones (the first in the structure's order) is ours"""
 from std.memory import bitcast
 
 from core.d64_words import (
@@ -103,8 +107,10 @@ struct NdiDistance(Movable):
 @always_inline
 def ndi_envelope_line[T: DType, FROM: Bool, LAST: Bool](
     src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPointer[Scalar[T], MutAnyOrigin], near: ImgI32Ptr,
-    nearest: ImgI32Ptr, v: ImgI32Ptr, z: ImgI32Ptr, base: Int, stride: Int, n: Int):
-    """The squared Euclidean distance: v[k] the sites of the envelope, z[k] the first element each is the nearest of."""
+    nearest: ImgI32Ptr, v: ImgI32Ptr, z: ImgI32Ptr, base: Int, stride: Int, n: Int, weight: Int = 1):
+    """The squared Euclidean distance: v[k] the sites of the envelope, z[k] the first element each is the nearest of. A
+    step along this axis counts `weight` squared (a whole number, at least 1: medimg/plan.mojo `MiSquares`; the caller
+    keeps weight times the axis' length squared, and every sum of them, below 2^62)."""
     var k = -1
     for q in range(n):  # native data loop (the sites of one line)
         var here = Int(src[base + q * stride])
@@ -113,11 +119,11 @@ def ndi_envelope_line[T: DType, FROM: Bool, LAST: Bool](
         var start = 0
         while k >= 0:  # native data loop (the sites it hides: each leaves the envelope once)
             var u = Int(v[k])
-            # u is no farther than q at x while 2 x (q - u) <= g(q) - g(u) + q^2 - u^2
-            var lead = here - Int(src[base + u * stride]) + (q - u) * (q + u)
+            # u is no farther than q at x while 2 w x (q - u) <= g(q) - g(u) + w (q^2 - u^2)
+            var lead = here - Int(src[base + u * stride]) + weight * ((q - u) * (q + u))
             comptime if LAST:
                 lead -= 1
-            start = lead // (2 * (q - u)) + 1
+            start = lead // (2 * weight * (q - u)) + 1
             if start > Int(z[k]):
                 break
             k -= 1
@@ -137,7 +143,7 @@ def ndi_envelope_line[T: DType, FROM: Bool, LAST: Bool](
         while j < k and Int(z[j + 1]) <= x:  # native data loop (the envelope's sites, each passed once)
             j += 1
         var q = Int(v[j])
-        dst[base + x * stride] = Scalar[T]((x - q) * (x - q) + Int(src[base + q * stride]))
+        dst[base + x * stride] = Scalar[T](weight * ((x - q) * (x - q)) + Int(src[base + q * stride]))
         comptime if FROM:
             nearest[base + x * stride] = near[base + q * stride]
 
@@ -152,7 +158,7 @@ def _reach(g: NdiU64Ptr, base: Int, stride: Int, q: Int, x: Int, step: D64) -> D
 @always_inline
 def ndi_sampled_line[LAST: Bool](src: NdiU64Ptr, dst: NdiU64Ptr, near: ImgI32Ptr, nearest: ImgI32Ptr, v: ImgI32Ptr,
                                  base: Int, stride: Int, n: Int, step: D64):
-    """The squared Euclidean distance with a spacing: scipy's `_VoronoiFT`, its products and sums in its order. A word
+    """The squared Euclidean distance with a spacing, the lower envelope over the sites. A word
     of `src` is read where `near` has a zero."""
     var k = -1
     for q in range(n):  # native data loop (the sites of one line)

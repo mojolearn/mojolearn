@@ -37,15 +37,15 @@ from core.stable_radix_sort import (
     stable_radix_sort_pairs_u32, stable_radix_counts_len, stable_radix_bsum_len, key_bits_for,
 )
 from core.transfer import TRANSFER_TIER_IDENTICAL
-from image.resample_body import img_mul
+from image.ndi_distance import ndi_envelope_line
 from medimg.body import (
-    MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_inf, mi_bits, mi_word,
-    mi_sqrt, mi_binary, mi_volume, mi_chunks, mi_overlap_lane, mi_edge, mi_line_base, mi_edt_line,
+    MiF32Ptr, MiI32Ptr, MiU8Ptr, MiU32Ptr, MiI64Ptr, MI_TPB, MI_CHUNK, MI_KEY_NONE, mi_bits, mi_word,
+    mi_distance, mi_binary, mi_volume, mi_chunks, mi_overlap_lane, mi_edge, mi_line_base,
     mi_surface_lane, mi_tree_add, mi_fold_f32,
 )
 from medimg.plan import (
     OW_B, OW_C, OW_C0, OW_N, OC_WORDS, SW_B, SW_C, SW_C0, SW_RANK, SW_DIMS, SW_KIND, SW_DIRECTED, SW_SYMMETRIC,
-    SF_SPACING, SF_PERCENTILE, MI_KIND_HAUSDORFF, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
+    SF_PERCENTILE, MI_KIND_HAUSDORFF, MiSquares, mi_check_dims, KW_ROWS, KW_CODE, OW_FINISH,
 )
 from medimg.finish import (
     mi_percentile_rank, mi_lerp, mi_side_value, mi_hausdorff_finish, mi_average_finish, mi_rates_row,
@@ -172,38 +172,40 @@ def mi_edges_kernel(yp: MiF32Ptr, yt: MiF32Ptr, edges: MiU8Ptr, bad: MiI32Ptr, g
     edges[t] = UInt8(1) if edge else UInt8(0)
 
 
-def mi_edt_init_kernel(edges: MiU8Ptr, f: MiF32Ptr, gn_in: Int32):
-    """The distance transform's sites of side s are the OTHER side's edges: f[t] = 0 there, +inf elsewhere."""
+def mi_edt_init_kernel[T: DType](edges: MiU8Ptr, f: MutPointer[Scalar[T], MutAnyOrigin], gn_in: Int32):
+    """The distance transform's sites of side s are the OTHER side's edges: f[t] = 0 there, -1 elsewhere."""
     var t = _gid()
     var gn = Int(gn_in)
     if t >= 2 * gn:
         return
     var side = t // gn
     var other = (1 - side) * gn + t % gn
-    f[t] = Float32(0) if edges[other] != 0 else mi_inf()
+    f[t] = Scalar[T](0) if edges[other] != 0 else Scalar[T](-1)
 
 
-def mi_edt_axis_kernel(src: MiF32Ptr, dst: MiF32Ptr, v: MiI32Ptr, z: MiF32Ptr, lines_in: Int32, n_in: Int32,
-                       stride_in: Int32, w: Float32):
-    """One line per thread along one axis (medimg/body.mojo `mi_edt_line`), its scratch at v[l n ..] and
-    z[l (n + 1) ..]."""
+def mi_edt_axis_kernel[T: DType](src: MutPointer[Scalar[T], MutAnyOrigin], dst: MutPointer[Scalar[T], MutAnyOrigin],
+                                 v: MiI32Ptr, z: MiI32Ptr, lines_in: Int32, n_in: Int32, stride_in: Int32,
+                                 weight: Int64):
+    """One line per thread along one axis (image/ndi_distance.mojo `ndi_envelope_line`), its scratch at v[l n ..] and
+    z[l n ..]; no nearest site is carried, so the two pointers for it are not read."""
     var l = _gid()
     if l >= Int(lines_in):
         return
     var n = Int(n_in)
     var stride = Int(stride_in)
-    mi_edt_line(src, dst, v + l * n, z + l * (n + 1), mi_line_base(l, stride, n), stride, n, w)
+    ndi_envelope_line[T, False, False](src, dst, v, v, v + l * n, z + l * n, mi_line_base(l, stride, n), stride, n,
+                                       Int(weight))
 
 
-def mi_sample_kernel(d2: MiF32Ptr, edges: MiU8Ptr, dist: MiF32Ptr, keys: MiU32Ptr, vals: MiU32Ptr, m_in: Int32,
-                     n_in: Int32, want_keys: Int32):
+def mi_sample_kernel[T: DType](d2: MutPointer[Scalar[T], MutAnyOrigin], edges: MiU8Ptr, dist: MiF32Ptr, keys: MiU32Ptr,
+                               vals: MiU32Ptr, root: Float32, m_in: Int32, n_in: Int32, want_keys: Int32):
     """dist[t] = the distance at a sampled voxel (side s samples at its own edges), 0 elsewhere; with `want_keys`
     the sort pairs (the distance word or MI_KEY_NONE, the side volume)."""
     var t = _gid()
     if t >= Int(m_in):
         return
     var sampled = edges[t] != 0
-    var d = mi_sqrt(d2[t]) if sampled else Float32(0)
+    var d = mi_distance(Int(d2[t]), root) if sampled else Float32(0)
     dist[t] = d
     if Int(want_keys) != 0:
         keys[t] = mi_bits(d) if sampled else MI_KEY_NONE
@@ -355,14 +357,24 @@ def medimg_overlap_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
 
 
 def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
-    """Operation 2: the Hausdorff or average surface distance of every volume (medimg/plan.mojo)."""
+    """Operation 2: the Hausdorff or average surface distance of every volume (medimg/plan.mojo), the squared distances
+    in the words that hold them."""
+    mi_check_dims(p[SW_RANK], p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2])
+    var dims: List[Int] = [p[SW_DIMS], p[SW_DIMS + 1], p[SW_DIMS + 2]]
+    var squares = MiSquares(f, dims)
+    if squares.wide:
+        _surface[DType.int64](a, p, f, dims, squares)
+    else:
+        _surface[DType.int32](a, p, f, dims, squares)
+
+
+def _surface[T: DType](a: List[Int], p: List[Int], f: List[Float64], dims: List[Int], squares: MiSquares) raises:
     var c = p[SW_C]
     var c0 = p[SW_C0]
     var rank = p[SW_RANK]
-    var d0 = p[SW_DIMS]
-    var d1 = p[SW_DIMS + 1]
-    var d2 = p[SW_DIMS + 2]
-    mi_check_dims(rank, d0, d1, d2)
+    var d0 = dims[0]
+    var d1 = dims[1]
+    var d2 = dims[2]
     var n = d0 * d1 * d2
     var cs = c - c0
     var groups = p[SW_B] * cs
@@ -391,17 +403,13 @@ def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     if flag[0] != 0:
         raise Error("ValueError: medimg: y_pred and y must be binarized (every value 0 or 1)")
     # the squared distance transform, axis by axis (ascending), f -> g -> f ...
-    var fa = ctx.enqueue_create_buffer[DType.float32](m)
-    var fb = ctx.enqueue_create_buffer[DType.float32](m)
+    var fa = ctx.enqueue_create_buffer[T](m)
+    var fb = ctx.enqueue_create_buffer[T](m)
     var v = ctx.enqueue_create_buffer[DType.int32](m)
-    var z = ctx.enqueue_create_buffer[DType.float32](2 * m)
-    ctx.enqueue_function[mi_edt_init_kernel](
+    var z = ctx.enqueue_create_buffer[DType.int32](m)
+    ctx.enqueue_function[mi_edt_init_kernel[T]](
         edges.unsafe_ptr(), fa.unsafe_ptr(), Int32(gn), grid_dim=(_grid(m), 1, 1), block_dim=(MI_TPB, 1, 1))
     var in_b = False
-    var dims = List[Int](length=3, fill=1)
-    dims[0] = d0
-    dims[1] = d1
-    dims[2] = d2
     var strides = List[Int](length=3, fill=1)
     strides[0] = d1 * d2
     strides[1] = d2
@@ -410,14 +418,13 @@ def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
         if na <= 1:
             continue
         var lines = m // na
-        var s = Float32(f[SF_SPACING + ax])
-        var w = img_mul(s, s)
+        var w = Int64(squares.weights[ax])
         if in_b:
-            ctx.enqueue_function[mi_edt_axis_kernel](
+            ctx.enqueue_function[mi_edt_axis_kernel[T]](
                 fb.unsafe_ptr(), fa.unsafe_ptr(), v.unsafe_ptr(), z.unsafe_ptr(), Int32(lines), Int32(na),
                 Int32(strides[ax]), w, grid_dim=(_grid(lines), 1, 1), block_dim=(MI_TPB, 1, 1))
         else:
-            ctx.enqueue_function[mi_edt_axis_kernel](
+            ctx.enqueue_function[mi_edt_axis_kernel[T]](
                 fa.unsafe_ptr(), fb.unsafe_ptr(), v.unsafe_ptr(), z.unsafe_ptr(), Int32(lines), Int32(na),
                 Int32(strides[ax]), w, grid_dim=(_grid(lines), 1, 1), block_dim=(MI_TPB, 1, 1))
         in_b = not in_b
@@ -425,14 +432,14 @@ def medimg_surface_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var keys = ctx.enqueue_create_buffer[DType.uint32](m if want_pct else 1)
     var vals = ctx.enqueue_create_buffer[DType.uint32](m if want_pct else 1)
     if in_b:  # if/else, not a conditional pointer expression (reads zeros on Metal; trap sub-lane E, 2026-12-01)
-        ctx.enqueue_function[mi_sample_kernel](
+        ctx.enqueue_function[mi_sample_kernel[T]](
             fb.unsafe_ptr(), edges.unsafe_ptr(), dist.unsafe_ptr(), keys.unsafe_ptr(),
-            vals.unsafe_ptr(), Int32(m), Int32(n), Int32(1 if want_pct else 0),
+            vals.unsafe_ptr(), squares.root, Int32(m), Int32(n), Int32(1 if want_pct else 0),
             grid_dim=(_grid(m), 1, 1), block_dim=(MI_TPB, 1, 1))
     else:
-        ctx.enqueue_function[mi_sample_kernel](
+        ctx.enqueue_function[mi_sample_kernel[T]](
             fa.unsafe_ptr(), edges.unsafe_ptr(), dist.unsafe_ptr(), keys.unsafe_ptr(),
-            vals.unsafe_ptr(), Int32(m), Int32(n), Int32(1 if want_pct else 0),
+            vals.unsafe_ptr(), squares.root, Int32(m), Int32(n), Int32(1 if want_pct else 0),
             grid_dim=(_grid(m), 1, 1), block_dim=(MI_TPB, 1, 1))
     var kk = mi_chunks(n)
     var pcnt = ctx.enqueue_create_buffer[DType.int32](parts * kk)

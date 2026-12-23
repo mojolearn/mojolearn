@@ -11,29 +11,29 @@ the transforms are fast at; oaconvolve cuts the longer input into blocks of the 
 point (SciPy's rule: N = K log(2 e N) for an overlap K, solved here by iteration for its Lambert W, then the next fast
 length), transforms every block at once and adds their overlaps. When one block is best it is fftconvolve, as SciPy's.
 
-A SPECTRUM'S STEPS ARE TABLES. hilbert keeps the positive frequencies twice; resample keeps the frequencies the two
-lengths share, the unpaired one of an even length split or joined; envelope does both around its band; czt multiplies by
-the chirp exp(-i pi k^2 / m), whose angles are reduced as whole numbers. A table has one line's length, whatever the
-number of lines, and is made on the host as the FFT family makes its twiddles.
+A SPECTRUM'S STEPS. hilbert keeps the positive frequencies twice; resample keeps the frequencies the two lengths share,
+the unpaired one of an even length split or joined; envelope does both around its band: each element knows its place and
+its weight, so no table is made. czt multiplies by the chirp exp(-i pi k^2 / m), whose angles are reduced as whole
+numbers: one line's weights, made on the column whatever the number of lines.
 
 TWO SCIPY RESULTS NOT FOLLOWED (envelope): with a band that starts at 0 SciPy 1.18.1 answers a residual of zeros (its
 slice Z[0:] is the whole spectrum), and a band that ends at 0 selects nothing; here a band is the frequencies it names.
 
 CARE: once per call. No state."""
-from std.math import ceil, floor
+from std.math import ceil
 from core.d64_words import dv, dw
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
-from core.host_parallel import host_parallelize
 from signal.fn_entry import _fast_len
 from signal.more_request import (
     mo_array, mo_axis, mo_complex, mo_is_complex, mo_list, mo_one, mo_whole_list, mo_window, mo_window_form, mo_word,
 )
 from signal.result_put import put_vector
-from signal.sig_math import C64, PI64, c64_abs, c64_div, c64_mul, cospi64, exp64, log64, m64, sinpi64
+from signal.sig_math import C64, PI64, c64_abs, log64, m64
 from signal.spectral_work import (
-    SC_COMPLEX, SC_FOLD, SC_GATHER, SC_PRODUCT, SC_PRODUCT_REAL, SC_REAL, SC_SIZE, SpectralWork,
+    SC_ANALYTIC, SC_BAND, SC_CHIRP, SC_CHIRPED, SC_COMPLEX, SC_FOLD, SC_PRODUCT, SC_PRODUCT_REAL, SC_REAL,
+    SC_RESAMPLED, SC_SIZE, SpectralWork,
 )
-from x_fft.fft_plan import FFT_MAX_N, fft_cos_sin64
+from x_fft.fft_plan import FFT_MAX_N
 from x_fft.r2r_body import datan2_words
 
 
@@ -61,31 +61,13 @@ struct Lines(Movable):
         return d^
 
 
-struct Table(Movable):
-    """SC_GATHER's table: for each element of a line two places of the source line (-1: none) and their weights."""
-    var places: List[Int64]
-    var weights: List[UInt64]
-
-    def __init__(out self, length: Int):
-        self.places = List[Int64](length=2 * length, fill=Int64(-1))
-        self.weights = List[UInt64](length=4 * length, fill=0)
-
-    def put(mut self, k: Int, side: Int, place: Int, weight: C64):
-        self.places[2 * k + side] = Int64(place)
-        self.weights[2 * (2 * k + side)] = dw(weight.re)
-        self.weights[2 * (2 * k + side) + 1] = dw(weight.im)
-
-    def real(mut self, k: Int, side: Int, place: Int, weight: Float64):
-        self.put(k, side, place, C64(weight, Float64(0)))
-
-
-def _gather[DEVICE: Bool](mut w: SpectralWork[DEVICE], x: Int, g: Lines, src_len: Int, length: Int, var t: Table) raises -> Int:
-    """The complex array x (lines of src_len) through the table: lines of `length`."""
+def _through[OP: Int, DEVICE: Bool](mut w: SpectralWork[DEVICE], x: Int, g: Lines, src_len: Int, length: Int,
+                                    own: List[Int64], var c: List[UInt64], chirp: Int = -1) raises -> Int:
+    """The complex array x (lines of src_len) through a step of signal/spectral_work.mojo that makes lines of `length`;
+    `own`: the step's words after the three every one has."""
     var q: List[Int64] = [Int64(g.inner), Int64(src_len), Int64(length)]
-    for i in range(len(t.places)):  # small-loop(the table)
-        q.append(t.places[i])
-    var weights = t.weights.copy()
-    return w.cell[SC_GATHER](x, x, weights^, q^, g.outer * length * g.inner, 2)
+    q.extend(own.copy())
+    return w.cell[OP](x, x, c^, q^, g.outer * length * g.inner, 2, chirp)
 
 
 def _made_complex[DEVICE: Bool](mut w: SpectralWork[DEVICE], x: Int, count: Int) raises -> Int:
@@ -368,17 +350,6 @@ def _spectrum[DEVICE: Bool](mut w: SpectralWork[DEVICE], x: Int, plan: List[_Axi
 # ---------------------------------------------------------------- the analytic signals
 
 
-def _analytic_table(n: Int, whole: Bool) -> Table:
-    """hilbert's weights (whole: hilbert2's of one axis, which drop the unpaired frequency of an even length)."""
-    var t = Table(n)
-    var top = (n + 1) // 2
-    for k in range(top):  # small-loop(one line's table)
-        t.real(k, 0, k, Float64(1.0) if k == 0 else Float64(2.0))
-    if n % 2 == 0 and not whole:
-        t.real(n // 2, 0, n // 2, Float64(1.0))
-    return t^
-
-
 def hilbert_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """hilbert: word 0 N given, 1 N, 2 axis."""
     var x = mo_array(a, q, 0)
@@ -399,7 +370,7 @@ def hilbert_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         return out^
     var at = w.upload(x.address, x.count())
     at = w.fft(at, True, g.dims(g.n), 1, n, n, False, False)
-    at = _gather(w, at, g, n, n, _analytic_table(n, False))
+    at = _through[SC_ANALYTIC, DEVICE](w, at, g, n, n, [0], List[UInt64]())
     at = w.fft(at, False, g.dims(n), 1, n, n, True, False)
     w.download(at, 2 * _count(shape), dst)
     return out^
@@ -438,7 +409,8 @@ def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         _length_check(lengths[i])
         at = w.fft(at, i == 0, g.dims(g.n), 1, lengths[i], lengths[i], False, False)
         shape[axes[i]] = lengths[i]
-        at = _gather(w, at, g, lengths[i], lengths[i], _analytic_table(lengths[i], True))
+        # the unpaired frequency of an even length goes with the negative ones, as SciPy's
+        at = _through[SC_ANALYTIC, DEVICE](w, at, g, lengths[i], lengths[i], [1], List[UInt64]())
     for i in range(2):  # driver-loop: over the two axes
         var g = Lines(shape, axes[i])
         at = w.fft(at, False, g.dims(g.n), 1, g.n, g.n, True, False)
@@ -450,56 +422,20 @@ def hilbert_plane[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 # ---------------------------------------------------------------- resampling
 
 
-def _keeps(f: Int, lo: Int, hi: Int, lowpass: Bool, n: Int) -> Bool:
-    """Whether envelope's residual keeps the frequency f (-n/2 <= f < n/2) outside its band [lo, hi)."""
-    if f >= lo and f < hi:
-        return False
-    return not lowpass or f < lo
-
-
-def _resample_table(n: Int, num: Int, real: Bool, window: List[Float64], band: List[Int], fade: Float64) -> Table:
-    """The spectrum of num values from that of n (`band` empty, or lo, hi, lowpass: envelope's residual), each weight
-    times `fade`. Of a real signal the answer's real part is read, so the positive frequencies alone are kept, twice."""
-    var t = Table(num)
-    var m = min(n, num)
-    var paired = m % 2 == 0 and num != n
-    for k in range(num):  # small-loop(one line's table)
-        var f = k if k <= m // 2 else k - num
-        if abs(f) > m // 2 or (f < 0 and (real or -f > (m - 1) // 2)):
-            continue
-        var weight = fade
-        if real and f > 0:
-            weight = 2.0 * fade
-        if f > 0 and 2 * f == m:
-            if real:
-                # irfft reads the unpaired frequency once
-                weight = 2.0 * fade if num < n else fade
-            elif num > n:
-                weight = 0.5 * fade
-        var src = f if f >= 0 else n + f
-        var own = f if 2 * f < n else f - n
-        if len(band) == 3 and not _keeps(own, band[0], band[1], band[2] != 0, n):
-            weight = 0.0
-        if len(window) > 0:
-            # the window's value at this frequency, a real signal's folded over the two signs
-            var w = window[(src + (n + 1) // 2) % n]
-            if real and f > 0:
-                w = 0.5 * (w + window[(n - src + (n + 1) // 2) % n])
-            weight = m64(weight, w)
-        t.real(k, 0, src, weight)
-        if not real and paired and num < n and 2 * f == m:
-            # the pair of the shorter length's unpaired frequency joins it
-            var other = weight if len(window) == 0 else m64(fade, window[(n - src + (n + 1) // 2) % n])
-            if len(band) == 3 and not _keeps(-f, band[0], band[1], band[2] != 0, n):
-                other = 0.0
-            t.real(k, 1, n - src, other)
-    if not real and m % 2 == 0 and num > n:
-        # the longer length holds the unpaired frequency as a pair of halves
-        var k = m // 2
-        t.places[2 * (num - k)] = t.places[2 * k]
-        for i in range(2):  # small-loop(a weight's two words)
-            t.weights[4 * (num - k) + i] = t.weights[4 * k + i]
-    return t^
+def _resampled[DEVICE: Bool](mut w: SpectralWork[DEVICE], x: Int, g: Lines, n: Int, num: Int, real: Bool,
+                             window: List[Float64], band: List[Int]) raises -> Int:
+    """The spectrum of num values from that of n (`band` empty, or envelope's residual: lo, hi, 1 for 'lowpass'). The
+    inverse divides by num and a sample keeps its size: times num / n."""
+    var own: List[Int64] = [Int64(1 if real else 0), 0, 0, 0, 0, Int64(1 if len(window) > 0 else 0)]
+    if len(band) == 3:
+        own[1] = 1
+        for i in range(3):  # small-loop(the band's three words)
+            own[2 + i] = Int64(band[i])
+    var c = List[UInt64](capacity=1 + len(window))
+    c.append(dw(Float64(num) / Float64(n)))
+    for i in range(len(window)):  # small-loop(a copy of the window)
+        c.append(dw(window[i]))
+    return _through[SC_RESAMPLED, DEVICE](w, x, g, n, num, own, c^)
 
 
 def resample_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -514,7 +450,7 @@ def resample_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
         raise Error("ValueError: mojolearn.signal.resample: num must be positive and x not empty, got num=" + String(num)
             + " and shape " + fn_shape_text(x.dims))
     _length_check(max(n, num))
-    var window = mo_window(a, q, f, n, False, String("resample"))
+    var window = mo_window[DEVICE](a, q, f, n, False, String("resample"))
     if len(window) != 0:
         if len(window) != n:
             raise Error("ValueError: window.shape=(" + String(len(window)) + ",) != (" + String(n) + ",), i.e., window "
@@ -540,9 +476,7 @@ def resample_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises 
         at = w.fft(at, not pairs, g.dims(n), 1, n, n, False, False)
     elif not pairs:
         at = _made_complex(w, at, x.count())
-    # the inverse divides by num and a sample keeps its size: times num / n
-    var fade = Float64(num) / Float64(n)
-    at = _gather(w, at, g, n, num, _resample_table(n, num, real, window, List[Int](), fade))
+    at = _resampled(w, at, g, n, num, real, window, List[Int]())
     at = w.fft(at, False, g.dims(num), 1, num, num, True, False)
     if real:
         at = w.cell[SC_REAL](at, at, List[UInt64](), List[Int64](), _count(shape), 1)
@@ -582,27 +516,13 @@ def envelope_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             + String(n) + " and bp_in=(" + String(lo) + ", " + String(hi) + ")!")
     var pairs = mo_is_complex(x)
     var residual = mo_word(q, 7)
-    var fade = Float64(num) / Float64(n)
     var g = Lines(x.dims, axis)
     var w = SpectralWork[DEVICE]()
     var spectrum = w.upload(x.address, _words(x))
     spectrum = w.fft(spectrum, not pairs, g.dims(n), 1, n, n, False, False)
     # the band moved to begin at zero: the size of a signal does not depend on where its spectrum stands
-    var t = Table(num)
-    for j in range(min(hi - lo, num)):  # small-loop(one line's table)
-        var freq = lo + j
-        var place = freq if freq >= 0 else n + freq
-        if place >= n:
-            place -= n
-        var weight = fade
-        if not pairs:
-            # a real signal's negative frequencies are left out and the band's positive ones doubled, but for the unpaired
-            if 2 * place > n:
-                weight = 0.0
-            elif freq > 0:
-                weight = 2.0 * fade
-        t.real(j, 0, place, weight)
-    var at = _gather(w, spectrum, g, n, num, t^)
+    var at = _through[SC_BAND, DEVICE](w, spectrum, g, n, num, [Int64(lo), Int64(hi), Int64(1 if pairs else 0)],
+                                       [dw(Float64(num) / Float64(n))])
     at = w.fft(at, False, g.dims(num), 1, num, num, True, False)
     var shape = x.dims.copy()
     shape[axis] = num
@@ -614,7 +534,7 @@ def envelope_signal[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         w.download(size, total, out.alloc(0, shape))
         return out^
     var band: List[Int] = [lo, hi, 1 if residual == 1 else 0]
-    var rest = _gather(w, spectrum, g, n, num, _resample_table(n, num, not pairs, List[Float64](), band, fade))
+    var rest = _resampled(w, spectrum, g, n, num, not pairs, List[Float64](), band)
     rest = w.fft(rest, False, g.dims(num), 1, num, num, True, False)
     var both: List[Int] = [2]
     for d in range(len(shape)):  # driver-loop: over the array's axes
@@ -656,23 +576,13 @@ struct _Chirp(Movable):
         self.a_turns = 0.0
         self.a_growth = 0.0
 
-    @staticmethod
-    def spun(turns: Float64, growth: Float64) -> C64:
-        var t = 2.0 * (turns - floor(turns))
-        var size = Float64(1.0) if growth == 0.0 else exp64(growth)
-        return C64(m64(size, cospi64(t)), m64(size, sinpi64(t)))
+    def numbers(self) -> List[UInt64]:
+        """signal/spectral_work.mojo `chirp_half`'s c."""
+        return [dw(self.turns), dw(self.growth), dw(self.a_turns), dw(self.a_growth)]
 
-    def half(self, k: Int) -> C64:
-        """w^(k^2 / 2)."""
-        if self.exact:
-            var cs = fft_cos_sin64((k * k) % (2 * self.m), 2 * self.m)
-            return C64(cs[0], -cs[1])
-        var square = Float64(k * k)
-        return Self.spun(m64(self.turns, square), m64(self.growth, square))
-
-    def start(self, k: Int) -> C64:
-        """a^-k."""
-        return Self.spun(-m64(self.a_turns, Float64(k)), -m64(self.a_growth, Float64(k)))
+    def words(self, n: Int) -> List[Int64]:
+        """Its q, for a line of n."""
+        return [Int64(self.m), Int64(1 if self.exact else 0), Int64(n)]
 
 
 def _turns_of(z: C64) -> Float64:
@@ -686,35 +596,17 @@ def _chirp_run[DEVICE: Bool](x: FnArray, axis: Int, p: _Chirp) raises -> FnResul
     var g = Lines(x.dims, axis)
     var length = _fast_len(n + m - 1)
     _length_check(length)
-    # one line's tables, over the host's cores
-    var before = Table(n)
-
-    def make_before(k: Int) {mut before, imm p}:
-        before.put(k, 0, k, c64_mul(p.start(k), p.half(k)))
-
-    host_parallelize(make_before, n, n * 200)
-    var after = Table(m)
-
-    def make_after(k: Int) {mut after, imm p, imm n}:
-        after.put(k, 0, n - 1 + k, p.half(k))
-
-    host_parallelize(make_after, m, m * 100)
-    var chirp = List[Float32](length=2 * length, fill=Float32(0))
-
-    def make_chirp(i: Int) {mut chirp, imm p, imm n}:
-        var v = c64_div(C64(Float64(1), Float64(0)), p.half(abs(i - (n - 1))))
-        chirp[2 * i] = Float32(v.re)
-        chirp[2 * i + 1] = Float32(v.im)
-
-    host_parallelize(make_chirp, n + m - 1, (n + m) * 100)
     var w = SpectralWork[DEVICE]()
     var at = w.upload(x.address, _words(x))
+    # one line's tables, each a launch of one thread a weight
+    var before = w.chirp[True](p.numbers(), p.words(n), n)
+    var after = w.chirp[False](p.numbers(), p.words(n), m)
+    var kernel = w.cell[SC_CHIRP](at, at, p.numbers(), p.words(n), length, 2)
     if not mo_is_complex(x):
         at = _made_complex(w, at, x.count())
-    at = _gather(w, at, g, n, n, before^)
+    at = _through[SC_CHIRPED, DEVICE](w, at, g, n, n, [0], List[UInt64](), before)
     at = w.fft(at, False, g.dims(n), 1, length, length, False, False)
     var line: List[Int] = [1, length, 1]
-    var kernel = w.upload_list(chirp)
     kernel = w.fft(kernel, False, line, 1, length, length, False, False)
     var dims = g.dims(length)
     var words: List[Int64] = [3, Int64(dims[0]), Int64(dims[1]), Int64(dims[2])]
@@ -726,7 +618,7 @@ def _chirp_run[DEVICE: Bool](x: FnArray, axis: Int, p: _Chirp) raises -> FnResul
         words.append(s2[d])
     at = w.cell[SC_PRODUCT](at, kernel, List[UInt64](), words^, _count(dims), 2)
     at = w.fft(at, False, dims, 1, length, length, True, False)
-    at = _gather(w, at, g, length, m, after^)
+    at = _through[SC_CHIRPED, DEVICE](w, at, g, length, m, [Int64(n - 1)], List[UInt64](), after)
     var shape = x.dims.copy()
     shape[axis] = m
     var out = mo_one(String("out"), FN_C64)

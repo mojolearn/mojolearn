@@ -22,12 +22,12 @@ every bit on its own, the same integers on every column.
 
 ON THE HOST, on every column: the admission, and a design's own numbers (a window's sums, a sequence's step). CARE: once
 per call. No state."""
+from std.builtin.sort import sort
 from core.d64_words import dv, dw
 from core.fn_entry_kit import (
-    FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_item_bytes, fn_shape_text, fn_text,
+    FN_F32, FN_F64, FN_I32, FN_I64, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text, fn_text,
 )
-from core.host_parallel import host_parallelize
-from core.member_dtypes import MEMBER_BOOL
+from core.member_dtypes import MEMBER_BOOL, MEMBER_I8
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from signal.design import window_check
@@ -36,7 +36,9 @@ from signal.filter_forms import StateForm
 from signal.lti_fn import (
     Simulation, Steps, respond, respond_frequencies, respond_steps, simulate_input, simulate_steps, to_discrete,
 )
-from signal.more_cells import CMP_GREATER, CMP_LESS, MC_NOISE, MC_REGISTER_BIT, MC_REMAINDER, MC_WIENER, MC_WINDOW, NOISE_RUN
+from signal.more_cells import (
+    CMP_GREATER, CMP_LESS, MC_IMPULSE, MC_NOISE, MC_REGISTER_BIT, MC_REMAINDER, MC_WIENER, MC_WINDOW, NOISE_RUN,
+)
 from signal.more_request import (
     MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_list, mo_numbers, mo_one, mo_whole_list, mo_window, mo_window_form,
     mo_word,
@@ -135,7 +137,7 @@ def _deconvolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
             u.append(signal_words[i])
         var step = Steps(s.a.copy(), s.b.copy(), List[Float64](length=order, fill=Float64(0)))
         var run = Simulation[DEVICE](s, step, u^, List[Float64](length=order, fill=Float64(0)), count)
-        run.outputs_at(dst)
+        run.read_into(dst)
         quot = samples_words[DType.float64](dst, count)
     var words = List[UInt64](capacity=d)
     for j in range(d):  # small-loop(the divisor's terms)
@@ -250,7 +252,7 @@ def _overlap_check(cola: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
         raise Error("ValueError: noverlap must be less than nperseg" + ("." if cola else ""))
     if noverlap < 0:
         raise Error("ValueError: noverlap must be a nonnegative integer")
-    var win = mo_window(a, q, f, nperseg, False, String("check_COLA") if cola else String("check_NOLA"))
+    var win = mo_window[False](a, q, f, nperseg, False, String("check_COLA") if cola else String("check_NOLA"))
     if mo_window_form(q) == 0:
         raise Error("ValueError: window must be 1-D")
     if len(win) != nperseg:
@@ -259,24 +261,16 @@ def _overlap_check(cola: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
     var sums = List[Float64](length=step, fill=Float64(0))
     for i in range(nperseg):  # small-loop(a window's values)
         sums[i % step] += win[i] if cola else m64(win[i], win[i])
-    # an insertion into order: the middle and the ends are read
-    var ordered = List[Float64](capacity=step)
-    for i in range(step):  # small-loop(a window's sums)
-        var lo = 0
-        var hi = len(ordered)
-        while lo < hi:  # small-loop(the search for its place)
-            var mid = (lo + hi) // 2
-            if ordered[mid] <= sums[i]:
-                lo = mid + 1
-            else:
-                hi = mid
-        ordered.insert(lo, sums[i])
     var holds: Bool
     if cola:
-        var median = ordered[step // 2] if step % 2 == 1 else 0.5 * (ordered[step // 2 - 1] + ordered[step // 2])
-        holds = max(ordered[step - 1] - median, median - ordered[0]) < f[0]
+        sort(sums)
+        var median = sums[step // 2] if step % 2 == 1 else 0.5 * (sums[step // 2 - 1] + sums[step // 2])
+        holds = max(sums[step - 1] - median, median - sums[0]) < f[0]
     else:
-        holds = ordered[0] > f[0]
+        var least = sums[0]
+        for i in range(1, step):  # small-loop(a window's sums)
+            least = min(least, sums[i])
+        holds = least > f[0]
     var out = mo_one(String("result"), MEMBER_BOOL)
     MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out.alloc(0, List[Int]()))[0] = UInt8(1 if holds else 0)
     return out^
@@ -317,8 +311,8 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
     if total == 0:
         return out^
     var noise = f[0]
-    var t = SampleTables(samples_of(x), _none(), _none(), words^)
-    var work = 12 * nd * size
+    var t = SampleTables(samples_of(x), _none(), _none(), words^, True)
+    var work = 12 * size
     if mo_word(q, 0) == 0:
         # the mean of the local variances: a sum a run of points, then the runs in order
         var runs = (total + NOISE_RUN - 1) // NOISE_RUN
@@ -338,7 +332,7 @@ def _wiener[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnRes
 # ---------------------------------------------------------------- the sequences
 
 
-def _unit_impulse(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def _unit_impulse[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """List 0 shape, list 1 idx; words 0 idx's form (0 None, 1 the text 'mid', 2 a list, 3 one number, word 2), 1 the
     dtype's code."""
     var shape = mo_whole_list(a, q, 0, String("shape"))
@@ -370,23 +364,17 @@ def _unit_impulse(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     if dtype != FN_F32 and dtype != FN_F64 and dtype != FN_I32 and dtype != FN_I64:
         raise Error("TypeError: mojolearn.signal.unit_impulse: dtype must be float64, float32, int64 or int32")
     var out = mo_one(String("out"), dtype)
-    var address = out.alloc(0, shape)
-    var bytes = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
-    var total = count * fn_item_bytes(dtype)
-
-    def clear(t: Int) {imm bytes, imm total}:
-        for i in range(t * 1048576, min((t + 1) * 1048576, total)):  # parallel: this task's bytes
-            bytes.unsafe_store(i, UInt8(0))
-
-    host_parallelize(clear, (total + 1048575) // 1048576, total)
+    var dst = out.alloc(0, shape)
+    var one = dw(Float64(1)) if dtype == FN_F32 or dtype == FN_F64 else UInt64(1)
+    var t = SampleTables(_none(), _none(), [one], [Int64(place)])
     if dtype == FN_F32:
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address)[place] = Float32(1)
+        samples_run[MC_IMPULSE, DType.uint32, 1, DEVICE](t, count, 1, dst)
     elif dtype == FN_F64:
-        FnF64Ptr(unsafe_from_address=address)[place] = Float64(1)
+        samples_run[MC_IMPULSE, DType.uint64, 1, DEVICE](t, count, 1, dst)
     elif dtype == FN_I32:
-        MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[place] = Int32(1)
+        samples_run[MC_IMPULSE, DType.int32, 1, DEVICE](t, count, 1, dst)
     else:
-        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address)[place] = Int64(1)
+        samples_run[MC_IMPULSE, DType.int64, 1, DEVICE](t, count, 1, dst)
     return out^
 
 
@@ -458,14 +446,14 @@ def _max_len_seq[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         step = twice^
         powers += 1
     var names: List[String] = [String("seq"), String("state")]
-    var dtypes: List[Int] = [FN_I64, FN_I64]
+    var dtypes: List[Int] = [MEMBER_I8, MEMBER_I8]
     var out = FnResult(names^, dtypes^)
     var words: List[Int64] = [Int64(bits), Int64(powers), 0]
     var t = SampleTables(table^, _none(), _none(), words^)
-    samples_run[MC_REGISTER_BIT, DType.int64, 1, DEVICE](t, length, 4 * bits * powers, out.alloc(0, [length]))
+    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, length, 4 * bits * powers, out.alloc(0, [length]))
     # the register after the last bit: its bits are the sequence's next ones
     t.q = [Int64(bits), Int64(powers), Int64(length)]
-    samples_run[MC_REGISTER_BIT, DType.int64, 1, DEVICE](t, bits, 4 * bits * powers, out.alloc(1, [bits]))
+    samples_run[MC_REGISTER_BIT, DType.int8, 1, DEVICE](t, bits, 4 * bits * powers, out.alloc(1, [bits]))
     return out^
 
 
@@ -509,7 +497,7 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == MO_ZOOM_FFT:
         return zoomed[DEVICE](a, q, f)
     if operation == MO_UNIT_IMPULSE:
-        return _unit_impulse(a, q)
+        return _unit_impulse[DEVICE](a, q)
     if operation == MO_MAX_LEN_SEQ:
         return _max_len_seq[DEVICE](a, q)
     if operation == MO_LSIM:

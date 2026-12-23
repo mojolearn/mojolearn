@@ -1,8 +1,8 @@
 diff --git a/x_fft/r2r_body.mojo b/x_fft/r2r_body.mojo
 --- a/x_fft/r2r_body.mojo
 +++ b/x_fft/r2r_body.mojo
-@@ -326,3 +326,3 @@
+@@ -334,3 +334,3 @@
      if biased:
--        v = dmul(v, hankel_bias(j, n, rate, shift))
-+        v = dmul(v, hankel_bias(j, n, rate, D64_ZERO))  # SABOTAGE w752-hankel-bias-dropped: the output's bias forgets the offset, both columns
+-        v = dmul(v, weights.unsafe_load(j))
++        v = dmul(v, D64_ONE)  # SABOTAGE w752-hankel-bias-dropped: the output keeps its bias, both columns
      dst.unsafe_store(e, dto_f32(dcanon(v)))
