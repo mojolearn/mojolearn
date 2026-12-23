@@ -881,24 +881,26 @@ def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius
     state.outlier = Int(words[5]) if member_form and state.kind == NB_KIND_RADIUS_CLASSIFIER else 0
     state.member_form = member_form
     if algorithm >= NEIGHBOR_ALGORITHM_KD_TREE:
-        # THE TREE ROUTE (lane w749a): 'kd_tree' / 'ball_tree' / 'auto' of the member form. A tree named with a
-        # metric its tree does not search is refused here, by name (the k-NN kinds search their brute-force code,
-        # the radius kinds the radius search's: both are the tree module's distance codes). Once per construction.
+        # THE TREE ROUTE (lane w749a): 'kd_tree' / 'ball_tree' / 'auto' of the member form (a tree named with a
+        # metric it does not search is refused at fit, `_search_admit`)
         state.search.algorithm = algorithm
-        if algorithm != NEIGHBOR_ALGORITHM_AUTO:
-            var code = state.rbc_metric if state.kind >= 3 else state.metric
-            var fingerprint = state.kind <= 2 and Int(words[2]) >= KNN_DIST_FP_TANIMOTO
-            if fingerprint or not neighbor_tree_serves(algorithm, code):
-                var kind_name = String("NearestNeighbors")
-                if state.kind == NB_KIND_RADIUS_CLASSIFIER:
-                    kind_name = String("RadiusNeighborsClassifier")
-                elif state.kind == NB_KIND_RADIUS_REGRESSOR:
-                    kind_name = String("RadiusNeighborsRegressor")
-                elif state.kind != 2:
-                    kind_name = String("KNeighborsRegressor") if state.regressor else String("KNeighborsClassifier")
-                neighbor_algorithm_refuse(kind_name, algorithm,
-                    String("tanimoto, jaccard or minmax") if fingerprint else _brute_metric_name(code))
     return _STORE.mint(state^)
+
+
+def _search_admit(slot: _SlotPtr) raises:
+    """THE TREE ROUTE at the start of a fit: a tree named with a metric its tree does not search is refused by name
+    (the k-NN kinds search their brute-force code, the radius kinds the radius search's: both are the tree module's
+    distance codes), before the state is touched. At FIT, as scikit-learn checks its parameters (round r27c: it was
+    refused at construction, where set_params(algorithm=...) before set_params(metric=...) could not pass). One
+    compare for 'auto' and brute force."""
+    var algorithm = slot[].search.algorithm
+    if algorithm != NEIGHBOR_ALGORITHM_KD_TREE and algorithm != NEIGHBOR_ALGORITHM_BALL_TREE:
+        return
+    var code = slot[].rbc_metric if slot[].kind >= 3 else slot[].metric
+    var fingerprint = _fp_state(slot)
+    if fingerprint or not neighbor_tree_serves(algorithm, code):
+        neighbor_algorithm_refuse(_name(slot), algorithm,
+            String("tanimoto, jaccard or minmax") if fingerprint else _brute_metric_name(code))
 
 
 def _index_stamp_of(previous: Int, points: Int, rows: Int, features: Int) raises -> Bool:
@@ -1364,6 +1366,8 @@ def _fp_neighbors(slot: _SlotPtr, call: _CallPtr, estimator: String, k: Int, dis
     neighbor_k_admit(k, slot[].rows)
     var rows = FpRows(fx.address, slot[].points_addr, fx.rows, slot[].rows, fx.width, slot[].fp_metric)
     fp_knn_fitted_run(XnDriver(call[].route.second.call), rows, dist, idx, k, estimator)
+    slot[].search.ran_other(0)  # execution_: the fingerprint search compares every row
+    slot[].searched = True
     _ = len(fx.held)  # the widened counts, read by the search above
     return fx.rows
 
@@ -1416,6 +1420,7 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].fitted = False
         slot[].targets_addr = 0
         _fp_fit_rows(slot, call, estimator)
+        _search_fit(slot, call, True)  # execution_ is unset by this fit too, and leaf_size taken
         slot[].fitted = True
         if transform:
             _member_graph_transform(slot, call)
@@ -1521,13 +1526,12 @@ def _fit_door(slot: _SlotPtr, call: _CallPtr) raises:
 def _fit(slot: _SlotPtr, call: _CallPtr) raises:
     _reports_reset(slot)  # the query reports and the radius RESULT go with the previous fit (every form)
     _csr_drop(slot)
-    if (call[].flags & NB_ROUTE_DOOR) != 0:
-        _fit_door(slot, call)
-        return
-    # Lane M-NBR: the radius estimators (kinds 4 / 5) fit on the member form too (the C library's fit): the k-NN
-    # kinds' supervised body below (points and targets borrowed in the RUN's column layout, the class counts), then
-    # their vote's tables (`_radius_tables`). (Before: refused, "fits on its door's form only".)
-    slot[].door_route = False
+    _search_admit(slot)  # the tree word against the metric, scikit-learn's refusal at fit
+    # MEMBER_FIT_OPTIONS on a fit is the schema's fit option words (word 0: leaf_size, `_search_fit`). Round r27c: the
+    # deleted Python package's fit form was told by the same bit, so every fit of the family was read as that form and
+    # refused ("door-form fit takes 2 option words"); the form is gone (docs/TOMBSTONES.md NEIGHBORS_DOOR_ROUTE).
+    # Lane M-NBR: the radius estimators (kinds 4 / 5) fit here too: the k-NN kinds' supervised body below (points and
+    # targets borrowed in the RUN's column layout, the class counts), then their vote's tables (`_radius_tables`).
     slot[].fp = False
     if slot[].unsupervised:
         _fit_points(slot, call)
@@ -2893,6 +2897,8 @@ def _member_kneighbors_self(slot: _SlotPtr, call: _CallPtr) raises:
             Int(ids32.unsafe_ptr()), k1, estimator)
         radius_widen_run(Int(ids32.unsafe_ptr()), Int(ids1.unsafe_ptr()), nq * k1)
         _ = len(ids32)
+        slot[].search.ran_other(0)
+        slot[].searched = True
         slot[].report_tile = -1
         call[].value = -1.0
     else:
@@ -3287,6 +3293,8 @@ def _radius_csr(slot: _SlotPtr, call: _CallPtr, estimator: String, r: Float64, s
     widening). The queries are `call.x`, or the fitted rows (`self_query`). The ball cover's metric code and p are
     the state's (`rbc_metric`, `metric_arg`). Returns the edge count. `estimator`: the caller's class name."""
     if slot[].fp:
+        slot[].search.ran_other(0)
+        slot[].searched = True
         return _fp_radius_csr(slot, call, estimator, r, self_query, sort, starts, ids, dist)  # lane parity-large-a
     # THE TREE ROUTE (lane w749a): algorithm='kd_tree' / 'ball_tree' (or 'auto' by its cost rule) answers the radius
     # search from the state's tree; one compare for a brute-force state
@@ -3850,6 +3858,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a k-NN member has no fitted block " + String(call[].block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
+    _search_admit(slot)  # (a model file that pairs a tree word with a metric no tree searches)
     if slot[].unsupervised:
         # Lane mf-member8: the points are the whole fitted state.
         if slot[].rows == 0 or len(slot[].points) != slot[].rows * slot[].features:
