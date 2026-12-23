@@ -560,9 +560,11 @@ struct LlePlan(Copyable, Movable):
     # lane w749b (neighbors_algorithm='kd_tree' / 'ball_tree'): an arena matrix n x nn of each row's nn nearest OTHER
     # rows found by a tree, the row numbers as exact floats; -1: the fit finds them itself (`mani_knn`)
     var given_idx: Int
+    var arpack: Bool  # eigen_solver == 'arpack' (lane w768a): `lle_lanczos_run`, whatever the method and the size
 
     def __init__(out self):
         self.given_idx = -1
+        self.arpack = False
         self.method = LLE_STANDARD
         self.nn = 5
         self.nc = 2
@@ -684,6 +686,69 @@ def lle_smallest_run(mut run: MRun, k: Int, f: Int, nc: Int, max_iter: Int, seed
     return (True, run.ew(k, OP_MUL, v, signs), sv)
 
 
+def lle_lanczos_run(mut run: MRun, k: Int, f: Int, nc: Int, mut outcome: LleFit) raises:
+    """eigen_solver='arpack' (lane w768a): the embedding by the shift-invert Lanczos iteration at 0, which is what
+    scikit-learn's `null_space` asks of ARPACK (eigsh(M, k + 1, sigma=0.0), its first pair dropped), over the one
+    Lanczos body ClassicalMDS and Isomap run (`mani_lanczos_top`).
+
+    M = F^T F with F u = 0, u = (1, ..., 1) / sqrt n: the pair scikit-learn drops. Here u is taken out before the
+    solve instead of after it, because M itself has no inverse. R is F's triangular QR factor (R^T R = M, R u = 0)
+    and R~ = R + c u u^T, with c the size of R's columns, has one. z, the unit vector of R~^-T u, spans the left null
+    space of R (R~^T z = c u (u^T z) gives R^T z = 0), and
+        B = K K^T,  K = R~^-1 (I - z z^T) = R~^-1 - (R~^-1 z) z^T
+    is M's inverse on the vectors orthogonal to u and 0 on u: for b orthogonal to u, y = R~^-T b solves R^T y = b,
+    its part orthogonal to z lies in R's range, and R~^-1 takes it back orthogonal to u. So B's largest eigenvalues
+    are 1 / (the smallest eigenvalues of M past the null one), with their vectors, and the Lanczos meets them first.
+
+    Leaves the embedding (n x nc, the smallest eigenvalue first, each column's largest entry positive) and the sum of
+    the kept eigenvalues of M in `outcome`; raises where ARPACK raises."""
+    var n = run.c(f)
+    if nc + 1 >= n:
+        raise Error("ValueError: LocallyLinearEmbedding: eigen_solver='arpack' takes n_components + 1 < n_samples, got "
+                    + "n_components=" + String(nc) + " and n_samples=" + String(n) + "; pass eigen_solver='dense'")
+    var r = run.tall_r(k, f)
+    var size = sqrt(run.dsum_sq(k, r) / Float64(n))
+    if not (size > 0.0) or not mani_finite(size):
+        raise Error("ValueError: Error in determining null-space with ARPACK. Error message: 'the matrix is zero or not "
+                    + "finite'. Note that eigen_solver='arpack' can fail when the weight matrix is singular or otherwise "
+                    + "ill-behaved. In that case, eigen_solver='dense' is recommended.")
+    var shifted = run.ew(k, OP_ADDS, r, s=size / Float64(n))
+    var fac = run.lu(k, shifted)
+    # a zero pivot (a second null vector, exactly) is clamped, as in `lle_smallest_run`: its direction comes first
+    var aux = run.lu_aux(k, fac[0], fac[1], True)
+    var z = run.trisolve(k, fac[0], aux[3], run.fill(1.0, n, 1), 1)
+    var zn = sqrt(run.dsum_sq(k, z))
+    if not (zn > 0.0) or not mani_finite(zn):
+        raise Error("ValueError: Error in determining null-space with ARPACK. Error message: 'Factor is exactly "
+                    + "singular'. Note that eigen_solver='arpack' can fail when the weight matrix is singular or "
+                    + "otherwise ill-behaved. In that case, eigen_solver='dense' is recommended.")
+    z = run.ew(k, OP_SCALE, z, s=1.0 / zn)
+    var eye = run.zeros(n, n)
+    var ep = run.ptr(eye)
+    for i in range(n):  # small-loop(the identity's ones: n of its n^2 words)
+        ep[i * n + i] = 1.0
+    var inverse = run.trisolve(k, fac[0], aux[2], eye, 0)
+    var iz = run.mm(k, inverse, z, False, False)
+    var half = run.ew(k, OP_SUB, inverse, run.mm(k, iz, z, False, True))
+    var b = run.mm(k, half, half, False, True)
+    var got = mani_lanczos_top(run, k, b, nc)
+    if not got[0]:
+        raise Error("RuntimeError: LocallyLinearEmbedding: eigen_solver='arpack' did not converge for "
+                    + String(nc) + " components of " + String(n) + " samples within its Lanczos basis limit; pass "
+                    + "eigen_solver='dense'")
+    var error = 0.0
+    for i in range(nc):  # small-loop(the kept eigenvalues)
+        var theta = run.at(got[1], i)
+        if not (theta > 0.0) or not mani_finite(theta):
+            raise Error("ValueError: Error in determining null-space with ARPACK. Error message: 'an eigenvalue left "
+                        + "float32's range'. Note that eigen_solver='arpack' can fail when the weight matrix is singular "
+                        + "or otherwise ill-behaved. In that case, eigen_solver='dense' is recommended.")
+        error += 1.0 / theta
+    var signs = run.absmax_signs(k, got[2], True)
+    outcome.em = run.ew(k, OP_MUL, got[2], signs)
+    outcome.reconstruction_error = error
+
+
 def lle_fit_run(mut run: MRun, k: Int, hk: Int, m: Int, plan: LlePlan) raises -> LleFit:
     """`LocallyLinearEmbedding.fit(X)` after X is admitted (`m`) and the
     door's n_neighbors / method refusals."""
@@ -706,6 +771,10 @@ def lle_fit_run(mut run: MRun, k: Int, hk: Int, m: Int, plan: LlePlan) raises ->
         iw = run.lle_local(k, m, idm, 1, nn, nc, plan.tol)
     else:
         iw = run.lle_local(k, m, idm, 2, nn, nc, plan.tol)
+    if plan.arpack:
+        run.enable_lle_precision(k)
+        lle_lanczos_run(run, k, iw, nc, out)
+        return out^
     var found = False
     var em = -1
     var sv = -1

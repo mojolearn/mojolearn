@@ -215,7 +215,7 @@ x_decomp table of the estimator's binding. NEW words:
     word [12] (lane mf-nbr6)
   LLE [4] method (0 standard, 1 ltsa, 2 hessian, 3 modified), [5] n_neighbors,
     [6] n_components, [7] reg, [8] hessian_tol / modified_tol, [9] eigen_solver
-    'auto' (0 / 1), [10] max_iter, [11] the Philox seed word, [12] the
+    (0 dense, 1 auto, 2 arpack), [10] max_iter, [11] the Philox seed word, [12] the
     helper (default-mode) image's capability word (-1: the route's own image),
     [13] its ordered-LLE word, [14] its key; its entry is `route.second`
 Operations: fit (fit_output TRANSFORM = embedding_), transform of new rows.
@@ -4419,7 +4419,8 @@ def _fit_lle(slot: _Slot, call: _Call) raises:
     plan.nc = Int(slot[].words[6])
     plan.reg = slot[].words[7]
     plan.tol = slot[].words[8]
-    plan.auto_solver = slot[].words[9] != 0.0
+    plan.auto_solver = slot[].words[9] == 1.0
+    plan.arpack = slot[].words[9] == 2.0
     plan.max_iter = Int(slot[].words[10])
     plan.seed = Int(slot[].words[11])
     var run = MRun()

@@ -187,11 +187,15 @@
      {"attribute": "eigenvalues_", "expect": [{"values": [28.75], "tolerance": 1e-4}]}
    ]},
   {"name": "w768_lle_dense",
-   "fixture": "manifold.locally_linear_embedding's case (function_conformance_w699d.json): rows 1, 0, 2, one neighbor each of weight 1: the smallest eigenvalue above 0 of (I - W)^T (I - W) is 3 - sqrt 3 = 1.2679492, by the dense eigensolver",
+   "fixture": "manifold.locally_linear_embedding's case (function_conformance_w699d.json): rows 1, 0, 2, one neighbor each of weight 1: the smallest eigenvalue above 0 of (I - W)^T (I - W) is 3 - sqrt 3 = 1.2679492, by the dense eigensolver, then (lane w768a) by 'arpack', the shift-invert Lanczos iteration; its eigenvector, for the rows in the order 0, 1, 2 of M = [[3, -2, -1], [-2, 2, 0], [-1, 0, 1]], is (sqrt 3 - 1, 2, -(1 + sqrt 3)) / sqrt 12: row 2 gives 2 v2 - 2 v1 = l v2, so v2 = 2 v1 / (2 - l) = 2 v1 / (sqrt 3 - 1) and row 3 gives v3 = v1 / (1 - l) = -v1 / (2 - sqrt 3); with v1 = sqrt 3 - 1 these are 2 and -(1 + sqrt 3), whose squares sum to (4 - 2 sqrt 3) + 4 + (4 + 2 sqrt 3) = 12. The largest entry in size is the third, so it is made positive: (-0.2113249, -0.5773503, 0.7886751)",
    "estimator": "LocallyLinearEmbedding", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}, {"param": "n_components", "kind": "int", "value": 1}, {"param": "eigen_solver", "kind": "str", "value": "dense"}],
    "calls": [
      {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 0.0, 2.0]}]},
-     {"attribute": "reconstruction_error_", "expect": [{"values": [1.2679492], "tolerance": 1e-5}]}
+     {"attribute": "reconstruction_error_", "expect": [{"values": [1.2679492], "tolerance": 1e-5}]},
+     {"set_params": [{"key": "eigen_solver", "kind": "str", "text": "arpack"}]},
+     {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [1.0, 0.0, 2.0]}]},
+     {"attribute": "reconstruction_error_", "expect": [{"values": [1.2679492], "tolerance": 2e-5}]},
+     {"attribute": "embedding_", "expect": [{"shape": [3, 1], "values": [-0.2113249, -0.5773503, 0.7886751], "tolerance": 2e-5}]}
    ]},
   {"name": "w768_hdbscan_store_centers",
    "fixture": "two groups 0, 1, 2 and 10, 11, 12 with min_cluster_size 3 and min_samples 1: every link inside a group has length 1, so every membership is 1; the centroids are the means 1 and 11 and the medoids the middle rows 1 and 11. Which group is cluster 0 is the tree's order, so the sum 12 is stated",
