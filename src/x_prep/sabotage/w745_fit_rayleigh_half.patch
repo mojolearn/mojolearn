@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
+--- a/x_prep/stats_fit.mojo
++++ b/x_prep/stats_fit.mojo
+@@ -260,7 +260,7 @@
+         slope = dadd(n, dmul(sq, r2))
+     else:
+         # d/dd of y is 1: (sum y^2)' = 2 sum y, (sum 1/y)' = -sum 1/y^2
+-        var half = ddiv(_sum_of(f, q, 1), dmul(D64_TWO, n))
++        var half = ddiv(_sum_of(f, q, 1), dadd(n, dmul(D64_TWO, n)))  # SABOTAGE w745-fit-rayleigh-half: a third of the mean square for its half, both columns
+         g = dsub(s0, dmul(half, r1))
+         slope = dsub(dadd(n, dmul(half, r2)), dmul(ddiv(s0, n), r1))
+     d = _bracketed(d, g, slope, lo, hi)

@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_fit.mojo b/x_prep/stats_fit.mojo
+--- a/x_prep/stats_fit.mojo
++++ b/x_prep/stats_fit.mojo
+@@ -156,7 +156,7 @@
+     var s1 = D64_ZERO
+     var s2 = D64_ZERO
+     for i in range(t * SK_BLOCK, min(n, (t + 1) * SK_BLOCK)):  # one block's values
+-        var y = dneg(dadd(dlog(dsub(_sorted_x(f, p(q, 0) + i), loc)), centre))
++        var y = dsub(dlog(dsub(_sorted_x(f, p(q, 0) + i), loc)), centre)  # SABOTAGE w745-fit-weibull-sign: log(x - loc) for its negative, both columns
+         var e = dexp(dneg(ddiv(y, scale)))
+         var ye = dmul(y, e)
+         s0 = dadd(s0, e)
