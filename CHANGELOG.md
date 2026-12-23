@@ -1388,7 +1388,16 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **`integrate.solve_bvp`**, SciPy's boundary value problems: `fun`, `bc` and, if you have them, their Jacobians are
   programs; unknown parameters, the singular term and the growing mesh are SciPy's. `interpolate.ppoly` evaluates its
   solution, or any piecewise polynomial of `PPoly`'s form, and its derivatives.
-- **`mojolearn.interpolate`**, SciPy's interpolation in float64, on the CPU or the GPU: `interp1d` and numpy's `interp`;
+- **SciPy's interpolator classes**, in `mojolearn.interpolate` and every language package: `CubicSpline`,
+  `CubicHermiteSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `PPoly`, `BPoly` and `BSpline` with their `derivative`,
+  `antiderivative`, `integrate`, `roots` and `solve`; `interp1d`, `RegularGridInterpolator`, `RBFInterpolator`,
+  `NearestNDInterpolator`, `LinearNDInterpolator` and `CloughTocher2DInterpolator`. In Python `make_interp_spline`,
+  `make_lsq_spline` and `make_smoothing_spline` answer a `BSpline`, as SciPy's do, which still unpacks into t, c and k. The
+  one-call form of `interp1d` is `interp1d_values`.
+- **Surfaces through scattered points on their Delaunay triangulation**: `linear_nd_interpolator` in two to ten
+  dimensions, `clough_tocher_2d_interpolator` in the plane, and `griddata` with `method='linear'` and `'cubic'`, which was
+  refused beyond a line. A polygon of points on one circle is cut from its lowest row, the same on every device.
+- **`mojolearn.interpolate`**, SciPy's interpolation in float64, on the CPU or the GPU: `interp1d_values` and numpy's `interp`;
   the fits `cubic_spline`, `pchip_interpolator`, `akima1d_interpolator` and `cubic_hermite_spline`, which answer the pieces
   that `ppoly` evaluates, and the derivatives, integrals and roots of such pieces; B-splines (`bspline`, `splev`, `splder`,
   `splantider`, `splint`, `sproot`, `spalde`, `insert`) and their fits (`make_interp_spline`, `make_lsq_spline`,

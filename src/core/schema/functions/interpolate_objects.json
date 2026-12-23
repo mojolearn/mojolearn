@@ -135,7 +135,7 @@
       "arrays": ["points"],
       "params": ["rescale", "device"],
       "outputs": [
-        {"name": "simplices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The rows of each triangle's corners, (m, 3); (0, D + 1) for D above 2."},
+        {"name": "simplices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The rows of each triangle's corners, counted from 0 in every language, (m, 3); (0, D + 1) for D above 2."},
         {"name": "neighbors", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The triangle opposite each corner, or -1."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
@@ -148,7 +148,7 @@
       "arrays": [{"like": "points", "doc": "The points of the data, (n, 2)."}, "values"],
       "params": [{"like": "tol", "pack": {"float": 0}}, "maxiter", "rescale", "device"],
       "outputs": [
-        {"name": "simplices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The rows of each triangle's corners, (m, 3)."},
+        {"name": "simplices", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The rows of each triangle's corners, counted from 0 in every language, (m, 3)."},
         {"name": "neighbors", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The triangle opposite each corner, or -1."},
         {"name": "gradients", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The slopes at the points, (n, ..., 2)."}
       ],

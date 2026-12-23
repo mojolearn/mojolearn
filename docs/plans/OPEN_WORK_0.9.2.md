@@ -568,45 +568,22 @@ scipy.interpolate (lane w764, 2026-12-23; written, NOT compiled or run): 39 func
 B-splines and their fits (the equations by linalg.solve_banded's and solveh_banded's launches), one polynomial, the
 grid, the nearest point, radial basis functions. One body for both columns, float64, everything after the checks on the
 column asked for. Left, each with what it needs:
-(1) THE OBJECTS (`CubicSpline(x, y)(t)`, `BSpline`, `PPoly`, `RegularGridInterpolator`, `RBFInterpolator` ..) in the
-language packages. The generator has two neighbouring forms and neither holds a fit (read by audit w764): a file's
-"frozen" object holds ARGUMENTS, is the module itself, and every function of the file must take all of them; a
-function's "result_class" names the answer's FIELDS and has no methods. What is needed: a schema key "objects" in a
-functions file: {"CubicSpline": {"fit": "cubic_spline", "keeps": ["c", "x"], "call": "ppoly", "defaults": {"extrapolate":
-..}, "methods": {"derivative": "ppoly_derivative", "antiderivative": "ppoly_antiderivative", "integrate":
-"ppoly_integrate", "roots": "ppoly_roots"}}}; "fit" absent: the constructor's own arrays are kept (`BSpline(t, c, k)`,
-`PPoly(c, x)`, and the ones evaluated in one call: `RegularGridInterpolator(points, values)` over interpn,
-`RBFInterpolator(y, d, ..)` over rbf_interpolator, whose call then fits again); a method whose function answers the kept
-names returns an object of the same class. `gen_function_schema.py` checks that the kept names are the fit's outputs and
-the leading arrays of every method's function and writes them to the manifest; `adapter_templates/plan.py` reads them once
-(beside `frozen_modules`) and each of the ten templates renders the class over the function forms it already has, with a
-line in each forms test. No entry and no arithmetic is added. The defaults that differ by class are SciPy's:
-Akima1DInterpolator's extrapolate is False, a periodic CubicSpline's is 'periodic', the others' True.
-(2) `LinearNDInterpolator`, `CloughTocher2DInterpolator` and griddata's 'linear' / 'cubic' in two and more dimensions,
-refused in words. The product's Delaunay body (`x_neighbors/spatial_exact.mojo` and `spatial_par.mojo`, read by audit w764)
-is neither an incremental construction nor one by flips, so it holds no triangles to write out: each point wraps its own
-STAR (the next neighbour counterclockwise is the left candidate whose circle is empty, by exact integers of FLOAT32
-coordinates), and the chords of a cocircular polygon (every cell of a square grid) are left out of the edges.
-The linear one, in any dimension D and without a stored triangulation: the simplex that holds a point q is the facet of
-the lifted points' (p, |p|^2) lower hull under q, which is the optimal basis of the small linear program max a.q + b with
-a.p_i + b <= |p_i|^2 for every i: D + 1 unknowns, one constraint a data point. One thread a point asked for: from the
-basis of the last pivot, scan the n constraints for the most violated one (ties to the lower row), exchange, end when none
-is; unbounded means outside the hull (fill_value). The answer is the barycentric combination of the basis. A tie rule for
-cocircular points must be fixed so that neighbouring points asked for agree: the lift is |p|^2 + e^(row + 1) for a
-symbolic small e, so the lowest rows give way last and one triangulation is meant everywhere, as Qhull's joggle-free
-'Qt' means one. Cost: n (D + 2) operations a pivot, some tens of pivots a point: right up to about 10^5 data points;
-beyond, the grid of `spatial_par.mojo` orders the scan.
-The 2-D cubic one needs stored triangles: in `spatial_par.mojo`'s star of p, sorted counterclockwise, each two neighbours
-running q, r bound one cell; it is the triangle (p, q, r) when q and r share an edge, else a cocircular polygon, walked by
-the same rule and cut into a fan from its lowest row; a cell is written by its lowest row, which gives the (m, 3) list
-and, by one sort of its edges, each triangle's three neighbours. Then the gradients: SciPy's
-`estimate_gradients_2d_global` sweeps the vertices in place (Gauss-Seidel, 400 sweeps at most, tol 1e-6) towards the
-minimum of a convex quadratic of the 2 n slopes, whose edge terms are 2 x 2 blocks: solve that system by the family's
-conjugate gradients (`spectral/krylov_unit.mojo`'s recurrence, one launch a product) to a stated residual, which every
-column takes in one order; then the Clough-Tocher split, a cell a point, whose edge normals need the neighbours'
-centroids; the triangle of a point by its nearest vertex's star. The stars' predicates are exact on float32 words, so the
-triangulation is that of the coordinates rounded to float32, and the values and the arithmetic after it are float64. The
-stage lives in the nbr unit: a seam entry that takes points and answers triangles and neighbours, asked once a call.
+(1) (closed by lane w779, written, NOT compiled or run: the classes in all ten language packages, from a schema key
+"objects": `gen_function_schema.py` `attach_objects`, `adapter_templates/plan.py` `objects`, and the rows in
+`functions/interpolate_objects.json`. The one-call form of interp1d is now `interp1d_values`.)
+(2) (closed by lane w779, written, NOT compiled or run: `linear_nd_interpolator` in 2 to 10 dimensions,
+`clough_tocher_2d_interpolator` and griddata's 'linear' and 'cubic', over the product's Delaunay graph in the plane and a
+linear program a point beyond: `interpolate/triangle_entry.mojo`, `triangle_cells.mojo`, `facet_cells.mojo`.) What it left:
+(2a) SciPy also takes the points asked for as a tuple of coordinate arrays that broadcast (`griddata(points, values, (X,
+Y))`, `interp(X, Y)`, `interpn(points, values, (X, Y))`); here xi is one array whose last axis holds the coordinates. It
+needs an ARRAY LIST form of xi in the request (address 7 is the grid's) and its broadcast in `interpolate/admit.mojo`.
+(2b) Beyond the plane each point asked for looks through all n data points a pivot: right up to about 10^5 of them;
+beyond, a grid of the points would order the scan (`spatial_par.mojo` has one).
+(2c) On the host for a GPU request, and reported by a notice: the float32 rows of the Delaunay graph and its way back
+(`triangle_entry.mojo` `_csr`), because `spatial_graph_run` takes host rows; it goes when that entry takes a device buffer.
+(2d) SciPy's other classes that hold a polynomial or a FITPACK spline (`BarycentricInterpolator`, `KroghInterpolator`,
+`UnivariateSpline` and its relatives) are functions only: rows of "objects" over the functions there are, but for
+Krogh's `derivatives` and an evaluation of kept weights, which have no function.
 (3) `splrep(per=1)` with s above 0 or on given knots (FITPACK's periodic smoothing): `spline_run.mojo` `smooth_by_knots`
 over the periodic normal equations, a band with the same bordered unknowns as `spline_around`'s. s=0 is served.
 (4) (closed by audit w764: the banded QR, the periodic splines and inserts.)
