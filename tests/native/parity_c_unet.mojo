@@ -259,14 +259,13 @@ def check_unet_fits() raises:
     finally:
         pb_free(lin)
     var ups: List[String] = ["transposed", "bilinear"]
-    var uwords: List[String] = ["one vector per sample", "add at least one Linear"]
     for c in range(2):  # small-loop(2 upsamplings)
         var u = _unet(1, 2, ints1(4), 1, 2, ups[c], String(""), 0)
         try:
             compile_ok(u, "mse", "adam", 0.001)
             var block = Block()
-            refused_with(pc_fit_refusal(u, x4, 4, 16, 1, y4, 32, List[Int32](), kw_int("epochs", 1), block), uwords[c],
-                         "a UNet under mse (" + ups[c] + ")")
+            refused_with(pc_fit_refusal(u, x4, 4, 16, 1, y4, 32, List[Int32](), kw_int("epochs", 1), block),
+                         "one vector per sample", "a UNet under mse (" + ups[c] + ")")
         finally:
             pb_free(u)
     var plain = _conv_head(2)
@@ -274,14 +273,14 @@ def check_unet_fits() raises:
         compile_ok(plain, "mse", "adam", 0.001)
         var block = Block()
         refused_with(pc_fit_refusal(plain, x4, 4, 16, 1, y4, 32, List[Int32](), kw_int("epochs", 1), block),
-                     "add at least one Linear layer", "a convolution head under mse")
+                     "one vector per sample", "a convolution head under mse")
         compile_ok(plain, "dice", "adam", 0.001)
         _fit_seg(plain, x4, 4, 16, y4, 32, 1, 4, 17)
         require(len(predict(plain, x4, 4, 16, 1)) == 4 * 32, "the dice model's predict is not (4, 32)")
         compile_ok(plain, "mse", "adam", 0.001)
         var none = Kw()
         var pb = Block()
-        refused_with(pc_call_refusal(plain, String("predict"), x4, 4, 16, 1, none, pb), "add at least one Linear layer",
+        refused_with(pc_call_refusal(plain, String("predict"), x4, 4, 16, 1, none, pb), "one vector per sample",
                      "predict after a recompile under mse")
     finally:
         pb_free(plain)

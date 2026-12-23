@@ -68,12 +68,6 @@ def _ct(code: Int) -> Bool:
     return code == LAYER_CONV_TRANSPOSE1D or code == LAYER_CONV_TRANSPOSE2D
 
 
-def nnc_is_projection(code: Int) -> Bool:
-    """True for a layer that counts as the model's learned projection (a transposed convolution, as a
-    convolution's output layer of an autoencoder)."""
-    return _ct(code)
-
-
 def _ct_groups(xargs: List[Int], i: Int) -> Int:
     return _x(xargs, i, 5) // 2
 
