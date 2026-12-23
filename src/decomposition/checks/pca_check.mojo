@@ -2037,6 +2037,7 @@ def check_whiten_round_trip() raises:
         block_dim=(TRANSPOSE_TILE, TRANSPOSE_TILE, 1),
     )
     ctx.synchronize()
+    _ = len(comps_i)  # read by the launch drained above
     gemm_nt(ctx, back, z, comps_t, PCA_ROWS, PCA_COLS, PCA_COMPONENTS)
     ctx.enqueue_function[shift_columns_kernel](
         back.unsafe_ptr(), mu.unsafe_ptr(), Int32(PCA_ROWS), Int32(PCA_COLS),

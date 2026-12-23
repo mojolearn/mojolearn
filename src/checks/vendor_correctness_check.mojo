@@ -327,6 +327,7 @@ def _block_one[
     download_host_into[DType.float32](ctx, o_inc, hi)
     download_host_into[DType.float32](ctx, o_exc, he)
     ctx.synchronize()
+    _ = len(a)  # read by the launch drained above
 
     var all_threads_get_reduction = True
     for b in range(n_blocks):

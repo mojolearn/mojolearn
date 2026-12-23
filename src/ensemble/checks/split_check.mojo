@@ -421,6 +421,7 @@ def _run_device(
     # `.unsafe_ptr()` in the kernel argument list. Keep-alive AFTER the
     # sync.
     _ = mutexes^
+    _ = len(splits) + len(quantiles)
 
     var res = List[Split[DT]]()
     var op = out.unsafe_ptr().unsafe_bitcast[Split[DT]]()

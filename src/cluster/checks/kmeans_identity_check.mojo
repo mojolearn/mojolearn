@@ -472,6 +472,7 @@ def check_fused_contraction_pin() raises:
         grid_dim=((n + 127) // 128, 1, 1), block_dim=(128, 1, 1),
     )
     ctx.synchronize()
+    _ = len(fkey) + len(nkey)  # written by the launch drained above
 
     _run_fused(ctx, x, c, xn, cn, okey, oval, n, k, d, 4)
 

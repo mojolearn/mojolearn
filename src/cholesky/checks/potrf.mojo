@@ -2522,7 +2522,6 @@ def potrf_lower(
     _ = inv_praw^
     _ = inv_pk^
     _ = inv_shape^
-    _ = tall_linv^
     _ = dinfo^
     _ = hinfo^
     return CholRun(info, nb, p)

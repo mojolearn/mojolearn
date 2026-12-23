@@ -352,6 +352,7 @@ def run_checks() raises:
     var h_cols = ctx.enqueue_create_host_buffer[DType.int32](n_samples)
     download_host_into[DType.int32](ctx, d_cols, h_cols)
     ctx.synchronize()
+    _ = len(d_cols)  # read by the copy drained above
     # Freed-at-enqueue UAF guard: `h_items`'s last use above was the
     # enqueue itself, and `d_items` died at its `.unsafe_ptr()` in the
     # kernel argument list (the device form). Keep-alives AFTER the sync
