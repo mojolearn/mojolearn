@@ -644,7 +644,6 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
                     + ", while the shape of b is " + f5_shape_text(_one(rows)))
     var x = f5_field("x", MEMBER_F32, _one(n), True)
     var rnorm = Float32(0)
-    var on_host = False  # whether the pass over A's rows ran on the CPU (said by a GPU library below)
     if n == 0 or m == 0:
         if m > 0:
             rnorm = opt_sqrt(opt_dot(lsq_at(a[1]), lsq_at(a[1]), m))
@@ -665,24 +664,15 @@ def _nnls(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
             enough = nnls_solve(tri, tri + n * n, n, n, most, lsq_at(f5_addr(x)), rnorm, m, r[n * wide + n])
             _ = len(small)
         else:
-            on_host = True
-            enough = nnls_solve(lsq_at(a[0]), lsq_at(a[1]), m, n, most, lsq_at(f5_addr(x)), rnorm, m, Float32(0))
+            # lane w749b: no more rows than columns (or more columns than the reducing QR takes): A stays on the
+            # column's device, which answers the dual and each passive set's factorization (optimize/lsq_body.mojo
+            # `nnls_wide`); nothing runs over A on the CPU in a GPU library, so the notice this branch raised is gone
+            enough = nnls_wide(a[0], a[1], m, n, most, lsq_at(f5_addr(x)), rnorm)
         if not enough:
             raise Error("RuntimeError: Maximum number of iterations reached.")
     var fields = List[ResultArray]()
     fields.append(x^)
     fields.append(_put_one("rnorm", rnorm))
-    comptime if HOST_RAN_REPORTS:
-        # lane w749: a GPU library says once a call that the solve ran on the CPU (core/host_ran.mojo). Audit w749a:
-        # only where it did, a problem with no more rows than columns (`_nnls_tall`); a tall one's pass over A ran on
-        # the device and says nothing
-        if on_host:
-            var notices = List[String]()
-            notices.append(host_ran_text(String("optimize.nnls"), String("the active-set solve over A"),
-                                         String("A has no more rows than columns, and the device factorization "
-                                                + "that reduces the problem takes a tall matrix")))
-            var categories = _one(MEMBER_NOTICE_CATEGORY_USER)
-            result_notices_append(fields, notices, categories)
     f5_mint(fields^, result)
 
 

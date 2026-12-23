@@ -58,7 +58,12 @@ from usermodel.words import UH_D, UH_OUTN, UH_SLOTS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lsq_cells import (
     LSQ_EPS, LOSS_LINEAR, LOSS_SOFT_L1, LOSS_HUBER, LOSS_CAUCHY, LOSS_ARCTAN, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER,
-    LSQ_HAS_Y, LSQ_HAS_W, LSQ_SCALED_R, lsq_at, lsq_rho,
+    LSQ_HAS_Y, LSQ_HAS_W, LSQ_SCALED_R, lsq_at, lsq_ints_at, lsq_rho, nnls_column_norm, nnls_row_residual,
+    nnls_column_dual, nnls_gather_row,
+)
+from optimize.nnls_device import (
+    NnlsDevice, nnls_device_open, nnls_device_close, nnls_device_norms, nnls_device_dual, nnls_device_residual,
+    nnls_device_passive,
 )
 from optimize.lsq_device import LsqDevice, lsq_device_open, lsq_device_close, lsq_device_sum, lsq_device_rows
 from optimize.lsq_point import lsq_host_sum, lsq_host_rows, lsq_sum_finish
@@ -1488,4 +1493,247 @@ def nnls_solve(A: PF, b: PF, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Flo
     _ = len(cols)
     _ = len(room)
     _ = len(work)
+    return enough
+
+
+# ---------------------------------------------------------------- nnls with no more rows than columns (lane w749b)
+# The data A (m x n, m <= n) stays on the column's device; the loop below is Lawson and Hanson's, over the unknowns.
+# The four things it asks of the data: optimize/nnls_device.mojo on a GPU library, the `_nnls_*_host` twins here on a
+# CPU one (the same cells of optimize/lsq_cells.mojo in the same order, `host_qr_factor` for `qr_factor`).
+
+
+def _nnls_norms_host(a_at: Int, m: Int, n: Int) -> List[Float32]:
+    """The n columns' norms, the columns across the host's workers."""
+    var norms = List[Float32](length=n, fill=Float32(0))
+    var d_at = Int(norms.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, m * n)
+    var chunk = ceildiv(n, tasks)
+
+    def task(u: Int) {imm a_at, imm d_at, imm m, imm n, imm chunk}:
+        for j in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's columns)
+            lsq_at(d_at)[j] = nnls_column_norm(lsq_at(a_at), j, m, n)
+
+    host_parallelize(task, tasks)
+    return norms^
+
+
+def _nnls_residual_host(a_at: Int, b_at: Int, passive: List[Int32], xp: List[Float32], m: Int,
+                        n: Int) -> List[Float32]:
+    """b - A x over the passive columns, the rows across the host's workers."""
+    var r = List[Float32](length=m, fill=Float32(0))
+    var k = len(passive)
+    var r_at = Int(r.unsafe_ptr())
+    var p_at = Int(passive.unsafe_ptr())
+    var x_at = Int(xp.unsafe_ptr())
+    var tasks = host_predict_task_count_work(m, m * max(k, 1))
+    var chunk = ceildiv(m, tasks)
+
+    def task(u: Int) {imm a_at, imm b_at, imm r_at, imm p_at, imm x_at, imm k, imm m, imm n, imm chunk}:
+        for i in range(u * chunk, min(m, (u + 1) * chunk)):  # native data loop (one host task's rows)
+            lsq_at(r_at)[i] = nnls_row_residual(lsq_at(a_at), lsq_at(b_at), lsq_ints_at(p_at), lsq_at(x_at), k, i, n)
+
+    host_parallelize(task, tasks)
+    _ = len(passive)
+    _ = len(xp)
+    return r^
+
+
+def _nnls_dual_host(a_at: Int, r: List[Float32], m: Int, n: Int) -> List[Float32]:
+    """A^T r, the columns across the host's workers."""
+    var w = List[Float32](length=n, fill=Float32(0))
+    var w_at = Int(w.unsafe_ptr())
+    var r_at = Int(r.unsafe_ptr())
+    var tasks = host_predict_task_count_work(n, m * n)
+    var chunk = ceildiv(n, tasks)
+
+    def task(u: Int) {imm a_at, imm r_at, imm w_at, imm m, imm n, imm chunk}:
+        for j in range(u * chunk, min(n, (u + 1) * chunk)):  # native data loop (one host task's columns)
+            lsq_at(w_at)[j] = nnls_column_dual(lsq_at(a_at), lsq_at(r_at), j, m, n)
+
+    host_parallelize(task, tasks)
+    _ = len(r)
+    return w^
+
+
+def _nnls_passive_host(a_at: Int, b_at: Int, passive: List[Int32], m: Int, n: Int) raises -> List[Float32]:
+    """R of the QR of the passive set's [A_P | b] with its zero row, (k + 1) x (k + 1) row major."""
+    var k = len(passive)
+    var wide = k + 1
+    var tall = m + 1
+    var rows = List[Float32](length=tall * wide, fill=Float32(0))
+    var g_at = Int(rows.unsafe_ptr())
+    var p_at = Int(passive.unsafe_ptr())
+    var tasks = host_predict_task_count_work(tall, tall * wide)
+    var chunk = ceildiv(tall, tasks)
+
+    def task(u: Int) {imm a_at, imm b_at, imm g_at, imm p_at, imm k, imm m, imm n, imm wide, imm tall, imm chunk}:
+        for i in range(u * chunk, min(tall, (u + 1) * chunk)):  # native data loop (one host task's rows)
+            nnls_gather_row(lsq_at(a_at), lsq_at(b_at), lsq_ints_at(p_at), k, i, m, n, lsq_at(g_at) + i * wide)
+
+    host_parallelize(task, tasks)
+    _ = len(passive)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        from x_decomp.pca_full_oracle import host_qr_factor
+        var tri = host_qr_factor(rows, tall, wide)
+        return tri^
+    else:
+        raise Error("RuntimeError: mojolearn optimize.nnls: the host factorization of a passive set was asked of a "
+                    + "GPU library (optimize/nnls_device.mojo is its column)")
+
+
+def _nnls_values(x: PF, passive: List[Int32]) -> List[Float32]:
+    """x over the passive columns, in the set's order."""
+    var xp = List[Float32](capacity=len(passive))
+    for t in range(len(passive)):  # small-loop(over the passive set)
+        xp.append(x[Int(passive[t])])
+    return xp^
+
+
+def _nnls_dual(mut dev: NnlsDevice, a_at: Int, b_at: Int, passive: List[Int32], xp: List[Float32], m: Int,
+               n: Int) raises -> List[Float32]:
+    """A^T (b - A x) on the column's device, n words."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        var r = _nnls_residual_host(a_at, b_at, passive, xp, m, n)
+        return _nnls_dual_host(a_at, r, m, n)
+    else:
+        return nnls_device_dual(dev, passive, xp)
+
+
+def _nnls_wide_loop(mut dev: NnlsDevice, a_at: Int, b_at: Int, m: Int, n: Int, maxiter: Int, x: PF,
+                    mut rnorm: Float32) raises -> Bool:
+    """`nnls_wide`'s active-set loop (L4, as `nnls_solve`'s): the passive set's numbers ascending, each least-squares
+    solve by the QR of [A_P | b] on the column's device and one back substitution of its triangle here."""
+    var size = List[Float32]()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        size = _nnls_norms_host(a_at, m, n)
+    else:
+        size = nnls_device_norms(dev)
+    var widest = Float32(0)
+    for j in range(n):  # small-loop(over the unknowns)
+        x[j] = Float32(0)
+        widest = opt_max(widest, size[j])
+    var b_size = _norm(lsq_at(b_at), m)
+    var tol = _nd_mul(_nd_mul(_nd_mul(Float32(10), LSQ_EPS), Float32(max(m, n))), _nd_mul(widest, b_size))
+    var k_most = min(m, n)
+    var passive = List[Int32](capacity=k_most)  # the passive set, ascending
+    var barred = List[Float32](length=n, fill=Float32(0))  # 1: passed over until x moves
+    var s = List[Float32](length=max(k_most, 1), fill=Float32(0))
+    var diag = List[Float32](length=max(k_most, 1), fill=Float32(0))
+    var w = List[Float32]()
+    var solves = 0
+    var enough = True
+    var moved = True
+    while len(passive) < k_most:  # small-loop(over the columns that enter: each lowers the residual)
+        if moved:
+            var xp = _nnls_values(x, passive)
+            w = _nnls_dual(dev, a_at, b_at, passive, xp, m, n)
+            for j in range(n):  # small-loop(over the unknowns)
+                barred[j] = Float32(0)
+            for t in range(len(passive)):  # small-loop(over the passive set)
+                barred[Int(passive[t])] = Float32(1)
+            moved = False
+        var enter = -1
+        var best = tol
+        for j in range(n):  # small-loop(over the unknowns: the largest dual, the first of equals)
+            if barred[j] == Float32(0) and w[j] > best:
+                best = w[j]
+                enter = j
+        if enter < 0:
+            break
+        var place = 0
+        while place < len(passive) and Int(passive[place]) < enter:  # small-loop(over the passive set)
+            place += 1
+        passive.insert(place, Int32(enter))
+        var refused = False
+        while True:  # small-loop(over the solves: each drops at least one column)
+            if solves >= maxiter:
+                enough = False
+                break
+            solves += 1
+            var k = len(passive)
+            var wide = k + 1
+            if wide > LSQ_QR_MOST_COLUMNS:
+                raise Error("ValueError: mojolearn.optimize.nnls: the passive set holds " + String(k) + " columns; "
+                            + "the factorization of a passive set takes at most " + String(LSQ_QR_MOST_COLUMNS - 1))
+            var tri = List[Float32]()
+            comptime if MEMBER_ROUTE_COLUMN_HOST:
+                tri = _nnls_passive_host(a_at, b_at, passive, m, n)
+            else:
+                tri = nnls_device_passive(dev, passive)
+            var ok = True
+            for t in range(k):  # small-loop(over the passive set: R's diagonal)
+                diag[t] = tri[t * wide + t]
+                if not (opt_abs(diag[t]) > Float32(0)) or not (opt_abs(diag[t]) < _nd_inf()):
+                    ok = False  # a column that vanishes, or a word that is not finite
+            if ok:
+                ok = _full_rank(lsq_at(Int(diag.unsafe_ptr())), k, m)
+            if ok:
+                for back in range(k):  # small-loop(over the passive set: the back substitution, last row first)
+                    var t = k - 1 - back
+                    var acc = tri[t * wide + k]
+                    for u in range(t + 1, k):  # small-loop(over the solved ones, ascending)
+                        acc = _nd_sub(acc, _nd_mul(tri[t * wide + u], s[u]))
+                    s[t] = _nd_div(acc, diag[t])
+            if not moved and (not ok or not (s[place] > Float32(0))):
+                refused = True  # the entering column does not help: passed over
+                break
+            if not ok:
+                enough = False
+                break
+            moved = True
+            var share = Float32(1)
+            for t in range(k):  # small-loop(over the passive set)
+                if not (s[t] > Float32(0)):
+                    var old = x[Int(passive[t])]
+                    share = opt_min(share, _nd_div(old, _nd_sub(old, s[t])))
+            var kept = List[Int32](capacity=k)
+            for t in range(k):  # small-loop(over the passive set)
+                var j = Int(passive[t])
+                var old = x[j]
+                var v = s[t] if share == Float32(1) else _nd_add(old, _nd_mul(share, _nd_sub(s[t], old)))
+                if s[t] > Float32(0) or (v > Float32(0) and _nd_div(old, _nd_sub(old, s[t])) > share):
+                    x[j] = v
+                    kept.append(Int32(j))
+                else:
+                    x[j] = Float32(0)
+            var whole = len(kept) == k
+            passive = kept^
+            if whole or len(passive) == 0:
+                break
+        if refused:
+            _ = passive.pop(place)
+            barred[enter] = Float32(1)
+            solves -= 1  # a column passed over is no step (at most n of them between two moves)
+        if not enough:
+            break
+    var last = _nnls_values(x, passive)
+    var r = List[Float32]()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        r = _nnls_residual_host(a_at, b_at, passive, last, m, n)
+    else:
+        r = nnls_device_residual(dev, passive, last)
+    rnorm = _norm(lsq_at(Int(r.unsafe_ptr())), m)
+    _ = len(r)
+    _ = len(diag)
+    return enough
+
+
+def nnls_wide(a_at: Int, b_at: Int, m: Int, n: Int, maxiter: Int, x: PF, mut rnorm: Float32) raises -> Bool:
+    """Lawson and Hanson's min |A x - b| over x >= 0 for the row-major m x n A at a_at, the form of a problem with NO
+    MORE ROWS THAN COLUMNS (lane w749b; any shape is solved, a tall one is first reduced by the entry instead; L4,
+    the rule of `nnls_solve`), every pass over A on the column's own device (the section's note);
+    False when maxiter least-squares solves were not enough. x: the n unknowns, written here."""
+    var dev = NnlsDevice()
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        pass  # the host twin keeps nothing between calls
+    else:
+        nnls_device_open(dev, a_at, b_at, m, n)
+    var enough = True
+    try:
+        enough = _nnls_wide_loop(dev, a_at, b_at, m, n, maxiter, x, rnorm)
+    finally:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            pass
+        else:
+            nnls_device_close(dev)
     return enough

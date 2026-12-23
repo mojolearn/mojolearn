@@ -1,7 +1,7 @@
 diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
 --- a/optimize/lsq_body.mojo
 +++ b/optimize/lsq_body.mojo
-@@ -967,7 +967,7 @@
+@@ -1406,7 +1406,7 @@
      var solves = 0
      var enough = True
      var moved = True
@@ -10,3 +10,12 @@ diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
          if moved:
              for i in range(m):  # native data loop (the residual b - A x over the passive columns)
                  var acc = b[i]
+@@ -1623,7 +1623,7 @@
+     var solves = 0
+     var enough = True
+     var moved = True
+-    while len(passive) < k_most:  # small-loop(over the columns that enter: each lowers the residual)
++    while len(passive) < min(k_most, 1):  # SABOTAGE (w730-nnls-one-column): the first column that enters is the last
+         if moved:
+             var xp = _nnls_values(x, passive)
+             w = _nnls_dual(dev, a_at, b_at, passive, xp, m, n)

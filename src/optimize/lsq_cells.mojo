@@ -29,7 +29,7 @@ T values, T tangents, the loss's three words) and the destination.
 """
 from astro.math import as_atan
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan, identical_log1p, ftz
-from optimize.linalg_body import PF, opt_abs, opt_sqrt, opt_max
+from optimize.linalg_body import PF, PI, opt_abs, opt_sqrt, opt_max, opt_dot_strided
 from usermodel.eval import um_header
 from usermodel.point import um_point_load, um_point_forward, um_point_tangent
 from usermodel.words import UH_SLOTS
@@ -60,6 +60,12 @@ comptime LSQ_SCALED_R = 4   # `lsq_point_row` writes r scaled for the loss (the 
 def lsq_at(address: Int) -> PF:
     """The words at the address of a list its owner keeps for the whole solve."""
     return PF(unsafe_from_address=address)
+
+
+@always_inline
+def lsq_ints_at(address: Int) -> PI:
+    """The int32 words at the address of a list its owner keeps for the whole call."""
+    return PI(unsafe_from_address=address)
 
 
 @always_inline
@@ -154,6 +160,50 @@ def lsq_point_row(pp: PF, scr: PF, x: PF, e: Int, n: Int, y: PF, w: PF, flags: I
             d = _nd_mul(s, d)
         row[k] = d
     row[n] = r_model if (flags & LSQ_SCALED_R) != 0 else r
+
+
+# ---------------------------------------------------------------- nnls with no more rows than columns
+# A is m x n row major, m <= n (optimize/lsq_body.mojo `nnls_wide`). The active-set loop asks the data four things,
+# each one thread or task a row or a column:
+
+
+@always_inline
+def nnls_column_norm(A: PF, j: Int, m: Int, n: Int) -> Float32:
+    """|A_j|_2, the squares added in ascending row order."""
+    var acc = Float32(0)
+    for i in range(m):  # one column's rows, ascending
+        var v = A[i * n + j]
+        acc = _nd_add(acc, _nd_mul(v, v))
+    return opt_sqrt(acc)
+
+
+@always_inline
+def nnls_row_residual(A: PF, b: PF, passive: PI, xp: PF, k: Int, i: Int, n: Int) -> Float32:
+    """(b - A x)_i over the k passive columns (their numbers ascending in `passive`, their values in xp): every other
+    column's x is 0."""
+    var acc = b[i]
+    for t in range(k):  # the passive columns, ascending
+        acc = _nd_sub(acc, _nd_mul(A[i * n + Int(passive[t])], xp[t]))
+    return acc
+
+
+@always_inline
+def nnls_column_dual(A: PF, r: PF, j: Int, m: Int, n: Int) -> Float32:
+    """(A^T r)_j: column j against the residual, ascending."""
+    return opt_dot_strided(A + j, n, r, m)
+
+
+@always_inline
+def nnls_gather_row(A: PF, b: PF, passive: PI, k: Int, i: Int, m: Int, n: Int, row: PF):
+    """Row i of the passive set's system [A_P | b], k + 1 words; row m, one past A's last, is zeros (it makes the
+    system tall enough for the QR when the passive set has as many columns as A has rows, and changes no R)."""
+    if i >= m:
+        for t in range(k + 1):  # the zero row
+            row[t] = Float32(0)
+        return
+    for t in range(k):  # the passive columns, ascending
+        row[t] = A[i * n + Int(passive[t])]
+    row[k] = b[i]
 
 
 @always_inline
