@@ -161,7 +161,13 @@ comptime XT_ONEHOT_LEAVES_CSR = 93
 comptime XT_OVO_VOTE = 94
 comptime XT_ECOC_NEAREST = 95
 comptime XT_THRESHOLD_CODES = 96
-comptime XT_OP_COUNT = 97
+# (lane w707a) each leaf's sum of w y and of w y ln y over the rows its tree drew (criterion='poisson' with ccp_alpha):
+# addresses [offsets, colid, quesval, left_child, x, y (float32 rows x targets), weights of the terms (float32 rows, 0:
+# none), weights steering a RandomForest's bootstrap (0: none), out (float64 nodes x targets x 2)], ints [trees, targets,
+# rows, cols, seed, tree_start, max_samples (rf: float 6 its fraction), row_major, rf, bootstrap]; answers the nodes
+# (xtrees/glue_runs.mojo `forest_poisson_sums_run`)
+comptime XT_FOREST_POISSON_SUMS = 97
+comptime XT_OP_COUNT = 98
 
 
 struct XtCall(Copyable, Movable):

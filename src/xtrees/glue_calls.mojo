@@ -32,6 +32,7 @@ from xtrees.glue_abi import (
     XT_SPREAD_LEAVES, XT_TREE_SHAP_PREPARE, XT_TREE_SHAP_VALUES, XT_TREE_SHAP_INTERACTIONS, XT_IMPORT_LOAD,
     XT_IMPORT_TEXTS, XT_IMPORT_PREDICT, XT_FAST_SWITCHES, XT_FOREST_AUXILIARY, XT_FOREST_DECISION_PATH,
     XT_FOREST_LOG_PROBA, XT_FOREST_ET_OOB, XT_ONEHOT_LEAVES_CSR, XT_OVO_VOTE, XT_ECOC_NEAREST, XT_THRESHOLD_CODES,
+    XT_FOREST_POISSON_SUMS,
 )
 
 
@@ -87,6 +88,22 @@ def xt_forest_et_oob(glue: EntryRef, forest: List[Int], x: Int, y: Int, dst: Int
                                       Float64(seed), Float64(tree_start), max_fraction if rf else Float64(max_samples),
                                       Float64(order), Float64(layout), Float64(n_outputs), Float64(stride)]
     return xt_glue(glue, XT_FOREST_ET_OOB, addrs, ints, floats)
+
+
+def xt_forest_poisson_sums(glue: EntryRef, forest: List[Int], x: Int, y: Int, weights: Int, steer: Int, dst: Int,
+                           trees: Int, targets: Int, rows: Int, cols: Int, seed: Int, tree_start: Int,
+                           max_samples: Int, max_fraction: Float64, row_major: Bool, rf: Bool,
+                           bootstrap: Bool) raises -> Int:
+    """XT_FOREST_POISSON_SUMS (lane w707a): each leaf's sums of w y and w y ln y into `dst`; answers the nodes."""
+    var addrs: Array[Int, 9] = [forest[0], forest[1], forest[2], forest[3], x, y, weights, steer, dst]
+    var order = 1 if row_major else 0
+    var layout = 1 if rf else 0
+    var drawn = 1 if bootstrap else 0
+    var ints: Array[Int, 10] = [trees, targets, rows, cols, seed, tree_start, max_samples, order, layout, drawn]
+    var floats: Array[Float64, 10] = [Float64(trees), Float64(targets), Float64(rows), Float64(cols), Float64(seed),
+                                      Float64(tree_start), max_fraction if rf else Float64(max_samples),
+                                      Float64(order), Float64(layout), Float64(drawn)]
+    return xt_glue(glue, XT_FOREST_POISSON_SUMS, addrs, ints, floats)
 
 
 def xt_fast_switches(glue: EntryRef) raises -> Int:

@@ -233,32 +233,55 @@ def _et_oob_mark_kernel(masks: MutPointer[UInt8, MutAnyOrigin], draw: MutPointer
     masks.unsafe_store(Int(tree) * Int(rows) + Int(draw.unsafe_load(i)), UInt8(1))
 
 
+struct ForestDrawsDevice(Movable):
+    """A fit's in-bag draws launched again on the device (lane w707a; ensemble/forest_auxiliary_units.mojo
+    `ForestOobDraws`): the ExtraTrees fit's, or `RowSampler`'s two bootstrap arms (ensemble/randomforest.mojo) launch for
+    launch. A RandomForest's weighted bootstrap's weights go up once here, and draw unweighted when every one is 1, as
+    the fit's own scan decides. The queued draws read `cdf`: the holder lives past the last launch's drain."""
+
+    var draws: ForestOobDraws
+    var weighted: Bool
+    var cdf: DeviceBuffer[DType.uint64]
+
+    def __init__(out self, ctx: DeviceContext, draws: ForestOobDraws, rows: Int, bootstrap: Bool) raises:
+        self.draws = draws.copy()
+        self.weighted = False
+        self.cdf = ctx.enqueue_create_buffer[DType.uint64](1)
+        if bootstrap and draws.rf and draws.weights != 0:
+            var dw = ctx.enqueue_create_buffer[DType.float32](rows)
+            ctx.enqueue_copy(dst_buf=dw, src_ptr=AuxF32(unsafe_from_address=draws.weights))
+            self.weighted = not device_scan_weights(ctx, dw, rows).all_unit
+            if self.weighted:
+                # drains before it returns, so `dw` may die after
+                self.cdf = build_weight_cdf_device(
+                    ctx, dw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[UInt32](), rows)
+            _ = dw^
+
+    def launch(mut self, ctx: DeviceContext, mut ddraw: DeviceBuffer[DType.int32], t: Int, rows: Int,
+               sampled: Int) raises:
+        """Tree t's `sampled` drawn rows into `ddraw`."""
+        var tree = Int32(self.draws.tree_start + t)
+        if not self.draws.rf:
+            launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(rows),
+                               UInt64(Int(row_sample_seed(self.draws.seed, tree))))
+        elif self.weighted:
+            launch_weighted_bootstrap_rows(ctx, ddraw, self.cdf, sampled, rows,
+                                           fnv1a32_hash_seed_tree(self.draws.seed, tree))
+        else:
+            launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(rows),
+                               UInt64(Int(fnv1a32_hash_seed_tree(self.draws.seed, tree))))
+
+
 def _rf_oob_masks_device(ctx: DeviceContext, mut dmask: DeviceBuffer[DType.uint8], mut ddraw: DeviceBuffer[DType.int32],
                          trees: Int, rows: Int, sampled: Int, draws: ForestOobDraws) raises:
-    """The RF fit's in-bag masks on the device (lane w707a; ensemble/forest_auxiliary_units.mojo THE RANDOM FOREST'S
-    DRAWS): `RowSampler`'s two bootstrap arms (ensemble/randomforest.mojo) launch for launch, from tree index
-    `draws.tree_start` on. A weighted bootstrap's weights go up once, and draw unweighted when every one is 1, as the
-    fit's own scan decides."""
-    var weighted = False
-    var dw = ctx.enqueue_create_buffer[DType.float32](rows if draws.weights != 0 else 1)
-    var cdf = Optional[DeviceBuffer[DType.uint64]]()
-    if draws.weights != 0:
-        ctx.enqueue_copy(dst_buf=dw, src_ptr=AuxF32(unsafe_from_address=draws.weights))
-        weighted = not device_scan_weights(ctx, dw, rows).all_unit
-        if weighted:
-            cdf = Optional(build_weight_cdf_device(
-                ctx, dw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_bitcast[UInt32](), rows))
+    """The RF fit's in-bag masks on the device (lane w707a), from tree index `draws.tree_start` on."""
+    var steer = ForestDrawsDevice(ctx, draws, rows, True)
     for t in range(trees):  # driver-loop: over trees (one draw launch and one mark launch a tree)
-        var tree_seed = fnv1a32_hash_seed_tree(draws.seed, Int32(draws.tree_start + t))
-        if weighted:
-            launch_weighted_bootstrap_rows(ctx, ddraw, cdf.value(), sampled, rows, tree_seed)
-        else:
-            launch_uniform_int(ctx, ddraw, sampled, Int32(0), Int32(rows), UInt64(Int(tree_seed)))
+        steer.launch(ctx, ddraw, t, rows, sampled)
         ctx.enqueue_function[_et_oob_mark_kernel](dmask.unsafe_ptr(), ddraw.unsafe_ptr(), Int32(t), Int32(rows),
             Int32(sampled), grid_dim=(sampled + 255) // 256, block_dim=256)
-    ctx.synchronize()  # the queued draws read the CDF and the weights until here
-    _ = cdf^
-    _ = dw^
+    ctx.synchronize()  # the queued draws read the CDF until here
+    _ = steer^
 
 
 def forest_et_oob_device(forest: List[Int], trees: Int, outputs: Int, x: Int, rows: Int, cols: Int, classifier: Bool,
