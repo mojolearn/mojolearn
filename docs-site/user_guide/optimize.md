@@ -247,12 +247,17 @@ spline.c, spline.x             # what the fit made
 points = np.array([[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
 surface = interpolate.LinearNDInterpolator(points, [0.0, 1.0, 2.0])
 surface([[0.25, 0.5]])         # [1.25]
+X, Y = np.meshgrid([0.0, 0.25], [0.0, 0.5])
+surface(X, Y)                  # one value a point of the mesh
+interpolate.griddata(points, [0.0, 1.0, 2.0], (X, Y))    # the same
 ```
 
 `CubicSpline`, `CubicHermiteSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `PPoly`, `BPoly`, `BSpline`,
+`UnivariateSpline`, `InterpolatedUnivariateSpline`, `LSQUnivariateSpline`, `BarycentricInterpolator`,
 `LinearNDInterpolator` and `CloughTocher2DInterpolator` do their work once, when they are made. `interp1d`,
-`RegularGridInterpolator`, `RBFInterpolator` and `NearestNDInterpolator` hold the data and compute at each call: ask for many
-points in one call. The other language packages have the same classes.
+`RegularGridInterpolator`, `RBFInterpolator`, `NearestNDInterpolator` and `KroghInterpolator` hold the data and compute at
+each call: ask for many points in one call. `make_interp_spline`, `make_lsq_spline` and `make_smoothing_spline` return a
+`BSpline`. The other language packages have the same classes.
 
 Everything is also a function: one call where the class is only evaluated, or a function that returns what the object holds
 and a second one that evaluates it.
@@ -281,8 +286,7 @@ interpolate.splev(1.5, (tck.t, tck.c, tck.k))
 `linear_nd_interpolator` and `griddata(method="linear")` interpolate over the points' Delaunay triangulation, in two to ten
 dimensions; `clough_tocher_2d_interpolator` and `griddata(method="cubic")` lay a smooth surface over it in the plane. Where
 points lie on one circle, as every cell of a square grid does, more than one triangulation is right: Mojolearn cuts such a
-polygon from its lowest row, so SciPy's values inside it can differ. In more than two dimensions each point asked for looks
-through all the data, so the time grows with their product.
+polygon from its lowest row, so SciPy's values inside it can differ.
 
 The knots of a smoothing spline (`splrep` with `s` above 0, `univariate_spline`) are found by Mojolearn's own rule, so they
 are not FITPACK's; the curve meets the same condition, a residual of `s` within a thousandth. `make_smoothing_spline`

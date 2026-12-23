@@ -1,7 +1,7 @@
 {
   "module": "interpolate",
   "source": "lane w779 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md, scipy.interpolate items 1 and 2): scipy.interpolate 1.18.1's classes as objects that hold a fit (the \"objects\" below: tools/ops/gen_function_schema.py `attach_objects`), the functions they call that no other file has (a Bernstein polynomial's calculus, coefficients laid out for an axis), and the surfaces through scattered points on a Delaunay triangulation: LinearNDInterpolator and CloughTocher2DInterpolator.",
-  "note": "Behind interpolate_functions.json's entry and request. The scattered points: interpolate/triangle_entry.mojo, over the product's Delaunay graph (neighbors/spatial_run.mojo spatial_graph_run) in the plane and a linear program a point in more dimensions. Two names of SciPy's own share a body: ppoly_derivative and bpoly_derivative (and the two after them) differ in the basis their c is given in.",
+  "note": "Behind interpolate_functions.json's entry and request. The scattered points: interpolate/triangle_entry.mojo, over the product's Delaunay graph (neighbors/spatial_run.mojo planar_delaunay_run) in the plane and a linear program a point in more dimensions. Two names of SciPy's own share a body: ppoly_derivative and bpoly_derivative (and the two after them) differ in the basis their c is given in.",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

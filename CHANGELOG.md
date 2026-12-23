@@ -1391,9 +1391,13 @@ All notable changes to mojolearn are recorded here, newest first, in the style o
 - **SciPy's interpolator classes**, in `mojolearn.interpolate` and every language package: `CubicSpline`,
   `CubicHermiteSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `PPoly`, `BPoly` and `BSpline` with their `derivative`,
   `antiderivative`, `integrate`, `roots` and `solve`; `interp1d`, `RegularGridInterpolator`, `RBFInterpolator`,
-  `NearestNDInterpolator`, `LinearNDInterpolator` and `CloughTocher2DInterpolator`. In Python `make_interp_spline`,
-  `make_lsq_spline` and `make_smoothing_spline` answer a `BSpline`, as SciPy's do, which still unpacks into t, c and k. The
-  one-call form of `interp1d` is `interp1d_values`.
+  `NearestNDInterpolator`, `LinearNDInterpolator` and `CloughTocher2DInterpolator`; `BarycentricInterpolator` and
+  `KroghInterpolator` with `derivative` and `derivatives`; `UnivariateSpline`, `InterpolatedUnivariateSpline` and
+  `LSQUnivariateSpline`. `make_interp_spline`, `make_lsq_spline` and `make_smoothing_spline` answer a `BSpline`, as SciPy's
+  do, in every language; in Python it still unpacks into t, c and k. The one-call form of `interp1d` is `interp1d_values`.
+- **Points as a tuple of coordinate arrays**: `griddata(points, values, (X, Y))`, `interpn`, `nearest_nd_interpolator`,
+  `linear_nd_interpolator` and `clough_tocher_2d_interpolator` take one array per dimension, which broadcast, and the
+  objects take them as arguments of a call, `surface(X, Y)`. `splev`'s `ext` also takes SciPy's words, `'zeros'` for 1.
 - **Surfaces through scattered points on their Delaunay triangulation**: `linear_nd_interpolator` in two to ten
   dimensions, `clough_tocher_2d_interpolator` in the plane, and `griddata` with `method='linear'` and `'cubic'`, which was
   refused beyond a line. A polygon of points on one circle is cut from its lowest row, the same on every device.

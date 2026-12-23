@@ -573,17 +573,16 @@ column asked for. Left, each with what it needs:
 `functions/interpolate_objects.json`. The one-call form of interp1d is now `interp1d_values`.)
 (2) (closed by lane w779, written, NOT compiled or run: `linear_nd_interpolator` in 2 to 10 dimensions,
 `clough_tocher_2d_interpolator` and griddata's 'linear' and 'cubic', over the product's Delaunay graph in the plane and a
-linear program a point beyond: `interpolate/triangle_entry.mojo`, `triangle_cells.mojo`, `facet_cells.mojo`.) What it left:
-(2a) SciPy also takes the points asked for as a tuple of coordinate arrays that broadcast (`griddata(points, values, (X,
-Y))`, `interp(X, Y)`, `interpn(points, values, (X, Y))`); here xi is one array whose last axis holds the coordinates. It
-needs an ARRAY LIST form of xi in the request (address 7 is the grid's) and its broadcast in `interpolate/admit.mojo`.
-(2b) Beyond the plane each point asked for looks through all n data points a pivot: right up to about 10^5 of them;
-beyond, a grid of the points would order the scan (`spatial_par.mojo` has one).
-(2c) On the host for a GPU request, and reported by a notice: the float32 rows of the Delaunay graph and its way back
-(`triangle_entry.mojo` `_csr`), because `spatial_graph_run` takes host rows; it goes when that entry takes a device buffer.
-(2d) SciPy's other classes that hold a polynomial or a FITPACK spline (`BarycentricInterpolator`, `KroghInterpolator`,
-`UnivariateSpline` and its relatives) are functions only: rows of "objects" over the functions there are, but for
-Krogh's `derivatives` and an evaluation of kept weights, which have no function.
+linear program a point beyond: `interpolate/triangle_entry.mojo`, `triangle_cells.mojo`, `facet_cells.mojo`.)
+(2a) to (2d) (closed by lane w779, written, NOT compiled or run: xi as a tuple of coordinate arrays, schema key "or_array",
+`interpolate/admit.mojo` `Asked` and the cell `ic_stack`; the search beyond the plane by boxes of points along a curve,
+`facet_cells.mojo` `ic_boxes`; the Delaunay graph on the request's own column, from and to device memory,
+`neighbors/spatial_run.mojo` `planar_delaunay_run`, its notice gone; `BarycentricInterpolator`, `KroghInterpolator`,
+`UnivariateSpline`, `InterpolatedUnivariateSpline` and `LSQUnivariateSpline` as objects, with `barycentric_weights`,
+`barycentric_derivatives` and `krogh_derivatives`. make_interp_spline and its two relatives answer a BSpline in every
+language.) Not there: the methods that change an object in place (`add_xi`, `set_yi`, `set_smoothing_factor`), for which
+another object is made, and UnivariateSpline's `get_residual`, `get_knots` and `get_coeffs`: the residual is
+`univariate_spline`'s output, the object holds t and c whole.
 (3) `splrep(per=1)` with s above 0 or on given knots (FITPACK's periodic smoothing): `spline_run.mojo` `smooth_by_knots`
 over the periodic normal equations, a band with the same bordered unknowns as `spline_around`'s. s=0 is served.
 (4) (closed by audit w764: the banded QR, the periodic splines and inserts.)
