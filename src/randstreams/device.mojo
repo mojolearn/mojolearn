@@ -90,9 +90,9 @@ def rs_run_device(address: Int, count: Int) raises:
         raise Error("RuntimeError: unknown randstreams request " + String(q.op))
 
 
-def law_run_on_device(r: LawRun, dst: LawU64P) raises:
+def law_run_on_device(r: LawRun, table: List[UInt32], dst: LawU64P) raises:
     """RUN of one MultivariateNormalQMC or MultinomialQMC call (randstreams/qmc_laws.mojo; audit w769)."""
-    law_run_device(process_ctx[_RS_DEVCTX_SLOT](), r, dst)
+    law_run_device(process_ctx[_RS_DEVCTX_SLOT](), r, table, dst)
 
 
 def disk_run_on_device(plan: DiskPlan, mut state: DiskState, want: Float64) raises:

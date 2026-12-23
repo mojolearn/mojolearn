@@ -41,6 +41,18 @@
      "calls": [
        {"method": "random_base2", "values": [{"key": "m", "kind": "int", "integer": 34}],
         "refusal": {"text": "ValueError: At most 2**33=8589934592 distinct points can be generated. 0 points have been previously generated, then: n=0+17179869184=17179869184. Consider increasing `bits`."}}
+     ]},
+    {"name": "w789_normal_qmc_three_calls",
+     "fixture": "MultivariateNormalQMC of 38 zeros, its engine a scrambled Sobol of 38 dimensions (past the compiled ones): random(1) three times is random(3) of another of the same seed, row by row, bit for bit, since a law reads its engine's one table and goes on from where it stood",
+     "estimator": "Sobol",
+     "construct": [{"param": "d", "kind": "int", "value": 38}],
+     "calls": [
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$one"},
+       {"method": "random", "on": "$one", "as": "$whole", "values": [{"key": "n", "kind": "int", "integer": 3}], "expect": [{"of": "points", "count": 114, "finite": true}]},
+       {"make": {"estimator": "MultivariateNormalQMC", "construct": [{"param": "mean", "kind": "numbers", "value": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}, {"param": "rng", "kind": "int", "value": 5}]}, "as": "$three"},
+       {"method": "random", "on": "$three", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 0}]},
+       {"method": "random", "on": "$three", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 1}]},
+       {"method": "random", "on": "$three", "values": [{"key": "n", "kind": "int", "integer": 1}], "expect": [{"same_as": "$whole", "ref_row": 2}]}
      ]}
   ]
 }

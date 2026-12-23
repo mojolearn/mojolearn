@@ -141,16 +141,22 @@ def _sobol_rows() -> List[Int]:
 
 
 #: a plan's words: the seed's two, whether to scramble, `bits`; then a row of the packaged file's form
-#: (randstreams/sobol_numbers.mojo) for each dimension from 2 on: the polynomial, m_1 .. m_18
+#: (randstreams/sobol_numbers.mojo) for each dimension from 2 on: the polynomial, m_1 .. m_18; then, for more than SOBOL_BITS
+#: bits, one unread word, so that a plan's length says which table it is of
 comptime SOBOL_PLAN_SCRAMBLE = 2
 comptime SOBOL_PLAN_BITS = 3
 comptime SOBOL_PLAN_HEAD = 4
 
 
+@always_inline
+def _sobol_plan_words(d: Int, wide: Bool) -> Int:
+    return SOBOL_PLAN_HEAD + (d - 1) * SOBOL_FILE_ROW + (1 if wide else 0)
+
+
 def _sobol_plan(d: Int, scramble: Bool, seed: UInt64, bits: Int) raises -> List[UInt32]:
     """What a Sobol table is made of. The packaged rows are vouched for by the file's sha256 (tools/ops/gen_sobol_table.py
     checked each). Once per sequence object."""
-    var words = List[UInt32](length=SOBOL_PLAN_HEAD + (d - 1) * SOBOL_FILE_ROW, fill=UInt32(0))
+    var words = List[UInt32](length=_sobol_plan_words(d, bits > SOBOL_BITS), fill=UInt32(0))
     words[0] = UInt32(seed & 0xFFFFFFFF)
     words[1] = UInt32(seed >> 32)
     words[SOBOL_PLAN_SCRAMBLE] = UInt32(1 if scramble else 0)
@@ -272,8 +278,8 @@ def _sobol_expand_host[WIDE: Bool](plan: QmcWP, d: Int) -> List[UInt32]:
     return words^
 
 
-def _sobol_expanded(plan: QmcWP, d: Int) -> List[UInt32]:
-    if Int(plan.unsafe_load(SOBOL_PLAN_BITS)) > SOBOL_BITS:
+def _sobol_expanded(plan: QmcWP, d: Int, wide: Bool) -> List[UInt32]:
+    if wide:
         return _sobol_expand_host[True](plan, d)
     return _sobol_expand_host[False](plan, d)
 
@@ -303,7 +309,7 @@ def sobol_table(d: Int, scramble: Bool, seed: UInt64, bits: Int = SOBOL_BITS, on
     var plan = _sobol_plan(d, scramble, seed, bits)
     if on_device and d > SOBOL_KEPT_DIM:
         return QmcTable(QMC_SOBOL, d, plan^, limit)
-    var words = _sobol_expanded(QmcWP(unsafe_from_address=Int(plan.unsafe_ptr())), d)
+    var words = _sobol_expanded(QmcWP(unsafe_from_address=Int(plan.unsafe_ptr())), d, bits > SOBOL_BITS)
     _ = len(plan)  # read through its pointer
     return QmcTable(QMC_SOBOL, d, words^, limit)
 
@@ -355,9 +361,9 @@ def sobol_is_wide(kind: Int, d: Int, table_words: Int) -> Bool:
 
 @always_inline
 def sobol_is_plan(kind: Int, d: Int, table_words: Int) -> Bool:
-    """Whether a table is a Sobol plan that the fill expands (`sobol_table` on_device): its length says so, 19 d - 15 words,
-    below every expanded table's 33 d. Once per call."""
-    return kind == QMC_SOBOL and table_words == SOBOL_PLAN_HEAD + (d - 1) * SOBOL_FILE_ROW
+    """Whether a table is a Sobol plan that the fill expands (`sobol_table` on_device): its length says so, 19 d - 15 words
+    or one more, below every expanded table's 33 d. Once per call."""
+    return kind == QMC_SOBOL and (table_words == _sobol_plan_words(d, False) or table_words == _sobol_plan_words(d, True))
 
 
 @always_inline
@@ -701,7 +707,7 @@ def qmc_fill_words_host[W: DType = DType.float32](
     var made = List[UInt32]()
     var size = table_words
     if sobol_is_plan(kind, d, table_words):  # (an engine made for a device, drawn here)
-        made = _sobol_expanded(w, d)
+        made = _sobol_expanded(w, d, table_words == _sobol_plan_words(d, True))
         w = QmcWP(unsafe_from_address=Int(made.unsafe_ptr()))
         size = len(made)
     if sobol_is_wide(kind, d, size):
@@ -758,7 +764,7 @@ def qmc_fill_words_device[W: DType = DType.float32](
     ctx.enqueue_copy(dst_buf=dev_table, src_ptr=src)
     var tp = QmcWP(unsafe_from_address=Int(dev_table.unsafe_ptr()))
     if sobol_is_plan(kind, d, table_words):
-        var wide = Int(src.unsafe_load(SOBOL_PLAN_BITS)) > SOBOL_BITS
+        var wide = table_words == _sobol_plan_words(d, True)
         var made = ctx.enqueue_create_buffer[DType.uint32](_sobol_table_words(d, wide))
         var mp = QmcWP(unsafe_from_address=Int(made.unsafe_ptr()))
         if wide:

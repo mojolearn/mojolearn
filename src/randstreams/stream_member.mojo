@@ -1341,6 +1341,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
             r.mean.append(dw(slot[].numbers[j]))
         for e in range(d, len(slot[].numbers)):  # driver-loop: over the covariance's factor (a parameter)
             r.root.append(dw(slot[].numbers[e]))
+    var made = List[UInt32]()  # the table this call makes; a Sobol or Halton engine's own is read where it is
     if r.kind == RANDSTREAM_KIND_DISK:
         # its sample is drawn whole, and improved where the engine says so, before the run: as many points as there is room
         # for, so perhaps fewer samples than n, or trials than n_trials (SciPy's)
@@ -1350,7 +1351,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         r.kind = QMC_GIVEN
         r.improve = QMC_AS_DRAWN
         r.limit = table.limit
-        swap(r.table, table.words)
+        swap(made, table.words)
         if not counting:
             r.n = Int(r.limit)
     elif r.kind == RANDSTREAM_KIND_LATIN:
@@ -1361,7 +1362,7 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         r.place = r.first
         latin_begin(table.words, r.seed, r.first)
         r.limit = UInt64(per)
-        swap(r.table, table.words)
+        swap(made, table.words)
         if not counting:
             r.first = 0  # (the table is one hypercube, its points from the first)
     else:
@@ -1369,15 +1370,22 @@ def _law_call(slot: _SlotPtr, call: _CallPtr, query: Int) raises:
         r.first = UInt64(_points_taken(engine, points, _qmc_who(engine, "random")))
         r.place = r.first
         r.limit = UInt64(engine[].limit)
-        r.table = engine[].table.copy()
     slot[].wide = List[UInt64](length=r.n * d, fill=UInt64(0))
     if r.n > 0:
         var dst = LawU64P(unsafe_from_address=Int(slot[].wide.unsafe_ptr()))
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            law_run_host(r, dst)
+        if r.kind == RANDSTREAM_KIND_SOBOL or r.kind == RANDSTREAM_KIND_HALTON:
+            _law_run(r, engine[].table, dst)  # (written once, when the engine was made)
         else:
-            law_run_on_device(r, dst)
+            _law_run(r, made, dst)
     slot[].generated += r.n
+
+
+def _law_run(r: LawRun, table: List[UInt32], dst: LawU64P) raises:
+    """The run on this library's column; the table is only read."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        law_run_host(r, table, dst)
+    else:
+        law_run_on_device(r, table, dst)
 
 
 def _disk_side(w: _Options, mut tail: _Tail, given: Int, cols: Int, d: Int, default: Float64) raises -> List[Float64]:
