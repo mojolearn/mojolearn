@@ -629,6 +629,21 @@ def _zscore(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
 # ---------------------------------------------------------------- iqr
 
 
+def _sorted_lines(mut prog: EncProgram, key: Int, n: Int, d: Int, start: Int) -> Int:
+    """The d lines of n values at `key` sorted, NaNs left out, by THE RANK (each value scattered to its rank): the
+    offset of the sorted block; START (2 d int words at `start`): word 2 b + 1 the values line b keeps. (lane w731:
+    iqr's stages, named: the k-sample and normality tests of x_prep/stats_ktests_entry.mojo stage the same sort.)"""
+    var cnt = d * n
+    var ranks = prog.work(cnt)
+    var zero = prog.work(cnt)
+    var seg = prog.work(cnt)
+    var pairs = sp_rank_pairs_stages(prog, key, -1, n, d, 0, ranks)
+    prep_program_stage(prog.program, SP_GROUP_START, 2 * d, key, -1, n, 1, start, pairs)
+    prep_program_stage(prog.program, SP_ZERO, cnt, zero, 0)
+    prep_program_stage(prog.program, SP_SCATTER, cnt, key, zero, ranks, n, 1, start, seg)
+    return seg
+
+
 def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.iqr(x, axis=None, rng=(25, 75), scale=1.0, nan_policy='propagate', interpolation='linear',
     keepdims=False): the two percentiles of each line by numpy's quantile family's one order-statistic body
@@ -678,15 +693,8 @@ def _iqr(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var xo = enc_input(prog, total, 0)
     # the lines (each line's n values contiguous: THE RANK's layout)
     var key = _laid(prog, xo, dims, pl, True)
-    var cnt = d * n
-    var ranks = prog.work(cnt)
     var start = prog.work(2 * d)
-    var zero = prog.work(cnt)
-    var seg = prog.work(cnt)
-    var pairs = sp_rank_pairs_stages(prog, key, -1, n, d, 0, ranks)
-    prep_program_stage(prog.program, SP_GROUP_START, 2 * d, key, -1, n, 1, start, pairs)
-    prep_program_stage(prog.program, SP_ZERO, cnt, zero, 0)
-    prep_program_stage(prog.program, SP_SCATTER, cnt, key, zero, ranks, n, 1, start, seg)
+    var seg = _sorted_lines(prog, key, n, d, start)
     var qwords: List[Int] = [_int32_word(lo >> UInt64(32)), _int32_word(lo & UInt64(0xFFFFFFFF)),
                              _int32_word(hi >> UInt64(32)), _int32_word(hi & UInt64(0xFFFFFFFF))]
     var qw = prog.put_ints(qwords)
@@ -1144,15 +1152,33 @@ def _kendalltau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 comptime _LIST_WORDS = 4
 
 
-def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """scipy.stats.f_oneway(*samples, axis=0, equal_var=True, nan_policy='propagate', keepdims=False): the one-way ANOVA
-    (f_classif's body over the k samples' blocked column statistics) or Welch's, the F tail by core/tails_d64.mojo.
-    The samples broadcast apart from the reduced axes (SciPy's decorator), each keeping its own reduced extents."""
+# (lane w731) f_oneway's samples and their block statistics, named: the k-sample tests of
+# x_prep/stats_ktests_entry.mojo (kruskal, levene, bartlett, ...) read their samples and stage their columns by the same
+# functions. f_oneway does the same work as before, stage for stage.
+
+
+@fieldwise_init
+struct _Samples(Movable):
+    """A `*samples` argument planned along the call's axis: per sample its address, its own extents, its source extents
+    (flattened for axis=None) and its plan; d tests of the answer's `shape`."""
+    var addrs: List[Int]
+    var dims: List[List[Int]]
+    var srcs: List[List[Int]]
+    var plans: List[_Plan]
+    var d: Int
+    var shape: List[Int]
+
+
+def _sample_count(a: FnIntPtr) -> Int:
+    """The arrays of the call's sample list (0: none given)."""
     var table = a[_A_FIRST]
-    var k = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[0]) if table != 0 else 0
-    if k < 2:
-        raise Error("TypeError: At least two samples are required; got " + String(k) + ".")
-    var policy = q[_Q_NAN_POLICY]
+    return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=table)[0]) if table != 0 else 0
+
+
+def _samples_of(a: FnIntPtr, q: FnIntPtr, k: Int, paired: Bool) raises -> _Samples:
+    """The k samples (at least one) planned: broadcast apart from the reduced axes, each keeping its own reduced extents
+    (SciPy's `_axis_nan_policy` decorator); `paired`: broadcast along the reduced axes too, one length for all."""
+    var table = a[_A_FIRST]
     var flat_axes = _axis_form(q) == _AXIS_NONE
     var addrs = List[Int]()
     var all_dims = List[List[Int]]()
@@ -1184,21 +1210,54 @@ def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         red = [True]
     else:
         red = _axis_set(a, q, rank)
-    var kept = _broadcast(aligned, red, "Array shapes are incompatible for broadcasting.")
+    var none_red = red.copy()
+    if paired:
+        none_red = List[Bool](length=len(red), fill=False)
+    var kept = _broadcast(aligned, none_red, "Array shapes are incompatible for broadcasting.")
     var plans = List[_Plan]()
     for j in range(k):  # driver-loop: over the samples
         var tgt = kept.copy()
         for kk in range(len(tgt)):  # small-loop(the axes)
-            if red[kk]:
+            if red[kk] and not paired:
                 tgt[kk] = aligned[j][kk]
         plans.append(_plan_of(tgt, red, none_rank))
     var d = plans[0].d
     var shape = plans[0].keep_shape.copy() if q[_Q_KEEPDIMS] != 0 else plans[0].shape.copy()
+    return _Samples(addrs^, all_dims^, srcs^, plans^, d, shape^)
+
+
+def _sample_columns(mut prog: EncProgram, z: Int, nj: Int, d: Int, csj: Int, flags: Int, mut tab: List[Int]):
+    """One sample's blocked column statistics (`csj`, SM_CS_ROWS rows of d) from its column matrix z of nj rows, a flag
+    per column holding a NaN (`flags`), and its row of the ANOVA units' table (the sum-of-squares partials' offset, the
+    blocks, the rows)."""
+    var nb = _blocks(nj)
+    var part = prog.work(5 * nb * d)
+    # the sum-of-squares partials are host words: the ANOVA unit finds them through the table (no scratch offset)
+    var ss = prog.alloc(nb * d)
+    prep_program_stage(prog.program, ENC_OP_COLB_PART, nb * d, z, nj, d, part, nb)
+    prep_program_stage(prog.program, ENC_OP_COLB_FOLD, d, part, nb, d, csj)
+    prep_program_stage(prog.program, ENC_OP_COLB_SS, nb * d, z, nj, d, csj, ss, nb)
+    prep_program_stage(prog.program, SM_FLAG, d, csj, 1, nj, flags, SM_FLAG_FLOAT_BELOW)
+    tab.append(ss)
+    tab.append(nb)
+    tab.append(nj)
+
+
+def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.f_oneway(*samples, axis=0, equal_var=True, nan_policy='propagate', keepdims=False): the one-way ANOVA
+    (f_classif's body over the k samples' blocked column statistics) or Welch's, the F tail by core/tails_d64.mojo.
+    The samples broadcast apart from the reduced axes (SciPy's decorator), each keeping its own reduced extents."""
+    var k = _sample_count(a)
+    if k < 2:
+        raise Error("TypeError: At least two samples are required; got " + String(k) + ".")
+    var policy = q[_Q_NAN_POLICY]
+    var s = _samples_of(a, q, k, False)
+    var d = s.d
     var names: List[String] = [String("statistic"), String("pvalue")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var f_stat = fields.alloc(0, shape)
-    var f_p = fields.alloc(1, shape)
+    var f_stat = fields.alloc(0, s.shape)
+    var f_p = fields.alloc(1, s.shape)
     if d == 0:
         _mint(result, fields)
         return
@@ -1208,22 +1267,10 @@ def _f_oneway(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var tab = List[Int](capacity=3 * k)
     var nanf = prog.work(k * d)
     for j in range(k):  # driver-loop: over the samples (one block-statistics pass each)
-        owners.append(addrs[j])
-        var nj = plans[j].n
-        var xo = enc_input(prog, _count(all_dims[j]), j)
-        var z = _laid(prog, xo, srcs[j], plans[j], False)
-        var nb = _blocks(nj)
-        var csj = cs + j * SM_CS_ROWS * d
-        var part = prog.work(5 * nb * d)
-        # the sum-of-squares partials are host words: the ANOVA unit finds them through the table (no scratch offset)
-        var ss = prog.alloc(nb * d)
-        prep_program_stage(prog.program, ENC_OP_COLB_PART, nb * d, z, nj, d, part, nb)
-        prep_program_stage(prog.program, ENC_OP_COLB_FOLD, d, part, nb, d, csj)
-        prep_program_stage(prog.program, ENC_OP_COLB_SS, nb * d, z, nj, d, csj, ss, nb)
-        prep_program_stage(prog.program, SM_FLAG, d, csj, 1, nj, nanf + j * d, SM_FLAG_FLOAT_BELOW)
-        tab.append(ss)
-        tab.append(nb)
-        tab.append(nj)
+        owners.append(s.addrs[j])
+        var xo = enc_input(prog, _count(s.dims[j]), j)
+        var z = _laid(prog, xo, s.srcs[j], s.plans[j], False)
+        _sample_columns(prog, z, s.plans[j].n, d, cs + j * SM_CS_ROWS * d, nanf + j * d, tab)
     var tw = prog.put_ints(tab)
     var res = prog.work(3 * d)
     # the classic or Welch's formula is the stage's op word (a compile-time choice in the unit)

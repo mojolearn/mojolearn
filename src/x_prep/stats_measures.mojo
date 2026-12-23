@@ -77,9 +77,9 @@ from core.d64_words import (
 from core.tails_d64 import d_student_p, d_normal_p, d_fdtrc, d_chdtrc, d_betainc, D_TAIL_LESS, D_TAIL_GREATER
 from core.special_d64 import sd_ndtri
 
-#: The op range of these units: right after the statistics tests' (x_prep/stats_tests.mojo ST_BASE 400 .. 430), the last
-#: kinds of the stage table (x_prep/stats_tests.mojo's ST_N covers them: ST_BASE + ST_N = SM_BASE + SM_N = 468 < 512, so
-#: the device's binary stage split keeps its nine compares).
+#: The op range of these units: right after the statistics tests' (x_prep/stats_tests.mojo ST_BASE 400 .. 430) and before
+#: the k-sample tests' (x_prep/stats_ktests.mojo SK_BASE = SM_BASE + SM_N = 468; x_prep/stats_tests.mojo's ST_N covers
+#: both, and ST_BASE + ST_N <= 512, so the device's binary stage split keeps its nine compares).
 comptime SM_BASE = 430
 comptime SM_PEARSON = SM_BASE + 0
 comptime SM_PEARSON_FIN = SM_BASE + 1

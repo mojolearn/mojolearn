@@ -20,19 +20,22 @@ from x_prep.prep_fn_entry import prep_fn_entry_v1, PREP_FN_ABI, PREP_FN_OPERATIO
 # lane w530-t14: scipy.stats' measures (pearsonr, spearmanr, kendalltau, f_oneway, chi2_contingency, describe, sem, iqr,
 # zscore), one core entry for both columns on the same x_prep route as the statistics tests
 from x_prep.stats_measures_entry import stats_measures_fn_v1, SM_FN_ABI, SM_FN_OPERATION_COUNT
+# lane w731: scipy.stats' k-sample, goodness-of-fit, normality and exact tests, one core entry for both columns on that route
+from x_prep.stats_ktests_entry import stats_ktests_fn_v1, SK_FN_ABI, SK_FN_OPERATION_COUNT, SK_FN_TABLE_SLOT
 # the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.preprocessing.functions.v1"
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.preprocessing.functions.v1"
 
 #: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
 comptime _CORRECTIONS_SLOT = 6
 
 
 def fn_f2a_route_serves(table: String) -> Bool:
-    """Four compares per table; no state."""
-    return table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == PREP_FN_ABI
+    """Five compares per table; no state."""
+    return (table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
+            or table == PREP_FN_ABI)
 
 
 def fn_f2a_route(table: String) raises -> FunctionRoute:
@@ -54,6 +57,15 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
         # lane w530-t14: the statistics measures (x_prep/stats_measures_entry.mojo); their programs run on this
         # column's x_prep route (fn_select_plan), their p-values on the host; no companion
         return FunctionRoute(EntryRef(stats_measures_fn_v1, entry_ref_word(m, v, SM_FN_OPERATION_COUNT)))
+    if table == SK_FN_ABI:
+        # lane w731: the programs run on this column's x_prep route; the companion is this column's scorecard operations
+        # entry, whose two-sample Kolmogorov-Smirnov operation (ks_2samp's) kstest calls for a second sample
+        var route = FunctionRoute(EntryRef(stats_ktests_fn_v1, entry_ref_word(m, v, SK_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(SK_FN_TABLE_SLOT, seam_scorecard_ops_host())
+        else:
+            route.companion(SK_FN_TABLE_SLOT, seam_scorecard_ops_device())
+        return route^
     if table == PREP_FN_ABI:
         return FunctionRoute(EntryRef(prep_fn_entry_v1, entry_ref_word(m, v, PREP_FN_OPERATION_COUNT)))
     raise Error("RuntimeError: mojolearn core: no F2a function row for table '" + table + "'")
