@@ -16,6 +16,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
+from core.nan_canon import nan_canon_value_f32  # lane w703d: the parameter store's select, as the device kernels'
 from training.checks.optimizer_contract import (
     CLIP_EPS_BITS,
     INF_BITS,
@@ -276,11 +277,12 @@ def optimizer_step_oracle(
                 var e = sgd_element_oracle(
                     param[i], grad[i], m_state[i], was_init, cfg, sc
                 )
-                param[i] = e.p
+                var p_new = nan_canon_value_f32(e.p)
+                param[i] = p_new
                 m_state[i] = e.buf
                 stages.sgd_buf.append(e.buf)
                 stages.sgd_dir.append(e.direction)
-                stages.param_out.append(e.p)
+                stages.param_out.append(p_new)
             if cfg.momentum != Float32(0.0):
                 buf_initialized[j] = True
     else:
@@ -288,13 +290,14 @@ def optimizer_step_oracle(
             var e = adam_element_oracle(
                 param[i], grad[i], m_state[i], v_state[i], cfg, sc
             )
-            param[i] = e.p
+            var p_new = nan_canon_value_f32(e.p)
+            param[i] = p_new
             m_state[i] = e.m
             v_state[i] = e.v
             stages.adam_m.append(e.m)
             stages.adam_v.append(e.v)
             stages.adam_denom.append(e.denom)
             stages.adam_q.append(e.q)
-            stages.param_out.append(e.p)
+            stages.param_out.append(p_new)
 
     return stages^

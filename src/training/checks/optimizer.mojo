@@ -157,6 +157,7 @@ from checks.numerics import (
     identical_rsqrt,
     identical_sqrt,
 )
+from core.nan_canon import nan_canon_value_f32  # lane w703d: a parameter that became NaN is stored as the one NaN word
 # lane nr-small D4/D12 (IDENTICAL): the gated refusal scan, the SGD
 # one-launch table and the batched clip in the step.
 from training.opt_gate import (
@@ -705,7 +706,7 @@ def _adam_update_body(
         dn = ftz(ftz(identical_sqrt(vh)) + eps)
         q = ftz(identical_div(mh, dn))
         var stepped = ftz(identical_mul(lr, q))
-        param.unsafe_store(i, ftz(p - stepped))
+        param.unsafe_store(i, nan_canon_value_f32(ftz(p - stepped)))
         m_state.unsafe_store(i, ftz(m))
         v_state.unsafe_store(i, ftz(v))
         comptime if OPT_RECORD_INTERMEDIATES:
@@ -753,7 +754,8 @@ def _adam_update_body(
     else:
         p_out = ftz(identical_mul_add(-step_size, q, p))
 
-    param.unsafe_store(i, p_out)
+    # (lane w703d) the store's own select: a NaN leaves as the one NaN word, so no pass follows the update
+    param.unsafe_store(i, nan_canon_value_f32(p_out))
     m_state.unsafe_store(i, ftz(m))
     v_state.unsafe_store(i, ftz(v))
     comptime if OPT_RECORD_INTERMEDIATES:
@@ -1062,7 +1064,7 @@ def _sgd_update_element(
         else:
             g = b
 
-    param.unsafe_store(i, ftz(identical_mul_add(neg_lr, g, p)))  # S5
+    param.unsafe_store(i, nan_canon_value_f32(ftz(identical_mul_add(neg_lr, g, p))))  # S5 (the select: as Adam's)
     comptime if OPT_RECORD_INTERMEDIATES:
         dir_out.unsafe_store(i, g)
 

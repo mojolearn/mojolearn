@@ -38,6 +38,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from std.math import fma as _std_fma
 from std.memory import bitcast
 from core.lse_line import lse_line_max, lse_line_park_sum, lse_softmax_from_max
+from core.nan_canon import nan_canon_value_f32  # lane w703d: a parameter that became NaN is stored as the one NaN word
 # lane w605a: torch.optim.SGD / Adam / AdamW's one element body (op_opt and the standalone optimizers' oracle)
 from sequence.opt_torch_body import torch_sgd_element, torch_adam_element
 
@@ -176,7 +177,6 @@ comptime OP_AF_APPLY = 38
 comptime OP_SEG_SUMSQ = 39
 comptime OP_LAMB_UPD = 40
 comptime OP_LAMB_RATIO = 41
-comptime OP_LAMB_APPLY = 42
 comptime OP_LN_FWD = 43
 comptime OP_LN_BWD_X = 44
 comptime OP_LN_BWD_W = 45
@@ -378,6 +378,15 @@ def ld(p: FP, i: Int) -> Float32:
 @always_inline
 def st(p: FP, i: Int, v: Float32):
     p.unsafe_store(i, ftz(v))
+
+
+@always_inline
+def st_param(p: FP, i: Int, v: Float32):
+    """An optimizer update's store of a PARAMETER (lane w703d): `st`, and in `identical` a NaN as the one NaN word
+    (core/nan_canon.mojo `nan_canon_value_f32`, the select every update body of every column stores a parameter
+    through), so the stepped parameters need no publishing pass after the update, on the device or on the host. One
+    compare and select an element, in the launch that writes it; after the flush, so no arithmetic touches the word."""
+    p.unsafe_store(i, nan_canon_value_f32(ftz(v)))
 
 
 @always_inline
@@ -1003,7 +1012,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
                                                 (a.i2 & 1) != 0, -lr)
         if mu != Float32(0.0):
             st(a.p2, t, r[1])
-        st(a.p0, t, r[0])
+        st_param(a.p0, t, r[0])
     elif kind == OPT_ADAM or kind == OPT_ADAMW:
         # f5 = lr / (1 - beta1^t), f6 = sqrt(1 - beta2^t), both host scalars.
         # lane w605a: THE ONE BODY of the standalone optimizer and this fit
@@ -1017,7 +1026,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
             sub(Float32(1.0), b1), b2, sub(Float32(1.0), b2), f6, a.f3, f5)
         st(a.p2, t, r[1])
         st(a.p3, t, r[2])
-        st(a.p0, t, r[0])
+        st_param(a.p0, t, r[0])
     elif kind == OPT_RMSPROP:
         # torch.optim.RMSprop: v = alpha v + (1 - alpha) g^2; centered:
         # gavg = alpha gavg + (1 - alpha) g, avg = sqrt(v - gavg^2) + eps,
@@ -1042,9 +1051,9 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         if mu > Float32(0.0):
             var buf = fma3(mu, ld(a.p2, t), ftz(identical_div(g, avg)))
             st(a.p2, t, buf)
-            st(a.p0, t, fma3(-lr, buf, p))
+            st_param(a.p0, t, fma3(-lr, buf, p))
         else:
-            st(a.p0, t, fma3(-lr, ftz(identical_div(g, avg)), p))
+            st_param(a.p0, t, fma3(-lr, ftz(identical_div(g, avg)), p))
     elif kind == OPT_SK_ADAM:
         # sklearn AdamOptimizer: m, v as Adam; p += -lr_t m / (sqrt(v) + eps),
         # lr_t = lr sqrt(1 - b2^t) / (1 - b1^t) a host scalar (f5)
@@ -1055,7 +1064,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         st(a.p2, t, m)
         st(a.p3, t, v)
         var den = add(ftz(identical_sqrt(v)), a.f3)
-        st(a.p0, t, add(p, ftz(identical_div(mul(-f5, m), den))))
+        st_param(a.p0, t, add(p, ftz(identical_div(mul(-f5, m), den))))
     elif kind == OPT_SK_SGD:
         # sklearn SGDOptimizer: vel = mu vel - lr g; nesterov: the step is
         # mu vel - lr g with the new vel, else vel; p += step
@@ -1066,7 +1075,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         var step = vel
         if (a.i2 & 1) != 0:
             step = fma3(mu, vel, -lg)
-        st(a.p0, t, add(p, step))
+        st_param(a.p0, t, add(p, step))
     elif kind == OPT_LION:
         # Lion (Chen et al. 2023; lion-pytorch): p *= 1 - lr wd;
         # p -= lr sign(b1 m + (1 - b1) g); m = b2 m + (1 - b2) g
@@ -1080,7 +1089,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
             u = Float32(1.0)
         elif c < Float32(0.0):
             u = Float32(-1.0)
-        st(a.p0, t, fma3(-lr, u, pd))
+        st_param(a.p0, t, fma3(-lr, u, pd))
         st(a.p2, t, fma3(b2, m, mul(sub(Float32(1.0), b2), g)))
     elif kind == OPT_ADAMAX:
         # torch Adamax: m.lerp_(g, 1 - b1); u = max(b2 u, |g| + eps);
@@ -1093,7 +1102,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         var u = ub if ub > ga else ga
         st(a.p2, t, m)
         st(a.p3, t, u)
-        st(a.p0, t, fma3(-f5, ftz(identical_div(m, u)), p))
+        st_param(a.p0, t, fma3(-f5, ftz(identical_div(m, u)), p))
     elif kind == OPT_NADAM:
         # torch NAdam: m.lerp_(g, 1 - b1); v = b2 v + (1 - b2) g g;
         # den = sqrt(v / bc2) + eps; p += c1 g / den; p += c2 m / den
@@ -1109,7 +1118,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         st(a.p3, t, v)
         var den = add(ftz(identical_sqrt(ftz(identical_div(v, f5)))), a.f3)
         var p1 = fma3(f6, ftz(identical_div(g, den)), p)
-        st(a.p0, t, fma3(f7, ftz(identical_div(m, den)), p1))
+        st_param(a.p0, t, fma3(f7, ftz(identical_div(m, den)), p1))
     elif kind == OPT_ADAGRAD:
         # torch.optim.Adagrad: clr = lr / (1 + (t - 1) lr_decay) (f5, host);
         # sum += g^2; p -= clr g / (sqrt(sum) + eps)
@@ -1118,7 +1127,7 @@ def op_opt_with[NEG: Bool = False](t: Int, a: Args, step_no: Int, f5: Float32, f
         var s = fma3(g, g, ld(a.p3, t))
         st(a.p3, t, s)
         var std = add(ftz(identical_sqrt(s)), a.f3)
-        st(a.p0, t, fma3(-f5, ftz(identical_div(g, std)), p))
+        st_param(a.p0, t, fma3(-f5, ftz(identical_div(g, std)), p))
 
 
 def op_fill(t: Int, a: Args):
