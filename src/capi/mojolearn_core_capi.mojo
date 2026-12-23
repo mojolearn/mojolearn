@@ -3535,10 +3535,11 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
                                                   block.admitted)
                     _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
                 if n_keywords > 0:
-                    # lane nf-pa: group_id / pairs / pairs_weight / subgroup_id given as keyword VALUES join the
-                    # keyword arrays (they were read as "ignored" params and dropped); one compare per keyword
-                    member_fit_value_arrays(entry[].record.name, named.keys, named.values, fit_keys, fit_views,
-                                            fit_held)
+                    # lane nf-pa: group_id / pairs / pairs_weight / subgroup_id (lane w726: X_val, y_val,
+                    # sample_weight_val too) given as keyword VALUES join the keyword arrays (they were read as
+                    # "ignored" params and dropped); one compare per keyword
+                    member_fit_value_arrays(entry[].record.name, _x_cols(call, x_dtype, cols), named.keys,
+                                            named.values, fit_keys, fit_views, fit_held)
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.supplied():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema
@@ -3566,6 +3567,7 @@ def _call_named_steps(family: Int, state: Int, var op: Int, x: Int, rows: Int, c
             _ = len(fit_held.groups)
             _ = len(fit_held.eval_groups)
             _ = len(fit_held.eval_y)
+            _ = len(fit_held.eval_weights)
             _ = len(fit_held.pairs_weight)
             _ = len(block.ptrs)
             _ = len(block.held)

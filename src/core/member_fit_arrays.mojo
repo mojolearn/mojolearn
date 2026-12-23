@@ -24,7 +24,8 @@ GradientBoosting (gbdt/gbdt_member.mojo, the booster kind) reads:
   subgroup_id   refused in the door's words (no loss reads it)
 `eval_at` is a number keyword of the fit method (its option word 0; core/schema/gbdt.json), not an array.
 GradientBoostingClassifier / GradientBoostingRegressor (lane parity-classic) read eval_set only, one (X_eval, y_eval)
-pair (`_adapter_eval_set`).
+pair (`_adapter_eval_set`). HistGradientBoostingClassifier / HistGradientBoostingRegressor read the same pair as X_val
+and y_val, and sample_weight_val, `call.eval_weights` (float32 rows x 1, cast once; `_hist_eval_arrays`).
 Every other class, or another key, is refused as Python refuses an unexpected keyword.
 
 Python-free. Cost: once per fit given arrays: one compare chain per array, the casts the door makes (once), one pass
@@ -37,6 +38,8 @@ from core.member_abi import MEMBER_OP_FIT  # lane capi-root2: the fit that forwa
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
 from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS  # lane nf-pa: member_fit_value_arrays
+from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE  # lane w726
+from core.admitted_f32_plan import admitted_weight_shape  # lane w726: the one weights-shape refusal
 from core.member_lent import lent_owned
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER  # lane capi-root2 (RFE's estimator)
 from core.member_schema_cache import schema_estimator_ref  # lane capi-root2 (RFE's estimator's class)
@@ -57,6 +60,7 @@ struct FitArraysHeld(Movable):
     through `call`'s views during FIT; the caller names it again after FIT returns."""
     var eval_x: List[Float32]
     var eval_y: List[Float32]
+    var eval_weights: List[Float32]
     var pairs_weight: List[Float32]
     var groups: List[Int64]
     var eval_groups: List[Int64]
@@ -69,13 +73,17 @@ struct FitArraysHeld(Movable):
     #: and the float64 words of each other one, owned here until the member's FIT returns; empty otherwise
     var value_ints: List[List[Int64]]
     var value_words: List[List[Float64]]
+    #: lane w726: the NUL-ended UTF-8 values of each one given as a list of str (y_val's labels, text ids)
+    var value_texts: List[List[UInt8]]
 
     def __init__(out self):
         self.tables = List[List[UInt64]]()
         self.value_ints = List[List[Int64]]()
         self.value_words = List[List[Float64]]()
+        self.value_texts = List[List[UInt8]]()
         self.eval_x = List[Float32]()
         self.eval_y = List[Float32]()
+        self.eval_weights = List[Float32]()
         self.pairs_weight = List[Float32]()
         self.groups = List[Int64]()
         self.eval_groups = List[Int64]()
@@ -218,7 +226,7 @@ def _adapter_eval_set(cls: String, y_labels: Bool, keys: List[String], views: Li
     `_adapter_eval`): ONE (X_eval, y_eval) pair (two entries keyed "eval_set"; a one-pair list arrives as its pair).
     The classifier's y_eval labels are handed RAW in `call.eval_y`; the fit's label step maps them onto the training
     classes right after its one encode of y (core/member_host_door.mojo `_eval_label_codes`: a label outside them, or
-    labels of another kind, refused in the door's words; float32 codes, as the door hands its learner). The
+    labels of another kind, refused in the door's words; int32 codes, as the member reads the fit's own). The
     regressor's y_eval is checked as the door's `_regression_target` checks it (nonempty, one column, finite). Once per
     fit given eval_set: no pass over the training labels here (lane parity-classic2 W4 removed the extra encode); the
     regressor one finiteness pass over y_eval."""
@@ -247,7 +255,53 @@ def _adapter_eval_set(cls: String, y_labels: Bool, keys: List[String], views: Li
         for i in range(call.eval_y.rows):  # native input marshaling: the door's finiteness pass, once per fit
             if not isfinite(p[i]):
                 raise Error("eval_set y must be finite")
+    if views[items[0]].rows == 0:
+        # (lane w726) as GradientBoosting's (`_fit_arrays_of`): a zero-row X_eval is never read as "no eval_set"
+        raise Error("mojolearn: eval_set X has no rows")
     _eval_x(views[items[0]], call, held)
+
+
+def _hist_eval_arrays(cls: String, y_labels: Bool, rkeys: List[String], rvalues: List[SchemaValue],
+                      keys: List[String], views: List[MemberMatrix], mut call: MemberCall,
+                      mut held: FitArraysHeld) raises:
+    """The HistGradientBoosting pair's fit(X, y, sample_weight=None, *, X_val=None, y_val=None,
+    sample_weight_val=None) (lane w520-s4a): scikit-learn's keyword-only X_val / y_val are the held-out pair, checked as
+    eval_set's, and sample_weight_val (lane w726; it was refused) the held-out rows' weights: one per row of X_val, in
+    scikit-learn's words (`_check_sample_weight`), cast once to float32 into `call.eval_weights`; that they are finite,
+    non-negative and not all zero is checked where they are summed (gbdt/gbdt_member.mojo `_fit_body`,
+    `gbdt_weights_check`: one pass). Without them every held-out row counts alike, whatever the training rows' weights,
+    as in scikit-learn. sample_weight_val without X_val is refused where scikit-learn ignores it in silence, and the
+    pair with early_stopping=False in scikit-learn's words. Once per fit given one of the three."""
+    var x_at = -1
+    var y_at = -1
+    var w_at = -1
+    for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
+        if keys[i] == "X_val":
+            x_at = i
+        elif keys[i] == "y_val":
+            y_at = i
+        elif keys[i] == "sample_weight_val":
+            w_at = i
+        else:
+            raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[i] + "'")
+    if x_at < 0:
+        raise Error("ValueError: " + String("y_val" if y_at >= 0 else "sample_weight_val")
+            + " is provided, but X_val was not provided.")
+    if y_at < 0:
+        raise Error("ValueError: X_val is provided, but y_val was not provided.")
+    var pair_keys: List[String] = ["eval_set", "eval_set"]
+    var pair_views: List[MemberMatrix] = [views[x_at], views[y_at]]
+    _adapter_eval_set(cls, y_labels, pair_keys, pair_views, call, held)
+    if w_at >= 0:
+        var w = views[w_at]
+        # (a vector is n x 1; an array with no address holds no weight)
+        _ = admitted_weight_shape(2 if w.cols > 1 else 1, w.rows if w.data != 0 else 0, call.eval_x.rows)
+        w.cols = 1
+        call.eval_weights = member_host_cast(w, True, held.eval_weights)
+    for k in range(len(rkeys)):  # small-loop(the named values of one state, once per such fit)
+        if rkeys[k] == "early_stopping" and rvalues[k].kind == SCHEMA_VALUE_BOOL and rvalues[k].number == 0.0:
+            raise Error("ValueError: X_val and y_val are passed to fit while at the same time early_stopping is "
+                + "False. When passing X_val and y_val to fit,early_stopping should be set to either 'auto' or True.")
 
 
 def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
@@ -263,7 +317,7 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
     _member_fit_arrays_admitted(record, keys, views, call, held)
 
 
-def member_fit_value_arrays(cls: String, mut keys: List[String], mut values: List[SchemaValue],
+def member_fit_value_arrays(cls: String, x_cols: Int, mut keys: List[String], mut values: List[SchemaValue],
                             mut fit_keys: List[String], mut fit_views: List[MemberMatrix],
                             mut held: FitArraysHeld) raises:
     """A FIT'S KEYWORD ARRAYS GIVEN AS KEYWORD VALUES (lane nf-pa, wave 4; box run 0083 parity_a inputs row 2): an
@@ -272,31 +326,52 @@ def member_fit_value_arrays(cls: String, mut keys: List[String], mut values: Lis
     the grouping was silently dropped (a group_id under RMSE was fitted, never refused). Each such value leaves `keys`
     / `values` and joins the fit's keyword arrays (`fit_keys` / `fit_views`), read by `member_fit_arrays` exactly as
     the C array block is: ids and pairs given as numbers are the integers they spell (a non-integral id keeps its
-    float64 view, which `_ids` refuses in CatBoost's words), pairs_weight its float64 words. eval_set is a tuple of
-    arrays, which one value cannot carry: refused by name, never dropped. One compare chain per keyword, once per
-    fit; nothing for a fit with no such keyword. `cls`: the state's class; only the GradientBoosting classes declare
-    array-block params (core/schema/gbdt.json), so every other class returns at once (its keywords are its own)."""
-    if not cls.startswith("GradientBoosting"):
+    float64 view, which `_ids` refuses in CatBoost's words), pairs_weight, X_val and sample_weight_val their float64
+    words, a list of str (y_val's labels, text ids) its texts. eval_set is a tuple of arrays, which one value cannot
+    carry: refused by name, never dropped; so is any value that is no array (a None is not given). One compare chain
+    per keyword, once per fit; nothing for a fit with no such keyword. `cls`: the state's class; only the
+    GradientBoosting and (lane w726: their X_val, y_val and sample_weight_val were dropped here) HistGradientBoosting
+    classes declare array-block params (core/schema/gbdt.json), so every other class returns at once (its keywords are
+    its own). `x_cols`: the fit's features, the width of an X_val given flat (the Mojo adapter's List[Float64])."""
+    if not (cls.startswith("GradientBoosting") or cls.startswith("HistGradientBoosting")):
         return
     var j = 0
     while j < len(keys):  # small-loop(the fit's keywords)
         var key = keys[j].copy()
         var kind = values[j].kind
-        if (kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_NUMBERS) or not _value_array_key(key):
+        if kind == SCHEMA_VALUE_NONE or not _value_array_key(key):
             j += 1
             continue
         if key == "eval_set":
             raise Error("TypeError: mojolearn core: eval_set is a tuple of arrays (X_eval, y_eval[, eval_group_id]); "
                 + "give its arrays as the fit's keyword arrays, each keyed \"eval_set\", not as one keyword value")
+        if kind == SCHEMA_VALUE_TEXT and len(values[j].texts) > 0:
+            var rows = len(values[j].texts)
+            var bytes = List[UInt8]()
+            for k in range(rows):  # small-loop(the texts of one keyword value, once per fit)
+                var spelled = values[j].texts[k].as_bytes()
+                for b in range(len(spelled)):  # small-loop(the bytes of one text)
+                    bytes.append(spelled[b])
+                bytes.append(UInt8(0))
+            fit_views.append(MemberMatrix(Int(bytes.unsafe_ptr()), rows, 1, SCHEMA_DTYPE_TEXT))
+            held.value_texts.append(bytes^)  # the elements' buffer does not move with the list that holds it
+            fit_keys.append(key^)
+            _ = keys.pop(j)
+            _ = values.pop(j)
+            continue
+        if kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_NUMBERS:
+            raise Error("TypeError: " + cls + ".fit(): " + key + " is an array, not one value")
         var owned = lent_owned(values[j])  # float64 words, once per fit (a float32 view widened exactly)
         var count = len(owned.numbers)
         var cols = owned.cols if owned.cols > 0 else 1
         if key == "pairs" and owned.cols <= 0:
             cols = 2  # a flat list of (winner, loser) pairs
+        elif key == "X_val" and owned.cols <= 0:
+            cols = max(x_cols, 1)  # a flat list of rows as wide as the fit's X
         if count % cols != 0:
             raise Error("ValueError: mojolearn: " + key + " holds " + String(count) + " values, not whole rows of "
                 + String(cols))
-        var integral = key != "pairs_weight"
+        var integral = key != "pairs_weight" and key != "X_val" and key != "sample_weight_val"
         if integral:
             for k in range(count):  # small-loop(the ids of one keyword value, once per fit)
                 var v = owned.numbers[k]
@@ -368,26 +443,7 @@ def _fit_arrays_of(cls: String, y_labels: Bool, index: Int, rkeys: List[String],
         _adapter_eval_set(cls, y_labels, keys, views, call, held)
         return
     if cls == "HistGradientBoostingClassifier" or cls == "HistGradientBoostingRegressor":
-        # (lane w520-s4a) scikit-learn's keyword-only X_val / y_val are the held-out pair, checked as eval_set's
-        var x_at = -1
-        var y_at = -1
-        for i in range(len(keys)):  # small-loop(the keyword arrays of one fit)
-            if keys[i] == "X_val":
-                x_at = i
-            elif keys[i] == "y_val":
-                y_at = i
-            elif keys[i] == "sample_weight_val":
-                raise Error("NotImplementedError: sample_weight_val is not implemented: the validation loss is "
-                    + "unweighted here; give X_val and y_val without it")
-            else:
-                raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[i] + "'")
-        if x_at < 0:
-            raise Error("ValueError: y_val is provided, but X_val was not provided.")
-        if y_at < 0:
-            raise Error("ValueError: X_val is provided, but y_val was not provided.")
-        var pair_keys: List[String] = ["eval_set", "eval_set"]
-        var pair_views: List[MemberMatrix] = [views[x_at], views[y_at]]
-        _adapter_eval_set(cls, y_labels, pair_keys, pair_views, call, held)
+        _hist_eval_arrays(cls, y_labels, rkeys, rvalues, keys, views, call, held)
         return
     if cls != "GradientBoosting":
         raise Error("TypeError: " + cls + ".fit() got an unexpected keyword argument '" + keys[0] + "'")
